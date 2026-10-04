@@ -92,6 +92,7 @@ Open the matching `.claude/docs/` file before doing the work, not after:
 | write any Markdown prose, a README, a PR body, or a spec | `.claude/docs/writing-style.md` |
 | make a figure | `.claude/docs/plotting.md` |
 | scaffold a data fetch, an analysis step, or check a fresh clone | `.claude/docs/reproducibility.md` |
+| filter, correct, or recombine a SWOT height, or describe the Level 3 product a study read | `.claude/docs/swot-data.md` |
 | add a label, a subpackage, a CLI subcommand, a task, or a config key, or name what a process does | `.claude/docs/taxonomy.md` |
 | write or edit a page under the repository's `docs/` | `.claude/docs/docs-site.md` |
 | write or edit a task script under `.mise/` | `.claude/docs/bash-style.md` |
@@ -390,7 +391,9 @@ Each worktree is the repository:
 │   ├── PULL_REQUEST_TEMPLATE.md  The house sections a hand-opened PR starts from
 │   ├── labels.toml               The label registry
 │   ├── release.yml               The release-notes categories
-│   └── rulesets/                 main.json and tags.json
+│   ├── rulesets/                 main.json and tags.json
+│   └── settings.toml             The merge, feature, Dependabot, secret scanning, Actions, and
+│                                 Pages settings gha:sync:rulesets sends the repository
 ├── data/                         Fetched and stakeholder-provided inputs and the record of each
 │                                 run, gitignored past .gitkeep
 ├── docs/                         The public-facing site, plain Markdown VitePress builds into a site for
@@ -532,7 +535,7 @@ Tests live under `tests/` and run through `pytest`, with the strategy, the fixtu
 | **Piece** | **Where** | **What It Does** |
 |---|---|---|
 | `[tool.pytest]` | `pyproject.toml` | `strict`, which pytest 9 expands to `strict_config`, `strict_markers`, `strict_xfail`, and `strict_parametrization_ids`, an empty parametrization failing collection, then `-ra`, warnings promoted to errors, the socket closed through `--disable-socket`, the registered `network` and `slow` marks with `network` deselected by default, syrupy's snapshot directory set to `fixtures`, `pythonpath` naming `.claude` so `hooks` imports without being installed, and the cache under `.cache/pytest` |
-| `conftest.py` | `tests/` | The Hypothesis profiles, the `audited`, `data`, and autouse `environment` fixtures, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, `load_task`, and the `snapshot` extension, each detailed at `.claude/docs/testing.md` |
+| `conftest.py` | `tests/` | The Hypothesis profiles, the `Withheld` record of the shell variables the autouse `environment` fixture clears, the `audited`, `data`, and `environment` fixtures, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, `load_task`, and the `snapshot` extension, each detailed at `.claude/docs/testing.md` |
 | `parametrize` | Every test module | Replaces a `for x in [...]` loop so a failure names the input that broke |
 | `syrupy` | `<package>/fixtures/<module>/` | Snapshots the CLI help text, the `gh` commands each draft path runs, and the commands the bump runs as plain files, so a change to the interface or to what a task sends GitHub is reviewed as a diff |
 | `hypothesis` | Property tests | Pins an invariant over generated inputs, its built-in `ci` and `default` profiles tuned for the composites under `tests/common/strategies.py` that draw a station table column by column, since pandera's polars backend synthesizes none |

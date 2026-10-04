@@ -18,6 +18,8 @@ from pytest          import MonkeyPatch, fixture, mark
 from re              import MULTILINE, search
 from subprocess      import run
 
+type Calls = Callable[[], list[str]]
+
 
 def checked() -> int:
     """
@@ -35,7 +37,7 @@ def checked() -> int:
 
 
 @fixture
-def calls(monkeypatch: MonkeyPatch, tmp_path: Path) -> Callable[[], list[str]]:
+def calls(monkeypatch: MonkeyPatch, tmp_path: Path) -> Calls:
     """
     Puts a stand-in for each of `mise`, `uv`, and `bun` ahead of the real
     ones on the path, and returns a reader of the calls they write, one
@@ -73,7 +75,7 @@ def calls(monkeypatch: MonkeyPatch, tmp_path: Path) -> Callable[[], list[str]]:
     ids = ["site", "package", "script"]
 )
 def test_a_published_advisory_fails_the_task(
-    calls       : Callable[[], list[str]],
+    calls       : Calls,
     failing     : str,
     monkeypatch : MonkeyPatch
 ):
@@ -90,7 +92,7 @@ def test_a_published_advisory_fails_the_task(
 
 
 def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
-    calls: Callable[[], list[str]]
+    calls: Calls
 ):
     """
     Pins that the task checks the tool lockfile against the pins, runs `uv

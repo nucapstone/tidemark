@@ -45,7 +45,7 @@ The CI rows, each a `mise run` of one task:
 
 ### The Audit Row's Checks
 
-Each check is a class under `tidemark.repo` that extends `Check`, and its `scan` method yields one `Finding` for each divergence. The task prints every finding as an annotation and fails the row on any error, whereas a warning that `mise tasks validate` reports is printed as a warning and fails nothing. The row fails where:
+Each check is a class under `tidemark.repo` that extends `Check`, and its `scan` method yields one `Finding` for each divergence. The task runs every check `Audit` lists over one `Tree`, prints each finding as an annotation, and fails the row on any error, whereas a warning that `mise tasks validate` reports is printed as a warning and fails nothing. The row fails where:
 
 - A README badge's pill takes a color other than Toronto as `Palette.shipped()` declares it
 - The README's Python badge, the formatter's `target-version`, the `requires-python` the summary task declares, or the minor of the `python` mise pins diverges from the manifest's `requires-python`
@@ -144,21 +144,28 @@ The things the repository needs on GitHub are written down in the repository and
 | `.github/release.yml` | The release-notes categories in priority order, so a pull request with two labels files under the earlier one | *GitHub, at `--generate-notes` time* | The same check |
 | `.github/rulesets/main.json` | Main-branch protection, meaning a pull request with squash as the only merge method, a linear history, no deletion, no force push, and `⚓ All Clear` required | *`mise run gha:sync:rulesets`, creating each ruleset by `POST` or updating it in place by name through `PUT`* | The gate check in `repo:audit` |
 | `.github/rulesets/tags.json` | Tag protection covering every tag, meaning no update and no deletion | *`mise run gha:sync:rulesets`* | |
+| `.github/settings.toml` | The repository's merge, feature, Dependabot, secret scanning, Actions, and Pages settings, under the field and endpoint names GitHub's REST API gives them | *`mise run gha:sync:rulesets`, sending every setting on every run* | |
 
 A ruleset file is JSON written by hand, so `docs:render` lays it out the way Prose lays out a Python literal and `repo:audit` fails one that drifts, per [`docs-site.md` → Laying Out JSON](docs-site.md#laying-out-json).
 
 Two rulesets the organization owns are already active on this repository and no file here declares them, `classroom50-protect-submission-history` enforcing no force push and no deletion on the default branch and `classroom50-feedback-base-lock` locking a `feedback` branch this repository does not carry, both unbypassable. So the no-deletion and no-force-push rules `main.json` names are enforced twice over, and removing them from the file would not loosen either one.
 
-`gha:sync:rulesets` also applies the repository settings no ruleset carries, and both apply tasks mutate GitHub state and wait for explicit approval like any other mutation, per `CLAUDE.md` → Agent Authorization:
+`gha:sync:rulesets` also sends the repository the settings `.github/settings.toml` declares, beside the homepage and the topics `pyproject.toml` declares, and both apply tasks mutate GitHub state and wait for explicit approval like any other mutation, per `CLAUDE.md` → Agent Authorization:
 
 | **Setting** | **Value** |
 |---|---|
 | Merge methods | Squash only, with merge commits and rebase merges disabled |
 | Head branch | Deleted on merge, with the update-branch suggestion on |
 | Squash commit | The pull request title as the commit title and the pull request body as its message |
-| Homepage | The `Homepage` that `pyproject.toml` declares, so the repository's sidebar links to the site at the address the site itself is built for |
+| Homepage | The bare domain of the `Homepage` address `pyproject.toml` declares, `tidemark.fyi`, while `[project.urls]` keeps the full address the site is built for |
+| Topics | The keywords `[project]` in `pyproject.toml` declares, sent through the endpoint that replaces every topic the repository carries |
+| Features | Discussions, Projects, and the wiki written off on every run, so a toggle on the settings page cannot leave one on |
+| Dependabot | Alerts on and security updates off |
+| Secret scanning | Secret scanning and push protection off, since an organization's private repository on GitHub Team needs GitHub Secret Protection for [secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning) and for [push protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection) |
 | Actions | Every action pinned to a commit, and a read-only workflow token that cannot approve a pull request review |
-| Pages | Built by the `🌊 Pages` workflow rather than from a branch, created through `POST` when no site exists and updated through `PUT` otherwise |
+| Pages | Built by the `🌊 Pages` workflow rather than from a branch and served at the homepage's domain with HTTPS enforced. The task updates the site through `PUT` where one exists and otherwise creates it through `POST` from its build type alone, because the [Pages API](https://docs.github.com/en/rest/pages/pages) takes the domain and the HTTPS setting only on an update |
+
+The About box on the repository's page shows Releases in its sidebar and hides Packages and Deployments, each set by hand through the gear beside About.
 
 ## The Draft on Every Merge
 

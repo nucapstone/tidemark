@@ -361,6 +361,7 @@ A reference to another file takes a Markdown link with the relative path, or an 
 | The test suite's kinds, layout, and tooling | `testing.md` |
 | matplotlib and seaborn conventions and the palette in a figure | `plotting.md` |
 | What the repository carries, data access, caches, and the six-month rule | `reproducibility.md` |
+| The SWOT variables, corrections, and quality flags, drawn from the DUACS Level 3 handbook | `swot-data.md` |
 | The bare clone, worktrees, branching, pushing, and cleaning up | `git-workflow.md` |
 | Reading a filed issue, a PR, a release, or a milestone back | `gh-retrieval.md` |
 | The structure of a PR body | `pr-template.md` |

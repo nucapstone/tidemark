@@ -34,6 +34,18 @@ dependencies    = [
     "xarray"
 ]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against the water levels Maine's tide gauges record."
+keywords        = [
+    "python",
+    "polars",
+    "remote-sensing",
+    "earth-observation",
+    "oceanography",
+    "geodesy",
+    "altimetry",
+    "swot",
+    "tides",
+    "flooding"
+]
 license         = "MIT AND OFL-1.1"
 license-files   = ["LICENSE.md", "src/tidemark/figures/fonts/*/OFL.txt"]
 name            = "tidemark"

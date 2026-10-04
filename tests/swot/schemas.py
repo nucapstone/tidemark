@@ -8,7 +8,7 @@ each pass and where, and the samples a part holds.
 
 from collections.abc    import Callable, Iterator
 from common.granules    import Archive, BAR_HARBOR, OPENDAP, Search, Service, around, listed, result, whole
-from common.services    import Answered, Recorded
+from common.services    import Answered, Answering
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from datetime           import UTC, datetime
 from earthaccess        import Auth
@@ -790,7 +790,7 @@ def test_a_reach_names_its_distance_in_kilometers(meters: int, distance: str):
 
 
 def test_a_subset_slices_the_lines_once_and_names_every_variable(
-    answering : Callable[..., Recorded],
+    answering : Answering,
     tmp_path  : Path
 ):
     """
@@ -1168,7 +1168,7 @@ def test_the_manifest_of_a_fetch_names_only_the_collection_the_file_and_the_reac
 
 @mark.parametrize(("status", "raised"), [(404, Unserved), (500, HTTPError)])
 def test_the_opendap_service_refusing_a_request_raises(
-    answering : Callable[..., Recorded],
+    answering : Answering,
     raised    : type[Exception],
     status    : int
 ):
@@ -1183,9 +1183,7 @@ def test_the_opendap_service_refusing_a_request_raises(
         OpendapPass.answered(f"{OPENDAP}/pass.dmr")
 
 
-def test_the_opendap_service_describes_every_variable_of_a_pass(
-    answering: Callable[..., Recorded]
-):
+def test_the_opendap_service_describes_every_variable_of_a_pass(answering: Answering):
     """
     Asserts that a pass's DMR names every variable beneath its dataset,
     leaving out the dimensions and the global attributes, and that it is

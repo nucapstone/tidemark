@@ -5,7 +5,7 @@ one file altered, and that the render check reports a page it cannot read
 differently from a page that has drifted.
 """
 
-from common.audit      import Copy
+from common.audit      import Altered, Copy
 from json              import dumps
 from pathlib           import Path
 from pytest            import Config, MonkeyPatch, mark, param
@@ -14,137 +14,154 @@ from pytest_subprocess import FakeProcess
 from tidemark.citations.schemas import Bibliography
 from tidemark.docs.inventory    import Outputs
 from tidemark.docs.outputs      import Footnotes, Region
-from tidemark.repo.checks       import Check
 from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
 
 
 @mark.parametrize(
-    "check, path, pattern, replacement, message",
+    "altered",
     [
         param(
-            SyncCheck,
-            ".mise/tasks/data/browse",
-            r"uv run --exact --locked",
-            "uv run --locked",
-            "runs uv without --exact --locked as its first arguments",
+            Altered(
+                check       = SyncCheck,
+                message     = "runs uv without --exact --locked as its first arguments",
+                path        = ".mise/tasks/data/browse",
+                pattern     = r"uv run --exact --locked",
+                replacement = "uv run --locked"
+            ),
             id = "syncs-inexact"
         ),
         param(
-            SyncCheck,
-            ".mise/bin/tidemark",
-            r"uv run --exact --locked",
-            "uv run --locked",
-            "runs uv without --exact --locked as its first arguments",
+            Altered(
+                check       = SyncCheck,
+                message     = "runs uv without --exact --locked as its first arguments",
+                path        = ".mise/bin/tidemark",
+                pattern     = r"uv run --exact --locked",
+                replacement = "uv run --locked"
+            ),
             id = "syncs-script-on-the-path-inexact"
         ),
         param(
-            SyncCheck,
-            ".mise/tasks/gha/summarize.py",
-            r"uv run --exact --locked --script",
-            "uv run --exact --script",
-            "runs uv without --exact --locked as its first arguments",
+            Altered(
+                check       = SyncCheck,
+                message     = "runs uv without --exact --locked as its first arguments",
+                path        = ".mise/tasks/gha/summarize.py",
+                pattern     = r"uv run --exact --locked --script",
+                replacement = "uv run --exact --script"
+            ),
             id = "syncs-script-unlocked"
         ),
         param(
-            SyncCheck,
-            ".mise/tasks/gha/summarize.py",
-            r"-S uv run --exact --locked --script",
-            "-S -u HOME uv run --script",
-            "runs uv without --exact --locked as its first arguments",
+            Altered(
+                check       = SyncCheck,
+                message     = "runs uv without --exact --locked as its first arguments",
+                path        = ".mise/tasks/gha/summarize.py",
+                pattern     = r"-S uv run --exact --locked --script",
+                replacement = "-S -u HOME uv run --script"
+            ),
             id = "syncs-script-behind-an-env-option"
         ),
         param(
-            SyncCheck,
-            ".mise/config.toml",
-            r"uv run --exact --locked python -m drafts\.lint",
-            "uv run python -m drafts.lint",
-            "the drafts:lint task runs uv without --exact --locked",
+            Altered(
+                check       = SyncCheck,
+                message     = "the drafts:lint task runs uv without --exact --locked",
+                path        = ".mise/config.toml",
+                pattern     = r"uv run --exact --locked python -m drafts\.lint",
+                replacement = "uv run python -m drafts.lint"
+            ),
             id = "syncs-inline-task-inexact"
         ),
         param(
-            SyncCheck,
-            ".mise/tasks/site/install",
-            r"bun install --frozen-lockfile",
-            "bun install",
-            "installs through bun without --frozen-lockfile or --lockfile-only",
+            Altered(
+                check   = SyncCheck,
+                message = "installs through bun without --frozen-lockfile or "
+                "--lockfile-only",
+                path        = ".mise/tasks/site/install",
+                pattern     = r"bun install --frozen-lockfile",
+                replacement = "bun install"
+            ),
             id = "syncs-bun-unfrozen"
         ),
         param(
-            SyncCheck,
-            ".mise/tasks/site/build",
-            r"node_modules/\.bin/vitepress",
-            "bunx --no-install vitepress",
-            "runs a tool through bunx rather than from node_modules/.bin",
+            Altered(
+                check   = SyncCheck,
+                message = "runs a tool through bunx rather than from node_modules/.bin",
+                path    = ".mise/tasks/site/build",
+                pattern = r"node_modules/\.bin/vitepress",
+                replacement = "bunx --no-install vitepress"
+            ),
             id = "syncs-bunx"
         ),
         param(
-            SyncCheck,
-            ".mise/tasks/lock/check",
-            r" --frozen-lockfile",
-            "",
-            "installs through bun without --frozen-lockfile or --lockfile-only",
+            Altered(
+                check   = SyncCheck,
+                message = "installs through bun without --frozen-lockfile or "
+                "--lockfile-only",
+                path        = ".mise/tasks/lock/check",
+                pattern     = r" --frozen-lockfile",
+                replacement = ""
+            ),
             id = "syncs-bun-unfrozen-inside-a-substitution"
         ),
         param(
-            SyncCheck,
-            ".mise/tasks/site/test",
-            r"node_modules/\.bin/vitest",
-            "  exec bunx vitest",
-            "runs a tool through bunx rather than from node_modules/.bin",
+            Altered(
+                check   = SyncCheck,
+                message = "runs a tool through bunx rather than from node_modules/.bin",
+                path    = ".mise/tasks/site/test",
+                pattern = r"node_modules/\.bin/vitest",
+                replacement = "  exec bunx vitest"
+            ),
             id = "syncs-bunx-indented-behind-exec"
         ),
         param(
-            SyncCheck,
-            ".mise/tasks/site/install",
-            r"bun install --frozen-lockfile --ignore-scripts",
-            "cd docs && bun install",
-            "installs through bun without --frozen-lockfile or --lockfile-only",
+            Altered(
+                check   = SyncCheck,
+                message = "installs through bun without --frozen-lockfile or "
+                "--lockfile-only",
+                path        = ".mise/tasks/site/install",
+                pattern     = r"bun install --frozen-lockfile --ignore-scripts",
+                replacement = "cd docs && bun install"
+            ),
             id = "syncs-bun-chained-after-a-cd"
         ),
         param(
-            SyncCheck,
-            ".mise/tasks/data/browse",
-            r"uv run --exact --locked",
-            "  uv run",
-            "runs uv without --exact --locked as its first arguments",
+            Altered(
+                check       = SyncCheck,
+                message     = "runs uv without --exact --locked as its first arguments",
+                path        = ".mise/tasks/data/browse",
+                pattern     = r"uv run --exact --locked",
+                replacement = "  uv run"
+            ),
             id = "syncs-indented"
         ),
         param(
-            SyncCheck,
-            ".mise/config.toml",
-            r'"uv run --exact --locked python -m drafts\.lint"',
-            (
-                '"""\nuv run --exact --locked python -m drafts.lint\n'
+            Altered(
+                check       = SyncCheck,
+                message     = "the drafts:lint task runs uv without --exact --locked",
+                path        = ".mise/config.toml",
+                pattern     = r'"uv run --exact --locked python -m drafts\.lint"',
+                replacement = '"""\nuv run --exact --locked python -m drafts.lint\n'
                 'uv run pip install x\n"""'
             ),
-            "the drafts:lint task runs uv without --exact --locked",
             id = "syncs-inline-task-body-inexact"
         ),
         param(
-            TaskCheck,
-            ".mise/tasks/py/lint",
-            r'alias       = "lint"',
-            'alias       = "test"',
-            "is used by multiple tasks",
+            Altered(
+                check       = TaskCheck,
+                message     = "is used by multiple tasks",
+                path        = ".mise/tasks/py/lint",
+                pattern     = r'alias       = "lint"',
+                replacement = 'alias       = "test"'
+            ),
             id = "tasks-alias-shared"
         )
     ]
 )
-def test_drift_fails_its_check(
-    audited     : Copy,
-    check       : type[Check],
-    message     : str,
-    path        : str,
-    pattern     : str,
-    replacement : str
-):
+def test_drift_fails_its_check(altered: Altered, audited: Copy):
     """
-    Asserts that altering one file the `check` reads makes the check report
-    the message the case names.
+    Asserts that each case's edit makes the check it names report the
+    message it expects.
     """
-    audited.drift(path, pattern, replacement)
-
-    assert message in audited.scanned(check)
+    assert altered.message in altered.reported(audited)
 
 
 @mark.parametrize(
@@ -244,13 +261,12 @@ def test_the_sync_check_passes_an_inline_task_that_invokes_no_uv(audited: Copy):
     check, since the rule holds every `uv run` to the arguments it opens on
     rather than holding every task to being one.
     """
-    audited.drift(
-        ".mise/config.toml",
-        r"\Z",
-        '\n[tasks."probe:echo"]\nrun = "echo probe"\n'
-    )
-
-    assert "probe:echo" not in audited.scanned(SyncCheck)
+    assert "probe:echo" not in Altered(
+        check       = SyncCheck,
+        path        = ".mise/config.toml",
+        pattern     = r"\Z",
+        replacement = '\n[tasks."probe:echo"]\nrun = "echo probe"\n'
+    ).reported(audited)
 
 
 @mark.parametrize(
