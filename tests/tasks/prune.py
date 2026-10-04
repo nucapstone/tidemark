@@ -6,6 +6,7 @@ so no test runs `gh`.
 """
 
 from collections.abc   import Callable
+from common.tasks      import TaskLoader
 from dataclasses       import asdict
 from functools         import partial
 from json              import dumps
@@ -15,9 +16,11 @@ from runpy             import run_path
 from types             import ModuleType
 from typing            import Any
 
+type EntryPoser = Callable[..., Any]
+
 
 @fixture
-def entry(prune: ModuleType) -> Callable[..., Any]:
+def entry(prune: ModuleType) -> EntryPoser:
     """
     Poses one cache entry as the task reads it from `gh cache list --json`,
     with id 1 and one byte, saved on `main` at the start of 2026-09-01,
@@ -33,7 +36,7 @@ def entry(prune: ModuleType) -> Callable[..., Any]:
 
 
 @fixture
-def prune(load_task: Callable[[str], ModuleType]) -> ModuleType:
+def prune(load_task: TaskLoader) -> ModuleType:
     """
     Loads the prune task script.
     """
@@ -177,7 +180,7 @@ def prune(load_task: Callable[[str], ModuleType]) -> ModuleType:
     ]
 )
 def test_replaced_returns_all_but_the_newest_entry_of_each_generation(
-    entry         : Callable[..., Any],
+    entry         : EntryPoser,
     prune         : ModuleType,
     records       : list[tuple[str, str]],
     replaced_keys : list[str]
@@ -255,7 +258,7 @@ def test_delete_reports_whether_github_accepted_it(
     accepted : bool,
     capsys   : CaptureFixture[str],
     code     : int,
-    entry    : Callable[..., Any],
+    entry    : EntryPoser,
     fp       : FakeProcess,
     reported : str
 ):
@@ -294,7 +297,7 @@ def test_a_failed_listing_stops_the_run_before_any_delete(
 
 def test_a_refused_delete_is_neither_counted_nor_freed(
     capsys : CaptureFixture[str],
-    entry  : Callable[..., Any],
+    entry  : EntryPoser,
     fp     : FakeProcess,
     prune  : ModuleType
 ):
@@ -316,7 +319,7 @@ def test_a_refused_delete_is_neither_counted_nor_freed(
 
 
 def test_replaced_keeps_entries_saved_by_different_refs_apart(
-    entry : Callable[..., Any],
+    entry : EntryPoser,
     prune : ModuleType
 ):
     """
@@ -339,7 +342,7 @@ def test_replaced_keeps_entries_saved_by_different_refs_apart(
 
 def test_running_the_task_lists_every_field_and_deletes_only_replaced_entries(
     capsys       : CaptureFixture[str],
-    entry        : Callable[..., Any],
+    entry        : EntryPoser,
     fp           : FakeProcess,
     pytestconfig : Config
 ):

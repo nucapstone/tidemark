@@ -6,18 +6,19 @@ from the checkout, loading the task and answering every command through
 """
 
 from collections.abc   import Callable
+from common.tasks      import TaskLoader
 from functools         import partial
 from json              import dumps, loads
 from pathlib           import Path
 from pytest            import MonkeyPatch, fixture, mark
 from pytest_subprocess import FakeProcess
-from types             import ModuleType
+from typing            import Any
 
-type Builder = Callable[..., object]
+type Builder = Callable[..., Any]
 
 
 @fixture
-def rulesets(fp: FakeProcess, load_task: Callable[[str], ModuleType]) -> Builder:
+def rulesets(fp: FakeProcess, load_task: TaskLoader) -> Builder:
     """
     Answers the repository's ruleset listing through `fp`.
 
@@ -27,7 +28,7 @@ def rulesets(fp: FakeProcess, load_task: Callable[[str], ModuleType]) -> Builder
         rulesets `live` poses as the ones the repository carries.
     """
 
-    def build(declared: dict[str, dict], live: tuple[dict, ...] = ()) -> object:
+    def build(declared: dict[str, dict], live: tuple[dict, ...] = ()) -> Any:
         """
         Registers the listing's answer, then builds the rulesets.
         """
@@ -151,7 +152,7 @@ def test_configure_sends_the_settings_the_rulesets_leave_out(
 
 
 def test_read_holds_each_ruleset_beside_the_manifest_s_homepage(
-    load_task   : Callable[[str], ModuleType],
+    load_task   : TaskLoader,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ):

@@ -8,13 +8,9 @@ wherever an exemption the repository needs is removed from a check.
 from common.audit import Copy
 from pytest       import mark, param
 
+from tidemark.repo.audit  import Audit
 from tidemark.repo.checks import Check
-from tidemark.repo.labels import LabelCheck
-from tidemark.repo.pins   import LockCheck, ParityCheck
-from tidemark.repo.tasks  import SyncCheck, TaskCheck
-from tidemark.repo.workflows import (
-    GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck
-)
+from tidemark.repo.tasks  import RenderCheck
 
 
 @mark.parametrize(
@@ -49,10 +45,8 @@ def test_listed_names_every_value_in_order_and_nothing_where_none():
 
 @mark.parametrize(
     "check",
-    [
-        GateCheck, KitCheck, LabelCheck, LockCheck, ManifestCheck, ParityCheck,
-        ProvisionCheck, RowCheck, SummaryCheck, SyncCheck, TaskCheck
-    ]
+    # `RenderCheck` reads the pages `docs:render` writes, which the copy leaves out
+    [check for check in Audit.checks if check is not RenderCheck]
 )
 def test_every_check_passes_the_repository_as_it_stands(
     audited : Copy,
@@ -61,8 +55,9 @@ def test_every_check_passes_the_repository_as_it_stands(
     """
     Asserts that each check reports nothing over an unaltered copy of the
     checkout. Since the copy holds every file that needs an exemption,
-    each exemption a check makes stays under test, such as the expression a
-    workflow passes a tool subset through, the gate job's own summary, the
-    wildcard release category, and the hook task's `uv run`.
+    each exemption a check makes stays under test, such as the expression
+    a workflow passes a tool subset through, the gate job's own summary,
+    the wildcard release category, the hook task's `uv run`, and the badge
+    glyphs beneath `docs/assets/` that the mark check leaves out.
     """
     assert audited.scanned(check) == ""
