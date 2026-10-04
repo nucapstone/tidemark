@@ -1,77 +1,210 @@
 [
     {
-        "kind"  : "table",
-        "name"  : "anchors",
-        "says"  :
+        "kind" : "table",
+        "name" : "anchors",
+
+        "says":
             "Narrows the catalog to the gauges whose vertical reference an agency has already established, meaning the NOAA stations and the USGS gauges. `Catalog.anchors` defines them",
-        "reads" : ["catalog"]
+
+        "promises": {
+            "model"     : "StationSchema",
+            "sentences" : [
+                "No two rows share a `station`",
+                "`coops_id`, where filled, holds digits alone",
+                "`latitude` lies between 43 and 47.5",
+                "`longitude` lies between −71.1 and −66.9",
+                "`sensor`, where filled, is `radar` or `ultrasonic`",
+                "`source` is `coops` or `neracoos`",
+                "`vendor`, where filled, is `greenstream`, `hohonu`, or `usgs`",
+                "Every row the CO-OPS metadata API supplied reads as an anchor and names the station id NOAA operates it under",
+                "`anchor`, `latitude`, `longitude`, `name`, `operator`, `source`, and `station` are never empty",
+                "It carries no column beyond its 19, each of its declared type or one that casts to it"
+            ]
+        },
+
+        "reads": ["catalog"]
     },
     {
-        "kind"  : "object",
-        "name"  : "catalog",
+        "kind"     : "object",
+        "name"     : "catalog",
+        "promises" : null,
         "says"  : "Reads the station catalog the package ships from `stations.parquet`",
         "reads" : []
     },
     {
-        "kind"  : "table",
-        "name"  : "counts",
-        "says"  :
+        "kind" : "table",
+        "name" : "counts",
+
+        "says":
             "Counts, for every gauge, the passes of the 21-day orbit whose swath covers it, the pass numbers among them, and the passes in an average cycle, flagging a gauge that one pass number alone covers",
-        "reads" : ["crossings", "stations"]
+
+        "promises": {
+            "model"     : "CountSchema",
+            "sentences" : [
+                "No two rows share a `station`", "`passes` is 0 or more",
+                "`passes_per_cycle`, where filled, is 0 or more",
+                "Only `passes_per_cycle` may be empty",
+                "It carries exactly its 5 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["crossings", "stations"]
     },
     {
-        "kind"  : "table",
-        "name"  : "crossings",
-        "says"  :
+        "kind" : "table",
+        "name" : "crossings",
+
+        "says":
             "Finds, for every pass and every gauge, how far the gauge sits from the pass's nadir track, which half swath holds it, and when the swath crossed it, keeping each pass whose nadir track runs within 60 km of the gauge, the outer edge of either half swath",
-        "reads" : ["stations", "tracks"]
+
+        "promises": {
+            "model"     : "CrossingSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `cycle_number`, and `pass_number`",
+                "`cross_track_distance` lies between −60,000 and 60,000",
+                "`half_swath`, where filled, is `left` or `right`",
+                "Only `half_swath` may be empty",
+                "It carries exactly its 6 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["stations", "tracks"]
     },
     {
-        "kind"  : "table",
-        "name"  : "cycles",
-        "says"  :
+        "kind" : "table",
+        "name" : "cycles",
+
+        "says":
             "Dates the start of every cycle of the 21-day orbit, from the first the fetch kept a pass from to the last, from the instant each pass it kept began",
-        "reads" : ["tracks"]
+
+        "promises": {
+            "model"     : "CycleSchema",
+            "sentences" : [
+                "No two rows share a `cycle_number`", "No column is ever empty",
+                "It carries exactly its 2 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["tracks"]
     },
     {
-        "kind"  : "table",
-        "name"  : "distances",
-        "says"  :
+        "kind" : "table",
+        "name" : "distances",
+
+        "says":
             "Measures how far each gauge sits from the nadir track of every pass of the 21-day orbit that runs within 60 km of it, and which half swath holds it, as the median over the cycles the fetch kept, since a pass flies the same ground track in every cycle to within about a kilometer",
-        "reads" : ["crossings"]
+
+        "promises": {
+            "model"     : "DistanceSchema",
+            "sentences" : [
+                "No two rows share the same `station` and `pass_number`",
+                "`cross_track_distance` lies between −60,000 and 60,000",
+                "`half_swath`, where filled, is `left` or `right`",
+                "Only `half_swath` may be empty",
+                "It carries exactly its 4 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["crossings"]
     },
     {
-        "kind"  : "table",
-        "name"  : "ground_tracks",
-        "says"  :
+        "kind" : "table",
+        "name" : "ground_tracks",
+
+        "says":
             "Traces the ground track of every pass of the 21-day orbit whose nadir track runs within 60 km of a gauge, reading every line of the cycle the fetch kept the most lines of that pass from, the earliest such cycle where two keep as many, in the order the satellite flew them",
-        "reads" : ["distances", "tracks"]
+
+        "promises": {
+            "model"     : "GroundTrackSchema",
+            "sentences" : [
+                "`longitude` lies between −180 and 180", "No column is ever empty",
+                "It carries exactly its 4 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["distances", "tracks"]
     },
     {
-        "kind"  : "table",
-        "name"  : "looks",
-        "says"  :
+        "kind" : "table",
+        "name" : "looks",
+
+        "says":
             "Lists every look due at each gauge, meaning each cycle of each pass whose swath covers it, from the first crossing the fetch kept to the last, beside whether the fetched passes hold that look",
-        "reads" : ["crossings", "cycles"]
+
+        "promises": {
+            "model"     : "LookSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `cycle_number`, and `pass_number`",
+                "No column is ever empty",
+                "It carries exactly its 5 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["crossings", "cycles"]
     },
     {
-        "kind"  : "table",
-        "name"  : "stations",
-        "says"  : "Gathers every gauge the catalog covers",
-        "reads" : ["catalog"]
+        "kind"     : "table",
+        "name"     : "stations",
+        "says"     : "Gathers every gauge the catalog covers",
+        "promises" : {
+            "model"     : "StationSchema",
+            "sentences" : [
+                "No two rows share a `station`",
+                "`coops_id`, where filled, holds digits alone",
+                "`latitude` lies between 43 and 47.5",
+                "`longitude` lies between −71.1 and −66.9",
+                "`sensor`, where filled, is `radar` or `ultrasonic`",
+                "`source` is `coops` or `neracoos`",
+                "`vendor`, where filled, is `greenstream`, `hohonu`, or `usgs`",
+                "Every row the CO-OPS metadata API supplied reads as an anchor and names the station id NOAA operates it under",
+                "`anchor`, `latitude`, `longitude`, `name`, `operator`, `source`, and `station` are never empty",
+                "It carries no column beyond its 19, each of its declared type or one that casts to it"
+            ]
+        },
+        "reads"    : ["catalog"]
     },
     {
-        "kind"  : "table",
-        "name"  : "targets",
-        "says"  :
+        "kind" : "table",
+        "name" : "targets",
+
+        "says":
             "Narrows the catalog to the low-cost gauges, whose vertical reference no agency has established. `Catalog.low_cost` defines them",
-        "reads" : ["catalog"]
+
+        "promises": {
+            "model"     : "StationSchema",
+            "sentences" : [
+                "No two rows share a `station`",
+                "`coops_id`, where filled, holds digits alone",
+                "`latitude` lies between 43 and 47.5",
+                "`longitude` lies between −71.1 and −66.9",
+                "`sensor`, where filled, is `radar` or `ultrasonic`",
+                "`source` is `coops` or `neracoos`",
+                "`vendor`, where filled, is `greenstream`, `hohonu`, or `usgs`",
+                "Every row the CO-OPS metadata API supplied reads as an anchor and names the station id NOAA operates it under",
+                "`anchor`, `latitude`, `longitude`, `name`, `operator`, `source`, and `station` are never empty",
+                "It carries no column beyond its 19, each of its declared type or one that casts to it"
+            ]
+        },
+
+        "reads": ["catalog"]
     },
     {
-        "kind"  : "table",
-        "name"  : "tracks",
-        "says"  :
+        "kind" : "table",
+        "name" : "tracks",
+
+        "says":
             "Reads the nadir track of every pass `tidemark fetch swot` kept, from the collection and the file the settings name, one row per line of each pass, reading the passes on every processor core at once",
-        "reads" : ["catalog"]
+
+        "promises": {
+            "model"     : "TrackSchema",
+            "sentences" : [
+                "No two rows share the same `cycle_number`, `pass_number`, and `time`",
+                "`longitude_nadir`, where filled, lies between −180 and 180",
+                "Only `latitude_nadir`, `longitude_nadir`, and `velocity_heading` may be empty",
+                "It carries exactly its 7 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["catalog"]
     }
 ]

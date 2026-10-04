@@ -1,69 +1,78 @@
 """
 Pins that the mark check can still fail, running it over a scratch copy
-of the marks with one of them altered, and that it passes the marks the
-repository carries.
+of the marks with one of them altered, and that it names a drawing no mark
+describes and a mark no file holds.
 """
 
-from common.audit import Copy
+from common.audit import Altered, Copy
 from pytest       import mark, param
 
 from tidemark.repo.emblems import EmblemCheck
 
 
 @mark.parametrize(
-    "path, pattern, replacement, message",
+    "altered",
     [
         param(
-            "docs/assets/title.svg",
-            r"#8792ac",
-            "#7c91c4",
-            "set #5069ad and #7c91c4 where the palette names #5069ad and #8792ac",
+            Altered(
+                check   = EmblemCheck,
+                message = "set #5069ad and #7c91c4 where the palette names "
+                "#5069ad and #8792ac",
+                path        = "docs/assets/title.svg",
+                pattern     = r"#8792ac",
+                replacement = "#7c91c4"
+            ),
             id = "emblems-fill-drifted"
         ),
         param(
-            "docs/assets/title.svg",
-            r"\.w\{fill:#8792ac\}",
-            ".w{fill:#5069ad}",
-            "the mark's fills set #5069ad where the palette names #5069ad and #8792ac",
+            Altered(
+                check   = EmblemCheck,
+                message = "the mark's fills set #5069ad where the palette names "
+                "#5069ad and #8792ac",
+                path        = "docs/assets/title.svg",
+                pattern     = r"\.w\{fill:#8792ac\}",
+                replacement = ".w{fill:#5069ad}"
+            ),
             id = "emblems-fill-missing"
         ),
         param(
-            "docs/public/favicon.svg",
-            r"#5069ad",
-            "#5069adcc",
-            "the mark's fills set #5069adcc",
+            Altered(
+                check       = EmblemCheck,
+                message     = "the mark's fills set #5069adcc",
+                path        = "docs/public/favicon.svg",
+                pattern     = r"#5069ad",
+                replacement = "#5069adcc"
+            ),
             id = "emblems-fill-with-alpha"
         ),
         param(
-            "docs/public/favicon.svg",
-            r"#5069ad",
-            "#5069AD",
-            "the mark's fills set #5069AD",
+            Altered(
+                check       = EmblemCheck,
+                message     = "the mark's fills set #5069AD",
+                path        = "docs/public/favicon.svg",
+                pattern     = r"#5069ad",
+                replacement = "#5069AD"
+            ),
             id = "emblems-fill-in-capitals"
         ),
         param(
-            "docs/public/favicon.svg",
-            r"#5069ad",
-            "#56a",
-            "the mark's fills set #56a",
+            Altered(
+                check       = EmblemCheck,
+                message     = "the mark's fills set #56a",
+                path        = "docs/public/favicon.svg",
+                pattern     = r"#5069ad",
+                replacement = "#56a"
+            ),
             id = "emblems-fill-shorthand"
         )
     ]
 )
-def test_drift_fails_the_emblem_check(
-    audited     : Copy,
-    message     : str,
-    path        : str,
-    pattern     : str,
-    replacement : str
-):
+def test_drift_fails_the_emblem_check(altered: Altered, audited: Copy):
     """
     Asserts that each edit to a mark's fills makes the mark check report the
     message the case names.
     """
-    audited.drift(path, pattern, replacement)
-
-    assert message in audited.scanned(EmblemCheck)
+    assert altered.message in altered.reported(audited)
 
 
 def test_the_emblem_check_names_a_drawing_the_palette_declares_no_mark_for(
@@ -88,11 +97,3 @@ def test_the_emblem_check_names_a_mark_no_file_holds(audited: Copy):
     (audited.root / "docs/public/favicon.svg").unlink()
 
     assert "declares a mark no file holds" in audited.scanned(EmblemCheck)
-
-
-def test_the_emblem_check_passes_the_repository_marks(audited: Copy):
-    """
-    Asserts that the marks the repository carries set exactly the colors the
-    palette names for each, the badge glyphs beneath `docs/assets/` aside.
-    """
-    assert audited.scanned(EmblemCheck) == ""

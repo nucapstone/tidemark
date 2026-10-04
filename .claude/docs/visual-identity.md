@@ -113,7 +113,7 @@ Every label takes its hex from the palette, whether a hue, a neutral, a ramp ste
 |---|---|
 | Tagline, picked from the twelve on the identity page | *Satellite altimetry against Maine's tide gauges.* |
 | Byline, the repository description on GitHub | *Tests whether SWOT satellite altimetry can set a coastal tide gauge's elevation without a field survey, against Maine's gauge network.* |
-| Topics | `swot`, `altimetry`, `tide-gauge`, `sea-level`, `coastal-flooding`, `gulf-of-maine`, `geodesy`, `vertical-datum`, `remote-sensing`, `xarray`, `python` |
+| Topics | The keywords `[project]` in `pyproject.toml` declares, which `mise run gha:sync:rulesets` sends as the repository's topics |
 
 ## Tone
 
@@ -186,7 +186,7 @@ The modules under `docs/.vitepress/lib/shared/` hold what the site computes apar
 - The wordmark's letter color settled as Toronto Mid with its chroma halved, `#8792ac`, which is `CHROMA = 0.5` in `docs/identity/render.py` with `LETTERS` at 27% and `TURN` at 0, picked from the greens and grays on the identity page after the violet turns were dropped
 - The label set settled after two adversarial reviews and the user's notes, and its colors follow the order in Label Colors above, with `🧭 model` added later for the estimator work in Cashmere, `✨ discovery` added later still in Darkest Forest for work that ends in a finding, and `🌗 analysis` narrowed to the matchup, the error budget, and the figures
 - The marks settled with the user keeping the first draft except the shark on `🦈 Audit`, the mask on `🤿 Suite` and the testing header, the full moon on the releasing header, and the gate renamed `⚓ All Clear` in the workflow, the ruleset context, and every doc
-- The site rows' marks settled with the user picking the boatbuilder's saw on `🪚 Build`, the sponge on `🧽 Lint`, the signal flag on `🚩 Types`, the goggles on `🥽 Vitest` beside the mask on `🤿 Suite`, the bailer on `🪣 Cruft`, and the anchor chain on `⛓️ Links` ahead of `⚓ All Clear`, after a first set of reef animals read as too tropical and a second set of general programming glyphs read as unrelated to the rows' names, and the backpack of `🎒 Setting Up` went to the two Kit jobs of `🌊 Warm` alongside them, since both install the toolchain
+- The site rows' marks settled with the user picking the boatbuilder's saw on `🪚 Build`, the sponge on `🧽 Lint`, the signal flag on `🚩 Types`, the goggles on `🥽 Vitest` beside the mask on `🤿 Suite`, the bailer on `🪣 Cruft`, and the anchor chain on `⛓️ Links` ahead of `⚓ All Clear`, after a first set of reef animals read as too tropical and a second set of general programming glyphs read as unrelated to the rows' names, and the backpack of `🎒 Setting Up` went to the Kit jobs of `🌊 Warm` alongside them, since each installs the toolchain
 
 ## The Identity Page
 

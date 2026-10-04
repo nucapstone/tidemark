@@ -7,9 +7,9 @@ Parquet leave behind, and the frame the saved ranges and a provided file
 make together.
 """
 
-from collections.abc import Callable, Sequence
-from common.services import Answered, erddap_info, erddap_nothing, erddap_readings, erddap_refusal, erddap_series
-from common.services import erddap_tally
+from collections.abc import Sequence
+from common.services import Answered, Answering, erddap_info, erddap_nothing, erddap_readings, erddap_refusal
+from common.services import erddap_series, erddap_tally
 from datetime        import UTC, date, datetime, timedelta, tzinfo
 from operator        import attrgetter
 from pathlib         import Path
@@ -112,7 +112,7 @@ def tallied(held: DataFrame, month: datetime) -> list[Answered]:
     ids = ["after a range of 30 days", "under 30 days of shorter ranges"]
 )
 def test_a_fetch_asks_for_the_days_whose_tallies_differ_from_the_gauges(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     covered   : Range,
     frozen    : datetime
@@ -146,7 +146,7 @@ def test_a_fetch_asks_for_the_days_whose_tallies_differ_from_the_gauges(
 
 
 def test_a_dataset_the_erddap_holds_no_reading_for_keeps_the_gauges_readings(
-    answering : Callable,
+    answering : Answering,
     bath      : Series
 ):
     """
@@ -169,7 +169,7 @@ def test_a_dataset_the_erddap_holds_no_reading_for_keeps_the_gauges_readings(
 
 
 def test_a_fetch_joins_30_shorter_ranges_on_disk_before_asking_for_the_rest(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     frozen    : datetime,
     june      : Span
@@ -218,7 +218,7 @@ def test_a_fetch_joins_30_shorter_ranges_on_disk_before_asking_for_the_rest(
 
 
 def test_a_fetch_joins_shorter_ranges_on_disk_once_they_span_30_days(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     frozen    : datetime
 ):
@@ -258,7 +258,7 @@ def test_a_fetch_joins_shorter_ranges_on_disk_once_they_span_30_days(
 
 
 def test_a_fetch_names_how_many_readings_it_fetched_and_the_days_the_gauge_holds(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     frozen    : datetime
 ):
@@ -298,7 +298,7 @@ def test_a_fetch_names_how_many_readings_it_fetched_and_the_days_the_gauge_holds
 
 
 def test_a_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_series(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     frozen    : datetime
 ):
@@ -331,7 +331,7 @@ def test_a_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_series(
 
 
 def test_a_fetch_of_a_gauge_that_stopped_reporting_asks_for_its_tallies_alone(
-    answering : Callable,
+    answering : Answering,
     bath      : Series
 ):
     """
@@ -353,7 +353,7 @@ def test_a_fetch_of_a_gauge_that_stopped_reporting_asks_for_its_tallies_alone(
 
 
 def test_a_fetch_of_a_gauge_whose_ranges_hold_no_reading_asks_for_its_whole_series(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     frozen    : datetime
 ):
@@ -375,7 +375,7 @@ def test_a_fetch_of_a_gauge_whose_ranges_hold_no_reading_asks_for_its_whole_seri
 
 
 def test_a_fetch_removes_each_range_one_fetched_after_it_covers(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     frozen    : datetime
 ):
@@ -404,7 +404,7 @@ def test_a_fetch_removes_each_range_one_fetched_after_it_covers(
 
 
 def test_a_fetch_saving_a_range_under_the_name_one_already_takes_keeps_it(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     frozen    : datetime
 ):
@@ -430,7 +430,7 @@ def test_a_fetch_saving_a_range_under_the_name_one_already_takes_keeps_it(
 
 
 def test_a_fetch_that_stopped_after_its_manifest_counts_as_holding_nothing(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     june      : Span
 ):
@@ -452,7 +452,7 @@ def test_a_fetch_that_stopped_after_its_manifest_counts_as_holding_nothing(
 
 
 def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_again(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     frozen    : datetime
 ):
@@ -483,7 +483,7 @@ def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_agai
 
 
 def test_a_fetch_whose_refusal_the_columns_do_not_explain_raises_and_keeps_its_ranges(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     frozen    : datetime
 ):
@@ -508,7 +508,7 @@ def test_a_fetch_whose_refusal_the_columns_do_not_explain_raises_and_keeps_its_r
 
 
 def test_a_join_of_a_dataset_publishing_other_columns_fetches_the_whole_series(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     frozen    : datetime
 ):
@@ -543,7 +543,7 @@ def test_a_join_of_a_dataset_publishing_other_columns_fetches_the_whole_series(
 
 
 def test_a_join_under_the_name_a_range_already_takes_keeps_that_file(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     frozen    : datetime,
     june      : Span
@@ -588,7 +588,7 @@ def test_a_join_under_the_name_a_range_already_takes_keeps_that_file(
 
 
 def test_a_patch_the_erddap_answers_with_no_reading_leaves_the_day_as_it_was(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     june      : Span
 ):
@@ -765,7 +765,7 @@ def test_a_range_refuses_an_instant_without_a_time_zone():
 
 
 def test_a_range_the_erddap_holds_nothing_for_is_saved_as_an_empty_series(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     june      : Span
 ):
@@ -811,7 +811,7 @@ def test_a_provided_file_reads_each_time_as_utc(bath: Series, june: Span, time: 
 
 
 def test_a_refresh_fetches_the_whole_series_and_removes_every_range_it_held(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     frozen    : datetime
 ):
@@ -832,7 +832,7 @@ def test_a_refresh_fetches_the_whole_series_and_removes_every_range_it_held(
 
 
 def test_a_refresh_the_erddap_answers_with_no_reading_keeps_the_gauges_readings(
-    answering : Callable,
+    answering : Answering,
     bath      : Series
 ):
     """
@@ -852,7 +852,7 @@ def test_a_refresh_the_erddap_answers_with_no_reading_keeps_the_gauges_readings(
 
 
 def test_a_refusal_other_than_an_empty_range_raises_and_leaves_no_range(
-    answering : Callable,
+    answering : Answering,
     bath      : Series
 ):
     """
@@ -1136,7 +1136,7 @@ def test_a_tally_is_asked_for_as_csv_through_the_erddaps_order_by_filters():
     ids = ["a reading the ERDDAP revised", "a reading that reached the ERDDAP late"]
 )
 def test_a_day_whose_tally_changed_before_the_newest_is_patched_into_its_file(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     changed   : list[int],
     held      : list[float],
@@ -1165,7 +1165,7 @@ def test_a_day_whose_tally_changed_before_the_newest_is_patched_into_its_file(
 
 
 def test_an_answer_holding_no_reading_leaves_the_readings_a_gauge_holds_in_place(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     frozen    : datetime
 ):
@@ -1193,7 +1193,7 @@ def test_an_answer_holding_no_reading_leaves_the_readings_a_gauge_holds_in_place
 
 
 def test_an_answer_that_is_not_parquet_raises_and_leaves_no_range(
-    answering : Callable,
+    answering : Answering,
     bath      : Series
 ):
     """
@@ -1265,7 +1265,7 @@ def test_a_range_refuses_an_end_at_or_before_its_start(end: tuple[int, ...]):
 
 
 def test_consecutive_days_whose_tallies_changed_are_patched_as_one_run(
-    answering : Callable,
+    answering : Answering,
     bath      : Series,
     june      : Span
 ):

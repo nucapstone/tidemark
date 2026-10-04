@@ -7,6 +7,7 @@ a diff.
 """
 
 from collections.abc   import Callable
+from common.tasks      import TaskLoader
 from json              import dumps
 from pathlib           import Path
 from pytest            import MonkeyPatch, fixture, mark, raises
@@ -16,16 +17,16 @@ from subprocess        import CalledProcessError
 from syrupy.assertion  import SnapshotAssertion
 from types             import ModuleType
 
-type Loader = Callable[[str], ModuleType]
+type BumpLoader = Callable[[str], ModuleType]
 
 
 @fixture
 def bump(
     fp          : FakeProcess,
-    load_task   : Callable[[str], ModuleType],
+    load_task   : TaskLoader,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
-) -> Loader:
+) -> BumpLoader:
     """
     Writes a scratch `CITATION.cff` at version `0.2.0` and enters its
     directory, with every `uv` and `gh` command the task runs answered by
@@ -69,7 +70,7 @@ def bump(
     ids = ["no-milestone", "failed-read"]
 )
 def test_a_bump_that_reads_no_due_date_leaves_every_file_as_it_was(
-    bump       : Loader,
+    bump       : BumpLoader,
     failure    : type[BaseException],
     fp         : FakeProcess,
     match      : str | None,
@@ -95,7 +96,7 @@ def test_a_bump_that_reads_no_due_date_leaves_every_file_as_it_was(
 
 @mark.parametrize("line", ["date-released", "version"])
 def test_a_citation_missing_a_line_the_bump_rewrites_leaves_every_file_as_it_was(
-    bump     : Loader,
+    bump     : BumpLoader,
     fp       : FakeProcess,
     line     : str,
     tmp_path : Path
@@ -122,7 +123,7 @@ def test_a_citation_missing_a_line_the_bump_rewrites_leaves_every_file_as_it_was
 
 
 def test_a_failed_version_write_leaves_the_citation_on_the_new_version(
-    bump     : Loader,
+    bump     : BumpLoader,
     fp       : FakeProcess,
     tmp_path : Path
 ):
@@ -143,7 +144,7 @@ def test_a_failed_version_write_leaves_the_citation_on_the_new_version(
 
 
 def test_the_bump_runs_the_commands_its_snapshot_holds(
-    bump     : Loader,
+    bump     : BumpLoader,
     fp       : FakeProcess,
     snapshot : SnapshotAssertion
 ):
@@ -159,7 +160,7 @@ def test_the_bump_runs_the_commands_its_snapshot_holds(
 
 
 def test_the_citation_takes_the_version_and_the_day_its_release_ships(
-    bump     : Loader,
+    bump     : BumpLoader,
     tmp_path : Path
 ):
     """

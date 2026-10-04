@@ -1,24 +1,27 @@
 """
-Holds the runner the command's tests share and the record it returns.
+Holds the runner the command's tests share and the record it returns, beside
+`account`, which poses the login `earthaccess.login` returns.
 """
 
-from dataclasses  import dataclass
+from datetime     import date
+from earthaccess  import Auth
 from functools    import partial
+from pydantic     import BaseModel
 from pytest       import raises
 from rich.console import Console
 
-from tidemark.cli import app
+from tidemark.cli       import app
+from tidemark.cli.login import Login
 
 
-@dataclass(frozen=True)
-class CliRun:
+class CliRun(BaseModel, extra="forbid", frozen=True):
     """
-    Holds what one `tidemark` invocation produced, with the line it returned
+    What one `tidemark` invocation produced, with the line it returned
     kept apart from the message it wrote, since a shell reads the two from
     different streams.
     """
 
-    code   : int
+    code   : str | int | None
     errors : str
     output : str
 
@@ -41,6 +44,29 @@ class CliRun:
             whatever width the console wrapped it to.
         """
         return " ".join(self.output.split())
+
+
+def account(
+    expires  : date | None = None,
+    token    : str | None  = None,
+    username : str | None  = None
+) -> Login:
+    """
+    Poses the login `earthaccess.login` returns.
+
+    Returns:
+        The `Auth` that call returns, carrying the account `username`, the
+        access token `token`, and `expires` written the way Earthdata's
+        token response writes it.
+    """
+    login       = Auth()
+    login.token = {
+        "access_token"    : token,
+        "expiration_date" : expires and f"{expires:%m/%d/%Y}"
+    }
+    login.username = username
+
+    return login
 
 
 def invoke(*argv: str) -> CliRun:
