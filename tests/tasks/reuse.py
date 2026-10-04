@@ -7,6 +7,7 @@ then reads the outputs the task emits and the downloads it runs.
 """
 
 from collections.abc   import Callable
+from common.tasks      import TaskLoader
 from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
@@ -14,7 +15,8 @@ from pytest_subprocess import FakeProcess
 from shlex             import split
 from subprocess        import CalledProcessError
 from types             import ModuleType
-from yaml              import safe_load
+
+from tidemark.repo.tree import Tree
 
 type Poser = Callable[..., ModuleType]
 COMMIT     = "c" * 40
@@ -45,9 +47,7 @@ def attached() -> dict[str, str]:
     return {
         row["report"]: row["command"]
         for name in ("ci.yml", "site.yml")
-        for row in safe_load(
-            (Path(".github/workflows") / name).read_text(encoding="utf-8")
-        )["jobs"]["check"]["strategy"]["matrix"]["include"]
+        for row in Tree().jobs[Path(".github/workflows", name)]["check"].matrix
         if "report" in row
     }
 
@@ -57,9 +57,7 @@ def build() -> dict:
     Reads the `🌊 Build` job of the `🌊 Pages` workflow as its file declares
     it.
     """
-    return safe_load(Path(".github/workflows/pages.yml").read_text(encoding="utf-8"))[
-        "jobs"
-    ]["build"]
+    return Tree().workflows[Path(".github/workflows/pages.yml")]["build"]
 
 
 def run(
@@ -89,7 +87,7 @@ def run(
 @fixture
 def merged(
     fp          : FakeProcess,
-    load_task   : Callable[[str], ModuleType],
+    load_task   : TaskLoader,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ) -> Poser:
@@ -259,6 +257,26 @@ def test_a_commit_no_pull_request_merged_has_no_report_reused(
     assert capsys.readouterr().out == ""
 
 
+def test_a_failed_download_stops_the_task(
+    fp       : FakeProcess,
+    merged   : Poser,
+    tmp_path : Path
+):
+    """
+    Asserts that a download `gh` refuses stops the task, so a report it
+    could not unpack never reaches the build as reused. The failing answer
+    is registered before the fixture's, so it is the first one the task
+    reads.
+    """
+    fp.register(["gh", "run", "download", fp.any()], returncode=1)
+
+    with raises(CalledProcessError):
+        merged({1: [artifact("python-coverage", 11)]}, [run(1, "ci")]).main(
+            "python-coverage",
+            into = tmp_path
+        )
+
+
 def test_a_failed_read_of_the_merged_pull_request_stops_the_task(
     fp       : FakeProcess,
     merged   : Poser,
@@ -301,7 +319,7 @@ def test_the_build_job_holds_the_reads_the_reuse_task_makes():
 
 
 def test_the_build_reuses_every_report_a_pull_request_row_attaches(
-    load_task: Callable[[str], ModuleType]
+    load_task: TaskLoader
 ):
     """
     Asserts the names the `🌊 Build` job passes the reuse task, the report

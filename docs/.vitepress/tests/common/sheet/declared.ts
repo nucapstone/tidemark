@@ -75,21 +75,22 @@ const varsIn = (tokens: TokenOrValue[]): Variable[] => tokens.flatMap(token => {
 })
 
 /**
- * Every length and keyword a parsed value holds at any depth, in order, with a
- * slice's `fill`, each length to the thousandth, since the parser holds
- * `1.4rem` a hair under it in single precision.
+ * Every length, keyword, and numeric font weight a parsed value holds at any
+ * depth, in order, with a slice's `fill`, each length to the thousandth, since
+ * the parser holds `1.4rem` a hair under it in single precision.
  */
 export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, type, unit, value: held }) => {
   if (typeof unit === 'string' && typeof held === 'number') return `${Math.round(held * 1000) / 1000}${unit}`
   if (type === 'ident' && typeof held === 'string') return held
+  if (type === 'weight' && typeof held === 'number') return String(held)
   return fill === true ? 'fill' : undefined
 })
 
 /**
  * One declaration a rule makes, read once, as the name the parser files it
  * under beside what its value holds, meaning the custom properties it reads,
- * its literal times, its lengths and keywords, a percentage it sets, and the
- * bare number it sets.
+ * its literal times, its lengths, keywords, and numeric font weights, a
+ * percentage it sets, and the bare number it sets.
  */
 export class Declared {
   readonly amount  : number | undefined

@@ -17,7 +17,6 @@ export const IDENTITY = [
  * suite. Two drawings in one section follow each other in the order listed.
  */
 export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
-  [sectionPage('methods', 'graph')]      : [{ after: 'Declaring a Step', draw: 'graph' }],
   [sectionPage('reference', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
   [sectionPage('reference', 'identity')] : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('sources', 'coverage')]   : [{ after: 'The Two Filters', draw: 'coast' }],
@@ -27,6 +26,11 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'Distance and Survey',   draw: 'identity' },
     { after: 'Distance and Survey',   draw: 'cadence'  },
     { after: 'The Height From Orbit', draw: 'anchors'  }
+  ],
+
+  [sectionPage('methods', 'graph')]: [
+    { after: 'Declaring a Step',    draw: 'graph'    },
+    { after: 'Checking Each Table', draw: 'promises' }
   ],
 
   [sectionPage('methods', 'schedule')]: [

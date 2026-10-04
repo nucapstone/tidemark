@@ -12,9 +12,11 @@ from pytest          import CaptureFixture, MonkeyPatch, fixture, mark
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY, StationSchema
 
+type Assembling = Callable[[Catalog], None]
+
 
 @fixture
-def assembling(monkeypatch: MonkeyPatch) -> Callable[[Catalog], None]:
+def assembling(monkeypatch: MonkeyPatch) -> Assembling:
     """
     Hands a test the means to pose what a rebuild would return, without a
     request reaching any service.
@@ -51,7 +53,7 @@ def stations(shipped: Path) -> DataFrame:
     ids = ["matching", "drifted"]
 )
 def test_catalog_command_exits_on_whether_the_table_matches(
-    assembling : Callable,
+    assembling : Assembling,
     dropped    : int,
     expected   : int,
     stations   : DataFrame
@@ -66,7 +68,7 @@ def test_catalog_command_exits_on_whether_the_table_matches(
 
 
 def test_catalog_command_reports_every_notice_above_the_drift(
-    assembling : Callable,
+    assembling : Assembling,
     capsys     : CaptureFixture,
     stations   : DataFrame
 ):
@@ -92,7 +94,7 @@ def test_catalog_command_reports_every_notice_above_the_drift(
 
 
 def test_catalog_command_writes_only_when_it_is_not_checking(
-    assembling : Callable,
+    assembling : Assembling,
     shipped    : Path,
     stations   : DataFrame
 ):

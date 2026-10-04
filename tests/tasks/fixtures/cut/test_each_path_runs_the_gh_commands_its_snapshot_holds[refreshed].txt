@@ -1,5 +1,5 @@
-gh api --method GET --paginate 'repos/{owner}/{repo}/releases' --jq '.[] | select(.tag_name == "0.2.0") | {body: (.body // ""), draft, url: .html_url}'
-gh api 'repos/{owner}/{repo}/releases/generate-notes' -f tag_name=0.2.0 -f target_commitish=main --jq .body
+gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
+gh api 'repos/{owner}/{repo}/releases/generate-notes' -f tag_name=0.2.0 -f target_commitish=main
 gh release edit 0.2.0 --notes 'Two sentences of context.
 
 <!-- Release notes generated using configuration in .github/release.yml at main -->

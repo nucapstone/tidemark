@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect, it }   from 'vitest'
-import { nextTick }               from 'vue'
+import { DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
+import { describe, expect, it }               from 'vitest'
+import { nextTick }                           from 'vue'
 
 import { heroStrip }           from '../../../../../lib/shared/front/strip/hero.ts'
 import * as strip              from '../../../../../lib/shared/front/strip/strip.ts'
@@ -10,8 +10,14 @@ import { PAUSES }              from '../../../../../lib/shared/timing.ts'
 import { Marquee, painting }   from '../../../../../theme/components/front/strip/marquee.ts'
 import { after, seeing, test } from '../../../../common/mounting.ts'
 
-const FRAME = strip.frameAt(strip.readings(), 0.2, 0)
-const STAMP = 'stamped'
+/**
+ * The events a finger's touch ends on, where a tap lifts off where it landed
+ * and a touch that scrolls the page ends when the browser cancels it.
+ */
+const ENDINGS = { scrolls: ['pointercancel'], taps: ['pointerup', 'click'] } as const
+const FRAME   = strip.frameAt(strip.readings(), 0.2, 0)
+const PIN     = `.tm-strip-plate [data-entry="place"] .${strip.hook('pin')}`
+const STAMP   = 'stamped'
 
 /**
  * The strip as the page draws it, painted at a frame taken while the beam is
@@ -51,18 +57,51 @@ const written = (face: Element, mark: strip.Hook, named: string): (string | null
   [...face.querySelectorAll(`.${strip.hook(mark)}`)].map(node => node.getAttribute(named))
 
 /**
- * The entry the strip lights, as the figure names it, beside the tile the key
- * lights with it.
+ * What `selector` finds on the page, where the strip is set.
  */
-const lit = (drawn: VueWrapper): (string | undefined)[] =>
-  [drawn.get('figure').attributes('data-lit'), drawn.find('.tm-key-lit').attributes('data-entry')]
+const found = (selector: string): DOMWrapper<Element> => new DOMWrapper(document.querySelector(selector)!)
 
 /**
- * A pointer of `kind` crossing onto what `selector` finds in the strip, then
- * waiting as long as the strip waits to settle.
+ * The entry the strip lights, as the figure names it, beside every tile the key
+ * lights with it.
  */
-const pointing = async (drawn: VueWrapper, selector: string, kind = 'mouse'): Promise<void> => {
-  await drawn.get(selector).trigger('pointerover', { pointerType: kind })
+const lit = (): (string | undefined)[] => [
+  found('figure').attributes('data-lit'),
+  ...[...document.querySelectorAll<HTMLElement>('.tm-key-lit')].map(one => one.dataset.entry)
+]
+
+/**
+ * A pointer of `kind` crossing onto what `selector` finds, then waiting as long
+ * as the strip waits to settle.
+ */
+const pointing = async (selector: string, kind = 'mouse'): Promise<void> => {
+  await found(selector).trigger('pointerover', { pointerType: kind })
+  await after(PAUSES.strip)
+}
+
+/**
+ * The strip on the page itself, where a press anywhere reaches the window.
+ */
+const placed = (): VueWrapper => mount(Marquee, { attachTo: document.body })
+
+/**
+ * The selector of the tile the key sets for `entry`.
+ */
+const tile = (entry: strip.KeyEntry): string => `.tm-key-tile[data-entry="${entry}"]`
+
+/**
+ * A finger landing on what `selector` finds and ending as `finger` says, then
+ * leaving the key's caption where it landed inside it, since `pointerleave`
+ * never bubbles, and waiting as long as the strip waits to settle. Each event
+ * is dispatched as its `trigger` is called, so they reach the strip in order.
+ */
+const touching = async (selector: string, finger: keyof typeof ENDINGS = 'taps'): Promise<void> => {
+  const spot = found(selector)
+  await Promise.all(['pointerover', 'pointerdown', ...ENDINGS[finger]].map(type =>
+    spot.trigger(type, { pointerType: 'touch' })))
+  if (spot.element.closest('figcaption')) {
+    await found('figcaption').trigger('pointerleave', { pointerType: 'touch' })
+  }
   await after(PAUSES.strip)
 }
 
@@ -166,46 +205,91 @@ describe('the strip on the page', () => {
   })
 })
 
-describe('lighting an entry', () => {
-  test('lights the entry a reader points at on the key, on the drawing and on the key alike', async () => {
-    const drawn = mount(Marquee)
-    await pointing(drawn, '.tm-key-tile[data-entry="d"]')
-    expect(lit(drawn)).toStrictEqual(['d', 'd'])
+describe('pointing at the drawing', () => {
+  test.each([
+    { gesture: 'a mouse points at', reach: pointing },
+    { gesture: 'a finger taps',     reach: touching }
+  ])('lights nothing where $gesture a mark of the drawing', async ({ reach }) => {
+    placed()
+    await reach(PIN)
+    expect(lit()).toStrictEqual([undefined])
   })
+})
 
-  test('lights the entry whose marks a reader points at on the drawing', async () => {
-    const drawn = mount(Marquee)
-    await pointing(drawn, `[data-entry="place"] .${strip.hook('pin')}`)
-    expect(lit(drawn)).toStrictEqual(['place', 'place'])
-  })
-
-  test('lights nothing for a mark two entries share', async () => {
-    const drawn = mount(Marquee)
-    await pointing(drawn, '[data-entry="d z"]')
-    expect(drawn.get('figure').attributes('data-lit')).toBeUndefined()
+describe('lighting an entry with a mouse or a pen that hovers', () => {
+  test.each(['mouse', 'pen'])('lights the entry whose tile a %s points at', async kind => {
+    placed()
+    await pointing(tile('d'), kind)
+    expect(lit()).toStrictEqual(['d', 'd'])
   })
 
   test('keeps an entry lit while the pointer crosses the gap onto the next one', async () => {
-    const drawn = mount(Marquee)
-    await pointing(drawn, '.tm-key-tile[data-entry="h"]')
-    await drawn.get('.tm-key-tiles').trigger('pointerover', { pointerType: 'mouse' })
+    placed()
+    await pointing(tile('h'))
+    await found('.tm-key-tiles').trigger('pointerover', { pointerType: 'mouse' })
     await after(PAUSES.strip - 1)
-    expect(drawn.get('figure').attributes('data-lit')).toBe('h')
-    await pointing(drawn, '.tm-key-tile[data-entry="z"]')
-    expect(lit(drawn)).toStrictEqual(['z', 'z'])
+    expect(found('figure').attributes('data-lit')).toBe('h')
+    await pointing(tile('z'))
+    expect(lit()).toStrictEqual(['z', 'z'])
+  })
+
+  test('lights the whole drawing a beat after a mouse rests between two tiles', async () => {
+    placed()
+    await pointing(tile('h'))
+    await pointing('.tm-key-tiles')
+    expect(lit()).toStrictEqual([undefined])
+  })
+
+  test.each(['mouse', 'pen'])('lights the whole drawing a beat after a %s leaves the key', async kind => {
+    placed()
+    await pointing(tile('pass'), kind)
+    await found('figcaption').trigger('pointerleave', { pointerType: kind })
+    await after(PAUSES.strip - 1)
+    expect(found('figure').attributes('data-lit')).toBe('pass')
+    await after(1)
+    expect(lit()).toStrictEqual([undefined])
+  })
+})
+
+describe('lighting an entry with a finger', () => {
+  test('lights nothing where a finger lands on a tile and moves the page', async () => {
+    placed()
+    await touching(tile('d'), 'scrolls')
+    expect(lit()).toStrictEqual([undefined])
+  })
+
+  test('keeps the entry a finger taps lit once the finger lifts off its tile', async () => {
+    placed()
+    await touching(tile('h'))
+    expect(lit()).toStrictEqual(['h', 'h'])
   })
 
   test.each([
-    { kind: 'mouse', stays: undefined },
-    { kind: 'touch', stays: 'pass'    }
-  ])(
-    'lights the whole drawing again once a $kind leaves the strip, unless it lifted off',
-    async ({ kind, stays }) => {
-      const drawn = mount(Marquee)
-      await pointing(drawn, '.tm-key-tile[data-entry="pass"]', kind)
-      await drawn.get('figure').trigger('pointerleave', { pointerType: kind })
-      await after(PAUSES.strip)
-      expect(drawn.get('figure').attributes('data-lit')).toBe(stays)
-    }
-  )
+    { next: 'h', where: 'the tile it lit' },
+    { next: 'z', where: 'another tile'    }
+  ] as const)('lights the tile the next tap lands on where that is $where', async ({ next }) => {
+    placed()
+    await touching(tile('h'))
+    await touching(tile(next))
+    expect(lit()).toStrictEqual([next, next])
+  })
+
+  test('keeps the entry a finger tapped lit where the next press on its tile moves the page', async () => {
+    placed()
+    await touching(tile('h'))
+    await touching(tile('h'), 'scrolls')
+    expect(lit()).toStrictEqual(['h', 'h'])
+  })
+
+  test.each([
+    { press: PIN,             where: 'on the drawing'    },
+    { press: '.tm-key-tiles', where: 'between two tiles' },
+    { press: tile('z'),       where: 'on another tile'   },
+    { press: 'body',          where: 'off the strip'     }
+  ])('lets the entry a finger tapped go once the next press lands $where', async ({ press }) => {
+    placed()
+    await touching(tile('place'))
+    await touching(press, 'scrolls')
+    expect(lit()).toStrictEqual([undefined])
+  })
 })
