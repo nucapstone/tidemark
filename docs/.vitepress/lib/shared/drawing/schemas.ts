@@ -181,6 +181,11 @@ export const GAUGE: Gauge     = {
   overhang : 12,
   post     : { at: 62, to: 96 }
 }
+/**
+ * How much of what lies beneath it a half swath covers, so one to four laid
+ * over one another cover 20, 36, 49, and 59% of the water.
+ */
+export const HALF = 0.2
 export const PLATE: Plate = {
   height : 300,
   inset  : 14,

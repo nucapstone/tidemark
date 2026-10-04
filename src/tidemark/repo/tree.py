@@ -2,16 +2,21 @@
 Holds `Tree`, which reads the checkout in the working directory for the
 repository audit, opening each file and parsing each document once however
 many checks read it. Every path it reads is relative to the working
-directory, so the audit runs from the root of a clone.
+directory, so the audit runs from the root of a clone. `Tree` reads a
+shebang through `hooks.shell`, which sits under `.claude/` rather than in
+the package, so this module imports only inside a checkout.
 """
 
 from functools     import cached_property
+from os            import X_OK, access
 from pathlib       import Path
 from pydantic      import BaseModel, PrivateAttr
 from pydantic_core import from_json
 from tomllib       import loads
+from urllib.parse  import urlsplit
 from yaml          import safe_load
 
+from hooks.shell           import Interpreter, argv, captures, stripped
 from tidemark.repo.schemas import Job, Task
 
 
@@ -24,6 +29,23 @@ class Tree(BaseModel, extra="forbid", frozen=True):
     _documents : dict[Path, dict] = PrivateAttr(default_factory=dict)
     _texts     : dict[Path, str]  = PrivateAttr(default_factory=dict)
 
+    @property
+    def domain(self) -> str:
+        """
+        Reads the domain the `Homepage` address names, meaning the address
+        without its scheme or its path, which the repository carries as its
+        homepage and its Pages site takes as its domain.
+        """
+        return urlsplit(self.homepage).netloc
+
+    @property
+    def homepage(self) -> str:
+        """
+        Reads the `Homepage` address `[project.urls]` in `pyproject.toml`
+        declares.
+        """
+        return self.pyproject["project"]["urls"]["Homepage"]
+
     @cached_property
     def jobs(self) -> dict[Path, dict[str, Job]]:
         """
@@ -34,6 +56,14 @@ class Tree(BaseModel, extra="forbid", frozen=True):
             path: {name: Job.model_validate(job) for name, job in jobs.items()}
             for path, jobs in self.workflows.items()
         }
+
+    @property
+    def keywords(self) -> list[str]:
+        """
+        Reads the keywords `[project]` in `pyproject.toml` declares, which
+        are the repository's topics.
+        """
+        return self.pyproject["project"]["keywords"]
 
     @cached_property
     def manifests(self) -> list[Path]:
@@ -48,12 +78,41 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         )
 
     @cached_property
+    def pyproject(self) -> dict:
+        """
+        Parses `pyproject.toml`, the manifest declaring the project, its
+        build requirements, and its build constraints.
+        """
+        return self.parsed("pyproject.toml")
+
+    @cached_property
+    def scripts(self) -> list[Path]:
+        """
+        Finds every script in the directory the `_.path` of the `[env]`
+        block in `.mise/config.toml` puts on the path, meaning each file
+        there a shell can run, which leaves out a `.DS_Store` or an editor's
+        swap file beside them.
+        """
+        folder = Path(self.parsed(".mise/config.toml")["env"]["_"]["path"])
+        return sorted(
+            path for path in folder.iterdir() if path.is_file() and access(path, X_OK)
+        )
+
+    @cached_property
     def tasks(self) -> dict[str, Task]:
         """
         Indexes every task the checkout declares by its own name, hidden
         ones included and global ones left out.
         """
         return {task.name: task for task in Task.listed()}
+
+    @cached_property
+    def tools(self) -> dict[str, str]:
+        """
+        Reads the version `.mise/config.toml` pins for each tool, under the
+        name its `[tools]` table gives it.
+        """
+        return self.parsed(".mise/config.toml")["tools"]
 
     @cached_property
     def workflow_steps(self) -> list[tuple[Path, dict]]:
@@ -87,6 +146,19 @@ class Tree(BaseModel, extra="forbid", frozen=True):
             if path.suffix in {".yaml", ".yml"}
         }
 
+    @staticmethod
+    def invoked(line: str) -> list[tuple[str, ...]]:
+        """
+        Reads the argument vector of every command `line` runs.
+
+        A shebang is a comment to the shell, so the words it hands its
+        interpreter are read as a command of their own, with `stripped`
+        reading an `env -S` there as it does anywhere else.
+        """
+        return [stripped(argv(node)) for node in captures(
+            line.strip().removeprefix("#!")
+        )["command"]]
+
     def parsed(self, path: str | Path) -> dict:
         """
         Parses the document at `path` on the first call for it, as TOML for
@@ -114,11 +186,17 @@ class Tree(BaseModel, extra="forbid", frozen=True):
 
     def shell(self, path: str | Path) -> bool:
         """
-        Reads whether a shell runs the file at `path`, which its shebang
-        decides, since Python reads a Python task's body rather than a
-        shell, so a command its docstring mentions is not a command it runs.
+        Reads whether a shell runs the file at `path`, meaning the program
+        its shebang runs is a POSIX shell `Interpreter` declares. Python
+        reads a Python task's body rather than a shell, so a command its
+        docstring mentions is not a command it runs.
         """
-        return "bash" in self.read(path).partition("\n")[0]
+        shebang = self.read(path).partition("\n")[0]
+        return any(
+            interpreter.shell
+            for head, *_ in filter(None, self.invoked(shebang))
+            if (interpreter := Interpreter.from_head(head))
+        )
 
     def triggers(self, path: Path) -> dict:
         """

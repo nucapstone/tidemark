@@ -10,7 +10,6 @@ const optionOf = (name: string): commands.Option =>
 describe('the picker a blank opens', () => {
   it.each([
     { kind: 'words', name: 'GAUGES' },
-    { kind: 'date', name: '--start' },
     { kind: 'number', name: '--radius-m' },
     { kind: 'choice', name: '--quality-flag' }
   ])('is a $kind for $name', ({ kind, name }) => {
@@ -20,8 +19,6 @@ describe('the picker a blank opens', () => {
 
 describe('what a blank reads', () => {
   it.each([
-    { name: '--start', reads: 'Jan 19, 2023', value: '2023-01-19' },
-    { name: '--start', reads: 'a day', value: '' },
     { name: '--radius-m', reads: '20,000', value: '20000' },
     { name: '--radius-m', reads: '', value: '' },
     { name: '--quality-flag', reads: 'suspect', value: 'suspect' },
@@ -38,12 +35,11 @@ describe('what a blank reads', () => {
   })
 
   it.each([
-    '--start', '--radius-m', '--quality-flag', 'GAUGES', 'KEYS', 'STEPS'
+    '--radius-m', '--quality-flag', 'GAUGES', 'KEYS', 'STEPS'
   ])('reads its widest for %s', name => {
     const option = optionOf(name)
     const held   = {
       choice : option.choices,
-      date   : ['2023-01-19', '2026-09-30'],
       number : ['1000', '50000'],
       words  : [
         '',

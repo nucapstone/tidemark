@@ -4,25 +4,31 @@
 
 ## Running a Subcommand
 
-Every subcommand runs through `uv run`, which builds the environment from `uv.lock` before it runs anything:
+A subcommand a reader types runs through `.mise/bin/tidemark`, a script that passes it to `uv run --exact --locked`, so the environment is built from `uv.lock` before anything runs. `mise` puts the script on the path of a shell set up as [From a Fresh Clone](../reproduce/clone.md) describes:
 
 ```bash
-uv run tidemark catalog
+tidemark catalog
 ```
 
-The subcommands that reach a service or clear what a fetch wrote also have a [`mise`](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them.
+The subcommands that reach a service or clear what a fetch wrote also have a [`mise`](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task runs the command from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them.
 
 `--help` and `--version` describe the interface without running any of it.
 
 | **Invocation** | **What It Reports** |
 |---|---|
-| `uv run tidemark --help` | *Every subcommand, one line each* |
-| `uv run tidemark catalog --help` | *One subcommand alone, with each option it takes* |
-| `uv run tidemark --version` | *The installed version* |
+| `tidemark --help` | *Every subcommand, one line each* |
+| `tidemark catalog --help` | *One subcommand alone, with each option it takes* |
+| `tidemark --version` | *The installed version* |
 
 ## Every Subcommand
 
-[Inside the Station Catalog](../sources/stations.md), [The Gauge Series](../sources/series.md#fetching-the-series), [The Satellite Passes](../sources/swot.md#fetching-the-passes), [The Analysis Graph](../methods/graph.md), and [The Pass Schedule](../methods/schedule.md) each describe what one subcommand reads and writes in full. Each section below is written from the subcommand's own docstring, whose summary and options [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, also prints as its `--help`, so a reworded option or example reaches this page through `mise run docs:render`.
+Each section below is written from the subcommand's own docstring, whose summary and options [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, also prints as its `--help`, so a reworded option or example reaches this page through `mise run docs:render`. A page of its own describes in full what each of these subcommands reads and writes:
+
+- `tidemark catalog` in [Inside the Station Catalog](../sources/stations.md)
+- `tidemark fetch gauges` in [The Gauge Series](../sources/series.md#fetching-the-series)
+- `tidemark fetch swot` in [The Satellite Passes](../sources/swot.md#fetching-the-passes)
+- `tidemark run` in [The Analysis Graph](../methods/graph.md)
+- `tidemark schedule` in [The Pass Schedule](../methods/schedule.md)
 
 <!-- tidemark-commands -->
 
@@ -41,7 +47,7 @@ tidemark cache [OPTIONS]
 Name the file holding each step's kept result, beside the steps the most recent run computed:
 
 ```bash
-uv run tidemark cache
+tidemark cache
 ```
 
 ### `tidemark catalog`
@@ -87,7 +93,7 @@ tidemark cite KEYS...
 Print the definition of each of two studies for a pull request or an issue, since a page takes its own from `mise run docs:render`:
 
 ```bash
-uv run tidemark cite lichtman2025 hay2025
+tidemark cite lichtman2025 hay2025
 ```
 
 ### `tidemark clean`
@@ -108,21 +114,22 @@ mise run data:clean
 
 ### `tidemark fetch gauges`
 
-Fetches each gauge's water level series over the span's days from the NERACOOS ERDDAP into `data/gauges/`.
+Fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, from its first reading to now, two gauges at a time.
 
-Prints one line for each gauge as its series lands, naming how many readings it fetched or kept from an earlier fetch of the same days. Prints one line for each name the station catalog lists no ERDDAP series under, beside a line naming the gauges it does, and exits 1 without fetching anything.
+For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day of a month that differs, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
+
+Prints one line for each gauge as its series lands, naming how many readings it fetched and the days its series now spans, and one line for each gauge the server refused or answered with a file that is not Parquet, then exits 1 once every other gauge is fetched. Prints one line for each name the station catalog lists no ERDDAP series under, beside a line naming the gauges it does, and exits 1 without fetching anything.
 
 ```console
-tidemark fetch gauges --start DATE --end DATE [ARGS...]
+tidemark fetch gauges [OPTIONS] [ARGS...]
 ```
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
 | `GAUGES` | Text, any number of times | Optional | *The catalog keys of the gauges to fetch, or none for every gauge whose series the NERACOOS ERDDAP publishes* |
-| `--start` | A date, as `YYYY-MM-DD` | Required | *The first and the last day to fetch, both whole and in UTC* |
-| `--end` | A date, as `YYYY-MM-DD` | Required | *The first and the last day to fetch, both whole and in UTC* |
+| `--refresh` | No value | Off | *Fetch each gauge's whole series again, replacing every range it holds* |
 
-Fetch every gauge's series over the days the task names:
+Fetch what each gauge's series lacks, from its first reading to now:
 
 ```bash
 mise run data:fetch:gauges
@@ -134,18 +141,24 @@ Name gauges after `--` to fetch those alone:
 mise run data:fetch:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
 ```
 
+Fetch each gauge's whole series again, replacing every range it holds:
+
+```bash
+mise run data:fetch:gauges -- --refresh
+```
+
 ### `tidemark fetch swot`
 
 Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.
 
-Downloads each pass `data/swot/` does not hold yet from PO.DAAC's archive, several at once, with the login `tidemark login` saved, or opens that command's prompt where none is saved. The collection, the file each pass is read from, and the reach are the ones the settings name.
+Requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for its lines that cross the box around the gauges and keeping the response as the pass's part, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. Every request goes through the login `tidemark login` saved, or through that command's prompt where none is saved. The collection, the file each pass is read from, and the reach are the ones the settings name.
 
-Prints how many passes it listed, downloaded, and kept, and how many samples it wrote and where, and exits 1 when:
+Prints how many passes it listed, fetched, and kept, and how many samples it wrote and where, and exits 1 when:
 
 - Earthdata lists no pass over the box around every gauge's reach
-- A pass has to be downloaded, no login is saved, and no terminal is attached to type one at
+- A pass has to be fetched, no login is saved, and no terminal is attached to type one at
 - Earthdata rejects the saved or the typed login
-- A pass fails to download, after the table is written from the rest
+- A pass fails to fetch, after the table is written from the rest
 
 ```console
 tidemark fetch swot [OPTIONS]
@@ -153,7 +166,7 @@ tidemark fetch swot [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--threads` | A whole number | Default `24` | *How many passes download at once* |
+| `--threads` | A whole number | Default `64` | *How many requests are in flight at once* |
 
 Fetch every pass within reach of a gauge, beside the table of their samples:
 
@@ -161,10 +174,10 @@ Fetch every pass within reach of a gauge, beside the table of their samples:
 mise run data:fetch:swot
 ```
 
-Pass `--threads` after `--` to change how many passes download at once:
+Pass `--threads` after `--` to change how many requests are in flight at once:
 
 ```bash
-mise run data:fetch:swot -- --threads 8
+mise run data:fetch:swot -- --threads 256
 ```
 
 ### `tidemark login`
@@ -206,7 +219,7 @@ mise run data:login
 Ask which source already supplies the login, without prompting and without writing anything:
 
 ```bash
-uv run tidemark login --check
+tidemark login --check
 ```
 
 ### `tidemark run`
@@ -235,13 +248,13 @@ tidemark run [OPTIONS] [ARGS...]
 Compute every step the analysis graph declares:
 
 ```bash
-uv run tidemark run
+tidemark run
 ```
 
 Name a step to compute that step and whatever it reads:
 
 ```bash
-uv run tidemark run looks
+tidemark run looks
 ```
 
 ### `tidemark schedule`

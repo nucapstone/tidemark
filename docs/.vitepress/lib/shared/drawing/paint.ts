@@ -1,5 +1,7 @@
+import { MATH }                                                    from '../identity/faces.ts'
 import { PALETTE, type Pair, type PaletteName, ROLES, SHOWN, type Scheme, swatch } from '../palette.ts'
 import * as svg                                                    from '../svg.ts'
+import { HALF }                                                     from './schemas.ts'
 
 /**
  * A drawing before its root is written, which a page and a committed file each
@@ -75,6 +77,7 @@ const MARKS = {
   footprint       : outline('accent', 4, { strokeOpacity: 0.5 }),
   glow            : outline('accent', 9, { strokeOpacity: 0.26 }),
   ground          : outline('ink', 1.25, CAPPED),
+  half            : solid('accent', { fillOpacity: HALF }),
   halo            : solid('ground'),
   key             : { overflow: 'visible', verticalAlign: 'middle' },
   known           : outline('deep', 1.5),
@@ -90,7 +93,7 @@ const MARKS = {
   ring            : outline('pulse', 1.5),
   sea             : solid('trace', { fillOpacity: 0.08 }),
   sensor          : solid('stand'),
-  serif           : { fill: token('ink'), font: `italic 19px ${FONTS.serif}`, textAnchor: 'middle' },
+  serif           : { fill: token('ink'), font: `italic 21px ${MATH}, ${FONTS.serif}`, textAnchor: 'middle' },
   shade           : outline('faint', 3.25, { strokeLinecap: 'butt', strokeOpacity: 0.3 }),
   swath           : GRADED,
   target          : outline('accent', 1.75, { fill: token('ground') }),

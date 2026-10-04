@@ -17,10 +17,10 @@ export const IDENTITY = [
  * suite. Two drawings in one section follow each other in the order listed.
  */
 export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
-  [sectionPage('methods', 'graph')]      : [{ after: 'Declaring a Step', draw: 'graph' }],
   [sectionPage('reference', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
   [sectionPage('reference', 'identity')] : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('sources', 'coverage')]   : [{ after: 'The Two Filters', draw: 'coast' }],
+  [sectionPage('sources', 'series')]     : [{ after: 'What a Gauge Keeps', draw: 'lanes', wraps: true }],
 
   [sectionPage('background', 'network')]: [
     { after: 'Distance and Survey',   draw: 'identity' },
@@ -28,9 +28,14 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'The Height From Orbit', draw: 'anchors'  }
   ],
 
+  [sectionPage('methods', 'graph')]: [
+    { after: 'Declaring a Step',    draw: 'graph'    },
+    { after: 'Checking Each Table', draw: 'promises' }
+  ],
+
   [sectionPage('methods', 'schedule')]: [
-    { draw: 'calendar', region: 'schedule-looks' },
-    { draw: 'ring',     region: 'schedule-sides' }
+    { draw: 'calendar', region: 'schedule-looks'                       },
+    { draw: 'ring',     region: 'schedule-sides', rests: 'network_map' }
   ],
 
   [FRONT_PAGE]: [

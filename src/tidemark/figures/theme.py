@@ -250,7 +250,7 @@ class Theme(BaseModel, extra="forbid", frozen=True):
         dark  = self.palette.shades["dark"]
         ink   = dark["ink"]
         ticks = {
-            "color"         : dark[self.palette.token("cashmere", "shown")],
+            "color"         : self.shown("cashmere"),
             "direction"     : "in",
             "labelcolor"    : dark["quiet"],
             "major.size"    : 7,
@@ -262,7 +262,7 @@ class Theme(BaseModel, extra="forbid", frozen=True):
 
         return RcParams(
             {
-                "axes.edgecolor"    : dark[self.palette.token("muted", "shown")],
+                "axes.edgecolor"    : self.shown("muted"),
                 "axes.facecolor"    : dark["page"],
                 "axes.grid"         : True,
                 "axes.labelcolor"   : ink,
@@ -301,3 +301,10 @@ class Theme(BaseModel, extra="forbid", frozen=True):
                 }
             }
         )
+
+    def shown(self, color: str) -> str:
+        """
+        Looks up the hex the dark scheme shows a mark of `color` in, the
+        ramp step that reads as a mark on the chart's ground.
+        """
+        return self.palette.shade(self.palette.token(color, "shown"), "dark")

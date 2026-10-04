@@ -99,8 +99,9 @@ A sentence in this voice opens on its subject and the literal verb of the operat
 
 ## Commas
 
-The comma discipline leans heavy, one notch back from maximal, so the bullets below name where a comma lands and where it is skipped.
+The comma discipline leans heavy, so a comma lands wherever a careful reader would pause and the grammar allows one, and the bullets below name where a comma lands and where it is skipped.
 
+- Always take the serial comma, the Oxford comma, before the last item of a list of three or more, whether the items are words, phrases, or clauses (*"the satellite, the gauge network, and the NOAA stations"*)
 - Always set off an introductory adverbial phrase or clause (*"Before fixing a radius, we looked...", "On the Portland series, the residual..."*)
 - Take the optional comma at a genuine pause, including after a short transitional opener (*"So, the fetch runs first"*), before a coordinating conjunction joining two independent clauses, around a mild parenthetical, and after a transitional adverb
 - Skip the mid-sentence comma-pair interruption, so *"the answer, to me, is..."* becomes *"the answer to me is..."* or *"I think the answer is..."*
@@ -220,7 +221,7 @@ Backticks wrap file paths, module and package names, function and method names, 
 
 ## Math Notation
 
-A genuinely mathematical expression renders as inline math (*`$...$`*) rather than inline code, covering equations, dimension products, and intervals, with display math reserved for an equation a section is actually about. A code-shaped token such as `radius_m=500` stays in backticks even when it carries a number. A length a sentence names on its own, such as the water's height *h*, is an italic letter (*`*h*`*), which GitHub shows plainly and the site sets as `docs-site.md` → Marking a Page's Own Words describes.
+A genuinely mathematical expression renders as inline math (*`$...$`*) rather than inline code, covering equations, dimension products, and intervals, with display math (*`$$` on lines of its own*) reserved for an equation a section is actually about. GitHub sets both with its own math support, and the site sets them with KaTeX, as `docs-site.md` → Marking a Page's Own Words describes. A dollar amount writes its sign as `\$` (*`\$75,000`*), so neither reads it as the start of a formula. A code-shaped token such as `radius_m=500` stays in backticks even when it carries a number. A length a sentence names on its own, such as the water's height *h*, is an italic letter (*`*h*`*), which GitHub shows plainly and the site sets as `docs-site.md` → Marking a Page's Own Words describes.
 
 ---
 

@@ -5,17 +5,17 @@ flag it refuses, beside the title of the Python coverage report and the link
 from each general page to the reference.
 """
 
-from collections.abc import Callable
-from coverage        import Coverage
-from pathlib         import Path
-from pytest          import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
-from types           import ModuleType
+from common.tasks import TaskLoader
+from coverage     import Coverage
+from pathlib      import Path
+from pytest       import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
+from types        import ModuleType
 
 from tidemark.docs.outputs import Region
 
 
 @fixture
-def render(load_task: Callable[[str], ModuleType]) -> ModuleType:
+def render(load_task: TaskLoader) -> ModuleType:
     """
     Loads the render task script.
     """
@@ -122,11 +122,6 @@ def test_the_python_report_names_the_commit_it_measured(
             id = "readme"
         ),
         param(".github/CONTRIBUTING.md", ["reference/commands"], id="contributing"),
-        param(
-            "docs/pages/index.md",
-            ["reference/commands", "reference/tasks"],
-            id = "index"
-        ),
         param("docs/pages/sources/stations.md", ["reference/commands"], id="stations")
     ]
 )

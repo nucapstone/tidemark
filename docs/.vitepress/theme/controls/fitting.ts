@@ -1,5 +1,7 @@
 import type { Directive } from 'vue'
 
+import { coded } from '../../lib/shared/coded.ts'
+
 /**
  * What an element sets into itself, where `readings` run from the longest form
  * to the shortest, `marks` names the words to mark in whichever it sets, and
@@ -67,8 +69,8 @@ const fits = (element: HTMLElement): boolean =>
 function set(element: HTMLElement, text: string, marks: readonly string[]): void {
   const words = marks.filter(Boolean).map(mark => mark.replaceAll(/[$()*+.?[\\\]^{|}]/gu, '\\$&'))
   const found = words.length > 0 ? new RegExp(`(${words.join('|')})`, 'iu') : null
-  element.replaceChildren(...text.split('`').flatMap((part, index) => {
-    if (index % 2 === 1) return [Object.assign(document.createElement('code'), { textContent: part })]
+  element.replaceChildren(...coded(text).flatMap(({ code, text: part }) => {
+    if (code) return [Object.assign(document.createElement('code'), { textContent: part })]
     return (found ? part.split(found) : [part]).map((piece, at) => at % 2 === 1
       ? Object.assign(document.createElement('mark'), { textContent: piece })
       : document.createTextNode(piece))

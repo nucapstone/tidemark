@@ -309,17 +309,18 @@ class Expiry(BaseModel, extra="forbid", use_attribute_docstrings=True):
                                expiry, does not decode, or carries an expiry
                                no date can be read from.
         """
+        claims = decode(
+            token,
+            options = {
+                "verify_exp"       : True,
+                "verify_signature" : False,
+                "require"          : ["exp"]
+            }
+        )
+
         try:
-            claims = decode(
-                token,
-                options = {
-                    "verify_exp"       : True,
-                    "verify_signature" : False,
-                    "require"          : ["exp"]
-                }
-            )
             day = datetime.fromtimestamp(claims["exp"], UTC).date()
-        # PyJWT catches only `ValueError` around `int(exp)`, so other types escape raw.
+        # PyJWT accepts an integer string `exp` and returns the claim as that string.
         except (OSError, OverflowError, TypeError, ValueError) as error:
             raise InvalidTokenError(
                 "the exp claim carries no time a date can be read from"
@@ -589,7 +590,7 @@ def login(*, check: bool = False) -> int | str:
         without writing anything:
 
         ```bash
-        uv run tidemark login --check
+        tidemark login --check
         ```
     """
     try:

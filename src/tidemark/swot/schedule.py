@@ -1,21 +1,24 @@
 """
 Holds the pass schedule the package ships beside the station catalog, one
-Parquet file for each table the schedule's steps compute, from the start of
-every cycle to every look due at each gauge. `Schedule` reads those files
-back and computes them again from the passes `tidemark fetch swot` kept,
-which is what `tidemark schedule` and the `data:schedule` task run, and
-`docs:render` writes what the site's schedule page draws from them.
+Parquet file for each table the schedule's steps compute, from the start
+of every cycle to every look due at each gauge. `Schedule` reads those
+files back and computes them again from the passes `tidemark fetch swot`
+kept, which is what `tidemark schedule` and the `data:schedule` task run.
+`docs:render` writes what the site's schedule page draws from them, the half
+swaths `Schedule.swaths` outlines among them.
 """
 
 from importlib.resources import files
+from numpy               import ndarray, radians
 from pathlib             import Path
-from polars              import DataFrame, col, concat_list, format, lit, read_parquet, when
+from polars              import DataFrame, Series, col, concat_list, format, lit, read_parquet, when
 from pydantic            import BaseModel
 from typing              import Self
 
 from tidemark.docs.outputs    import Table
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY
+from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import Graph
 from tidemark.swot.frames     import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
@@ -40,6 +43,16 @@ class Schedule(BaseModel, extra="forbid"):
     looks         : LookFrame
 
     @property
+    def covering(self) -> Series:
+        """
+        Lists each pass number whose swath covers a gauge once, in the order
+        the counts first name it.
+        """
+        return self.counts["pass_numbers"].explode(empty_as_null=False).unique(
+            maintain_order = True
+        )
+
+    @property
     def document(self) -> dict[str, object]:
         """
         Gathers the schedule the way the site's schedule page reads it, each
@@ -52,8 +65,9 @@ class Schedule(BaseModel, extra="forbid"):
             counts, then each pass's ground track as longitude and
             latitude pairs beside the direction it flew at the middle line
             of that track, then the radius of the sphere every distance is
-            measured on, and last the bounds of a half swath, both in
-            meters.
+            measured on, then the bounds of a half swath, both in meters,
+            and last the outline of each half swath `swaths` gives, to a
+            millionth of a degree.
         """
         distances = self.distances.drop(KEY).pipe(partitioned, self.distances[KEY])
         looks     = self.looks.select(
@@ -88,8 +102,49 @@ class Schedule(BaseModel, extra="forbid"):
             ).to_dicts(),
 
             "radius" : Reach.RADIUS,
-            "swath"  : {"inner": Half.INNER, "outer": Half.OUTER}
+            "swath"  : {"inner": Half.INNER, "outer": Half.OUTER},
+            "swaths" : [outline.round(6).tolist() for outline in self.swaths]
         }
+
+    @property
+    def swaths(self) -> list[ndarray]:
+        """
+        Outlines each half swath of every pass that covers a gauge, from
+        10 to 60 km off the nadir track on its side, as `Half.INNER` and
+        `Half.OUTER` bound it, along the lines of each pass's ground track.
+
+        Returns:
+            One outline per half swath, as longitude and latitude pairs
+            running out along its inner edge and back along its outer edge.
+        """
+        return [
+            nadir.across(near / Reach.RADIUS, heading).outlined(
+                nadir.across(far / Reach.RADIUS, heading)
+            )
+            for nadir, heading in self.tracks
+            for near, far in (half.edges for half in Half)
+        ]
+
+    @property
+    def tracks(self) -> list[tuple[Position, ndarray]]:
+        """
+        Reads the nadir track of each pass that covers a gauge, from the
+        ground tracks the schedule keeps.
+
+        Returns:
+            Each pass's positions beneath the satellite, line by line,
+            beside the direction it flew at each line in radians clockwise
+            from true north.
+        """
+        return [
+            (
+                Position(track["latitude"].to_numpy(), track["longitude"].to_numpy()),
+                radians(track["velocity_heading"].to_numpy())
+            )
+            for track in self.ground_tracks.filter(
+                col("pass_number").is_in(self.covering.implode())
+            ).partition_by("pass_number", maintain_order=True)
+        ]
 
     @classmethod
     def computed(cls, config: PipelineConfig | None = None) -> Self:

@@ -4,6 +4,6 @@
 {% endblock %}
 {% if reports %}
 
-The coverage {{ "report" if reports | length == 1 else "reports" }} this workflow run attached: {% for name, url in reports | dictsort %}[`{{ name }}`]({{ url }}){{ ", " if not loop.last }}{% endfor %}.
+The coverage {{ "report" if reports | length == 1 else "reports" }} {% block attached %}this workflow run attached{% endblock %}: {% for name, url in reports | dictsort %}[`{{ name }}`]({{ url }}){{ ", " if not loop.last }}{% endfor %}.
 {% endif %}
 {% block details %}{% endblock %}

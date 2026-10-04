@@ -19,6 +19,7 @@ from pydantic           import AliasPath, BaseModel, BeforeValidator, Field
 from pydantic_core      import from_json
 from requests           import Response, Session
 from requests.adapters  import HTTPAdapter, Retry
+from threading          import get_ident
 from typing             import Annotated, ClassVar, Self
 
 from tidemark.gauges.frames import COOPS, KEY, NERACOOS, SeriesSchema
@@ -61,12 +62,24 @@ class Fetched(Retrieved):
     lives here once. A subclass names the address it starts from, or
     inherits it from an intermediate base holding the one address a whole
     service answers at, and names how to read the values out of the response
-    where they do not arrive as plain JSON.
+    where they do not arrive as plain JSON. A subclass whose service needs a
+    session of another kind declares its own `opened`.
 
-    A response the service refuses raises `HTTPError` before any field is
-    read.
+    A response the service refuses raises `HTTPError`, or `RetryError` once
+    the session's retries of it run out, before any field is read.
+
+    `retries` retries a request the service never answered, one it answered
+    with a server error, and one it refused with a 429 as too many requests
+    from one address, waiting as long as the service's `Retry-After` header
+    asks or else longer between attempts each time. It never retries any
+    other refusal, which no number of attempts changes.
     """
 
+    retries: ClassVar[Retry] = Retry(
+        backoff_factor   = 0.5,
+        status_forcelist = (429, 500, 502, 503, 504),
+        total            = 3
+    )
     service: ClassVar[str]
 
     @classmethod
@@ -82,53 +95,28 @@ class Fetched(Retrieved):
             The response the service answered with.
 
         Raises:
-            HTTPError: When the service answers with an error status, so
-                       a refused request names the address and the status
-                       rather than failing later on an unreadable body.
+            HTTPError  : When the service answers with an error status the
+                         session does not retry, so a refused request names
+                         the address and the status rather than failing
+                         later on an unreadable body.
+            RetryError : When the service still answers a status the session
+                         retries once its last retry has run.
         """
         response = cls.connection().get(url, params=params, timeout=60)
         response.raise_for_status()
 
         return response
 
-    @staticmethod
-    @cache
-    def connection() -> Session:
+    @classmethod
+    def connection(cls) -> Session:
         """
-        Opens the one session every record's requests go through, held open
-        so a whole rebuild shares one connection to each service.
-
-        Every request through it names this project in its `User-Agent` by
-        the `Repository` address the installed package's metadata carries
-        from `[project.urls]`, which the Hohonu dashboard needs, since it
-        refuses the one a bare Python client sends.
-
-        The session retries a request the service never answered and one it
-        answered with a server error, waiting longer between attempts each
-        time, and never retries a refusal the service meant, which no number
-        of attempts changes.
+        Finds the session the calling thread's requests go through, one for
+        each thread, which every request that thread sends shares.
 
         Returns:
-            That session, built once and shared by every record.
+            The session the record's `opened` builds for this thread.
         """
-        session = Session()
-        session.headers["User-Agent"] = "tidemark (+{Repository})".format_map(
-            dict(url.split(", ") for url in metadata("tidemark").get_all("Project-URL"))
-        )
-
-        for protocol in ("http://", "https://"):
-            session.mount(
-                protocol,
-                HTTPAdapter(
-                    max_retries = Retry(
-                        backoff_factor   = 0.5,
-                        status_forcelist = (500, 502, 503, 504),
-                        total            = 3
-                    )
-                )
-            )
-
-        return session
+        return cls.opened(get_ident())
 
     @classmethod
     def fetched(cls, path: str, **params: str) -> Self:
@@ -142,6 +130,36 @@ class Fetched(Retrieved):
         return cls.model_validate(
             cls.payload(cls.answered(f"{cls.service}{path}", **params))
         )
+
+    @staticmethod
+    @cache
+    def opened(thread: int) -> Session:
+        """
+        Opens the session one thread's requests go through, held open for
+        every request that thread sends.
+
+        Every request through it names this project in its `User-Agent` by
+        the `Repository` address the installed package's metadata carries
+        from `[project.urls]`, which the Hohonu dashboard needs, since it
+        refuses the one a bare Python client sends, and every request is
+        retried as `retries` declares.
+
+        Args:
+            thread: The number `threading.get_ident` gives the thread.
+
+        Returns:
+            That session, built once for each thread identity, which
+            Python may give a new thread once another has exited.
+        """
+        session = Session()
+        session.headers["User-Agent"] = "tidemark (+{Repository})".format_map(
+            dict(url.split(", ") for url in metadata("tidemark").get_all("Project-URL"))
+        )
+
+        for protocol in ("http://", "https://"):
+            session.mount(protocol, HTTPAdapter(max_retries=Fetched.retries))
+
+        return session
 
     @classmethod
     def payload(cls, response: Response) -> dict[str, object]:
@@ -365,6 +383,16 @@ class ErddapRecord(Fetched):
     """
 
     service: ClassVar[str] = "https://data.neracoos.org/erddap"
+
+    @classmethod
+    def tabledap(cls) -> ERDDAP:
+        """
+        Opens `erddapy`'s handle on the server's tabular datasets.
+
+        Returns:
+            That handle.
+        """
+        return ERDDAP(protocol="tabledap", server=cls.service)
 
 
 class HohonuStation(Fetched, Positioned):
@@ -605,7 +633,7 @@ class ErddapCatalog(ErddapRecord):
         Returns:
             The catalog holding one record per dataset found.
         """
-        server  = ERDDAP(protocol="tabledap", server=cls.service)
+        server  = cls.tabledap()
         heights = cls.frame(
             server.get_search_url(
                 response      = "csv",

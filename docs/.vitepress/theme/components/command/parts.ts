@@ -5,9 +5,11 @@ import * as commands  from '../../../lib/shared/command/commands.ts'
 import { swatch }     from '../../../lib/shared/palette.ts'
 import * as sentences from '../../../lib/shared/command/sentences.ts'
 import { vFit }       from '../../controls/fitting.ts'
+import { inline }     from '../../inline.ts'
 import { ERRANDS, NAMED, type Panel } from './panel.ts'
 
-type Labels = Readonly<Record<string, string>>
+type Labels    = Readonly<Record<string, string>>
+type TokenKind = 'ghost' | 'on' | 'peek'
 
 /**
  * One blank of the live sentence, a button naming the value its option holds,
@@ -25,7 +27,7 @@ function blank(panel: Panel, option: commands.Option, labels: Labels = {}): VNod
   if (kind !== 'number') {
     return h('button', {
       ...shared,
-      'aria-haspopup' : kind === 'date' ? 'dialog' : 'listbox',
+      'aria-haspopup' : 'listbox',
       'onClick'       : () => panel.open(option.name),
       'type'          : 'button'
     }, [
@@ -56,13 +58,6 @@ function blank(panel: Panel, option: commands.Option, labels: Labels = {}): VNod
     'value'      : typed ? String(value) : blanks.labelOf(option, value)
   })
 }
-
-/**
- * A line of text whose backticks mark code, as a docstring writes it, set as
- * text beside a code element for each marked span.
- */
-const inline = (text: string): (VNode | string)[] =>
-  text.split('`').map((part, index) => index % 2 === 1 ? h('code', {}, part) : part)
 
 /**
  * Joins words the way a sentence lists them, with `and` or `or` before the last.
@@ -104,14 +99,21 @@ function piece(
 const pip = (): VNode => h('span', { 'aria-hidden': 'true', 'class': 'tm-command-pip' })
 
 /**
- * A word of the line, carrying the option it belongs to, so the ribbon finds it
- * and a pick highlights it.
+ * Wraps `children` the copy button leaves out, a word only shown while a
+ * reader points at or opens something.
  */
-const token = (word: string, name: string | null, kind: string | null): VNode =>
+const shownOnly = (children: (VNode | string)[]): VNode =>
+  h('span', { class: 'vp-copy-ignore' }, children)
+
+/**
+ * A word of the line, or the subcommand's chip, carrying the option it belongs
+ * to, so the ribbon finds it and a pick highlights it.
+ */
+const token = (children: string | (VNode | string)[], name: string, kind: TokenKind | null): VNode =>
   h('span', {
     'class'       : ['tm-command-token', kind && `tm-command-${kind}`],
-    'data-option' : name ?? undefined
-  }, word)
+    'data-option' : name
+  }, children)
 
 /**
  * The words one option adds to the line, as `line` sets them out.
@@ -122,14 +124,13 @@ function wordsOf(panel: Panel, option: commands.Option): (VNode | string)[] {
   const words = peek?.name === option.name ? commands.wordsOf(option, peek.value) : real
   const on    = panel.opened.value === option.name
   if (words.length === 0 && on) {
-    return [h('span', { class: 'vp-copy-ignore' },
-      blanks.ghostOf(option).flatMap(word => [' ', token(word, option.name, 'ghost')]))]
+    return [shownOnly(blanks.ghostOf(option).flatMap(word => [' ', token(word, option.name, 'ghost')]))]
   }
   const kept = (word: string, index: number): boolean =>
     option.positional ? real.includes(word) : real[index] === word
   return words.flatMap((word, index) => kept(word, index)
     ? [' ', token(word, option.name, on ? 'on' : null)]
-    : [h('span', { class: 'vp-copy-ignore' }, [' ', token(word, option.name, 'peek')])])
+    : [shownOnly([' ', token(word, option.name, 'peek')])])
 }
 
 /**
@@ -140,28 +141,19 @@ export const hueOf = (name: string): string =>
   swatch(sentences.TABS.find(tab => tab.subcommand === name)?.hue ?? sentences.ANYTIME_HUE)
 
 /**
- * The words of the line, the runner and the subcommand, then each option's
- * words, with a previewed value dashed and a resting option's words faint while
- * its list is open, both left out of what the copy button copies.
+ * The words of the line, the subcommand and then each option's words, with a
+ * previewed value dashed and a resting option's words faint while its list is
+ * open, both left out of what the copy button copies.
  */
 export function line(panel: Panel): (VNode | string)[] {
   const peek    = panel.peeked.value
   const current = panel.current.value
-  const runner  = token(commands.RUNNER, null, 'runner')
   if (peek?.name === ERRANDS && peek.value !== current.name) {
-    return [runner, ' ', h('span', { class: 'vp-copy-ignore' }, [
-      h('span', {
-        'class'       : 'tm-command-token tm-command-peek',
-        'data-option' : ERRANDS
-      }, [pip(), String(peek.value)])
-    ])]
+    return [shownOnly([token([pip(), String(peek.value)], ERRANDS, 'peek')])]
   }
-  const parts: (VNode | string)[] = [runner, ' ', h('span', {
-    'class'       : ['tm-command-token', { 'tm-command-on': panel.opened.value === ERRANDS }],
-    'data-option' : ERRANDS
-  }, [pip(), current.name])]
-  for (const option of commands.ordered(current.options)) parts.push(...wordsOf(panel, option))
-  return parts
+  const on = panel.opened.value === ERRANDS
+  return [token([pip(), current.name], ERRANDS, on ? 'on' : null),
+    ...commands.ordered(current.options).flatMap(option => wordsOf(panel, option))]
 }
 
 /**
@@ -208,8 +200,8 @@ export const sentence = (panel: Panel, subcommand: commands.Subcommand, live: bo
 
 /**
  * The task row inside the block, which offers the task's own line to copy where
- * it runs exactly what the reader has set, and otherwise says what keeps it
- * from doing so beside the step that sets it back. Where no task runs the
+ * it runs exactly what the reader has set, and otherwise names what the task
+ * cannot hand on beside the step that drops it. Where no task runs the
  * subcommand, the row stays empty and keeps its room.
  */
 export function task(panel: Panel): VNode {
@@ -229,22 +221,16 @@ export function task(panel: Panel): VNode {
   }
   const run   = `\`mise run ${state.task}\``
   const named = state.options.map(option => `\`${option.name}\``)
-  const forms = state.kind === 'fixed'
-    ? [
-      `${run} sets ${listing(state.options.map(option =>
-        `\`${[option.name, current.task!.sets[option.name]].filter(Boolean).join(' ')}\``), 'conjunction')}`,
-      `${run} sets ${listing(named, 'conjunction')}`, run
-    ]
-    : [`${run} runs it without ${listing(named, 'disjunction')}`, run]
+  const forms = [`${run} runs it without ${listing(named, 'disjunction')}`, run]
   return h('div', { class: 'tm-command-task' }, [
     label,
     withDirectives(h('span', { class: 'tm-command-task-note' }), [[vFit, { last: true, readings: forms }]]),
     h('button', {
       class   : 'tm-caps tm-command-use',
       onClick : () => {
-        panel.chosen.value = commands.toTask(current, panel.chosen.value)
+        panel.chosen.value = commands.started(current)
       },
       type    : 'button'
-    }, state.kind === 'fixed' ? 'use it' : 'drop it')
+    }, 'drop it')
   ])
 }

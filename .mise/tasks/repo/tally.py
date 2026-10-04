@@ -4,41 +4,43 @@
 """
 Pools the coverage of the Python suite and the site's suite into the one
 total the README badge reads, as the `repo:tally` task, from the JSON
-summary each suite's last coverage run left. The task adds both suites as
-coverage.py's own `Numbers`, whose total the coverage.py FAQ defines as the
-statements and branches executed divided by every statement and branch the
-suite could have executed, so the pooled total rounds exactly as coverage.py
-rounds its own. Each suite fails below 95% on its own, so the pooled total
-never falls below 95% either. With `--publish-to`, `History.publish` writes
-the total into that directory beside the history of recent totals, extended
-with this workflow run's.
+summary in each suite's report, read from the report a run of the same
+tree attached, wherever `--reused` holds one, and from the suite's own
+last coverage run otherwise. The task adds both suites as coverage.py's
+own `Numbers`, whose total the coverage.py FAQ defines as the statements
+and branches executed divided by every statement and branch the suite could
+have executed, so the pooled total rounds exactly as coverage.py rounds
+its own and never falls below the 95% each suite holds on its own. With
+`--publish-to`, `History.publish` writes the total into that directory
+beside the history of recent totals, extended with this workflow run's.
 """
 
-from contextlib       import nullcontext
+from abc              import abstractmethod
 from coverage         import Coverage
 from coverage.results import Numbers, display_covered
-from cyclopts         import App
+from cyclopts         import App, Parameter
 from os               import environ
 from pathlib          import Path
-from pydantic         import BaseModel, RootModel
+from pydantic         import BaseModel, NonNegativeInt, RootModel, model_validator
 from pydantic_core    import from_json
-from tomllib          import loads
-from typing           import ClassVar, Self
+from task_io          import EnvironmentFile
+from typing           import Annotated, ClassVar, Self
 from urllib.parse     import urljoin
 
 from tidemark.gauges.schemas import Fetched
+from tidemark.repo.tree      import Tree
 
 app = App(name="repo:tally", version_flags=())
 
 
-class Counted(BaseModel, extra="ignore"):
+class Counted(BaseModel, extra="ignore", strict=True):
     """
     How many of one kind of thing Vitest counted in the site's code, and how
     many of them a test reached.
     """
 
-    covered : int
-    total   : int
+    covered : NonNegativeInt
+    total   : NonNegativeInt
 
     @property
     def missed(self) -> int:
@@ -47,38 +49,46 @@ class Counted(BaseModel, extra="ignore"):
         """
         return self.total - self.covered
 
-
-class CoverageSummary(BaseModel, extra="ignore"):
-    """
-    The totals coverage.py writes for the Python suite, as the JSON report
-    `py:cover` leaves carries them.
-    """
-
-    missing_branches : int
-    missing_lines    : int
-    num_branches     : int
-    num_statements   : int
-
-    @property
-    def numbers(self) -> Numbers:
+    @model_validator(mode="after")
+    def no_more_covered_than_counted(self) -> Self:
         """
-        Converts these totals to coverage.py's own `Numbers`.
+        Raises where a test reached more of them than Vitest counted.
         """
-        return Numbers(
-            n_branches         = self.num_branches,
-            n_missing          = self.missing_lines,
-            n_missing_branches = self.missing_branches,
-            n_statements       = self.num_statements
-        )
+        if self.covered > self.total:
+            raise ValueError("a summary covers no more than it counts")
+
+        return self
+
+
+class Summary(BaseModel, extra="ignore", strict=True):
+    """
+    The totals one suite's coverage run wrote into the JSON summary its
+    report carries, each read strictly as a whole number.
+    """
+
+    artifact : ClassVar[str]
+    key      : ClassVar[str]
 
     @classmethod
-    def read(cls) -> Self:
+    def read(cls, reused: Path | None = None) -> Self:
         """
-        Reads the totals the last coverage run wrote from the JSON report at
-        the path coverage.py's own configuration names.
+        Reads the totals from the summary in the report a run of the same
+        tree attached, wherever `reused` holds that report in a directory
+        named for its artifact, and otherwise from the summary the suite's
+        own last coverage run wrote.
         """
-        report = Path(Coverage().get_option("json:output"))
-        return cls.model_validate(from_json(report.read_bytes())["totals"])
+        report = cls.written()
+        if reused and (attached := reused / cls.artifact / report.name).is_file():
+            report = attached
+
+        return cls.model_validate(from_json(report.read_bytes())[cls.key])
+
+    @classmethod
+    @abstractmethod
+    def written(cls) -> Path:
+        """
+        Names the summary the suite's own last coverage run writes.
+        """
 
 
 class Total(BaseModel, extra="forbid", frozen=True):
@@ -105,6 +115,55 @@ class Total(BaseModel, extra="forbid", frozen=True):
                 )
             )
         )
+
+
+class CoverageSummary(Summary):
+    """
+    The totals coverage.py writes for the Python suite, as the JSON report
+    `py:cover` leaves carries them.
+    """
+
+    artifact : ClassVar[str] = "python-coverage"
+    key      : ClassVar[str] = "totals"
+
+    missing_branches : NonNegativeInt
+    missing_lines    : NonNegativeInt
+    num_branches     : NonNegativeInt
+    num_statements   : NonNegativeInt
+
+    @property
+    def numbers(self) -> Numbers:
+        """
+        Converts these totals to coverage.py's own `Numbers`.
+        """
+        return Numbers(
+            n_branches         = self.num_branches,
+            n_missing          = self.missing_lines,
+            n_missing_branches = self.missing_branches,
+            n_statements       = self.num_statements
+        )
+
+    @model_validator(mode="after")
+    def no_more_missed_than_counted(self) -> Self:
+        """
+        Raises where the suite missed more statements or branches than
+        coverage.py counted.
+        """
+        if (
+            self.missing_lines       > self.num_statements
+            or self.missing_branches > self.num_branches
+        ):
+            raise ValueError("a summary misses no more than it counts")
+
+        return self
+
+    @classmethod
+    def written(cls) -> Path:
+        """
+        Names the JSON report at the path coverage.py's own configuration
+        names.
+        """
+        return Path(Coverage().get_option("json:output"))
 
 
 class History(RootModel[list[Total]]):
@@ -157,16 +216,17 @@ class History(RootModel[list[Total]]):
         )
         (directory / self.file).write_text(f"{totals}\n", encoding="utf-8")
 
-        path = environ.get("GITHUB_OUTPUT")
-        with open(path, "a", encoding="utf-8") if path else nullcontext() as output:
-            print(f"history={totals}", file=output)
+        EnvironmentFile.OUTPUT.write([("history", totals)])
 
 
-class VitestSummary(BaseModel, extra="ignore"):
+class VitestSummary(Summary):
     """
     The totals Vitest writes for the site's suite, as the `json-summary`
     report `site:cover` leaves carries them.
     """
+
+    artifact : ClassVar[str] = "site-coverage"
+    key      : ClassVar[str] = "total"
 
     branches   : Counted
     statements : Counted
@@ -186,31 +246,41 @@ class VitestSummary(BaseModel, extra="ignore"):
         )
 
     @classmethod
-    def read(cls) -> Self:
+    def written(cls) -> Path:
         """
-        Reads the totals the last coverage run wrote from the summary under
-        `.cache/coverage/site/`.
+        Names the summary under `.cache/coverage/site/`.
         """
-        summary = Path(".cache/coverage/site/coverage-summary.json")
-        return cls.model_validate(from_json(summary.read_bytes())["total"])
+        return Path(".cache/coverage/site/coverage-summary.json")
 
 
 @app.default
-def main(*, publish_to: Path | None = None):
+def main(
+    *,
+    publish_to : Annotated[
+        Path | None,
+        Parameter(
+            help = "The directory the site publishes from, into which the total "
+            "and the extended history of recent totals are written."
+        )
+    ] = None,
+    reused     : Annotated[
+        Path | None,
+        Parameter(
+            help = "The directory holding each coverage report a run of the same "
+            "tree attached, in a directory named for its artifact, read in place "
+            "of that suite's own last coverage run."
+        )
+    ] = None
+):
     """
     Prints the pooled total as the whole number the README badge reads.
-
-    Args:
-        publish_to: The directory the site publishes from, into which the
-                    total and the extended history of recent totals are
-                    written.
     """
-    numbers = CoverageSummary.read().numbers + VitestSummary.read().numbers
+    numbers = CoverageSummary.read(reused).numbers + VitestSummary.read(reused).numbers
     if publish_to:
-        manifest = loads(Path("pyproject.toml").read_text(encoding="utf-8"))
-        History.from_site(
-            urljoin(manifest["project"]["urls"]["Homepage"], History.file)
-        ).publish(publish_to, numbers)
+        History.from_site(urljoin(Tree().homepage, History.file)).publish(
+            publish_to,
+            numbers
+        )
 
     print(numbers.pc_covered_str)
 

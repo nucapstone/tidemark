@@ -37,13 +37,13 @@ def run(
         Compute every step the analysis graph declares:
 
         ```bash
-        uv run tidemark run
+        tidemark run
         ```
 
         Name a step to compute that step and whatever it reads:
 
         ```bash
-        uv run tidemark run looks
+        tidemark run looks
         ```
     """
     listen(verbose)

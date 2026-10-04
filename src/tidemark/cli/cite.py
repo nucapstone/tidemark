@@ -28,7 +28,7 @@ def cite(*keys: Annotated[str, Parameter(required=True)]) -> int:
         issue, since a page takes its own from `mise run docs:render`:
 
         ```bash
-        uv run tidemark cite lichtman2025 hay2025
+        tidemark cite lichtman2025 hay2025
         ```
     """
     bibliography = Bibliography.shipped()

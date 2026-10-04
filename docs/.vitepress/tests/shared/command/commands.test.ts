@@ -14,32 +14,30 @@ const OPTION = {
   required   : false
 }
 /**
- * A subcommand taking an option of every kind, which a task runs with the
- * first day set and the wait for each coat on, forwarding the rest.
+ * A subcommand taking an option of every kind, which a task runs forwarding
+ * whatever a reader sets.
  */
 const PLAN: commands.Subcommand = {
   name    : 'paint rooms plan',
   summary : 'Plans a coat of paint for each room named.',
-  task    : { forwards: true, name: 'house:plan', sets: { '--dry': '', '--start': '2026-01-01' } },
-  usage   : 'paint rooms plan --start DATE [OPTIONS] [ARGS...]',
+  task    : { forwards: true, name: 'house:plan' },
+  usage   : 'paint rooms plan [OPTIONS] [ARGS...]',
 
   options: [
     { ...OPTION, name: 'ROOMS', positional: true },
     { ...OPTION, default: '2', left: 'Default `2`', name: '--coats' },
     { ...OPTION, flag: true, left: 'Off', name: '--dry' },
-    { ...OPTION, choices: ['dark', 'light'], default: 'light', left: 'Default `light`', name: '--shade' },
-    { ...OPTION, left: 'Required', name: '--start', required: true }
+    { ...OPTION, choices: ['dark', 'light'], default: 'light', left: 'Default `light`', name: '--shade' }
   ]
 }
 const STARTED = commands.started(PLAN)
 
 describe('where a subcommand starts', () => {
-  it('sets each option its task sets as the task sets it, and leaves the rest where they rest', () => {
+  it('starts each option where it rests', () => {
     expect(STARTED).toStrictEqual({
       '--coats' : '2',
-      '--dry'   : true,
+      '--dry'   : false,
       '--shade' : 'light',
-      '--start' : '2026-01-01',
       'ROOMS'   : ''
     })
   })
@@ -56,33 +54,21 @@ describe('where a subcommand starts', () => {
 })
 
 describe('the line a reader types', () => {
-  it('opens on the runner and the subcommand, then the options by name, then the words by position', () => {
-    expect(commands.line(PLAN, { ...STARTED, '--coats': '3', 'ROOMS': 'hall  kitchen' }))
-      .toBe(`${commands.RUNNER} paint rooms plan --coats 3 --dry --start 2026-01-01 hall kitchen`)
+  it('sets out the options by name, then the words by position', () => {
+    expect(commands.argued(PLAN, { ...STARTED, '--coats': '3', '--dry': true, 'ROOMS': 'hall  kitchen' }))
+      .toStrictEqual(['--coats', '3', '--dry', 'hall', 'kitchen'])
   })
 
   it('leaves out an option set back to where it rests, and a flag turned off', () => {
-    expect(commands.argued(PLAN, { ...STARTED, '--dry': false, '--shade': 'light' })).toStrictEqual([
-      '--start', '2026-01-01'
-    ])
-  })
-
-  it('keeps a required option left empty beside a placeholder, so the line shows what it still needs', () => {
-    expect(commands.argued(PLAN, {})).toStrictEqual(['--start', '<start>'])
+    expect(commands.argued(PLAN, { ...STARTED, '--coats': '3', '--dry': false, '--shade': 'light' }))
+      .toStrictEqual(['--coats', '3'])
   })
 })
 
 describe('the task line beside it', () => {
-  it('hands on after `--` whatever the reader sets beyond what the task sets', () => {
+  it('hands on after `--` whatever the reader sets', () => {
     expect(commands.tasked(PLAN, { ...STARTED, '--shade': 'dark', 'ROOMS': 'hall' }))
       .toBe('mise run house:plan -- --shade dark hall')
-  })
-
-  it.each([
-    { chosen: { ...STARTED, '--start': '2026-02-01' }, moved: 'a value the task sets' },
-    { chosen: { ...STARTED, '--dry': false },          moved: 'a flag the task turns on' }
-  ])('names no task once the reader moves $moved', ({ chosen }) => {
-    expect(commands.tasked(PLAN, chosen)).toBeNull()
   })
 
   it('names no task once the reader sets more than a task that forwards nothing runs', () => {
@@ -100,7 +86,7 @@ describe('the order the line sets options out in', () => {
   it('keeps the options read by name in their declared order and puts the words read by '
    + 'position last', () => {
     expect(commands.ordered(PLAN.options).map(option => option.name)).toStrictEqual([
-      '--coats', '--dry', '--shade', '--start', 'ROOMS'
+      '--coats', '--dry', '--shade', 'ROOMS'
     ])
   })
 
@@ -117,14 +103,6 @@ describe('how the task stands beside the line', () => {
     expect(commands.taskState(PLAN, STARTED)).toStrictEqual({ kind: 'same', line: 'mise run house:plan' })
   })
 
-  it('holds each option the reader moved off where the task sets it', () => {
-    expect(commands.taskState(PLAN, { ...STARTED, '--dry': false, '--start': '2026-02-01' })).toMatchObject({
-      kind    : 'fixed',
-      options : [{ name: '--dry' }, { name: '--start' }],
-      task    : 'house:plan'
-    })
-  })
-
   it('leaves out each option a task that forwards nothing cannot hand over', () => {
     expect(commands.taskState(sealed, { ...commands.started(sealed), '--coats': '3', 'ROOMS': 'hall' }))
       .toMatchObject({
@@ -136,15 +114,5 @@ describe('how the task stands beside the line', () => {
 
   it('stands nowhere where no task runs the subcommand', () => {
     expect(commands.taskState({ ...PLAN, task: null }, STARTED)).toStrictEqual({ kind: 'none' })
-  })
-
-  it('sets back each value the task sets and keeps the rest where the task forwards them', () => {
-    expect(commands.toTask(PLAN, { ...STARTED, '--coats': '3', '--start': '2026-02-01' }))
-      .toStrictEqual({ ...STARTED, '--coats': '3' })
-  })
-
-  it('sets everything back where the task starts it where the task forwards nothing', () => {
-    expect(commands.toTask(sealed, { ...commands.started(sealed), '--coats': '3' }))
-      .toStrictEqual(commands.started(sealed))
   })
 })

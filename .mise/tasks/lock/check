@@ -1,11 +1,12 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
-#MISE description = "Verify every lockfile is in sync with its manifest"
+#MISE description = "Verify every lockfile matches its manifest and no uv or bun lockfile pins a version a published advisory names"
 
 stale=$(mise lock --dry-run --json)
 [[ "$stale" == "[]" ]] || { echo "$stale" >&2; exit 1; }
-uv lock --check
+uv audit --locked
 while IFS= read -r script; do
-  uv lock --check --script "$script"
+  uv audit --locked --script "$script"
 done < <(grep -lr '^# /// script' .mise/tasks)
 frozen=$(bun install --cwd docs --dry-run --frozen-lockfile 2>&1) || { echo "$frozen" >&2; exit 1; }
+bun audit --cwd docs

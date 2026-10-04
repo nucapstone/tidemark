@@ -67,6 +67,43 @@ export const browser = (): DetachedWindowAPI =>
   (window as unknown as { happyDOM: DetachedWindowAPI }).happyDOM
 
 /**
+ * Measures every path a drawing lays as a browser would, since happy-dom
+ * measures none, each path `step` long for every command its line runs
+ * through and each point along it standing as far across as it is along.
+ *
+ * Args:
+ *   step: How long each command of a path's line runs.
+ */
+export function measuring(step = 10): void {
+  vi.spyOn(SVGGeometryElement.prototype, 'getTotalLength')
+    .mockImplementation(function measured(this: Element) {
+      return (this.getAttribute('d')?.match(/[A-Z]/gu)?.length ?? 1) * step
+    })
+  vi.spyOn(SVGGeometryElement.prototype, 'getPointAtLength').mockImplementation(along =>
+    DOMPoint.fromPoint({ x: along, y: along / 2 }))
+}
+
+/**
+ * Holds every observer a component asks to be told whether an element is on
+ * the screen, and hands back what tells each of them the element has come onto
+ * it or gone off it and waits for the page to answer, since happy-dom tells no
+ * observer anything.
+ */
+export function seeing(): (shown: boolean) => Promise<void> {
+  const watching: IntersectionObserverCallback[] = []
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(told: IntersectionObserverCallback) { watching.push(told) }
+    disconnect(): void {}
+    observe(): void {}
+  })
+  return async shown => {
+    const entries = [{ isIntersecting: shown, time: 0 }] as unknown as IntersectionObserverEntry[]
+    for (const told of watching) told(entries, {} as IntersectionObserver)
+    await nextTick()
+  }
+}
+
+/**
  * Holds every element a component asks to be told the size of, and hands
  * back what lays each of them out `width` wide and waits for the page to
  * answer, since happy-dom lays out nothing and tells no observer anything.

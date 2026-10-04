@@ -1,35 +1,29 @@
 #!/usr/bin/env -S uv run --exact --locked
 # MISE confirm     = "Apply the rulesets and the repository settings on GitHub?"
-# MISE description = "Apply the rulesets and the repository settings they leave out"
+# MISE description = "Apply the rulesets and the settings at `.github/settings.toml`"
 """
 Creates or updates every ruleset `.github/rulesets/*.json` declares, as the
-`gha:sync:rulesets` task, on the repository `gh` resolves, which is the one
-`GH_REPO` names when it is set and the working tree's otherwise. The task
-reads the rulesets as `Rulesets`, and it then sets the merge, homepage,
-Actions, and Pages settings the rulesets leave to the repository itself.
-It takes the homepage from the `Homepage` address `pyproject.toml` declares
-under `[project.urls]`.
+`gha:sync:rulesets` task, on the repository `gh` resolves, then sends the
+repository the settings `.github/settings.toml` declares. The task reads the
+rulesets as `Rulesets` and the settings as `Settings`.
 """
 
-from functools     import cached_property
-from json          import dumps
-from pathlib       import Path
-from pydantic      import BaseModel
-from pydantic_core import from_json
-from subprocess    import check_output, run
-from tomllib       import loads
-from typing        import Self
+from functools import cached_property
+from pathlib   import Path
+from pydantic  import BaseModel
+from task_io   import GhCall
+from typing    import ClassVar, Self
+
+from tidemark.repo.tree import Tree
 
 
 class Rulesets(BaseModel, extra="forbid", frozen=True):
     """
-    The rulesets `.github/rulesets/` declares, each keyed by the file it is
-    read from, beside the homepage address, which is one of the repository
-    settings the rulesets leave out.
+    The rulesets `.github/rulesets/` declares, each held as its file writes
+    it, which is the body the task sends GitHub, and keyed by that file.
     """
 
-    declared : dict[Path, dict]
-    homepage : str
+    declared: dict[Path, dict]
 
     @cached_property
     def live(self) -> dict[str, int]:
@@ -37,22 +31,10 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
         Reads the id of every ruleset the repository carries, keyed by the
         ruleset's name.
         """
-        return {ruleset["name"]: ruleset["id"] for ruleset in from_json(
-            self.api("GET", "/rulesets")
-        )}
-
-    def api(self, method: str, path: str, body: dict | None = None) -> str:
-        """
-        Sends `method` to `path` under the repository `gh` resolves, sending
-        `body` as JSON on stdin when given, and returns its stdout.
-        """
-        return self.gh(
-            "api",
-            f"repos/{{owner}}/{{repo}}{path}",
-            "-X",
-            method,
-            body = body
-        )
+        return {
+            ruleset["name"]: ruleset["id"]
+            for ruleset in GhCall.api("rulesets", method="GET").read()
+        }
 
     def apply(self):
         """
@@ -60,92 +42,109 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
         ruleset of the same name, and creates it otherwise.
         """
         for path, ruleset in self.declared.items():
-            if (existing := self.live.get(ruleset["name"])) is not None:
-                self.api("PUT", f"/rulesets/{existing}", ruleset)
-                print(f"updated {ruleset['name']!r} from {path}")
+            name = ruleset["name"]
+            if (existing := self.live.get(name)) is not None:
+                GhCall.api(f"rulesets/{existing}", body=ruleset, method="PUT").output()
+                print(f"updated {name!r} from {path}")
             else:
-                self.api("POST", "/rulesets", ruleset)
-                print(f"created {ruleset['name']!r} from {path}")
-
-    def configure(self):
-        """
-        Sets the merge, homepage, Actions, and Pages settings the rulesets
-        leave to the repository itself, updating the Pages site where the
-        repository has one and creating it where it has none.
-        """
-        self.gh(
-            "repo",
-            "edit",
-            "--delete-branch-on-merge",
-            "--enable-merge-commit=false",
-            "--enable-rebase-merge=false",
-            "--enable-squash-merge",
-            f"--homepage={self.homepage}"
-        )
-        self.api(
-            body = {
-                "allow_update_branch"         : True,
-                "squash_merge_commit_message" : "PR_BODY",
-                "squash_merge_commit_title"   : "PR_TITLE"
-            },
-            method = "PATCH",
-            path   = ""
-        )
-        self.api(
-            body = {
-                "allowed_actions"      : "all",
-                "enabled"              : True,
-                "sha_pinning_required" : True
-            },
-            method = "PUT",
-            path   = "/actions/permissions"
-        )
-        self.api(
-            body = {
-                "can_approve_pull_request_reviews" : False,
-                "default_workflow_permissions"     : "read"
-            },
-            method = "PUT",
-            path   = "/actions/permissions/workflow"
-        )
-        pages = run(["gh", "api", "repos/{owner}/{repo}/pages"], capture_output=True)
-        self.api(
-            body   = {"build_type": "workflow"},
-            method = "PUT" if pages.returncode == 0 else "POST",
-            path   = "/pages"
-        )
-        print("merge, homepage, Actions, and Pages settings applied")
-
-    @staticmethod
-    def gh(*args: str, body: dict | None = None) -> str:
-        """
-        Runs `gh` with `args`, sending `body` as JSON on stdin when given,
-        and returns its stdout.
-        """
-        return check_output(
-            ["gh", *args, *(["--input", "-"] if body else [])],
-            input = dumps(body) if body else None,
-            text  = True
-        )
+                GhCall.api("rulesets", body=ruleset, method="POST").output()
+                print(f"created {name!r} from {path}")
 
     @classmethod
-    def read(cls) -> Self:
+    def read(cls, tree: Tree) -> Self:
         """
         Reads every ruleset `.github/rulesets/*.json` declares, in path
-        order, and the `Homepage` address `pyproject.toml` declares.
+        order, through `tree`.
         """
-        manifest = loads(Path("pyproject.toml").read_text(encoding="utf-8"))
         return cls(
             declared = {
-                path: from_json(path.read_text(encoding="utf-8"))
+                path: tree.parsed(path)
                 for path in sorted(Path(".github/rulesets").glob("*.json"))
-            },
-            homepage = manifest["project"]["urls"]["Homepage"]
+            }
+        )
+
+
+class Settings(BaseModel, extra="forbid", frozen=True):
+    """
+    The repository settings `.github/settings.toml` declares, each table
+    held as its file writes it, beside the domain the `Homepage` address
+    names, which the task sends as the homepage and as the Pages site's
+    domain, and the topics `[project].keywords` lists.
+    """
+
+    file: ClassVar[Path] = Path(".github/settings.toml")
+
+    actions    : dict
+    dependabot : dict[str, bool]
+    domain     : str
+    pages      : dict
+    repository : dict
+    topics     : list[str]
+    workflow   : dict
+
+    def apply(self):
+        """
+        Sends every setting on each run, in the order below:
+
+        - The `repository` body to the repository itself, with the domain as
+          its homepage
+        - The topics, which replace every topic the repository carries
+        - Each `dependabot` endpoint, turned on through `PUT` where its value
+          is true and off through `DELETE` where it is false
+        - The `actions` body to the Actions permissions and the `workflow`
+          body to the workflow token's permissions
+        - The `pages` body, through `configure_pages`
+        """
+        GhCall.api(
+            "",
+            body   = self.repository | {"homepage": self.domain},
+            method = "PATCH"
+        ).output()
+        GhCall.api("topics", body={"names": self.topics}, method="PUT").output()
+        for path, enabled in self.dependabot.items():
+            GhCall.api(path, method="PUT" if enabled else "DELETE").output()
+        GhCall.api("actions/permissions", body=self.actions, method="PUT").output()
+        GhCall.api(
+            "actions/permissions/workflow",
+            body   = self.workflow,
+            method = "PUT"
+        ).output()
+        self.configure_pages()
+        print(f"applied the settings {self.file} declares")
+
+    def configure_pages(self):
+        """
+        Updates the Pages site with the `pages` body and the domain
+        where the repository has a site, and creates it otherwise from
+        `build_type` alone, the one setting of these the create endpoint
+        takes.
+        """
+        if GhCall.api("pages").attempt().returncode == 0:
+            GhCall.api(
+                "pages",
+                body   = self.pages | {"cname": self.domain},
+                method = "PUT"
+            ).output()
+        else:
+            GhCall.api(
+                "pages",
+                body   = {"build_type": self.pages["build_type"]},
+                method = "POST"
+            ).output()
+
+    @classmethod
+    def read(cls, tree: Tree) -> Self:
+        """
+        Reads the settings at `file` through `tree`, beside the domain and
+        the keywords `pyproject.toml` declares.
+        """
+        return cls.model_validate(
+            tree.parsed(cls.file) | {"domain": tree.domain, "topics": tree.keywords}
         )
 
 
 if __name__ == "__main__":
 
-    rulesets = Rulesets.read()
-    rulesets.apply()
-    rulesets.configure()
+    tree = Tree()
+    Rulesets.read(tree).apply()
+    Settings.read(tree).apply()

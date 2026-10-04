@@ -1,29 +1,28 @@
 /**
  * The ring map on the schedule page, drawn on a plate `width` wide with
  * `margin` left clear on each side, which takes in `frame` meters around every
- * place and opens on the place `start` keys. A
- * place stands as a dot of radius `dot`, and a pointer within `reach` of one
- * names it and picks it, or within `touch` of one where a finger points. A
- * place the pointer or the menu reaches is ringed at `halo` and named `named`
- * off its dot, on its right unless less than `room` of the plate is left
- * there. The ring's span is named `span` below its edge, a track's nearest
- * point to the place is a dot of radius `foot`, and the distance to it is
- * written `leader` off the middle of the line that reaches it.
+ * place. A place stands as a dot of radius `dot`, and a pointer within `reach`
+ * of one names it and picks it, or within `touch` of one where a finger
+ * points. A place the pointer or the menu reaches is ringed at `halo` beside
+ * a card naming it. The ring's span is named `span` above its edge, and a
+ * track's nearest point to the place is a dot of radius `foot`. Each track is
+ * run on past the lines the fetch kept, along the way its last `steady` runs,
+ * to the edge of the coast the plate draws. A picked place is seen `zoom`
+ * times nearer than the whole network, set in the middle of the plate as far
+ * as the coast drawn around the plate still fills it.
  */
 export interface Ring {
   dot    : number
   foot   : number
   frame  : number
   halo   : number
-  leader : number
   margin : number
-  named  : number
   reach  : number
-  room   : number
   span   : number
-  start  : string
+  steady : number
   touch  : number
   width  : number
+  zoom   : number
 }
 
 /**
@@ -54,14 +53,12 @@ export const SCHEDULE: { calendar: Calendar, ring: Ring } = {
     foot   : 3,
     frame  : 10_000,
     halo   : 11.5,
-    leader : 6,
     margin : 10,
-    named  : 15,
     reach  : 14,
-    room   : 120,
-    span   : 12,
-    start  : 'Hohonu_tide_Port_Clyde_ME',
+    span   : 6,
+    steady : 20,
     touch  : 20,
-    width  : 440
+    width  : 440,
+    zoom   : 1.75
   }
 }

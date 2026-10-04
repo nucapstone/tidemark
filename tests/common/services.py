@@ -9,16 +9,18 @@ object carrying `content`, `status_code`, `text`, `json`, `url`, and
 the code under test runs unchanged.
 """
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses     import dataclass, field
 from datetime        import UTC, datetime, timedelta
 from io              import BytesIO
 from json            import dumps
-from polars          import DataFrame, Int32, col
+from polars          import DataFrame, Float64, Int32, col
 from requests        import HTTPError
 from typing          import Self
 
 from tidemark.gauges.schemas import ErddapDataset
+
+type Answering = Callable[..., Recorded]
 
 
 @dataclass
@@ -235,6 +237,16 @@ def erddap_info(
     )
 
 
+def erddap_nothing() -> Answered:
+    """
+    Builds the 404 an ERDDAP answers a query no reading matches with.
+
+    Returns:
+        That refusal, carrying the message the server writes for it.
+    """
+    return erddap_refusal("Your query produced no matching results. (nRows = 0)")
+
+
 def erddap_refusal(message: str) -> Answered:
     """
     Builds the error an ERDDAP answers a tabledap query with.
@@ -265,6 +277,50 @@ def erddap_series(
     erddap_readings(levels, minutes, **columns).write_parquet(written)
 
     return Answered(content=written.getvalue())
+
+
+def erddap_tally(
+    readings : DataFrame,
+    every    : str             = "1month",
+    since    : datetime | None = None
+) -> list[Answered]:
+    """
+    Builds the answers an ERDDAP's `orderByCount` and `orderByMean` filters
+    give over `readings`, from `since` on where it is given, one row for
+    each day or month as CSV beneath the row of units the server writes.
+
+    Returns:
+        The count's answer and then the mean's, or the one 404 an ERDDAP
+        answers with where no reading matches.
+    """
+    held = readings if since is None else readings.filter(col("time") >= since)
+
+    if held.is_empty():
+        return [erddap_nothing()]
+
+    columns = [name for name in held.columns if name != "time"]
+    keyed   = held.with_columns(col("navd88_meters").fill_nan(None)).group_by(
+        col("time").dt.truncate({"1day": "1d", "1month": "1mo"}[every])
+    )
+    answers = []
+
+    for unit, tally in [
+        ("count", keyed.agg(col(name).count() for name in columns)),
+        ("m", keyed.agg(col(name).cast(Float64).mean() for name in columns))
+    ]:
+        rows = [
+            ",".join(
+                [f"{row['time']:%Y-%m-%dT%H:%M:%SZ}"]
+                + ["NaN" if row[name] is None else str(row[name]) for name in columns]
+            )
+            for row in tally.sort("time").iter_rows(named=True)
+        ]
+        header = ",".join(["time", *columns]) + "\n" + ",".join(
+            ["UTC"] + [unit] * len(columns)
+        )
+        answers.append(Answered(content="\n".join([header, *rows, ""]).encode()))
+
+    return answers
 
 
 def hohonu_page(

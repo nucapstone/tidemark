@@ -27,7 +27,7 @@ Every module, function, and class gets a multi-line docstring, even a trivial he
 2. A blank line, then any extended description
 3. Google-style sections (*`Args`, `Returns`, `Raises`*) when the parameters or the value are worth naming, skipped when the function takes none, when the type hints carry the whole story, or when the section on a one-line helper would only say the summary again, and never restating a type the signature already has
 4. For a module, a statement of what it produces and, where a task or a `tidemark` subcommand runs it, which one, in one to four sentences, because a reader opens the module before the site's methods page. The statement names the records the module holds rather than restating what each record's own docstring says, and it never lists the subcommands a cyclopts `App` registers, since such a list drifts with every addition
-5. For a function registered through `app.command`, a summary and an `Args` block the CLI's help renders, since cyclopts reads the docstring as the help text. Everything a reader of `--help` needs stays in the summary and the extended description, covering each condition that exits 1 and what the command prints, because cyclopts renders no `Returns` section at all and the pages under `docs/` carry what it renders. That section then holds only what a caller reading the function in Python takes from it. The docstring closes on an `Examples` section, which cyclopts leaves out of the help and the command page sets beneath the subcommand's options, each example a sentence ending on a colon above a fenced `bash` block
+5. For a function registered through `app.command`, a summary and the help for each parameter, since cyclopts reads the docstring as the help text. A command taking one parameter describes it in an `Args` block, whereas a command taking two or more writes each description inline as `Annotated[..., Parameter(help=...)]`, as `tidemark run` and `tidemark fetch gauges` do, because `mise format` pads the names in an `Args` block to align their colons and docstring_parser keeps that padding in each name, so cyclopts matches no parameter to its entry and renders no help for any of them. Everything a reader of `--help` needs stays in the summary and the extended description, covering each condition that exits 1 and what the command prints, because cyclopts renders no `Returns` section at all and the pages under `docs/` carry what it renders. That section then holds only what a caller reading the function in Python takes from it. The docstring closes on an `Examples` section, which cyclopts leaves out of the help and the command page sets beneath the subcommand's options, each example a sentence ending on a colon above a fenced `bash` block
 
 ```python
 def interpolate_at(readings: pl.DataFrame, instant: datetime, window: timedelta) -> float | None:
@@ -106,8 +106,8 @@ An inline comment caps at one line, with anything longer moving into the docstri
 
 | **File** | **Comment Budget** |
 |---|---|
-| `pyproject.toml`, `.mise/config.toml`, `.gitignore` | *None* |
-| A bash task under `.mise/tasks/` | *None beyond its `#MISE` frontmatter* |
+| `pyproject.toml`, `.mise/config.toml`, `.gitignore` | *None, except the reason beside each advisory ID `[tool.uv.audit]` ignores in `pyproject.toml`, per `ci.md`* |
+| A bash task under `.mise/tasks/` | *None beyond its `#MISE` frontmatter, except the reason beside each advisory ID an `--ignore` names in `lock:check`, per `ci.md`* |
 | `.github/**`, covering the workflows, the action manifest, the rulesets, the label registry, and the release-notes categories | *None* |
 | A Python task script under `.mise/tasks/`, carrying a `.py` suffix that mise strips from the task name | *Source rather than config, so beneath its shebang and `# MISE` frontmatter it opens on a module docstring and takes the docstring rules above* |
 

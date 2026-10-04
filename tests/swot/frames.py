@@ -11,7 +11,7 @@ from polars         import DataFrame, lit
 from pytest         import mark, raises
 
 from tidemark.swot        import frames
-from tidemark.swot.frames import CrossingSchema, CycleSchema, Half, Held, PartSchema, PassSchema, SampleSchema
+from tidemark.swot.frames import CrossingSchema, CycleSchema, Half, Held, Orbit, PartSchema, PassSchema, SampleSchema
 from tidemark.swot.frames import TrackSchema
 
 
@@ -39,11 +39,12 @@ def test_a_pass_from_cycle_400_on_falls_outside_the_21_day_orbit(
     """
     Asserts that a pass counts toward the 21-day orbit up to cycle 399 and
     no further, since cycles 400 to 578 belong to the 1-day orbit SWOT flew
-    first.
+    first, both in a table and for a single pass.
     """
     assert DataFrame({"cycle_number": [cycle_number]}).select(
         PassSchema.nominal()
     ).item() == nominal
+    assert (Orbit.flown(cycle_number) is Orbit.NOMINAL) == nominal
 
 
 @mark.parametrize(
@@ -167,3 +168,18 @@ def test_every_column_names_where_a_granule_holds_it(
     sources = [*(name for kind in Held for name in schema.held(kind)), *bands]
 
     assert sorted(sources) == sorted(schema.columns())
+
+
+@mark.parametrize(
+    ("half", "edges"),
+    [(Half.LEFT, (-10_000, -60_000)), (Half.RIGHT, (10_000, 60_000))]
+)
+def test_a_half_swath_spans_10_to_60_km_on_the_side_its_sign_names(
+    edges : tuple[int, int],
+    half  : Half
+):
+    """
+    Asserts that each half swath runs from 10 to 60 km off the nadir track,
+    negative on the left as JPL D-56407 counts a cross-track distance.
+    """
+    assert half.edges == edges

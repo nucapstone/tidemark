@@ -45,10 +45,20 @@ const Emblems = defineAsyncComponent(async () => (await import('./identity/emble
  */
 const Faces   = defineAsyncComponent(async () => (await import('./identity/faces.ts')).Faces)
 /**
+ * The fetch's lanes, loaded only on the series page, the one page that sets
+ * them.
+ */
+const FetchLanes = defineAsyncComponent(async () => (await import('./gauges/lanes/lanes.ts')).FetchLanes)
+/**
  * The palette's widget, loaded only on the identity page, since its curve reads
  * each ramp step's lightness and contrast through culori.
  */
 const Palette = defineAsyncComponent(async () => (await import('./identity/palette/palette.ts')).Palette)
+/**
+ * The promises each table's check keeps, loaded only on the page that sets
+ * them, as the analysis graph is, since both lay the graph out through dagre.
+ */
+const TablePromises = defineAsyncComponent(async () => (await import('./analysis/promises.ts')).TablePromises)
 /**
  * The ring map, loaded only on the schedule page, since it carries the pass
  * schedule the page draws from.
@@ -80,7 +90,9 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   graph           : () => h(AnalysisGraph),
   identity        : ways.identity,
   inputs          : ({ words }) => inputs(words),
+  lanes           : ({ words }) => h(FetchLanes, null, { default: words }),
   palette         : ({ words }) => h(Palette, null, { default: words }),
+  promises        : () => h(TablePromises),
   'reading-order' : () => h(ReadingOrder),
   ring            : ({ words }) => h(RingMap, null, { default: words }),
   roles           : ({ words }) => h(Roles, null, { default: words }),

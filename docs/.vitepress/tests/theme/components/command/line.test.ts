@@ -9,9 +9,6 @@ import { ANYTIME }     from '../../../../lib/shared/command/sentences.ts'
 import { CommandLine } from '../../../../theme/components/command/line.ts'
 import { after, test } from '../../../common/mounting.ts'
 
-const { sets: pinned } = commands.SUBCOMMANDS.find(subcommand =>
-  subcommand.name === 'tidemark fetch gauges')!.task!
-
 /**
  * The panel on an empty page, switched to the tab named `name` where one is
  * named.
@@ -55,8 +52,9 @@ describe('the tabs', () => {
   })
 
   test('starts a tab a reader picks where its task runs it', async () => {
-    expect(typed(await panel('fetch gauges')))
-      .toBe(`${commands.RUNNER} tidemark fetch gauges --start ${pinned['--start']} --end ${pinned['--end']}`)
+    const shown = await panel('fetch gauges')
+    expect(shown.find('pre code').text()).toBe('tidemark fetch gauges')
+    expect(typed(shown)).toBe('tidemark fetch gauges')
   })
 
   test('lists the errands in a menu, previewing each one pointed at, and names the one picked '
@@ -67,11 +65,12 @@ describe('the tabs', () => {
       .toStrictEqual(ANYTIME.map(errand => errand.name))
     await row(shown, 'tidemark cite').trigger('pointerenter')
     expect(shown.find('.tm-command-peek').text()).toBe('tidemark cite')
+    expect(shown.find('pre code').text()).toBe('tidemark cite')
     await row(shown, 'tidemark cite').trigger('click')
     await nextTick()
     expect(shown.find('.tm-command-errands').text()).toBe('cite')
     expect(document.activeElement).toBe(shown.find('.tm-command-errands').element)
-    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark cite`)
+    expect(typed(shown)).toBe('tidemark cite')
   })
 })
 
@@ -84,9 +83,9 @@ describe('the sentence', () => {
   })
 
   test('reads each blank’s value as a reader knows it', async () => {
-    const shown = await panel('fetch gauges')
+    const shown = await panel('run')
     expect(shown.findAll('.tm-stack-now .tm-command-says .tm-command-blank').map(one => one.text()))
-      .toStrictEqual(['every gauge the ERDDAP serves', 'Jan 19, 2023', 'Aug 31, 2026'])
+      .toStrictEqual(['every step', 'good', '', 'NAVD 88'])
   })
 
   test('turns a flag’s words and the line together', async () => {
@@ -94,7 +93,7 @@ describe('the sentence', () => {
     await turn(shown).trigger('click')
     expect(shown.find('.tm-stack-now .tm-command-says').text())
       .toBe('Check the login for NASA Earthdata, writing nothing.')
-    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark login --check`)
+    expect(typed(shown)).toBe('tidemark login --check')
   })
 })
 
@@ -119,7 +118,7 @@ describe('a folder', () => {
     await row(shown, 'ellipsoid').trigger('pointerenter')
     expect(shown.findAll('.tm-command-peek').map(word => word.text()))
       .toStrictEqual(['--reference', 'ellipsoid'])
-    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark run`)
+    expect(typed(shown)).toBe('tidemark run')
     await shown.find('.tm-command-picker-rows').trigger('pointerleave')
   })
 
@@ -131,7 +130,7 @@ describe('picking in a folder', () => {
     await blank(shown, '--quality-flag').trigger('click')
     await row(shown, 'suspect').trigger('click')
     await nextTick()
-    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark run --quality-flag suspect`)
+    expect(typed(shown)).toBe('tidemark run --quality-flag suspect')
     expect(folder(shown).attributes('hidden')).toBeDefined()
     expect(document.activeElement).toBe(blank(shown, '--quality-flag').element)
   })
@@ -186,7 +185,7 @@ describe('the lists', () => {
   })
 })
 
-describe('the numbers and the days', () => {
+describe('the numbers', () => {
   test('takes a number typed into its blank, offering the presets beneath while the blank keeps '
      + 'the keyboard', async () => {
     const shown = await panel('run')
@@ -197,7 +196,7 @@ describe('the numbers and the days', () => {
     expect(document.activeElement).toBe(field.element)
     expect((field.element as HTMLInputElement).value).toBe('5000')
     await field.setValue('3a000')
-    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark run --radius-m 3000`)
+    expect(typed(shown)).toBe('tidemark run --radius-m 3000')
     await field.trigger('blur')
     expect((field.element as HTMLInputElement).value).toBe('3,000')
   })
@@ -213,14 +212,6 @@ describe('the numbers and the days', () => {
     expect(document.activeElement).toBe(row(shown, '5000').element)
   })
 
-  test('picks a day from the calendar', async () => {
-    const shown = await panel('fetch gauges')
-    await blank(shown, '--end').trigger('click')
-    await shown.find('[data-day="2026-08-10"]').trigger('pointerenter')
-    expect(shown.findAll('.tm-command-peek').map(word => word.text())).toStrictEqual(['2026-08-10'])
-    await shown.find('[data-day="2026-08-10"]').trigger('click')
-    expect(blank(shown, '--end').text()).toBe('Aug 10, 2026')
-  })
 })
 
 describe('the block', () => {
@@ -241,22 +232,12 @@ describe('the block', () => {
     expect(shown.find('.tm-command-copy').text()).toBe('copied')
   })
 
-  test('says which of its own settings the reader moved, and sets them back', async () => {
-    const shown = await panel('fetch gauges')
-    await blank(shown, '--start').trigger('click')
-    await shown.find('[data-day="2023-01-20"]').trigger('click')
-    expect(shown.find('.tm-command-task-note').text())
-      .toBe(`mise run data:fetch:gauges sets --start ${pinned['--start']}`)
-    await shown.find('.tm-command-use').trigger('click')
-    expect(shown.find('.tm-command-task-line').text()).toBe('mise run data:fetch:gauges')
-  })
-
   test('says what a task handing nothing on cannot run, and drops it', async () => {
     const shown = await panel()
     await turn(shown).trigger('click')
     expect(shown.find('.tm-command-task-note').text()).toBe('mise run data:login runs it without --check')
     await shown.find('.tm-command-use').trigger('click')
-    expect(typed(shown)).toBe(`${commands.RUNNER} tidemark login`)
+    expect(typed(shown)).toBe('tidemark login')
   })
 
   test('keeps the task row’s room, empty, where no task runs the subcommand', async () => {

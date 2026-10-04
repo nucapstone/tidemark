@@ -234,36 +234,22 @@ class TaskWrapper(
     The task's name, which `mise run` takes.
     """
 
-    sets: dict[str, str]
-    """
-    Each option the task's command line sets, beside the value it gives
-    that option, which is empty for a flag, in the order the line writes
-    them.
-    """
-
     @classmethod
-    def read(cls, invocation: Invocation, options: Sequence[CommandOption]) -> Self:
+    def read(cls, invocation: Invocation) -> Self:
         """
         Reads the task from the words its command line hands the subcommand.
 
-        Args:
-            invocation : The task's command line.
-            options    : Every option the subcommand takes, which says
-                         whether a word the line sets takes the word after
-                         it as its value.
-
         Raises:
-            KeyError: The line sets a word no option of the subcommand
-                      names, such as an argument read by its position.
+            ValueError: The line hands the subcommand a word of its own
+                        beside what a reader types after the task's name.
         """
-        named  = {option.name: option for option in options}
-        pinned = iter(word for word in invocation.words if word != "$@")
-        sets   = {}
-        for word in pinned:
-            key, _, value = word.partition("=")
-            sets[key]     = "" if named[key].flag else value or next(pinned)
+        if written := [word for word in invocation.words if word != "$@"]:
+            raise ValueError(
+                f"{invocation.task} hands the subcommand {' '.join(written)}, "
+                f"which the command page cannot show"
+            )
 
-        return cls(forwards="$@" in invocation.words, name=invocation.task, sets=sets)
+        return cls(forwards="$@" in invocation.words, name=invocation.task)
 
 
 class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -376,7 +362,7 @@ class Subcommand(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
             name    = " ".join([root.name[0], *path]),
             options = options,
             summary = parsed.short_description,
-            task    = TaskWrapper.read(invocation, options) if invocation else None,
+            task    = TaskWrapper.read(invocation) if invocation else None,
             usage   = format_usage(root, path).plain.strip()
         )
 
@@ -409,12 +395,6 @@ class Commands(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     subcommands: list[Subcommand]
     """
     Every subcommand a reader can run, in the order `--help` lists them.
-    """
-
-    runner: str = "uv run"
-    """
-    The words typed ahead of every subcommand, which build the environment
-    from `uv.lock` before running it.
     """
 
     @property

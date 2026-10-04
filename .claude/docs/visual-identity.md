@@ -9,6 +9,7 @@ This file is the operational reference for *Tidemark*'s visual identity, holding
 | Display and wordmark | Young Serif, picked over Gloock | Settled |
 | Body | Literata, which shares Young Serif's large x-height and low contrast at text weight and carries optical sizes and a weight axis, so heading and paragraph read as one family, picked over Gelasio and Bitter | Settled |
 | Code | JetBrains Mono | Settled |
+| Formulas and the letters *h*, *d*, and *z* | KaTeX's math italic, `KaTeX_Math`, which `MATH` in `lib/shared/identity/faces.ts` names, for every formula and for each length's letter in a drawing, among words, and in the sum, each letter in its length's color, with Georgia behind it where the committed drawings show on GitHub | Settled |
 | Figures | Young Serif for titles, Literata for axis labels and legends, and JetBrains Mono for tick values, the three shipped with the package per `.claude/docs/plotting.md` | Settled |
 
 ## Logo
@@ -112,7 +113,7 @@ Every label takes its hex from the palette, whether a hue, a neutral, a ramp ste
 |---|---|
 | Tagline, picked from the twelve on the identity page | *Satellite altimetry against Maine's tide gauges.* |
 | Byline, the repository description on GitHub | *Tests whether SWOT satellite altimetry can set a coastal tide gauge's elevation without a field survey, against Maine's gauge network.* |
-| Topics | `swot`, `altimetry`, `tide-gauge`, `sea-level`, `coastal-flooding`, `gulf-of-maine`, `geodesy`, `vertical-datum`, `remote-sensing`, `xarray`, `python` |
+| Topics | The keywords `[project]` in `pyproject.toml` declares, which `mise run gha:sync:rulesets` sends as the repository's topics |
 
 ## Tone
 
@@ -157,11 +158,12 @@ The modules under `docs/.vitepress/lib/shared/` hold what the site computes apar
 | `svg.ts` | The primitives, where `el` rounds every number it writes to a tenth and escapes every attribute, so a drawing is well formed and byte stable wherever it is built, and `drawnIn` reads a mark's file with the sheet that colors it left behind, for the benchmark disk and the marks' widget to set inline |
 | `schemas.ts`, `strip-schemas.ts`, `front-schemas.ts`, `network-schemas.ts`, `analysis-schemas.ts`, `identity-schemas.ts` | Every drawing’s tuning as a typed record the function drawing it receives, where the first file holds what several drawings read, meaning the plate, the coast, the gauge, the chain, and the map, and each family of drawings keeps its own in a file of its own, meaning the strip’s sea, its layout, and its timing in the second, the front page’s thumbnail crops, benchmark disk, staff, rising water, and the contours of its backdrop in the third, the cadence and the chain at an anchor and beside a survey in the fourth, and the analysis graph’s layout in the fifth |
 | `paint.ts` | Every mark’s paint as one object beside the palette color each scheme gives each slot, from which the one rule set reading the slots as `--tr-` custom properties is built, so the site’s sheet and a committed file’s own sheet differ only in how they fill the slots, and a misspelled mark fails to compile. It also names the slot each length of `z = h + d` takes, whose color’s `text` ramp step `letters.ts` gives that length’s letter wherever words write it, and lays a drawing on its paper under the one root, whether a page carries it or a committed file does |
-| `recorder.ts` | The plate every drawing sits on and the geometry the records derive, meaning where the passes stand, the water’s surface at a moment, one run of a still drawing’s water, the shore, the staff, and the reading order’s staff and the water rising behind it on its spring |
+| `recorder.ts` | The plate every drawing sits on and the geometry the records derive, meaning where the passes stand, the water’s surface at a moment, one run of a still drawing’s water, the shore, and the staff |
+| `tide.ts` | The reading order’s tide staff as the page lays it out, meaning a graduation every half line of a section’s question up from the datum, each section’s own graduation along its top edge, and the water rising behind it on its spring |
 | `marks.ts` | The marks the drawings share, meaning the satellite, the gauge on its pier, the cone it reads down through, the swaths, a dimension line, a numbered disc, and the swatches the strip’s key, the anchor panels, the inputs, and the cadence draw from them |
 | `drawings.ts` | The coast in section, the frame cut from it for each error, and the measurement chain, each a short arrangement of those marks handed to `paint.ts` as a `Drawing` record of its box, its label, and its marks, where the chain’s record says which lengths it carries and whether each is measured, so the same drawing stands at a gauge nobody has surveyed, at an anchor, and beside a survey |
-| `sketches.ts`, `disk.ts` | The thumbnails the front page’s reading order cuts from the drawings each section opens on, and the benchmark disk the team is stamped on, which nests the hero’s own wordmark from `docs/assets/title.svg` |
-| `strip.ts`, `hero.ts` | The splash strip, where `strip.ts` computes the frame at any moment and `hero.ts` writes the resting frame the page is served with |
+| `sketches.ts`, `disk.ts` | The thumbnails the front page’s reading order cuts from the drawings each section opens on, the benchmark disk the team is stamped on, which nests the hero’s own wordmark from `docs/assets/title.svg`, and the smaller disk each partner is stamped on, struck on the same rim |
+| `strip.ts`, `hero.ts` | The splash strip, where `strip.ts` computes the frame at any moment and names the entries of its key, and `hero.ts` writes the resting frame the page is served with, gathering the marks each entry names in a group of their own |
 | `frames.ts` | The browser’s clock the moving drawings run on, meaning `ticking`, which hands each frame its seconds and counts a frame the browser held back as the strip’s `stall` at most, and which the strip, the reading order’s water, and the orbit each run on, and `driving`, which advances the strip on it |
 | `coast.ts`, `stations.ts` | The gauge map, projected through d3-geo, with the gauges at one place gathered under one pin |
 | `analysis.ts` and the modules beside it | The analysis graph, laid out, routed, and drawn from the steps `graph.json` lists |

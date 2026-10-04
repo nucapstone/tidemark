@@ -89,16 +89,15 @@ def test_a_line_takes_the_trace_and_a_marker_the_open_ring(axes: Axes):
     assert (ring.get_fillstyle(), ring.get_markeredgewidth()) == ("none", 1.5)
 
 
-def test_a_scatter_draws_its_rings_at_the_trace_width(axes: Axes):
+def test_a_mark_takes_the_step_the_dark_scheme_shows_a_color_in():
     """
-    Asserts a scatter's markers are unfilled rings whose edges take the
-    trace's width, since matplotlib draws a scatter's edges at the line
-    width.
+    Asserts that `shown` reads the step of a color the dark scheme shows a
+    mark in, which for toronto differs from the color itself.
     """
-    rings = axes.scatter([0, 1], [0, 1])
+    theme = Theme()
 
-    assert len(rings.get_facecolor()) == 0
-    assert list(rings.get_linewidths()) == [2.5]
+    assert theme.shown("toronto") == theme.palette.shades["dark"]["toronto-shown"]
+    assert theme.shown("toronto") != theme.palette.colors["toronto"]
 
 
 @mark.parametrize("axis", ["xaxis", "yaxis"])
@@ -126,6 +125,18 @@ def test_each_axis_carries_the_ladder_of_ticks(axes: Axes, axis: str):
         palette.colors["cashmere"],
         palette.shades["dark"]["quiet"]
     )
+
+
+def test_a_scatter_draws_its_rings_at_the_trace_width(axes: Axes):
+    """
+    Asserts a scatter's markers are unfilled rings whose edges take the
+    trace's width, since matplotlib draws a scatter's edges at the line
+    width.
+    """
+    rings = axes.scatter([0, 1], [0, 1])
+
+    assert len(rings.get_facecolor()) == 0
+    assert list(rings.get_linewidths()) == [2.5]
 
 
 def test_a_shipped_face_wins_over_a_copy_the_machine_has_installed(

@@ -1,0 +1,113 @@
+import type { Declaration, TokenOrValue, Variable } from 'lightningcss'
+
+/**
+ * Whether a custom property's whole value is `initial`, which leaves it unset.
+ */
+const leftUnset = (setting: Declaration): boolean => {
+  if (setting.property !== 'custom') return false
+  const [only, ...rest] = setting.value.value
+  return only?.type === 'token' && only.value.type === 'ident' && only.value.value === 'initial'
+    && rest.length === 0
+}
+
+/**
+ * Every time a parsed value holds as a literal at any depth, in whole
+ * milliseconds, as the parser types a duration or a delay, whether the
+ * declaration is left as a token run or parsed into its property's own fields.
+ * Flattening the nesting writes `200ms` back as `.2s`, which reads back a hair
+ * off in single precision, so each time is rounded to the millisecond.
+ */
+const literalTimes = (value: unknown): string[] =>
+  picked(value, ({ type, value: amount }) =>
+    typeof amount === 'number' && (type === 'milliseconds' || type === 'seconds')
+      ? `${Math.round(type === 'seconds' ? amount * 1000 : amount)}ms`
+      : undefined)
+
+/**
+ * The name the parser files a declaration under, meaning a custom property's
+ * own name, the property whose value it leaves as a token run, or the property
+ * it parses.
+ */
+const nameOf = (setting: Declaration): string => {
+  if (setting.property === 'custom') return setting.value.name
+  return setting.property === 'unparsed' ? setting.value.propertyId.property : setting.property
+}
+
+/**
+ * Every node of a parsed value, at any depth, that `pick` names, as the name it
+ * gives, where a node `pick` names is not searched further.
+ */
+const picked = (value: unknown, pick: (node: Record<string, unknown>) => string | undefined): string[] => {
+  if (Array.isArray(value)) return value.flatMap(item => picked(item, pick))
+  if (typeof value !== 'object' || value === null) return []
+  const named = pick(value as Record<string, unknown>)
+  return named === undefined ? Object.values(value).flatMap(item => picked(item, pick)) : [named]
+}
+
+const readsOf = (tokens: TokenOrValue[]): string[] => varsIn(tokens).map(read => read.name.ident)
+
+/**
+ * The raw token run a declaration sets, which the parser keeps whole for a
+ * custom property and for a value it leaves unparsed.
+ */
+const tokensOf = (setting: Declaration): TokenOrValue[] =>
+  setting.property === 'custom' || setting.property === 'unparsed' ? setting.value.value : []
+
+/**
+ * Every `var()` a token run reads, those inside another's fallback included.
+ */
+const varsIn = (tokens: TokenOrValue[]): Variable[] => tokens.flatMap(token => {
+  if (token.type === 'var') return [token.value, ...varsIn(token.value.fallback ?? [])]
+  if (token.type === 'function') return varsIn(token.value.arguments)
+  return []
+})
+
+/**
+ * Every length and keyword a parsed value holds at any depth, in order, with a
+ * slice's `fill`, each length to the thousandth, since the parser holds
+ * `1.4rem` a hair under it in single precision.
+ */
+export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, type, unit, value: held }) => {
+  if (typeof unit === 'string' && typeof held === 'number') return `${Math.round(held * 1000) / 1000}${unit}`
+  if (type === 'ident' && typeof held === 'string') return held
+  return fill === true ? 'fill' : undefined
+})
+
+/**
+ * One declaration a rule makes, read once, as the name the parser files it
+ * under beside what its value holds, meaning the custom properties it reads,
+ * its literal times, its lengths and keywords, a percentage it sets, and the
+ * bare number it sets, such as an opacity, to the thousandth, since the parser
+ * holds one in single precision.
+ */
+export class Declared {
+  readonly amount  : number | undefined
+  readonly name    : string
+  readonly percent : number | undefined
+  readonly reads   : string[]
+  readonly times   : string[]
+  readonly unset   : boolean
+  readonly values  : string[]
+
+  private readonly vars : Variable[]
+
+  constructor(setting: Declaration) {
+    const shown  = (setting as { value?: { value?: { type: string, value: number } } }).value?.value
+    this.amount  = typeof setting.value === 'number' ? Math.round(setting.value * 1000) / 1000 : undefined
+    this.name    = nameOf(setting)
+    this.percent = shown?.type === 'percentage' ? Math.round(shown.value * 10_000) / 100 : undefined
+    this.vars    = varsIn(tokensOf(setting))
+    this.reads   = this.vars.map(read => read.name.ident)
+    this.times   = literalTimes(setting.value)
+    this.unset   = leftUnset(setting)
+    this.values  = valuesIn(setting.value)
+  }
+
+  /**
+   * What each reading of the custom property `name` falls back on, as the
+   * properties that fallback reads.
+   */
+  fallbacksOf(name: string): string[][] {
+    return this.vars.filter(read => read.name.ident === name).map(read => readsOf(read.fallback ?? []))
+  }
+}

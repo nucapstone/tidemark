@@ -1,11 +1,13 @@
 """
 Pins the pooled total the README badge reads, adding both suites' counts as
-coverage.py adds its own, and the history of recent totals the `🌊 Pages`
-workflow run extends from what the deployed site already holds.
+coverage.py adds its own, read from a report a run of the same tree attached
+wherever one was reused and refused where that report holds a count coverage
+never writes, and the history of recent totals the `🌊 Pages` workflow run
+extends from what the deployed site already holds.
 """
 
-from collections.abc       import Callable
-from common.services       import Answered, Recorded
+from common.services       import Answered, Answering
+from common.tasks          import TaskLoader
 from coverage.results      import Numbers
 from hypothesis            import given
 from hypothesis.strategies import integers
@@ -31,6 +33,15 @@ TODAY  = {
     }
 }
 HELD = [{"commit": f"{n:040x}", "total": 99.5} for n in range(20)]
+
+
+def laid(root: Path, summaries: dict[str, dict]):
+    """
+    Writes each summary as JSON at the path under `root` it is keyed by.
+    """
+    for name, summary in summaries.items():
+        (root / name).parent.mkdir(exist_ok=True, parents=True)
+        (root / name).write_text(dumps(summary))
 
 
 def pooled(python: dict, site: dict, total: ModuleType) -> Numbers:
@@ -98,13 +109,13 @@ def measured(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     covering all ten of its own, beside a manifest naming the site's address
     and where coverage.py writes its summary.
     """
-    summaries = {
-        "summaries/python.json": {"totals": python(10, 90)},
-        ".cache/coverage/site/coverage-summary.json": {"total": site(10, 10)}
-    }
-    for name, summary in summaries.items():
-        (tmp_path / name).parent.mkdir(parents=True)
-        (tmp_path / name).write_text(dumps(summary))
+    laid(
+        root      = tmp_path,
+        summaries = {
+            "summaries/python.json": {"totals": python(10, 90)},
+            ".cache/coverage/site/coverage-summary.json": {"total": site(10, 10)}
+        }
+    )
     (tmp_path / "pyproject.toml").write_text(
         '[project.urls]\nHomepage = "https://example.test/"\n\n'
         '[tool.coverage.json]\noutput = "summaries/python.json"\n'
@@ -115,7 +126,7 @@ def measured(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
 
 
 @fixture(scope="module")
-def total(load_task: Callable[[str], ModuleType]) -> ModuleType:
+def total(load_task: TaskLoader) -> ModuleType:
     """
     Loads the total task script.
     """
@@ -193,7 +204,7 @@ def test_two_suites_at_the_gate_never_pool_below_it(
 )
 def test_a_failed_read_of_the_history_writes_nothing(
     answer    : Answered,
-    answering : Callable[..., Recorded],
+    answering : Answering,
     error     : type[Exception],
     tmp_path  : Path,
     total     : ModuleType
@@ -216,7 +227,7 @@ def test_a_failed_read_of_the_history_writes_nothing(
 
 
 def test_publishing_reads_the_history_from_the_address_the_manifest_declares(
-    answering : Callable[..., Recorded],
+    answering : Answering,
     measured  : Path,
     total     : ModuleType
 ):
@@ -263,7 +274,7 @@ def test_the_task_prints_the_total_of_each_suite_s_last_run(
 )
 def test_publishing_puts_the_run_ahead_of_the_history_the_site_holds(
     answer      : Answered,
-    answering   : Callable[..., Recorded],
+    answering   : Answering,
     kept        : list[dict],
     monkeypatch : MonkeyPatch,
     tmp_path    : Path,
@@ -292,3 +303,128 @@ def test_publishing_puts_the_run_ahead_of_the_history_the_site_holds(
     assert (tmp_path / "coverage.json").read_text(encoding="utf-8") == "99\n"
     assert loads(written) == [{"commit": COMMIT, "total": 99.67}, *kept]
     assert output.read_text(encoding="utf-8") == f"history={written}"
+
+
+@mark.parametrize(
+    "reused, expected",
+    [
+        param({}, "90", id="neither-reused"),
+        param(
+            {"python-coverage/python.json": {"totals": python(0, 90)}},
+            "100",
+            id = "python-reused"
+        ),
+        param(
+            {"site-coverage/coverage-summary.json": {"total": site(5, 10)}},
+            "85",
+            id = "site-reused"
+        ),
+        param(
+            {
+                "python-coverage/python.json"         : {"totals": python(0, 90)},
+                "site-coverage/coverage-summary.json" : {"total": site(5, 10)}
+            },
+            "95",
+            id = "both-reused"
+        )
+    ]
+)
+def test_a_report_a_run_of_the_same_tree_attached_is_read_in_place_of_its_suite(
+    capsys   : CaptureFixture[str],
+    expected : str,
+    measured : Path,
+    reused   : dict[str, dict],
+    total    : ModuleType
+):
+    """
+    Asserts the task reads each suite's totals from the report a run of the
+    same tree attached, wherever the reused directory holds one under the
+    artifact's name, and from the suite's own last coverage run otherwise.
+    """
+    laid(measured / "reused", reused)
+
+    total.main(reused=measured / "reused")
+
+    assert capsys.readouterr().out == f"{expected}\n"
+
+
+@mark.parametrize(
+    "name, summary",
+    [
+        param(
+            "python-coverage/python.json",
+            {"totals": python(10, 90) | {"num_statements": "90"}},
+            id = "count-as-text"
+        ),
+        param(
+            "python-coverage/python.json",
+            {"totals": python(10, 90) | {"missing_lines": 1.5}},
+            id = "count-as-fraction"
+        ),
+        param(
+            "python-coverage/python.json",
+            {"totals": python(-1, 90)},
+            id = "count-below-zero"
+        ),
+        param(
+            "python-coverage/python.json",
+            {
+                "totals": python(
+                    branches   = 4,
+                    missed     = 10,
+                    statements = 90,
+                    untaken    = -1
+                )
+            },
+            id = "branches-missed-below-zero"
+        ),
+        param(
+            "site-coverage/coverage-summary.json",
+            {"total": site(-1, 10)},
+            id = "site-count-below-zero"
+        ),
+        param(
+            "python-coverage/python.json",
+            {"totals": python(91, 90)},
+            id = "more-missed-than-counted"
+        ),
+        param(
+            "python-coverage/python.json",
+            {
+                "totals": python(
+                    branches   = 4,
+                    missed     = 10,
+                    statements = 90,
+                    untaken    = 5
+                )
+            },
+            id = "more-branches-missed-than-counted"
+        ),
+        param(
+            "site-coverage/coverage-summary.json",
+            {"total": site(10, 10) | {"statements": {"covered": "10", "total": 10}}},
+            id = "site-count-as-text"
+        ),
+        param(
+            "site-coverage/coverage-summary.json",
+            {"total": site(11, 10)},
+            id = "more-covered-than-counted"
+        )
+    ]
+)
+def test_a_reused_summary_holding_what_coverage_never_writes_stops_the_task(
+    measured : Path,
+    name     : str,
+    summary  : dict,
+    total    : ModuleType
+):
+    """
+    Asserts the task refuses a reused summary as untrusted data wherever
+    a count arrives as anything but a whole number no smaller than zero,
+    or the suite misses or covers more than it counts, before any total is
+    pooled from it.
+    """
+    laid(measured / "reused", {name: summary})
+
+    with raises(ValidationError):
+        total.main(reused=measured / "reused")

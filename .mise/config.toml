@@ -1,4 +1,4 @@
-min_version = "2026.9.12"
+min_version = "2026.10.0"
 
 [doctor.checks.clone]
 description = "The clone carries its full history rather than a shallow copy of it"
@@ -31,13 +31,19 @@ run         = "curl --fail --max-time 10 --output /dev/null --silent https://das
 timeout     = "15s"
 
 [doctor.checks.lockfile]
-description = "`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare"
-hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest."
+description = "`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, and no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins"
+hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package a published advisory names to the version the advisory gives as fixed. Where `uv audit` or `bun audit` could not reach its advisory database, rerun once the network is back."
 run         = "mise run lock:check"
 timeout     = "30s"
 
+[doctor.checks.opendap]
+description = "PO.DAAC's OPeNDAP service answers, so a fetch can request the lines of each SWOT pass near the gauges"
+hint        = "Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch."
+run         = "curl --fail --max-time 10 --output /dev/null --silent https://opendap.earthdata.nasa.gov/"
+timeout     = "15s"
+
 [doctor.checks.podaac]
-description = "PO.DAAC's archive answers, so a fetch can download the SWOT passes near the gauges"
+description = "PO.DAAC's archive answers, so a fetch can download the whole of each SWOT pass the OPeNDAP service does not serve"
 hint        = "Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch."
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://archive.swot.podaac.earthdata.nasa.gov/"
 timeout     = "15s"
@@ -69,6 +75,7 @@ PROSE_CACHE_DIR              = "{{config_root}}/.cache/prose"
 PYTHONPATH                   = "{{config_root}}/.claude"
 PYTHONPYCACHEPREFIX          = "{{config_root}}/.cache/pycache"
 UV_LOCKED                    = "1"
+_.path                       = ".mise/bin"
 
 [settings]
 auto_install = false

@@ -62,7 +62,9 @@ export const INPUTS: readonly Input[] = [
   }
 ]
 
-const card = (input: Input): VNode => h('li', { class: ['tm-input', { 'tm-input-adds': input.adds }] }, [
+const card = (input: Input): VNode => h('li', {
+  class: ['tm-bubble', 'tm-input', { 'tm-input-adds': input.adds }]
+}, [
   h('p', { class: 'tm-input-head' }, [
     h('span', { class: 'tm-input-marks', innerHTML: input.shows.join('') }),
     h('span', { class: 'tm-input-title' }, linked(input.title, input.links))

@@ -16,13 +16,14 @@ concurrency:
 jobs:
   build:
     name            : 🌊 Build
+    permissions     : { actions: read, contents: read, pull-requests: read }
     runs-on         : &ubuntu ubuntu-26.04
     timeout-minutes : &timeout 15
 
     outputs:
       history         : ${{ steps.total.outputs.history }}
-      python-coverage : ${{ steps.python.outputs.artifact-url }}
-      site-coverage   : ${{ steps.site.outputs.artifact-url }}
+      python-coverage : ${{ steps.reused.outputs.python-coverage || steps.python.outputs.artifact-url }}
+      site-coverage   : ${{ steps.reused.outputs.site-coverage || steps.site.outputs.artifact-url }}
 
     steps:
       - &checkout
@@ -33,28 +34,34 @@ jobs:
         uses : ./.github/actions/provision
         with : { caches: bun }
 
+      - name : Reuse each coverage report a run of the merged tree attached
+        env  : { GH_TOKEN: "${{ github.token }}" }
+        id   : reused
+        run  : mise run gha:reuse -- --into "$RUNNER_TEMP/reused" python-coverage site-coverage
+
       - name : Run the suite under coverage
+        if   : ${{ !steps.reused.outputs.python-coverage }}
         run  : mise run py:cover
 
       - name : Run the site's suite under coverage
-        if   : ${{ !cancelled() }}
+        if   : ${{ !cancelled() && !steps.reused.outputs.site-coverage }}
         run  : mise run site:cover
 
       - name : Attach the Python coverage report
         id   : python
-        if   : ${{ !cancelled() }}
+        if   : ${{ !cancelled() && !steps.reused.outputs.python-coverage }}
         uses : actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with : { name: python-coverage, path: .cache/coverage/py, retention-days: 14 }
 
       - name : Attach the site's coverage report
         id   : site
-        if   : ${{ !cancelled() }}
+        if   : ${{ !cancelled() && !steps.reused.outputs.site-coverage }}
         uses : actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with : { name: site-coverage, path: .cache/coverage/site, retention-days: 14 }
 
       - name : Write the pooled total and its history into the site source
         id   : total
-        run  : mise run repo:tally -- --publish-to docs/public
+        run  : mise run repo:tally -- --publish-to docs/public --reused "$RUNNER_TEMP/reused"
 
       - name : Build the site
         run  : mise run site:build

@@ -1,8 +1,14 @@
-import { type VNode, defineComponent, h, ref } from 'vue'
+import { type Ref, type VNode, defineComponent, h, ref, watch, withKeys, withModifiers } from 'vue'
 
 import * as plate    from '../../../lib/shared/analysis/plate.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
+import { PAUSES }    from '../../../lib/shared/timing.ts'
+import { Card }      from '../../card.ts'
+import { markKey }   from '../../controls/key.ts'
 import { reaching }  from '../../reaching.ts'
+import { stepCard }  from './card.ts'
+import { Command }   from './command.ts'
+import { Run }       from './run.ts'
 
 const SAID: Readonly<Record<analysis.Mark, string>> = {
   entry  : 'an entry',
@@ -17,26 +23,77 @@ const flag = (on: boolean): string => on ? '1' : '0'
 /**
  * A dot per mark the drawing uses, holding its name back until a reader reaches
  * for it, so the key stands beside the lower layers rather than under them and
- * costs the drawing no height.
+ * costs the drawing no height. Each name takes the role its mark's words read
+ * in, which stands apart from the mark's own hue where that hue reads only as a
+ * mark.
  *
  * Args:
  *   marks: The marks the graph actually uses, which the key names.
  */
-const key = (marks: readonly analysis.Mark[]): VNode => h('div', {
-  'aria-label' : 'What each mark stands for',
-  class        : 'tm-dag-key',
-  role         : 'list'
-}, marks.map(mark => h('div', {
-  class    : 'tm-dag-key-row',
-  role     : 'listitem',
-  style    : { '--tm-dag-ink': analysis.ink(mark) },
-  tabindex : 0
-}, [
-  h('span', { class: 'tm-caps tm-dag-key-name' }, SAID[mark]),
-  h('i', { class: ['tm-dag-key-dot', { 'tm-dag-key-ring': ringed(mark) }] })
-])))
+const key = (marks: readonly analysis.Mark[]): VNode => markKey('tm-dag-key', marks.map(mark => ({
+  ink  : analysis.ink(mark),
+  mark : h('i', { class: ['tm-dag-key-dot', { 'tm-dag-key-ring': ringed(mark) }] }),
+  name : SAID[mark],
+  word : analysis.word(mark)
+})))
 
 const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tide === mark)
+
+/**
+ * How the plate answers a reader reaching for a step, beside the element the
+ * drawing is set into. Reaching holds the step and every step it touches,
+ * raises the tide behind it, and opens its card, once per step rather than once
+ * per pointer move, while a playing run sets the lighting aside and stages the
+ * drawing in its place until it rests.
+ *
+ * Args:
+ *   plan : The laid-out graph.
+ *   card : The card each step opens in.
+ *   run  : The run the command line plays on the drawing.
+ */
+function useReach(plan: analysis.Laid, card: Card<analysis.Step>, run: Run): {
+  frame : Ref<HTMLElement | undefined>
+  leave : () => void
+  reach : (event: Event) => void
+} {
+  const frame             = ref<HTMLElement>()
+  let held: string | null = null
+
+  const drawn = (): SVGSVGElement | null => frame.value?.querySelector('svg') ?? null
+  const hold  = (name: string | null): void => {
+    const svg = drawn()
+    if (name === held || !svg || run.open.value) return
+    held = name
+    light(svg, name, plan)
+  }
+
+  card.marking()
+  watch([run.at, run.order], () => {
+    const svg = drawn()
+    if (!svg) return
+    if (run.open.value) {
+      held = null
+      light(svg, null, plan)
+    }
+    run.staged(svg)
+  }, { flush: 'post' })
+
+  return {
+    frame : frame,
+    leave : () => {
+      hold(null)
+      card.release()
+    },
+    reach : event => {
+      const at   = reaching(event.target, 'step')
+      const step = at ? analysis.by(plan.steps, at.dataset.step!) : undefined
+      hold(step?.name ?? null)
+      if (!at || !step) return
+      card.hold()
+      if (at !== card.mark.value) card.open(step, at)
+    }
+  }
+}
 
 /**
  * Marks every step and edge with whether the held step touches it, and raises
@@ -67,41 +124,48 @@ export function light(drawn: SVGSVGElement, name: string | null, plan: analysis.
 
 /**
  * The analysis graph, drawn from the steps the package declares and lit a step
- * at a time.
+ * at a time, under the command line that runs it.
  *
- * Reaching for a step holds every step it touches at full strength, drops the
- * rest, and raises the tide behind it, once per step rather than once per
- * pointer move. Nothing here is written down about the graph, which is read
- * from `graph.json` as the `docs:render` task wrote it out of the package.
+ * Reaching for a step lights it and opens its card, pressing one types its
+ * name onto the command line, and running the line plays the run on the
+ * drawing. Nothing here is written down about the graph, which is read from
+ * `graph.json` as the `docs:render` task wrote it out of the package.
  */
 export const AnalysisGraph = defineComponent({
   name: 'AnalysisGraph',
 
   setup() {
-    const plan              = analysis.laid()
-    const frame             = ref<HTMLElement>()
-    let held: string | null = null
-
-    const hold = (name: string | null): void => {
-      const drawn = frame.value?.querySelector('svg')
-      if (name === held || !drawn) return
-      held = name
-      light(drawn, name, plan)
+    const plan                    = analysis.laid()
+    const card                    = new Card<analysis.Step>(PAUSES.step)
+    const run                     = new Run(plan)
+    const command                 = new Command(plan.steps.map(step => step.name), run.start)
+    const { frame, leave, reach } = useReach(plan, card, run)
+    const press = (event: Event): void => {
+      const at = reaching(event.target, 'step')
+      if (!at) return
+      reach(event)
+      run.rest()
+      command.write(at.dataset.step!, event instanceof KeyboardEvent)
     }
-    const reach = (event: Event): void => { hold(reaching(event.target, 'step')?.dataset.step ?? null) }
-    const leave = (): void => { hold(null) }
 
     return () => h('div', { class: 'tr tm-dag-frame' }, [
+      command.drawn(run.bands(), run.open.value),
       h('div', {
         class          : 'tm-dag-plate',
         innerHTML      : plate.analysisGraph(plan),
         onFocusin      : reach,
         onFocusout     : leave,
+        onKeydown      : [
+          withKeys(card.release, ['esc']),
+          withKeys(withModifiers(press, ['prevent']), ['enter', 'space'])
+        ],
+        onPointerdown  : press,
         onPointerleave : leave,
         onPointermove  : reach,
         ref            : frame
       }),
-      key([...analysis.kinds(plan.steps), ...analysis.TIDES])
+      key([...analysis.kinds(plan.steps), ...analysis.TIDES]),
+      card.shown(step => stepCard(step, plan, card))
     ])
   }
 })

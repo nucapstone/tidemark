@@ -17,6 +17,10 @@ describe('the inputs', () => {
       .toStrictEqual(INPUTS.map(input => input.stamps))
   })
 
+  test('stands every card on a bubble of its own', () => {
+    expect(cards.findAll('.tm-input').every(card => card.classes('tm-bubble'))).toBe(true)
+  })
+
   test('sets the two readings the sum adds wider than the rest', () => {
     expect(cards.findAll('.tm-input-adds .tm-input-title').map(title => title.text()))
       .toStrictEqual(['SWOT, through NASA Earthdata', 'The GMRI and NERACOOS gauges'])

@@ -16,7 +16,7 @@ const TARGET  = gauges.STATIONS.find(station => !station.anchor)!.station
 const at   = (station: string): string => `[data-station="${station}"]`
 const card = (): HTMLElement | null => document.querySelector('.tm-station')
 
-const keyed = (name: string): HTMLElement => [...document.querySelectorAll<HTMLElement>('.tm-chart-key-row')]
+const keyed = (name: string): HTMLElement => [...document.querySelectorAll<HTMLElement>('.tm-mark-key-row')]
   .find(row => row.textContent!.includes(name))!
 
 /**
@@ -41,15 +41,14 @@ describe('the key the chart carries', () => {
     for (const mark of gauges.KEY) expect(keyed(mark.name).textContent).toContain(mark.name)
   })
 
-  test('reads each mark the sentence a station card already states, so the two never differ', () => {
+  test('names each mark in its words alone, leaving the sentence on its kind to the station card', () => {
     map()
-    expect(keyed('Anchor').textContent).toContain(gauges.STANDING.anchor)
-    expect(keyed('Target').textContent).toContain(gauges.STANDING.target)
+    for (const mark of gauges.KEY) expect(keyed(mark.name).textContent).toBe(mark.name)
   })
 
   test('draws each glyph from the very mark the map draws on the coast', () => {
     map()
-    const glyph = (mark: string): string => keyed(mark).querySelector('.tm-chart-key-mark')!.innerHTML
+    const glyph = (mark: string): string => keyed(mark).querySelector('.tm-mark-key-mark')!.innerHTML
     expect(glyph('Anchor')).toContain('<path d="M5 9 h8 M9 5 v8"')
     expect(glyph('Target')).toContain('<circle cx="9" cy="9" r="4"')
     expect(glyph('Retired')).toContain('tm-pin-retired')

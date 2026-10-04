@@ -1,7 +1,7 @@
 """
 Holds the records the analysis graph reports about its steps, meaning
 `CachedStep`, what the cache records about one result, and `DeclaredStep`,
-one step as the site's drawing of the graph reads it.
+one step as the site's drawing of the graph and its card read it.
 """
 
 from collections.abc import Iterable
@@ -12,6 +12,8 @@ from pathlib         import Path
 from polars          import DataFrame
 from pydantic        import BaseModel, Field
 from typing          import Literal, Self
+
+from tidemark.pipeline.promises import Promises
 
 type StepKind = Literal["object", "table"]
 
@@ -54,14 +56,16 @@ class CachedStep(BaseModel, extra="ignore", frozen=True):
 class DeclaredStep(BaseModel, extra="forbid", frozen=True):
     """
     One step as the site's drawing of the analysis graph reads it, meaning
-    its name, what it returns, the steps it reads, and the sentence its
-    docstring opens on.
+    its name, what it returns, the steps it reads, the sentence its
+    docstring opens on, and the promises the check on its table keeps, where
+    it returns a table a schema names.
     """
 
-    kind  : StepKind
-    name  : str
-    reads : tuple[str, ...]
-    says  : str
+    kind     : StepKind
+    name     : str
+    promises : Promises | None
+    reads    : tuple[str, ...]
+    says     : str
 
     @classmethod
     def of(cls, reads: Iterable[str], variable: Variable) -> Self:
@@ -74,10 +78,11 @@ class DeclaredStep(BaseModel, extra="forbid", frozen=True):
             variable : The node Hamilton holds for the step.
         """
         return cls(
-            kind  = cls.returned(variable),
-            name  = variable.name,
-            reads = tuple(sorted(set(reads))),
-            says  = cls.summarized(variable.documentation)
+            kind     = cls.returned(variable),
+            name     = variable.name,
+            promises = Promises.promised(variable.type),
+            reads    = tuple(sorted(set(reads))),
+            says     = cls.summarized(variable.documentation)
         )
 
     @staticmethod

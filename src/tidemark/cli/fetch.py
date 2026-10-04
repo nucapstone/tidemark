@@ -4,46 +4,56 @@ source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, and the
 `data:fetch:swot` task runs `tidemark fetch swot`.
 """
 
-from concurrent.futures import ProcessPoolExecutor
-from cyclopts           import Group, Parameter
-from rich.progress      import BarColumn, DownloadColumn, Progress, TextColumn, TimeRemainingColumn, TransferSpeedColumn
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from cyclopts           import Parameter
+from pyarrow            import ArrowInvalid
+from requests           import RequestException
+from rich.progress      import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeRemainingColumn
 from typing             import Annotated
 
-from tidemark.cli.login       import Strategy, cli
-from tidemark.gauges.catalog  import Catalog
-from tidemark.pipeline.config import Days
-from tidemark.swot.schemas    import Granule, Listing, Subset, Tally
+from tidemark.cli.login      import Strategy, cli
+from tidemark.gauges.catalog import Catalog
+from tidemark.swot.schemas   import Listing, Subset, Tally
 
 
 def gauges(
-    *gauges : str,
-    span    : Annotated[
-        Days,
+    *gauges : Annotated[
+        str,
         Parameter(
-            group = Group(
-                "Span",
-                help = "The first and the last day to fetch, both whole and in UTC."
-            ),
-            name = "*"
+            help = (
+                "The catalog keys of the gauges to fetch, or none for every gauge "
+                "whose series the NERACOOS ERDDAP publishes."
+            )
         )
-    ]
+    ],
+    refresh : Annotated[
+        bool,
+        Parameter(
+            help = (
+                "Fetch each gauge's whole series again, replacing every range it "
+                "holds."
+            )
+        )
+    ] = False
 ) -> int | None:
     """
-    Fetches each gauge's water level series over the span's days from the
-    NERACOOS ERDDAP into `data/gauges/`.
+    Fetches each gauge's water level series from the NERACOOS ERDDAP into
+    `data/gauges/`, from its first reading to now, two gauges at a time.
+
+    For a gauge already holding part of its series, it compares the ERDDAP's
+    tally of each month, and then of each day of a month that differs, with
+    the readings it holds, fetches only the days that differ, and joins the
+    files those fetches leave into one once they span 30 days or number 30.
 
     Prints one line for each gauge as its series lands, naming how many
-    readings it fetched or kept from an earlier fetch of the same days.
-    Prints one line for each name the station catalog lists no ERDDAP series
-    under, beside a line naming the gauges it does, and exits 1 without
-    fetching anything.
-
-    Args:
-        gauges: The catalog keys of the gauges to fetch, or none for every
-                gauge whose series the NERACOOS ERDDAP publishes.
+    readings it fetched and the days its series now spans, and one line
+    for each gauge the server refused or answered with a file that is not
+    Parquet, then exits 1 once every other gauge is fetched. Prints one line
+    for each name the station catalog lists no ERDDAP series under, beside a
+    line naming the gauges it does, and exits 1 without fetching anything.
 
     Examples:
-        Fetch every gauge's series over the days the task names:
+        Fetch what each gauge's series lacks, from its first reading to now:
 
         ```bash
         mise run data:fetch:gauges
@@ -54,6 +64,12 @@ def gauges(
         ```bash
         mise run data:fetch:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
         ```
+
+        Fetch each gauge's whole series again, replacing every range it holds:
+
+        ```bash
+        mise run data:fetch:gauges -- --refresh
+        ```
     """
     catalog = Catalog.shipped()
 
@@ -61,34 +77,51 @@ def gauges(
         print("\n".join(unpublished))
         return 1
 
-    for series in catalog.series(span, *gauges):
-        print(series.fetch())
+    failed: list[str] = []
+
+    # The NERACOOS ERDDAP processes two requests at once from one address by default.
+    with ThreadPoolExecutor(2) as workers:
+        fetches = {
+            series.station: workers.submit(series.fetch, refresh=refresh)
+            for series in catalog.series(*gauges)
+        }
+
+        for station, fetched in fetches.items():
+            try:
+                print(fetched.result())
+            except (ArrowInvalid, RequestException) as error:
+                cli().error_console.print(f"{station} failed to fetch: {error}")
+                failed.append(station)
+
+    return 1 if failed else None
 
 
-def swot(*, threads: int = 24) -> int | str:
+def swot(*, threads: int = 64) -> int | str:
     """
     Fetches every SWOT pass within reach of a gauge in the station catalog,
     from the first pass the collection holds to the newest, keeping every
     variable on the part of each pass within reach and writing one table of
     their samples beside them.
 
-    Downloads each pass `data/swot/` does not hold yet from PO.DAAC's
-    archive, several at once, with the login `tidemark login` saved, or
-    opens that command's prompt where none is saved. The collection, the
-    file each pass is read from, and the reach are the ones the settings
-    name.
+    Requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP
+    service, asking for its lines that cross the box around the gauges
+    and keeping the response as the pass's part, and downloads whole from
+    PO.DAAC's archive and cuts each pass the service does not serve. Every
+    request goes through the login `tidemark login` saved, or through that
+    command's prompt where none is saved. The collection, the file each pass
+    is read from, and the reach are the ones the settings name.
 
-    Prints how many passes it listed, downloaded, and kept, and how many
+    Prints how many passes it listed, fetched, and kept, and how many
     samples it wrote and where, and exits 1 when:
 
     - Earthdata lists no pass over the box around every gauge's reach
-    - A pass has to be downloaded, no login is saved, and no terminal is
+    - A pass has to be fetched, no login is saved, and no terminal is
       attached to type one at
     - Earthdata rejects the saved or the typed login
-    - A pass fails to download, after the table is written from the rest
+    - A pass fails to fetch, after the table is written from the rest
 
     Args:
-        threads: How many passes download at once.
+        threads: How many requests are in flight at once.
 
     Examples:
         Fetch every pass within reach of a gauge, beside the table of their
@@ -98,11 +131,11 @@ def swot(*, threads: int = 24) -> int | str:
         mise run data:fetch:swot
         ```
 
-        Pass `--threads` after `--` to change how many passes download at
-        once:
+        Pass `--threads` after `--` to change how many requests are in
+        flight at once:
 
         ```bash
-        mise run data:fetch:swot -- --threads 8
+        mise run data:fetch:swot -- --threads 256
         ```
     """
     subset  = Subset.over()
@@ -120,36 +153,33 @@ def swot(*, threads: int = 24) -> int | str:
     if absent and (refused := Strategy.obtained()) is not None:
         return refused
 
-    console               = cli().console
-    failed: list[Granule] = []
+    console = cli().console
 
     with ProcessPoolExecutor() as cores:
         with Progress(
             TextColumn("{task.description}"),
             BarColumn(),
-            DownloadColumn(binary_units=False),
-            TransferSpeedColumn(),
+            MofNCompleteColumn(),
             TimeRemainingColumn(),
             console   = console,
             disable   = not (absent and console.is_terminal),
             transient = True
         ) as progress:
-            task = progress.add_task(
-                "Downloading passes",
-                total = sum(granule.size for granule in absent)
-            )
-
-            for granule, error in subset.fetched(cores, absent, threads):
-                if error is not None:
-                    failed.append(granule)
-
-                progress.advance(task, granule.size)
+            failed = [
+                granule
+                for granule, error in progress.track(
+                    subset.fetched(cores, absent, threads),
+                    description = "Fetching passes",
+                    total       = len(absent)
+                )
+                if error is not None
+            ]
 
         subset.prune(listing)
 
         if not subset.passes:
             cli().error_console.print(
-                f"Every one of the {len(absent):,} passes listed failed to download"
+                f"Every one of the {len(absent):,} passes listed failed to fetch"
             )
             return 1
 

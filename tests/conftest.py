@@ -10,10 +10,12 @@ running it, and the collection hook lets a test open a network connection
 only when it carries the `network` mark.
 """
 
-from collections.abc   import Callable, Iterator
+from collections.abc   import Iterator
 from common.audit      import Copy
+from common.granules   import Archive, Service
 from common.hooks      import SCRATCH
-from common.services   import Answered, Recorded
+from common.services   import Answered, Answering, Recorded
+from common.tasks      import ManifestWriter, TaskLoader
 from functools         import partial
 from hypothesis        import settings
 from importlib.util    import module_from_spec, spec_from_file_location
@@ -33,14 +35,7 @@ from tidemark.figures.theme  import Theme
 from tidemark.gauges.catalog import Catalog
 from tidemark.storage.store  import Store
 from tidemark.swot.schedule  import Schedule
-
-CLEARED = (
-    "CLICOLOR", "COLORTERM", "COLUMNS", "COMMIT",
-    "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "FORCE_COLOR",
-    "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "LINES", "NETRC",
-    "NO_COLOR", "TTY_COMPATIBLE", "TTY_INTERACTIVE",
-    "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
-)
+from tidemark.swot.schemas   import OpendapPass
 
 settings.register_profile("ci", settings.get_profile("ci"), max_examples=200)
 settings.register_profile(
@@ -63,8 +58,60 @@ class PlainFile(SingleFileSnapshotExtension):
     file_extension = "txt"
 
 
+class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The shell variables the autouse `environment` fixture clears before
+    every test, any of which would let the machine running the suite change
+    a result, grouped by what the variables in each group hold.
+    """
+
+    console: tuple[str, ...] = (
+        "CLICOLOR", "COLORTERM", "COLUMNS", "FORCE_COLOR",
+        "LINES", "NO_COLOR", "TTY_COMPATIBLE", "TTY_INTERACTIVE"
+    )
+    """
+    The variables that set whether a console prints color and how many
+    colors it uses, how wide and how tall it lays out what it prints, and
+    whether it treats its stream as an interactive terminal.
+    """
+
+    directories: tuple[str, ...] = (
+        "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"
+    )
+    """
+    The variables naming the directories where a tool keeps its
+    configuration, data, and state, which the XDG convention defines.
+    """
+
+    login: tuple[str, ...] = (
+        "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "NETRC"
+    )
+    """
+    The variables holding a NASA Earthdata login, and `NETRC`, which names
+    the file `earthaccess` reads a saved login from.
+    """
+
+    workflow: tuple[str, ...] = (
+        "COMMIT", "GITHUB_HEAD_REF", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"
+    )
+    """
+    The variables a GitHub Actions workflow run carries, meaning the
+    `COMMIT` a workflow here sets in its own `env` to name the commit it
+    reports on, and the ones the runner sets to name the branch a pull
+    request merges from and the files it collects a workflow step's outputs
+    and the workflow run's summary page from.
+    """
+
+    @property
+    def names(self) -> list[str]:
+        """
+        Lists every variable the groups hold.
+        """
+        return [name for _, held in self for name in held]
+
+
 @fixture
-def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
+def answering(monkeypatch: MonkeyPatch) -> Answering:
     """
     Answers a record's requests without any of them reaching a service,
     undone when the test ends so no patch reaches the next one.
@@ -83,6 +130,20 @@ def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
         return session
 
     return point
+
+
+@fixture
+def archive(monkeypatch: MonkeyPatch) -> Archive:
+    """
+    Points every download at a stand-in for PO.DAAC's archive, which a case
+    sets to fail a file by naming it in `failing`, to write one no NetCDF
+    reader opens by naming it in `broken`, and to move one far from every
+    gauge by naming it in `remote`.
+    """
+    stand_in = Archive()
+    monkeypatch.setattr("tidemark.swot.schemas.download", stand_in)
+
+    return stand_in
 
 
 @fixture
@@ -165,14 +226,8 @@ def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
 @fixture(autouse=True)
 def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     """
-    Clears every shell variable `CLEARED` names, any of which would let the
-    machine running the suite change a result. Some of them set whether a
-    console prints color and how wide it lays out a line, some hold a NASA
-    Earthdata login, `GITHUB_OUTPUT` and `GITHUB_STEP_SUMMARY` name the
-    files a GitHub Actions runner collects a workflow step's outputs and a
-    workflow run's summary page from, `COMMIT` names the commit a workflow
-    reports on, and the rest name the directories where a tool keeps its
-    configuration, data, and state, which the XDG convention defines.
+    Clears every shell variable `Withheld` lists, where the docstring of
+    each group says what its variables hold.
 
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
     from choosing a color system, then points `HOME`, `HOOKS_STATE_DIR`,
@@ -191,7 +246,7 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     that file as one to skip and this checkout as one to trust, so a test
     can read the task listing.
     """
-    for name in CLEARED:
+    for name in Withheld().names:
         monkeypatch.delenv(name, raising=False)
 
     settled = Path.home() / ".config" / "mise" / "config.toml"
@@ -224,7 +279,7 @@ def linked(workspace: Path) -> Path:
 
 
 @fixture(scope="session")
-def load_task(pytestconfig: Config) -> Callable[[str], ModuleType]:
+def load_task(pytestconfig: Config) -> TaskLoader:
     """
     Imports a task script as a module, so a test calls that script's checks
     directly.
@@ -243,6 +298,21 @@ def load_task(pytestconfig: Config) -> Callable[[str], ModuleType]:
         return module
 
     return load
+
+
+@fixture
+def manifest(monkeypatch: MonkeyPatch, tmp_path: Path) -> ManifestWriter:
+    """
+    Enters `tmp_path` as the working directory, so a case reads a manifest
+    of its own in place of the repository's.
+
+    Returns:
+        A writer putting the TOML text it is given into `pyproject.toml`
+        there.
+    """
+    monkeypatch.chdir(tmp_path)
+
+    return partial(Path("pyproject.toml").write_text, encoding="utf-8")
 
 
 def pytest_collection_modifyitems(items: list[Item]):
@@ -264,6 +334,20 @@ def scratch() -> Path:
     that no repository rule and no parent-level rule matches.
     """
     return SCRATCH
+
+
+@fixture
+def service(monkeypatch: MonkeyPatch, tmp_path: Path) -> Service:
+    """
+    Points every request to PO.DAAC's OPeNDAP service at a stand-in reading
+    each pass out of the whole pass `whole` writes, which a case sets to
+    refuse a pass, fail it, cut its answer short or a line short, or move it
+    far from every gauge by naming its stem.
+    """
+    stand_in = Service(tmp_path)
+    monkeypatch.setattr(OpendapPass, "connection", staticmethod(lambda: stand_in))
+
+    return stand_in
 
 
 @fixture

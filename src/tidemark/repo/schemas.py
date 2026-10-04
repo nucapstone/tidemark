@@ -151,6 +151,15 @@ class Task(BaseModel, extra="ignore", frozen=True):
     source      : Path
 
     @property
+    def declared(self) -> Path:
+        """
+        Names the file declaring the task, relative to the working directory
+        the audit runs from, the task's own file for a file task and
+        `.mise/config.toml` for one declared inline.
+        """
+        return self.source.relative_to(Path.cwd())
+
+    @property
     def invocation(self) -> str:
         """
         Builds the shortest command a reader types to run the task, which
@@ -173,13 +182,15 @@ class Task(BaseModel, extra="ignore", frozen=True):
 
 class Parity(BaseModel, extra="forbid", frozen=True):
     """
-    One declaration beside the one it has to equal, and a label naming the
-    file each of the two sits in.
+    One declaration beside the one it has to equal, a label naming the file
+    each of the two sits in, and the subject naming the value the two hold
+    equal, such as the license or the Python version.
     """
 
-    label : str
-    left  : object
-    right : object
+    label   : str
+    left    : object
+    right   : object
+    subject : str
 
     @property
     def findings(self) -> list[Finding]:

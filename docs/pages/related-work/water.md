@@ -6,7 +6,7 @@ In the Severn Estuary, the tidal range grows by more than **1.5 m** between the 
 
 ## The Error Itself
 
-The satellite and the gauge never read the same water, since an altimeter cannot measure right at the coast whereas a gauge often sits in a harbor or a river mouth[^lichtman2025], so sloping water separates the two. At Mayport in Florida, the nearest valid pixel lay only 1.06 km from a gauge in the lower estuary of the St. Johns River, yet the two differed by a root mean square of 0.459 m[^fan2026].
+The satellite and the gauge never read the same water, since an altimeter cannot measure right at the coast, whereas a gauge often sits in a harbor or a river mouth[^lichtman2025], so sloping water separates the two. At Mayport in Florida, the nearest valid pixel lay only 1.06 km from a gauge in the lower estuary of the St. Johns River, yet the two differed by a root mean square of 0.459 m[^fan2026].
 
 Waves affect the radar and the gauge in different ways. The troughs of waves bias the radar's measured range, which the **sea state bias** correction removes[^lichtman2025]. SWOT's sampling can also cross a train of waves, which left bands of difference from the LiDAR of up to ±2 m at single pixels, whereas the standard deviation fell from 37 cm at pixels to 9 cm over areas of 1 km²[^rong2026]. At a gauge itself, breaking waves can raise the water, as at the atoll of Minamitorishima, where a gauge behind a reef saw wave setup at the meter level and was later moved[^ray2023]. None of the studies measures how waves beneath a downward-looking ultrasonic or radar gauge change its reading.
 
@@ -29,7 +29,7 @@ The workarounds bring the two readings closer in time and in place before any he
 - Keeping only the rising tide and correcting that slope brought the individual Severn gauges to a root mean square between 0.059 and 0.150 m from SWOT[^lichtman2025].
 - With older altimeters, keeping the 20 percent of points within 300 km that followed the gauge's series most closely made land-motion trends 15 percent more accurate than averaging all points within 250 km[^oelsmann2021].
 
-A physical basis for the moving water has entered these designs through models, within limits. The method that found the Rodrigues step removes one model of the sea's response to wind and air pressure from both series, evaluated for the gauge at its exact position[^ray2023], yet in Bass Strait the global tide models missed the buoys' tide by a standard deviation of 59 to 76 mm, more toward the coast[^hay2025].
+A physical basis for the moving water has entered these designs through models, within limits. The method that found the Rodrigues step removes one model of the sea's response to wind and air pressure from both series, evaluated for the gauge at its exact position[^ray2023], yet in Bass Strait, the global tide models missed the buoys' tide by a standard deviation of 59 to 76 mm, more toward the coast[^hay2025].
 
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 

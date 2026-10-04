@@ -4,8 +4,9 @@ import { describe, expect } from 'vitest'
 
 import * as plate               from '../../../../lib/shared/analysis/plate.ts'
 import * as analysis            from '../../../../lib/shared/analysis/graph.ts'
+import { DURATIONS, PAUSES }    from '../../../../lib/shared/timing.ts'
 import { AnalysisGraph, light } from '../../../../theme/components/analysis/graph.ts'
-import { test }                 from '../../../common/mounting.ts'
+import { after, test }          from '../../../common/mounting.ts'
 
 const LEAF = analysis.STEPS.find(step => step.reads.length > 0)!.name
 /**
@@ -33,7 +34,7 @@ const graph = () => {
 
 const joined = (edge: SVGElement): string => `${edge.dataset.from}>${edge.dataset.to}`
 
-const keyed = (): string[] => mount(AnalysisGraph).findAll('.tm-dag-key-name').map(name => name.text())
+const keyed = (): string[] => mount(AnalysisGraph).findAll('.tm-mark-key-name').map(name => name.text())
 
 const named = (step: SVGElement): string => step.dataset.step!
 
@@ -155,5 +156,42 @@ describe('reaching a step with the keyboard', () => {
     expect(drawn.lit()).toBe('1')
     await drawn.step(ROOT).trigger('focusout')
     expect(drawn.lit()).toBe('0')
+  })
+})
+
+describe('a run the command line plays', () => {
+  test('rests the drawing once it has held its last step, and hands the lighting back', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    const face  = drawn.find('.tm-dag-plate')
+    await drawn.find('.tm-dag-line-field').setValue('catalog')
+    await drawn.find('.tm-dag-line-return').trigger('click')
+    expect(face.find('svg').attributes('data-run')).toBe('1')
+    await after(DURATIONS.compute + PAUSES.run)
+    expect(face.find('svg').attributes('data-run')).toBe('0')
+    await face.find(`[data-step="${ROOT}"]`).trigger('pointermove')
+    expect(face.find('svg').attributes('data-lit')).toBe('1')
+  })
+
+  test('lights no step a pointer reaches while the run plays', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    const face  = drawn.find('.tm-dag-plate')
+    await drawn.find('.tm-dag-line-return').trigger('click')
+    await face.find(`[data-step="${ROOT}"]`).trigger('pointermove')
+    expect(face.find('svg').attributes('data-lit')).not.toBe('1')
+  })
+
+  test('rests a run still playing once a step is pressed', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    const face  = drawn.find('.tm-dag-plate')
+    await drawn.find('.tm-dag-line-return').trigger('click')
+    await face.find(`[data-step="${ROOT}"] .tm-dag-reach`).trigger('pointerdown')
+    expect(face.find('svg').attributes('data-run')).toBe('0')
+  })
+
+  test('types nothing onto the line for a press that lands between the steps', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    await drawn.find('.tm-dag-plate').trigger('pointerdown')
+    await after(DURATIONS.type * 20)
+    expect(drawn.find<HTMLInputElement>('.tm-dag-line-field').element.value).toBe('')
   })
 })

@@ -316,6 +316,9 @@
 
 .tm-menu-title { text-wrap: balance; }
 
+/* The words a menu shows before a pick take the muted text color. */
+.tm-menu-prompt { color: var(--vp-c-text-2); }
+
 .tm-menu-detail {
   color       : var(--vp-c-text-2);
   line-height : 1.2;
@@ -360,7 +363,7 @@
   overscroll-behavior : contain;
   border-radius       : 6px;
   background          : var(--tm-raised);
-  box-shadow          : 0 0 0 1px var(--vp-c-divider), 0 18px 38px -22px rgb(0 0 0 / 0.55);
+  box-shadow          : 0 0 0 1px var(--vp-c-divider), var(--tm-lift);
   clip-path           : inset(0 0 100% 0 round 6px);
   opacity             : 0;
   pointer-events      : none;
@@ -387,26 +390,83 @@
   .tm-menu-set:first-child & { border-top: 0; }
 }
 
+/* A row sets its title in the display face and any detail in small capitals at its right end. */
 .tm-menu-option {
   display               : grid;
-  grid-template-columns : 18px minmax(0, 1fr);
+  grid-template-columns : 18px minmax(0, 1fr) auto;
   align-items           : center;
   gap                   : 8px;
   min-height            : 32px;
   border-left           : 2px solid transparent;
   padding               : 4px 10px;
-  font-size             : 0.9rem;
-  line-height           : 1.3;
+  font                  : 0.95rem/1.25 var(--tm-font-display);
   cursor                : pointer;
   transition            : background-color var(--tm-time-hover) var(--tm-glide);
 
-  &[aria-selected='true'] {
-    background  : color-mix(in srgb, var(--tm-stand, var(--tm-link)) 16%, var(--tm-raised));
-    font-weight : 500;
+  .tm-menu-detail {
+    white-space : nowrap;
+    text-align  : right;
   }
+
+  &[aria-selected='true'] { background: color-mix(in srgb, var(--tm-stand, var(--tm-link)) 16%, var(--tm-raised)); }
 
   &.tm-menu-active {
     border-left-color : var(--tm-stand, var(--tm-link));
     background        : color-mix(in srgb, var(--tm-stand, var(--tm-link)) 10%, var(--tm-raised));
   }
+}
+
+/* A chart's key, a column of marks in a corner of the drawing, each holding its name back until a
+   reader reaches for it. A name takes the ink its row sets, or the hue of its row's kind where the
+   row sets none, and reaches over the drawing on a ground of its own, while a pointer passes
+   through it to the drawing beneath, since the row's own mark opens it. Each chart sets the
+   corner the key stands in. The name is centered on its mark and slid in through one transform,
+   since the build's minifier folds a translate set beside a transform into the transform and
+   loses the centering. */
+.tm-mark-key {
+  position       : absolute;
+  z-index        : 2;
+  display        : flex;
+  flex-direction : column;
+  align-items    : center;
+  gap            : 0.3rem;
+}
+
+.tm-mark-key-row {
+  position      : relative;
+  display       : flex;
+  align-items   : center;
+  padding       : 0.1rem;
+  border-radius : 9px;
+
+  &:focus-visible { outline: 2px solid var(--tm-mark-ink, var(--tm-stand)); }
+}
+
+.tm-mark-key-mark svg {
+  display : block;
+  width   : 18px;
+  height  : 18px;
+}
+
+.tm-mark-key-name {
+  position                   : absolute;
+  right                      : calc(100% + 0.4rem);
+  top                        : 50%;
+  border                     : var(--tm-hairline);
+  border-radius              : 5px;
+  background                 : var(--vp-c-bg);
+  padding                    : 0.16rem 0.4rem;
+  white-space                : nowrap;
+  color                      : var(--tm-mark-word, var(--tm-mark-ink, var(--tm-stand-text)));
+  opacity                    : 0;
+  transform                  : translate(5px, -50%);
+  transition-duration        : var(--tm-time-move);
+  transition-property        : opacity, transform;
+  transition-timing-function : var(--tm-glide);
+  pointer-events             : none;
+}
+
+.tm-mark-key-row:is(:hover, :focus-visible) .tm-mark-key-name {
+  opacity   : 1;
+  transform : translateY(-50%);
 }

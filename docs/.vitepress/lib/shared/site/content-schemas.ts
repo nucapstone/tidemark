@@ -22,6 +22,7 @@ interface Headed {
   after   : string
   draw    : Opening
   region? : never
+  rests?  : never
   wraps?  : boolean
 }
 
@@ -47,12 +48,15 @@ export type Placement = Headed | Regioned
 /**
  * Which drawing stands over a region `docs:render` writes into a page, named
  * as its markers name it, as `identity-palette` is. The drawing always wraps
- * the region, so the table the page keeps for GitHub is what it holds.
+ * the region, so the table the page keeps for GitHub is what it holds. Where
+ * the page also embeds the committed drawing the widget opens on, `rests`
+ * names it, and the renderer drops that image, since the widget draws it.
  */
 interface Regioned {
   draw    : Opening
   region  : string
   after?  : never
+  rests?  : string
   wraps?  : never
 }
 
@@ -73,5 +77,5 @@ export const FRONT_KEY = 'front'
 export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'reading-order', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
-  'calendar', 'command-line'
+  'calendar', 'command-line', 'lanes', 'promises'
 ] as const

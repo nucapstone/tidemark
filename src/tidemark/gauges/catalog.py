@@ -23,8 +23,7 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuStation
 )
-from tidemark.gauges.series   import Series
-from tidemark.pipeline.config import Days
+from tidemark.gauges.series  import Series
 
 LIVE = "_live"
 
@@ -252,19 +251,18 @@ class Catalog(BaseModel, extra="forbid"):
 
         return row, notices
 
-    def series(self, span: Days, *stations: str) -> list[Series]:
+    def series(self, *stations: str) -> list[Series]:
         """
-        Builds the series of each gauge `stations` names over `span`, or
-        of every gauge whose series the NERACOOS ERDDAP publishes where it
-        names none.
+        Builds the series of each gauge `stations` names, or of every gauge
+        whose series the NERACOOS ERDDAP publishes where it names none.
 
         Returns:
-            One series per gauge, in the order the names were given or in
-            the table's own order.
+            One series per gauge, however often `stations` names it, in the
+            order the names were first given or in the table's own order.
         """
         return [
-            Series(span=span, station=station)
-            for station in stations or self.erddap[KEY]
+            Series(station=station)
+            for station in dict.fromkeys(stations) or self.erddap[KEY]
         ]
 
     @classmethod
