@@ -1,26 +1,48 @@
 """
 Holds the input and output the GitHub tasks run beyond their own
 logic, meaning `GhCall`, one command for the `gh` the machine carries,
-`EnvironmentFile`, the files the runner names for a workflow step to
-append its outputs and its summary to, and `Manifest`, the checkout's
-`pyproject.toml`. It runs on the standard library alone, since `gha:cut`
-and `gha:prune` import it on the runner's own `python3`, and it carries
-no execute bit, so mise lists no task for it. A task beside it imports
-it from its own directory, and a task elsewhere reaches it through the
-project's editable install, whose `dev-mode-dirs` put this directory on the
-environment's path.
+`EnvironmentFile`, the files the runner names for a workflow step to append
+its outputs and its summary to, `Manifest`, the checkout's `pyproject.toml`,
+`Summary`, the template a gate job fills in, and `picked`, which reads a
+payload into a record, beside `Cut` and `Result`, the closed sets a task
+emits and a template compares against. It runs on the standard library
+alone, since `gha:cut` and `gha:prune` import it on the runner's own
+`python3`, and it carries no execute bit, so mise lists no task for it.
+A task beside it imports it from its own directory, and a task or the
+audit elsewhere reaches it through the project's editable install, whose
+`dev-mode-dirs` put this directory on the environment's path.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from contextlib      import AbstractContextManager, nullcontext
-from dataclasses     import dataclass
-from enum            import StrEnum
+from dataclasses     import dataclass, fields
+from enum            import StrEnum, auto
+from itertools       import chain
 from json            import dumps, loads
 from os              import environ
 from pathlib         import Path
 from subprocess      import CompletedProcess, check_output, run
 from tomllib         import loads as from_toml
 from typing          import Any, ClassVar, IO, Self
+
+
+class Cut(StrEnum):
+    """
+    The path `gha:cut` takes for the manifest's version, which it emits as
+    its `state` output for the `🌊 Draft` summary to name.
+    """
+
+    CREATED   = auto()
+    DENIED    = auto()
+    REFRESHED = auto()
+
+    @property
+    def status(self) -> int:
+        """
+        Reads the exit status the cut ends on along this path, nonzero for a
+        denial alone.
+        """
+        return int(self is Cut.DENIED)
 
 
 class EnvironmentFile(StrEnum):
@@ -135,11 +157,21 @@ class GhCall:
         """
         run(self.argv, check=True, encoding="utf-8", input=self.stdin)
 
-    def lines(self) -> list[str]:
+    def entries[R](self, parse: Callable[[Any], R]) -> list[R]:
         """
-        Runs the command and splits its stdout into lines.
+        Runs the command and joins the pages of the listing it reads into
+        one list, in the order GitHub returns them, reading each entry
+        through `parse`.
         """
-        return self.output().splitlines()
+        return list(map(parse, chain.from_iterable(self.read())))
+
+    @classmethod
+    def listing(cls, path: str) -> Self:
+        """
+        Builds a read of every page of the listing at `path` under the
+        repository, which `gh` returns as one array holding each page's own.
+        """
+        return cls.api(path, "--paginate", "--slurp")
 
     @classmethod
     def of(cls, *arguments: str, body: dict | None = None) -> Self:
@@ -194,3 +226,61 @@ class Manifest:
         Parses `pyproject.toml` in the working directory.
         """
         return cls(from_toml(Path("pyproject.toml").read_text(encoding="utf-8")))
+
+
+class Result(StrEnum):
+    """
+    How a job ended, as a workflow's `needs` context gives the result of
+    each job a gate job waited on.
+    """
+
+    CANCELLED = auto()
+    FAILURE   = auto()
+    SKIPPED   = auto()
+    SUCCESS   = auto()
+
+
+@dataclass(frozen=True)
+class Summary:
+    """
+    The workflow step summary a gate job writes for the workflow file at
+    `workflow`, filled in from one Jinja template under `folder`, the one
+    named for that file where `folder` holds it and `base` otherwise.
+    """
+
+    workflow: Path
+
+    base   : ClassVar[str]  = "base.md.j2"
+    folder : ClassVar[Path] = Path(".github/scripts/summaries")
+
+    @property
+    def own(self) -> str:
+        """
+        Names the template a workflow's file takes as its own, which
+        `folder` may not hold.
+        """
+        return self.workflow.with_suffix(".md.j2").name
+
+    @property
+    def template(self) -> str:
+        """
+        Names the template the summary is filled in from.
+        """
+        return self.own if (self.folder / self.own).is_file() else self.base
+
+    @staticmethod
+    def words() -> dict[str, Mapping[str, StrEnum]]:
+        """
+        Maps the name of each closed set a template compares against to
+        its members by name, which is how a template names a word, as
+        `Cut.CREATED` for `created`.
+        """
+        return {closed.__name__: closed.__members__ for closed in (Cut, Result)}
+
+
+def picked[R](kind: type[R], payload: Mapping[str, Any]) -> R:
+    """
+    Builds a record of `kind`, a dataclass, from the fields of `payload` it
+    declares under the names GitHub gives them, leaving out every other key.
+    """
+    return kind(**{field.name: payload[field.name] for field in fields(kind)})

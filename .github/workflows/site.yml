@@ -54,9 +54,10 @@ jobs:
       - &checkout
         name : Check out repository
         uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with : { persist-credentials: false }
 
       - name : Provision the tools and caches the job reads
-        uses : ./.github/actions/provision
+        uses : $/.github/actions/provision
         with : { caches: "${{ env.CACHES }}", tools: "${{ env.TOOLS }}" }
 
       - name : ${{ matrix.command }}
@@ -79,7 +80,7 @@ jobs:
       - *checkout
 
       - name : Provision the tools the summary reads
-        uses : ./.github/actions/provision
+        uses : $/.github/actions/provision
         with : { tools: python uv }
 
       - name : Summarize and gate

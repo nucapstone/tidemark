@@ -11,6 +11,7 @@ Each concern takes a row of its own, so a failure names which one broke. The row
 - The lockfiles, which hold every pinned tool and package to what a manifest declares and pin no package at a version a published security advisory names
 - The repository's own declarations, which the section below covers
 - The Python source, meaning the formatter, the linter, and the suite under coverage
+- The workflows and the shared action that installs their tools, which [zizmor](https://docs.zizmor.sh/) audits for the security faults a workflow can carry, such as a checkout that leaves the job's token for the steps after it to read
 - The site, meaning the build, the linter, the type check, the suite under coverage, the unused-code sweep, the link check, and a read of the built pages confirming every drawing takes its colors from the site's own stylesheet in both color schemes
 
 ## The Declarations Agree
@@ -18,6 +19,7 @@ Each concern takes a row of its own, so a failure names which one broke. The row
 Most of what a repository states about itself sits in more than one file, and a statement that drifts in one of them is an error the whole suite still runs green over. One row exists for that alone, and it reads each declaration against the others, rather than against a description written by hand.
 
 - The version, the authors, the license, and the address in `CITATION.cff` are held against the same fields in `pyproject.toml`
+- The owners `.github/CODEOWNERS` assigns every path to are held against the GitHub login `CITATION.cff` gives each author, in the citation's order
 - The title and the copyright line of `LICENSE.md` are held against the license and the authors declared there
 - Each pinned tool is held against the lockfile entry recording where it came from
 - An action pinned in one workflow is held against the commit another workflow names for it

@@ -8,7 +8,6 @@ import { requireString } from './require-string.ts'
 
 interface Manifest {
   project?: {
-    authors?     : unknown
     description? : unknown
     urls?        : Record<string, unknown>
   }
@@ -21,21 +20,11 @@ interface Manifest {
 }
 
 export interface ProjectFacts {
-  authors     : readonly string[]
   base        : string
   description : string
   gate        : number
   homepage    : string
   sheet       : string
-}
-
-/**
- * The name of every author the manifest lists, which the citation is held to.
- */
-function requireAuthors(value: unknown, file: string): string[] {
-  const listed = Array.isArray(value) ? value as { name?: unknown }[] : []
-  if (listed.length === 0) throw new Error(`no project.authors in ${file}`)
-  return listed.map(author => requireString(author.name, `an author in ${file} carries no name`))
 }
 
 /**
@@ -64,13 +53,11 @@ export function projectFacts(metaUrl: string): ProjectFacts {
   const file        = path.join(root, 'pyproject.toml')
   const manifest    = parse(fs.readFileSync(file, 'utf8')) as Manifest
   const coverage    = manifest.tool?.coverage
-  const authors     = requireAuthors(manifest.project?.authors, file)
   const description = requireString(manifest.project?.description, `no project.description in ${file}`)
   const homepage    = requireHomepage(manifest.project?.urls?.Homepage, file)
   const sheet       = requireString(coverage?.html?.extra_css, `no tool.coverage.html.extra_css in ${file}`)
 
   return {
-    authors,
     base  : new URL(homepage).pathname,
     description,
     gate  : requireGate(coverage?.report?.fail_under, file),

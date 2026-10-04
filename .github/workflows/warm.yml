@@ -31,7 +31,7 @@ jobs:
         with : { persist-credentials: false }
 
       - name : Provision the toolchain
-        uses : ./.github/actions/provision
+        uses : $/.github/actions/provision
         with : { caches: bun, save: 'true' }
 
       - name : Install the site's packages so Bun's cache holds them
@@ -51,12 +51,14 @@ jobs:
             tools : python uv
           - name  : 🎒 Site Kit
             tools : aqua:lycheeverse/lychee bun node
+          - name  : 🎒 Workflow Kit
+            tools : zizmor
 
     steps:
       - *checkout
 
       - name : Install the subset and save its archive
-        uses : ./.github/actions/provision
+        uses : $/.github/actions/provision
         with : { save: 'true', tools: "${{ matrix.tools }}" }
 
   prune:
@@ -85,7 +87,7 @@ jobs:
       - *checkout
 
       - name : Provision the tools the summary reads
-        uses : ./.github/actions/provision
+        uses : $/.github/actions/provision
         with : { tools: python uv }
 
       - name : Summarize and gate
