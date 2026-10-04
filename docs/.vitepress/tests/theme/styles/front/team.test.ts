@@ -4,9 +4,20 @@ import { Sheet }   from '../../../common/sheet/sheet.ts'
 import { WRITTEN } from '../../../common/sheet/written.ts'
 
 /**
+ * The rule the sheet dims the other names and the dots by, meaning each name
+ * and each dot a reader is not reaching while a reader reaches one name.
+ */
+const DIMMING = Sheet.read('.tm-disk:has(.tm-disk-author:is(:hover, :focus-visible)) '
+  + ':is(.tm-disk-author:not(:hover, :focus-visible), .tm-disk-sep) { opacity: 0.3 }')
+/**
  * The sheet the team's disks are styled by.
  */
 const SHEET = Sheet.read(WRITTEN.find(sheet => sheet.name === 'front/team.css')!.css)
+/**
+ * The rules setting an opacity of 0.3, which the sheet dims by.
+ */
+const DIMMED = SHEET.rules.filter(rule =>
+  rule.declared.some(one => one.name === 'opacity' && one.amount === 0.3))
 /**
  * The rules an author's name rests by, meaning each rule naming the name and
  * no author's link.
@@ -30,16 +41,17 @@ describe('the authors’ names round the team’s disk', () => {
 
   it('rest in the page’s ink, in the one rule the partners’ names rest by', () => {
     expect(RESTING.map(rule => rule.names('tm-disk-partner'))).toStrictEqual([true])
-    expect(RESTING.flatMap(rule => rule.declared.filter(one => one.name === 'fill').flatMap(one => one.reads)))
-      .toStrictEqual(['--vp-c-text-1'])
+    expect(RESTING.flatMap(rule => rule.declared.filter(one => one.name === 'fill'))
+      .flatMap(one => one.reads)).toStrictEqual(['--vp-c-text-1'])
   })
 
-  it.each(['tm-disk-author', 'tm-disk-sep'])('dim each %s a reader is not reaching to 0.3', named => {
-    expect(SHEET.declaredFor('tm-disk', named).opacity?.amount).toBe(0.3)
+  it('dim the other names and the dots to 0.3 while a reader reaches one name', () => {
+    expect(DIMMED.map(rule => rule.selectors)).toStrictEqual(DIMMING.rules.map(rule => rule.selectors))
   })
 
   it('strike a name at weight 760 under the pointer or the keyboard', () => {
     expect(SHEET.declaredFor('tm-disk-author', 'tm-disk-name')['font-weight']?.values).toStrictEqual(['760'])
+    expect(statesFor('font-weight', 'tm-disk-name')).toStrictEqual(['hover', 'focus-visible'])
   })
 
   it('take the pointer across each name’s whole band, between and around its letters', () => {

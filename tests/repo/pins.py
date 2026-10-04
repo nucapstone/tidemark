@@ -1,7 +1,8 @@
 """
-Pins that the parity and lockfile checks can still fail, running each over
-a scratch copy of the files it reads with one file altered, and that the
-runner comparison leaves out a job calling a reusable workflow.
+Pins that the parity and lockfile checks can still fail, running each
+over a scratch copy of the files it reads with one file altered, that the
+owner comparison reads the catch-all's owners alone, and that the runner
+comparison leaves out a job calling a reusable workflow.
 """
 
 from common.audit import Copy
