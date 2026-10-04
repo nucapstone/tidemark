@@ -77,5 +77,5 @@ export const FRONT_KEY = 'front'
 export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'reading-order', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
-  'calendar', 'command-line', 'lanes'
+  'calendar', 'command-line', 'lanes', 'promises'
 ] as const

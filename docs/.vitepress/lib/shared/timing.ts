@@ -5,6 +5,11 @@
  */
 export const CURVE: [number, number, number, number] = [0.32, 0.72, 0, 1]
 /**
+ * The curve written as the timing function the sheets and the Web Animations
+ * API read.
+ */
+export const EASED = `cubic-bezier(${CURVE.join(', ')})`
+/**
  * How long each kind of motion on the site runs, in milliseconds. A citation
  * mark or a gauge's seat takes its color under the pointer over `hover`. A
  * panel, a step of the analysis graph, a card's edge, or a mark or a tile the
@@ -19,32 +24,41 @@ export const CURVE: [number, number, number, number] = [0.32, 0.72, 0, 1]
  * ones settle. Water rises through a key panel over `fill`, uncovering the
  * words beneath it, the dashes along a lit path of the analysis graph
  * travel the path once every `travel`, over and over, and the ring map zooms
- * in on a picked gauge and back out to the whole network over `zoom`.
+ * in on a picked gauge and back out to the whole network over `zoom`. On the
+ * analysis graph's command line, a step's name types in a letter every `type`,
+ * a name the graph does not declare shakes over `shake`, and each step a run
+ * reaches computes over `compute`, while a ring runs once round its box.
  */
 export const DURATIONS = {
-  enter  : 300,
-  fade   : 200,
-  fill   : 700,
-  hover  : 150,
-  lag    : 60,
-  miss   : 1300,
-  move   : 180,
-  pulse  : 1100,
-  settle : 480,
-  travel : 900,
-  zoom   : 680
+  compute : 720,
+  enter   : 300,
+  fade    : 200,
+  fill    : 700,
+  hover   : 150,
+  lag     : 60,
+  miss    : 1300,
+  move    : 180,
+  pulse   : 1100,
+  settle  : 480,
+  shake   : 320,
+  travel  : 900,
+  type    : 28,
+  zoom    : 680
 } as const
 /**
- * How long the site waits before it acts on a pointer, in milliseconds, which
- * a reader's wish for less motion leaves whole, since a wait moves nothing. A
- * key panel opens once the pointer has rested on its row for `key`, so a
- * pointer crossing the key opens nothing, and a glossary card or a gauge's card
+ * How long the site waits before it acts, in milliseconds, which a reader's
+ * wish for less motion leaves whole, since a wait moves nothing. A key panel
+ * opens once the pointer has rested on its row for `key`, so a pointer
+ * crossing the key opens nothing, and a glossary card or a gauge's card
  * stays up for `glossary` or `station` once the reader leaves it, so a pointer
  * crossing the gap onto the card keeps it open. An entry of the splash strip's
  * key stays lit for `strip` once the pointer leaves it, so a pointer crossing
- * the gap onto the next entry never lights the whole drawing between them.
+ * the gap onto the next entry never lights the whole drawing between them. A
+ * step's card on the analysis graph stays up for `step` once the reader leaves
+ * it, and a run on that graph holds its last step for `run` before the graph
+ * comes back to rest.
  */
-export const PAUSES    = { glossary: 250, key: 150, station: 200, strip: 90 } as const
+export const PAUSES    = { glossary: 250, key: 150, run: 1800, station: 200, step: 200, strip: 90 } as const
 
 /**
  * Writes the curve onto the root as `--tm-glide`, each duration as
@@ -55,7 +69,7 @@ export const PAUSES    = { glossary: 250, key: 150, station: 200, strip: 90 } as
  */
 export function timingCss(): string {
   const durations = Object.entries(DURATIONS)
-  const glide     = `  --tm-glide: cubic-bezier(${CURVE.join(', ')});`
+  const glide     = `  --tm-glide: ${EASED};`
   const timed     = durations.map(([name, ms]) => `  --tm-time-${name}: ${ms}ms;`)
   const paused    = Object.entries(PAUSES).map(([name, ms]) => `  --tm-pause-${name}: ${ms}ms;`)
   const reduced   = durations.map(([name]) => `    --tm-time-${name}: 1ms;`)

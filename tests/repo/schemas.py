@@ -1,13 +1,14 @@
 """
-Pins the annotation a `Finding` writes, which the runner reads to place
-the finding on the file and the line it names, and the label names the
-`Registry` declares and admits.
+Pins the annotation a `Finding` writes, which the runner reads to place the
+finding on the file and the line it names, the message a `Parity` reports
+where its two sides differ, and the label names the `Registry` declares
+and admits.
 """
 
 from pathlib import Path
 from pytest  import mark, param, raises
 
-from tidemark.repo.schemas import Finding, Registry
+from tidemark.repo.schemas import Finding, Parity, Registry
 
 
 @mark.parametrize(
@@ -40,6 +41,24 @@ def test_a_finding_writes_the_annotation_the_runner_places(
     the finding has them, then the message.
     """
     assert finding.annotation == annotation
+
+
+def test_a_pair_that_differs_names_its_label_and_both_values():
+    """
+    Asserts that a pair whose two sides differ reports its label beside both
+    values, so the audit names the files a reader has to reconcile.
+    """
+    pair = Parity(
+        label   = "CITATION.cff version ↔ pyproject.toml version",
+        left    = "0.1.0",
+        right   = "0.2.0",
+        subject = "version"
+    )
+
+    assert [finding.message for finding in pair.findings] == [
+        "parity mismatch in CITATION.cff version ↔ pyproject.toml version: "
+        "'0.1.0' vs '0.2.0'"
+    ]
 
 
 def test_the_registry_admits_a_label_it_declares_and_refuses_another():

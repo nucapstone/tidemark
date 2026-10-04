@@ -6,8 +6,8 @@ never writes, and the history of recent totals the `🌊 Pages` workflow run
 extends from what the deployed site already holds.
 """
 
-from collections.abc       import Callable
-from common.services       import Answered, Recorded
+from common.services       import Answered, Answering
+from common.tasks          import TaskLoader
 from coverage.results      import Numbers
 from hypothesis            import given
 from hypothesis.strategies import integers
@@ -126,7 +126,7 @@ def measured(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
 
 
 @fixture(scope="module")
-def total(load_task: Callable[[str], ModuleType]) -> ModuleType:
+def total(load_task: TaskLoader) -> ModuleType:
     """
     Loads the total task script.
     """
@@ -204,7 +204,7 @@ def test_two_suites_at_the_gate_never_pool_below_it(
 )
 def test_a_failed_read_of_the_history_writes_nothing(
     answer    : Answered,
-    answering : Callable[..., Recorded],
+    answering : Answering,
     error     : type[Exception],
     tmp_path  : Path,
     total     : ModuleType
@@ -227,7 +227,7 @@ def test_a_failed_read_of_the_history_writes_nothing(
 
 
 def test_publishing_reads_the_history_from_the_address_the_manifest_declares(
-    answering : Callable[..., Recorded],
+    answering : Answering,
     measured  : Path,
     total     : ModuleType
 ):
@@ -274,7 +274,7 @@ def test_the_task_prints_the_total_of_each_suite_s_last_run(
 )
 def test_publishing_puts_the_run_ahead_of_the_history_the_site_holds(
     answer      : Answered,
-    answering   : Callable[..., Recorded],
+    answering   : Answering,
     kept        : list[dict],
     monkeypatch : MonkeyPatch,
     tmp_path    : Path,

@@ -12,7 +12,8 @@ import { drawn, markKey } from '../../../theme/controls/key.ts'
 const keyed = () => mount(defineComponent({
   setup: () => () => markKey('tm-chart-corner', [
     { hue: 'tr-anchor', mark: drawn('<svg viewBox="0 0 18 18"></svg>'), name: 'Anchor' },
-    { ink: 'var(--tr-accent)', mark: h('i', { class: 'tm-dot' }), name: 'an entry' }
+    { ink: 'var(--tr-accent)', mark: h('i', { class: 'tm-dot' }), name: 'an entry' },
+    { ink: 'var(--tr-sand)', mark: h('i', { class: 'tm-dot' }), name: 'came from', word: 'var(--tm-cashmere-text)' }
   ])
 }))
 
@@ -24,17 +25,23 @@ describe('the key in a chart’s corner', () => {
   })
 
   it('names each mark it stacks, in the order the chart gives them', () => {
-    expect(keyed().findAll('.tm-mark-key-name').map(name => name.text())).toStrictEqual(['Anchor', 'an entry'])
+    expect(keyed().findAll('.tm-mark-key-name').map(name => name.text()))
+      .toStrictEqual(['Anchor', 'an entry', 'came from'])
   })
 
   it('gives every row a stop of its own, so a keyboard reaches each name', () => {
-    expect(keyed().findAll('.tm-mark-key-row').map(row => row.attributes('tabindex'))).toStrictEqual(['0', '0'])
+    expect(keyed().findAll('.tm-mark-key-row').map(row => row.attributes('tabindex'))).toStrictEqual(['0', '0', '0'])
   })
 
   it('takes a row’s hue from its kind, or its ink from the chart where the row names no kind', () => {
     const [kind, inked] = keyed().findAll('.tm-mark-key-row')
     expect([kind!.classes('tr-anchor'), kind!.attributes('style'), inked!.attributes('style')])
       .toStrictEqual([true, undefined, '--tm-mark-ink: var(--tr-accent);'])
+  })
+
+  it('sets a row’s words in a color of their own where the chart names one beside its ink', () => {
+    const [, , worded] = keyed().findAll('.tm-mark-key-row')
+    expect(worded!.attributes('style')).toBe('--tm-mark-ink: var(--tr-sand); --tm-mark-word: var(--tm-cashmere-text);')
   })
 
   it('sets a mark drawn from markup at the size a key sets it', () => {

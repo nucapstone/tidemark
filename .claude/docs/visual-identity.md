@@ -113,7 +113,7 @@ Every label takes its hex from the palette, whether a hue, a neutral, a ramp ste
 |---|---|
 | Tagline, picked from the twelve on the identity page | *Satellite altimetry against Maine's tide gauges.* |
 | Byline, the repository description on GitHub | *Tests whether SWOT satellite altimetry can set a coastal tide gauge's elevation without a field survey, against Maine's gauge network.* |
-| Topics | `swot`, `altimetry`, `tide-gauge`, `sea-level`, `coastal-flooding`, `gulf-of-maine`, `geodesy`, `vertical-datum`, `remote-sensing`, `xarray`, `python` |
+| Topics | The keywords `[project]` in `pyproject.toml` declares, which `mise run gha:sync:rulesets` sends as the repository's topics |
 
 ## Tone
 

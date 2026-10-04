@@ -182,13 +182,15 @@ class Task(BaseModel, extra="ignore", frozen=True):
 
 class Parity(BaseModel, extra="forbid", frozen=True):
     """
-    One declaration beside the one it has to equal, and a label naming the
-    file each of the two sits in.
+    One declaration beside the one it has to equal, a label naming the file
+    each of the two sits in, and the subject naming the value the two hold
+    equal, such as the license or the Python version.
     """
 
-    label : str
-    left  : object
-    right : object
+    label   : str
+    left    : object
+    right   : object
+    subject : str
 
     @property
     def findings(self) -> list[Finding]:

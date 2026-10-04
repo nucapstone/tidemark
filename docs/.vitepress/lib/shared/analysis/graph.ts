@@ -1,10 +1,11 @@
 import { type EdgeLabel, type GraphLabel, type NodeLabel, graphlib, layout } from '@dagrejs/dagre'
 
-import { GRAPH, type Graph } from './schemas.ts'
-import { closure }           from '../closure.ts'
-import source                from '../../rendered/graph.json' with { type: 'json' }
-import { type Slot, token }  from '../drawing/paint.ts'
-import type { Point }        from '../svg.ts'
+import { GRAPH, type Graph }     from './schemas.ts'
+import { closure }               from '../closure.ts'
+import source                    from '../../rendered/graph.json' with { type: 'json' }
+import { type Slot, token }      from '../drawing/paint.ts'
+import { type RoleName, swatch } from '../palette.ts'
+import type { Point }            from '../svg.ts'
 
 export interface Edge {
   from : string
@@ -39,6 +40,16 @@ interface Plot {
 }
 
 /**
+ * What the check on a step's table states to a reader, meaning the schema it
+ * is checked against and one sentence for each promise the check keeps, as
+ * `docs:render` wrote them from that schema.
+ */
+export interface Promises {
+  model     : string
+  sentences : readonly string[]
+}
+
+/**
  * Where a step sits once the graph has been laid out. Both edges are set once
  * beside the center, since the routing, the drawing, and the tide each measure
  * from a border.
@@ -54,10 +65,11 @@ export interface Seat {
 }
 
 export interface Step {
-  kind  : StepKind
-  name  : string
-  reads : readonly string[]
-  says  : string
+  kind      : StepKind
+  name      : string
+  reads     : readonly string[]
+  says      : string
+  promises? : Promises | null
 }
 
 type StepKind = Exclude<Mark, 'entry' | (typeof TIDES)[number]>
@@ -70,7 +82,7 @@ type StepKind = Exclude<Mark, 'entry' | (typeof TIDES)[number]>
  */
 export const SLOT = {
   entry  : 'accent',
-  from   : 'solve',
+  from   : 'sand',
   into   : 'trace',
   object : 'pulse',
   table  : 'stand'
@@ -81,6 +93,17 @@ export const STEPS = source as readonly Step[]
  * which the key draws as a ring and which no step ever carries.
  */
 export const TIDES = ['from', 'into'] as const satisfies readonly Mark[]
+/**
+ * The role each mark's words take wherever they stand as text, such as a name
+ * in the key or a label on a step's card, which reads on every ground where the
+ * mark's own hue would read only as a mark. A mark missing here takes its hue.
+ */
+export const WORDS = {
+  entry : 'apricot-text',
+  from  : 'cashmere-text',
+  into  : 'deep',
+  table : 'celadon-text'
+} as const satisfies Partial<Record<Mark, RoleName>>
 
 /**
  * Lays the steps out through dagre, which sorts them into layers, orders each
@@ -121,6 +144,21 @@ function plotted(steps: readonly Step[], declared: readonly Edge[], w: number, g
   }
 }
 
+/**
+ * Every step the named one descends from among `steps`, itself included, where
+ * a read naming a step the graph does not declare is left out.
+ */
+export function above(name: string, steps: readonly Step[] = STEPS): Set<string> {
+  const declared = edges(steps)
+  return closure(name, one => declared.filter(edge => edge.to === one).map(edge => edge.from))
+}
+
+/**
+ * Every step descending from the named one among `steps`, itself included.
+ */
+export const below = (name: string, steps: readonly Step[] = STEPS): Set<string> =>
+  closure(name, one => readers(one, steps))
+
 export const by = (steps: readonly Step[], name: string): Step | undefined =>
   steps.find(step => step.name === name)
 
@@ -137,6 +175,8 @@ export const edges = (steps: readonly Step[] = STEPS): Edge[] =>
 
 export const ink = (mark: Mark): string => token(SLOT[mark])
 
+export const inkOf = (step: Step): string => ink(markOf(step))
+
 /**
  * Every step the named one touches, meaning the steps it descends from, the
  * steps that descend from it, and the step itself.
@@ -149,11 +189,8 @@ export const ink = (mark: Mark): string => token(SLOT[mark])
  *   steps : The steps to search, which default to the ones the package
  *     declares.
  */
-export function kin(name: string, steps: readonly Step[] = STEPS): Set<string> {
-  const declared = edges(steps)
-  return closure(name, one => declared.filter(edge => edge.to === one).map(edge => edge.from))
-    .union(closure(name, one => declared.filter(edge => edge.from === one).map(edge => edge.to)))
-}
+export const kin = (name: string, steps: readonly Step[] = STEPS): Set<string> =>
+  above(name, steps).union(below(name, steps))
 
 export const kinds = (steps: readonly Step[] = STEPS): Mark[] =>
   [...new Set(steps.map(markOf))].toSorted()
@@ -229,3 +266,33 @@ export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH): Laid
  * no other step.
  */
 export const markOf = (step: Step): Mark => step.reads.length > 0 ? step.kind : 'entry'
+
+/**
+ * The steps among `steps` that read the named one.
+ */
+export const readers = (name: string, steps: readonly Step[] = STEPS): string[] =>
+  edges(steps).filter(edge => edge.from === name).map(edge => edge.to)
+
+/**
+ * The steps a run of the named one computes, meaning that step and every step
+ * it descends from, in the order the plate draws them, layer by layer and left
+ * to right, so each comes after every step it reads. Naming no step runs every
+ * step the plate holds.
+ *
+ * Args:
+ *   plan : The laid-out graph.
+ *   name : The step a run names, or nothing to run them all.
+ */
+export function runOf(plan: Laid, name?: string): string[] {
+  const wanted = name === undefined ? null : above(name, plan.steps)
+  return plan.bands.flat()
+    .map(step => step.name)
+    .filter(one => wanted?.has(one) ?? true)
+}
+
+/**
+ * The words a mark takes as text, which is its role in `WORDS` where it has one
+ * and its own hue otherwise.
+ */
+export const word = (mark: Mark): string =>
+  mark in WORDS ? swatch(WORDS[mark as keyof typeof WORDS]) : ink(mark)
