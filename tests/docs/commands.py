@@ -256,27 +256,25 @@ def test_a_docstring_paragraph_joins_onto_one_line(text: str, unwrapped: str):
     assert Subcommand.unwrapped(text) == unwrapped
 
 
-def test_each_section_sets_out_what_the_page_promises(shipped: Commands):
+@mark.parametrize("name", [one.name for one in Commands.read(app, []).subcommands])
+def test_each_section_sets_out_what_the_page_promises(name: str, shipped: Commands):
     """
-    Asserts each section opens on its subcommand's heading, carries the
+    Asserts each subcommand's section opens on its heading, carries the
     paragraphs its help sets beneath the summary, sets the line `--help`
     opens on above the sentence naming the task that runs it, carries a
     table of options wherever the subcommand takes one and says it takes
     none otherwise, and closes on the worked examples its docstring carries.
     """
-    header = "| **Option** | **Accepts** | **Left Out** | **Meaning** |"
+    header     = "| **Option** | **Accepts** | **Left Out** | **Meaning** |"
+    subcommand = next(one for one in shipped.subcommands if one.name == name)
+    section    = subcommand.section
 
-    for section, subcommand in zip(
-        shipped.sections.split("### ")[1:],
-        shipped.subcommands,
-        strict = True
-    ):
-        assert section.startswith(f"`{subcommand.name}`")
-        assert f"```console\n{subcommand.usage}\n```" in section
-        assert (header in section) == bool(subcommand.options)
-        assert ("It takes no options." in section) != bool(subcommand.options)
-        assert subcommand.description in section
-        assert section.rstrip().endswith(subcommand.examples)
+    assert section.startswith(f"{'#' * 3} `{name}`")
+    assert f"```console\n{subcommand.usage}\n```" in section
+    assert (header in section) == bool(subcommand.options)
+    assert ("It takes no options." in section) != bool(subcommand.options)
+    assert subcommand.description in section
+    assert section.rstrip().endswith(subcommand.examples)
 
 
 def test_every_subcommand_the_app_carries_works_an_example():

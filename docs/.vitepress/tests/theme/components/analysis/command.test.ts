@@ -2,10 +2,10 @@
 import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
-import * as analysis             from '../../../../lib/shared/analysis/graph.ts'
-import { DURATIONS, PAUSES }     from '../../../../lib/shared/timing.ts'
-import { AnalysisGraph }         from '../../../../theme/components/analysis/graph.ts'
-import { after, asking, test }   from '../../../common/mounting.ts'
+import * as analysis           from '../../../../lib/shared/analysis/graph.ts'
+import * as timing             from '../../../../lib/shared/timing.ts'
+import { AnalysisGraph }       from '../../../../theme/components/analysis/graph.ts'
+import { after, asking, test } from '../../../common/mounting.ts'
 
 /**
  * The graph on an empty page, beside a way to type on its command line, to
@@ -74,9 +74,9 @@ describe('pressing a step', () => {
   test('types its name onto the line a letter at a time, leaving the focus where the pointer left it', async () => {
     const line = graph()
     await line.press('cycles')
-    await after(DURATIONS.type * 2)
+    await after(timing.DURATIONS.type * 2)
     expect(line.field.element.value).toBe('cy')
-    await after(DURATIONS.type * 'cycles'.length)
+    await after(timing.DURATIONS.type * 'cycles'.length)
     expect(line.field.element.value).toBe('cycles')
     expect(document.activeElement).not.toBe(line.field.element)
   })
@@ -85,17 +85,26 @@ describe('pressing a step', () => {
     const line = graph()
     await line.press('cycles')
     line.step('cycles').focus()
-    await after(DURATIONS.type * 'cycles'.length * 2 + PAUSES.step)
+    await after(timing.DURATIONS.type * 'cycles'.length * 2 + timing.PAUSES.step)
     expect(document.querySelector('.tm-step')).not.toBeNull()
   })
 
-  test.for(['Enter', ' '])('types a step pressed with %j onto the line, ready for return', async key => {
-    await asking('reduce')
-    const line = graph()
-    await line.reach('cycles', key)
-    expect(line.field.element.value).toBe('cycles')
-    expect(document.activeElement).toBe(line.field.element)
-  })
+  test.for([
+    ['Enter', 'no-preference'],
+    [' ',     'no-preference'],
+    ['Enter', 'reduce'],
+    [' ',     'reduce']
+  ] as const)(
+    'types a step pressed with %j onto the line, ready for return, where motion is %s',
+    async ([key, wanted]) => {
+      await asking(wanted)
+      const line = graph()
+      await line.reach('cycles', key)
+      await after(timing.DURATIONS.type * 'cycles'.length)
+      expect(line.field.element.value).toBe('cycles')
+      expect(document.activeElement).toBe(line.field.element)
+    }
+  )
 
   test('types the whole name at once for a reader who prefers reduced motion', async () => {
     await asking('reduce')
@@ -145,6 +154,10 @@ describe('a name the graph does not declare', () => {
     await line.type('stationz')
     await line.ret()
     expect(shaken).toHaveBeenCalledOnce()
+    expect(shaken).toHaveBeenCalledWith(expect.any(Array), {
+      duration : timing.DURATIONS.shake,
+      easing   : timing.EASED
+    })
     await asking('reduce')
     await line.ret()
     expect(shaken).toHaveBeenCalledOnce()

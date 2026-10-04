@@ -56,6 +56,13 @@ describe('the card a step opens', () => {
     expect(said.textContent).not.toContain('`')
   })
 
+  test('sets the step’s words in the color its mark takes as text, apart from its band’s hue', async () => {
+    await graph().point('crossings')
+    const mark = analysis.markOf(analysis.by(analysis.STEPS, 'crossings')!)
+    expect(card()!.style.getPropertyValue('--tm-step-text')).toBe(analysis.word(mark))
+    expect(analysis.word(mark)).not.toBe(analysis.ink(mark))
+  })
+
   test('stands the step’s layer up the band, the tick of its own layer drawn long', async () => {
     await graph().point('looks')
     const staff = card()!.querySelector('.tm-step-staff')!

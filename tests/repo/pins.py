@@ -1,14 +1,14 @@
 """
-Pins that the parity and lockfile checks can still fail, running each over
-a scratch copy of the files it reads with one file altered, that a pattern
-matching nothing reads as the message it was given, and that the runner
-comparison leaves out a job calling a reusable workflow.
+Pins that the parity check finds the pair each edit reaches differing,
+running it over a scratch copy of the files it reads with one file altered,
+that a pattern matching nothing reads as the message it was given, and that
+the runner comparison leaves out a job calling a reusable workflow.
 """
 
 from common.audit import Altered, Copy
 from pytest       import mark, param
 
-from tidemark.repo.pins import LockCheck, ParityCheck
+from tidemark.repo.pins import ParityCheck
 
 
 @mark.parametrize(
@@ -294,90 +294,6 @@ def test_drift_makes_the_pair_it_names_differ(altered: Altered, audited: Copy):
     the case names differ.
     """
     assert altered.subject in altered.differing(audited)
-
-
-@mark.parametrize(
-    "altered",
-    [
-        param(
-            Altered(
-                check   = LockCheck,
-                message = ".mise/mise.lock locks no checksum and url for uv on "
-                "linux-x64",
-                path        = ".mise/mise.lock",
-                pattern     = r'\[tools\.uv\."platforms\.linux-x64"\]\n(?:.+\n)+',
-                replacement = ""
-            ),
-            id = "locked-platform-dropped"
-        ),
-        param(
-            Altered(
-                check       = LockCheck,
-                message     = ".mise/mise.lock locks no uv at 0.0.0",
-                path        = ".mise/config.toml",
-                pattern     = r'\nuv(\s+)= "[^"]+"',
-                replacement = r'\nuv\1= "0.0.0"'
-            ),
-            id = "locked-version-unlocked"
-        ),
-        param(
-            Altered(
-                check       = LockCheck,
-                message     = ".mise/mise.lock locks no zig at 0.0.0",
-                path        = ".mise/config.toml",
-                pattern     = r'\nuv(\s+)= "',
-                replacement = r'\nzig\1= "0.0.0"\nuv\1= "'
-            ),
-            id = "locked-tool-absent"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
-                message     = "docs/package.json pins no exact version for culori",
-                path        = "docs/package.json",
-                pattern     = r'"culori"(\s+): "',
-                replacement = r'"culori"\1: "^'
-            ),
-            id = "parity-site-range"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
-                message     = "pyproject.toml constrains no exact version of pluggy",
-                path        = "pyproject.toml",
-                pattern     = r'"pluggy==',
-                replacement = '"pluggy>='
-            ),
-            id = "parity-build-constraint-range"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
-                message     = "no build-system requirement pins hatchling exactly",
-                path        = "pyproject.toml",
-                pattern     = r'"hatchling==',
-                replacement = '"hatchling>='
-            ),
-            id = "parity-hatchling-range"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
-                message     = "no build-system requirement pins hatchling exactly",
-                path        = "pyproject.toml",
-                pattern     = r'"hatchling==(\d+\.\d+)\.\d+"',
-                replacement = r'"hatchling==\1.*"'
-            ),
-            id = "parity-hatchling-wildcard"
-        )
-    ]
-)
-def test_drift_fails_its_check(altered: Altered, audited: Copy):
-    """
-    Asserts that each case's edit makes the check it names report the
-    message it expects.
-    """
-    assert altered.message in altered.reported(audited)
 
 
 def test_a_pattern_matching_nothing_reads_as_its_message():

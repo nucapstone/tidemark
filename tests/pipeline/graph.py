@@ -2,12 +2,13 @@
 Pins the graph's contract, covering where the cache lands, which steps a
 module declares, which of them a run computes, what a step naming `config`
 receives, how a rerun reads a frame back rather than computing it again,
-what the cache reports afterwards, how a frame outside its schema fails,
-how a record outside its model fails, and what the shape the site draws from
-holds, over the one table the steps build.
+what the cache reports afterwards, how a result breaking its check stops the
+run at its own step, and what the shape the site draws from holds, over the
+one table the steps build.
 """
 
 
+from common       import failing
 from common.steps import Coverage, HEIGHT, HeightSchema, MODULE
 from gc           import collect
 from hamilton.data_quality.base import DataValidationError
@@ -16,7 +17,7 @@ from loguru         import logger
 from pathlib        import Path
 from polars         import DataFrame, read_parquet
 from polars.testing import assert_frame_equal
-from pytest         import MonkeyPatch, fixture, raises
+from pytest         import MonkeyPatch, fixture, mark, raises
 from sqlite3        import ProgrammingError
 from threading      import Thread
 
@@ -52,13 +53,20 @@ def run_twice(config: PipelineConfig) -> list[CachedStep]:
     return graph.cached
 
 
-def test_a_frame_outside_its_schema_fails_at_its_own_step(config: PipelineConfig):
+@mark.parametrize("step", Graph.over(None, failing.__name__).declared)
+def test_a_result_breaking_its_check_fails_at_its_own_step(
+    config : PipelineConfig,
+    step   : str
+):
     """
-    Asserts that a step returning a frame the schema rejects raises rather
-    than passing the frame to the steps beneath it.
+    Asserts that each step `common.failing` declares stops the run at that
+    step rather than passing its result to the steps beneath, whether it
+    returns a frame the schema rejects, a table holding no sample, or a
+    record outside its model, the last at the importance its check is set to
+    rather than the warning the plugin defaults to.
     """
-    with raises(DataValidationError, match="strays"):
-        Graph.over(config, "common.failing").compute("strays")
+    with raises(DataValidationError, match=rf"\[{step}:"):
+        Graph.over(config, failing.__name__).compute(step)
 
 
 def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
@@ -122,16 +130,6 @@ def test_a_parquet_kept_result_comes_back_as_the_step_produced_it(
 
     assert_frame_equal(*(graph.compute("samples")["samples"] for graph in graphs))
     assert "samples" not in graphs[1].executed
-
-
-def test_a_record_outside_its_model_fails_at_its_own_step(config: PipelineConfig):
-    """
-    Asserts that a step whose record breaks the model it is checked against
-    stops the run at that step, which is the importance the check is set to
-    rather than the warning the plugin defaults to.
-    """
-    with raises(DataValidationError, match="granules"):
-        Graph.over(config, "common.failing").compute("miscounted")
 
 
 def test_a_recorded_run_writes_each_table_it_derives_into_its_directory(
@@ -288,16 +286,6 @@ def test_a_summary_names_the_run_a_recorded_graph_recorded(
 
     assert summary.startswith("Returned 1 of the graph's steps")
     assert summary.endswith(f"recorded under {graph.recorder.run_directory}")
-
-
-def test_a_table_holding_no_sample_fails_at_its_own_step(config: PipelineConfig):
-    """
-    Asserts that an empty table stops the run at the step that produced it,
-    which is what a search matching nothing would otherwise carry into every
-    step beneath as silently as a full one.
-    """
-    with raises(DataValidationError, match="unmatched"):
-        Graph.over(config, "common.failing").compute("unmatched")
 
 
 def test_cached_names_the_file_each_step_kept(config: PipelineConfig):

@@ -5,19 +5,29 @@ identity tables sit on, and the documents written from the package's own
 records.
 """
 
+from common.graphs import built
 from pathlib       import Path
 from pydantic_core import from_json
-from pytest        import Config
+from pytest        import fixture, mark
 from subprocess    import check_output
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.docs.inventory    import Outputs
-from tidemark.docs.outputs      import Document, Footnotes, Layout, Output
-from tidemark.docs.records      import Identity
-from tidemark.identity.schemas  import Palette
-from tidemark.pipeline.graph    import Graph
-from tidemark.pipeline.schemas  import DeclaredStep
-from tidemark.storage.store     import Store
+from tidemark.docs.inventory   import Outputs
+from tidemark.docs.outputs     import Document, Footnotes, Layout, Output
+from tidemark.docs.records     import Identity
+from tidemark.identity.schemas import Palette
+from tidemark.pipeline.schemas import DeclaredStep
+
+
+@fixture(scope="module")
+def drawn() -> dict[str, dict]:
+    """
+    Writes the graph document once for the module.
+
+    Returns:
+        Each step the document writes, keyed by its name in the order the
+        document writes them.
+    """
+    return {step["name"]: step for step in from_json(named("graph").rendered())}
 
 
 def named(name: str) -> Output:
@@ -58,30 +68,41 @@ def test_every_tracked_markdown_file_takes_its_footnotes():
     assert [note.page for note in notes] == list(map(Path, tracked))
 
 
-def test_the_graph_document_writes_the_steps_the_package_declares(
-    data         : Store,
-    pytestconfig : Config
+@mark.parametrize("step", built().declared)
+def test_each_step_the_graph_document_writes_carries_every_field(
+    drawn : dict[str, dict],
+    step  : str
 ):
     """
-    Asserts the graph document writes every step the package declares,
-    each with the steps it reads and what it returns, so the site's drawing
-    follows a step being added or removed without anything else changing.
-
-    Args:
-        data: Points the cache and the manifest at this test's own
-              directory, which takes a copy of the bibliography the task's
-              footnotes read.
+    Asserts the graph document writes each step with every field a
+    `DeclaredStep` declares, so the site's drawing reads each step's name,
+    what it returns, the steps it reads, the sentence it opens on, and the
+    promises its check keeps.
     """
-    held = Store.repository() / Bibliography.file
-    held.parent.mkdir(parents=True)
-    (pytestconfig.rootpath / Bibliography.file).copy(held)
+    assert drawn[step].keys() == DeclaredStep.model_fields.keys()
 
-    written  = from_json(named("graph").rendered())
-    declared = [step.name for step in Graph.over().shape]
 
-    assert [step["name"] for step in written] == declared
-    assert all(step.keys() == set(DeclaredStep.model_fields) for step in written)
-    assert all(read in declared for step in written for read in step["reads"])
+@mark.parametrize("step", built().declared)
+def test_each_step_the_graph_document_writes_reads_only_declared_steps(
+    drawn : dict[str, dict],
+    step  : str
+):
+    """
+    Asserts every step a step of the graph document reads is one the
+    document writes too, so the site draws no edge to a step it lacks.
+    """
+    assert set(drawn[step]["reads"]) <= drawn.keys()
+
+
+def test_the_graph_document_writes_the_steps_the_package_declares(
+    drawn: dict[str, dict]
+):
+    """
+    Asserts the graph document writes every step the package declares, in
+    the order the graph names them, so the site's drawing follows a step
+    being added or removed without anything else changing.
+    """
+    assert list(drawn) == [step.name for step in built().shape]
 
 
 def test_the_identity_regions_sit_on_the_identity_page():
