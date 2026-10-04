@@ -50,6 +50,7 @@ Each check is a class under `tidemark.repo` that extends `Check`, and its `scan`
 - A README badge's pill takes a color other than Toronto as `Palette.shipped()` declares it
 - The README's Python badge, the formatter's `target-version`, the `requires-python` the summary task declares, or the minor of the `python` mise pins diverges from the manifest's `requires-python`
 - The `CITATION.cff` version, authors, license, or repository address diverges from the manifest's
+- The owners `.github/CODEOWNERS` assigns every path to diverge from the GitHub logins `CITATION.cff` gives the authors as their aliases
 - The title or copyright holders of `LICENSE.md` diverge from the manifest's license or authors
 - The hatchling build requirement is not an exact pin
 - The Jinja version the summary task declares diverges from the one `uv.lock` resolves

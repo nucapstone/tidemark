@@ -40,6 +40,30 @@ from tidemark.repo.pins   import LockCheck, ParityCheck
         ),
         param(
             ParityCheck,
+            "CITATION.cff",
+            r"(alias +: )\S+",
+            r"\1someone",
+            "CITATION.cff aliases ↔ .github/CODEOWNERS owners",
+            id = "parity-citation-aliases"
+        ),
+        param(
+            ParityCheck,
+            ".github/CODEOWNERS",
+            r"@\S+",
+            "@someone",
+            "CITATION.cff aliases ↔ .github/CODEOWNERS owners",
+            id = "parity-codeowners"
+        ),
+        param(
+            ParityCheck,
+            ".github/CODEOWNERS",
+            r"^\*",
+            "/docs/",
+            ".github/CODEOWNERS assigns no owner to every path",
+            id = "parity-codeowners-unassigned"
+        ),
+        param(
+            ParityCheck,
             "LICENSE.md",
             r"Morse, and",
             "Morse and",

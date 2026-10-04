@@ -1,13 +1,18 @@
 """
-Pins the annotation a `Finding` writes, which the runner reads to place
-the finding on the file and the line it names, and the label names the
-`Registry` declares and admits.
+Pins the annotation a `Finding` writes, which the runner reads to place the
+finding on the file and the line it names, the label names the `Registry`
+declares and admits, and what each `Author` the citation names links to.
 """
 
-from pathlib import Path
-from pytest  import mark, param, raises
+from pathlib      import Path
+from pydantic     import ValidationError
+from pytest       import mark, param, raises
+from urllib.parse import urlsplit
 
-from tidemark.repo.schemas import Finding, Registry
+from tidemark.repo.schemas import Author, Citation, Finding, Registry
+
+# One case for each author `CITATION.cff` names, read as the suite collects its tests
+AUTHORS = [param(author, id=author.login) for author in Citation.read().authors]
 
 
 @mark.parametrize(
@@ -61,3 +66,23 @@ def test_the_registry_names_every_label_it_declares():
     registry = Registry.read()
 
     assert registry.names == {label.name for label in registry.labels}
+
+
+@mark.parametrize("author", AUTHORS)
+def test_an_author_links_the_github_profile_of_their_login(author: Author):
+    """
+    Asserts each author's profile is the GitHub address of the login the
+    citation keeps as their alias, the one `.github/CODEOWNERS` lists them
+    by.
+    """
+    assert urlsplit(author.profile)[:3] == ("https", "github.com", f"/{author.login}")
+
+
+@mark.parametrize("author", AUTHORS)
+def test_the_citation_refuses_an_author_it_names_without_a_login(author: Author):
+    """
+    Asserts an author the citation names with no alias fails to read, so no
+    name reaches the site without a profile to link to.
+    """
+    with raises(ValidationError, match="alias"):
+        Author.model_validate(author.model_dump(by_alias=True, exclude={"login"}))
