@@ -5,9 +5,9 @@ domain, and the keywords out of the manifest, and that it lists the scripts
 the mise config puts on the path.
 """
 
-from collections.abc import Callable
-from pathlib         import Path
-from pytest          import MonkeyPatch, mark, param
+from common.tasks import ManifestWriter
+from pathlib      import Path
+from pytest       import MonkeyPatch, mark, param
 
 from tidemark.repo.tree import Tree
 
@@ -38,7 +38,7 @@ def test_a_file_is_read_and_parsed_once(monkeypatch: MonkeyPatch, tmp_path: Path
     ]
 )
 def test_a_manifest_fact_reads_as_the_manifest_declares_it(
-    manifest : Callable[[str], int],
+    manifest : ManifestWriter,
     name     : str,
     value    : object
 ):

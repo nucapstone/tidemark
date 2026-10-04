@@ -45,7 +45,7 @@ The CI rows, each a `mise run` of one task:
 
 ### The Audit Row's Checks
 
-Each check is a class under `tidemark.repo` that extends `Check`, and its `scan` method yields one `Finding` for each divergence. The task prints every finding as an annotation and fails the row on any error, whereas a warning that `mise tasks validate` reports is printed as a warning and fails nothing. The row fails where:
+Each check is a class under `tidemark.repo` that extends `Check`, and its `scan` method yields one `Finding` for each divergence. The task runs every check `Audit` lists over one `Tree`, prints each finding as an annotation, and fails the row on any error, whereas a warning that `mise tasks validate` reports is printed as a warning and fails nothing. The row fails where:
 
 - A README badge's pill takes a color other than Toronto as `Palette.shipped()` declares it
 - The README's Python badge, the formatter's `target-version`, the `requires-python` the summary task declares, or the minor of the `python` mise pins diverges from the manifest's `requires-python`

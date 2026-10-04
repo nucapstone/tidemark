@@ -44,7 +44,7 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         Reads the `Homepage` address `[project.urls]` in `pyproject.toml`
         declares.
         """
-        return self.project["urls"]["Homepage"]
+        return self.pyproject["project"]["urls"]["Homepage"]
 
     @cached_property
     def jobs(self) -> dict[Path, dict[str, Job]]:
@@ -63,7 +63,7 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         Reads the keywords `[project]` in `pyproject.toml` declares, which
         are the repository's topics.
         """
-        return self.project["keywords"]
+        return self.pyproject["project"]["keywords"]
 
     @cached_property
     def manifests(self) -> list[Path]:
@@ -77,12 +77,13 @@ class Tree(BaseModel, extra="forbid", frozen=True):
             if path.suffix in {".yaml", ".yml"}
         )
 
-    @property
-    def project(self) -> dict:
+    @cached_property
+    def pyproject(self) -> dict:
         """
-        Reads the `[project]` table of `pyproject.toml`.
+        Parses `pyproject.toml`, the manifest declaring the project, its
+        build requirements, and its build constraints.
         """
-        return self.parsed("pyproject.toml")["project"]
+        return self.parsed("pyproject.toml")
 
     @cached_property
     def scripts(self) -> list[Path]:
@@ -104,6 +105,14 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         ones included and global ones left out.
         """
         return {task.name: task for task in Task.listed()}
+
+    @cached_property
+    def tools(self) -> dict[str, str]:
+        """
+        Reads the version `.mise/config.toml` pins for each tool, under the
+        name its `[tools]` table gives it.
+        """
+        return self.parsed(".mise/config.toml")["tools"]
 
     @cached_property
     def workflow_steps(self) -> list[tuple[Path, dict]]:

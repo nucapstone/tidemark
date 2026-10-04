@@ -5,7 +5,7 @@ from the checkout, loading the task and answering every command through
 `pytest-subprocess`, so no test reaches GitHub.
 """
 
-from collections.abc   import Callable
+from common.tasks      import ManifestWriter, TaskLoader
 from functools         import partial
 from json              import dumps, loads
 from pathlib           import Path
@@ -19,7 +19,7 @@ from tidemark.repo.tree import Tree
 
 
 @fixture
-def task(load_task: Callable[[str], ModuleType]) -> ModuleType:
+def rulesets(load_task: TaskLoader) -> ModuleType:
     """
     Loads the rulesets task as a module.
     """
@@ -27,7 +27,7 @@ def task(load_task: Callable[[str], ModuleType]) -> ModuleType:
 
 
 @fixture
-def written(manifest: Callable[[str], int], task: ModuleType) -> Path:
+def written(manifest: ManifestWriter, rulesets: ModuleType) -> Path:
     """
     Writes a settings file declaring each table `Settings` holds, beside
     a manifest naming the homepage and two keywords, into the working
@@ -40,7 +40,7 @@ def written(manifest: Callable[[str], int], task: ModuleType) -> Path:
         '[project]\nkeywords = ["tides", "swot"]\n\n'
         '[project.urls]\nHomepage = "https://tidemark.fyi/"\n'
     )
-    settings = task.Settings.file
+    settings = rulesets.Settings.file
     settings.parent.mkdir()
     settings.write_text(
         "[actions]\nenabled = true\n\n"
@@ -54,8 +54,8 @@ def written(manifest: Callable[[str], int], task: ModuleType) -> Path:
 
 
 def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
-    fp   : FakeProcess,
-    task : ModuleType
+    fp       : FakeProcess,
+    rulesets : ModuleType
 ):
     """
     Asserts that a ruleset the repository already carries is sent as a `PUT`
@@ -86,7 +86,7 @@ def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
         stdin_callable = partial(sent.__setitem__, "POST")
     )
 
-    task.Rulesets(declared={"main.json": main, "tags.json": tags}).apply()
+    rulesets.Rulesets(declared={"main.json": main, "tags.json": tags}).apply()
 
     assert {method: loads(body) for method, body in sent.items()} == {
         "POST" : tags,
@@ -107,11 +107,11 @@ def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
     ]
 )
 def test_settings_send_every_setting_in_order(
-    fp     : FakeProcess,
-    found  : int,
-    method : str,
-    site   : dict,
-    task   : ModuleType
+    fp       : FakeProcess,
+    found    : int,
+    method   : str,
+    site     : dict,
+    rulesets : ModuleType
 ):
     """
     Asserts that the task sends, in this order, the repository body with
@@ -149,7 +149,7 @@ def test_settings_send_every_setting_in_order(
             stdin_callable = partial(sent.__setitem__, command[2])
         )
 
-    task.Settings(
+    rulesets.Settings(
         actions    = {"enabled": True},
         dependabot = {"automated-security-fixes": False, "vulnerability-alerts": True},
         domain     = "tidemark.fyi",
@@ -173,7 +173,7 @@ def test_settings_send_every_setting_in_order(
 
 def test_read_holds_each_ruleset_as_its_file_writes_it(
     monkeypatch : MonkeyPatch,
-    task        : ModuleType,
+    rulesets    : ModuleType,
     tmp_path    : Path
 ):
     """
@@ -184,14 +184,14 @@ def test_read_holds_each_ruleset_as_its_file_writes_it(
     Path(".github/rulesets").mkdir(parents=True)
     Path(".github/rulesets/tags.json").write_text('{"name": "tags"}', encoding="utf-8")
 
-    assert task.Rulesets.read(Tree()).declared == {
+    assert rulesets.Rulesets.read(Tree()).declared == {
         Path(".github/rulesets/tags.json"): {"name": "tags"}
     }
 
 
 def test_read_holds_the_tables_beside_the_bare_domain_and_the_keywords(
-    task    : ModuleType,
-    written : Path
+    rulesets : ModuleType,
+    written  : Path
 ):
     """
     Asserts that the task holds each table `.github/settings.toml`
@@ -199,7 +199,7 @@ def test_read_holds_the_tables_beside_the_bare_domain_and_the_keywords(
     with the scheme and the closing slash stripped, and the topics
     `[project].keywords` lists.
     """
-    assert task.Settings.read(Tree()).model_dump() == {
+    assert rulesets.Settings.read(Tree()).model_dump() == {
         "domain"     : "tidemark.fyi",
         "actions"    : {"enabled": True},
         "dependabot" : {"vulnerability-alerts": True},
@@ -211,8 +211,8 @@ def test_read_holds_the_tables_beside_the_bare_domain_and_the_keywords(
 
 
 def test_read_refuses_a_table_the_settings_do_not_declare(
-    task    : ModuleType,
-    written : Path
+    rulesets : ModuleType,
+    written  : Path
 ):
     """
     Asserts that a table `Settings` does not declare, such as a misspelled
@@ -222,13 +222,13 @@ def test_read_refuses_a_table_the_settings_do_not_declare(
         file.write("\n[dependabots]\nvulnerability-alerts = true\n")
 
     with raises(ValidationError, match="dependabots"):
-        task.Settings.read(Tree())
+        rulesets.Settings.read(Tree())
 
 
 def test_the_shipped_settings_take_the_site_s_bare_domain(
     monkeypatch  : MonkeyPatch,
     pytestconfig : Config,
-    task         : ModuleType
+    rulesets     : ModuleType
 ):
     """
     Asserts that the settings the checkout ships read as `Settings`, with
@@ -237,4 +237,4 @@ def test_the_shipped_settings_take_the_site_s_bare_domain(
     """
     monkeypatch.chdir(pytestconfig.rootpath)
 
-    assert task.Settings.read(Tree()).domain == "tidemark.fyi"
+    assert rulesets.Settings.read(Tree()).domain == "tidemark.fyi"

@@ -8,6 +8,7 @@ read, beside the codes each flag column pairs with a name.
 from collections.abc     import Callable
 from common.services     import (
     Answered,
+    Answering,
     coops_listing,
     coops_station,
     erddap_dataset,
@@ -31,12 +32,13 @@ from tidemark.gauges.schemas import (
     ErddapDataset,
     ErddapRecord,
     ErddapVariables,
-    HohonuStation
+    HohonuStation,
+    Positioned
 )
 
 
 def test_a_coops_station_without_its_details_block_refuses_to_validate(
-    answering: Callable
+    answering: Answering
 ):
     """
     Asserts that a response fetched without `expand=details` raises rather
@@ -49,7 +51,7 @@ def test_a_coops_station_without_its_details_block_refuses_to_validate(
         CoopsStation.from_identifier("8419317")
 
 
-def test_a_dataset_groups_its_attributes_by_variable(answering: Callable):
+def test_a_dataset_groups_its_attributes_by_variable(answering: Answering):
     """
     Asserts that the information table's attributes come back grouped by the
     variable each one describes, the dataset's own under `NC_GLOBAL`, in the
@@ -64,7 +66,7 @@ def test_a_dataset_groups_its_attributes_by_variable(answering: Callable):
 
 @mark.parametrize("status", [404, 500], ids=["missing", "broken"])
 def test_a_refused_request_raises_before_any_field_is_read(
-    answering : Callable,
+    answering : Answering,
     status    : int
 ):
     """
@@ -127,7 +129,7 @@ def test_a_dataset_measures_how_far_another_position_sits_from_its_own():
     ids = ["erddap", "coops"]
 )
 def test_every_position_reads_longitude_first(
-    record   : Callable,
+    record   : Callable[[], Positioned],
     expected : tuple[float, float]
 ):
     """
@@ -191,7 +193,7 @@ def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
     ids = ["operating", "removed"]
 )
 def test_coops_station_keys_itself_by_whether_it_operates(
-    answering : Callable,
+    answering : Answering,
     key       : str,
     removed   : str,
     retired   : str | None
@@ -252,7 +254,7 @@ def test_erddap_dataset_reads_the_one_state_named(
     ids = ["ultrasonic", "radar", "several", "none"]
 )
 def test_hohonu_station_reads_the_sensor_its_page_lists(
-    answering : Callable,
+    answering : Answering,
     expected  : str | None,
     sensors   : list[dict[str, str]]
 ):
@@ -266,7 +268,7 @@ def test_hohonu_station_reads_the_sensor_its_page_lists(
     assert HohonuStation.from_station("hohonu-246").sensed == expected
 
 
-def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Callable):
+def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Answering):
     """
     Asserts that a page carrying no `__NEXT_DATA__` element raises an error
     naming the address, rather than failing later on an empty body.
@@ -277,7 +279,7 @@ def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Cal
         HohonuStation.from_station("hohonu-246")
 
 
-def test_coops_roster_keeps_the_maine_stations(answering: Callable):
+def test_coops_roster_keeps_the_maine_stations(answering: Answering):
     """
     Asserts that the roster reports the identifier of every Maine station in
     ascending order and leaves every other state out.
@@ -291,7 +293,7 @@ def test_coops_roster_keeps_the_maine_stations(answering: Callable):
 
 
 def test_each_record_asks_the_address_and_query_its_service_documents(
-    answering: Callable
+    answering: Answering
 ):
     """
     Asserts that each record requests the documented path with the query
@@ -318,7 +320,7 @@ def test_each_record_asks_the_address_and_query_its_service_documents(
     assert gauge.calls[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
 
 
-def test_hohonu_position_reads_longitude_first(answering: Callable):
+def test_hohonu_position_reads_longitude_first(answering: Answering):
     """
     Asserts the dashboard's position takes the same order as every other,
     read through the request path rather than from a constructed model.
@@ -334,7 +336,7 @@ def test_hohonu_position_reads_longitude_first(answering: Callable):
     ids = ["navd88", "another", "absent"]
 )
 def test_a_dataset_reports_the_datum_its_water_level_sits_on(
-    answering : Callable,
+    answering : Answering,
     named     : str | None,
     navd88    : bool
 ):
@@ -361,7 +363,7 @@ def test_a_dataset_reports_the_datum_its_water_level_sits_on(
     ids = ["flagged", "greenstream"]
 )
 def test_a_dataset_names_the_series_columns_it_publishes(
-    answering : Callable,
+    answering : Answering,
     expected  : list[str],
     flagged   : bool,
     platform  : bool
@@ -378,7 +380,7 @@ def test_a_dataset_names_the_series_columns_it_publishes(
 
 
 def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
-    answering: Callable
+    answering: Answering
 ):
     """
     Asserts that the listing searches the server by the CF standard name
@@ -428,7 +430,7 @@ def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
     ids = ["flagged", "unflagged"]
 )
 def test_a_dataset_pairs_each_flag_code_with_the_name_the_server_gives_it(
-    answering : Callable,
+    answering : Answering,
     expected  : dict[str, dict[int, str]],
     flagged   : bool
 ):
