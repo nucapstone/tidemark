@@ -1,9 +1,9 @@
 """
 Pins that the `gha:lint` task runs zizmor over `.github/` in the format the
 place it runs in reads, with any argument it receives ahead of the folder,
-that a finding zizmor reports fails the task, that a change to any file
-zizmor reads starts the `🌊 CI` workflow run, and that the row running the
-task hands zizmor the workflow token its online audits read.
+that a finding zizmor reports fails the task, that a change to a workflow
+or to the composite action starts the `🌊 CI` workflow run, and that the row
+running the task hands zizmor the workflow token its online audits read.
 
 The cases that run the task do so from the repository root behind a stand-in
 for `zizmor`, which prints the arguments it receives and exits with the

@@ -11,7 +11,7 @@ Each concern takes a row of its own, so a failure names which one broke. The row
 - The lockfiles, which hold every pinned tool and package to what a manifest declares and pin no package at a version a published security advisory names
 - The repository's own declarations, which the section below covers
 - The Python source, meaning the formatter, the linter, and the suite under coverage
-- The workflows and the action every job installs its tools through, which [zizmor](https://docs.zizmor.sh/) audits for the security faults a workflow can carry, such as a checkout that leaves the job's token for the steps after it to read
+- The workflows and the shared action that installs their tools, which [zizmor](https://docs.zizmor.sh/) audits for the security faults a workflow can carry, such as a checkout that leaves the job's token for the steps after it to read
 - The site, meaning the build, the linter, the type check, the suite under coverage, the unused-code sweep, the link check, and a read of the built pages confirming every drawing takes its colors from the site's own stylesheet in both color schemes
 
 ## The Declarations Agree
