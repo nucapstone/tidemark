@@ -68,6 +68,7 @@ const varsIn = (tokens: TokenOrValue[]): Variable[] => tokens.flatMap(token => {
  * `1.4rem` a hair under it in single precision.
  */
 export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, type, unit, value: held }) => {
+  if (type === 'keyword' && typeof held === 'string') return held
   if (typeof unit === 'string' && typeof held === 'number') return `${Math.round(held * 1000) / 1000}${unit}`
   if (type === 'ident' && typeof held === 'string') return held
   return fill === true ? 'fill' : undefined
@@ -100,7 +101,7 @@ export class Declared {
     this.reads   = this.vars.map(read => read.name.ident)
     this.times   = literalTimes(setting.value)
     this.unset   = leftUnset(setting)
-    this.values  = valuesIn(setting.value)
+    this.values  = typeof setting.value === 'string' ? [setting.value] : valuesIn(setting.value)
   }
 
   /**
