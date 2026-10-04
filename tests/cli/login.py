@@ -25,6 +25,8 @@ from unittest.mock import MagicMock, call, patch
 
 from tidemark.cli.login import Credential, Entered, Expiry, Login, Strategy, Unsaved, reason
 
+type Machine = Callable[[], dict[str, str]]
+
 
 def issued(days: int) -> str:
     """
@@ -59,7 +61,7 @@ def authenticate() -> Iterator[MagicMock]:
 
 
 @fixture
-def machine() -> Callable[[], dict[str, str]]:
+def machine() -> Machine:
     """
     Writes an entry for another service into `~/.netrc` and returns a reader
     for it, so a test asserts that Earthdata's own login left it alone.
@@ -307,10 +309,7 @@ def test_a_command_stops_without_a_login_where_no_terminal_can_answer(
     )
 
 
-def test_a_login_leaves_another_machine_alone(
-    machine  : Callable[[], dict[str, str]],
-    prompted : MagicMock
-):
+def test_a_login_leaves_another_machine_alone(machine: Machine, prompted: MagicMock):
     """
     Asserts that writing the `urs.earthdata.nasa.gov` entry keeps the login
     and password another machine holds in the same file, since `~/.netrc` is
@@ -348,7 +347,7 @@ def test_a_malformed_netrc_ends_the_login_before_the_prompt(
 
 def test_a_password_the_file_cannot_carry_leaves_it_as_it_was(
     authenticate : MagicMock,
-    machine      : Callable[[], dict[str, str]]
+    machine      : Machine
 ):
     """
     Asserts that a password no `~/.netrc` line can carry leaves the file

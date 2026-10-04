@@ -10,11 +10,11 @@ running it, and the collection hook lets a test open a network connection
 only when it carries the `network` mark.
 """
 
-from collections.abc   import Callable, Iterator
+from collections.abc   import Iterator
 from common.audit      import Copy
 from common.granules   import Archive, Service
 from common.hooks      import SCRATCH
-from common.services   import Answered, Recorded
+from common.services   import Answered, Answering, Recorded
 from common.tasks      import TaskLoader
 from functools         import partial
 from hypothesis        import settings
@@ -111,7 +111,7 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
 
 @fixture
-def answering(monkeypatch: MonkeyPatch) -> Callable[..., Recorded]:
+def answering(monkeypatch: MonkeyPatch) -> Answering:
     """
     Answers a record's requests without any of them reaching a service,
     undone when the test ends so no patch reaches the next one.

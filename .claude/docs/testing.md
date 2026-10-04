@@ -50,7 +50,7 @@ Each fixture below lives in `tests/conftest.py`, and the autouse `environment` f
 
 | **Fixture** | **Returns** |
 |---|---|
-| `answering` | A function pointing a record's session at a stand-in returning canned responses without a network call |
+| `answering` | A function pointing a record's session at a stand-in returning canned responses without a network call, typed as `Answering` from `common/services.py` |
 | `archive` | The stand-in for `earthaccess.download`, which a case sets to fail a file, to write one no NetCDF reader opens, or to move one far from every gauge by naming it |
 | `audited` | A `Copy` of every file the repository audit reads, entered as the working directory and trusted for mise, in which a case alters one file before running a check over the copy |
 | `axes` | The empty axes of a chart with the shipped theme in force until the test ends, on a figure built without pyplot so no test reaches a plotting backend |

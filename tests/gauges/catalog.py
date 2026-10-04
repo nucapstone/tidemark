@@ -5,7 +5,7 @@ rebuild that reads every service, and the lines a drift comparison reports.
 
 from collections.abc     import Callable
 from common.services     import (
-    Recorded,
+    Answering,
     coops_listing,
     coops_station,
     erddap_dataset,
@@ -90,7 +90,7 @@ def publishing(monkeypatch: MonkeyPatch) -> Callable[..., None]:
 
 
 @fixture
-def rostered(answering: Callable[..., Recorded]):
+def rostered(answering: Answering):
     """
     Answers the CO-OPS listing with no station in it, beside the
     single-station response Wells then takes, so a test poses only the
@@ -106,7 +106,7 @@ def rostered(answering: Callable[..., Recorded]):
     ids = ["another", "absent"]
 )
 def test_assembled_notices_a_gauge_not_on_navd88(
-    answering  : Callable[..., Recorded],
+    answering  : Answering,
     datum      : str | None,
     named      : str,
     publishing : Callable,
@@ -136,7 +136,7 @@ def test_assembled_notices_a_gauge_not_on_navd88(
 
 
 def test_assembled_adds_a_gauge_the_table_never_carried(
-    answering  : Callable[..., Recorded],
+    answering  : Answering,
     publishing : Callable,
     rostered   : None,
     shipped    : Path
@@ -158,7 +158,7 @@ def test_assembled_adds_a_gauge_the_table_never_carried(
 
 
 def test_assembled_notices_a_gauge_the_two_services_place_apart(
-    answering  : Callable[..., Recorded],
+    answering  : Answering,
     publishing : Callable,
     rostered   : None,
     shipped    : Path
@@ -207,7 +207,7 @@ def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
 
 
 def test_assembled_reads_the_catalog_it_is_given(
-    answering  : Callable[..., Recorded],
+    answering  : Answering,
     publishing : Callable,
     rostered   : None,
     shipped    : Path
@@ -229,7 +229,7 @@ def test_assembled_reads_the_catalog_it_is_given(
 
 
 def test_assembled_reconciles_every_service_into_one_table(
-    answering  : Callable[..., Recorded],
+    answering  : Answering,
     publishing : Callable,
     shipped    : Path
 ):
@@ -337,7 +337,7 @@ def test_drift_names_a_station_on_only_one_side():
     ids = ["erddap", "coops"]
 )
 def test_every_row_key_is_a_column_the_catalog_writes(
-    answering : Callable[..., Recorded],
+    answering : Answering,
     row       : Callable
 ):
     """

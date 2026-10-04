@@ -9,7 +9,7 @@ object carrying `content`, `status_code`, `text`, `json`, `url`, and
 the code under test runs unchanged.
 """
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses     import dataclass, field
 from datetime        import UTC, datetime, timedelta
 from io              import BytesIO
@@ -19,6 +19,8 @@ from requests        import HTTPError
 from typing          import Self
 
 from tidemark.gauges.schemas import ErddapDataset
+
+type Answering = Callable[..., Recorded]
 
 
 @dataclass

@@ -26,15 +26,13 @@ from tidemark.gauges.series  import Series
 from tidemark.storage.store  import Store
 from tidemark.swot.schemas   import Granule, Listing
 
-type Asked = tuple[str, bool]
+type Asked     = tuple[str, bool]
+type Searching = Callable[..., None]
+type Supplying = Callable[[Callable[..., Login]], None]
 
 
 @fixture
-def archive(
-    archive   : Archive,
-    data      : Store,
-    supplying : Callable[[Callable[..., Login]], None]
-) -> Archive:
+def archive(archive: Archive, data: Store, supplying: Supplying) -> Archive:
     """
     Takes the stand-in for PO.DAAC's archive and points every source of a
     login at a login Earthdata accepts, with every fetch landing under the
@@ -84,7 +82,7 @@ def listing(
     data        : Store,
     granules    : list[Granule],
     monkeypatch : MonkeyPatch
-) -> Callable[..., None]:
+) -> Searching:
     """
     Answers the search with the passes given, the two in `granules` unless
     a case names others, so no case reaches Earthdata, with every fetch
@@ -110,7 +108,7 @@ def listing(
 
 
 @fixture
-def supplying(monkeypatch: MonkeyPatch) -> Callable[[Callable[..., Login]], None]:
+def supplying(monkeypatch: MonkeyPatch) -> Supplying:
     """
     Points the login each source supplies at a stand-in for
     `earthaccess.login`, reached through the module `tidemark.cli.login`
@@ -263,7 +261,7 @@ def test_fetch_without_a_name_fetches_every_gauge_the_erddap_publishes_whole(
 def test_fetching_again_downloads_only_the_passes_that_failed(
     archive  : Archive,
     granules : list[Granule],
-    listing  : Callable[..., None]
+    listing  : Searching
 ):
     """
     Asserts that a pass whose download fails leaves the others in place and
@@ -289,8 +287,8 @@ def test_fetching_again_downloads_only_the_passes_that_failed(
 
 def test_fetching_again_keeps_every_pass_without_logging_in(
     archive   : Archive,
-    listing   : Callable[..., None],
-    supplying : Callable[[Callable[..., Login]], None]
+    listing   : Searching,
+    supplying : Supplying
 ):
     """
     Asserts that a second fetch downloads nothing and reads no login, since
@@ -310,9 +308,9 @@ def test_fetching_again_keeps_every_pass_without_logging_in(
 
 def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     archive     : Archive,
-    listing     : Callable[..., None],
+    listing     : Searching,
     monkeypatch : MonkeyPatch,
-    supplying   : Callable[[Callable[..., Login]], None]
+    supplying   : Supplying
 ):
     """
     Asserts that a fetch run at a terminal with no login saved opens the
@@ -338,9 +336,9 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
 
 def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     archive     : Archive,
-    listing     : Callable[..., None],
+    listing     : Searching,
     monkeypatch : MonkeyPatch,
-    supplying   : Callable[[Callable[..., Login]], None]
+    supplying   : Supplying
 ):
     """
     Asserts that a fetch run at a terminal with no login saved exits 1,
@@ -363,7 +361,7 @@ def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
 def test_fetching_counts_a_pass_holding_no_sample_within_reach(
     archive  : Archive,
     granules : list[Granule],
-    listing  : Callable[..., None]
+    listing  : Searching
 ):
     """
     Asserts that a pass whose footprint touches the box but holds no sample
@@ -380,7 +378,7 @@ def test_fetching_counts_a_pass_holding_no_sample_within_reach(
 def test_fetching_counts_passes_in_its_progress_bar(
     archive     : Archive,
     granules    : list[Granule],
-    listing     : Callable[..., None],
+    listing     : Searching,
     monkeypatch : MonkeyPatch
 ):
     """
@@ -412,7 +410,7 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     archive  : Archive,
     data     : Store,
     granules : list[Granule],
-    listing  : Callable[..., None]
+    listing  : Searching
 ):
     """
     Asserts that a first fetch downloads both passes into the directory of
@@ -434,8 +432,8 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
 
 
 def test_fetching_refuses_a_login_earthdata_rejects(
-    listing   : Callable[..., None],
-    supplying : Callable[[Callable[..., Login]], None]
+    listing   : Searching,
+    supplying : Supplying
 ):
     """
     Asserts that a saved login Earthdata rejects ends the fetch with one
@@ -461,7 +459,7 @@ def test_fetching_refuses_a_login_earthdata_rejects(
 
 def test_fetching_refuses_when_earthdata_lists_no_pass(
     data    : Store,
-    listing : Callable[..., None]
+    listing : Searching
 ):
     """
     Asserts that a search listing no pass over the box around the gauges
@@ -479,7 +477,7 @@ def test_fetching_refuses_when_every_download_fails(
     archive  : Archive,
     data     : Store,
     granules : list[Granule],
-    listing  : Callable[..., None]
+    listing  : Searching
 ):
     """
     Asserts that a fetch left holding no pass at all writes no table and
@@ -494,8 +492,8 @@ def test_fetching_refuses_when_every_download_fails(
 
 
 def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
-    listing   : Callable[..., None],
-    supplying : Callable[[Callable[..., Login]], None]
+    listing   : Searching,
+    supplying : Supplying
 ):
     """
     Asserts that a fetch with passes to download, no login saved, and no
@@ -513,7 +511,7 @@ def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
 
 def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
     archive : Archive,
-    listing : Callable[..., None],
+    listing : Searching,
     service : Service
 ):
     """
