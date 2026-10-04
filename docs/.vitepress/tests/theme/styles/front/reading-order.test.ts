@@ -27,6 +27,10 @@ describe('the plate’s containers', () => {
     expect(SHEET.declaredFor('tm-opened-text', 'p')['line-height']?.values).toStrictEqual(['inherit'])
   })
 
+  it('fades the last two of the first lines out where their box ends', () => {
+    expect(SHEET.declaredFor('tm-opened-text')['mask-image']?.values).toStrictEqual(['-2lh'])
+  })
+
   it.each([
     {
       does : 'leaves the first lines out wherever their box holds fewer than three',

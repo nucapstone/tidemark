@@ -18,8 +18,9 @@ const SIGNS: Readonly<Record<MediaFeatureComparison, string>> = {
 
 /**
  * Every size a container condition asks about, however deep in `and`, `or`,
- * and `not` it sits, a range written as the sheet writes it, such as
- * `height < 3lh`, and each one a `not` negates written after that `not`.
+ * and `not` it sits, a one-sided range as the parser turns it, such as
+ * `height < 3lh` for `(3lh > height)`, any other feature by its name alone, and
+ * each one a `not` negates written after that `not`.
  */
 const sizesOf = (condition: ContainerCondition | null | undefined): string[] => {
   if (condition?.type === 'feature') {
