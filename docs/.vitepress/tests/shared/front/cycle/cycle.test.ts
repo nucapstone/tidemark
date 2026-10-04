@@ -45,8 +45,12 @@ describe('the clock', () => {
     expect(new Cycle(NETWORK, quiet).advanced(0.1).time).toBeCloseTo(quiet + 0.1 * clock.speed * clock.hurry)
   })
 
-  it('reads the cycle as a loop, so the last pass flies near the first day', () => {
-    expect(new Cycle(NETWORK, 0).quiet).toBe(false)
+  it('reads the cycle as a loop, so the first pass flies near the cycle’s end', () => {
+    const end    = NETWORK.length - 0.05
+    const looped = NETWORK.length - end + FIRST.day
+    const quiet  = (looped + end - LAST.day) / 2
+    expect([looped < quiet, end - LAST.day > quiet]).toStrictEqual([true, true])
+    expect(new Cycle(NETWORK, end, false, { ...SETTLING, clock: { ...clock, quiet } }).quiet).toBe(false)
   })
 })
 

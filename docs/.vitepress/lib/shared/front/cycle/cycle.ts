@@ -76,6 +76,13 @@ export class Cycle {
   }
 
   /**
+   * Whether the cycle's close has begun, carrying the rings off.
+   */
+  get closes(): boolean {
+    return this.time >= this.network.length - this.#spec.rings.leave
+  }
+
+  /**
    * The place the latest ring to land has landed on, if any has.
    */
   get latest(): Place | undefined {

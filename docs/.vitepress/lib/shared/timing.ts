@@ -1,7 +1,7 @@
 import { clamp } from './svg.ts'
 
 /**
- * The curve every motion on the site eases along, as the four points of its
+ * The curve every motion the sheets run eases along, as the four points of its
  * cubic Bézier, which the sheets read as `--tm-glide` and a count that glides
  * reads whole.
  */

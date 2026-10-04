@@ -164,7 +164,7 @@ export class Said {
       (1 - leave) * Math.max(spec.settled, 1 - (1 - spec.settled) * age)
     return new Said(network, {
       ...whole(network),
-      band      : leave > 0 ? 'The cycle closes' : since < spec.settling ? 'Now settling' : 'Last settled',
+      band      : cycle.closes ? 'The cycle closes' : since < spec.settling ? 'Now settling' : 'Last settled',
       cells     : cells,
       day       : `Day ${padded(flying.dated)} of ${network.days}`,
       label     : 'Pass',

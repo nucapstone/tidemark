@@ -26,9 +26,9 @@ export function arrow(north: boolean): string {
 }
 
 /**
- * A place's dot in the color every gauge takes, filled where an agency has
- * established its elevation, open where that elevation is the number sought,
- * and dashed where the gauge is retired.
+ * A place's dot, filled in the gauges' color where an agency has established
+ * its elevation, open in that color where that elevation is the number sought,
+ * and dashed in the faint gray where the gauge is retired.
  *
  * Args:
  *   kind       : The place's kind.

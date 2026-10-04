@@ -85,7 +85,8 @@ export class Ruler {
 
   /**
    * Each pass's pin on its stem, its number beside it set further out where it
-   * stands close to the last pin on its side, so the two numbers stay apart.
+   * stands close to the last pin on its side and that pin's number stands
+   * near, so the two numbers stay apart.
    */
   #pins(lit: (flight: Flight) => number): string[] {
     const { close, named, north, pin, rule, south } = this.#spec

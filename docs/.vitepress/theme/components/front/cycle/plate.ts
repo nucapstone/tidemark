@@ -19,18 +19,25 @@ const key = (): VNode => markKey('tm-cycle-key', KEY.map(one => ({
 })))
 
 /**
+ * Whether a finger made a pointer event, counting a click that carries no
+ * pointer type, which Safari before 18.2 sends for a tap as a plain mouse
+ * event.
+ */
+const tapped = (event: MouseEvent): boolean => !('pointerType' in event) || event.pointerType === 'touch'
+
+/**
  * The place nearest a pointer on the plate, within `spec.touch` of a finger
  * or `spec.reach` of a mouse or a pen, in pixels on the screen.
  */
 function nearest(
-  event   : PointerEvent,
+  event   : MouseEvent,
   frame   : Frame,
   drawing : SVGSVGElement,
   spec    : Ring = SCHEDULE.ring
 ): Place | undefined {
   const pointer  = new DOMPoint(event.clientX, event.clientY)
   const { x, y } = pointer.matrixTransform(drawing.getScreenCTM()!.inverse())
-  return frame.reached([x, y], event.pointerType === 'touch' ? spec.touch : spec.reach)
+  return frame.reached([x, y], tapped(event) ? spec.touch : spec.reach)
 }
 
 /**
@@ -52,15 +59,15 @@ export function plate(
   point   : (place?: Place) => void
 ): VNode {
   const map = frame.network.plate
-  const at  = (event: PointerEvent): void => { point(nearest(event, frame, drawing.value!)) }
+  const at  = (event: MouseEvent): void => { point(nearest(event, frame, drawing.value!)) }
   const shape = { '--tm-cycle-aspect': `${map.width} / ${map.height}` }
   return h('div', { class: 'tm-cycle-map', style: shape }, [
     h('svg', {
       'aria-label'     : CYCLE_SAID,
       'class'          : 'tm-cycle-plate',
-      'onClick'        : (event: PointerEvent) => { if (event.pointerType === 'touch') at(event) },
-      'onPointerleave' : (event: PointerEvent) => { if (event.pointerType !== 'touch') point() },
-      'onPointermove'  : (event: PointerEvent) => { if (event.pointerType !== 'touch') at(event) },
+      'onClick'        : (event: MouseEvent)   => { if (tapped(event)) at(event) },
+      'onPointerleave' : (event: PointerEvent) => { if (!tapped(event)) point() },
+      'onPointermove'  : (event: PointerEvent) => { if (!tapped(event)) at(event) },
       'ref'            : drawing,
       'role'           : 'img',
       'viewBox'        : `0 0 ${map.width} ${map.height}`

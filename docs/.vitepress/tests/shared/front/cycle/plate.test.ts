@@ -38,7 +38,7 @@ describe('the plate the cycle is drawn on', () => {
       .toStrictEqual([true, true, true])
   })
 
-  it('keeps no point nearer the last one kept than a pixel at any width, and no ring of fewer than three', () => {
+  it('keeps no point nearer the last one kept than the thinning gap, and no ring of fewer than three', () => {
     const shore = rings(PLATE.shore)
     expect(shore.every(ring => ring.length >= 3)).toBe(true)
     // The outline is written to a tenth, so two points kept apart can round a tenth nearer.

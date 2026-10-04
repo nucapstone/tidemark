@@ -112,22 +112,27 @@ export class Frame {
    * The fan, a pen line from each pass's pin on `ruler` to each place it
    * covers, in the box the fan is drawn over. Each sets off before its ring
    * lands, eases out of the pin and into the place, and fades once the ring
-   * has landed.
+   * has landed, reading the cycle as a loop, so a line whose ring lands early
+   * in the next lap sets off in this lap's close.
    */
   fan(ruler: Ruler): string {
     const cycle = this.#running
-    if (!cycle || cycle.opening) return ''
+    if (!cycle) return ''
     const { bend, fade, lead, opacity, width } = this.#spec.fan
-    return cycle.rings.filter(ring => ring.age > -lead && ring.age < fade).map(ring => {
+    const { length }                           = this.network
+    return cycle.rings.map(ring => {
+      const since = cycle.time - ring.landing
+      const age   = since > length - lead ? since - length : ring.age
+      if (age <= -lead || age >= fade) return ''
       const from = this.layout.ruled(ruler.pin(this.network.flight(ring.number)))
       const to   = this.layout.placed(this.network.plate.at(ring.place))
       const turn = [from[0], to[1] + (from[1] - to[1]) * bend] as const
       return svg.el('path', {
         'class'            : 'tm-cycle-fan',
         'd'                : `M${svg.xy(from)} Q${svg.xy(turn)} ${svg.xy(to)}`,
-        'opacity'          : svg.fixed(opacity * (1 - smoothstep(ring.age / fade)), 3),
+        'opacity'          : svg.fixed(opacity * (1 - smoothstep(age / fade)), 3),
         'pathLength'       : 1,
-        'stroke-dasharray' : `${svg.fixed(smoothstep((ring.age + lead) / lead), 4)} 2`,
+        'stroke-dasharray' : `${svg.fixed(smoothstep((age + lead) / lead), 4)} 2`,
         'stroke-width'     : width
       })
     }).join('')

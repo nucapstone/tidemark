@@ -6,6 +6,7 @@ import { nextTick }               from 'vue'
 import { CYCLE_SAID, Network }    from '../../../../../lib/shared/front/cycle/network.ts'
 import { SETTLING }               from '../../../../../lib/shared/front/cycle/schemas.ts'
 import * as schedule              from '../../../../../lib/shared/schedule/schedule.ts'
+import { SCHEDULE }               from '../../../../../lib/shared/schedule/schemas.ts'
 import { NetworkCycle }           from '../../../../../theme/components/front/cycle/cycle.ts'
 import { asking, resizing, test } from '../../../../common/mounting.ts'
 
@@ -64,6 +65,18 @@ describe('the widget as the page draws it', () => {
       .toStrictEqual(['tm-cycle-celadon', 'tm-cycle-celadon', 'tm-cycle-apricot', 'tm-cycle-muted', 'tm-cycle-apricot'])
     expect(rows.map(row => row.attributes('tabindex'))).toStrictEqual(rows.map(() => '0'))
   })
+
+  test('draws the card’s strip, glyph, and ticks, and the ruler’s pins beneath', () => {
+    const widget = mount(NetworkCycle)
+    expect([
+      widget.findAll('.tm-cycle-strip .tm-cycle-cell').length,
+      widget.findAll('.tm-cycle-glyph .tr-pass-ring').length,
+      widget.findAll('.tm-cycle-ticks .tm-cycle-tick').length,
+      widget.findAll('.tm-cycle-ruler [data-pass]').length
+    ]).toStrictEqual([
+      NETWORK.widest.covers.length, NETWORK.most[0]!.numbers.length, NETWORK.ringed.length, NETWORK.flights.length
+    ])
+  })
 })
 
 describe('the cycle playing', () => {
@@ -73,6 +86,8 @@ describe('the cycle playing', () => {
     expect(band(widget)).toBe('The cycle closes')
     await run(SETTLING.rings.leave / SETTLING.clock.speed)
     expect(widget.get('.tm-cycle-numeral').text()).toBe(String(NETWORK.flights[0]!.number))
+    expect([widget.find('.tm-cycle-arrow-slot svg').exists(), widget.findAll('.tm-cycle-fans .tm-cycle-fan').length > 0])
+      .toStrictEqual([true, true])
   })
 
   test('holds the settled frame for a reader who prefers reduced motion', async () => {
@@ -103,13 +118,21 @@ describe('pointing at a place', () => {
     const [x, y]     = NETWORK.plate.at(BAR)
     await pointing(widget, 'pointermove', [x, y], 'touch')
     expect(band(widget)).not.toBe('Pointed at')
-    await pointing(widget, 'click', [x + SETTLING.marks.dot * 3, y], 'touch')
+    await pointing(widget, 'click', [x + (SCHEDULE.ring.reach + SCHEDULE.ring.touch) / 2, y], 'touch')
     expect(widget.get('.tm-cycle-title').text()).toBe(BAR.title)
     await pointing(widget, 'click', [x + 4, y], 'mouse')
     await pointing(widget, 'pointerleave', [0, 0], 'touch')
     expect(widget.get('.tm-cycle-title').text()).toBe(BAR.title)
     await pointing(widget, 'click', [5, 395], 'touch')
     expect(widget.get('.tm-cycle-title').text()).toBe('Every gauge on the coast')
+  })
+
+  test('takes a click carrying no pointer type as a tap, as Safari before 18.2 sends one', async () => {
+    const { widget }         = cycled()
+    const [clientX, clientY] = NETWORK.plate.at(BAR)
+    widget.get('.tm-cycle-plate').element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }))
+    await nextTick()
+    expect(widget.get('.tm-cycle-title').text()).toBe(BAR.title)
   })
 })
 

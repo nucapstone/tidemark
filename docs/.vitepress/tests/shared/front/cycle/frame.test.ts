@@ -101,6 +101,14 @@ describe('the frame as the cycle runs', () => {
     expect(tallies(QUIET)).toHaveLength(0)
   })
 
+  it('raises the count of rings a place has taken so far this cycle', () => {
+    const second = NETWORK.flightsOver(POINTED)[1]!
+    const cycle  = new Cycle(NETWORK, second.landing(POINTED.station, SETTLING.fan.spread) + 0.05)
+    expect(framed({ cycle }).tallies).toMatch(new RegExp(`data-station="${POINTED.station}"[^>]*>2</text>`, 'u'))
+  })
+})
+
+describe('the fan as the cycle runs', () => {
   it('fans a line from the pass’s pin to each place before its ring lands, and lets it fade after', () => {
     const fan = (time: number) => markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).fan(RULER))
     const { lead } = SETTLING.fan
@@ -111,7 +119,24 @@ describe('the frame as the cycle runs', () => {
     expect(markup.attributeOf(line!.node, 'd')!.startsWith(`M${xy(RULER.pin(FIRST))} Q`)).toBe(true)
   })
 
-  it('fans no line on the opening lap, whose rings the page drew settled', () => {
+  it('draws each line on from its pin as it sets off, and fades it once its ring has landed', () => {
+    const read = (time: number) => {
+      const [line] = markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).fan(RULER))
+      return ['stroke-dasharray', 'opacity'].map(name => Number(markup.attributeOf(line!.node, name)!.split(' ')[0]))
+    }
+    const { fade, lead, opacity }    = SETTLING.fan
+    const [setting, landing, fading] = [read(FIRST.day - lead * 0.75), read(FIRST.day), read(FIRST.day + fade / 2)]
+    expect([setting[0]! < 0.5, landing, fading[1]! < opacity]).toStrictEqual([true, [1, opacity], true])
+  })
+
+  it('sets the first pass’s lines off in the close of the lap before, so none starts partway', () => {
+    const early = NETWORK.length - (SETTLING.fan.lead - FIRST.day) / 2
+    expect(FIRST.day).toBeLessThan(SETTLING.fan.lead)
+    expect(markup.elementsIn(framed({ cycle: new Cycle(NETWORK, early) }).fan(RULER)).length).toBeGreaterThan(0)
+    expect(markup.elementsIn(framed({ cycle: new Cycle(NETWORK, early, true) }).fan(RULER)).length).toBeGreaterThan(0)
+  })
+
+  it('fans no line as the opening lap’s close begins, whose rings the page drew settled', () => {
     expect(framed({ cycle: Cycle.closing(NETWORK) }).fan(RULER)).toBe('')
   })
 })

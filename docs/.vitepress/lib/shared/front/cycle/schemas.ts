@@ -81,10 +81,11 @@ export interface Marks {
 }
 
 /**
- * How each ring settles on its gauge. It drifts in from `drift` times its
- * radius over `arrive` days, wavering by `waver` of its radius as it lands,
+ * How each ring settles on its gauge. It drifts in from `drift` radii beyond
+ * its own over `arrive` days, wavering by `waver` of its radius as it lands,
  * and takes its full ink `ink` times as fast as it lands. The cycle's last
- * `leave` days carry every ring out to `carry` times its radius as it fades.
+ * `leave` days carry every ring out by `carry` radii beyond its own as it
+ * fades.
  */
 interface Rings {
   arrive : number
@@ -104,14 +105,14 @@ interface Rings {
  * stands on a pin `north` down, one flying south `south` down, a pin
  * `pin.radius` across growing by `pin.grow` as it lights, its number
  * `named.near` from it, or `named.far` where it stands within `close` of the
- * last pin on its side, and a number below its pin a further `named.cap` down,
- * so its letters rather than its baseline keep that distance. A pin stands lit
- * at `lit.rest` while nothing moves, at `lit.waiting` before its pass flies,
- * and at `lit.flown` once it has, plus the rest of the way to fully lit fading
- * by `lit.fades` a day after it flies. The cursor runs from `cursor[0]` to
- * `cursor[1]`
- * down, and as a pass flies a ring bursts from its pin over `burst.days` days,
- * from `burst.from` across to `burst.from + burst.grow`.
+ * last pin on its side and that pin's number stands near, and a number below
+ * its pin a further `named.cap` down, so its letters rather than its baseline
+ * keep that distance. A pin stands lit at `lit.rest` while nothing moves, at
+ * `lit.waiting` before its pass flies, and at `lit.flown` once it has, plus
+ * the rest of the way to fully lit fading by `lit.fades` a day after it flies.
+ * The cursor runs from `cursor[0]` to `cursor[1]` down, and as a pass flies a
+ * ring bursts from its pin over `burst.days` days, from `burst.from` across to
+ * `burst.from + burst.grow`.
  */
 export interface Ruling {
   burst  : { days: number, from: number, grow: number }
