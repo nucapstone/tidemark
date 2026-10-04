@@ -15,7 +15,7 @@ from common.audit      import Copy
 from common.granules   import Archive, Service
 from common.hooks      import SCRATCH
 from common.services   import Answered, Answering, Recorded
-from common.tasks      import TaskLoader
+from common.tasks      import ManifestWriter, TaskLoader
 from functools         import partial
 from hypothesis        import settings
 from importlib.util    import module_from_spec, spec_from_file_location
@@ -298,6 +298,21 @@ def load_task(pytestconfig: Config) -> TaskLoader:
         return module
 
     return load
+
+
+@fixture
+def manifest(monkeypatch: MonkeyPatch, tmp_path: Path) -> ManifestWriter:
+    """
+    Enters `tmp_path` as the working directory, so a case reads a manifest
+    of its own in place of the repository's.
+
+    Returns:
+        A writer putting the TOML text it is given into `pyproject.toml`
+        there.
+    """
+    monkeypatch.chdir(tmp_path)
+
+    return partial(Path("pyproject.toml").write_text, encoding="utf-8")
 
 
 def pytest_collection_modifyitems(items: list[Item]):
