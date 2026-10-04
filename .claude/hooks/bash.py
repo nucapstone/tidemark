@@ -85,6 +85,14 @@ def run(request: Request) -> Verdict:
     and `popd` move back to the directory before it, and a subshell keeps
     its own scope that closes at its end.
 
+    A `cd` holds for the commands joined to it by `&&` alone, since the
+    shell runs each of them only once the `cd` has succeeded. A command
+    joined to the ones before it by anything else, such as a `;`, a newline,
+    a pipe, or an `||`, can run after a `cd` that failed or never ran, so
+    once such a command follows a `cd` away from the payload's directory,
+    every `git` call from it on in that scope is read as running in the
+    checkout.
+
     The payload's own directory is resolved before anything compares against
     it, since a session under a symlinked path would otherwise report a
     directory that no rule matches.
@@ -92,17 +100,20 @@ def run(request: Request) -> Verdict:
     checkout = Checkout()
     resolve  = checkout.resolve
     script   = Script.parsed(request.arguments.command)
-    here     = request.cwd.resolve()
+    start    = request.cwd.resolve()
     calls    = []
+    here     = start
     issues   = []
-    previous = here
+    previous = start
     scopes   = []
+    unsure   = False
 
-    for args, depth in zip(script.commands, script.depths):
+    for args, depth, join in zip(script.commands, script.depths, script.joins):
         while len(scopes) > depth:
-            here, previous = scopes.pop()
+            here, previous, unsure = scopes.pop()
+        unsure |= here != start and join != "&&"
         while len(scopes) < depth:
-            scopes.append((here, previous))
+            scopes.append((here, previous, unsure))
 
         match args, Git.from_argv(args):
             case ("cd" | "pushd", *rest), _:
@@ -113,7 +124,8 @@ def run(request: Request) -> Verdict:
                 )
             case ("popd", *_), _: here, previous = previous, here
             case _, Git(directory=directory) as call:
-                calls.append((call, resolve(here, directory) if directory else here))
+                ran = checkout.root if unsure else here
+                calls.append((call, resolve(ran, directory) if directory else ran))
             case _, None if issue := Gh.from_argv(args, here): issues.append(issue)
 
     commits = any(call.subcommand == "commit" for call, _ in calls)
