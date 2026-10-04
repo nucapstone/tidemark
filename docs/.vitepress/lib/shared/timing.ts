@@ -1,9 +1,8 @@
 import { clamp } from './svg.ts'
 
 /**
- * The curve every motion the sheets run eases along, as the four points of its
- * cubic Bézier, which the sheets read as `--tm-glide` and a count that glides
- * reads whole.
+ * The site's glide, as the four points of its cubic Bézier, which a sheet
+ * reads as `--tm-glide` and a count that glides reads whole.
  */
 export const CURVE: [number, number, number, number] = [0.32, 0.72, 0, 1]
 /**

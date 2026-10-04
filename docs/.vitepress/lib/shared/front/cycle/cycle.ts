@@ -25,8 +25,9 @@ export interface Ring {
  */
 export class Cycle {
   /**
-   * The pass flying now, meaning the last whose lines have set off, or the
-   * cycle's last before the first sets off.
+   * The pass flying now, meaning the last whose lines have set off this lap,
+   * or the cycle's last before the first's have, which the card names through
+   * the close as the first pass's lines set off for the lap after.
    */
   readonly flying : Flight
   /**
@@ -79,7 +80,7 @@ export class Cycle {
    * Whether the cycle's close has begun, carrying the rings off.
    */
   get closes(): boolean {
-    return this.time >= this.network.length - this.#spec.rings.leave
+    return this.time >= this.#closed
   }
 
   /**
@@ -93,8 +94,7 @@ export class Cycle {
    * How far the cycle's close has carried the rings off, from none to all.
    */
   get leave(): number {
-    const { leave } = this.#spec.rings
-    return smoothstep((this.time - this.network.length + leave) / leave)
+    return smoothstep((this.time - this.#closed) / this.#spec.rings.leave)
   }
 
   /**
@@ -148,5 +148,12 @@ export class Cycle {
    */
   reachedBy(flight: Flight): Place[] {
     return this.landed.filter(ring => ring.number === flight.number).map(ring => ring.place)
+  }
+
+  /**
+   * The day the cycle's close begins.
+   */
+  get #closed(): number {
+    return this.network.length - this.#spec.rings.leave
   }
 }

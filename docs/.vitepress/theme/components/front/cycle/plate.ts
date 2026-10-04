@@ -19,9 +19,9 @@ const key = (): VNode => markKey('tm-cycle-key', KEY.map(one => ({
 })))
 
 /**
- * Whether a finger made a pointer event, counting a click that carries no
- * pointer type, which Safari before 18.2 sends for a tap as a plain mouse
- * event.
+ * Whether a pointer event came from a finger, counting every click that
+ * carries no pointer type as one, since Safari before 18.2 sends a tap's click,
+ * like a mouse's, as a plain mouse event.
  */
 const tapped = (event: MouseEvent): boolean => !('pointerType' in event) || event.pointerType === 'touch'
 

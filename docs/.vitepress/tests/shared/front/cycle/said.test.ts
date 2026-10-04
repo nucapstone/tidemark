@@ -115,7 +115,9 @@ describe('what the card counts as the cycle runs', () => {
     const places    = padded(NETWORK.coveredBy(FIRST).length)
     expect(words.next).toBe(`${padded(SECOND.number, 3)} · ${SECOND.way} · day ${padded(SECOND.dated)}`)
     expect(words.reached.value).toBe(padded(cycle.reachedBy(FIRST).length))
-    expect(words.reached.of).toMatch(new RegExp(`^ of ${places} · anchors \\d+ of \\d+$`, 'u'))
+    const anchors   = NETWORK.coveredBy(FIRST).filter(place => place.kind === 'anchor')
+    const reached   = anchors.filter(place => cycle.reachedBy(FIRST).includes(place))
+    expect(words.reached.of).toBe(` of ${places} · anchors ${reached.length} of ${anchors.length}`)
   })
 
   it('lights a ring’s tick fully as it lands, settles it over a day, and leaves the rest dark', () => {
