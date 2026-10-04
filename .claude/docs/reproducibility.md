@@ -1,6 +1,6 @@
 # Reproducibility and Repository Shape
 
-The repository is graded on whether a peer can reproduce its results from the command line, end to end, six months from now, and the same bar is what makes it worth handing to the stakeholder after the semester. This file holds what the repository carries, how a dependency and a data file arrive, where every cache lives, what the task tree promises, and how the promise is proven from a fresh clone.
+The repository is graded on whether a peer can reproduce its results from the command line, end to end, six months from now, and the same bar is what makes it worth handing to the stakeholder after the semester. This file holds what the repository carries, how a dependency and a data file arrive, where every cache lives, what a session's commands may write and reach, what the task tree promises, and how the promise is proven from a fresh clone.
 
 ## The Repository's Contents
 
@@ -91,6 +91,7 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The interpreter's bytecode | `.cache/pycache/` | `PYTHONPYCACHEPREFIX` in the mise `[env]` block |
 | Node's compiled modules | `.cache/node/` | `NODE_COMPILE_CACHE` in the mise `[env]` block |
 | Hypothesis | `.cache/hypothesis/` | `HYPOTHESIS_STORAGE_DIRECTORY` in the mise `[env]` block |
+| matplotlib's font list | `.cache/matplotlib/` | `MPLCONFIGDIR` in the mise `[env]` block |
 | Hamilton | `.cache/hamilton/` | The driver's `with_cache` path in `tidemark.pipeline` |
 | The advisory ledger | `.cache/ledger/` | `HOOKS_STATE_DIR` in the mise `[env]` block |
 | Bun's packages | `.cache/bun/` | `[install.cache].dir` in `docs/bunfig.toml` |
@@ -111,6 +112,72 @@ The settings below hold a machine to the pinned toolchain, where the `[tool.uv]`
 | `locked = true` | `[tool_config]` in `.mise/config.toml` | *`mise install` takes each tool from the address and checksum `.mise/mise.lock` records for the platform and stops where the lockfile has none, rather than resolving the tool through an API, so a machine on a platform the lockfile does not record waits on that platform being added with `mise lock --platform <name>`, and a deleted lockfile is rebuilt with `mise lock` before `mise relock`, since the relock runs tools that `locked = true` will not resolve without an entry* |
 
 There is no `.python-version`, because the pin lives in `.mise/config.toml` and `requires-python` in the manifest.
+
+## The Sandbox
+
+Every command a session runs through the Bash tool runs inside Claude Code's [sandbox](https://code.claude.com/docs/en/sandboxing), which the operating system enforces on the command and on every process it starts, through Seatbelt on macOS and bubblewrap on Linux and WSL 2. The sandbox is the boundary and the Bash hook is the guard on phrasing, in that the hook reads a command's text the way a permission rule does, whereas the sandbox holds whatever the command runs to the paths and hosts below. A write or a connection the sandbox refuses is therefore the sandbox working rather than a defect to route around, so the session names the path or the host to the user instead of trying the command in another form. Claude Code runs every hook outside the sandbox, so the sweep clears scratch whatever the sandbox allows.
+
+The `sandbox` block in `.claude/settings.json` sets the boundary through the keys the [settings reference](https://code.claude.com/docs/en/settings-reference#sandbox-settings) documents:
+
+| **Key** | **Value** | **What It Does** |
+|---|---|---|
+| `enabled` | `true` | *Runs every Bash command inside the sandbox* |
+| `allowUnsandboxedCommands` | `false` | *Ignores a retry outside the sandbox, so a command the sandbox refuses stays refused unless `excludedCommands` names it* |
+| `failIfUnavailable` | `true` | *Stops Claude Code at startup on a machine where the sandbox cannot start, such as a Linux or WSL 2 machine without the `bubblewrap` and `socat` packages the sandboxing page's [Linux setup](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) installs* |
+| `filesystem.allowWrite` | *The paths below* | *Lets a command write them beside the paths the sandbox already allows* |
+| `network.allowedDomains` | *The hosts below* | *Lets a command reach them through the proxy the sandbox routes every connection through* |
+| `excludedCommands` | *The commands below* | *Runs each outside the sandbox, through the permission flow rather than around it* |
+
+### Paths a Command Writes
+
+Inside the sandbox a command writes the working directory, the per-user temp directory Claude Code points `TMPDIR` at, and, from a session started in a worktree, the bare clone's shared git directory apart from its `config` and `hooks`. `filesystem.allowWrite` adds the paths the fresh clone `/deliver` proves, `mise verify`, and the data tasks write outside those, whereas every cache the repository's own tools write lands under `.cache/`, per Caches above:
+
+| **Path** | **Written By** |
+|---|---|
+| `/tmp` and `/private/tmp` | *The scratch every experiment starts in, under the name Linux gives it and the name macOS resolves `/tmp` to, since a Seatbelt rule matches the resolved path* |
+| `~/.cache/uv` | *uv's cache, which `uv sync` fills and writes again each time it builds the project itself* |
+| `~/.local/share/mise` and `~/.local/state/mise` | *mise's installed tools beside the shims `mise install` rewrites, and the configs `mise trust` records* |
+| `~/Library/Caches/mise` and `~/.cache/mise` | *mise's cache, on macOS and on Linux* |
+| `~/Documents/Projects/tidemark/docs/unfiled` and `~/Documents/Projects/tidemark/worktrees` | *The unfiled specs `/file` moves and the worktrees `/cleanup` removes, which sit above a session started in a worktree* |
+
+### Hosts a Command Reaches
+
+A command reaches the network only through the sandbox's proxy, which passes each host `network.allowedDomains` lists:
+
+| **Host** | **Reached By** |
+|---|---|
+| `github.com`, `release-assets.githubusercontent.com`, `nodejs.org`, and `unofficial-builds.nodejs.org` | *`mise install`, downloading each tool `.mise/mise.lock` records, with node on a musl Linux coming from `unofficial-builds.nodejs.org`, and git over HTTPS* |
+| `mise-versions.jdx.dev` | *`mise install`, reading the release data of the tools it installs* |
+| `pypi.org` and `files.pythonhosted.org` | *`uv sync`* |
+| `api.osv.dev` | *`uv audit` in `lock:check`* |
+| `registry.npmjs.org` | *`bun install` in `site:install`, and `bun audit` in `lock:check`* |
+| `data.neracoos.org` | *`data:fetch:gauges` and `data:catalog`* |
+| `api.tidesandcurrents.noaa.gov` and `dashboard.hohonu.io` | *`data:catalog`* |
+| `cmr.earthdata.nasa.gov`, `urs.earthdata.nasa.gov`, and `opendap.earthdata.nasa.gov` | *`data:fetch:swot`, listing the passes, logging in, and requesting each pass's lines* |
+| `archive.swot.podaac.earthdata.nasa.gov` and `d176wrl3f7yqfo.cloudfront.net` | *`data:fetch:swot`, downloading whole each pass the OPeNDAP service does not serve, from the CloudFront address the archive redirects the download to* |
+
+Each check `mise doctor project` runs against a service reaches one of these hosts, and `tests/hooks/settings.py` holds the list to every host those checks, earthaccess's search and login, and the downloads in `.mise/mise.lock` and `uv.lock` name. A host the list leaves out is refused, or under auto mode reached only where the command names it for the classifier to review, per the sandboxing page's [Hosts Outside Your Allowed Domains](https://code.claude.com/docs/en/sandboxing#hosts-outside-your-allowed-domains).
+
+### Commands Outside the Sandbox
+
+`excludedCommands` runs each command below outside the sandbox, because the sandbox denies a write to its [protected paths](https://code.claude.com/docs/en/sandboxing#protected-paths) whatever `allowWrite` says, or because the program cannot run inside it:
+
+| **Command** | **Why It Runs Outside** |
+|---|---|
+| `mise format` | *It rewrites the hook package under `.claude/hooks/`, a protected path* |
+| `mise run workspace:link` | *It repoints the links in the `.claude` above the worktrees, which the sandbox protects in every directory above the working one* |
+| `git -C ~/Documents/Projects/tidemark/.bare branch -D` | *It rewrites the bare clone's `config`, which the sandbox denies from a linked worktree, so a delete inside the sandbox removes the branch and leaves its section in `config` behind* |
+| `git merge` and `git checkout` | *Replacing a file under a protected path such as `.claude/skills/` fails inside the sandbox with `unable to unlink old`* |
+| `gh` | *A Go program verifies TLS through the macOS trust service, which the sandbox denies, so every request fails with `x509: OSStatus -26276`* |
+
+- An excluded command leaves the sandbox only as a call of its own, because a `cd`, a redirect, or a command substitution anywhere in the call keeps the whole call inside, per the [`excludedCommands` reference](https://code.claude.com/docs/en/settings-reference#sandbox-excludedcommands), so a recipe that puts a `cd` ahead of one runs the `cd` as a call before it
+- A task that calls `gh` itself, such as `mise bump`, stays inside the sandbox, where its `gh` call fails the same way on macOS
+- `git worktree add` with a path that starts with `~` or holds a `..` segment stays inside the sandbox whatever the list says, so `.claude/docs/git-workflow.md` → Creating an Issue Worktree runs from a session started at the parent level, where the bare clone sits inside the working directory, whereas from a session started in a worktree the new worktree lands without its upstream
+- A file under a protected path that no command can write inside the sandbox is edited through the Edit or Write tool, which runs outside the sandbox and passes through the permission flow
+
+### Process Pools on macOS
+
+Python's `ProcessPoolExecutor` reads the system's semaphore limit before it starts a worker, and the sandbox's Seatbelt profile lets a command read no such limit, so on macOS the pool raises `PermissionError` inside the sandbox. `data:fetch:swot`, the tracks step in `tidemark.swot.steps`, and the suite's cases that reach either therefore fail inside it on macOS, which leaves `mise verify` failing there too.
 
 ## The Pipeline DAG
 

@@ -1,31 +1,38 @@
 """
 Pins how `.claude/settings.json` hands every hook event to the one routing
-script and runs that script end to end through `/bin/sh` for each route, the
-way Claude Code does, beside the skill it lists by its name alone. It also
-pins which checkout the script starts the interpreter in for a payload, the
-environment it starts it under, and the mise config pointing the advisory
-ledger at the repository's cache.
+script and runs that script end to end through `/bin/sh` for each route,
+the way Claude Code does, beside the skill it lists by its name alone and
+the sandbox it runs every Bash command in. It also pins which checkout the
+script starts the interpreter in for a payload, the environment it starts it
+under, and the mise config pointing the advisory ledger at the repository's
+cache.
 """
 
-from common.hooks  import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH
-from importlib     import import_module
-from json          import dumps
-from os            import environ
-from pathlib       import Path
-from pydantic_core import from_json
-from pytest        import fixture, mark, param
-from shutil        import copy2
-from subprocess    import CompletedProcess, run
-from tomllib       import loads
-from yaml          import safe_load_all
+from common.hooks       import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH
+from earthaccess.system import PROD
+from fnmatch            import fnmatchcase
+from importlib          import import_module
+from json               import dumps
+from os                 import environ
+from pathlib            import Path
+from pydantic_core      import from_json
+from pytest             import MonkeyPatch, fixture, mark, param
+from re                 import findall
+from shutil             import copy2
+from subprocess         import CompletedProcess, run
+from tomllib            import loads
+from urllib.parse       import urlsplit
+from yaml               import safe_load_all
 
 from hooks.paths    import Checkout
 from hooks.protocol import Advice, Verdict
+from hooks.sweep    import Sweep
 
 AMBIENT  = dict(environ)
 COMMAND  = '"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh"'
 ROUTES   = Advice.declared().routes
 SETTINGS = from_json((ROOT / ".claude" / "settings.json").read_text())
+SANDBOX  = SETTINGS["sandbox"]
 SAMPLES  = {
     ("PreToolUse", "Bash")          : Payload.bash("git push --force", ROOT),
     ("PreToolUse", "Edit")          : Payload.edit(ROOT / ".claude/CLAUDE.md"),
@@ -316,21 +323,60 @@ def test_the_project_gates_reach_the_tracked_hooks():
 
 
 @mark.parametrize(
-    "payload",
+    ("command", "outside"),
     [
-        param(Payload.bash("ls", SCRATCH), id="a-cwd-outside-every-checkout"),
-        param(Payload.tool_call("Bash", {"command": "ls"}), id="a-payload-with-no-cwd")
+        param(
+            "gh issue view 133 --repo nucapstone/tidemark",
+            True,
+            id = "gh-verifying-tls-through-the-macos-trust-service"
+        ),
+        param(
+            "git -C ~/Documents/Projects/tidemark/.bare branch -D 12/gauge-catalog",
+            True,
+            id = "a-branch-delete-rewriting-the-bare-clone-config"
+        ),
+        param(
+            "git checkout 12/gauge-catalog",
+            True,
+            id = "a-checkout-replacing-a-file-under-claude"
+        ),
+        param(
+            "git merge --no-ff --no-commit origin/main",
+            True,
+            id = "a-merge-replacing-a-file-under-claude"
+        ),
+        param("mise format", True, id="the-formatter-rewriting-the-hook-package"),
+        param(
+            "mise run workspace:link",
+            True,
+            id = "the-task-repointing-the-workspace-links"
+        ),
+        param(
+            "git -C ~/Documents/Projects/tidemark/.bare worktree add "
+            "-b 12/gauge-catalog ../worktrees/12-gauge-catalog origin/12/gauge-catalog",
+            False,
+            id = "a-worktree-add-the-sandbox-keeps-whatever-the-list-says"
+        ),
+        param("git push origin 12/gauge-catalog", False, id="a-push"),
+        param("mise verify", False, id="the-full-sweep"),
+        param("mise -C ../main format", False, id="the-formatter-behind-an-option")
     ]
 )
-def test_the_routing_script_falls_back_to_the_checkout_it_sits_in(
-    payload  : Payload,
-    stand_in : Path
+def test_the_sandbox_runs_outside_it_only_what_it_cannot_bound(
+    command : str,
+    outside : bool
 ):
     """
-    Pins that a payload naming no checkout routes to the one the script
-    itself sits in, since the workspace root is outside every checkout.
+    Pins which commands run outside the sandbox, matching each against
+    the `excludedCommands` patterns the way a `Bash(...)` rule matches,
+    where `*` stands for any text and a trailing ` *` also matches the bare
+    command.
     """
-    assert resolved(payload, stand_in) == str(stand_in)
+    assert any(
+        fnmatchcase(command, form)
+        for pattern in SANDBOX["excludedCommands"]
+        for form in (pattern, pattern.removesuffix(" *"))
+    ) is outside
 
 
 def test_the_routing_script_hands_a_differing_checkout_to_its_hook_task(
@@ -397,6 +443,24 @@ def test_the_routing_script_reads_a_cwd_carrying_a_comma_or_a_brace(
     assert resolved(Payload.bash("ls", working), stand_in) == str(working)
 
 
+@mark.parametrize(
+    "payload",
+    [
+        param(Payload.bash("ls", SCRATCH), id="a-cwd-outside-every-checkout"),
+        param(Payload.tool_call("Bash", {"command": "ls"}), id="a-payload-with-no-cwd")
+    ]
+)
+def test_the_routing_script_falls_back_to_the_checkout_it_sits_in(
+    payload  : Payload,
+    stand_in : Path
+):
+    """
+    Pins that a payload naming no checkout routes to the one the script
+    itself sits in, since the workspace root is outside every checkout.
+    """
+    assert resolved(payload, stand_in) == str(stand_in)
+
+
 def test_the_routing_script_runs_as_a_posix_shell_script():
     """
     Pins the shebang and the executable bit the settings command depends on,
@@ -407,28 +471,6 @@ def test_the_routing_script_runs_as_a_posix_shell_script():
         SCRIPT.read_text().splitlines()[0],
         SCRIPT.stat().st_mode & 0o111
     ) == ("#!/bin/sh", 0o111)
-
-
-@mark.parametrize("shape", SHAPES)
-def test_the_routing_script_reads_the_payloads_own_cwd(
-    shape    : dict,
-    stand_in : Path,
-    tmp_path : Path
-):
-    """
-    Pins that the script finds the session's own `cwd` whatever place it
-    takes in the payload, and that a second one inside the tool input or
-    quoted inside a string never stands in for it.
-
-    The checkout named here is a second one the script does not sit in, so
-    a reading that misses falls back to the checkout holding the script and
-    the case fails, where a case naming this checkout would pass on that
-    fallback alone.
-    """
-    working = provisioned(tmp_path / "elsewhere")
-    run(["git", "init", "--quiet", str(working)], check=True)
-
-    assert resolved(Payload(shape | {"cwd": str(working)}), stand_in) == str(working)
 
 
 def test_the_routing_script_sets_the_environment_the_mise_config_declares(
@@ -472,6 +514,93 @@ def test_the_routing_script_starts_the_interpreter_without_uv():
     words = set(launch.split())
 
     assert ({"mise", "uv"} & words, ".venv/bin/python" in words) == (set(), True)
+
+
+def test_the_sandbox_bounds_every_command_or_stops_claude_code():
+    """
+    Pins that `.claude/settings.json` runs every Bash command inside the
+    sandbox, refuses a retry outside it, and stops Claude Code at startup
+    where the sandbox cannot start.
+    """
+    assert (
+        SANDBOX["enabled"],
+        SANDBOX["allowUnsandboxedCommands"],
+        SANDBOX["failIfUnavailable"]
+    ) == (True, False, True)
+
+
+@mark.parametrize("shape", SHAPES)
+def test_the_routing_script_reads_the_payloads_own_cwd(
+    shape    : dict,
+    stand_in : Path,
+    tmp_path : Path
+):
+    """
+    Pins that the script finds the session's own `cwd` whatever place it
+    takes in the payload, and that a second one inside the tool input or
+    quoted inside a string never stands in for it.
+
+    The checkout named here is a second one the script does not sit in, so
+    a reading that misses falls back to the checkout holding the script and
+    the case fails, where a case naming this checkout would pass on that
+    fallback alone.
+    """
+    working = provisioned(tmp_path / "elsewhere")
+    run(["git", "init", "--quiet", str(working)], check=True)
+
+    assert resolved(Payload(shape | {"cwd": str(working)}), stand_in) == str(working)
+
+
+def test_the_sandbox_lets_a_command_write_the_scratch_the_sweep_clears(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Pins that the sandbox lets a command write the directory the sweep
+    clears, under the name this platform resolves `/tmp` to, which is
+    `/private/tmp` on macOS.
+    """
+    monkeypatch.delenv("HOOKS_SCRATCH_DIR")
+    assert str(Sweep.scratch()) in SANDBOX["filesystem"]["allowWrite"]
+
+
+@mark.parametrize(
+    "hosts",
+    [
+        param(
+            {
+                host
+                for check in Command.checks().values()
+                for host in findall(r"https://([\w.-]+)", check.run)
+            },
+            id = "each-service-a-doctor-check-reaches"
+        ),
+        param(
+            {PROD.edl_hostname, urlsplit(PROD.cmr_base_url).hostname},
+            id = "the-search-and-the-login-earthaccess-reaches"
+        ),
+        param(
+            {
+                host
+                for lockfile in (".mise/mise.lock", "uv.lock")
+                for host in findall(
+                    r'url = "https://([\w.-]+)',
+                    (ROOT / lockfile).read_text()
+                )
+            },
+            id = "each-host-a-lockfile-downloads-from"
+        )
+    ]
+)
+def test_the_sandbox_reaches_every_host_the_repository_declares(hosts: set[str]):
+    """
+    Pins that the sandbox's proxy passes every host the repository declares
+    a service or a download at, so a check, a fetch, or an install that
+    passes outside the sandbox passes inside it as well.
+    """
+    assert (bool(hosts), hosts.difference(SANDBOX["network"]["allowedDomains"])) == (
+        True,
+        set()
+    )
 
 
 def test_the_settings_command_runs_from_a_linked_workspace(tmp_path: Path):

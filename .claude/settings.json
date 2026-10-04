@@ -1,5 +1,5 @@
 {
-    "hooks"          : {
+    "hooks": {
         "PreToolUse": [
             {
                 "matcher" : "Bash|Edit|EnterWorktree|NotebookEdit|Skill|Write",
@@ -49,5 +49,41 @@
             }
         ]
     },
-    "skillOverrides" : {"build": "name-only"}
+
+    "sandbox": {
+        "allowUnsandboxedCommands": false,
+        "enabled"           : true,
+        "failIfUnavailable" : true,
+
+        "excludedCommands": [
+            "gh *", "git -C ~/Documents/Projects/tidemark/.bare branch -D *",
+            "git checkout *", "git merge *",
+            "mise format *", "mise run workspace:link"
+        ],
+
+        "filesystem": {
+            "allowWrite": [
+                "/private/tmp", "/tmp", "~/.cache/mise",
+                "~/.cache/uv", "~/.local/share/mise",
+                "~/.local/state/mise", "~/Documents/Projects/tidemark/docs/unfiled",
+                "~/Documents/Projects/tidemark/worktrees", "~/Library/Caches/mise"
+            ]
+        },
+
+        "network": {
+            "allowedDomains": [
+                "api.osv.dev", "api.tidesandcurrents.noaa.gov",
+                "archive.swot.podaac.earthdata.nasa.gov", "cmr.earthdata.nasa.gov",
+                "d176wrl3f7yqfo.cloudfront.net", "dashboard.hohonu.io",
+                "data.neracoos.org", "files.pythonhosted.org",
+                "github.com", "mise-versions.jdx.dev",
+                "nodejs.org", "opendap.earthdata.nasa.gov",
+                "pypi.org", "registry.npmjs.org",
+                "release-assets.githubusercontent.com", "unofficial-builds.nodejs.org",
+                "urs.earthdata.nasa.gov"
+            ]
+        }
+    },
+
+    "skillOverrides": {"build": "name-only"}
 }
