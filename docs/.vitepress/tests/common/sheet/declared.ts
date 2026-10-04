@@ -11,6 +11,18 @@ const leftUnset = (setting: Declaration): boolean => {
 }
 
 /**
+ * The bare number a declaration sets, such as an opacity, or a count a custom
+ * property sets as its one token, to the thousandth, since the parser holds one
+ * in single precision.
+ */
+const amountOf = (setting: Declaration): number | undefined => {
+  const [only, ...rest] = tokensOf(setting)
+  const counted = only?.type === 'token' && only.value.type === 'number' && rest.length === 0 ? only.value.value : undefined
+  const held    = typeof setting.value === 'number' ? setting.value : counted
+  return held === undefined ? undefined : Math.round(held * 1000) / 1000
+}
+
+/**
  * Every time a parsed value holds as a literal at any depth, in whole
  * milliseconds, as the parser types a duration or a delay, whether the
  * declaration is left as a token run or parsed into its property's own fields.
@@ -77,8 +89,7 @@ export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, typ
  * One declaration a rule makes, read once, as the name the parser files it
  * under beside what its value holds, meaning the custom properties it reads,
  * its literal times, its lengths and keywords, a percentage it sets, and the
- * bare number it sets, such as an opacity, to the thousandth, since the parser
- * holds one in single precision.
+ * bare number it sets.
  */
 export class Declared {
   readonly amount  : number | undefined
@@ -93,7 +104,7 @@ export class Declared {
 
   constructor(setting: Declaration) {
     const shown  = (setting as { value?: { value?: { type: string, value: number } } }).value?.value
-    this.amount  = typeof setting.value === 'number' ? Math.round(setting.value * 1000) / 1000 : undefined
+    this.amount  = amountOf(setting)
     this.name    = nameOf(setting)
     this.percent = shown?.type === 'percentage' ? Math.round(shown.value * 10_000) / 100 : undefined
     this.vars    = varsIn(tokensOf(setting))
