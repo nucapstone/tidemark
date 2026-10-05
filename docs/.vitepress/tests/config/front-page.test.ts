@@ -80,9 +80,9 @@ describe('setupBlock', () => {
   test('opens on the first top-level code block, passing over one nested in a list', async ({ checkout }) => {
     const { metaUrl } = checkout({
       'docs/pages/reproduce/clone.md': '# From a Fresh Clone\n\n- A step\n\n  ```bash\n  nested\n  ```\n\n'
-                                     + '```bash\nstanding\n```\n'
+                                     + '```bash\nstanding\n```\n\n```bash\nlater\n```\n'
     })
     const html = await setupBlock(pagesDir(metaUrl))
-    expect([html.includes('standing'), html.includes('nested')]).toStrictEqual([true, false])
+    expect([html.includes('standing'), html.includes('nested'), html.includes('later')]).toStrictEqual([true, false, false])
   })
 })

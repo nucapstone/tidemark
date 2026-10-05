@@ -29,7 +29,7 @@ const amountOf = (setting: Declaration): number | undefined => {
   const [only, ...rest] = tokensOf(setting)
   const counted = only?.type === 'token' && only.value.type === 'number' && rest.length === 0 ? only.value.value : undefined
   const held    = typeof setting.value === 'number' ? setting.value : counted
-  return held === undefined ? undefined : Math.round(held * 1000) / 1000
+  return held === undefined ? undefined : thousandth(held)
 }
 
 /**
@@ -61,7 +61,7 @@ const nameOf = (setting: Declaration): string => {
  * the parser holds `1.6` a hair over it in single precision.
  */
 const numbersIn = (value: unknown): number[] => picked(value, ({ type, value: held }) =>
-  type === 'number' && typeof held === 'number' ? Math.round(held * 1000) / 1000 : undefined)
+  type === 'number' && typeof held === 'number' ? thousandth(held) : undefined)
 
 /**
  * Every node of a parsed value, at any depth, that `pick` names, as the name it
@@ -75,6 +75,12 @@ const picked = <T>(value: unknown, pick: (node: Record<string, unknown>) => T | 
 }
 
 const readsOf = (tokens: TokenOrValue[]): string[] => varsIn(tokens).map(read => read.name.ident)
+
+/**
+ * A number to the thousandth, since the parser holds one a hair off in single
+ * precision.
+ */
+const thousandth = (held: number): number => Math.round(held * 1000) / 1000
 
 /**
  * The raw token run a declaration sets, which the parser keeps whole for a
@@ -99,7 +105,7 @@ const varsIn = (tokens: TokenOrValue[]): Variable[] => tokens.flatMap(token => {
  */
 export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, type, unit, value: held }) => {
   if (type === 'keyword' && typeof held === 'string') return held
-  if (typeof unit === 'string' && typeof held === 'number') return `${Math.round(held * 1000) / 1000}${unit}`
+  if (typeof unit === 'string' && typeof held === 'number') return `${thousandth(held)}${unit}`
   if (type === 'ident' && typeof held === 'string') return held
   if (type === 'weight' && typeof held === 'number') return String(held)
   return fill === true ? 'fill' : undefined
