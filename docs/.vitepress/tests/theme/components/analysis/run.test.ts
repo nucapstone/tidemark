@@ -62,12 +62,22 @@ describe('a run of the graph', () => {
     expect(run.open.value).toBe(false)
   })
 
-  test('clears every mark once it rests, so the drawing reads as it did before', () => {
-    const { run, staged, svg } = running()
+  test('clears every mark and band once it rests, so the drawing and line read as before', async () => {
+    const { bands, run, staged, svg } = running()
     run.start('cycles')
     run.rest()
     expect(Object.values(staged())).toStrictEqual(PLAN.steps.map(() => ''))
     expect(svg.dataset.run).toBe('0')
+    expect(await bands()).toStrictEqual([])
+  })
+
+  test('drops the hold of a run still holding for the new one it is asked to start', async () => {
+    const { run } = running()
+    run.start('cycles')
+    await after(DURATIONS.compute * analysis.runOf(PLAN, 'cycles').length)
+    run.start('cycles')
+    await after(PAUSES.run)
+    expect(run.open.value).toBe(true)
   })
 
 })

@@ -6,17 +6,15 @@ never writes, and the history of recent totals the `🌊 Pages` workflow run
 extends from what the deployed site already holds.
 """
 
-from common.services       import Answered, Answering
-from common.tasks          import TaskLoader
-from coverage.results      import Numbers
-from hypothesis            import given
-from hypothesis.strategies import integers
-from json     import dumps, loads
-from pathlib  import Path
-from pydantic import ValidationError
-from pytest   import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
-from requests import HTTPError
-from types    import ModuleType
+from common.services  import Answered, Answering
+from common.tasks     import TaskLoader
+from coverage.results import Numbers
+from json             import dumps, loads
+from pathlib          import Path
+from pydantic         import ValidationError
+from pytest           import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
+from requests         import HTTPError
+from types            import ModuleType
 
 COMMIT = "f" * 40
 TODAY  = {
@@ -92,7 +90,7 @@ def site(covered: int, statements: int, *, branches: int = 0, taken: int = 0) ->
     }
 
 
-@fixture(autouse=True)
+@fixture
 def commit(monkeypatch: MonkeyPatch):
     """
     Sets `COMMIT` as a workflow sets it, naming the commit a workflow run
@@ -156,39 +154,103 @@ def test_the_pooled_total_rounds_as_coverage_rounds_its_own(
     assert pooled(total=total, **counts).pc_covered_str == expected
 
 
-@given(
-    python_missed = integers(0, 500),
-    site_missed   = integers(0, 500),
-    size          = integers(10_000, 100_000)
+@mark.parametrize(
+    "counts",
+    [
+        param(
+            {
+                "python": python(
+                    branches   = 10_000,
+                    missed     = 500,
+                    statements = 10_000,
+                    untaken    = 500
+                ),
+
+                "site": site(
+                    branches   = 10_000,
+                    covered    = 9_500,
+                    statements = 10_000,
+                    taken      = 9_500
+                )
+            },
+            id = "both-at-the-gate"
+        ),
+        param(
+            {
+                "python": python(
+                    branches   = 100_000,
+                    missed     = 5_000,
+                    statements = 100_000,
+                    untaken    = 5_000
+                ),
+
+                "site": site(
+                    branches   = 10_000,
+                    covered    = 9_500,
+                    statements = 10_000,
+                    taken      = 9_500
+                )
+            },
+            id = "both-at-the-gate-ten-times-apart-in-size"
+        ),
+        param(
+            {
+                "python" : python(
+                    branches   = 2_000,
+                    missed     = 100,
+                    statements = 10_000,
+                    untaken    = 500
+                ),
+                "site"   : site(19, 20)
+            },
+            id = "branches-short-of-the-gate-inside-a-suite-at-it"
+        ),
+        param(
+            {
+                "python" : python(
+                    branches   = 10_000,
+                    missed     = 500,
+                    statements = 10_000,
+                    untaken    = 500
+                ),
+                "site"   : site(9_500, 10_000)
+            },
+            id = "at-the-gate-beside-a-suite-taking-no-branch"
+        ),
+        param(
+            {
+                "python": python(
+                    branches   = 10_000,
+                    missed     = 500,
+                    statements = 10_000,
+                    untaken    = 500
+                ),
+
+                "site": site(
+                    branches   = 10_000,
+                    covered    = 10_000,
+                    statements = 10_000,
+                    taken      = 10_000
+                )
+            },
+            id = "at-the-gate-beside-a-complete-suite"
+        )
+    ]
 )
 def test_two_suites_at_the_gate_never_pool_below_it(
-    python_missed : int,
-    site_missed   : int,
-    size          : int,
-    total         : ModuleType
+    counts : dict[str, dict],
+    total  : ModuleType
 ):
     """
-    Asserts a pooled total never falls below 95% while each suite holds at
-    or above 95% on its own, each missing at most five hundred of at least
-    ten thousand statements and as many of its branches.
+    Asserts a pooled total never falls below 95% while each suite holds
+    at or above 95% on its own. The pooled total weighs each suite by its
+    size, so it falls lowest where both suites sit exactly at the gate,
+    which the cases pose at equal sizes, at sizes ten times apart, beside
+    a suite taking no branch, and in a suite whose statements make up for
+    branches short of the gate. One more case pairs a suite at the gate with
+    a complete one.
     """
-    summed = pooled(
-        python = python(
-            branches   = size,
-            missed     = python_missed,
-            statements = size,
-            untaken    = python_missed
-        ),
-        site = site(
-            branches   = size,
-            covered    = size - site_missed,
-            statements = size,
-            taken      = size - site_missed
-        ),
-        total = total
-    )
-
-    assert summed.pc_covered >= 95
+    assert pooled(total=total, **counts).pc_covered >= 95
 
 
 @mark.parametrize(
@@ -226,6 +288,7 @@ def test_a_failed_read_of_the_history_writes_nothing(
     assert list(tmp_path.iterdir()) == []
 
 
+@mark.usefixtures("commit")
 def test_publishing_reads_the_history_from_the_address_the_manifest_declares(
     answering : Answering,
     measured  : Path,
@@ -245,10 +308,10 @@ def test_publishing_reads_the_history_from_the_address_the_manifest_declares(
     assert (measured / "coverage.json").read_text(encoding="utf-8") == "90\n"
 
 
+@mark.usefixtures("measured")
 def test_the_task_prints_the_total_of_each_suite_s_last_run(
-    capsys   : CaptureFixture[str],
-    measured : Path,
-    total    : ModuleType
+    capsys : CaptureFixture[str],
+    total  : ModuleType
 ):
     """
     Asserts the task reads the summary each suite's last coverage run left,
@@ -272,6 +335,7 @@ def test_the_task_prints_the_total_of_each_suite_s_last_run(
         )
     ]
 )
+@mark.usefixtures("commit")
 def test_publishing_puts_the_run_ahead_of_the_history_the_site_holds(
     answer      : Answered,
     answering   : Answering,

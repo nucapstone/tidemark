@@ -256,27 +256,25 @@ def test_a_docstring_paragraph_joins_onto_one_line(text: str, unwrapped: str):
     assert Subcommand.unwrapped(text) == unwrapped
 
 
-def test_each_section_sets_out_what_the_page_promises(shipped: Commands):
+@mark.parametrize("name", [one.name for one in Commands.read(app, []).subcommands])
+def test_each_section_sets_out_what_the_page_promises(name: str, shipped: Commands):
     """
-    Asserts each section opens on its subcommand's heading, carries the
+    Asserts each subcommand's section opens on its heading, carries the
     paragraphs its help sets beneath the summary, sets the line `--help`
     opens on above the sentence naming the task that runs it, carries a
     table of options wherever the subcommand takes one and says it takes
     none otherwise, and closes on the worked examples its docstring carries.
     """
-    header = "| **Option** | **Accepts** | **Left Out** | **Meaning** |"
+    header     = "| **Option** | **Accepts** | **Left Out** | **Meaning** |"
+    subcommand = next(one for one in shipped.subcommands if one.name == name)
+    section    = subcommand.section
 
-    for section, subcommand in zip(
-        shipped.sections.split("### ")[1:],
-        shipped.subcommands,
-        strict = True
-    ):
-        assert section.startswith(f"`{subcommand.name}`")
-        assert f"```console\n{subcommand.usage}\n```" in section
-        assert (header in section) == bool(subcommand.options)
-        assert ("It takes no options." in section) != bool(subcommand.options)
-        assert subcommand.description in section
-        assert section.rstrip().endswith(subcommand.examples)
+    assert section.startswith(f"{'#' * 3} `{name}`")
+    assert f"```console\n{subcommand.usage}\n```" in section
+    assert (header in section) == bool(subcommand.options)
+    assert ("It takes no options." in section) != bool(subcommand.options)
+    assert subcommand.description in section
+    assert section.rstrip().endswith(subcommand.examples)
 
 
 def test_every_subcommand_the_app_carries_works_an_example():
@@ -289,16 +287,6 @@ def test_every_subcommand_the_app_carries_works_an_example():
 
     assert read.subcommands
     assert [one.name for one in read.subcommands if "```bash" not in one.examples] == []
-
-
-@fixture
-def shipped(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Commands:
-    """
-    Reads the `tidemark` command beside the command line of each task the
-    checkout declares, from the repository root, as `docs:render` reads it.
-    """
-    monkeypatch.chdir(pytestconfig.rootpath)
-    return Commands.read(app, Tasks().invocations(app))
 
 
 def test_the_commands_page_heads_every_subcommand_and_states_it_once(shipped: Commands):
@@ -319,6 +307,16 @@ def test_the_commands_page_heads_every_subcommand_and_states_it_once(shipped: Co
     ) != 1] == []
 
 
+@fixture
+def shipped(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Commands:
+    """
+    Reads the `tidemark` command beside the command line of each task the
+    checkout declares, from the repository root, as `docs:render` reads it.
+    """
+    monkeypatch.chdir(pytestconfig.rootpath)
+    return Commands.read(app, Tasks().invocations(app))
+
+
 def test_the_commands_read_the_same_while_a_subcommand_runs():
     """
     Asserts the command reads the same while a subcommand sits on cyclopts'
@@ -329,6 +327,18 @@ def test_the_commands_read_the_same_while_a_subcommand_runs():
 
     with app.app_stack([app, app["cite"]]):
         assert Commands.read(app, []) == read
+
+
+def test_the_region_heads_every_subcommand_once_in_the_order_help_lists_them(
+    shipped: Commands
+):
+    """
+    Asserts the region the commands page carries sets out the section of
+    every subcommand once, in the order `--help` lists them.
+    """
+    assert findall(r"^### `(.+)`$", shipped.sections, MULTILINE) == [
+        one.name for one in shipped.subcommands
+    ]
 
 
 def test_the_site_reads_neither_the_description_nor_the_examples(commands: Commands):

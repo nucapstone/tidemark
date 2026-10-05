@@ -4,10 +4,10 @@ table of the checks `mise doctor project` runs, the label table, and the
 task reference beside the command line each task runs.
 """
 
-from common.hooks      import MISE
+from common.hooks      import MISE, ROOT
 from common.tables     import tabulated
 from pathlib           import Path
-from pytest            import Config, MonkeyPatch, fixture
+from pytest            import Config, MonkeyPatch, fixture, mark
 from pytest_subprocess import FakeProcess
 from tomllib           import loads
 
@@ -17,6 +17,9 @@ from tidemark.docs.outputs    import Region
 from tidemark.docs.repository import Doctor, Labels, Tasks
 from tidemark.repo.schemas    import Task
 from tidemark.repo.tree       import Tree
+
+# `PAGE` is the task reference page at the repository root.
+PAGE = ROOT / Tasks().page
 
 
 @fixture
@@ -29,9 +32,8 @@ def rooted(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Path:
     return pytestconfig.rootpath
 
 
-def test_a_group_table_leads_each_task_with_the_shortest_form_a_reader_types(
-    rooted: Path
-):
+@mark.usefixtures("rooted")
+def test_a_group_table_leads_each_task_with_the_shortest_form_a_reader_types():
     """
     Asserts a group's table carries only that group's tasks, leading each
     row with the alias where the task has one and with `mise run` and its
@@ -47,7 +49,8 @@ def test_a_group_table_leads_each_task_with_the_shortest_form_a_reader_types(
     assert "| `mise run data:catalog` | `data:catalog` |" in tasks.tabled("data")
 
 
-def test_a_hidden_task_reaches_neither_the_list_nor_the_page(rooted: Path):
+@mark.usefixtures("rooted")
+def test_a_hidden_task_reaches_neither_the_list_nor_the_page():
     """
     Asserts a task declaring `hide = true` stays off the page, which is what
     the page's own prose promises, so a task existing for a workflow or a
@@ -91,7 +94,8 @@ def test_a_listing_the_audit_already_read_is_tabled_without_listing_again(
     assert ([task.name for task in tasks.declared], len(fp.calls)) == (["a:shown"], 0)
 
 
-def test_each_task_hands_tidemark_the_line_its_file_runs(rooted: Path):
+@mark.usefixtures("rooted")
+def test_each_task_hands_tidemark_the_line_its_file_runs():
     """
     Asserts only the file of a task a shell runs is read, so a task running
     a subcommand hands on the words after that subcommand's name, a bash
@@ -108,7 +112,8 @@ def test_each_task_hands_tidemark_the_line_its_file_runs(rooted: Path):
     assert {"data:browse", "repo:bump"}.isdisjoint(one.task for one in invocations)
 
 
-def test_the_checks_table_names_every_check_with_its_hint(rooted: Path):
+@mark.usefixtures("rooted")
+def test_the_checks_table_names_every_check_with_its_hint():
     """
     Asserts the table carries one row per check `.mise/config.toml`
     declares, in the order declared, and that no cell is empty, so a check
@@ -142,22 +147,29 @@ def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
     ) for row in table.splitlines()[2:]] == [label["description"] for label in declared]
 
 
-def test_the_tasks_page_opens_a_section_on_every_group_it_tables(rooted: Path):
+@mark.parametrize("group", Tasks(page=PAGE).documented)
+def test_the_tasks_page_opens_a_section_on_every_group_it_tables(group: str):
     """
-    Asserts every group a task belongs to is one the page tables, and that
-    each of those sits under a heading of its own, so a group reaches the
-    page's prose rather than only its table and no group is left off it.
+    Asserts each group the page tables sits under a heading of its own whose
+    prose names the group, so a group reaches the page's prose rather than
+    only its table.
+    """
+    written  = PAGE.read_text(encoding="utf-8")
+    opened   = written.partition(Region.marker(f"{Tasks.prefix}{group}"))[0]
+    headings = [line for line in opened.splitlines() if line.startswith("### ")]
+
+    assert headings, f"{group} carries no section of its own"
+    assert f"`{group}:` group" in opened.rpartition(headings[-1])[2]
+
+
+@mark.usefixtures("rooted")
+def test_the_tasks_page_tables_every_group_a_task_belongs_to():
+    """
+    Asserts every group a task belongs to is one the page tables, so no
+    group is left off it.
     """
     reading = Tasks()
-    written = reading.page.read_text(encoding="utf-8")
-    tabled  = reading.documented
 
-    assert tabled
-    assert {task.name.partition(":")[0] for task in reading.declared} <= set(tabled)
-
-    for group in tabled:
-        opened   = written.partition(Region.marker(f"{Tasks.prefix}{group}"))[0]
-        headings = [line for line in opened.splitlines() if line.startswith("### ")]
-
-        assert headings, f"{group} carries no section of its own"
-        assert f"`{group}:` group" in opened.rpartition(headings[-1])[2]
+    assert {task.name.partition(":")[0] for task in reading.declared} <= set(
+        reading.documented
+    )

@@ -32,7 +32,8 @@ CLEARED = [
     param("Align ``;`` and ``->`` tokens", id="semicolon-in-a-double-backtick-span"),
     param("The word footguns is not it", id="longer-word-holding-a-banned-one"),
     param("See <https://example.com/a;b> first", id="autolink-carrying-a-semicolon"),
-    param("A plain sentence with nothing in it", id="clean-line")
+    param("A plain sentence with nothing in it", id="clean-line"),
+    param("word " * 200, id="long-draft-without-frontmatter")
 ]
 FINDINGS = [
     param("A note at /Users/me/x.md", "local-only path", "/Users/", id="home-absolute"),
@@ -83,7 +84,19 @@ FINDINGS = [
     param("A clause; joined", "semicolon connective", ";", id="semicolon"),
     param("It is a footgun", "banned word", "footgun", id="banned-word"),
     param("It is, namely, this", "banned word", "namely", id="banned-word-in-commas"),
-    param("It is a FOOTGUN", "banned word", "footgun", id="banned-word-upper")
+    param("It is a FOOTGUN", "banned word", "footgun", id="banned-word-upper"),
+    param(
+        "The spec at `docs/unfiled/0.2/x.md` says so.",
+        "local-only path",
+        "docs/unfiled/",
+        id = "backticked-path"
+    ),
+    param(
+        "```bash\ngit x; echo — docs/class/x.md\n```",
+        "local-only path",
+        "docs/class/",
+        id = "path-in-a-fence-clearing-its-prose"
+    )
 ]
 SPEC_CLEARED = [
     param("See **[The Site](https://tidemark.fyi/a)**.", id="bold-site-link"),
@@ -210,16 +223,6 @@ def specced(body: str, tmp_path: Path, frontmatter: str = "title : x") -> str:
     return written(f"---\n{frontmatter}\n---\n\n{body}\n", tmp_path)
 
 
-def test_a_backticked_local_path_still_fires(tmp_path: Path):
-    """
-    Pins that wrapping a citation in backticks does not clear it, since the
-    backticks ship to GitHub with the sentence around them.
-    """
-    draft = written("The spec at `docs/unfiled/0.2/x.md` says so.\n", tmp_path)
-
-    assert [found.kind for found in Body.checked(draft)] == ["local-only path"]
-
-
 def test_a_candidate_beside_a_finding_still_fails_the_lint(tmp_path: Path):
     """
     Pins that a long requirement leaves the exit status at zero only where
@@ -233,7 +236,9 @@ def test_a_candidate_beside_a_finding_still_fails_the_lint(tmp_path: Path):
 @mark.parametrize("line", CLEARED)
 def test_a_line_the_rules_clear_reports_nothing(line: str, tmp_path: Path):
     """
-    Pins each shape that reads like a violation and is not one.
+    Pins each shape that reads like a violation and is not one, a long draft
+    opening on no frontmatter among them, since a pull request body is not
+    held to the lead limit a spec takes.
     """
     assert Body.checked(written(f"{line}\n", tmp_path)) == []
 
@@ -248,14 +253,6 @@ def test_a_code_span_counts_as_one_word_of_a_title(tmp_path: Path):
     assert Body.checked(specced("A lead.", tmp_path, f"title : {title}")) == []
 
 
-def test_a_draft_without_frontmatter_takes_no_spec_check(tmp_path: Path):
-    """
-    Pins that a PR body, which opens on no frontmatter, is not held to the
-    lead limit a spec takes.
-    """
-    assert Body.checked(written("word " * 200 + "\n", tmp_path)) == []
-
-
 @mark.parametrize(("line", "kind", "token"), FINDINGS)
 def test_each_violation_reports_its_kind_and_token(
     kind     : str,
@@ -264,21 +261,14 @@ def test_each_violation_reports_its_kind_and_token(
     tmp_path : Path
 ):
     """
-    Pins the kind and the token every banned shape reports.
+    Pins the kind and the token every banned shape reports. A local path
+    still fires inside backticks and inside a fence, since both ship to
+    GitHub with the text around them and the path scan reads every raw line,
+    while a fence's contents reach no prose check.
     """
     findings = Body.checked(written(f"{line}\n", tmp_path))
 
     assert [(found.kind, found.token) for found in findings] == [(kind, token)]
-
-
-def test_a_fenced_block_clears_the_prose_checks(tmp_path: Path):
-    """
-    Pins that a fenced block's contents reach no prose check, while a local
-    path inside one still fires, since the path scan reads every raw line.
-    """
-    draft = written("```bash\ngit x; echo — docs/class/x.md\n```\n", tmp_path)
-
-    assert [found.kind for found in Body.checked(draft)] == ["local-only path"]
 
 
 def test_a_later_heading_ends_the_key_changes_section():
@@ -478,28 +468,35 @@ def test_a_key_changes_bullet_that_only_supports_another_is_flagged(
     ] == flagged
 
 
-def test_main_prints_clean_for_a_draft_with_nothing_in_it(
+@mark.parametrize(
+    ("text", "status", "printed"),
+    [
+        param("A plain sentence.", 0, "clean\n", id="clean"),
+        param(
+            "A note at /Users/me/x.md",
+            1,
+            "{draft}:1: local-only path ('/Users/') -> A note at /Users/me/x.md\n",
+            id = "one-finding"
+        )
+    ]
+)
+def test_main_prints_each_finding_or_clean_beside_its_exit_status(
     capfd    : CaptureFixture[str],
+    printed  : str,
+    status   : int,
+    text     : str,
     tmp_path : Path
 ):
     """
-    Pins the zero exit and the one word a clean draft prints.
+    Pins the report line each finding prints, or the one word a clean draft
+    prints, beside the exit status, zero for a clean draft and one for a
+    draft with a finding.
     """
-    draft = written("A plain sentence.\n", tmp_path)
-    assert (main([draft]), capfd.readouterr().out) == (0, "clean\n")
+    draft = written(f"{text}\n", tmp_path)
 
-
-def test_main_prints_one_line_per_finding_and_exits_one(
-    capfd    : CaptureFixture[str],
-    tmp_path : Path
-):
-    """
-    Pins the nonzero exit and the report line a finding prints.
-    """
-    draft = written("A note at /Users/me/x.md\n", tmp_path)
-    assert (main([draft]), capfd.readouterr().out.strip()) == (
-        1,
-        f"{draft}:1: local-only path ('/Users/') -> A note at /Users/me/x.md"
+    assert (main([draft]), capfd.readouterr().out) == (
+        status,
+        printed.format(draft=draft)
     )
 
 

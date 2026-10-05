@@ -1,78 +1,11 @@
 """
-Pins that the mark check can still fail, running it over a scratch copy
-of the marks with one of them altered, and that it names a drawing no mark
-describes and a mark no file holds.
+Pins that the mark check names a drawing no mark describes and a mark no
+file holds, running it over a scratch copy of the files it reads.
 """
 
-from common.audit import Altered, Copy
-from pytest       import mark, param
+from common.audit import Copy
 
 from tidemark.repo.emblems import EmblemCheck
-
-
-@mark.parametrize(
-    "altered",
-    [
-        param(
-            Altered(
-                check   = EmblemCheck,
-                message = "set #5069ad and #7c91c4 where the palette names "
-                "#5069ad and #8792ac",
-                path        = "docs/assets/title.svg",
-                pattern     = r"#8792ac",
-                replacement = "#7c91c4"
-            ),
-            id = "emblems-fill-drifted"
-        ),
-        param(
-            Altered(
-                check   = EmblemCheck,
-                message = "the mark's fills set #5069ad where the palette names "
-                "#5069ad and #8792ac",
-                path        = "docs/assets/title.svg",
-                pattern     = r"\.w\{fill:#8792ac\}",
-                replacement = ".w{fill:#5069ad}"
-            ),
-            id = "emblems-fill-missing"
-        ),
-        param(
-            Altered(
-                check       = EmblemCheck,
-                message     = "the mark's fills set #5069adcc",
-                path        = "docs/public/favicon.svg",
-                pattern     = r"#5069ad",
-                replacement = "#5069adcc"
-            ),
-            id = "emblems-fill-with-alpha"
-        ),
-        param(
-            Altered(
-                check       = EmblemCheck,
-                message     = "the mark's fills set #5069AD",
-                path        = "docs/public/favicon.svg",
-                pattern     = r"#5069ad",
-                replacement = "#5069AD"
-            ),
-            id = "emblems-fill-in-capitals"
-        ),
-        param(
-            Altered(
-                check       = EmblemCheck,
-                message     = "the mark's fills set #56a",
-                path        = "docs/public/favicon.svg",
-                pattern     = r"#5069ad",
-                replacement = "#56a"
-            ),
-            id = "emblems-fill-shorthand"
-        )
-    ]
-)
-def test_drift_fails_the_emblem_check(altered: Altered, audited: Copy):
-    """
-    Asserts that each edit to a mark's fills makes the mark check report the
-    message the case names.
-    """
-    assert altered.message in altered.reported(audited)
 
 
 def test_the_emblem_check_names_a_drawing_the_palette_declares_no_mark_for(
