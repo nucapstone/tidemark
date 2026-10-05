@@ -20,7 +20,7 @@ from tidemark.gauges.frames import StationSchema
 def identity() -> Identity:
     """
     Builds the identity page's tables over the shipped palette once for
-    every case below, as a frozen record no case can change.
+    every case below, each of which only reads it.
     """
     return Identity()
 

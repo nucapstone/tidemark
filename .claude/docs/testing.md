@@ -45,7 +45,11 @@ pytest finds a fixture by searching from the test upward through the conftest fi
 - `autouse` is kept for isolation, meaning the root `environment` fixture and the free space `tests/hooks/conftest.py` sets for the disk advisory
 - A maintained pytest plugin, or pytest's own tool, takes the place of a hand-built stand-in, so a command a Python task runs goes through `pytest-subprocess`, a patch goes through `monkeypatch`, and a fixture scoped wider than one test patches through `MonkeyPatch.context()`
 - `unittest.mock.patch.object` stays only where a test asserts how its stand-in was called
-- `monkeypatch.setattr` takes the module object and the name of the attribute rather than a dotted string, reaching the module through `from <package> import <module>`, with an `as` only where the test module defines that name itself, as `tests/hooks/sweep.py` does for its `sweep` fixture, or through `importlib.import_module` where a local name in the test module takes it or the package binds it to something else, as `tidemark.cli` binds `login` to the command
+- `monkeypatch.setattr` takes the module object and the name of the attribute rather than a dotted string, reaching the module through `from <package> import <module>`, or otherwise through:
+
+   - An `as` alias, where the test module declares the module's name at its top level, as `tests/hooks/sweep.py` does for its `sweep` fixture
+   - `importlib.import_module`, where the module sits at the top of the import path, as `task_io` does, or where a function in the test module takes the name as a parameter or a variable, as `saved` takes `series` in `tests/gauges/series.py`
+   - `importlib.import_module` as well, where the package binds the name to something else, as `tidemark.cli` binds `login` to the command
 
 ## The CLI Pattern
 

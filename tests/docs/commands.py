@@ -134,7 +134,7 @@ def test_an_option_names_what_it_accepts_and_its_default(
     accepts : str,
     left    : str,
     name    : str,
-    options : dict[str, CommandOption]
+    options : Mapping[str, CommandOption]
 ):
     """
     Asserts each kind of option reads in plain words, a closed set naming
