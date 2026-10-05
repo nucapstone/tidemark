@@ -30,6 +30,22 @@ A bare `tidemark` is found only in a shell running [`mise activate`](https://mis
 1. Open PowerShell as an administrator, run `wsl --install`, and restart, which installs WSL 2 with Ubuntu
 2. Open Ubuntu from the Start menu and choose the Linux username and password it asks for on its first launch
 3. Inside Ubuntu, install `mise` and activate it in bash through the same instructions linked above
+4. Run `sudo apt install -y bubblewrap socat`, which installs the two packages [Claude Code's sandbox](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) runs every command through on Linux, since the repository's `.claude/settings.json` stops Claude Code at startup where the sandbox cannot start
+
+On Ubuntu 24.04 and later, WSL included, AppArmor can stop bubblewrap from creating the user namespaces the sandbox needs. Where `sysctl kernel.apparmor_restrict_unprivileged_userns` prints `1`, add the AppArmor profile the sandboxing page's [setup for Linux and WSL 2](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) gives for `bwrap`, which applies to `bwrap` alone rather than to the commands it runs, and reload AppArmor:
+
+```bash
+sudo tee /etc/apparmor.d/bwrap > /dev/null <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+  include if exists <local/bwrap>
+}
+EOF
+sudo systemctl reload apparmor
+```
 
 Every command on this page then runs from Ubuntu, with the clone in the Linux home directory, rather than under `/mnt/c`, since Microsoft [advises keeping files in the WSL file system](https://learn.microsoft.com/windows/wsl/filesystems) when working from a Linux command line. An editor installed on Windows opens the clone through its WSL support, such as VS Code's [WSL extension](https://code.visualstudio.com/docs/remote/wsl), which `code .` starts from inside the clone.
 
@@ -49,6 +65,7 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 | `lockfile` | *`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, and no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins* | Run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package a published advisory names to the version the advisory gives as fixed. Where `uv audit` or `bun audit` could not reach its advisory database, rerun once the network is back |
 | `opendap` | *PO.DAAC's OPeNDAP service answers, so a fetch can request the lines of each SWOT pass near the gauges* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `podaac` | *PO.DAAC's archive answers, so a fetch can download the whole of each SWOT pass the OPeNDAP service does not serve* | Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch |
+| `sandbox` | *On Linux, `bubblewrap` and `socat` are installed, which Claude Code's sandbox runs every Bash command a session starts through* | On Ubuntu, WSL included, run `sudo apt install -y bubblewrap socat`, and elsewhere install both through the system's package manager |
 | `urs` | *Earthdata Login answers, so a fetch can get the token it needs* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `venv` | *`.venv` was built on the interpreter `.mise/config.toml` pins* | Run `mise x -- uv sync`, which builds `.venv` on the interpreter `mise` pins |
 | `workspace` | *The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, and skills from* | Run `mise run workspace:link` from an up-to-date worktree, which links what a session reads from its `.claude/` into that directory |

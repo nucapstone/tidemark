@@ -123,7 +123,8 @@ The `sandbox` block in `.claude/settings.json` sets the boundary through the key
 |---|---|---|
 | `enabled` | `true` | *Runs every Bash command inside the sandbox* |
 | `allowUnsandboxedCommands` | `false` | *Ignores a retry outside the sandbox, so a command the sandbox refuses stays refused unless `excludedCommands` names it* |
-| `failIfUnavailable` | `true` | *Stops Claude Code at startup on a machine where the sandbox cannot start, such as a Linux or WSL 2 machine without the `bubblewrap` and `socat` packages the sandboxing page's [Linux setup](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) installs* |
+| `failIfUnavailable` | `true` | *Stops Claude Code at startup on a machine where the sandbox cannot start, such as a Linux or WSL 2 machine without the `bubblewrap` and `socat` packages the sandboxing page's [Linux setup](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) installs, which the `sandbox` check in `mise doctor project` looks for* |
+| `enableWeakerNetworkIsolation` | `true` | *Lets a command on macOS reach the system's TLS trust service, which `gh` and lychee verify a certificate through and which the sandbox otherwise denies, failing each request with `OSStatus -26276`, where the [settings reference](https://code.claude.com/docs/en/settings-reference#sandbox-enableweakernetworkisolation) says it "reduces security by opening a potential data exfiltration path through the trust service"* |
 | `filesystem.allowWrite` | *The paths below* | *Lets a command write them beside the paths the sandbox already allows* |
 | `network.allowedDomains` | *The hosts below* | *Lets a command reach them through the proxy the sandbox routes every connection through* |
 | `excludedCommands` | *The commands below* | *Runs each outside the sandbox, through the permission flow rather than around it* |
@@ -147,6 +148,7 @@ A command reaches the network only through the sandbox's proxy, which passes eac
 | **Host** | **Reached By** |
 |---|---|
 | `github.com`, `release-assets.githubusercontent.com`, `nodejs.org`, and `unofficial-builds.nodejs.org` | *`mise install`, downloading each tool `.mise/mise.lock` records, with node on a musl Linux coming from `unofficial-builds.nodejs.org`, and git over HTTPS* |
+| `api.github.com` | *`gh`, whose API calls run inside the sandbox, alone or within a pipe or a substitution, and through the tasks that call it, such as `mise bump`* |
 | `mise-versions.jdx.dev` | *`mise install`, reading the release data of the tools it installs* |
 | `pypi.org` and `files.pythonhosted.org` | *`uv sync`* |
 | `api.osv.dev` | *`uv audit` in `lock:check`* |
@@ -160,7 +162,7 @@ Each check `mise doctor project` runs against a service reaches one of these hos
 
 ### Commands Outside the Sandbox
 
-`excludedCommands` runs each command below outside the sandbox, because the sandbox denies a write to its [protected paths](https://code.claude.com/docs/en/sandboxing#protected-paths) whatever `allowWrite` says, or because the program cannot run inside it:
+`excludedCommands` runs each command below outside the sandbox, because the sandbox denies a write to its [protected paths](https://code.claude.com/docs/en/sandboxing#protected-paths) whatever `allowWrite` says:
 
 | **Command** | **Why It Runs Outside** |
 |---|---|
@@ -168,16 +170,14 @@ Each check `mise doctor project` runs against a service reaches one of these hos
 | `mise run workspace:link` | *It repoints the links in the `.claude` above the worktrees, which the sandbox protects in every directory above the working one* |
 | `git -C ~/Documents/Projects/tidemark/.bare branch -D` | *It rewrites the bare clone's `config`, which the sandbox denies from a linked worktree, so a delete inside the sandbox removes the branch and leaves its section in `config` behind* |
 | `git merge` and `git checkout` | *Replacing a file under a protected path such as `.claude/skills/` fails inside the sandbox with `unable to unlink old`* |
-| `gh` | *A Go program verifies TLS through the macOS trust service, which the sandbox denies, so every request fails with `x509: OSStatus -26276`* |
 
 - An excluded command leaves the sandbox only where the list covers every command in its call, and a `cd`, a redirect other than one that duplicates a file descriptor such as `2>&1`, or a command substitution anywhere in the call keeps it inside even then, per the [`excludedCommands` reference](https://code.claude.com/docs/en/settings-reference#sandbox-excludedcommands), so a recipe runs an excluded command as a call of its own and any `cd` ahead of it as a call before it
-- A task that calls `gh` itself, such as `mise bump`, stays inside the sandbox, where its `gh` call fails the same way on macOS
 - `git worktree add` with a path that is absolute, starts with `~`, or holds a `..` segment stays inside the sandbox whatever the list says, so `.claude/docs/git-workflow.md` → Creating an Issue Worktree runs from a session started at the parent level, where the bare clone sits inside the working directory, whereas from a session started in a worktree the new worktree lands without its upstream
 - A file under a protected path that no command can write inside the sandbox is edited through the Edit or Write tool, which runs outside the sandbox and passes through the permission flow
 
 ### Process Pools on macOS
 
-Python's `ProcessPoolExecutor` reads the system's semaphore limit before it starts a worker, and the sandbox's Seatbelt profile lets a command read no such limit, so on macOS the pool raises `PermissionError` inside the sandbox. `data:fetch:swot`, the tracks step in `tidemark.swot.steps`, and the suite's cases that reach either therefore fail inside it on macOS, which leaves `mise verify` failing there too.
+`ProcessPoolExecutor` checks the system's semaphore limit as it is constructed through `os.sysconf("SC_SEM_NSEMS_MAX")`, a read the sandbox's Seatbelt profile refuses on macOS with `PermissionError`, which the check lets through. `data:fetch:swot` and the tracks step in `tidemark.swot.steps` therefore open their pools through `processes` in `tidemark.swot.processes`, which reads that refusal as a limit that cannot be known, the change [python/cpython#155912](https://github.com/python/cpython/issues/155912) proposes for the check itself.
 
 ## The Pipeline DAG
 

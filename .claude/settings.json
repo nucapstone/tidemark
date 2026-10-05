@@ -51,14 +51,15 @@
     },
 
     "sandbox": {
-        "allowUnsandboxedCommands": false,
+        "allowUnsandboxedCommands"     : false,
+        "enableWeakerNetworkIsolation" : true,
         "enabled"           : true,
         "failIfUnavailable" : true,
 
         "excludedCommands": [
-            "gh *", "git -C ~/Documents/Projects/tidemark/.bare branch -D *",
-            "git checkout *", "git merge *",
-            "mise format *", "mise run workspace:link"
+            "git -C ~/Documents/Projects/tidemark/.bare branch -D *", "git checkout *",
+            "git merge *", "mise format *",
+            "mise run workspace:link"
         ],
 
         "filesystem": {
@@ -72,14 +73,22 @@
 
         "network": {
             "allowedDomains": [
-                "api.osv.dev", "api.tidesandcurrents.noaa.gov",
-                "archive.swot.podaac.earthdata.nasa.gov", "cmr.earthdata.nasa.gov",
-                "d176wrl3f7yqfo.cloudfront.net", "dashboard.hohonu.io",
-                "data.neracoos.org", "files.pythonhosted.org",
-                "github.com", "mise-versions.jdx.dev",
-                "nodejs.org", "opendap.earthdata.nasa.gov",
-                "pypi.org", "registry.npmjs.org",
-                "release-assets.githubusercontent.com", "unofficial-builds.nodejs.org",
+                "api.github.com", "api.osv.dev",
+                "api.tidesandcurrents.noaa.gov",
+                "archive.swot.podaac.earthdata.nasa.gov",
+                "cmr.earthdata.nasa.gov",
+                "d176wrl3f7yqfo.cloudfront.net",
+                "dashboard.hohonu.io",
+                "data.neracoos.org",
+                "files.pythonhosted.org",
+                "github.com",
+                "mise-versions.jdx.dev",
+                "nodejs.org",
+                "opendap.earthdata.nasa.gov",
+                "pypi.org",
+                "registry.npmjs.org",
+                "release-assets.githubusercontent.com",
+                "unofficial-builds.nodejs.org",
                 "urs.earthdata.nasa.gov"
             ]
         }

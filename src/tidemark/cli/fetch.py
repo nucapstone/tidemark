@@ -4,7 +4,7 @@ source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, and the
 `data:fetch:swot` task runs `tidemark fetch swot`.
 """
 
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from cyclopts           import Parameter
 from pyarrow            import ArrowInvalid
 from requests           import RequestException
@@ -13,6 +13,7 @@ from typing             import Annotated
 
 from tidemark.cli.login      import Strategy, cli
 from tidemark.gauges.catalog import Catalog
+from tidemark.swot.processes import processes
 from tidemark.swot.schemas   import Listing, Subset, Tally
 
 
@@ -155,7 +156,7 @@ def swot(*, threads: int = 64) -> int | str:
 
     console = cli().console
 
-    with ProcessPoolExecutor() as cores:
+    with processes() as cores:
         with Progress(
             TextColumn("{task.description}"),
             BarColumn(),

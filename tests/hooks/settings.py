@@ -336,8 +336,8 @@ def test_the_project_gates_reach_the_tracked_hooks():
     [
         param(
             "gh issue view 133 --repo nucapstone/tidemark",
-            True,
-            id = "gh-verifying-tls-through-the-macos-trust-service"
+            False,
+            id = "gh-verifying-tls-through-the-trust-service-inside"
         ),
         param(
             "git -C ~/Documents/Projects/tidemark/.bare branch -D 12/gauge-catalog",
@@ -528,14 +528,16 @@ def test_the_routing_script_starts_the_interpreter_without_uv():
 def test_the_sandbox_bounds_every_command_or_stops_claude_code():
     """
     Pins that `.claude/settings.json` runs every Bash command inside the
-    sandbox, refuses a retry outside it, and stops Claude Code at startup
-    where the sandbox cannot start.
+    sandbox, refuses a retry outside it, stops Claude Code at startup where
+    the sandbox cannot start, and lets a command on macOS reach the trust
+    service `gh` and lychee verify a certificate through.
     """
     assert (
         SANDBOX["enabled"],
         SANDBOX["allowUnsandboxedCommands"],
-        SANDBOX["failIfUnavailable"]
-    ) == (True, False, True)
+        SANDBOX["failIfUnavailable"],
+        SANDBOX["enableWeakerNetworkIsolation"]
+    ) == (True, False, True, True)
 
 
 @mark.parametrize("shape", SHAPES)
@@ -641,6 +643,7 @@ def test_the_sandbox_reaches_every_host_the_repository_declares(hosts: set[str])
 @mark.parametrize(
     "host",
     [
+        param("api.github.com", id="the-api-gh-calls-inside-the-sandbox"),
         param("api.osv.dev", id="the-advisories-uv-audit-reads"),
         param(
             "d176wrl3f7yqfo.cloudfront.net",
