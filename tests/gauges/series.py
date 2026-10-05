@@ -10,16 +10,16 @@ make together.
 from collections.abc import Sequence
 from common.services import Answered, Answering, erddap_info, erddap_nothing, erddap_readings, erddap_refusal
 from common.services import erddap_series, erddap_tally
-from datetime        import UTC, date, datetime, timedelta, tzinfo
-from importlib       import import_module
+from datetime        import UTC, date, datetime, timedelta
 from operator        import attrgetter
 from pathlib         import Path
 from polars          import DataFrame, Expr, col, read_parquet
 from pyarrow         import ArrowInvalid
 from pydantic        import ValidationError
 from pydantic_core   import from_json
-from pytest          import MonkeyPatch, fixture, mark, raises
+from pytest          import fixture, mark, raises
 from requests        import HTTPError
+from time_machine    import TimeMachineFixture
 from urllib.parse    import unquote
 
 from tidemark.gauges.frames   import KEY, SeriesSchema
@@ -39,27 +39,14 @@ def bath(data: Store) -> Series:
 
 
 @fixture
-def frozen(monkeypatch: MonkeyPatch) -> datetime:
+def frozen(time_machine: TimeMachineFixture) -> datetime:
     """
     Pins the instant every fetch runs at to 13:45 UTC on 2025-06-10, after
     every range a case saves and less than 30 days after the readings
     `erddap_readings` builds, so two fetches land in the same second.
     """
     instant = datetime(2025, 6, 10, 13, 45, tzinfo=UTC)
-
-    class Frozen(datetime):
-        """
-        A `datetime` whose `now` returns the pinned instant.
-        """
-
-        @classmethod
-        def now(cls, tz: tzinfo | None = None) -> datetime:
-            """
-            Gives the pinned instant, whatever zone is asked for.
-            """
-            return instant
-
-    monkeypatch.setattr(import_module("tidemark.gauges.series"), "datetime", Frozen)
+    time_machine.move_to(instant, tick=False)
 
     return instant
 
