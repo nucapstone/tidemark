@@ -9,15 +9,23 @@ import { Handover } from '../../../../../theme/components/front/reading-order/ha
  * it, what hands it each moment of water falling toward a rung at 0, and how
  * much each layer shows, where nothing means the layer's class decides.
  */
-function handed(): { at: Ref<number>, follow: (y: number) => void, shown: () => string[] } {
+interface Handed {
+  at       : Ref<number>
+  follow   : (y: number) => void
+  handover : Handover
+  shown    : () => string[]
+}
+
+function handed(): Handed {
   const plate = document.createElement('div')
   plate.innerHTML = [0, 1, 2].map(section => `<div data-section="${section}"></div>`).join('')
   const at       = ref(0)
   const handover = new Handover(ref(plate), at)
   return {
-    at     : at,
-    follow : y => { handover.follow({ a: 0, v: 0, y }, 0) },
-    shown  : () => [...plate.querySelectorAll<HTMLElement>('[data-section]')]
+    at       : at,
+    follow   : y => { handover.follow({ a: 0, v: 0, y }, 0) },
+    handover : handover,
+    shown    : () => [...plate.querySelectorAll<HTMLElement>('[data-section]')]
       .map(layer => layer.style.opacity)
   }
 }
@@ -60,5 +68,15 @@ describe('handing the plate over', () => {
     at.value = 2
     follow(25)
     expect(shown()).toStrictEqual(['', '1', '0'])
+  })
+
+  it('holds where the plate is handed from and to, and the share of the way the water has come', () => {
+    const { at, follow, handover } = handed()
+    at.value = 2
+    follow(100)
+    follow(40)
+    const between = [handover.from, handover.to, handover.share]
+    follow(0)
+    expect([between, [handover.from, handover.to, handover.share]]).toStrictEqual([[0, 2, 0.6], [0, 2, 1]])
   })
 })

@@ -5,6 +5,8 @@ import { FRONT_KEY, type Front }  from '../../../../lib/shared/site/content-sche
 import { SECTIONS, type Section } from '../../../../lib/shared/site/registries.ts'
 import { openerOf }               from '../../../../lib/shared/site/routes.ts'
 import { Handover }               from './handover.ts'
+import { Locator }                from './locator.ts'
+import { openedStack, usePlates } from './opened.ts'
 import { numbered, stacksOf }     from './plate.ts'
 import { useRising }              from './rising.ts'
 
@@ -71,9 +73,11 @@ function staffOf({ graduations, ladder, staff, water }: Staffed, at: number, run
 /**
  * The reading order as a tide staff read upward from its datum, one rung per
  * section, with the water behind the rungs raised to whichever one a reader
- * points at or tabs to, and a plate beside it showing that section's drawing
- * and what it holds today, handed from one section to the next as the water
- * travels between their rungs. A phone sets the plate aside.
+ * points at or tabs to, and a plate beside it showing that section's opening
+ * page and its other pages, a locator of where the section's drawing sits on
+ * its page, the drawing, and what the section holds today, handed from one
+ * section to the next as the water travels between their rungs. A phone sets
+ * the plate aside.
  */
 export const ReadingOrder = defineComponent({
   name: 'ReadingOrder',
@@ -85,7 +89,13 @@ export const ReadingOrder = defineComponent({
     const staff                  = ref<HTMLElement>()
     const water                  = ref<SVGSVGElement>()
     const reached                = reactive(new Set([0]))
-    const rising                 = useRising(staff, water, at, new Handover(plate, at).follow)
+    const plates                 = usePlates(reached)
+    const handover               = new Handover(plate, at)
+    const locator                = new Locator(handover, plates, at)
+    const rising                 = useRising(staff, water, at, (level, goal) => {
+      handover.follow(level, goal)
+      locator.draw()
+    })
     watch(at, index => { reached.add(index) })
 
     return (): VNode => {
@@ -99,8 +109,11 @@ export const ReadingOrder = defineComponent({
       // The staff stands in a bubble rather than laying one, since its water and ladder sit on its edge.
       return h('div', { class: 'tr tm-reading' }, [
         h('div', { class: 'tm-bubble tm-reading-held' }, [staffOf(staffed, at.value, rungs)]),
-        h('div', { class: 'tm-bubble tm-reading-plate', ref: plate },
-          stacksOf(at.value, reached, frontmatter.value[FRONT_KEY] as Front))
+        h('div', { class: 'tm-bubble tm-reading-plate', ref: plate }, [
+          openedStack(at.value, plates),
+          locator.vnode(at.value),
+          ...stacksOf(at.value, reached, frontmatter.value[FRONT_KEY] as Front)
+        ])
       ])
     }
   }

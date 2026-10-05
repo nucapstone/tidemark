@@ -1,5 +1,6 @@
 import { Features, type Rule, transform } from 'lightningcss'
 
+import { ContainerRule }           from './container.ts'
 import type { Declared }           from './declared.ts'
 import { MediaRule }               from './media.ts'
 import { type Matched, StyleRule } from './style.ts'
@@ -14,21 +15,23 @@ const everyRule = (rules: readonly Rule[]): Rule[] => rules.flatMap(rule => {
 })
 
 /**
- * A stylesheet read once, its nesting flattened, as every style rule and every
- * media rule it sets at any depth, each nested rule read under the whole
- * selector it resolves to.
+ * A stylesheet read once, its nesting flattened, as every style rule, every
+ * media rule, and every container rule it sets at any depth, each nested rule
+ * read under the whole selector it resolves to.
  */
 export class Sheet {
-  readonly media : MediaRule[]
-  readonly rules : StyleRule[]
+  readonly containers : ContainerRule[]
+  readonly media      : MediaRule[]
+  readonly rules      : StyleRule[]
 
   private readonly written : readonly Rule[]
 
   constructor(written: readonly Rule[]) {
-    const every  = everyRule(written)
-    this.media   = every.flatMap(rule => rule.type === 'media' ? [new MediaRule(rule.value)] : [])
-    this.rules   = every.flatMap(rule => rule.type === 'style' ? [new StyleRule(rule.value)] : [])
-    this.written = written
+    const every     = everyRule(written)
+    this.containers = every.flatMap(rule => rule.type === 'container' ? [new ContainerRule(rule.value)] : [])
+    this.media      = every.flatMap(rule => rule.type === 'media' ? [new MediaRule(rule.value)] : [])
+    this.rules      = StyleRule.allIn(every)
+    this.written    = written
   }
 
   /**

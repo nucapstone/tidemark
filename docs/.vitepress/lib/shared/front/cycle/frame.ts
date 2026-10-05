@@ -122,7 +122,7 @@ export class Frame {
       if (line <= -lead || line >= fade) return ''
       const from = this.layout.ruled(ruler.pin(this.network.flight(number)))
       const to   = this.layout.placed(this.network.plate.at(place))
-      const turn = [from[0], to[1] + (from[1] - to[1]) * bend] as const
+      const turn = [from[0], svg.lerp(to[1], from[1], bend)] as const
       return svg.el('path', {
         'class'            : 'tm-cycle-fan',
         'd'                : `M${svg.xy(from)} Q${svg.xy(turn)} ${svg.xy(to)}`,
