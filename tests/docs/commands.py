@@ -181,14 +181,14 @@ def test_a_task_handing_its_subcommand_a_word_of_its_own_is_refused(
         )
 
 
-def test_an_option_carries_the_meaning_each_of_its_values_states(shipped: Commands):
+def test_an_option_carries_the_meaning_each_of_its_values_states(reference: Commands):
     """
     Asserts that an option reading a closed set whose members each state
     a meaning carries every meaning under its value, while one reading a
     closed set whose members state none, or reading a number, carries no
     reading at all.
     """
-    [run]      = [one for one in shipped.subcommands if one.name == "tidemark run"]
+    [run]      = [one for one in reference.subcommands if one.name == "tidemark run"]
     options    = {option.name: option for option in run.options}
     bands      = {str(band): band.meaning for band in Quality}
     references = {str(one): one.meaning for one in Reference}
@@ -256,7 +256,7 @@ def test_a_docstring_paragraph_joins_onto_one_line(text: str, unwrapped: str):
     assert Subcommand.unwrapped(text) == unwrapped
 
 
-def test_each_section_sets_out_what_the_page_promises(shipped: Commands):
+def test_each_section_sets_out_what_the_page_promises(reference: Commands):
     """
     Asserts each section opens on its subcommand's heading, carries the
     paragraphs its help sets beneath the summary, sets the line `--help`
@@ -267,8 +267,8 @@ def test_each_section_sets_out_what_the_page_promises(shipped: Commands):
     header = "| **Option** | **Accepts** | **Left Out** | **Meaning** |"
 
     for section, subcommand in zip(
-        shipped.sections.split("### ")[1:],
-        shipped.subcommands,
+        reference.sections.split("### ")[1:],
+        reference.subcommands,
         strict = True
     ):
         assert section.startswith(f"`{subcommand.name}`")
@@ -292,7 +292,7 @@ def test_every_subcommand_the_app_carries_works_an_example():
 
 
 @fixture
-def shipped(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Commands:
+def reference(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Commands:
     """
     Reads the `tidemark` command beside the command line of each task the
     checkout declares, from the repository root, as `docs:render` reads it.
@@ -301,7 +301,9 @@ def shipped(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Commands:
     return Commands.read(app, Tasks().invocations(app))
 
 
-def test_the_commands_page_heads_every_subcommand_and_states_it_once(shipped: Commands):
+def test_the_commands_page_heads_every_subcommand_and_states_it_once(
+    reference: Commands
+):
     """
     Asserts every subcommand the app carries sits under a heading of its own
     at the level the page's outline lists, and that its summary appears on
@@ -312,9 +314,9 @@ def test_the_commands_page_heads_every_subcommand_and_states_it_once(shipped: Co
     ).committed
 
     assert findall(r"^### `(.+)`$", page, MULTILINE) == [
-        one.name for one in shipped.subcommands
+        one.name for one in reference.subcommands
     ]
-    assert [one.name for one in shipped.subcommands if page.count(
+    assert [one.name for one in reference.subcommands if page.count(
         one.summary
     ) != 1] == []
 

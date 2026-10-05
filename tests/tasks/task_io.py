@@ -9,6 +9,8 @@ GitHub.
 """
 
 from ast               import Import, ImportFrom, parse, walk
+from common.tasks      import ManifestWriter
+from importlib         import import_module
 from json              import loads
 from os                import X_OK, access
 from pathlib           import Path
@@ -90,7 +92,7 @@ def test_an_environment_file_stands_in_for_stdout_without_a_path(
     Asserts that the file opens onto stdout where its variable is unset or
     empty, so a task run outside a workflow prints what it would append.
     """
-    monkeypatch.setattr("task_io.environ", variables)
+    monkeypatch.setattr(import_module("task_io"), "environ", variables)
 
     with EnvironmentFile.OUTPUT.opened() as output:
         print("state=created", file=output)
@@ -218,24 +220,16 @@ def test_read_parses_the_answer_as_json(fp: FakeProcess):
     assert GhCall.api("pulls").read() == [{"number": 9}]
 
 
-def test_the_manifest_reads_the_version_and_the_precision(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
+def test_the_manifest_reads_the_version_and_the_precision(manifest: ManifestWriter):
     """
     Asserts that the manifest is the `pyproject.toml` in the working
     directory, reading its `[project].version` and the precision
     `[tool.coverage.report]` sets.
     """
-    (tmp_path / "pyproject.toml").write_text(
-        '[project]\nversion = "0.4.0"\n\n[tool.coverage.report]\nprecision = 2\n',
-        encoding = "utf-8"
-    )
-    monkeypatch.chdir(tmp_path)
+    manifest('[project]\nversion = "0.4.0"\n\n[tool.coverage.report]\nprecision = 2\n')
+    read = Manifest.read()
 
-    manifest = Manifest.read()
-
-    assert (manifest.version, manifest.precision) == ("0.4.0", 2)
+    assert (read.version, read.precision) == ("0.4.0", 2)
 
 
 def test_the_module_carries_no_execute_bit(pytestconfig: Config):

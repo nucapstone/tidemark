@@ -32,7 +32,7 @@ tidemark/
 │                       drawings under pages/figures/, the annotated bibliography, the
 │                       badge and logo assets, and the site's own tooling
 ├── src/tidemark/       The namespace package, one subpackage per subject as each lands
-└── tests/              The suite, its conftest and common/ helpers, and its fixtures/
+└── tests/              The suite, its conftest files and common/ helpers, and its fixtures/
 ```
 
 The package layout beneath `src/tidemark/` lives at `python-style.md` → Package Layout, and the suite's shape at `testing.md`.

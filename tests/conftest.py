@@ -3,37 +3,30 @@ Sets the example count on Hypothesis's built-in profiles, two hundred under
 the `ci` profile Hypothesis loads on a CI runner and twenty-five under
 `default`, which also drops the deadline the `ci` profile already drops, so
 a heavily loaded machine fails no test a runner passes. It also defines the
-fixtures the suite shares, each described where it is defined.
+fixtures two or more test folders share, each described where it is defined.
 
 The autouse `environment` fixture isolates every test from the machine
 running it, and the collection hook lets a test open a network connection
 only when it carries the `network` mark.
 """
 
-from collections.abc   import Iterator
-from common.audit      import Copy
-from common.granules   import Archive, Service
-from common.hooks      import SCRATCH
-from common.services   import Answered, Answering, Recorded
-from common.tasks      import TaskLoader
-from functools         import partial
-from hypothesis        import settings
-from importlib.util    import module_from_spec, spec_from_file_location
-from matplotlib        import rc_context
-from matplotlib.axes   import Axes
-from matplotlib.figure import Figure
-from pathlib           import Path
-from pydantic          import BaseModel
-from pytest            import Config, Item, MonkeyPatch, TempPathFactory, fixture, mark
-from subprocess        import run
-from syrupy.assertion  import SnapshotAssertion
+from common.docs      import StaleRegion
+from common.granules  import Archive, Service
+from common.services  import Answered, Answering, Recorded
+from common.tasks     import ManifestWriter
+from functools        import partial
+from hypothesis       import settings
+from pathlib          import Path
+from pydantic         import BaseModel
+from pytest           import Config, Item, MonkeyPatch, TempPathFactory, fixture, mark
+from subprocess       import run
+from syrupy.assertion import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
-from types import ModuleType, SimpleNamespace
 
-from hooks.paths             import Checkout
-from tidemark.figures.theme  import Theme
+from tidemark.docs.outputs   import Region
 from tidemark.gauges.catalog import Catalog
 from tidemark.storage.store  import Store
+from tidemark.swot           import schemas
 from tidemark.swot.schedule  import Schedule
 from tidemark.swot.schemas   import OpendapPass
 
@@ -141,43 +134,9 @@ def archive(monkeypatch: MonkeyPatch) -> Archive:
     gauge by naming it in `remote`.
     """
     stand_in = Archive()
-    monkeypatch.setattr("tidemark.swot.schemas.download", stand_in)
+    monkeypatch.setattr(schemas, "download", stand_in)
 
     return stand_in
-
-
-@fixture
-def audited(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Copy:
-    """
-    Copies into `tmp_path` every file the audit's checks read apart from
-    the pages `docs:render` writes, then trusts that directory for mise and
-    enters it. A check the case runs builds its `Tree` from that copy, which
-    the case edits first.
-    """
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
-
-    return Copy.made(pytestconfig.rootpath, tmp_path)
-
-
-@fixture
-def axes() -> Iterator[Axes]:
-    """
-    Yields the empty axes of a chart with the shipped theme in force until
-    the test ends, on a figure built directly rather than through pyplot, so
-    no test reaches a plotting backend.
-    """
-    with rc_context(Theme().params):
-        yield Figure().subplots()
-
-
-@fixture
-def checkout() -> Checkout:
-    """
-    Builds the checkout the hooks resolve a written file against, the one
-    root every hook case joins a relative path to.
-    """
-    return Checkout()
 
 
 @fixture
@@ -230,13 +189,11 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     each group says what its variables hold.
 
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
-    from choosing a color system, then points `HOME`, `HOOKS_STATE_DIR`,
-    and `HOOKS_SCRATCH_DIR` at empty directories the test owns, so a tool
-    that falls back to `~` finds none of the developer's files there, no
-    test reads or writes the advisory ledger a real session keeps, and no
-    test sweeps the machine's own `/tmp`. The free space the disk advisory
-    reads is set well above its floor, so a runner's small disk leaves every
-    session verdict unchanged, and a case posing a full disk sets its own.
+    from choosing a color system, then points `HOME`, `HOOKS_STATE_DIR`, and
+    `HOOKS_SCRATCH_DIR` at empty directories the test owns, so a tool that
+    falls back to `~` finds none of the developer's files there, no test
+    reads or writes the advisory ledger a real session keeps, and no test
+    sweeps the machine's own `/tmp`.
 
     mise reads a configuration file out of every directory above the one it
     runs in, as well as the file at `HOME`. Moving `HOME` therefore leaves
@@ -255,49 +212,24 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     monkeypatch.setenv("HOOKS_SCRATCH_DIR", str(tmp_path_factory.mktemp("scratch")))
     monkeypatch.setenv("HOOKS_STATE_DIR", str(tmp_path_factory.mktemp("ledger")))
     monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
-    monkeypatch.setattr(
-        "hooks.sweep.disk_usage",
-        lambda path: SimpleNamespace(free=2**50)
-    )
     monkeypatch.setenv("MISE_IGNORED_CONFIG_PATHS", str(settled))
     monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(Path(__file__).parent.parent))
     monkeypatch.setenv("TERM", "dumb")
 
 
 @fixture
-def linked(workspace: Path) -> Path:
+def manifest(monkeypatch: MonkeyPatch, tmp_path: Path) -> ManifestWriter:
     """
-    Lays out a workspace carrying the `.claude` directory a session started
-    there reads its agents, settings, hooks, and skills from. A case starts
-    in this state unless it poses a workspace with no linked agents or
-    skills, or a checkout with no workspace above it.
-    """
-    for piece in ("agents", "skills"):
-        (workspace / ".claude" / piece).mkdir(parents=True)
-
-    return workspace
-
-
-@fixture(scope="session")
-def load_task(pytestconfig: Config) -> TaskLoader:
-    """
-    Imports a task script as a module, so a test calls that script's checks
-    directly.
+    Enters `tmp_path` as the working directory, so a case reads a manifest
+    of its own in place of the repository's.
 
     Returns:
-        A loader taking a path under the worktree root.
+        A writer putting the TOML text it is given into `pyproject.toml`
+        there.
     """
-    def load(path: str) -> ModuleType:
-        """
-        Imports the script at `path` under the worktree root as a module
-        named for its file stem.
-        """
-        spec   = spec_from_file_location(Path(path).stem, pytestconfig.rootpath / path)
-        module = module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
+    monkeypatch.chdir(tmp_path)
 
-    return load
+    return partial(Path("pyproject.toml").write_text, encoding="utf-8")
 
 
 def pytest_collection_modifyitems(items: list[Item]):
@@ -310,15 +242,6 @@ def pytest_collection_modifyitems(items: list[Item]):
     for item in items:
         if item.get_closest_marker("network"):
             item.add_marker(mark.enable_socket)
-
-
-@fixture
-def scratch() -> Path:
-    """
-    Supplies a directory outside every checkout, so a case can pose a file
-    that no repository rule and no parent-level rule matches.
-    """
-    return SCRATCH
 
 
 @fixture
@@ -357,6 +280,30 @@ def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
 
 
 @fixture
+def stale(tmp_path: Path) -> StaleRegion:
+    """
+    Writes a scratch page whose stations table is out of date, with prose on
+    either side of the markers.
+
+    Returns:
+        A function building the stations region over that page, which
+        renders the text it is given.
+    """
+    page = tmp_path / "stations.md"
+    page.write_text(
+        "before\n\n<!-- tidemark-stations -->\n\nstale\n\n"
+        "<!-- /tidemark-stations -->\n\nafter\n",
+        encoding = "utf-8"
+    )
+
+    return lambda rendered: Region(
+        name     = "stations",
+        page     = page,
+        rendered = lambda: rendered
+    )
+
+
+@fixture
 def scheduled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     """
     Points every read and write of the pass schedule's Parquet files at
@@ -370,22 +317,6 @@ def scheduled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
         Schedule,
         "destination",
         classmethod(lambda cls, table: tmp_path / f"{table}.parquet")
-    )
-
-    return tmp_path
-
-
-@fixture
-def workspace(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
-    """
-    Points the hooks' `Checkout` at a worktree inside `tmp_path` and returns
-    the workspace above it, so a case for the untracked trees beside a bare
-    clone's worktrees reads the same in a worktree and in a plain clone.
-    """
-    monkeypatch.setattr(
-        Checkout,
-        "repository",
-        classmethod(lambda cls: tmp_path / "worktrees" / "24-slug")
     )
 
     return tmp_path

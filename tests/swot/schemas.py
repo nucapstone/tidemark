@@ -19,7 +19,7 @@ from polars             import DataFrame, col, read_parquet
 from polars.exceptions  import InvalidOperationError
 from polars.testing     import assert_frame_equal
 from pydantic           import ValidationError
-from pytest             import MonkeyPatch, approx, fixture, mark, raises
+from pytest             import FixtureRequest, MonkeyPatch, approx, fixture, mark, raises
 from requests           import HTTPError
 from threading          import get_ident
 from xarray             import open_dataset
@@ -30,6 +30,7 @@ from tidemark.gauges.schemas  import Fetched
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Quality
 from tidemark.storage.store   import Store
+from tidemark.swot            import schemas
 from tidemark.swot.frames     import Orbit, SampleSchema, TrackSchema
 from tidemark.swot.schemas    import Granule, Listing, OpendapPass, Reach, Subset, Tally, Unserved
 
@@ -150,13 +151,30 @@ def stem(granule: Granule) -> str:
 
 
 @fixture
+def limits(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[tuple[int, int]]:
+    """
+    Poses the process's limit on open files as the soft and hard pair a case
+    names through an indirect parameter, and records each limit a fetch sets
+    in its place.
+
+    Returns:
+        The limits set, in the order they were set.
+    """
+    applied = []
+    monkeypatch.setattr(schemas, "getrlimit", lambda kind: request.param)
+    monkeypatch.setattr(schemas, "setrlimit", lambda kind, limit: applied.append(limit))
+
+    return applied
+
+
+@fixture
 def search(monkeypatch: MonkeyPatch) -> Search:
     """
     Points every search at a stand-in for `earthaccess.search_data`, which a
     case sets the results of through `found`.
     """
     stand_in = Search()
-    monkeypatch.setattr("tidemark.swot.schemas.search_data", stand_in)
+    monkeypatch.setattr(schemas, "search_data", stand_in)
 
     return stand_in
 
@@ -866,7 +884,7 @@ def test_each_thread_holds_a_session_sending_the_token_and_every_retry_but_a_500
     """
     auth       = Auth()
     auth.token = {"access_token": "token"}
-    monkeypatch.setattr("tidemark.swot.schemas.__auth__", auth)
+    monkeypatch.setattr(schemas, "__auth__", auth)
     session = OpendapPass.opened.__wrapped__(get_ident())
     retries = session.get_adapter(f"{OPENDAP}/pass").max_retries
 
@@ -1095,33 +1113,26 @@ def test_the_listing_keeps_passes_in_the_order_they_were_measured(
 
 
 @mark.parametrize(
-    ("threads", "soft", "hard", "raised"),
+    ("threads", "limits", "raised"),
     [
-        (signature(swot).parameters["threads"].default, 256, 10_000, []),
-        (512, 256, 10_000, [(1152, 10_000)]),
-        (512, 256, 1000, [(1000, 1000)]),
-        (512, 4096, 10_000, [])
+        (signature(swot).parameters["threads"].default, (256, 10_000), []),
+        (512, (256, 10_000), [(1152, 10_000)]),
+        (512, (256, 1000), [(1000, 1000)]),
+        (512, (4096, 10_000), [])
     ],
-    ids = ["default fits", "raised", "held to the hard limit", "already high"]
+    ids      = ["default fits", "raised", "held to the hard limit", "already high"],
+    indirect = ["limits"]
 )
 def test_a_fetch_raises_the_soft_limit_on_open_files_where_its_requests_need_it(
-    hard        : int,
-    monkeypatch : MonkeyPatch,
-    raised      : list[tuple[int, int]],
-    soft        : int,
-    threads     : int
+    limits  : list[tuple[int, int]],
+    raised  : list[tuple[int, int]],
+    threads : int
 ):
     """
     Asserts that a fetch raises the process's soft limit on open files to
     two for each request in flight and 128 more, no further than the hard
     limit, and leaves a limit already that high as it stands.
     """
-    limits = []
-    monkeypatch.setattr("tidemark.swot.schemas.getrlimit", lambda kind: (soft, hard))
-    monkeypatch.setattr(
-        "tidemark.swot.schemas.setrlimit",
-        lambda kind, limit: limits.append(limit)
-    )
     Subset.permit(threads)
 
     assert limits == raised

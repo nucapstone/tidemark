@@ -4,8 +4,9 @@ the same text however many checks read it, and that it lists the scripts the
 mise config puts on the path.
 """
 
-from pathlib import Path
-from pytest  import MonkeyPatch
+from common.tasks import ManifestWriter
+from pathlib      import Path
+from pytest       import MonkeyPatch
 
 from tidemark.repo.tree import Tree
 
@@ -27,19 +28,12 @@ def test_a_file_is_read_and_parsed_once(monkeypatch: MonkeyPatch, tmp_path: Path
     assert tree.parsed("one.yml") == {"key": "first"}
 
 
-def test_the_homepage_is_the_address_the_manifest_declares(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
+def test_the_homepage_is_the_address_the_manifest_declares(manifest: ManifestWriter):
     """
     Asserts that the homepage is the `Homepage` address under
     `[project.urls]` in the working directory's `pyproject.toml`.
     """
-    monkeypatch.chdir(tmp_path)
-    Path("pyproject.toml").write_text(
-        '[project.urls]\nHomepage = "https://example.test/"\n',
-        encoding = "utf-8"
-    )
+    manifest('[project.urls]\nHomepage = "https://example.test/"\n')
 
     assert Tree().homepage == "https://example.test/"
 

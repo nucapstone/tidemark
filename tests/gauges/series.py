@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from common.services import Answered, Answering, erddap_info, erddap_nothing, erddap_readings, erddap_refusal
 from common.services import erddap_series, erddap_tally
 from datetime        import UTC, date, datetime, timedelta, tzinfo
+from importlib       import import_module
 from operator        import attrgetter
 from pathlib         import Path
 from polars          import DataFrame, Expr, col, read_parquet
@@ -58,7 +59,7 @@ def frozen(monkeypatch: MonkeyPatch) -> datetime:
             """
             return instant
 
-    monkeypatch.setattr("tidemark.gauges.series.datetime", Frozen)
+    monkeypatch.setattr(import_module("tidemark.gauges.series"), "datetime", Frozen)
 
     return instant
 

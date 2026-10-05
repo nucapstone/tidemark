@@ -6,11 +6,11 @@ from the checkout, loading the task and answering every command through
 """
 
 from collections.abc   import Callable
-from common.tasks      import TaskLoader
+from common.tasks      import ManifestWriter, TaskLoader
 from functools         import partial
 from json              import dumps, loads
 from pathlib           import Path
-from pytest            import MonkeyPatch, fixture, mark
+from pytest            import fixture, mark
 from pytest_subprocess import FakeProcess
 from typing            import Any
 
@@ -152,22 +152,17 @@ def test_configure_sends_the_settings_the_rulesets_leave_out(
 
 
 def test_read_holds_each_ruleset_beside_the_manifest_s_homepage(
-    load_task   : TaskLoader,
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
+    load_task : TaskLoader,
+    manifest  : ManifestWriter
 ):
     """
     Asserts that the task reads each ruleset under `.github/rulesets/` as
     its file writes it, keyed by that file, beside the `Homepage` address
     the manifest in the working directory declares.
     """
-    monkeypatch.chdir(tmp_path)
+    manifest('[project.urls]\nHomepage = "https://example.test/"\n')
     Path(".github/rulesets").mkdir(parents=True)
     Path(".github/rulesets/tags.json").write_text('{"name": "tags"}', encoding="utf-8")
-    Path("pyproject.toml").write_text(
-        '[project.urls]\nHomepage = "https://example.test/"\n',
-        encoding = "utf-8"
-    )
 
     rulesets = load_task(".mise/tasks/gha/sync/rulesets.py").Rulesets.read()
 

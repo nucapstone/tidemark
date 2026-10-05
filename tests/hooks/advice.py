@@ -11,9 +11,8 @@ the routing table goes unnoticed.
 
 from common.hooks import Payload, ROOT
 from pathlib      import Path
-from pytest       import MonkeyPatch, mark, param
+from pytest       import mark, param
 from re           import search, sub
-from types        import SimpleNamespace
 
 from drafts.rules   import Line
 from hooks.protocol import Advice
@@ -134,17 +133,13 @@ def test_every_parent_level_advisory_is_reachable(
     assert key in Payload.edit(workspace / relative).verdict().advice
 
 
-def test_the_disk_advisory_is_reachable(monkeypatch: MonkeyPatch, workspace: Path):
+@mark.parametrize("free", [0], ids=["no-free-space"], indirect=True)
+def test_the_disk_advisory_is_reachable(workspace: Path):
     """
     Pins that a session starting on a volume with no free space still
     produces the advisory naming what to clear, the one advisory that reads
     the machine rather than a path or a tool call.
     """
-    monkeypatch.setattr(
-        "hooks.sweep.disk_usage",
-        lambda path: SimpleNamespace(free=0)
-    )
-
     assert "disk" in Payload.session().verdict().advice
 
 

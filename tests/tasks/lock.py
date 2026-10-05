@@ -11,8 +11,8 @@ answer as the case sets, so no case reaches the network.
 
 from collections.abc import Callable
 from common.hooks    import ROOT
+from common.tasks    import Placer
 from fnmatch         import fnmatchcase
-from os              import pathsep
 from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark
 from re              import MULTILINE, search
@@ -37,7 +37,7 @@ def checked() -> int:
 
 
 @fixture
-def calls(monkeypatch: MonkeyPatch, tmp_path: Path) -> Calls:
+def calls(monkeypatch: MonkeyPatch, placed: Placer, tmp_path: Path) -> Calls:
     """
     Puts a stand-in for each of `mise`, `uv`, and `bun` ahead of the real
     ones on the path, and returns a reader of the calls they write, one
@@ -49,22 +49,17 @@ def calls(monkeypatch: MonkeyPatch, tmp_path: Path) -> Calls:
     holds.
     """
     received = tmp_path / "calls"
-
-    for name in ("bun", "mise", "uv"):
-        stand_in = tmp_path / name
-        stand_in.write_text(
-            "#!/bin/sh\n"
-            'call="${0##*/} $*"\n'
-            'echo "$call" >> "$CALLS"\n'
-            '[ -n "$FAILING" ] && case "$call" in $FAILING) exit 1 ;; esac\n'
-            '[ "$*" = "lock --dry-run --json" ] && echo "[]"\n'
-            "exit 0\n",
-            encoding = "utf-8"
-        )
-        stand_in.chmod(0o755)
-
+    placed(
+        'call="${0##*/} $*"\n'
+        'echo "$call" >> "$CALLS"\n'
+        '[ -n "$FAILING" ] && case "$call" in $FAILING) exit 1 ;; esac\n'
+        '[ "$*" = "lock --dry-run --json" ] && echo "[]"\n'
+        "exit 0\n",
+        "bun",
+        "mise",
+        "uv"
+    )
     monkeypatch.setenv("CALLS", str(received))
-    monkeypatch.setenv("PATH", str(tmp_path), prepend=pathsep)
 
     return lambda: received.read_text(encoding="utf-8").splitlines()
 

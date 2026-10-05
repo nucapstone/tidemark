@@ -13,6 +13,7 @@ from io           import StringIO
 from json         import dumps, loads
 from pytest       import CaptureFixture, MonkeyPatch
 
+from hooks          import route
 from hooks.protocol import Verdict
 from hooks.route    import main
 
@@ -26,7 +27,7 @@ def printed(
     Runs `main` over `payload` on a stand-in standard input and returns the
     reply it printed, or `None` where it printed nothing.
     """
-    monkeypatch.setattr("hooks.route.stdin", StringIO(dumps(payload.body)))
+    monkeypatch.setattr(route, "stdin", StringIO(dumps(payload.body)))
     main()
     written = capsys.readouterr().out.strip()
 

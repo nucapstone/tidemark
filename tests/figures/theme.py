@@ -7,6 +7,7 @@ set.
 """
 
 from copy                import copy
+from importlib           import import_module
 from importlib.resources import files
 from matplotlib          import rcParamsDefault, rc_context
 from matplotlib.axes     import Axes
@@ -153,7 +154,7 @@ def test_a_shipped_face_wins_over_a_copy_the_machine_has_installed(
     installed       = shipped.copy(tmp_path / shipped.name)
     manager         = copy(fontManager)
     manager.ttflist = [ttfFontProperty(FT2Font(str(installed))), *fontManager.ttflist]
-    monkeypatch.setattr("tidemark.figures.theme.fontManager", manager)
+    monkeypatch.setattr(import_module("tidemark.figures.theme"), "fontManager", manager)
 
     Faces.register.cache_clear()
     Faces.register()

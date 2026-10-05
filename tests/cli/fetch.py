@@ -6,20 +6,18 @@ it reads or asks for and the table it writes, and the names and the answers
 each refuses.
 """
 
-from collections.abc        import Callable, Iterable
-from common.cli             import account, invoke
-from common.granules        import Archive, Service, listed
-from concurrent.futures     import ThreadPoolExecutor
-from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
-from importlib              import import_module
-from pyarrow                import ArrowInvalid
-from pytest                 import CaptureFixture, MonkeyPatch, fixture, mark
-from requests               import HTTPError
-from rich.progress          import Progress
-from threading              import Barrier
-from types import SimpleNamespace
+from collections.abc    import Callable, Iterable
+from common.cli         import account, invoke, rejection, unavailable
+from common.granules    import Archive, Service, listed
+from concurrent.futures import ThreadPoolExecutor
+from importlib          import import_module
+from pyarrow            import ArrowInvalid
+from pytest             import CaptureFixture, MonkeyPatch, fixture, mark
+from requests           import HTTPError
+from rich.progress      import Progress
+from threading          import Barrier
+from unittest.mock      import MagicMock
 
-from tidemark.cli.login      import Login, Strategy
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY
 from tidemark.gauges.series  import Series
@@ -28,17 +26,16 @@ from tidemark.swot.schemas   import Granule, Listing
 
 type Asked     = tuple[str, bool]
 type Searching = Callable[..., None]
-type Supplying = Callable[[Callable[..., Login]], None]
 
 
 @fixture
-def archive(archive: Archive, data: Store, supplying: Supplying) -> Archive:
+def archive(archive: Archive, authenticate: MagicMock, data: Store) -> Archive:
     """
     Takes the stand-in for PO.DAAC's archive and points every source of a
     login at a login Earthdata accepts, with every fetch landing under the
     test's own data root.
     """
-    supplying(lambda strategy: account(token="token"))
+    authenticate.return_value = account(token="token")
 
     return archive
 
@@ -105,25 +102,6 @@ def listing(
     answer()
 
     return answer
-
-
-@fixture
-def supplying(monkeypatch: MonkeyPatch) -> Supplying:
-    """
-    Points the login each source supplies at a stand-in for
-    `earthaccess.login`, reached through the module `tidemark.cli.login`
-    names, since the package's own `login` attribute is the command.
-
-    Returns:
-        A function taking the stand-in.
-    """
-    def point(answer: Callable[..., Login]):
-        """
-        Makes every source answer the way `answer` does.
-        """
-        monkeypatch.setattr(import_module("tidemark.cli.login"), "authenticate", answer)
-
-    return point
 
 
 def test_fetch_fetches_each_named_gauge_and_prints_its_line_in_turn(
@@ -286,16 +264,16 @@ def test_fetching_again_downloads_only_the_passes_that_failed(
 
 
 def test_fetching_again_keeps_every_pass_without_logging_in(
-    archive   : Archive,
-    listing   : Searching,
-    supplying : Supplying
+    archive      : Archive,
+    authenticate : MagicMock,
+    listing      : Searching
 ):
     """
     Asserts that a second fetch downloads nothing and reads no login, since
     every listed pass is already present.
     """
     invoke("fetch", "swot")
-    supplying(unavailable)
+    authenticate.side_effect = unavailable()
 
     result = invoke("fetch", "swot")
 
@@ -306,26 +284,24 @@ def test_fetching_again_keeps_every_pass_without_logging_in(
     ) in result.unwrapped
 
 
+@mark.parametrize(
+    "terminal",
+    ["Logged in to NASA Earthdata as someone"],
+    ids      = ["logged-in"],
+    indirect = True
+)
+@mark.usefixtures("terminal")
 def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
-    archive     : Archive,
-    listing     : Searching,
-    monkeypatch : MonkeyPatch,
-    supplying   : Supplying
+    archive      : Archive,
+    authenticate : MagicMock,
+    listing      : Searching
 ):
     """
     Asserts that a fetch run at a terminal with no login saved opens the
     prompt `tidemark login` opens, prints the line that command prints, and
     goes on to download every pass.
     """
-    supplying(unavailable)
-    command = import_module("tidemark.cli.login")
-    monkeypatch.setattr(command, "stdin", SimpleNamespace(isatty=lambda: True))
-    monkeypatch.setattr(
-        command,
-        "login",
-        lambda: "Logged in to NASA Earthdata as someone"
-    )
-
+    authenticate.side_effect = unavailable()
     result = invoke("fetch", "swot")
 
     assert result.code == 0
@@ -334,11 +310,12 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     )
 
 
+@mark.parametrize("terminal", [1], ids=["rejected"], indirect=True)
+@mark.usefixtures("terminal")
 def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
-    archive     : Archive,
-    listing     : Searching,
-    monkeypatch : MonkeyPatch,
-    supplying   : Supplying
+    archive      : Archive,
+    authenticate : MagicMock,
+    listing      : Searching
 ):
     """
     Asserts that a fetch run at a terminal with no login saved exits 1,
@@ -346,11 +323,7 @@ def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     where the prompt `tidemark login` opens ends on a login Earthdata
     rejects.
     """
-    supplying(unavailable)
-    command = import_module("tidemark.cli.login")
-    monkeypatch.setattr(command, "stdin", SimpleNamespace(isatty=lambda: True))
-    monkeypatch.setattr(command, "login", lambda: 1)
-
+    authenticate.side_effect = unavailable()
     result = invoke("fetch", "swot")
 
     assert result.code == 1
@@ -432,22 +405,14 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
 
 
 def test_fetching_refuses_a_login_earthdata_rejects(
-    listing   : Searching,
-    supplying : Supplying
+    authenticate : MagicMock,
+    listing      : Searching
 ):
     """
     Asserts that a saved login Earthdata rejects ends the fetch with one
     line carrying what Earthdata answered.
     """
-    def rejected(strategy: Strategy):
-        """
-        Stands in for Earthdata turning the saved login down.
-        """
-        raise LoginAttemptFailure(
-            "Authentication with Earthdata Login failed with:\ninvalid_credentials"
-        )
-
-    supplying(rejected)
+    authenticate.side_effect = rejection("invalid_credentials")
     result = invoke("fetch", "swot")
 
     assert result.code == 1
@@ -492,14 +457,14 @@ def test_fetching_refuses_when_every_download_fails(
 
 
 def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
-    listing   : Searching,
-    supplying : Supplying
+    authenticate : MagicMock,
+    listing      : Searching
 ):
     """
     Asserts that a fetch with passes to download, no login saved, and no
     terminal to type one at exits 1 naming the task that saves one.
     """
-    supplying(unavailable)
+    authenticate.side_effect = unavailable()
     result = invoke("fetch", "swot")
 
     assert result.code == 1
@@ -528,14 +493,3 @@ def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
         "within reach, and wrote 12 samples"
     ) in result.unwrapped
     assert archive.asked == []
-
-
-def unavailable(strategy: Strategy):
-    """
-    Stands in for a login source that is not set.
-
-    Raises:
-        LoginStrategyUnavailable: Always, as `earthaccess` raises it for a
-                                  source it finds nothing in.
-    """
-    raise LoginStrategyUnavailable(strategy)
