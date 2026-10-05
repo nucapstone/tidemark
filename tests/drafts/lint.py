@@ -73,6 +73,12 @@ FINDINGS = [
         "docs/papers/",
         id = "paper-pdf"
     ),
+    param(
+        "The takes at docs/boards/128.html",
+        "local-only path",
+        "docs/boards/",
+        id = "board-page"
+    ),
     param("A clause — joined", "em-dash", "—", id="em-dash"),
     param("A clause; joined", "semicolon connective", ";", id="semicolon"),
     param("It is a footgun", "banned word", "footgun", id="banned-word"),

@@ -16,7 +16,7 @@ from urllib.parse       import urljoin
 from tidemark.figures.theme    import Theme
 from tidemark.identity.schemas import DIGITS, Palette
 from tidemark.repo.checks      import Check
-from tidemark.repo.schemas     import Finding, Parity
+from tidemark.repo.schemas     import Citation, Finding, Parity
 
 
 class LockCheck(Check):
@@ -73,6 +73,10 @@ class ParityCheck(Check):
     the citation file and `LICENSE.md` included, and every package the site
     pins, the hatchling build requirement, and each build constraint names
     one version.
+
+    The owners `.github/CODEOWNERS` assigns every path to are compared
+    with the GitHub login the citation keeps as each author's alias, in the
+    citation's order.
 
     The manifest's license is an expression naming the MIT license the code
     is under ahead of the SIL Open Font License the shipped faces are under,
@@ -199,7 +203,7 @@ class ParityCheck(Check):
         """
         project  = self.tree.pyproject["project"]
         homepage = self.tree.homepage
-        cited    = self.tree.parsed("CITATION.cff")
+        citation = Citation.read(self.tree)
         authors  = [author["name"] for author in project["authors"]]
         floor    = self.major_minor(project["requires-python"])
         notice   = self.tree.read("LICENSE.md")
@@ -271,30 +275,38 @@ class ParityCheck(Check):
             ),
             Parity(
                 label = "CITATION.cff license ↔ pyproject.toml license, its first term",
-                left    = cited["license"],
+                left    = citation.license,
                 right   = code,
                 subject = "license"
             ),
             Parity(
                 label   = "CITATION.cff version ↔ pyproject.toml version",
-                left    = cited["version"],
+                left    = citation.version,
                 right   = project["version"],
                 subject = "version"
             ),
             Parity(
                 label   = "CITATION.cff repository-code ↔ pyproject.toml Repository",
-                left    = cited["repository-code"],
+                left    = citation.repository,
                 right   = project["urls"]["Repository"],
                 subject = "repository address"
             ),
             Parity(
-                label = "CITATION.cff authors ↔ pyproject.toml authors",
-                left  = [
-                    f"{author['given-names']} {author['family-names']}"
-                    for author in cited["authors"]
-                ],
+                label   = "CITATION.cff authors ↔ pyproject.toml authors",
+                left    = citation.names,
                 right   = authors,
                 subject = "authors"
+            ),
+            Parity(
+                label = "CITATION.cff aliases ↔ .github/CODEOWNERS owners",
+                left  = citation.owners,
+                right = self.extract(
+                    message = ".github/CODEOWNERS assigns no owner to every path",
+                    # A greedy prefix matches the last catch-all, which GitHub honors
+                    pattern = r"(?m)[\s\S]*^\*(?=\s|\Z)[ \t]*([^\n#]*?)[ \t]*(?:#.*)?$",
+                    text    = self.tree.read(".github/CODEOWNERS")
+                ),
+                subject = "author logins"
             ),
             Parity(
                 label   = "LICENSE.md title ↔ pyproject.toml license, its first term",

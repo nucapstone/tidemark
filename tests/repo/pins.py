@@ -1,7 +1,8 @@
 """
-Pins that the parity and lockfile checks can still fail, running each over
-a scratch copy of the files it reads with one file altered, that a pattern
-matching nothing reads as the message it was given, and that the runner
+Pins that the parity and lockfile checks can still fail, running each
+over a scratch copy of the files it reads with one file altered, that
+a pattern matching nothing reads as the message it was given, that the
+owner comparison reads the catch-all's owners alone, and that the runner
 comparison leaves out a job calling a reusable workflow.
 """
 
@@ -43,6 +44,56 @@ from tidemark.repo.pins import LockCheck, ParityCheck
                 subject     = "authors"
             ),
             id = "parity-citation-authors"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = "CITATION.cff",
+                pattern     = r"(alias +: )\S+",
+                replacement = r"\1someone",
+                subject     = "author logins"
+            ),
+            id = "parity-citation-aliases"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = ".github/CODEOWNERS",
+                pattern     = r"@\S+",
+                replacement = "@someone",
+                subject     = "author logins"
+            ),
+            id = "parity-codeowners"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = ".github/CODEOWNERS",
+                pattern     = r"^\*",
+                replacement = "/docs/",
+                subject     = "author logins"
+            ),
+            id = "parity-codeowners-unassigned"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = ".github/CODEOWNERS",
+                pattern     = r"\Z",
+                replacement = "*   @someone\n",
+                subject     = "author logins"
+            ),
+            id = "parity-codeowners-last-catch-all"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = ".github/CODEOWNERS",
+                pattern     = r"\Z",
+                replacement = "*\n",
+                subject     = "author logins"
+            ),
+            id = "parity-codeowners-unowned"
         ),
         param(
             Altered(
@@ -392,17 +443,59 @@ def test_a_pattern_matching_nothing_reads_as_its_message():
     ) == "carries no badge line"
 
 
-def test_an_edit_that_changes_nothing_makes_no_pair_differ(audited: Copy):
+@mark.parametrize(
+    "altered",
+    [
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = ".github/README.md",
+                pattern     = r"python\.svg",
+                replacement = "python.svg"
+            ),
+            id = "written-back"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = ".github/CODEOWNERS",
+                pattern     = r"(?m)^(\*.*)$",
+                replacement = r"\1 # the team"
+            ),
+            id = "codeowners-trailing-comment"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = ".github/CODEOWNERS",
+                pattern     = r"(?m)^(\*.*)$",
+                replacement = r"\1   "
+            ),
+            id = "codeowners-trailing-blanks"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = ".github/CODEOWNERS",
+                pattern     = r"\Z",
+                replacement = "*.md @someone\n"
+            ),
+            id = "codeowners-narrower-pattern"
+        )
+    ]
+)
+def test_an_edit_every_pair_reads_past_makes_none_differ(
+    altered : Altered,
+    audited : Copy
+):
     """
-    Asserts that an edit writing back what it matched makes no pair differ,
-    so a parity case passes only on the pair its own edit reaches.
+    Asserts that an edit no pair reads makes no pair differ, whether it
+    writes back what it matched or adds a trailing comment, trailing blanks,
+    or a later pattern only opening on `*` beside the CODEOWNERS catch-all,
+    whose owners alone the owner comparison reads, so a parity case passes
+    only on the pair its own edit reaches.
     """
-    assert Altered(
-        check       = ParityCheck,
-        path        = ".github/README.md",
-        pattern     = r"python\.svg",
-        replacement = "python.svg"
-    ).differing(audited) == set()
+    assert altered.differing(audited) == set()
 
 
 def test_the_parity_check_leaves_out_a_job_calling_a_reusable_workflow(audited: Copy):

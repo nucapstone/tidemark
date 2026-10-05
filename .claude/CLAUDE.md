@@ -26,6 +26,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 | Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
 | The monogram source, the Young Serif file, and the script that renders the marks | The parent-level `docs/identity/` | *Never as themselves, only as the SVG files they render under the repository's `docs/assets/`, whereas the faces a chart is drawn in ship with the package under `src/tidemark/figures/fonts/` beside their licenses* |
 | The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
+| The source of the board a session publishes for each visual decision, per `.claude/docs/docs-site.md` → A Board of Takes | The parent-level `docs/boards/` | *Never as itself, only as the take the user picks, built into the page or the widget it shapes* |
 
 The README, the site under the repository's `docs/`, and every issue and PR body read as a research project's rather than as a class submission.
 
@@ -53,7 +54,7 @@ The README, the site under the repository's `docs/`, and every issue and PR body
 
 **GitHub is the source of truth for every published asset.** A filed issue's body, a PR's title and body, an issue or PR comment, a release's notes, and a milestone's description all live on GitHub and are read back with `gh` rather than mirrored to a local file. A staged draft is deleted once the asset is filed, leaving the unfiled specs under `docs/unfiled/` as the only local artifacts of this kind, and the retrieval recipes live at `.claude/docs/gh-retrieval.md`.
 
-**Never cite local, non-tracked paths in GitHub-facing assets.** PR titles and bodies, issue titles, bodies, and comments, release notes, and commit messages reference only paths returned by `git ls-files`. Anything under the parent-level `docs/` (*`docs/unfiled/`, `docs/class/`, `docs/identity/`, `docs/papers/`*), memory files, and every other parent-level artifact are off-limits from these assets. A citation is judged by whether `git ls-files` returns it rather than by the directory it sits in, so the repository's own `docs/` is citable and a path that merely looks in-repo is not. The one exception is a spec whose own requirements make a path tracked, which names that path freely, since `git ls-files` returns it by the time the closing pull request merges. Before publishing any text that will render on GitHub, scan it and strip or inline any local reference.
+**Never cite local, non-tracked paths in GitHub-facing assets.** PR titles and bodies, issue titles, bodies, and comments, release notes, and commit messages reference only paths returned by `git ls-files`. Anything under the parent-level `docs/` (*`docs/unfiled/`, `docs/class/`, `docs/identity/`, `docs/papers/`, `docs/boards/`*), memory files, and every other parent-level artifact are off-limits from these assets. A citation is judged by whether `git ls-files` returns it rather than by the directory it sits in, so the repository's own `docs/` is citable and a path that merely looks in-repo is not. The one exception is a spec whose own requirements make a path tracked, which names that path freely, since `git ls-files` returns it by the time the closing pull request merges. Before publishing any text that will render on GitHub, scan it and strip or inline any local reference.
 
 **Never link to GitHub `tree/` or `blob/` URLs.** They break when upstream files move or branches rename. Cite canonical documentation instead (*docs.astral.sh, the SWOT product pages at podaac.jpl.nasa.gov, readthedocs, a library's own docs site*). This rule applies to issue bodies, issue comments, PR bodies, release notes, and any other GitHub-facing prose.
 
@@ -254,13 +255,14 @@ Pushes batch, so approved work accumulates in local commits and reaches the bran
 
 ### The Approval Modal
 
-Every gate that waits on the user, covering a staged commit plan, a publish recipe, a findings list, and a **Proceed** handoff, raises its selection through a single-question, single-select `AskUserQuestion` modal rather than a wait for typed text, following the sequence at `/build` → The Approval Modal.
+Every gate that waits on the user, covering a staged commit plan, a publish recipe, a findings list, a visual decision's board, and a **Proceed** handoff, raises its selection through a single-question, single-select `AskUserQuestion` modal rather than a wait for typed text, following the sequence at `/build` → The Approval Modal. A visual decision's board is the one exception to a single question, since its modal asks one question per decision still open on the board, up to four per modal.
 
 - The message carrying the plan or the findings goes out first as a turn's final text, and the modal opens alone in the turn after, because the harness drops any text emitted in the same turn that raises a modal
 - The lead option is the approval itself (*Approve all, Run the commit, Push and open the PR*), a genuine fork earns its own option, and **Stop here** or **Apply none** fills the two-option minimum
+- A visual decision's board puts its address in each question and each open decision's lettered takes in that question's options, with no approval leading them, since a visual decision takes no default
 - A partial or redirecting reply (*"All but #3", "More bullets than that"*) arrives through the modal's auto *"Other"* option
 - A typed reply that arrives instead of a selection is honored as the selection it names, whereas after a reply that only comments on the message's shape, the message is redrafted and presented again
-- Under `/build --no-user` the message still goes out first, and the build then takes the lead option itself with no modal, recording in its log each choice it made between two options, per `/build` → Mode Selection → Unattended Mode, whereas the publish recipe of `/deliver` keeps its modal, which a build running as a subagent leaves to the session that launched it, along with the recipe's commands
+- Under `/build --no-user` the message still goes out first, and the build then takes the lead option itself with no modal, recording in its log each choice it made between two options, per `/build` → Mode Selection → Unattended Mode, whereas a visual decision's board, per `/build` → Step 5, and the publish recipe of `/deliver` keep their modals, which a build running as a subagent leaves to the session that launched it, along with the recipe's commands
 
 ---
 
@@ -278,6 +280,7 @@ tidemark/
 │   │   └── <milestone>/          0.1/, 0.2/, and so on, named for the milestone each spec is planned for
 │   ├── papers/                   The PDF of each study in the bibliography, named for its BibTeX key
 │   ├── identity/                 The monogram source, the Young Serif file, and the script that renders the marks
+│   ├── boards/                   The source of the board a session publishes for each visual decision
 │   └── class/                    Class-facilitative material that never enters the repository
 └── worktrees/
     ├── main/                     A worktree on main, materialized when wanted as a baseline
@@ -368,8 +371,8 @@ Each worktree is the repository:
 │   │                             task /cleanup runs
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · swot) ·
-│                                 login · schedule), docs/ (render), gha/ (cut · prune · reuse ·
-│                                 summarize · sync/ (labels · rulesets), beside task_io.py,
+│                                 login · schedule), docs/ (render), gha/ (cut · lint · prune ·
+│                                 reuse · summarize · sync/ (labels · rulesets), beside task_io.py,
 │                                 holding the input and output the GitHub tasks share), lock/ (check ·
 │                                 sync), py/ (collect · cover · format · lint · test), repo/ (audit ·
 │                                 bump · tally · verify), site/ (build · cover · draw · install ·
@@ -477,6 +480,7 @@ Each worktree is the repository:
 | `node` | `26.9.0` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `docs/node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
 | `python` | `3.14.6` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
 | `uv` | `0.12.13` | Environment, lockfile, and script runner, which `required-version` in `[tool.uv]` holds every machine to |
+| `zizmor` | `1.30.1` | The workflow auditor `gha:lint` runs over `.github/`, one checksummed binary installed through mise's aqua backend, the backend mise's registry lists first for the short name |
 
 Every cache sits under `.cache/<tool>/`, which `.gitignore` excludes, and `.claude/docs/reproducibility.md` → Caches names the setting that routes each one there.
 
@@ -496,7 +500,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | `mise relock` | `lock:sync` | Re-resolves every lockfile against its manifest, `uv.lock` and each script's lockfile through `uv lock --no-locked`, which lifts the `UV_LOCKED` the `[env]` block sets, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `mise tally` | `repo:tally` | Prints the pooled total of both suites' last coverage runs as the whole number the README badge reads, and under `-- --publish-to <directory>` writes it into `coverage.json` there beside `coverage-history.json`, the recent totals read back from the deployed site with this workflow run's added. Under `-- --reused <directory>` it reads a suite's totals from the report `gha:reuse` unpacked there instead, refusing any count that is not a whole number no smaller than zero |
 | `mise test` | `py:test` | `pytest` through `.mise/bin/pytest`, forwarding any further arguments |
-| `mise verify` | `repo:verify` | Every check a pull request runs, depending on `lock:check`, `py:lint`, `py:cover`, `repo:audit`, and the site's `site:build`, `site:cover`, `site:scour`, `site:linkcheck`, `site:lint`, `site:proof`, and `site:typecheck` |
+| `mise verify` | `repo:verify` | Every check a pull request runs, depending on `gha:lint`, `lock:check`, `py:lint`, `py:cover`, `repo:audit`, and the site's `site:build`, `site:cover`, `site:scour`, `site:linkcheck`, `site:lint`, `site:proof`, and `site:typecheck` |
 | | `data:browse` | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, with the settings and the revision of the code that computed each run, forwarding flags such as `--port` and stopping with a message when no run is recorded yet |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
@@ -518,13 +522,14 @@ Building tasks is part of development, so an operation run by hand more than onc
 | `mise typecheck` | `site:typecheck` | `tsc` over the site's TypeScript under the strict settings `@vue/tsconfig` sets, refusing a single-file component it cannot read |
 | | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, a banned word, and a Key Changes bullet that only supports another, and holds a draft opening on frontmatter to the checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes names, declared inline in `.mise/config.toml` beside the hook task |
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, each run by the runner's own `python3`, and the workflow step summary, written through `uv run --exact --locked --script` against `summarize.py.lock` from the templates under `.github/scripts/summaries/` |
+| | `gha:lint` | zizmor over the workflows and the composite action under `.github/`, failing on any finding, as annotations under GitHub Actions, and running its online audits wherever `GH_TOKEN`, `GITHUB_TOKEN`, or `ZIZMOR_GITHUB_TOKEN` holds a token, as the step running each `🌊 CI` row's command sets the last |
 | | `gha:reuse` | Unpacks each named coverage report a run of the deployed tree attached into a directory named for the report under `--into`, and emits each report's address as a workflow step output named for it. The runs it reads are the newest of each workflow on the head of the pull request that merged `COMMIT`, wherever that run succeeded on the same tree |
 | | `gha:sync:labels`, `gha:sync:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |
 | | `hooks:sweep` | Clears the scratch one issue's sessions left under `/tmp` whatever its age, keeping an entry still in use or one a spec under the parent-level `docs/unfiled/` names, declared inline in `.mise/config.toml` and run by `/cleanup` once the issue's pull request merges |
 | | `workspace:link` | Links this checkout's `agents`, `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them, and stops with a message when the checkout it runs in sits in no `worktrees` directory or a real file or directory already sits where a link belongs |
 
-The GitHub-side plumbing under `gha/` takes no alias and surfaces only as `mise run gha:<name>`, each name a verb, with a registry sync naming its registry after the verb, as `gha:sync:labels` does. The tasks under `.mise/tasks/data/` take no alias either, and neither does `workspace:link`, since a full name such as `mise run data:clean` says what the task acts on, and a `site` task takes one only where the word names nothing else, per `.claude/docs/taxonomy.md` → Mise Tasks. After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.
+Every task under `gha/`, the GitHub-side plumbing and the lint over the workflows alike, takes no alias and surfaces only as `mise run gha:<name>`, each name a verb, with a registry sync naming its registry after the verb, as `gha:sync:labels` does. The tasks under `.mise/tasks/data/` take no alias either, and neither does `workspace:link`, since a full name such as `mise run data:clean` says what the task acts on, and a `site` task takes one only where the word names nothing else, per `.claude/docs/taxonomy.md` → Mise Tasks. After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.
 
 ---
 
@@ -540,7 +545,7 @@ Tests live under `tests/` and run through `pytest`, with the strategy, the fixtu
 | `syrupy` | `<package>/fixtures/<module>/` | Snapshots the CLI help text, the `gh` commands each draft path runs, and the commands the bump runs as plain files, so a change to the interface or to what a task sends GitHub is reviewed as a diff |
 | `hypothesis` | Property tests | Pins an invariant over generated inputs, its built-in `ci` and `default` profiles tuned for the composites under `tests/common/strategies.py` that draw a station table column by column, since pandera's polars backend synthesizes none |
 | `pytest-randomly` | Every run | Shuffles the order and seeds the generators, so an order-dependent test fails early |
-| Task tests | `tests/tasks/` | One module per task, each pinning what its task decides and each detailed at `.claude/docs/testing.md`, with `pytest-subprocess` answering every `uv`, `git`, and `gh` command a Python task runs and a stand-in placed first on the path answering each command a bash task runs, since coverage leaves `.mise/tasks/` out and the `🌊 CI` rows run only `lock:check`, `repo:audit`, `py:lint`, and `py:cover` |
+| Task tests | `tests/tasks/` | One module per task, each pinning what its task decides and each detailed at `.claude/docs/testing.md`, with `pytest-subprocess` answering every `uv`, `git`, and `gh` command a Python task runs and a stand-in placed first on the path answering each command a bash task runs, since coverage leaves `.mise/tasks/` out and the `🌊 CI` rows run only `gha:lint`, `lock:check`, `repo:audit`, `py:lint`, and `py:cover` |
 
 A change carries its tests in the same commit as the code, and a test pins behavior a reader can check against the data (*a datum transform round-trips, a pass matched to the right gauge, a fetch that caches under the expected path*) rather than a line count.
 

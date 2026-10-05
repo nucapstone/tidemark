@@ -6,11 +6,11 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 
 | **Workflow** | **Fires On** | **Jobs** |
 |---|---|---|
-| `🌊 CI` (*`ci.yml`*) | A pull request touching anything outside the directories only the site reads, and `workflow_dispatch` | *One `check` matrix holding `🪝 Lockfile`, `🦈 Audit`, `🪻 Prose`, and `🤿 Suite`, then the `⚓ All Clear` gate* |
+| `🌊 CI` (*`ci.yml`*) | A pull request touching anything outside the directories only the site reads, and `workflow_dispatch` | *One `check` matrix holding `🪝 Lockfile`, `🦈 Audit`, `🪻 Prose`, `🤿 Suite`, and `🗝️ Workflows`, then the `⚓ All Clear` gate* |
 | `🌊 Site` (*`site.yml`*) | A pull request touching `docs/`, the site's tasks or workflow, or the pins a build reads, and `workflow_dispatch` | *One `check` matrix holding the site rows, then its own `⚓ All Clear` gate* |
 | `🌊 Draft` (*`draft.yml`*) | Every push to `main`, and `workflow_dispatch` | *One `🌊 Draft` job that creates, refreshes, or denies the draft release, then the `⚓ All Clear` gate that writes the workflow step summary* |
 | `🌊 Pages` (*`pages.yml`*) | A push to `main`, and `workflow_dispatch` | *A `🌊 Build` job that reuses each coverage report the merged pull request's runs attached on the tree it deploys, runs under coverage each suite whose report no such run holds and attaches that suite's HTML report, writes the pooled total and its history into `docs/public/`, and builds the site with VitePress, a `🌊 Pages` job that deploys the result, then the `⚓ All Clear` gate* |
-| `🌊 Warm` (*`warm.yml`*) | A push to `main` touching the composite action, the workflow itself, the mise pins and their lockfile, or `docs/bun.lock`, which are the files a cache key is built from, and `workflow_dispatch` | *A `🦪 Sweep` job that installs every tool and the site's packages so the full tool archive and Bun's cache are saved, a `🎒 Package Kit` and a `🎒 Site Kit` job that each install one tool subset and save its archive, a `🧹 Prune` job that holds `actions: write` and deletes the replaced entries, then the `⚓ All Clear` gate that writes the workflow step summary* |
+| `🌊 Warm` (*`warm.yml`*) | A push to `main` touching the composite action, the workflow itself, the mise pins and their lockfile, or `docs/bun.lock`, which are the files a cache key is built from, and `workflow_dispatch` | *A `🦪 Sweep` job that installs every tool and the site's packages so the full tool archive and Bun's cache are saved, a `🎒 Package Kit`, a `🎒 Site Kit`, and a `🎒 Workflow Kit` job that each install one tool subset and save its archive, a `🧹 Prune` job that holds `actions: write` and deletes the replaced entries, then the `⚓ All Clear` gate that writes the workflow step summary* |
 
 Every job names its runner image by release, `ubuntu-26.04`, rather than by the `ubuntu-latest` label, which GitHub moves onto a newer image on its own schedule. `ubuntu-26.04` is also the release whose own `python3` is the 3.14 the project pins, which `cut.py` and `prune.py` run on.
 
@@ -22,6 +22,7 @@ The CI rows, each a `mise run` of one task:
 | `🦈 Audit` | `repo:audit` | `mise audit` | Any check below fails |
 | `🪻 Prose` | `py:lint` | `mise lint` | The formatter reports a rewrite or a lint finding, each shown as an annotation on the changed line through `--output-format github` |
 | `🤿 Suite` | `py:cover` | `mise cover` | A test fails under coverage, or the project total falls below the 95% `fail_under` threshold |
+| `🗝️ Workflows` | `gha:lint` | | zizmor reports a finding in a workflow or in the composite action, each shown as an annotation through `--format github` |
 | `🪚 Build` | `site:build` | `mise build` | VitePress fails to build a page, or a link between pages leads nowhere |
 | `🧽 Lint` | `site:lint` | | Oxlint reports a finding in the site's TypeScript |
 | `🚩 Types` | `site:typecheck` | `mise typecheck` | `tsc` reports a type error in the site's TypeScript |
@@ -34,6 +35,9 @@ The CI rows, each a `mise run` of one task:
 - The `🪝 Lockfile` row reaches the network, in that `uv audit --locked` checks `uv.lock` and each task script's lockfile against its manifest before querying the OSV database for an advisory against each package the lockfile pins and checking each one for an adverse status such as deprecation or quarantine, which it reports without failing the row, while `bun audit` queries the npm registry for each package `docs/bun.lock` pins
 - `uv audit` is a preview in uv 0.12, which `preview-features` under `[tool.uv]` in `pyproject.toml` turns on without its warning, and it exits nonzero when the OSV database cannot be reached, so an outage fails the row, rather than passing it
 - An advisory the project accepts is named by its ID in `ignore` under `[tool.uv.audit]` in `pyproject.toml`, or in an `--ignore` on the `bun audit` line of `lock:check`, with a comment beside the ID giving the reason it is accepted, since neither list has a field for one
+- The `🗝️ Workflows` row runs zizmor under its default `regular` persona, the setting that decides which kinds of finding it reports, which leaves out the findings zizmor marks pedantic. On this tree those are a missing version comment beside a pin and a missing comment above a permissions block, since a workflow here carries no comment, per Action Manifests and Pins below and `code-comments.md`, and a matrix value expanded into a `run` line, since each such value is a command the workflow file itself declares
+- The step running each row's command hands zizmor the workflow token as `ZIZMOR_GITHUB_TOKEN`, a variable no other tool reads. The token turns on zizmor's online audits, the ones that read GitHub's API for the commits, tags, and advisories behind each pinned action, and it reaches no step it did not reach before, since `jdx/mise-action` exports it as `MISE_GITHUB_TOKEN` to every later step of a job it provisions. A refused or unreachable API fails the row rather than passing it, and a clone with none of `GH_TOKEN`, `GITHUB_TOKEN`, or `ZIZMOR_GITHUB_TOKEN` set runs the offline audits alone
+- A finding the project accepts is named under `ignore` for its audit in `.github/zizmor.yml`, which zizmor finds by searching from the repository root, with a comment beside the entry giving the reason it is accepted, since that list has no field for one
 - Each concern takes its own row because the user chose a distinct red check per cause, and folding two into a broader row would leave one red check that no longer names which cause broke
 - The site's rows sit in a workflow of their own, so the frontend and the package are read and managed apart, and each workflow carries the path filter its own rows read, per Workflows Skip With Their Paths below. Both end on a gate job of the same name, so the ruleset requires one check that whichever workflow ran reports, which is what lets a filter skip a whole workflow without stranding the merge
 - The `🪚 Build` row is what runs VitePress's dead-link check before a merge, since `🌊 Pages` builds only on a push to `main`, and the `⛓️ Links` row covers what that check leaves out, per `.claude/docs/docs-site.md` → The Build’s Own Checks
@@ -50,6 +54,7 @@ Each check is a class under `tidemark.repo` that extends `Check`, and its `scan`
 - A README badge's pill takes a color other than Toronto as `Palette.shipped()` declares it
 - The README's Python badge, the formatter's `target-version`, the `requires-python` the summary task declares, or the minor of the `python` mise pins diverges from the manifest's `requires-python`
 - The `CITATION.cff` version, authors, license, or repository address diverges from the manifest's
+- The owners `.github/CODEOWNERS` assigns every path to diverge from the GitHub logins `CITATION.cff` gives the authors as their aliases
 - The title or copyright holders of `LICENSE.md` diverge from the manifest's license or authors
 - The hatchling build requirement is not an exact pin
 - The Jinja version the summary task declares diverges from the one `uv.lock` resolves
@@ -62,6 +67,7 @@ Each check is a class under `tidemark.repo` that extends `Check`, and its `scan`
 - A mark the palette declares is missing, the hexes it carries differ from the ones the palette names for it, or a drawing in a folder a declared mark sits in is one the palette declares no mark for
 - A workflow ends on no gate job, a gate job sets no name or does not wait for every other job, or a required check names no gate job
 - A job other than a gate, or a workflow step inside a composite action, writes to the workflow step summary
+- A template under `.github/scripts/summaries/` other than `base.md.j2` is named for no workflow, or names a word through `Cut` or `Result` that the set does not declare
 - An action manifest carries a YAML anchor, which the runner's manifest parser rejects
 - A task fails `mise tasks validate`
 - A `uv run` a task or a script under `.mise/bin/` invokes does not open its arguments on `--exact --locked`, which a script declaring its own dependencies follows with `--script` and satisfies from the lockfile beside it
@@ -79,6 +85,7 @@ Each check is a class under `tidemark.repo` that extends `Check`, and its `scan`
 Each pull-request workflow ends on a gate job named `⚓ All Clear` that runs `if: always()`, reads the `needs` context as JSON, writes a workflow step summary, and exits with the verdict. The ruleset therefore requires one check per workflow rather than one per row, and a reader opens the workflow run's summary to see what passed in one line.
 
 - The gate provisions the toolchain through the composite action and then runs `mise run gha:summarize`, which fills in the template under `.github/scripts/summaries/` named for the workflow's file, falling back to `base.md.j2`, and reads the branch and the commit from the variables the runner sets. `summarize.py` fills it in through minijinja, which it declares in its own inline script metadata and reaches through the `uv run --exact --locked --script` shebang rather than on the runner's interpreter, with `summarize.py.lock` beside it holding the version and hash of minijinja, which depends on no other package
+- A template names each word of a closed set `.mise/tasks/gha/task_io.py` declares through the set, as `Cut.CREATED` for the `created` path `gha:cut` emits or `Result.SKIPPED` for a job's result, so the `🦈 Audit` row fails a word its set lacks
 - The gate reads the result of every job it waited on as one verdict, so any failed row fails it, and the `🌊 Draft` summary names which of the created, refreshed, and denied paths the cut took, where a denied cut and a cut that reached none of them both fail the job the gate reads
 - Every summary links each coverage report its workflow run attached, reading the `python-coverage` and `site-coverage` outputs a job exposes, and names the commit `COMMIT` carries, which `ci.yml` and `site.yml` set to the head of the pull request's branch rather than the merge commit the runner checks out
 - The `🦈 Audit` row confirms that the context the ruleset requires is the name of a gate job some workflow carries, so renaming the gate fails the pull request before it can strand the ruleset
@@ -109,7 +116,8 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 | `🪝 Lockfile`, the `🌊 Build` job of `🌊 Pages`, `🦪 Sweep` | *Every pinned tool* | `bun` |
 | `🦈 Audit`, `🪻 Prose`, `🤿 Suite`, every `⚓ All Clear` gate | `python uv` | *None* |
 | The site rows | `aqua:lycheeverse/lychee bun node` | `bun` |
-| `🎒 Package Kit`, `🎒 Site Kit` | *The subset each is named for* | *None* |
+| `🗝️ Workflows` | `zizmor` | *None* |
+| `🎒 Package Kit`, `🎒 Site Kit`, `🎒 Workflow Kit` | *The subset each is named for* | *None* |
 
 - The composite takes a `save` input defaulting to `false`, which becomes `cache_save` on `jdx/mise-action` and selects `actions/cache/restore` or `actions/cache` for each package cache. Every caller therefore restores whatever it finds, and only a caller passing `save: 'true'` writes anything back
 - The `caches` input names the package caches a job restores, which is `bun` alone, Bun's install cache keyed on the hash of `docs/bun.lock`. uv's cache is left out on the evidence of the store itself, in that an entry `🌊 Warm` saved held **109,949 bytes** beside a tool archive of 108 MB, because `uv cache prune --ci` keeps only the wheels built from source and the package builds none, so every row downloaded its wheels whether or not the restore ran. A dependency that builds from source would be the reason to bring it back
@@ -133,6 +141,8 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 - GitHub resolves YAML anchors in workflow files, whereas its action-manifest parser rejects them with `Anchors are not currently supported`, so an anchor stays legal in a workflow and forbidden inside `.github/actions/provision/action.yml`, with the `🦈 Audit` row failing on any anchor in a manifest. Neither `actionlint` nor `yaml.safe_load` catches this, so a green local lint is no evidence
 - Every `uses:` outside the repository names a full commit SHA, the repository's Actions settings require it, and the `🦈 Audit` row fails when the same action is pinned to two commits in two homes
 - A pin carries no trailing version comment, because a comment drifts, and no dependency bot runs, so a pin moves by hand through a spec that names the new commit
+- Every workflow step names the provisioning action in GitHub's self-repository form, `$/.github/actions/provision`, which GitHub resolves at the commit the workflow is running, rather than from whatever the workspace holds when the step starts, per [Find and customize actions](https://docs.github.com/actions/how-tos/write-workflows/choose-what-workflows-do/find-and-customize-actions). The form needs runner 2.336.0 or later, and zizmor's `self-repository` audit fails a step that names it through `./`
+- Every `actions/checkout` step sets `persist-credentials: false`, since no later step in any job runs a git command against the remote, and zizmor's `artipacked` audit fails a checkout that leaves the job's token where git reads it for the rest of the job
 
 ## The Registries
 
