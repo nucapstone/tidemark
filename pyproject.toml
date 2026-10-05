@@ -87,9 +87,10 @@ title     = "Python coverage of ${COMMIT-the working tree}"
 output = ".cache/coverage/py/coverage.json"
 
 [tool.coverage.report]
-fail_under   = 95
-precision    = 2
-show_missing = true
+fail_under                 = 95
+include_namespace_packages = true
+precision                  = 2
+show_missing               = true
 
 [tool.coverage.run]
 branch    = true

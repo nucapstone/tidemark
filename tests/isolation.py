@@ -6,12 +6,13 @@ connection, and the mark that lets a `network` test open one.
 """
 
 from collections.abc import Iterator
-from conftest        import Withheld, pytest_collection_modifyitems
 from os              import environ
 from pathlib         import Path
 from pytest          import FixtureRequest, fixture, mark, param, raises, warns
 from pytest_socket   import SocketBlockedError
 from socket          import create_connection
+from sys             import modules
+from tests.conftest  import Withheld, pytest_collection_modifyitems
 from unittest.mock   import patch
 
 
@@ -78,12 +79,13 @@ def test_the_shell_carries_no_variable_that_changes_a_result(name: str):
     assert name not in environ
 
 
-def test_the_terminal_reports_as_dumb():
+def test_the_suite_loads_its_conftest_once():
     """
-    Asserts that `TERM` reads as `dumb`, which stops a console writing to a
-    real terminal from choosing a color system.
+    Asserts that `tests/conftest.py` is loaded only as the `tests.conftest`
+    module pytest registers, since importing it as `conftest` under
+    `--import-mode=importlib` would load the file a second time.
     """
-    assert environ["TERM"] == "dumb"
+    assert "conftest" not in modules
 
 
 @mark.parametrize(
@@ -101,3 +103,11 @@ def test_each_group_carries_the_description_written_beneath_it(group: str, held:
     reason the variables in that group are cleared.
     """
     assert held in Withheld.model_fields[group].description
+
+
+def test_the_terminal_reports_as_dumb():
+    """
+    Asserts that `TERM` reads as `dumb`, which stops a console writing to a
+    real terminal from choosing a color system.
+    """
+    assert environ["TERM"] == "dumb"

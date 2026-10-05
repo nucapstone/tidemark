@@ -83,6 +83,14 @@ class Command:
         )
 
     @classmethod
+    def read(cls, path: Path) -> Self:
+        """
+        Reads the task file at `path`, whose shebang names the interpreter
+        that runs it.
+        """
+        return cls(path.read_text(encoding="utf-8"))
+
+    @classmethod
     def tasks(cls) -> dict[str, Self]:
         """
         Reads every inline task `.mise/config.toml` declares, keyed by its
