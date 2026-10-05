@@ -5,7 +5,7 @@ argument-hint: <issue number, e.g. 12> [--polish] [--no-user]
 arguments: [issue]
 ---
 
-Arguments: **$ARGUMENTS**, where the issue number comes first, ahead of any flag, since the skill's one named argument takes the first word given, `--polish` runs the polish mode below, `--no-user` runs either mode unattended, and anything else runs the full sequence from Step 1.
+Arguments: **$ARGUMENTS**, where the issue number comes first, ahead of any flag, because the skill's one named argument takes the first word given. After it, `--polish` runs the polish mode below, `--no-user` runs either mode unattended, and anything else runs the full sequence from Step 1.
 
 Paths for this issue:
 
@@ -140,7 +140,7 @@ Under `--no-user`, the build runs every step and every round in the order Critic
    An attended session that finds the file sets `mode` to `"attended"` and leaves the lists as they stand.
 3. Reread the setting at the start of every round in either mode, with `test -f .cache/build/$issue.json && jq -r .mode .cache/build/$issue.json`, so a session whose context was summarized carries on in the mode the file names rather than in whatever mode the summary happens to mention
 4. Take **Approve all** wherever a round would raise the approval modal, and the lead option (*Proceed to `/commit`, Proceed to `/deliver`*) wherever a handoff would. The message that would have preceded the modal still renders first, but neither `AskUserQuestion` nor its background nudge is raised, so no round ends the turn.
-5. Take the option that stays inside the spec and adds no package wherever a round surfaces a fork, a primitive needing a new dependency, or a question Step 5 would escalate, and record each such choice in `decisions`
+5. Take the option that stays inside the spec wherever a round surfaces a fork or a question Step 5 would escalate, and record each such choice in `decisions`. Where a maintained package's primitive replaces hand-rolled code, adopt the package instead, recording in `decisions` the package, its version, and what it replaces, per `CLAUDE.md` → Upstream Primitives First
 6. Commit through `/commit` without its modal once every round through Step 13b is complete, per Critical Rule 4, and then run Step 14a before `/deliver`
 
 The log records only the choices made in the user's place, so a round whose findings are all applied under **Approve all** adds no entry. `/deliver` sets the log out ahead of its publish recipe, where the user reverses any entry before the push, and the PR body credits each choice to the mode rather than to the user.
@@ -227,7 +227,7 @@ Before planning the code, answer the question a careful researcher asks at the s
 
 ## Step 4: Hunt Installed Primitives
 
-For every shape the spec calls for, hunt the installed stack for the primitive before sketching any hand-rolled logic, per `/tighten` → Primary Lens, verifying each candidate's signature against the locked version with `mise x -- uv run --locked python -c "import inspect, ..."`. Fall back to a hand-rolled block only when no primitive fits, and name why in a one-line `#` comment so a later round does not re-investigate. A primitive that would need a new package waits for the user's go-ahead, since a fresh dependency is an environment change, and it lands in `pyproject.toml` as a bare name in its alphabetical position followed by `mise relock`. Under `--no-user` the package is not added, and the hand-rolled block lands with its `#` comment and a `decisions` entry naming the package it stands in for.
+For every shape the spec calls for, hunt the installed stack for the primitive before sketching any hand-rolled logic, per `/tighten` → Primary Lens, verifying each candidate's signature against the locked version with `mise x -- uv run --locked python -c "import inspect, ..."`. Fall back to a hand-rolled block only when no primitive fits, and name why in a one-line `#` comment so a later round does not re-investigate. A primitive that needs a new package follows `CLAUDE.md` → Upstream Primitives First, landing in `pyproject.toml` as a bare name in its alphabetical position followed by `mise relock`, after the user's go-ahead in an attended session and with a `decisions` entry under `--no-user`.
 
 ## Step 5: Resolve Ambiguities
 
