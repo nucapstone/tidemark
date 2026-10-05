@@ -11,6 +11,7 @@ const FRONT = vi.hoisted((): Record<string, unknown> => ({}))
 vi.mock('vitepress', () => ({ useData: () => ({ frontmatter: { value: FRONT } }) }))
 
 import { frontPage }             from '../../../../lib/config/front-page.ts'
+import authors                   from '../../../../lib/rendered/authors.json' with { type: 'json' }
 import { FRONT_KEY, type Front } from '../../../../lib/shared/site/content-schemas.ts'
 import { PARTNERS, Team }        from '../../../../theme/components/front/team.ts'
 import { test }                  from '../../../common/mounting.ts'
@@ -21,8 +22,10 @@ describe('the team', () => {
   const team = mount(Team, { slots: { default: () => h('p', { class: 'said' }, 'Advised by a professor.') } })
   const said = FRONT[FRONT_KEY] as Front
 
-  test('stamps every author the repository names around the disk’s rim', () => {
-    expect(team.get('.tm-disk-authors').text()).toBe(said.authors.join(' · ').toUpperCase())
+  test('links every author the citation names round the disk’s rim, in its order, to their profile', () => {
+    expect(team.findAll('.tm-disk-author')
+      .map(link => [link.attributes('href'), link.get('.tm-disk-name').text()]))
+      .toStrictEqual(authors.map(author => [author.profile, author.name.toUpperCase()]))
   })
 
   test('stamps the address the site publishes at under the wordmark', () => {

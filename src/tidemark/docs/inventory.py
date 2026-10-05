@@ -20,6 +20,7 @@ from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import StationSchema
 from tidemark.identity.schemas  import Report
 from tidemark.pipeline.graph    import Graph
+from tidemark.repo.schemas      import Citation
 from tidemark.repo.tree         import Tree
 from tidemark.swot.schedule     import Schedule
 
@@ -63,6 +64,11 @@ class Outputs(RootModel[list[Output]]):
                 name     = "coverage",
                 page     = Path(Coverage().get_option("html:extra_css")),
                 rendered = lambda: Report.shipped().stylesheet
+            ),
+            Document.json(
+                name  = "authors",
+                page  = RENDERED / "authors.json",
+                value = lambda: Citation.read(tree).listed
             ),
             Document.json(
                 name  = "fields",

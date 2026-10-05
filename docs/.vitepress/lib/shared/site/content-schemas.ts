@@ -28,13 +28,12 @@ interface Headed {
 
 /**
  * What the front page's own sections read from the repository as the site
- * builds, meaning the address the site publishes at, the authors, and the code
- * block the Reproduce section opens on as the site renders it, which the
- * configuration sets on the page's frontmatter under `FRONT_KEY`.
+ * builds, meaning the address the site publishes at and the code block the
+ * Reproduce section opens on as the site renders it, which the configuration
+ * sets on the page's frontmatter under `FRONT_KEY`.
  */
 export interface Front {
   address : string
-  authors : readonly string[]
   setup   : string
 }
 
