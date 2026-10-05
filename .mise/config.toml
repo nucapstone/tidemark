@@ -30,6 +30,12 @@ hint        = "Check https://dashboard.hohonu.io/ for an outage before rerunning
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://dashboard.hohonu.io/"
 timeout     = "15s"
 
+[doctor.checks.jq]
+description = "`jq` is installed, which `.claude/hooks/hook.sh` reads each hook payload's `cwd` through"
+hint        = "On Ubuntu, WSL included, run `sudo apt install -y jq`, and elsewhere install it through the system's package manager."
+run         = "command -v jq"
+timeout     = "5s"
+
 [doctor.checks.lockfile]
 description = "`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, and no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins"
 hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package a published advisory names to the version the advisory gives as fixed. Where `uv audit` or `bun audit` could not reach its advisory database, rerun once the network is back."
@@ -107,3 +113,4 @@ gh                        = "2.101.0"
 node                      = "26.9.0"
 python                    = "3.14.6"
 uv                        = "0.12.13"
+zizmor                    = "1.30.1"

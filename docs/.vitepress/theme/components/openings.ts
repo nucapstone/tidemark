@@ -50,10 +50,20 @@ const Faces   = defineAsyncComponent(async () => (await import('./identity/faces
  */
 const FetchLanes = defineAsyncComponent(async () => (await import('./gauges/lanes/lanes.ts')).FetchLanes)
 /**
+ * The network's cycle, loaded apart from the theme, since it carries the pass
+ * schedule it plays.
+ */
+const NetworkCycle = defineAsyncComponent(async () => (await import('./front/cycle/cycle.ts')).NetworkCycle)
+/**
  * The palette's widget, loaded only on the identity page, since its curve reads
  * each ramp step's lightness and contrast through culori.
  */
 const Palette = defineAsyncComponent(async () => (await import('./identity/palette/palette.ts')).Palette)
+/**
+ * The promises each table's check keeps, loaded only on the page that sets
+ * them, as the analysis graph is, since both lay the graph out through dagre.
+ */
+const TablePromises = defineAsyncComponent(async () => (await import('./analysis/promises.ts')).TablePromises)
 /**
  * The ring map, loaded only on the schedule page, since it carries the pass
  * schedule the page draws from.
@@ -80,6 +90,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   calendar        : ({ words }) => h(Calendar, null, { default: words }),
   coast           : () => h(CoastMap),
   'command-line'  : () => h(CommandLine),
+  cycle           : () => h(NetworkCycle),
   emblems         : ({ words }) => h(Emblems, null, { default: words }),
   faces           : ({ words }) => h(Faces, null, { default: words }),
   graph           : () => h(AnalysisGraph),
@@ -87,6 +98,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   inputs          : ({ words }) => inputs(words),
   lanes           : ({ words }) => h(FetchLanes, null, { default: words }),
   palette         : ({ words }) => h(Palette, null, { default: words }),
+  promises        : () => h(TablePromises),
   'reading-order' : () => h(ReadingOrder),
   ring            : ({ words }) => h(RingMap, null, { default: words }),
   roles           : ({ words }) => h(Roles, null, { default: words }),

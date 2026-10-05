@@ -1,6 +1,7 @@
 """
-Pins how `hooks.shell` reads a command line, meaning the argument vectors it
-finds, the wrappers it strips, the nested scripts it follows, and the files
+Pins how `hooks.shell` reads a command line, meaning the argument vectors
+it finds, the wrappers and launchers it strips, the operator joining each
+command to the ones before it, the nested scripts it follows, and the files
 it reports as written.
 """
 
@@ -118,13 +119,27 @@ def test_parse_strips_each_wrapper(wrapper: str):
         param("arch -arm64e git stash", id="arch-name-ending-on-a-valued-letter"),
         param("exec -a name git stash", id="exec-argv0"),
         param("nice -n 5 git stash", id="nice-adjustment"),
-        param("time -o out.txt git stash", id="time-output")
+        param("time -o out.txt git stash", id="time-output"),
+        param("mise -C .claude x -- git stash", id="mise-cd"),
+        param("mise --cd=.claude exec -- git stash", id="mise-cd-joined"),
+        param("mise -qj 2 x -- git stash", id="mise-jobs-in-a-cluster"),
+        param("mise --no-config x node@26 -- git stash", id="mise-flag-and-a-tool"),
+        param("uv --directory x run git stash", id="uv-directory"),
+        param("uv --color never -q run git stash", id="uv-color-and-a-flag"),
+        param("uv run --color never git stash", id="uv-run-color"),
+        param("uv run --no-group dev git stash", id="uv-run-no-group"),
+        param("uv tool run --from x git stash", id="uv-tool-run"),
+        param("uv tool --color never run git stash", id="uv-tool-color-before-run"),
+        param("uvx --from x git stash", id="uvx"),
+        param("/usr/local/bin/uvx -p 3.14 git stash", id="uvx-by-its-path")
     ]
 )
 def test_parse_strips_the_value_a_wrapper_option_takes(command: str):
     """
-    Pins that the value an option of a wrapper takes is removed with it,
-    rather than read as the command the wrapper runs.
+    Pins that the value an option of a wrapper or a launcher takes is
+    removed with it, rather than read as the command the wrapper runs, and
+    that a launcher such as `uv run` or `mise exec` is removed past its own
+    options before and after its subcommand.
     """
     assert Script.parsed(command).commands == (("git", "stash"),)
 
@@ -147,6 +162,49 @@ def test_parse_splits_the_string_env_s_names(command: str):
     for its own options before the command.
     """
     assert Script.parsed(command).commands == (("git", "stash"),)
+
+
+@mark.parametrize(
+    "command",
+    [
+        param("mise -C x run drafts:lint body.md", id="mise-task"),
+        param("uv --directory x sync", id="uv-sync"),
+        param("uv tool list", id="uv-tool-list"),
+        param("uv --color never", id="options-alone")
+    ]
+)
+def test_parse_keeps_a_launcher_running_another_subcommand(command: str):
+    """
+    Pins that a launcher stays whole under a subcommand that runs no
+    command, or under no subcommand at all.
+    """
+    assert Script.parsed(command).commands == (tuple(command.split()),)
+
+
+@mark.parametrize(
+    ("command", "joins"),
+    [
+        param("cd /x && git stash; ls", ("", "&&", ""), id="and-then-a-semicolon"),
+        param("a || b | c && d", ("", "||", "||", "&&"), id="or-then-a-pipe"),
+        param("a 2>/dev/null && b > log", ("", "&&"), id="redirected-sides"),
+        param("a && (b; c)", ("", "&&", ""), id="subshell-opening-a-side"),
+        param("a\nb", ("", ""), id="newline"),
+        param("bash -c 'a && b'", ("", "", "&&"), id="nested-script"),
+        param("cat <<EOF && b\nx\nEOF", ("", "&&"), id="heredoc-opening-a-side"),
+        param("cat <<EOF || b\nx\nEOF", ("", "||"), id="heredoc-opening-an-or-side"),
+        param("cat <<EOF | b\nx\nEOF", ("", ""), id="heredoc-opening-a-pipe")
+    ]
+)
+def test_parse_reads_the_operator_joining_each_command(
+    command : str,
+    joins   : tuple[str, ...]
+):
+    """
+    Pins the `&&` or `||` joining each command to the list before it, read
+    through a redirection, a subshell, or a pipeline holding the command on
+    that side of the list, and the empty string a `;` or a newline leaves.
+    """
+    assert Script.parsed(command).joins == joins
 
 
 def test_parse_strips_wrappers_from_the_front_of_a_command():
@@ -183,11 +241,19 @@ def test_parse_removes_a_backslash_outside_quotes(
     assert Script.parsed(command).commands == commands
 
 
-@mark.parametrize("command", ["env", "/usr/bin/env FOO=1", "sudo"])
+@mark.parametrize(
+    "command",
+    [
+        param("env", id="env"),
+        param("/usr/bin/env FOO=1", id="env-by-its-path"),
+        param("sudo", id="sudo"),
+        param("mise x node@26", id="mise-exec-without-a-separator")
+    ]
+)
 def test_parse_records_nothing_for_a_wrapper_running_no_command(command: str):
     """
     Pins that a wrapper running no command, named bare or by its path,
-    records no command.
+    records no command, as `mise x node@26` runs none without a `--`.
     """
     assert Script.parsed(command).commands == ()
 

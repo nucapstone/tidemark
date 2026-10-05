@@ -1,5 +1,6 @@
-import title                    from '../../../../assets/title.svg?raw'
-import { describe, expect, it } from 'vitest'
+import title                         from '../../../../assets/title.svg?raw'
+import { type ElementNode, NodeTypes } from '@vue/compiler-dom'
+import { describe, expect, it }      from 'vitest'
 
 import { benchmarkDisk, partnerDisk } from '../../../lib/shared/front/disk.ts'
 import { DISK, PARTNER }              from '../../../lib/shared/front/schemas.ts'
@@ -9,10 +10,23 @@ import * as markup                    from '../../common/markup.ts'
 const STAMPING = {
   address     : 'tidemark.fyi',
   affiliation : ['Roux Institute', 'Northeastern University'],
-  authors     : ['Kaylee Faherty', 'Emma Morse', 'James Parkington']
+  authors     : [
+    { name: 'Ada Lovelace',    profile: 'https://github.com/ada' },
+    { name: 'Grace Hopper',    profile: 'https://github.com/grace' },
+    { name: 'Mary Somerville', profile: 'https://github.com/mary' }
+  ]
 }
 const DRAWN = benchmarkDisk(STAMPING)
 const HELD  = markup.elementsIn(DRAWN)
+const LINKS = markup.partsOf(HELD, 'tm-disk-author')
+/**
+ * How far along the top line's path one letter and the spacing after it run.
+ */
+const STEP = DISK.letters.size * (DISK.letters.advance + DISK.letters.spacing)
+/**
+ * How long the top line's path runs.
+ */
+const STRETCH = DISK.names.radius * 2 * DISK.names.span * svg.DEGREE
 
 /**
  * How far a point stands from the disk's middle, and how many degrees round
@@ -20,6 +34,45 @@ const HELD  = markup.elementsIn(DRAWN)
  */
 const polar = (x: number, y: number, middle = 160): [radius: number, degrees: number] =>
   [Math.hypot(x - middle, y - middle), Math.atan2(x - middle, middle - y) / svg.DEGREE]
+
+/**
+ * Where each point a path's numbers name stands about the middle, as its
+ * radius beside its degrees.
+ */
+const standingOn = (path: ElementNode, at: readonly number[]): number[] => {
+  const numbers = markup.numbersOf(markup.attributeOf(path, 'd'))
+  return at.flatMap(index => polar(numbers[index]!, numbers[index + 1]!))
+}
+
+/**
+ * The words a line of lettering stamps, and how far along its path it starts.
+ */
+const lettering = (text: ElementNode): [words: string, start: number] => {
+  const along = text.children.find(child => child.type === NodeTypes.ELEMENT)!
+  const words = along.children.map(child => child.type === NodeTypes.TEXT ? child.content : '').join('')
+  return [words, Number(markup.attributeOf(along, 'startOffset'))]
+}
+
+/**
+ * Where a name's letters begin and end round the rim, in degrees from the top.
+ */
+const spanOf = (text: ElementNode): number[] => {
+  const [words, start] = lettering(text)
+  return [start, start + words.length * STEP - DISK.letters.size * DISK.letters.spacing]
+    .map(along => along / DISK.names.radius / svg.DEGREE - DISK.names.span)
+}
+
+/**
+ * Each of `values` as a matcher that passes any number within a twentieth of
+ * it, the nearest a point written to a tenth of a unit stands.
+ */
+const near = (values: readonly number[]) => values.map(value => expect.closeTo(value, 1))
+
+/**
+ * The part carrying the class `role` inside the link of the name at `index`.
+ */
+const inLink = (index: number, role: string): ElementNode =>
+  markup.partsOf(HELD.filter(one => one.above.includes(LINKS[index]!)), role)[0]!
 
 const partOf = (named: string) => markup.partsOf(HELD, named)[0]!
 
@@ -47,16 +100,60 @@ describe('the benchmark disk', () => {
     expect([large, turn]).toStrictEqual([over, over])
   })
 
-  it('centers both lines of lettering just past halfway, since trailing spacing pulls them back', () => {
-    const paths = HELD.filter(one => one.node.tag === 'textPath')
-    expect(paths.map(one => markup.attributeOf(one.node, 'startOffset'))).toStrictEqual(['50.19%', '50.19%'])
-    expect(paths.map(one => markup.attributeOf(one.node, 'href')))
-      .toStrictEqual(['#tm-disk-names', '#tm-disk-foot'])
+  it('centers the foot’s lettering just past halfway, since trailing spacing pulls it back', () => {
+    const along = markup.partsOf(HELD, 'tm-disk-affiliation')[0]!.children[0] as ElementNode
+    expect(['startOffset', 'text-anchor', 'href'].map(name => markup.attributeOf(along, name)))
+      .toStrictEqual(['50.19%', 'middle', '#tm-disk-foot'])
+    expect(DRAWN).toContain('>ROUX INSTITUTE · NORTHEASTERN UNIVERSITY<')
   })
 
-  it('stamps the authors over the top and the affiliation along the foot, each set in capitals', () => {
-    expect(DRAWN).toContain('>KAYLEE FAHERTY · EMMA MORSE · JAMES PARKINGTON<')
-    expect(DRAWN).toContain('>ROUX INSTITUTE · NORTHEASTERN UNIVERSITY<')
+  it('stamps every line of its lettering in the rim’s letters', () => {
+    const lines = HELD.filter(one => markup.classesOf(one.node).includes('tm-disk-rim'))
+    expect(new Set(lines.map(one => [markup.attributeOf(one.node, 'font-size'),
+      markup.attributeOf(one.node, 'letter-spacing')].join(' ')))).toStrictEqual(new Set(['10.5 0.16em']))
+  })
+})
+
+describe('the authors’ names round the rim', () => {
+  it.each(STAMPING.authors)(
+    'links $name in capitals to $profile, opening off the site under a name a screen reader says',
+    author => {
+      const { name, profile } = author
+      const link              = LINKS[STAMPING.authors.indexOf(author)]!
+      expect(['href', 'aria-label', 'rel', 'target'].map(attribute => markup.attributeOf(link, attribute)))
+        .toStrictEqual([profile, `${name} on GitHub`, 'noreferrer', '_blank'])
+      expect(lettering(markup.partsOf(HELD.filter(one => one.above.includes(link)), 'tm-disk-name')[0]!)[0])
+        .toBe(name.toUpperCase())
+    })
+
+  // Trailing spacing after the last letter counts in the line's length, as it does for a stamped line.
+  it('runs the names and their dots one letter apart, as one line centered where the foot is', () => {
+    const line  = HELD.filter(one => ['tm-disk-name', 'tm-disk-sep']
+      .some(role => markup.classesOf(one.node).includes(role))).map(one => lettering(one.node))
+    const ends  = line.slice(1).map(([, start], index) => {
+      const [words, before] = line[index]!
+      return (start - before) / STEP - words.length
+    })
+    const [first, last] = [line[0]!, line.at(-1)!]
+    expect(ends.map(gap => Math.round(gap * 10) / 10)).toStrictEqual([1, 1, 1, 1])
+    expect((first[1] + last[1] + last[0].length * STEP) / 2).toBeCloseTo(STRETCH * DISK.centered / 100, 0)
+  })
+
+  it.each([0, 1, 2])('reaches name %i’s link across a band over its whole span of the rim', index => {
+    const reach              = inLink(index, 'tm-disk-reach')
+    const [from, to]         = spanOf(markup.partsOf(HELD, 'tm-disk-name')[index]!)
+    const { inner, outer }   = DISK.link
+    const cap                = markup.numbersOf(markup.attributeOf(reach, 'd'))[9]
+    expect(standingOn(reach, [0, 7, 14, 21]))
+      .toEqual(near([outer, from!, outer, to!, inner, to!, inner, from!]))
+    expect(cap).toBe((outer - inner) / 2)
+  })
+
+  it.each([0, 1, 2])('draws name %i’s rule along the rim beneath it, first letter to last', index => {
+    const rule = inLink(index, 'tm-disk-rule')
+    const span = spanOf(markup.partsOf(HELD, 'tm-disk-name')[index]!)
+    expect(standingOn(rule, [0, 7])).toEqual(near(span.flatMap(degrees => [DISK.link.rule, degrees])))
+    expect(markup.attributeOf(rule, 'pathLength')).toBe('1')
   })
 })
 
@@ -94,11 +191,16 @@ describe('the stamping inside the rim', () => {
     expect(DRAWN).toContain('>TIDEMARK.FYI</text>')
   })
 
-  it('reads as one sentence naming everyone stamped on it', () => {
-    expect(markup.attributeOf(HELD[0]!.node, 'aria-label')).toBe(
-        'A benchmark disk stamped with Kaylee Faherty, Emma Morse, and James Parkington around its rim, '
+  it('reads as a group named for everyone stamped on it, which says every line of its lettering', () => {
+    expect(['role', 'aria-label'].map(name => markup.attributeOf(HELD[0]!.node, name))).toStrictEqual([
+      'group',
+        'A benchmark disk stamped with Ada Lovelace, Grace Hopper, and Mary Somerville around its rim, '
       + 'Roux Institute and Northeastern University along its foot, and the wordmark over tidemark.fyi'
-    )
+    ])
+    const hidden = HELD
+      .filter(one => one.node.tag === 'text')
+      .map(one => markup.attributeOf(one.node, 'aria-hidden'))
+    expect(new Set(hidden)).toStrictEqual(new Set(['true']))
   })
 })
 
@@ -162,7 +264,8 @@ describe('a partner’s disk', () => {
       .toBe(String(PARTNER.name.solo))
   })
 
-  it('reads as the sentence the partner gives it', () => {
-    expect(markup.attributeOf(PARTS[0]!.node, 'aria-label')).toBe(PARTNERED.label)
+  it('reads as one image named by the sentence the partner gives it', () => {
+    expect(['role', 'aria-label'].map(name => markup.attributeOf(PARTS[0]!.node, name)))
+      .toStrictEqual(['img', PARTNERED.label])
   })
 })

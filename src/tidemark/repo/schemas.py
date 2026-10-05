@@ -1,23 +1,61 @@
 """
 Holds the records the repository audit reads and reports, meaning each
 `Finding` a check makes and each `Parity` a check compares, beside a
-workflow's `Job`, a `Task` the checkout declares, and the label `Registry`
-with its `Label` rows, each validated from the file or the listing declaring
-it.
+workflow's `Job`, a `Task` the checkout declares, the label `Registry` with
+its `Label` rows, and the `Citation` with its `Author` rows, each validated
+from the file or the listing declaring it.
 """
 
 from more_itertools import always_iterable
 from pathlib        import Path
-from pydantic       import BaseModel, BeforeValidator, StringConstraints
+from pydantic       import BaseModel, BeforeValidator, Field, StringConstraints
 from pydantic_core  import from_json
 from subprocess     import check_output
 from tomllib        import loads
 from typing         import Annotated, ClassVar, Literal, Self, TYPE_CHECKING
+from yaml           import safe_load
 
 from tidemark.identity.schemas import DIGITS
 
 if TYPE_CHECKING:
     from tidemark.repo.tree import Tree
+
+
+class Author(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One author as `CITATION.cff` names them, by their given and family names
+    beside the GitHub login the citation keeps as their alias.
+    """
+
+    family: str = Field(alias="family-names")
+    """
+    The author's family name.
+    """
+
+    given: str = Field(alias="given-names")
+    """
+    The author's given name.
+    """
+
+    login: str = Field(alias="alias")
+    """
+    The author's GitHub login, the one `.github/CODEOWNERS` lists them by.
+    """
+
+    @property
+    def name(self) -> str:
+        """
+        Writes the author's name the way `[project].authors` writes it, the
+        given name first.
+        """
+        return f"{self.given} {self.family}"
+
+    @property
+    def profile(self) -> str:
+        """
+        Writes the address of the author's GitHub profile.
+        """
+        return f"https://github.com/{self.login}"
 
 
 class Finding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -180,15 +218,84 @@ class Task(BaseModel, extra="ignore", frozen=True):
         return [cls.model_validate(task) for task in from_json(listing)]
 
 
-class Parity(BaseModel, extra="forbid", frozen=True):
+class Citation(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
     """
-    One declaration beside the one it has to equal, and a label naming the
-    file each of the two sits in.
+    The citation `CITATION.cff` declares, meaning the authors it names,
+    the license the code is under, the version it cites, and the repository
+    holding the code.
     """
 
-    label : str
-    left  : object
-    right : object
+    file: ClassVar[Path] = Path("CITATION.cff")
+
+    authors: list[Author]
+    """
+    Every author the citation names, in the order it lists them.
+    """
+
+    license: str
+    """
+    The SPDX identifier of the license the code is under.
+    """
+
+    version: str
+    """
+    The release the citation cites.
+    """
+
+    repository: str = Field(alias="repository-code")
+    """
+    The address of the repository holding the code.
+    """
+
+    @property
+    def listed(self) -> list[dict[str, str]]:
+        """
+        Lists every author the way the site reads them, by name beside the
+        address of their GitHub profile.
+        """
+        return [
+            {"name": author.name, "profile": author.profile} for author in self.authors
+        ]
+
+    @property
+    def names(self) -> list[str]:
+        """
+        Names every author the citation lists, in its order.
+        """
+        return [author.name for author in self.authors]
+
+    @property
+    def owners(self) -> str:
+        """
+        Writes every author's login the way `.github/CODEOWNERS` lists an
+        owner, in the citation's order.
+        """
+        return " ".join(f"@{author.login}" for author in self.authors)
+
+    @classmethod
+    def read(cls, tree: Tree | None = None) -> Self:
+        """
+        Reads the citation at `file`, through `tree` where one is given, so
+        the file is parsed once however many checks read it.
+        """
+        return cls.model_validate(
+            tree.parsed(cls.file) if tree else safe_load(
+                cls.file.read_text(encoding="utf-8")
+            )
+        )
+
+
+class Parity(BaseModel, extra="forbid", frozen=True):
+    """
+    One declaration beside the one it has to equal, a label naming the file
+    each of the two sits in, and the subject naming the value the two hold
+    equal, such as the license or the Python version.
+    """
+
+    label   : str
+    left    : object
+    right   : object
+    subject : str
 
     @property
     def findings(self) -> list[Finding]:

@@ -17,7 +17,6 @@ export const IDENTITY = [
  * suite. Two drawings in one section follow each other in the order listed.
  */
 export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
-  [sectionPage('methods', 'graph')]      : [{ after: 'Declaring a Step', draw: 'graph' }],
   [sectionPage('reference', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
   [sectionPage('reference', 'identity')] : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('sources', 'coverage')]   : [{ after: 'The Two Filters', draw: 'coast' }],
@@ -29,14 +28,20 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'The Height From Orbit', draw: 'anchors'  }
   ],
 
+  [sectionPage('methods', 'graph')]: [
+    { after: 'Declaring a Step',    draw: 'graph'    },
+    { after: 'Checking Each Table', draw: 'promises' }
+  ],
+
   [sectionPage('methods', 'schedule')]: [
     { draw: 'calendar', region: 'schedule-looks'                       },
     { draw: 'ring',     region: 'schedule-sides', rests: 'network_map' }
   ],
 
   [FRONT_PAGE]: [
-    { after: 'Reading Order', draw: 'reading-order'             },
-    { after: 'The Data',      draw: 'inputs',        wraps: true },
-    { after: 'The Team',      draw: 'team',          wraps: true }
+    { after: 'The Network',   draw: 'cycle',         rests: 'network_cycle' },
+    { after: 'Reading Order', draw: 'reading-order'                         },
+    { after: 'The Data',      draw: 'inputs',        wraps: true            },
+    { after: 'The Team',      draw: 'team',          wraps: true            }
   ]
 }

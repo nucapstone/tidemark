@@ -3,15 +3,17 @@ import { type VNode, h } from 'vue'
 /**
  * One mark a chart's key names, meaning the mark as the chart draws it and the
  * words naming it, beside the class giving both their hue, or the color the
- * words take where no class gives one, and anything the name shows in place
- * of its words once it is reached for, the words kept for a screen reader.
+ * mark takes where no class gives one and the color its words take where they
+ * read in another, and anything the name shows in place of its words once it
+ * is reached for, the words kept for a screen reader.
  */
 export interface Named {
-  hue?   : string
-  ink?   : string
   mark   : VNode
   name   : string
+  hue?   : string
+  ink?   : string
   shows? : VNode
+  word?  : string
 }
 
 /**
@@ -35,7 +37,7 @@ export const markKey = (corner: string, marks: readonly Named[]): VNode => h('di
 }, marks.map(one => h('div', {
   class    : ['tm-mark-key-row', one.hue],
   role     : 'listitem',
-  style    : one.ink ? { '--tm-mark-ink': one.ink } : undefined,
+  style    : { '--tm-mark-ink': one.ink, '--tm-mark-word': one.word },
   tabindex : 0
 }, [
   h('span', { class: 'tm-caps tm-mark-key-name' }, one.shows

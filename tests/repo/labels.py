@@ -3,115 +3,144 @@ Pins that the label check can still fail, running it over a scratch copy of
 the files it reads with one file altered.
 """
 
-from common.audit import Copy
+from common.audit import Altered, Copy
 from pytest       import mark, param
 
 from tidemark.repo.labels import LabelCheck
 
 
 @mark.parametrize(
-    "path, pattern, replacement, message",
+    "altered",
     [
         param(
-            ".github/release.yml",
-            r"        - \S+ \w+\n",
-            "        - 🦈 shark\n",
-            "release.yml names labels the registry lacks: 🦈 shark",
+            Altered(
+                check       = LabelCheck,
+                message     = "release.yml names labels the registry lacks: 🦈 shark",
+                path        = ".github/release.yml",
+                pattern     = r"        - \S+ \w+\n",
+                replacement = "        - 🦈 shark\n"
+            ),
             id = "labels-undeclared"
         ),
         param(
-            ".github/release.yml",
-            r"        - 🌗 analysis\n",
-            "",
-            "registry labels in no release.yml category: 🌗 analysis",
+            Altered(
+                check       = LabelCheck,
+                message     = "registry labels in no release.yml category: 🌗 analysis",
+                path        = ".github/release.yml",
+                pattern     = r"        - 🌗 analysis\n",
+                replacement = ""
+            ),
             id = "labels-uncategorized"
         ),
         param(
-            ".github/release.yml",
-            r"        - ⛵ tooling\n",
-            "        - ⛵ tooling\n        - 🌗 analysis\n",
-            "labels in more than one release.yml category: 🌗 analysis",
+            Altered(
+                check   = LabelCheck,
+                message = "labels in more than one release.yml category: 🌗 analysis",
+                path    = ".github/release.yml",
+                pattern = r"        - ⛵ tooling\n",
+                replacement = "        - ⛵ tooling\n        - 🌗 analysis\n"
+            ),
             id = "labels-two-categories"
         ),
         param(
-            ".github/labels.toml",
-            r'color       = "e8c840"',
-            'color       = "orange"',
-            "color: String should match pattern",
+            Altered(
+                check       = LabelCheck,
+                message     = "color: String should match pattern",
+                path        = ".github/labels.toml",
+                pattern     = r'color       = "e8c840"',
+                replacement = 'color       = "orange"'
+            ),
             id = "labels-color-malformed"
         ),
         param(
-            ".github/labels.toml",
-            r'color       = "e8c840"',
-            'color       = "E8C840"',
-            "color: String should match pattern",
+            Altered(
+                check       = LabelCheck,
+                message     = "color: String should match pattern",
+                path        = ".github/labels.toml",
+                pattern     = r'color       = "e8c840"',
+                replacement = 'color       = "E8C840"'
+            ),
             id = "labels-color-uppercase"
         ),
         param(
-            ".github/labels.toml",
-            r"\[\[labels\]\]\n",
-            '[[labels]]\nemoji       = "wrong"\n',
-            "emoji: Extra inputs are not permitted",
+            Altered(
+                check       = LabelCheck,
+                message     = "emoji: Extra inputs are not permitted",
+                path        = ".github/labels.toml",
+                pattern     = r"\[\[labels\]\]\n",
+                replacement = '[[labels]]\nemoji       = "wrong"\n'
+            ),
             id = "labels-row-extra"
         ),
         param(
-            ".github/labels.toml",
-            r'description = "Matchup[^\n]*\n',
-            "",
-            "description: Field required",
+            Altered(
+                check       = LabelCheck,
+                message     = "description: Field required",
+                path        = ".github/labels.toml",
+                pattern     = r'description = "Matchup[^\n]*\n',
+                replacement = ""
+            ),
             id = "labels-row-incomplete"
         ),
         param(
-            ".github/labels.toml",
-            r"\[\[labels\]\]\n",
-            'stray       = "x"\n[[labels]]\n',
-            "stray: Extra inputs are not permitted",
+            Altered(
+                check       = LabelCheck,
+                message     = "stray: Extra inputs are not permitted",
+                path        = ".github/labels.toml",
+                pattern     = r"\[\[labels\]\]\n",
+                replacement = 'stray       = "x"\n[[labels]]\n'
+            ),
             id = "labels-file-extra"
         ),
         param(
-            ".github/labels.toml",
-            r'name        = "🦞 bug"',
-            'name        = "🌗 analysis"',
-            "labels the registry declares more than once: 🌗 analysis",
+            Altered(
+                check   = LabelCheck,
+                message = "labels the registry declares more than once: 🌗 analysis",
+                path    = ".github/labels.toml",
+                pattern = r'name        = "🦞 bug"',
+                replacement = 'name        = "🌗 analysis"'
+            ),
             id = "labels-name-shared"
         ),
         param(
-            ".github/labels.toml",
-            r'color       = "e8876f"',
-            'color       = "e8c840"',
-            "label colors shared by more than one label: e8c840",
+            Altered(
+                check       = LabelCheck,
+                message     = "label colors shared by more than one label: e8c840",
+                path        = ".github/labels.toml",
+                pattern     = r'color       = "e8876f"',
+                replacement = 'color       = "e8c840"'
+            ),
             id = "labels-color-shared"
         ),
         param(
-            ".github/labels.toml",
-            r'color       = "c08597"',
-            'color       = "c08598"',
-            "label colors the palette lacks: #c08598",
+            Altered(
+                check       = LabelCheck,
+                message     = "label colors the palette lacks: #c08598",
+                path        = ".github/labels.toml",
+                pattern     = r'color       = "c08597"',
+                replacement = 'color       = "c08598"'
+            ),
             id = "labels-color-off-palette"
         ),
         param(
-            ".github/labels.toml",
-            r'color       = "e6e6ff"',
-            'color       = "535353"',
-            "hues the palette keeps for a label that no label wears: titan-white",
+            Altered(
+                check   = LabelCheck,
+                message = "hues the palette keeps for a label that no label wears: "
+                "titan-white",
+                path        = ".github/labels.toml",
+                pattern     = r'color       = "e6e6ff"',
+                replacement = 'color       = "535353"'
+            ),
             id = "labels-hue-unworn"
         )
     ]
 )
-def test_drift_fails_the_label_check(
-    audited     : Copy,
-    message     : str,
-    path        : str,
-    pattern     : str,
-    replacement : str
-):
+def test_drift_fails_the_label_check(altered: Altered, audited: Copy):
     """
     Asserts that each edit to the label registry or to the release-notes
     categories makes the label check report the message the case names.
     """
-    audited.drift(path, pattern, replacement)
-
-    assert message in audited.scanned(LabelCheck)
+    assert altered.message in altered.reported(audited)
 
 
 def test_the_label_check_names_every_malformed_row(audited: Copy):

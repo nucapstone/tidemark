@@ -11,9 +11,11 @@ from pytest          import CaptureFixture, MonkeyPatch, fixture, mark
 from tidemark.storage.store import Store
 from tidemark.swot.schedule import Schedule
 
+type Rebuilding = Callable[[Schedule], None]
+
 
 @fixture
-def rebuilding(monkeypatch: MonkeyPatch) -> Callable[[Schedule], None]:
+def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
     """
     Hands a test the means to pose what a rebuild would compute, without
     reading a fetched pass.
@@ -38,7 +40,7 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Callable[[Schedule], None]:
 def test_the_schedule_command_exits_on_whether_the_schedule_matches(
     capsys     : CaptureFixture,
     dropped    : int,
-    rebuilding : Callable,
+    rebuilding : Rebuilding,
     scheduled  : Path
 ):
     """
@@ -71,7 +73,7 @@ def test_the_schedule_command_refuses_a_fetch_that_kept_no_pass(
 
 
 def test_the_schedule_command_writes_only_when_it_is_not_checking(
-    rebuilding : Callable,
+    rebuilding : Rebuilding,
     scheduled  : Path
 ):
     """

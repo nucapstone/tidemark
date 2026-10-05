@@ -9,7 +9,8 @@ import { renderer }      from '../common/renderer.ts'
 /**
  * A page holding every kind of block the locator draws, read as the methods
  * section's graph page, so the configuration places that page's drawing at the
- * end of its section `Declaring a Step`, ahead of the next heading.
+ * end of its section `Declaring a Step`, ahead of the next heading, and the
+ * promises drawing at the end of its section `Checking Each Table`.
  */
 const PAGE = [
   '# The Page',
@@ -38,6 +39,10 @@ const PAGE = [
   '![A drawing](../figures/error_sources.svg)',
   '',
   '#### Too Deep a Heading',
+  '',
+  '## Checking Each Table',
+  '',
+  'Words before the promises.',
   '',
   '[^lichtman2025]: The study.'
 ].join('\n')
@@ -70,7 +75,8 @@ describe('a parsed page', () => {
 
   it('lists each block in the page’s order, leaving out a heading deeper than three levels', () => {
     expect(parsed().blocks({ fence: 0, page: 'graph' }, 12).map(block => block.kind)).toStrictEqual([
-      'h1', 'paragraph', 'h2', 'paragraph', 'fence', 'figure', 'h3', 'table', 'list', 'figure'
+      'h1', 'paragraph', 'h2', 'paragraph', 'fence', 'figure', 'h3', 'table', 'list', 'figure', 'h2',
+      'paragraph', 'figure'
     ])
   })
 
@@ -79,13 +85,14 @@ describe('a parsed page', () => {
       .map(block => [block.anchor, block.text])).toStrictEqual([
       ['the-page', 'The Page'],
       ['declaring-a-step', 'Declaring a Step'],
-      ['coopsstation', '<code>CoopsStation</code>']
+      ['coopsstation', '<code>CoopsStation</code>'],
+      ['checking-each-table', 'Checking Each Table']
     ])
   })
 
   it('sizes a run of words and a code block by their lines, and a table by its rows with its head', () => {
     expect(parsed().blocks({ fence: 0, page: 'graph' }, 2).map(block => block.size))
-      .toStrictEqual([1, 5, 1, 2, 2, 1, 1, 3, 3, 1])
+      .toStrictEqual([1, 5, 1, 2, 2, 1, 1, 3, 3, 1, 1, 2, 1])
   })
 
   it('counts each code block at the top of the page, fenced or indented, and none nested in a list', () => {
@@ -131,7 +138,8 @@ describe('a parsed page’s first lines', () => {
   it('sets its first lines as the site renders them, with no citation mark and no link of their own', () => {
     expect(parsed().lines(100)).toBe('<p>Opening words that cite a study and link a page.</p>'
       + '<p class="tm-caps">Declaring a Step</p><p>Words before the drawing.</p>'
-      + '<p class="tm-caps"><code>CoopsStation</code></p>')
+      + '<p class="tm-caps"><code>CoopsStation</code></p>'
+      + '<p class="tm-caps">Checking Each Table</p><p>Words before the promises.</p>')
   })
 
   it('stops its first lines at the paragraph that reaches the words it is given', () => {
