@@ -1,7 +1,8 @@
+import { clamp } from './svg.ts'
+
 /**
- * The curve every motion on the site eases along, as the four points of its
- * cubic Bézier, which the sheets read as `--tm-glide` and a count that glides
- * reads whole.
+ * The site's glide, as the four points of its cubic Bézier, which a sheet
+ * reads as `--tm-glide` and a count that glides reads whole.
  */
 export const CURVE: [number, number, number, number] = [0.32, 0.72, 0, 1]
 /**
@@ -59,6 +60,18 @@ export const DURATIONS = {
  * comes back to rest.
  */
 export const PAUSES    = { glossary: 250, key: 150, run: 1800, station: 200, step: 200, strip: 90 } as const
+
+/**
+ * How far a motion easing out along the fourth power has come a share `u` of
+ * the way through, so it sets off fast and lands softly.
+ */
+export const easeOut = (u: number): number => 1 - (1 - clamp(u)) ** 4
+
+/**
+ * How far a motion easing in and out has come a share `u` of the way through,
+ * along the smoothstep curve.
+ */
+export const smoothstep = (u: number): number => clamp(u) ** 2 * (3 - 2 * clamp(u))
 
 /**
  * Writes the curve onto the root as `--tm-glide`, each duration as

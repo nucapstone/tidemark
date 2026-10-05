@@ -2,6 +2,7 @@ import title from '../../../../assets/title.svg?raw'
 
 import { type Author, Blank }                       from './blank.ts'
 import { DISK, type Disk, PARTNER, type Partnered } from './schemas.ts'
+import { listed }                                   from '../listed.ts'
 import * as svg                                     from '../svg.ts'
 
 /**
@@ -26,10 +27,6 @@ export interface Partner {
   role  : string
 }
 
-/**
- * A list of names as a sentence says them, the last joined on by `and`.
- */
-const LISTED   = new Intl.ListFormat('en', { type: 'conjunction' })
 /**
  * The hero's wordmark, read from its own file with the sheet that colors it
  * left behind, so the disk colors the monogram and the letters from its own
@@ -58,9 +55,9 @@ export function benchmarkDisk(stamping: Stamping, spec: Disk = DISK): string {
     svg.level(cross.y, middle - arm, middle + arm),
     svg.plumb(middle, cross.y - arm, cross.y + arm)
   ]
-  const named           = LISTED.format(stamping.authors.map(author => author.name))
+  const named           = listed(stamping.authors.map(author => author.name))
   const label           = `A benchmark disk stamped with ${named} around its rim, `
-                        + `${LISTED.format(stamping.affiliation)} along its foot, and the wordmark over `
+                        + `${listed(stamping.affiliation)} along its foot, and the wordmark over `
                         + stamping.address
 
   return blank.root(label, [

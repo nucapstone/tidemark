@@ -50,6 +50,11 @@ const Faces   = defineAsyncComponent(async () => (await import('./identity/faces
  */
 const FetchLanes = defineAsyncComponent(async () => (await import('./gauges/lanes/lanes.ts')).FetchLanes)
 /**
+ * The network's cycle, loaded apart from the theme, since it carries the pass
+ * schedule it plays.
+ */
+const NetworkCycle = defineAsyncComponent(async () => (await import('./front/cycle/cycle.ts')).NetworkCycle)
+/**
  * The palette's widget, loaded only on the identity page, since its curve reads
  * each ramp step's lightness and contrast through culori.
  */
@@ -85,6 +90,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   calendar        : ({ words }) => h(Calendar, null, { default: words }),
   coast           : () => h(CoastMap),
   'command-line'  : () => h(CommandLine),
+  cycle           : () => h(NetworkCycle),
   emblems         : ({ words }) => h(Emblems, null, { default: words }),
   faces           : ({ words }) => h(Faces, null, { default: words }),
   graph           : () => h(AnalysisGraph),

@@ -9,3 +9,11 @@
  */
 export const reaching = (from: EventTarget | null, marked: string): HTMLElement | null =>
   from instanceof Element ? from.closest<HTMLElement>(`[data-${marked}]`) : null
+
+/**
+ * Whether a finger rather than a mouse or a pen made a pointer event, counting
+ * every click that carries no pointer type as one, since Safari before 18.2
+ * sends a tap's click, like a mouse's, as a plain mouse event.
+ */
+export const touching = (event: MouseEvent): boolean =>
+  !('pointerType' in event) || event.pointerType === 'touch'

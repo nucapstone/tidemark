@@ -39,8 +39,9 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
   ],
 
   [FRONT_PAGE]: [
-    { after: 'Reading Order', draw: 'reading-order'             },
-    { after: 'The Data',      draw: 'inputs',        wraps: true },
-    { after: 'The Team',      draw: 'team',          wraps: true }
+    { after: 'The Network',   draw: 'cycle',         rests: 'network_cycle' },
+    { after: 'Reading Order', draw: 'reading-order'                         },
+    { after: 'The Data',      draw: 'inputs',        wraps: true            },
+    { after: 'The Team',      draw: 'team',          wraps: true            }
   ]
 }

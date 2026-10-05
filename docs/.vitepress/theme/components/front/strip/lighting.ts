@@ -3,7 +3,7 @@ import { shallowRef }                     from 'vue'
 
 import { ENTRIES, type KeyEntry } from '../../../../lib/shared/front/strip/strip.ts'
 import { PAUSES }                 from '../../../../lib/shared/timing.ts'
-import { reaching }               from '../../../reaching.ts'
+import { reaching, touching }     from '../../../reaching.ts'
 
 /**
  * The entry of the strip's key a reader points at on one of its tiles, so the
@@ -29,7 +29,7 @@ export class Lighting {
    * key.
    */
   readonly leave = (event: PointerEvent): void => {
-    if (event.pointerType !== 'touch') this.#settling.start()
+    if (!touching(event)) this.#settling.start()
   }
 
   /**
@@ -37,7 +37,7 @@ export class Lighting {
    * one go a beat after it reaches none.
    */
   readonly point = (event: PointerEvent): void => {
-    if (event.pointerType !== 'touch') this.reach(event)
+    if (!touching(event)) this.reach(event)
   }
 
   /**

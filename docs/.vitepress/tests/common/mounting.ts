@@ -67,6 +67,13 @@ export const browser = (): DetachedWindowAPI =>
   (window as unknown as { happyDOM: DetachedWindowAPI }).happyDOM
 
 /**
+ * A click at `at` as a pointer of `kind` sends it, or, where no kind is given,
+ * a plain mouse event naming no pointer, as Safari before 18.2 sends a tap's.
+ */
+export const clicked = (at: MouseEventInit, kind?: string): MouseEvent =>
+  kind ? new PointerEvent('click', { ...at, pointerType: kind }) : new MouseEvent('click', at)
+
+/**
  * Measures every path a drawing lays as a browser would, since happy-dom
  * measures none, each path `step` long for every command its line runs
  * through and each point along it standing as far across as it is along.
