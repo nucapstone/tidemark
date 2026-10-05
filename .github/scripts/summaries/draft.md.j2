@@ -1,12 +1,12 @@
 {% extends "base.md.j2" %}
 {% block body %}
-{% set cut = needs.cut.outputs %}
-{% set release = "[*Tidemark* " ~ cut.version ~ "](" ~ cut.url ~ ")" %}
-{% if cut.state == "created" -%}
+{% set draft = needs.cut.outputs %}
+{% set release = "[*Tidemark* " ~ draft.version ~ "](" ~ draft.url ~ ")" %}
+{% if draft.state == Cut.CREATED -%}
 {{ check_mark }} Created the {{ release }} draft.
-{% elif cut.state == "refreshed" -%}
+{% elif draft.state == Cut.REFRESHED -%}
 {{ check_mark }} Refreshed the {{ release }} draft.
-{% elif cut.state == "denied" -%}
+{% elif draft.state == Cut.DENIED -%}
 {{ check_mark }} {{ release }} is already published, so run `mise bump` to move `[project].version` in `pyproject.toml` to the next release.
 {% else -%}
 {{ check_mark }} The job that cuts the draft failed at {{ commit_link }}.

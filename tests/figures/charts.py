@@ -47,7 +47,8 @@ def test_drawn_draws_under_the_theme_and_saves_once_the_block_ends(figures: Path
     assert (figures / "chart.png").read_bytes().startswith(b"\x89PNG")
 
 
-def test_drawn_lays_out_the_grid_it_is_given(figures: Path):
+@mark.usefixtures("figures")
+def test_drawn_lays_out_the_grid_it_is_given():
     """
     Asserts `drawn` hands the grid it is given to `Figure.subplots`, so a
     two by two chart yields its four axes.

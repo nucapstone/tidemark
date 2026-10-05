@@ -1,4 +1,5 @@
-import { type MarkdownRenderer, createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
+import type { MarkdownOptions, MarkdownRenderer }      from 'vitepress'
+import { createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
 
 /**
  * Reads through a renderer built for the one call and releases it once the
@@ -8,11 +9,17 @@ import { type MarkdownRenderer, createMarkdownRenderer, disposeMdItInstance } fr
  * the rules it adds.
  *
  * Args:
- *   srcDir : The folder the site's pages sit in.
- *   read   : What to take from the renderer while it stands.
+ *   srcDir  : The folder the site's pages sit in.
+ *   read    : What to take from the renderer while it stands.
+ *   options : What the renderer is built with, such as the rules the site adds
+ *     to it.
  */
-export async function rendering<T>(srcDir: string, read: (md: MarkdownRenderer) => T | Promise<T>): Promise<T> {
-  const md = await createMarkdownRenderer(srcDir)
+export async function rendering<T>(
+  srcDir   : string,
+  read     : (md: MarkdownRenderer) => T | Promise<T>,
+  options? : MarkdownOptions
+): Promise<T> {
+  const md = await createMarkdownRenderer(srcDir, options)
   try {
     return await read(md)
   } finally {

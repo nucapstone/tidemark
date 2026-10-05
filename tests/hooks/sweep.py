@@ -260,12 +260,12 @@ def test_the_removal_leaves_every_path_outside_the_scratch(
         param(["--remove", "{folder}"], "", id="named-removal")
     ]
 )
+@mark.usefixtures("workspace")
 def test_the_sweep_runs_as_a_module(
     argv        : list[str],
     capsys      : CaptureFixture[str],
     monkeypatch : MonkeyPatch,
-    printed     : str,
-    workspace   : Path
+    printed     : str
 ):
     """
     Asserts that the module clears one issue's scratch, printing a line per

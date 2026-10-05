@@ -16,25 +16,26 @@ export interface Entry {
 /**
  * Which drawing sits inside a page, at the end of the section headed `after`,
  * or around that section's own words where it `wraps` them, so the drawing
- * lays those words out beside itself.
+ * lays those words out beside itself. Where the section also embeds the
+ * committed drawing the widget opens on, `rests` names it, and the renderer
+ * drops that image, since the widget draws it.
  */
 interface Headed {
   after   : string
   draw    : Opening
   region? : never
-  rests?  : never
+  rests?  : string
   wraps?  : boolean
 }
 
 /**
  * What the front page's own sections read from the repository as the site
- * builds, meaning the address the site publishes at, the authors, and the code
- * block the Reproduce section opens on as the site renders it, which the
- * configuration sets on the page's frontmatter under `FRONT_KEY`.
+ * builds, meaning the address the site publishes at and the code block the
+ * Reproduce section opens on as the site renders it, which the configuration
+ * sets on the page's frontmatter under `FRONT_KEY`.
  */
 export interface Front {
   address : string
-  authors : readonly string[]
   setup   : string
 }
 
@@ -77,5 +78,5 @@ export const FRONT_KEY = 'front'
 export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'reading-order', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
-  'calendar', 'command-line', 'lanes'
+  'calendar', 'command-line', 'lanes', 'promises', 'cycle'
 ] as const

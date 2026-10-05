@@ -7,14 +7,18 @@ angle splits along and across a heading.
 from math   import pi
 from numpy  import array
 from polars import lit, select
-from pytest import approx, mark
+from pytest import approx, mark, param
 
 from tidemark.geodesy.sphere import Position
 
 
 @mark.parametrize(
     ("second", "azimuth"),
-    [((45.0, -68.0), 0.0), ((44.0, -67.0), 1.5647), ((43.0, -68.0), pi)]
+    [
+        param((45.0, -68.0), 0.0, id="due-north"),
+        param((44.0, -67.0), 1.5647, id="east-on-the-same-parallel"),
+        param((43.0, -68.0), pi, id="due-south")
+    ]
 )
 def test_an_azimuth_turns_clockwise_from_true_north(
     azimuth : float,

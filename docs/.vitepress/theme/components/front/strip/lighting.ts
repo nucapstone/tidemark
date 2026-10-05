@@ -1,35 +1,58 @@
-import { useTimeoutFn }             from '@vueuse/core'
-import { type ShallowRef, shallowRef } from 'vue'
+import { useEventListener, useTimeoutFn } from '@vueuse/core'
+import { shallowRef }                     from 'vue'
 
 import { ENTRIES, type KeyEntry } from '../../../../lib/shared/front/strip/strip.ts'
-import { PAUSES }                from '../../../../lib/shared/timing.ts'
-import { reaching }              from '../../../reaching.ts'
+import { PAUSES }                 from '../../../../lib/shared/timing.ts'
+import { reaching, touching }     from '../../../reaching.ts'
 
 /**
- * The entry of the strip's key a pointer rests on, whether on the key or on a
- * mark of the drawing it names, where a mark two entries share names neither.
- */
-const entryAt = (target: EventTarget | null): KeyEntry | undefined =>
-  ENTRIES.find(entry => entry === reaching(target, 'entry')?.dataset.entry)
-
-/**
- * The entry of the strip's key a reader points at, on the key or on the
- * drawing, which stays lit a beat after the pointer leaves it, so a pointer
- * crossing the gap onto the next entry never lights the whole drawing between
- * them. A touch lifts off without leaving, so the entry it lit stays lit until
- * the next touch lands elsewhere on the strip.
+ * The entry of the strip's key a reader points at on one of its tiles, so the
+ * drawing reads whole until a reader reaches the key. A mouse or a pen that
+ * hovers lights the tile it reaches and lets it go a beat after leaving it, so
+ * a pointer crossing the gap onto the next tile never lights the whole drawing
+ * between them. A finger lights a tile only with a tap, so a finger scrolling
+ * the page through the key lights nothing, and the entry it lit stays lit until
+ * the next press lands outside that tile.
  */
 export class Lighting {
-  readonly lit : ShallowRef<KeyEntry | undefined> = shallowRef()
+  readonly key = shallowRef<HTMLElement>()
+  readonly lit = shallowRef<KeyEntry>()
 
   readonly #settling = useTimeoutFn(() => { this.lit.value = undefined }, PAUSES.strip, { immediate: false })
 
+  constructor() {
+    useEventListener('pointerdown', this.press, { passive: true })
+  }
+
   /**
-   * Lights the entry the pointer has reached, or lets the lit one go a beat
-   * after it reaches none.
+   * Lets the lit entry go a beat after a mouse or a pen that hovers leaves the
+   * key.
+   */
+  readonly leave = (event: PointerEvent): void => {
+    if (!touching(event)) this.#settling.start()
+  }
+
+  /**
+   * Lights the tile a mouse or a pen that hovers has reached, or lets the lit
+   * one go a beat after it reaches none.
    */
   readonly point = (event: PointerEvent): void => {
-    const entry = entryAt(event.target)
+    if (!touching(event)) this.reach(event)
+  }
+
+  /**
+   * Lets the lit entry go once a press lands anywhere outside its tile.
+   */
+  readonly press = (event: PointerEvent): void => {
+    if (this.#tileAt(event.target) !== this.lit.value) this.lit.value = undefined
+  }
+
+  /**
+   * Lights the tile a tap lands on or a hovering pointer reaches. Where a mouse
+   * or a pen that hovers reaches no tile, it lets the lit one go a beat later.
+   */
+  readonly reach = (event: MouseEvent): void => {
+    const entry = this.#tileAt(event.target)
     if (!entry) {
       this.#settling.start()
       return
@@ -39,9 +62,12 @@ export class Lighting {
   }
 
   /**
-   * Lets the lit entry go a beat after a mouse or a pen leaves the strip.
+   * The entry whose tile in the key a pointer falls on, where a mark of the
+   * drawing names none.
    */
-  readonly leave = (event: PointerEvent): void => {
-    if (event.pointerType !== 'touch') this.#settling.start()
+  #tileAt(target: EventTarget | null): KeyEntry | undefined {
+    const tile = reaching(target, 'entry')
+    if (!tile || !this.key.value?.contains(tile)) return undefined
+    return ENTRIES.find(entry => entry === tile.dataset.entry)
   }
 }

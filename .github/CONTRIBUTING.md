@@ -155,9 +155,10 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests, and no published advisory names a version `uv.lock`, a task script's lockfile, or `docs/bun.lock` pins |
-| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the task tree, the flags that hold every install to its lockfile, and every region `docs:render` writes from the declaration it mirrors, each check a class under `src/tidemark/repo/` |
+| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the summary templates, the task tree, the flags that hold every install to its lockfile, and every region `docs:render` writes from the declaration it mirrors, each check a class under `src/tidemark/repo/` |
 | `🪻 Prose` | `mise lint` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise cover` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml`, with the HTML report attached to the run as `python-coverage` |
+| `🗝️ Workflows` | `mise run gha:lint` | zizmor reports no finding in a workflow or in the composite action under `.github/`, each one an annotation on the pull request |
 | `🪚 Build` | `mise build` | VitePress builds every page under `docs/`, failing on a link between pages that leads nowhere |
 | `🧽 Lint` | `mise run site:lint` | Oxlint reports no finding in the site's TypeScript |
 | `🚩 Types` | `mise typecheck` | `tsc` reports no type error in the site's TypeScript |
@@ -224,8 +225,8 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 
 | **Kind** | **Tool** | **Where It Lives** |
 |---|---|---|
-| Unit | `pytest`, with `pytest.mark.parametrize` in place of a loop inside a test so a failure names the case that broke | *`tests/<subpackage>/<module>.py`, mirroring `src/tidemark/` so each subpackage holds one module per module under test, with the task tests under `tests/tasks/`, the hook tests under `tests/hooks/`, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory, or opens a connection outside the `network` mark* |
-| Property-based | Hypothesis, under `@given`, on the profiles the table below names | *The steps modules, for a contract that holds over every input, rather than a chosen few* |
+| Unit | `pytest`, one test per behavior, with `pytest.mark.parametrize` carrying its cases, each with a readable id and drawn from the package's own declarations wherever one exists, in place of a loop inside the test so a failure names the case that broke | *`tests/<subpackage>/<module>.py`, mirroring `src/tidemark/` so each subpackage holds one module per module under test, with the task tests under `tests/tasks/`, the hook tests under `tests/hooks/`, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory, or opens a connection outside the `network` mark* |
+| Property-based | Hypothesis, under `@given`, on the profiles the table below names | *`tests/storage/store.py`, for the request identity over arbitrary text, which no table of cases could reach* |
 | Snapshot | syrupy, reviewed as a diff when the output changes | *`tests/<subpackage>/fixtures/<module>/`, holding the CLI help text and the `gh` commands each `🌊 Draft` path runs as plain files* |
 | Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, and the NOAA CO-OPS API | *Marked `network`, run alone with `mise test -- -m network` before a release, and deselected from every other run* |
 | End-to-end | The pipeline tasks from a fresh clone | *The tasks the README names, run before a release* |

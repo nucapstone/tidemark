@@ -118,6 +118,11 @@ export function fixed(value: Value, places: number): string {
  */
 export const fmt = (value: Value): string => fixed(value, 1)
 
+/**
+ * The number `share` of the way from `from` to `to`.
+ */
+export const lerp = (from: number, to: number, share: number): number => from + (to - from) * share
+
 export const level = (y: number, from: number, to: number): string => `M${xy([from, y])} H${fmt(to)}`
 
 export const plumb = (x: number, from: number, to: number): string => `M${xy([x, from])} V${fmt(to)}`

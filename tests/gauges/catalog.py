@@ -105,13 +105,12 @@ def rostered(answering: Answering):
     [("MLLW", "'MLLW'"), (None, "no datum")],
     ids = ["another", "absent"]
 )
+@mark.usefixtures("rostered", "shipped")
 def test_assembled_notices_a_gauge_not_on_navd88(
     answering  : Answering,
     datum      : str | None,
     named      : str,
-    publishing : Callable,
-    rostered   : None,
-    shipped    : Path
+    publishing : Callable
 ):
     """
     Asserts that a gauge whose water level sits on some datum other than
@@ -135,11 +134,10 @@ def test_assembled_notices_a_gauge_not_on_navd88(
     ]
 
 
+@mark.usefixtures("rostered", "shipped")
 def test_assembled_adds_a_gauge_the_table_never_carried(
     answering  : Answering,
-    publishing : Callable,
-    rostered   : None,
-    shipped    : Path
+    publishing : Callable
 ):
     """
     Asserts that a gauge the ERDDAP publishes and the shipped table has
@@ -157,11 +155,10 @@ def test_assembled_adds_a_gauge_the_table_never_carried(
     ]
 
 
+@mark.usefixtures("rostered", "shipped")
 def test_assembled_notices_a_gauge_the_two_services_place_apart(
     answering  : Answering,
-    publishing : Callable,
-    rostered   : None,
-    shipped    : Path
+    publishing : Callable
 ):
     """
     Asserts that a gauge the dashboard places more than a thousandth of
@@ -188,9 +185,9 @@ def test_assembled_notices_a_gauge_the_two_services_place_apart(
     ]
 
 
+@mark.usefixtures("rostered")
 def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
     publishing : Callable,
-    rostered   : None,
     shipped    : Path
 ):
     """
@@ -206,11 +203,10 @@ def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
     ]
 
 
+@mark.usefixtures("rostered", "shipped")
 def test_assembled_reads_the_catalog_it_is_given(
     answering  : Answering,
-    publishing : Callable,
-    rostered   : None,
-    shipped    : Path
+    publishing : Callable
 ):
     """
     Asserts that a rebuild handed a catalog carries that catalog's supplied
@@ -228,10 +224,10 @@ def test_assembled_reads_the_catalog_it_is_given(
     assert cell(built.stations, "Hohonu_tide_Bath_ME", "hohonu") == "hohonu-999"
 
 
+@mark.usefixtures("shipped")
 def test_assembled_reconciles_every_service_into_one_table(
     answering  : Answering,
-    publishing : Callable,
-    shipped    : Path
+    publishing : Callable
 ):
     """
     Asserts that a rebuild reads all three services, carries each gauge's

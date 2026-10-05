@@ -39,7 +39,8 @@ def settings(table: str):
     )
 
 
-def test_a_coast_distance_reaching_the_radius_is_refused(data: Store):
+@mark.usefixtures("data")
+def test_a_coast_distance_reaching_the_radius_is_refused():
     """
     Asserts that a coast distance at or above the search radius is reported
     against the pair, since a sample sits within the radius of a gauge on
@@ -51,7 +52,8 @@ def test_a_coast_distance_reaching_the_radius_is_refused(data: Store):
         PipelineConfig(min_coast_distance_m=500, radius_m=500)
 
 
-def test_a_name_outside_the_shape_earthdata_registers_is_refused(data: Store):
+@mark.usefixtures("data")
+def test_a_name_outside_the_shape_earthdata_registers_is_refused():
     """
     Asserts that a collection name carrying a character no Earthdata short
     name uses is reported against the setting.
@@ -60,7 +62,8 @@ def test_a_name_outside_the_shape_earthdata_registers_is_refused(data: Store):
         PipelineConfig(collection_short_name="SWOT L2 LR SSH")
 
 
-def test_a_quality_the_product_never_publishes_is_refused(data: Store):
+@mark.usefixtures("data")
+def test_a_quality_the_product_never_publishes_is_refused():
     """
     Asserts that a flag outside the four the SWOT handbook names is reported
     against the setting.
@@ -85,7 +88,8 @@ def test_a_list_of_names_out_of_sorted_order_is_refused(names: list[str]):
         TypeAdapter(Names).validate_python(names)
 
 
-def test_a_radius_reaching_past_the_reach_is_refused(data: Store):
+@mark.usefixtures("data")
+def test_a_radius_reaching_past_the_reach_is_refused():
     """
     Asserts that a search radius wider than the distance a fetch keeps a
     sample within is reported against the pair of settings, while a radius
@@ -99,7 +103,8 @@ def test_a_radius_reaching_past_the_reach_is_refused(data: Store):
 
 
 @mark.parametrize("field", ["min_coast_distance_m", "radius_m", "reach_m"])
-def test_a_distance_below_zero_is_refused(data: Store, field: str):
+@mark.usefixtures("data")
+def test_a_distance_below_zero_is_refused(field: str):
     """
     Asserts that every distance shares the bound the `Meters` alias
     declares, so a negative radius is reported where it is set rather than
@@ -132,7 +137,8 @@ def test_field_names_carry_their_kebab_key(field: str, key: str):
 
 
 @mark.parametrize("named", ["bad", "degraded", "good", "suspect"])
-def test_each_quality_the_handbook_names_is_accepted(data: Store, named: str):
+@mark.usefixtures("data")
+def test_each_quality_the_handbook_names_is_accepted(named: str):
     """
     Asserts that each of the four qualities the SWOT handbook names reaches
     the setting.
@@ -140,7 +146,8 @@ def test_each_quality_the_handbook_names_is_accepted(data: Store, named: str):
     assert PipelineConfig(quality_flag=named).quality_flag == named
 
 
-def test_a_setting_cannot_move_once_it_is_read(data: Store):
+@mark.usefixtures("data")
+def test_a_setting_cannot_move_once_it_is_read():
     """
     Asserts that the settings are frozen, so no step reading them can move a
     value another step has already read.
@@ -180,7 +187,8 @@ def test_a_span_of_one_day_is_accepted():
     assert TypeAdapter(Days).validate_python(span) == span
 
 
-def test_a_typed_value_outranks_the_file(data: Store):
+@mark.usefixtures("data")
+def test_a_typed_value_outranks_the_file():
     """
     Asserts that a value passed in, which is what a `--radius-m` flag
     supplies, wins over the file while the rest of the table still applies.
@@ -192,7 +200,8 @@ def test_a_typed_value_outranks_the_file(data: Store):
     assert config.min_coast_distance_m == 40
 
 
-def test_falls_back_to_the_defaults_without_a_file(data: Store):
+@mark.usefixtures("data")
+def test_falls_back_to_the_defaults_without_a_file():
     """
     Asserts that a run finding no `pyproject.toml` beside the package's own
     `data/` takes every field's own default.
@@ -206,7 +215,8 @@ def test_falls_back_to_the_defaults_without_a_file(data: Store):
     assert config.reference             is Reference.NAVD88
 
 
-def test_reads_the_table(data: Store):
+@mark.usefixtures("data")
+def test_reads_the_table():
     """
     Asserts that a field the `[tool.tidemark]` table sets reaches the model
     and that a field the table leaves out keeps its default.
@@ -219,7 +229,8 @@ def test_reads_the_table(data: Store):
     assert config.min_coast_distance_m == 0
 
 
-def test_refuses_a_key_the_model_does_not_declare(data: Store):
+@mark.usefixtures("data")
+def test_refuses_a_key_the_model_does_not_declare():
     """
     Asserts that `extra="forbid"` turns a misspelled or retired key in the
     table into an error rather than a silently ignored line.
@@ -246,7 +257,8 @@ def test_the_box_stays_a_tuple_that_names_its_edges():
     assert box.north   == 45.2
 
 
-def test_the_file_is_read_from_the_install_record(data: Store, tmp_path: Path):
+@mark.usefixtures("data")
+def test_the_file_is_read_from_the_install_record(tmp_path: Path):
     """
     Asserts that the table is read from the `pyproject.toml` beside the
     package's own `data/` rather than from the working directory, so a run

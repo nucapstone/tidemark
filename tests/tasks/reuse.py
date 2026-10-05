@@ -335,42 +335,39 @@ def test_the_build_reuses_every_report_a_pull_request_row_attaches(
     assert {tally.CoverageSummary.artifact, tally.VitestSummary.artifact} == reports
 
 
-def test_the_build_runs_and_attaches_only_the_suites_whose_report_was_not_reused():
+@mark.parametrize(
+    ("report", "command"),
+    [param(report, command, id=report) for report, command in attached().items()]
+)
+def test_the_build_runs_and_attaches_only_the_suites_whose_report_was_not_reused(
+    command : str,
+    report  : str
+):
     """
-    Asserts each `🌊 Build` step that runs a suite or attaches its report
-    is skipped wherever the reuse task emitted that report, that the job's
+    Asserts each `🌊 Build` step that runs a suite or attaches its report is
+    skipped wherever the reuse task emitted that report, and that the job's
     output for the report names the reused address ahead of the one its own
-    upload attached, and that the tally reads the directory the reuse task
-    unpacks into, so a reused suite never runs again, and the summary links
-    the run that measured it.
+    upload attached, so a reused suite never runs again, and the summary
+    links the run that measured it.
     """
-    job   = build()
-    steps = {step.get("id"): split(step.get("run", "")) for step in job["steps"]}
+    job    = build()
+    attach = next(
+        step for step in job["steps"] if step.get("with", {}).get("name") == report
+    )
+    gated = [
+        step["if"]
+        for step in job["steps"]
+        if step.get("run") == command or step.get("with", {}).get("name") == report
+    ]
 
-    for report, command in attached().items():
-        gated = [
-            step["if"]
-            for step in job["steps"]
-            if step.get("run") == command or step.get("with", {}).get("name") == report
-        ]
-
-        attach = next(
-            step for step in job["steps"] if step.get("with", {}).get("name") == report
-        )
-
-        assert len(gated) == 2
-        assert set(gated) <= {
-            f"${{{{ !cancelled() && !steps.reused.outputs.{report} }}}}",
-            f"${{{{ !steps.reused.outputs.{report} }}}}"
-        }
-        assert job["outputs"][report] == (
-            f"${{{{ steps.reused.outputs.{report} || "
-            f"steps.{attach['id']}.outputs.artifact-url }}}}"
-        )
-
-    assert (
-        steps["reused"][steps["reused"].index("--into") + 1]
-        == steps["total"][steps["total"].index("--reused") + 1]
+    assert len(gated) == 2
+    assert set(gated) <= {
+        f"${{{{ !cancelled() && !steps.reused.outputs.{report} }}}}",
+        f"${{{{ !steps.reused.outputs.{report} }}}}"
+    }
+    assert job["outputs"][report] == (
+        f"${{{{ steps.reused.outputs.{report} || "
+        f"steps.{attach['id']}.outputs.artifact-url }}}}"
     )
 
 
@@ -389,3 +386,16 @@ def test_the_outputs_reach_stdout_without_a_runner(
     )
 
     assert capsys.readouterr().out == f"python-coverage={RUNS}/1/artifacts/11\n"
+
+
+def test_the_tally_reads_the_directory_the_reuse_task_unpacks_into():
+    """
+    Asserts the `🌊 Build` step totaling both suites reads each reused
+    report from the directory the reuse step unpacked it into.
+    """
+    steps = {step.get("id"): split(step.get("run", "")) for step in build()["steps"]}
+
+    assert (
+        steps["reused"][steps["reused"].index("--into") + 1]
+        == steps["total"][steps["total"].index("--reused") + 1]
+    )

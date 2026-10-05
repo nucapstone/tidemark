@@ -54,7 +54,7 @@ export class MediaRule {
 
   constructor(rule: Queried) {
     this.queries = rule.query.mediaQueries.map(queryOf)
-    this.rules   = rule.rules.flatMap(inner => inner.type === 'style' ? [new StyleRule(inner.value)] : [])
+    this.rules   = StyleRule.allIn(rule.rules)
     this.widths  = rule.query.mediaQueries.flatMap(query => widthsOf(query.condition))
   }
 

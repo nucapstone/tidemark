@@ -7,11 +7,12 @@ A script handed to `bash -c`, `sh -c`, or `eval` is parsed in turn, as is
 a heredoc body or a here-string fed to a shell reading standard input, and
 Python handed to `python -c` or fed to it on standard input is read with
 `ast` for the paths it opens for writing. Each command is read past the
-wrappers `Wrapper` declares, such as `env`, `sudo`, and `timeout`, the way
+wrappers `Wrapper` declares, such as `env`, `sudo`, and `timeout`, and past
+the launches `Launcher` declares, such as `mise exec` and `uv run`, the way
 each one reads its own options.
 """
 
-from collections.abc  import Sequence, Set
+from collections.abc  import Mapping, Sequence, Set
 from contextlib       import suppress
 from dataclasses      import dataclass
 from functools        import cache
@@ -37,12 +38,14 @@ class Script:
     of a nested script following every command of the line that runs
     it. `depths` holds how many subshells enclose each command, a nested
     script's commands sitting one level deeper than every command before
-    them, and `writes` holds the destination of each redirection and each
-    file-writing command as written on the command line.
+    them, `joins` holds the operator `joined` reads for each command, and
+    `writes` holds the destination of each redirection and each file-writing
+    command as written on the command line.
     """
 
     commands : tuple[tuple[str, ...], ...]
     depths   : tuple[int, ...]
+    joins    : tuple[str, ...]
     writes   : tuple[str, ...]
 
     @staticmethod
@@ -68,6 +71,7 @@ class Script:
         nodes    = captures(command)
         commands = []
         depths   = []
+        joins    = []
         writes   = list(map(word, nodes["redirect"]))
         bodies   = list(map(word, nodes["body"]))
         scripts  = []
@@ -78,6 +82,7 @@ class Script:
 
             commands.append(args)
             depths.append(enclosing(node))
+            joins.append(joined(node))
             writes += edits(args)
 
             match program(args[0]), Interpreter.from_head(args[0]):
@@ -94,11 +99,13 @@ class Script:
             deepest   = max(depths, default=0) + 1
             commands += inner.commands
             depths   += [deepest + nested for nested in inner.depths]
+            joins    += inner.joins
             writes   += inner.writes
 
         return cls(
             commands = tuple(commands),
             depths   = tuple(depths),
+            joins    = tuple(joins),
             writes   = tuple(writes)
         )
 
@@ -233,12 +240,15 @@ class Wrapper(Usage):
 
     - `leading`, how many operands it reads before the command, such as the
       duration `timeout` takes
+    - `separated`, whether the command follows its first `--`, as `mise
+      exec` reads the tools it loads from the operands ahead of that `--`
     - `splits`, the options among `valued` whose string `env` splits into
       further words standing where the option stood
     """
 
-    leading : int      = 0
-    splits  : Set[str] = frozenset()
+    leading   : int      = 0
+    separated : bool     = False
+    splits    : Set[str] = frozenset()
 
     @staticmethod
     @cache
@@ -349,11 +359,15 @@ class Wrapper(Usage):
         then past the variables it sets and the operands it reads before the
         command. The string an option in `splits` names is read as the words
         it splits into, standing where the option stood, unless its quote
-        never closes.
+        never closes. A `separated` wrapper reads past every word up to its
+        first `--` instead.
 
         Returns:
             The words the wrapper runs as a command.
         """
+        if self.separated:
+            return tuple(dropwhile(lambda word: word != "--", args))[1:]
+
         read, rest = self.partition(args)
         for option in read:
             if option.name in self.splits:
@@ -365,6 +379,96 @@ class Wrapper(Usage):
                     with suppress(ValueError):
                         return self.runs((*split(words), *option.rest))
         return tuple(dropwhile(lambda word: "=" in word, rest))[self.leading :]
+
+
+@dataclass(frozen=True, kw_only=True)
+class Launcher(Usage):
+    """
+    A tool that runs a command under one of its subcommands, as `mise exec`
+    and `uv run` do, reading the options ahead of that subcommand as `Usage`
+    declares them beside `verbs`, which holds the wrapper or launcher
+    reading the words after each subcommand that runs a command, under the
+    word naming that subcommand.
+    """
+
+    verbs: Mapping[str, Launcher | Wrapper]
+
+    @staticmethod
+    @cache
+    def known() -> dict[str, Launcher | Wrapper]:
+        """
+        Declares each launcher by the name it runs under, beside the options
+        taking a value that `mise --help`, `uv --help`, `uv run --help`, and
+        `uv tool run --help` list, where uv reads its global options after a
+        subcommand as readily as before it and `uvx` reads its words as `uv
+        tool run` does.
+        """
+        uv = {
+            "--allow-insecure-host", "--cache-dir", "--color",
+            "--config-file", "--directory", "--project"
+        }
+        resolving = uv | {
+            "--config-setting", "--config-settings-package", "--default-index",
+            "--env-file", "--exclude-newer", "--exclude-newer-package",
+            "--extra-index-url", "--find-links", "--fork-strategy",
+            "--index", "--index-strategy", "--index-url",
+            "--keyring-provider", "--link-mode",
+            "--no-binary-package", "--no-build-isolation-package",
+            "--no-build-package", "--no-sources-package",
+            "--prerelease", "--prerelease-package",
+            "--python", "--python-platform",
+            "--refresh-package", "--reinstall-package",
+            "--resolution", "--upgrade-group",
+            "--upgrade-package", "--with",
+            "--with-editable", "--with-requirements",
+            "-C", "-P",
+            "-f", "-i",
+            "-p", "-w"
+        }
+        execute = Wrapper(separated=True)
+        tool    = Wrapper(
+            valued = resolving | {
+                "--build-constraints", "--constraints", "--from", "--overrides",
+                "--torch-backend", "-b", "-c"
+            }
+        )
+        project = Wrapper(
+            valued = resolving | {
+                "--extra", "--group", "--no-editable-package", "--no-extra",
+                "--no-group", "--only-group", "--package"
+            }
+        )
+
+        return {
+            "mise": Launcher(
+                valued = {"--cd", "--env", "--jobs", "-C", "-E", "-j"},
+                verbs  = {"exec": execute, "x": execute}
+            ),
+
+            "uv": Launcher(
+                valued = uv,
+                verbs  = {
+                    "run"  : project,
+                    "tool" : Launcher(valued=uv, verbs={"run": tool})
+                }
+            ),
+
+            "uvx": tool
+        }
+
+    def runs(self, args: Sequence[str]) -> tuple[str, ...] | None:
+        """
+        Reads past the tool's own options in `args` to the subcommand after
+        them, and past the words that subcommand reads as `verbs` declares.
+
+        Returns:
+            The words the subcommand runs as a command, or `None` where
+            `verbs` holds no such subcommand.
+        """
+        rest = self.operands(args)
+        verb = self.verbs.get(rest[0]) if rest else None
+
+        return verb.runs(rest[1:]) if verb else None
 
 
 def argv(node: Node) -> tuple[str, ...]:
@@ -408,20 +512,46 @@ def enclosing(node: Node) -> int:
     return depth
 
 
+def joined(node: Node) -> str:
+    """
+    Names the operator joining the command `node` to the commands before it
+    in an `&&` or `||` list, which is the operator ahead of the side of that
+    list the command opens, or an empty string where anything else comes
+    before it, such as a `;`, a newline, or the start of a script. A command
+    anywhere in a pipeline takes the operator ahead of that pipeline, since
+    an `&&` or `||` list joins whole pipelines.
+
+    The bash grammar holds an operator that follows a heredoc's opening
+    line, and the commands after it, inside that heredoc's redirection, so
+    the operator is read there as well.
+    """
+    while (parent := node.parent) is not None and (
+        node.prev_named_sibling is None or parent.type == "pipeline"
+    ):
+        node = parent
+
+    if parent is None or parent.type not in {"heredoc_redirect", "list"}:
+        return ""
+
+    operator = parent.children[1] if parent.type == "list" else node.prev_sibling
+
+    return operator.type if operator.type in {"&&", "||"} else ""
+
+
 def stripped(args: Sequence[str]) -> tuple[str, ...]:
     """
     Removes each leading wrapper `Wrapper.known` declares from `args` as
-    `Wrapper.runs` reads it, and `mise exec` through its `--`, leaving a `uv
-    run` and its options in place. A wrapper counts whether its word names
-    it bare or by its path, such as `/usr/bin/env`.
+    `Wrapper.runs` reads it, and a `mise exec` as `Launcher.runs` reads
+    it, leaving uv's launches and their options in place. A wrapper counts
+    whether its word names it bare or by its path, such as `/usr/bin/env`.
 
     Returns:
-        The words the innermost wrapper runs, or `args` itself where no
-        wrapper leads it.
+        The words the innermost wrapper or `mise exec` runs, or `args`
+        itself where neither leads it.
     """
     match program(args[0]) if args else "", args[1:]:
-        case "mise", ("x" | "exec", *rest) if "--" in rest:
-            return stripped(tuple(rest[rest.index("--") + 1 :]))
+        case "mise", rest if (ran := Launcher.known()["mise"].runs(rest)) is not None:
+            return stripped(ran)
         case name, rest if wrapper := Wrapper.known().get(name):
             return stripped(wrapper.runs(rest))
     return tuple(args)
@@ -429,17 +559,15 @@ def stripped(args: Sequence[str]) -> tuple[str, ...]:
 
 def unwrap(args: Sequence[str]) -> Sequence[str]:
     """
-    Takes every wrapper `stripped` removes off `args`, and a `uv run` with
-    its options as well.
+    Takes every wrapper `stripped` removes off `args`, and each launch
+    `Launcher.known` declares, such as a `uv run` or a `uvx`, with its
+    options as well.
     """
     match stripped(args):
-        case (head, "run", *rest) if program(head) == "uv":
-            valued = {
-                "--directory", "--env-file", "--extra", "--group", "--index",
-                "--package", "--project", "--python", "--with",
-                "--with-editable", "--with-requirements", "-p", "-w"
-            }
-            return unwrap(Usage(valued=valued).operands(rest))
+        case (head, *rest) if (launcher := Launcher.known().get(program(head))) and (
+            ran := launcher.runs(rest)
+        ) is not None:
+            return unwrap(ran)
         case bare: return bare
 
 

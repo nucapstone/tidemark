@@ -9,7 +9,7 @@
   border-radius : 6px;
   overflow      : hidden;
   background    : var(--vp-c-bg-elv);
-  box-shadow    : 0 0 0 1px var(--vp-c-divider), 0 18px 38px -22px rgb(0 0 0 / 0.55);
+  box-shadow    : 0 0 0 1px var(--vp-c-divider), var(--tm-lift);
 }
 
 .tm-card-band { background: color-mix(in srgb, var(--tm-card-hue) 16%, var(--vp-c-bg-elv)); }

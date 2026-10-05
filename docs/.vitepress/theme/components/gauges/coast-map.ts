@@ -1,4 +1,4 @@
-import { type VNode, capitalize, defineComponent, h, mergeProps, watch, withKeys, withModifiers } from 'vue'
+import { type VNode, capitalize, defineComponent, h, mergeProps, withKeys, withModifiers } from 'vue'
 
 import * as coast                     from '../../../lib/shared/gauges/coast.ts'
 import { of }                         from '../../../lib/shared/drawing/paint.ts'
@@ -10,10 +10,9 @@ import { reaching }                   from '../../reaching.ts'
 
 type Site = readonly gauges.Station[]
 
-const FACTS       = ['operator', 'vendor', 'sensor', 'datum', 'retired'] as const
-export const OPEN = 'data-open'
-const SITES       = gauges.sites()
-const SITE_OF     = new Map(SITES.flatMap(site => site.map(one => [one.station, site] as const)))
+const FACTS   = ['operator', 'vendor', 'sensor', 'datum', 'retired'] as const
+const SITES   = gauges.sites()
+const SITE_OF = new Map(SITES.flatMap(site => site.map(one => [one.station, site] as const)))
 
 const degrees = (station: gauges.Station): string =>
   `${Math.abs(station.latitude).toFixed(4)}° N, ${Math.abs(station.longitude).toFixed(4)}° W`
@@ -81,13 +80,7 @@ export const CoastMap = defineComponent({
   setup() {
     const card  = new Card<Site>(PAUSES.station)
     const chart = coast.coastChart()
-
-    watch(card.mark, (now, was) => {
-      was?.removeAttribute(OPEN)
-      was?.removeAttribute('aria-describedby')
-      now?.setAttribute(OPEN, '')
-      now?.setAttribute('aria-describedby', card.id)
-    })
+    card.marking()
 
     const reach = (event: Event): void => {
       const at = reaching(event.target, 'station')

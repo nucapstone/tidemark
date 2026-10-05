@@ -14,7 +14,8 @@ from tidemark.repo.schemas import Finding
 from tidemark.repo.tasks   import RenderCheck, SyncCheck, TaskCheck
 from tidemark.repo.tree    import Tree
 from tidemark.repo.workflows import (
-    GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck
+    GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck,
+    TemplateCheck
 )
 
 
@@ -26,8 +27,8 @@ class Audit(BaseModel, extra="forbid", frozen=True):
 
     checks: ClassVar[tuple[type[Check], ...]] = (
         ParityCheck, LabelCheck, EmblemCheck, GateCheck, KitCheck,
-        LockCheck, ManifestCheck, ProvisionCheck, RenderCheck,
-        RowCheck, SummaryCheck, SyncCheck, TaskCheck
+        LockCheck, ManifestCheck, ProvisionCheck, RenderCheck, RowCheck,
+        SummaryCheck, SyncCheck, TaskCheck, TemplateCheck
     )
     """
     Every check the audit runs, in the order it runs them.

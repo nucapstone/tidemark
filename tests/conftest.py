@@ -15,7 +15,7 @@ from common.audit      import Copy
 from common.granules   import Archive, Service
 from common.hooks      import SCRATCH
 from common.services   import Answered, Answering, Recorded
-from common.tasks      import TaskLoader
+from common.tasks      import ManifestWriter, TaskLoader
 from functools         import partial
 from hypothesis        import settings
 from importlib.util    import module_from_spec, spec_from_file_location
@@ -92,14 +92,16 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
 
     workflow: tuple[str, ...] = (
-        "COMMIT", "GITHUB_HEAD_REF", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"
+        "COMMIT", "GITHUB_ACTIONS", "GITHUB_HEAD_REF",
+        "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"
     )
     """
     The variables a GitHub Actions workflow run carries, meaning the
     `COMMIT` a workflow here sets in its own `env` to name the commit it
-    reports on, and the ones the runner sets to name the branch a pull
-    request merges from and the files it collects a workflow step's outputs
-    and the workflow run's summary page from.
+    reports on, and the ones the runner sets to tell a lint task it runs on
+    a runner, to name the branch a pull request merges from, and to name the
+    files it collects a workflow step's outputs and the workflow run's
+    summary page from.
     """
 
     @property
@@ -299,6 +301,21 @@ def load_task(pytestconfig: Config) -> TaskLoader:
         return module
 
     return load
+
+
+@fixture
+def manifest(monkeypatch: MonkeyPatch, tmp_path: Path) -> ManifestWriter:
+    """
+    Enters `tmp_path` as the working directory, so a case reads a manifest
+    of its own in place of the repository's.
+
+    Returns:
+        A writer putting the TOML text it is given into `pyproject.toml`
+        there.
+    """
+    monkeypatch.chdir(tmp_path)
+
+    return partial(Path("pyproject.toml").write_text, encoding="utf-8")
 
 
 def pytest_collection_modifyitems(items: list[Item]):

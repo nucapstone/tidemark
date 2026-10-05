@@ -34,6 +34,14 @@ export const ORDER = source.order as readonly Kind[]
  */
 export const MATH = 'KaTeX_Math'
 /**
+ * The font stacks the drawings set their words in, which the site also serves
+ * as `--tm-font-*`.
+ */
+export const FONTS = {
+  mono  : 'ui-monospace, SFMono-Regular, Menlo, monospace',
+  serif : 'Georgia, "Times New Roman", serif'
+} as const
+/**
  * The custom property each kind of face is set through, the default theme's
  * own for the words and the code, and the site's for its display face.
  */
