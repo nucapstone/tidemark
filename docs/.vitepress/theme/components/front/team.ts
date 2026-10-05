@@ -1,7 +1,9 @@
 import { useData }                        from 'vitepress'
 import { type VNode, defineComponent, h } from 'vue'
 
+import authors from '../../../lib/rendered/authors.json' with { type: 'json' }
 import { FRONT_KEY, type Front }                    from '../../../lib/shared/site/content-schemas.ts'
+import { OFFSITE }                                  from '../../../lib/shared/site/constants.ts'
 import { benchmarkDisk, type Partner, partnerDisk } from '../../../lib/shared/front/disk.ts'
 
 const AFFILIATION = ['Roux Institute', 'Northeastern University'] as const
@@ -38,8 +40,7 @@ export const PARTNERS: readonly (Partner & { href?: string })[] = [
  * What a partner's disk carries to reach the place it names, which is nothing
  * for a partner with no address of its own.
  */
-const reached = (href?: string): Record<string, string> =>
-  href ? { href, rel: 'noreferrer', target: '_blank' } : {}
+const reached = (href?: string): Record<string, string> => href ? { href, ...OFFSITE } : {}
 
 const partnered = (partner: (typeof PARTNERS)[number], at: number): VNode => h('li', {}, [
   h(partner.href ? 'a' : 'span', {
@@ -53,8 +54,9 @@ const partnered = (partner: (typeof PARTNERS)[number], at: number): VNode => h('
  * The team, stamped on a survey benchmark disk beside a smaller disk for each
  * partner, which stamps who advises the work and whose network and surveys it
  * rests on. The section's own words say the same, so the page keeps them
- * hidden, where GitHub and the site's search still read them. The authors and
- * the address come from the repository through the page's frontmatter.
+ * hidden, where GitHub and the site's search still read them. The authors come
+ * from the citation as `docs:render` writes it, and the address from the
+ * repository through the page's frontmatter.
  */
 export const Team = defineComponent({
   name: 'Team',
@@ -62,7 +64,7 @@ export const Team = defineComponent({
   setup(_, { slots }) {
     const { frontmatter } = useData()
     return (): VNode => {
-      const { address, authors } = frontmatter.value[FRONT_KEY] as Front
+      const { address } = frontmatter.value[FRONT_KEY] as Front
       return h('div', { class: 'tm-team' }, [
         h('div', {
           class     : 'tm-team-disk',

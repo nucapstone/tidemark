@@ -2,10 +2,11 @@
 # MISE confirm     = "Apply the rulesets and the repository settings on GitHub?"
 # MISE description = "Apply the rulesets and the settings at `.github/settings.toml`"
 """
-Creates or updates every ruleset `.github/rulesets/*.json` declares, as the
-`gha:sync:rulesets` task, on the repository `gh` resolves, then sends the
-repository the settings `.github/settings.toml` declares. The task reads the
-rulesets as `Rulesets` and the settings as `Settings`.
+Creates or updates every ruleset `.github/rulesets/*.json` declares, as
+the `gha:sync:rulesets` task, on the repository `gh` resolves, then sends
+the repository the settings `.github/settings.toml` declares. The task
+reads the rulesets as `Rulesets`, each ruleset the repository carries as a
+`ListedRuleset`, and the settings as `Settings`.
 """
 
 from functools import cached_property
@@ -15,6 +16,16 @@ from task_io   import GhCall
 from typing    import ClassVar, Self
 
 from tidemark.repo.tree import Tree
+
+
+class ListedRuleset(BaseModel, extra="ignore", frozen=True):
+    """
+    One ruleset the repository carries, as GitHub's listing of the
+    repository's rulesets returns it.
+    """
+
+    id   : int
+    name : str
 
 
 class Rulesets(BaseModel, extra="forbid", frozen=True):
@@ -28,12 +39,14 @@ class Rulesets(BaseModel, extra="forbid", frozen=True):
     @cached_property
     def live(self) -> dict[str, int]:
         """
-        Reads the id of every ruleset the repository carries, keyed by the
-        ruleset's name.
+        Reads the id of every ruleset on every page of the repository's
+        listing, keyed by the ruleset's name.
         """
         return {
-            ruleset["name"]: ruleset["id"]
-            for ruleset in GhCall.api("rulesets", method="GET").read()
+            ruleset.name: ruleset.id
+            for ruleset in GhCall.listing("rulesets").entries(
+                ListedRuleset.model_validate
+            )
         }
 
     def apply(self):

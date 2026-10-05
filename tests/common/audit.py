@@ -61,7 +61,7 @@ class Altered(BaseModel, extra="forbid", frozen=True):
             check       = check,
             path        = ".github/workflows/pages.yml",
             pattern     = r"\n  gate:\n",
-            replacement = "\n  reused:\n    uses: ./.github/workflows/site.yml\n\n"
+            replacement = "\n  reused:\n    uses: $/.github/workflows/site.yml\n\n"
             "  gate:\n"
         )
 

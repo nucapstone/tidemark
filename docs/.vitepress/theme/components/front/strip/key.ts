@@ -99,7 +99,7 @@ const tile = ({ mark, name, says }: Reading, lit?: KeyEntry): VNode => h('li', {
  * points at lights while the rest of the key dims.
  *
  * Args:
- *   lit: The entry a reader points at, on the key or on the drawing.
+ *   lit: The entry a reader points at on the key.
  */
 export const StripKey = (lit?: KeyEntry): VNode =>
   h('ul', { class: ['tr', 'tm-key-tiles', { 'tm-key-lighting': lit }] }, READINGS.map(one => tile(one, lit)))

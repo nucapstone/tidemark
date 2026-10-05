@@ -17,7 +17,8 @@ from tidemark.repo.labels  import LabelCheck
 from tidemark.repo.pins    import LockCheck, ParityCheck
 from tidemark.repo.tasks   import RenderCheck, SyncCheck, TaskCheck
 from tidemark.repo.workflows import (
-    GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck
+    GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck,
+    TemplateCheck
 )
 
 DRIFTS = [
@@ -381,6 +382,16 @@ DRIFTS = [
     param(
         Altered(
             check       = SyncCheck,
+            message     = "runs uv without --exact --locked as its first arguments",
+            path        = ".mise/tasks/data/browse",
+            pattern     = r"uv run --exact --locked",
+            replacement = "mise -C . x -- uv run --locked"
+        ),
+        id = "syncs-inexact-behind-mise-exec"
+    ),
+    param(
+        Altered(
+            check       = SyncCheck,
             message     = "the drafts:lint task runs uv without --exact --locked",
             path        = ".mise/config.toml",
             pattern     = r'"uv run --exact --locked python -m drafts\.lint"',
@@ -576,6 +587,28 @@ DRIFTS = [
             replacement = ""
         ),
         id = "rows-dropped-from-the-sweep"
+    ),
+    param(
+        Altered(
+            check   = TemplateCheck,
+            message = "the template names words its closed sets do not declare: "
+            "Cut.DENYED",
+            path        = ".github/scripts/summaries/draft.md.j2",
+            pattern     = r"Cut\.DENIED",
+            replacement = "Cut.DENYED"
+        ),
+        id = "templates-cut-word-undeclared"
+    ),
+    param(
+        Altered(
+            check   = TemplateCheck,
+            message = "the template names words its closed sets do not declare: "
+            "Result.SUCESS",
+            path        = ".github/scripts/summaries/pages.md.j2",
+            pattern     = r"\{% if succeeded -%\}",
+            replacement = "{% if needs.deploy.result == Result.SUCESS -%}"
+        ),
+        id = "templates-result-word-undeclared"
     )
 ]
 

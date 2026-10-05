@@ -6,7 +6,7 @@ import { NETWORK }       from '../../../../../lib/shared/schedule/network.ts'
 import { PLATE }         from '../../../../../lib/shared/schedule/ring.ts'
 import * as schedule     from '../../../../../lib/shared/schedule/schedule.ts'
 import { Menu }          from '../../../../../theme/controls/menu.ts'
-import { test }          from '../../../../common/mounting.ts'
+import { clicked, test } from '../../../../common/mounting.ts'
 import { START, ringed } from '../../../../common/ring.ts'
 
 const GAPPED   = schedule.PLACES.find(place => place.sides.some(side => !schedule.covering(side)))!
@@ -38,16 +38,16 @@ describe('reaching a place on the whole network', () => {
     expect(map.findAll('.tm-ring-row')).toHaveLength(PORTLAND.sides.length)
   })
 
-  test('picks a place a finger presses near, where a mouse pressing at that spot picks nothing', async () => {
-    const press = async (pointerType: string) => {
-      const { lay, map } = await ringed(NETWORK)
-      const [x, y]       = PLATE.place(EASTPORT)
-      const reached      = { bubbles: true, clientX: x - 17, clientY: y, pointerType }
-      lay().element.dispatchEvent(new PointerEvent('click', reached))
-      await nextTick()
-      return map.get('.tm-menu-chip .tm-menu-title').text()
-    }
-    expect([await press('mouse'), await press('touch')]).toStrictEqual(['Choose a gauge…', EASTPORT.title])
+  test.each([
+    { by: 'a mouse',                                      kind: 'mouse',   picked: 'Choose a gauge…' },
+    { by: 'a finger',                                     kind: 'touch',   picked: EASTPORT.title },
+    { by: 'a tap in Safari before 18.2, no pointer type', kind: undefined, picked: EASTPORT.title }
+  ])('picks a place near a press by $by only within that pointer’s reach', async ({ kind, picked }) => {
+    const { lay, map } = await ringed(NETWORK)
+    const [x, y]       = PLATE.place(EASTPORT)
+    lay().element.dispatchEvent(clicked({ bubbles: true, clientX: x - 17, clientY: y }, kind))
+    await nextTick()
+    expect(map.get('.tm-menu-chip .tm-menu-title').text()).toBe(picked)
   })
 })
 

@@ -5,9 +5,9 @@ from the checkout, loading the task and answering every command through
 `pytest-subprocess`, so no test reaches GitHub.
 """
 
-from common.tasks      import ManifestWriter, TaskLoader
+from common.tasks      import Lister, ManifestWriter, TaskLoader
 from functools         import partial
-from json              import dumps, loads
+from json              import loads
 from pathlib           import Path
 from pydantic          import ValidationError
 from pytest            import Config, MonkeyPatch, fixture, mark, param, raises
@@ -55,20 +55,17 @@ def written(manifest: ManifestWriter, rulesets: ModuleType) -> Path:
 
 def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
     fp       : FakeProcess,
+    listed   : Lister,
     rulesets : ModuleType
 ):
     """
-    Asserts that a ruleset the repository already carries is sent as a `PUT`
-    to its id and one the repository lacks as a `POST`, each with the body
-    its file declares, key for key.
+    Asserts that a ruleset the repository already carries on any page of its
+    listing is sent as a `PUT` to its id and one the repository lacks as a
+    `POST`, each with the body its file declares, key for key.
     """
     main = {"enforcement": "active", "name": "main", "target": "branch"}
     tags = {"enforcement": "active", "name": "tags", "target": "tag"}
     sent = {}
-    fp.register(
-        ["gh", "api", f"{GhCall.repository}/rulesets", "--method", "GET"],
-        stdout = dumps([{"id": 7, "name": "main"}])
-    )
     fp.register(
         [
             "gh", "api",
@@ -86,6 +83,11 @@ def test_apply_updates_a_carried_ruleset_and_creates_a_missing_one(
         stdin_callable = partial(sent.__setitem__, "POST")
     )
 
+    listed(
+        "rulesets",
+        [{"enforcement": "active", "id": 3, "name": "release"}],
+        [{"enforcement": "active", "id": 7, "name": "main"}]
+    )
     rulesets.Rulesets(declared={"main.json": main, "tags.json": tags}).apply()
 
     assert {method: loads(body) for method, body in sent.items()} == {

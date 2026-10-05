@@ -46,7 +46,7 @@ jobs:
       - *checkout
 
       - name : Provision the tools the summary reads
-        uses : ./.github/actions/provision
+        uses : $/.github/actions/provision
         with : { tools: python uv }
 
       - name : Summarize and gate

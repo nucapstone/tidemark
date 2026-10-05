@@ -27,12 +27,14 @@ interface Placed {
  * States Census Bureau publishes at 1:500,000 for Maine, New Hampshire, and
  * Massachusetts and those Statistics Canada publishes for New Brunswick,
  * Quebec, and Nova Scotia, with the lines between them removed and the whole
- * cut to a box wider than any map the site draws. Both agencies' files are
- * clipped to the shoreline, unlike the legal boundary, which runs offshore and
- * would place every gauge inland of it. Points nearer than about sixty meters
- * to the line between their neighbors are dropped, which is under a pixel at
- * the scale the maps are drawn to, and a rock too small to read at that scale
- * is left out.
+ * cut to a box around the gulf. The box's edges are no part of the shore, so a
+ * drawing that reaches past the box, as the network's cycle does on a tall
+ * plate, keeps the shore's pen line inside it. Both agencies' files are clipped
+ * to the shoreline, unlike the legal boundary, which runs offshore and would
+ * place every gauge inland of it. Points nearer than about sixty meters to the
+ * line between their neighbors are dropped, which is under a pixel at the scale
+ * the maps are drawn to, and a rock too small to read at that scale is left
+ * out.
  */
 export const COASTLINE: readonly (readonly svg.Point[])[] = coastline as unknown as svg.Point[][]
 const PLATE = 'tm-coast-plate'

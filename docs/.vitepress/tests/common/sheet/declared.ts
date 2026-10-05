@@ -1,4 +1,28 @@
-import type { Declaration, TokenOrValue, Variable } from 'lightningcss'
+import { formatHex8 }                                         from 'culori'
+import type { Declaration, RGBColor, TokenOrValue, Variable } from 'lightningcss'
+
+/**
+ * The bare number a declaration sets, such as an opacity, or a count a custom
+ * property sets as its one token, to the thousandth, since the parser holds one
+ * in single precision.
+ */
+const amountOf = (setting: Declaration): number | undefined => {
+  const [only, ...rest] = tokensOf(setting)
+  const counted = only?.type === 'token' && only.value.type === 'number' && rest.length === 0 ? only.value.value : undefined
+  const held    = typeof setting.value === 'number' ? setting.value : counted
+  return held === undefined ? undefined : thousandth(held)
+}
+
+/**
+ * Every color a parsed value holds at any depth in sRGB, in order, as its
+ * eight-digit hex, such as each stop of a gradient.
+ */
+const colorsIn = (value: unknown): string[] => picked(value, node => {
+  const { alpha, b, g, r, type } = node as RGBColor
+  return type === 'rgb'
+    ? formatHex8({ alpha, b: b / 255, g: g / 255, mode: 'rgb', r: r / 255 })
+    : undefined
+})
 
 /**
  * Whether a custom property's whole value is `initial`, which leaves it unset.
@@ -34,10 +58,18 @@ const nameOf = (setting: Declaration): string => {
 }
 
 /**
+ * Every bare number a parsed value holds at any depth, in order, such as the
+ * weight and the line height a shorthand sets, each to the thousandth, since
+ * the parser holds `1.6` a hair over it in single precision.
+ */
+const numbersIn = (value: unknown): number[] => picked(value, ({ type, value: held }) =>
+  type === 'number' && typeof held === 'number' ? thousandth(held) : undefined)
+
+/**
  * Every node of a parsed value, at any depth, that `pick` names, as the name it
  * gives, where a node `pick` names is not searched further.
  */
-const picked = (value: unknown, pick: (node: Record<string, unknown>) => string | undefined): string[] => {
+const picked = <T>(value: unknown, pick: (node: Record<string, unknown>) => T | undefined): T[] => {
   if (Array.isArray(value)) return value.flatMap(item => picked(item, pick))
   if (typeof value !== 'object' || value === null) return []
   const named = pick(value as Record<string, unknown>)
@@ -45,6 +77,12 @@ const picked = (value: unknown, pick: (node: Record<string, unknown>) => string 
 }
 
 const readsOf = (tokens: TokenOrValue[]): string[] => varsIn(tokens).map(read => read.name.ident)
+
+/**
+ * A number to the thousandth, since the parser holds one a hair off in single
+ * precision.
+ */
+const thousandth = (held: number): number => Math.round(held * 1000) / 1000
 
 /**
  * The raw token run a declaration sets, which the parser keeps whole for a
@@ -63,26 +101,30 @@ const varsIn = (tokens: TokenOrValue[]): Variable[] => tokens.flatMap(token => {
 })
 
 /**
- * Every length and keyword a parsed value holds at any depth, in order, with a
- * slice's `fill`, each length to the thousandth, since the parser holds
- * `1.4rem` a hair under it in single precision.
+ * Every length, keyword, and numeric font weight a parsed value holds at any
+ * depth, in order, with a slice's `fill`, each length to the thousandth, since
+ * the parser holds `1.4rem` a hair under it in single precision.
  */
 export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, type, unit, value: held }) => {
-  if (typeof unit === 'string' && typeof held === 'number') return `${Math.round(held * 1000) / 1000}${unit}`
+  if (type === 'keyword' && typeof held === 'string') return held
+  if (typeof unit === 'string' && typeof held === 'number') return `${thousandth(held)}${unit}`
   if (type === 'ident' && typeof held === 'string') return held
+  if (type === 'weight' && typeof held === 'number') return String(held)
   return fill === true ? 'fill' : undefined
 })
 
 /**
  * One declaration a rule makes, read once, as the name the parser files it
  * under beside what its value holds, meaning the custom properties it reads,
- * its literal times, its lengths and keywords, a percentage it sets, and the
- * bare number it sets, such as an opacity, to the thousandth, since the parser
- * holds one in single precision.
+ * its literal times, its lengths, keywords, and numeric font weights, its
+ * colors, the bare numbers it holds at any depth, a percentage it sets, and the
+ * bare number it sets.
  */
 export class Declared {
   readonly amount  : number | undefined
+  readonly colors  : string[]
   readonly name    : string
+  readonly numbers : number[]
   readonly percent : number | undefined
   readonly reads   : string[]
   readonly times   : string[]
@@ -93,14 +135,16 @@ export class Declared {
 
   constructor(setting: Declaration) {
     const shown  = (setting as { value?: { value?: { type: string, value: number } } }).value?.value
-    this.amount  = typeof setting.value === 'number' ? Math.round(setting.value * 1000) / 1000 : undefined
+    this.amount  = amountOf(setting)
+    this.colors  = colorsIn(setting.value)
     this.name    = nameOf(setting)
+    this.numbers = numbersIn(setting.value)
     this.percent = shown?.type === 'percentage' ? Math.round(shown.value * 10_000) / 100 : undefined
     this.vars    = varsIn(tokensOf(setting))
     this.reads   = this.vars.map(read => read.name.ident)
     this.times   = literalTimes(setting.value)
     this.unset   = leftUnset(setting)
-    this.values  = valuesIn(setting.value)
+    this.values  = typeof setting.value === 'string' ? [setting.value] : valuesIn(setting.value)
   }
 
   /**
