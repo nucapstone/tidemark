@@ -1,6 +1,3 @@
-import fs   from 'node:fs'
-import path from 'node:path'
-
 import type { PageData } from 'vitepress'
 
 import { PLATES }                 from '../shared/front/plate/schemas.ts'
@@ -69,10 +66,6 @@ export function withFrontPage(
  *   srcDir: The folder the site's pages sit in.
  */
 export const setupBlock = (srcDir: string): Promise<string> => rendering(srcDir, md => {
-  const page  = sectionPage('reproduce', PLATES.reproduce.page)
-  const file  = path.join(srcDir, page)
-  const text  = fs.readFileSync(file, 'utf8')
-  const fence = new ParsedPage(md, text, page).fences[PLATES.reproduce.fence]
-  if (!fence?.map) throw new Error(`${file} carries no fenced block`)
-  return md.renderAsync(text.split('\n').slice(...fence.map).join('\n'))
+  const page = ParsedPage.read(md, srcDir, sectionPage('reproduce', PLATES.reproduce.page))
+  return md.renderAsync(page.fenced(PLATES.reproduce.fence))
 })

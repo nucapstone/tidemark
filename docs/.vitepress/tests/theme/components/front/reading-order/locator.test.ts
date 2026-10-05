@@ -105,7 +105,7 @@ describe('the locator’s miniature', () => {
     expect(drawnOf(located4.wrapper, 'text'))
       .toStrictEqual(shapedOf(between, 'text', drawnOf(located4.wrapper, 'text').length))
     expect(located4.locator.map.value!.classList.contains('tm-locator-carried')).toBe(true)
-    const [from, to] = [mapOf(0).span(mapOf(0).lit.head), mapOf(4).span(mapOf(4).lit.head)]
+    const [from, to] = [mapOf(0).span(), mapOf(4).span()]
     expect(band(located4.wrapper).element.style.transform)
       .toBe(banded({ h: from.h + (to.h - from.h) / 4, y: from.y + (to.y - from.y) / 4 }))
   })
@@ -126,7 +126,7 @@ describe('the locator’s miniature', () => {
 
   test('lays the band over the stretch of the page the drawing sits in', () => {
     const { wrapper } = located(1, 1)
-    expect(band(wrapper).element.style.transform).toBe(banded(mapOf(1).span(mapOf(1).lit.head)))
+    expect(band(wrapper).element.style.transform).toBe(banded(mapOf(1).span()))
   })
 })
 

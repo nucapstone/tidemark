@@ -17,8 +17,8 @@ const SIGNS: Readonly<Record<MediaFeatureComparison, string>> = {
 }
 
 /**
- * Every size a container condition asks about, however deep in `and`, `or`,
- * and `not` it sits, a one-sided range as the parser turns it, such as
+ * Every size a container condition asks about, however deep in `and`, `or`, and
+ * `not` it sits, a one-sided range as the parser turns it, such as
  * `height < 3lh` for `(3lh > height)`, any other feature by its name alone, and
  * each one a `not` negates written after that `not`.
  */
@@ -42,7 +42,7 @@ export class ContainerRule {
   readonly sizes : string[]
 
   constructor(rule: Contained) {
-    this.rules = rule.rules.flatMap(inner => inner.type === 'style' ? [new StyleRule(inner.value)] : [])
+    this.rules = StyleRule.allIn(rule.rules)
     this.sizes = sizesOf(rule.condition)
   }
 }

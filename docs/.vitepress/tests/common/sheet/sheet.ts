@@ -30,7 +30,7 @@ export class Sheet {
     const every     = everyRule(written)
     this.containers = every.flatMap(rule => rule.type === 'container' ? [new ContainerRule(rule.value)] : [])
     this.media      = every.flatMap(rule => rule.type === 'media' ? [new MediaRule(rule.value)] : [])
-    this.rules      = every.flatMap(rule => rule.type === 'style' ? [new StyleRule(rule.value)] : [])
+    this.rules      = StyleRule.allIn(every)
     this.written    = written
   }
 

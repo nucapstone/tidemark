@@ -1,9 +1,12 @@
+import fs   from 'node:fs'
+import path from 'node:path'
+
 import type { MarkdownRenderer } from 'vitepress'
 
-import { drawingOf } from '../markdown/embedding.ts'
-import { TERM }      from '../markdown/glossary.ts'
-import * as plate    from '../shared/front/plate/schemas.ts'
-import { FIGURE }    from './placements.ts'
+import { drawingOf }     from '../markdown/embedding.ts'
+import { TERM }          from '../markdown/glossary.ts'
+import * as plateSchemas from '../shared/front/plate/schemas.ts'
+import { FIGURE }        from './placements.ts'
 
 type Token = ReturnType<MarkdownRenderer['parse']>[number]
 
@@ -25,7 +28,7 @@ const FIGURED = new RegExp(`^<${FIGURE} name="([^"]+)"`, 'u')
  * Every level of heading a page's blocks keep, as the set a token's tag is
  * looked up in.
  */
-const HEADED = new Set<string>(plate.HEADING_KINDS)
+const HEADED = new Set<string>(plateSchemas.HEADING_KINDS)
 /**
  * One word, as a run of letters and figures, with an apostrophe or a hyphen
  * inside it.
@@ -56,12 +59,21 @@ const imaged = (inline: Token | undefined): string | undefined => {
 export class ParsedPage {
   readonly #env    : { relativePath: string }
   readonly #md     : MarkdownRenderer
+  readonly #text   : string
   readonly #tokens : readonly Token[]
 
   constructor(md: MarkdownRenderer, text: string, relativePath: string) {
     this.#env    = { relativePath }
     this.#md     = md
+    this.#text   = text
     this.#tokens = md.parse(text, this.#env)
+  }
+
+  /**
+   * Reads the page `relativePath` names under `srcDir` and parses it.
+   */
+  static read(md: MarkdownRenderer, srcDir: string, relativePath: string): ParsedPage {
+    return new ParsedPage(md, fs.readFileSync(path.join(srcDir, relativePath), 'utf8'), relativePath)
   }
 
   /**
@@ -82,30 +94,26 @@ export class ParsedPage {
   }
 
   /**
-   * How many minutes the page takes to read at `rate` words a minute, never
-   * less than one.
-   */
-  minutes(rate: number): number {
-    return Math.max(1, Math.ceil(this.words / rate))
-  }
-
-  /**
    * Every block of the page, in the order the page sets them, as the plate's
    * locator draws it, with the block holding `plated`'s drawing lit.
    *
    * Args:
-   *   plated : Where the plate's drawing stands on this page.
-   *   line   : How many words one line of a paragraph or a list holds.
+   *   plated  : Where the plate's drawing stands on this page.
+   *   reading : The words one line of a paragraph or a list holds, as its
+   *     `line`.
    *
    * Raises:
    *   Error: Where the page holds no block standing where `plated` names.
    */
-  blocks(plated: plate.Plated, line: number): plate.Block[] {
-    const blocks: plate.Block[] = []
-    const fence                 = 'fence' in plated ? this.fences[plated.fence] : undefined
-    let record                  = ''
+  blocks(
+    plated  : plateSchemas.Plated,
+    reading : plateSchemas.Reading = plateSchemas.READING
+  ): plateSchemas.Block[] {
+    const blocks: plateSchemas.Block[] = []
+    const fence                        = 'fence' in plated ? this.fences[plated.fence] : undefined
+    let record                         = ''
     for (const [at, token, inline] of this.#opened()) {
-      const block = this.#blockOf(token, inline, at, line)
+      const block = this.#blockOf(token, inline, at, reading)
       if (!block) continue
       const lit = 'figure' in plated ? (imaged(inline) ?? token.content.match(FIGURED)?.[1]) === plated.figure
                 : 'fence' in plated ? token === fence
@@ -121,15 +129,27 @@ export class ParsedPage {
   }
 
   /**
-   * The page's paragraphs from its top and the headings between them, each
-   * heading as a line of small capitals, until they hold `budget` words, as
-   * HTML holding no link and no citation mark of its own.
+   * The code block at `index` among the page's `fences`, as the page writes it.
+   *
+   * Raises:
+   *   Error: Where the page holds no code block at `index`.
    */
-  lines(budget: number): string {
+  fenced(index: number): string {
+    const map = this.fences[index]?.map
+    if (!map) throw new Error(`${this.#env.relativePath} carries no fenced block at ${index}`)
+    return this.#text.split('\n').slice(...map).join('\n')
+  }
+
+  /**
+   * The page's paragraphs from its top and the headings between them, each
+   * heading as a line of small capitals, until they hold `reading`'s budget of
+   * words, as HTML holding no link and no citation mark of its own.
+   */
+  lines(reading: plateSchemas.Reading = plateSchemas.READING): string {
     const lines: string[] = []
     let words             = 0
     for (const [, token, inline] of this.#opened()) {
-      if (words >= budget) break
+      if (words >= reading.budget) break
       if (token.type === 'heading_open' && HEADED.has(token.tag) && token.tag !== 'h1') {
         lines.push(`<p class="tm-caps">${this.#rendered(inline!)}</p>`)
       } else if (token.type === 'paragraph_open' && !imaged(inline)) {
@@ -141,10 +161,23 @@ export class ParsedPage {
   }
 
   /**
+   * How many minutes the page takes to read at `reading`'s rate, never less
+   * than one.
+   */
+  minutes(reading: plateSchemas.Reading = plateSchemas.READING): number {
+    return Math.max(1, Math.ceil(this.words / reading.rate))
+  }
+
+  /**
    * The block a token opens, or nothing where the token opens none the locator
    * draws.
    */
-  #blockOf(token: Token, inline: Token | undefined, at: number, line: number): plate.Block | undefined {
+  #blockOf(
+    token   : Token,
+    inline  : Token | undefined,
+    at      : number,
+    reading : plateSchemas.Reading
+  ): plateSchemas.Block | undefined {
     if (FENCED.has(token.type)) return { kind: 'fence', size: token.content.split('\n').length - 1 }
     const within = (closes: string): Token[] => this.#tokens.slice(at + 1, this.#tokens.findIndex(
       (one, index) => index > at && one.level === 0 && one.type === closes))
@@ -153,18 +186,18 @@ export class ParsedPage {
         if (!HEADED.has(token.tag)) return undefined
         return {
           anchor : token.attrGet('id')!,
-          kind   : token.tag as plate.HeadingKind,
+          kind   : token.tag as plateSchemas.HeadingKind,
           size   : 1,
           text   : this.#rendered(inline!)
         }
       case 'paragraph_open':
         return imaged(inline)
           ? { kind: 'figure', size: 1 }
-          : { kind: 'paragraph', size: Math.ceil(counted(inline!.children!) / line) }
+          : { kind: 'paragraph', size: Math.ceil(counted(inline!.children!) / reading.line) }
       case 'bullet_list_open':
       case 'ordered_list_open': {
         const pieces = within(token.type.replace('open', 'close')).flatMap(one => one.children ?? [])
-        return { kind: 'list', size: Math.ceil(counted(pieces) / line) }
+        return { kind: 'list', size: Math.ceil(counted(pieces) / reading.line) }
       }
       case 'table_open':
         return { kind: 'table', size: within('table_close').filter(one => one.type === 'tr_open').length }
@@ -191,8 +224,7 @@ export class ParsedPage {
    * no mark a heading's anchor adds.
    */
   #rendered(inline: Token): string {
-    const kept = inline.children!
-      .filter(piece => !DROPPED.has(piece.type) && !piece.meta?.isPermalinkSymbol)
+    const kept = inline.children!.filter(piece => !DROPPED.has(piece.type) && !piece.meta?.isPermalinkSymbol)
     for (const piece of kept) if (piece.type === TERM) piece.type = 'text'
     return this.#md.renderer.renderInline(kept, this.#md.options, this.#env).trim()
   }

@@ -1,17 +1,14 @@
-import fs   from 'node:fs'
-import path from 'node:path'
-
 import type { DefaultTheme, MarkdownRenderer } from 'vitepress'
 
 import { markdownRules }              from '../markdown/rules.ts'
-import * as plate                     from '../shared/front/plate/schemas.ts'
+import * as plateSchemas              from '../shared/front/plate/schemas.ts'
 import { SECTIONS, type SectionSlug } from '../shared/site/registries.ts'
 import * as routes                    from '../shared/site/routes.ts'
 import { ParsedPage }                 from './reading.ts'
 import { rendering }                  from './rendering.ts'
 import { virtualModules }             from './virtual.ts'
 
-type Plates = Readonly<Record<SectionSlug, plate.SectionPlate>>
+type Plates = Readonly<Record<SectionSlug, plateSchemas.SectionPlate>>
 
 /**
  * The module every section's plate is loaded through, and the one each
@@ -25,24 +22,22 @@ const PLATES_ID = 'virtual:tidemark-plates'
  */
 function plateOf(
   md      : MarkdownRenderer,
-  reading : plate.Reading,
+  reading : plateSchemas.Reading,
   sidebar : DefaultTheme.SidebarMulti,
   slug    : SectionSlug,
   srcDir  : string
-): plate.SectionPlate {
-  const parse = (file: string): ParsedPage =>
-    new ParsedPage(md, fs.readFileSync(path.join(srcDir, file), 'utf8'), file)
+): plateSchemas.SectionPlate {
   const read = routes.pagesOf(sidebar, slug)
-    .map(({ link, title }) => ({ link, parsed: parse(`${link.slice(1)}.md`), title }))
-  const named = ({ link, parsed, title }: (typeof read)[number]): plate.SectionPage =>
-    ({ link, minutes: parsed.minutes(reading.rate), title })
-  const plated              = plate.PLATES[slug]
+    .map(({ link, title }) => ({ link, parsed: ParsedPage.read(md, srcDir, `${link.slice(1)}.md`), title }))
+  const named = ({ link, parsed, title }: (typeof read)[number]): plateSchemas.SectionPage =>
+    ({ link, minutes: parsed.minutes(reading), title })
+  const plated              = plateSchemas.PLATES[slug]
   const [opener, ...others] = read
   const held                = read.find(page => page.link === routes.pageRoute(slug, plated.page))
   if (!held) throw new Error(`the ${slug} sidebar lists no page named ${plated.page}`)
   return {
-    held   : { blocks: held.parsed.blocks(plated, reading.line), page: named(held) },
-    lines  : opener!.parsed.lines(reading.budget),
+    held   : { blocks: held.parsed.blocks(plated, reading), page: named(held) },
+    lines  : opener!.parsed.lines(reading),
     opener : named(opener!),
     others : others.map(named)
   }
@@ -61,7 +56,7 @@ function plateOf(
 export const buildPlates = (
   sidebar : DefaultTheme.SidebarMulti,
   srcDir  : string,
-  reading : plate.Reading = plate.READING
+  reading : plateSchemas.Reading = plateSchemas.READING
 ): Promise<Plates> => rendering(srcDir, md => Object.fromEntries(SECTIONS.map(({ slug }) =>
   [slug, plateOf(md, reading, sidebar, slug, srcDir)])) as Plates, { config: markdownRules })
 

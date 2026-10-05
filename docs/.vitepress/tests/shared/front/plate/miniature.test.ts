@@ -46,7 +46,7 @@ describe('a miniature of a page', () => {
   })
 
   it('stretches a run of words with its lines and a box with its rows, each to its widest', () => {
-    const { line, boxed } = SHAPE
+    const { boxed, line } = SHAPE
     expect(page.rowsOf('text').map(row => row.w))
       .toStrictEqual([line.least + 3 * line.grow, line.least + 2 * line.grow, line.most])
     expect(page.rowsOf('box').map(row => row.h).toSorted())

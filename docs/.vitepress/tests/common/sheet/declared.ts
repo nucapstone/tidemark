@@ -2,12 +2,26 @@ import { formatHex8 }                                         from 'culori'
 import type { Declaration, RGBColor, TokenOrValue, Variable } from 'lightningcss'
 
 /**
+ * The bare number a declaration sets, such as an opacity, or a count a custom
+ * property sets as its one token, to the thousandth, since the parser holds one
+ * in single precision.
+ */
+const amountOf = (setting: Declaration): number | undefined => {
+  const [only, ...rest] = tokensOf(setting)
+  const counted = only?.type === 'token' && only.value.type === 'number' && rest.length === 0 ? only.value.value : undefined
+  const held    = typeof setting.value === 'number' ? setting.value : counted
+  return held === undefined ? undefined : thousandth(held)
+}
+
+/**
  * Every color a parsed value holds at any depth in sRGB, in order, as its
  * eight-digit hex, such as each stop of a gradient.
  */
 const colorsIn = (value: unknown): string[] => picked(value, node => {
   const { alpha, b, g, r, type } = node as RGBColor
-  return type === 'rgb' ? formatHex8({ alpha, b: b / 255, g: g / 255, mode: 'rgb', r: r / 255 }) : undefined
+  return type === 'rgb'
+    ? formatHex8({ alpha, b: b / 255, g: g / 255, mode: 'rgb', r: r / 255 })
+    : undefined
 })
 
 /**
@@ -18,18 +32,6 @@ const leftUnset = (setting: Declaration): boolean => {
   const [only, ...rest] = setting.value.value
   return only?.type === 'token' && only.value.type === 'ident' && only.value.value === 'initial'
     && rest.length === 0
-}
-
-/**
- * The bare number a declaration sets, such as an opacity, or a count a custom
- * property sets as its one token, to the thousandth, since the parser holds one
- * in single precision.
- */
-const amountOf = (setting: Declaration): number | undefined => {
-  const [only, ...rest] = tokensOf(setting)
-  const counted = only?.type === 'token' && only.value.type === 'number' && rest.length === 0 ? only.value.value : undefined
-  const held    = typeof setting.value === 'number' ? setting.value : counted
-  return held === undefined ? undefined : thousandth(held)
 }
 
 /**

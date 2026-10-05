@@ -83,6 +83,7 @@ describe('setupBlock', () => {
                                      + '```bash\nstanding\n```\n\n```bash\nlater\n```\n'
     })
     const html = await setupBlock(pagesDir(metaUrl))
-    expect([html.includes('standing'), html.includes('nested'), html.includes('later')]).toStrictEqual([true, false, false])
+    expect(['standing', 'nested', 'later'].map(word => html.includes(word)))
+      .toStrictEqual([true, false, false])
   })
 })

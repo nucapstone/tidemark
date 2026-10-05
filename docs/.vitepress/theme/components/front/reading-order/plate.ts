@@ -23,11 +23,6 @@ const Graphed = defineAsyncComponent(async () => {
 const SKETCHED = useMemoize(sketches.sketchOf)
 
 /**
- * A section's number, as the staff paints it in two figures.
- */
-export const numbered = (index: number): string => String(index + 1).padStart(2, '0')
-
-/**
  * What the plate says beneath a section's drawing, meaning the section's number
  * and name ahead of what it holds today.
  */
@@ -38,17 +33,6 @@ const captionOf = (section: Section, index: number): VNodeArrayChildren => [
   ]),
   section.today
 ]
-
-/**
- * One layer of the plate for the section at `index`, stacked in place over the
- * others, shown and reachable only while its section is the one reached, and
- * named by its section so the plate's handover finds it.
- */
-export const layerOf = (index: number, at: number, held: VNode): VNode => h('div', {
-  class          : ['tm-reading-layer', { 'tm-reading-shown': index === at }],
-  'data-section' : index,
-  inert          : index !== at
-}, [held])
 
 /**
  * What the plate beside the staff shows for a section, which is the sum the
@@ -77,6 +61,22 @@ function drawingOf(section: Section['slug'], front: Front): VNode {
   }
   return h('div', { class: 'tm-reading-terminal', innerHTML: front.setup })
 }
+
+/**
+ * One layer of the plate for the section at `index`, stacked in place over the
+ * others, shown and reachable only while its section is the one reached, and
+ * named by its section so the plate's handover finds it.
+ */
+export const layerOf = (index: number, at: number, held: VNode): VNode => h('div', {
+  class          : ['tm-reading-layer', { 'tm-reading-shown': index === at }],
+  'data-section' : index,
+  inert          : index !== at
+}, [held])
+
+/**
+ * A section's number, as the staff paints it in two figures.
+ */
+export const numbered = (index: number): string => String(index + 1).padStart(2, '0')
 
 /**
  * The plate's two stacks, the drawing of every section a reader has reached

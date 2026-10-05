@@ -21,7 +21,7 @@ const { load, resolveId } = plateModules(BUILT)
  * site adds, as a case a table of tests runs over.
  */
 const CASES = await rendering(PAGES, md => SECTIONS.map(({ slug }) => ({
-  lines : parsedOf(md, pageFile(routes.openerOf(SIDEBAR, slug).link)).lines(READING.budget),
+  lines : parsedOf(md, pageFile(routes.openerOf(SIDEBAR, slug).link)).lines(),
   plate : BUILT[slug],
   slug  : slug
 })), { config: markdownRules })

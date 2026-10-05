@@ -26,4 +26,4 @@ export const pageFile = (route: string): string => `${route.replace(/\/$/u, '/in
  * reads it through `md`.
  */
 export const parsedOf = (md: MarkdownRenderer, page: string): ParsedPage =>
-  new ParsedPage(md, markdownOf(page), page)
+  ParsedPage.read(md, DIRECTORY, page)

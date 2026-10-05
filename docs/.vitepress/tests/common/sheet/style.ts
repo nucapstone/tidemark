@@ -62,6 +62,13 @@ export class StyleRule {
   }
 
   /**
+   * Reads every style rule `rules` holds at its own depth, each once.
+   */
+  static allIn(rules: readonly Rule[]): StyleRule[] {
+    return rules.flatMap(rule => rule.type === 'style' ? [new StyleRule(rule.value)] : [])
+  }
+
+  /**
    * Every attribute a selector of the rule matches on, beside the value it asks
    * for.
    */

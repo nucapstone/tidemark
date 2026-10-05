@@ -34,6 +34,12 @@ export type RowKind = (typeof ROW_KINDS)[number]
 export const ROW_KINDS = ['box', 'head', 'lit', 'text'] as const
 
 /**
+ * Where a row stands at the foot of a miniature laid out at `shape`, which is
+ * where a row the page lacks grows from.
+ */
+export const footOf = (shape: schemas.Shape): number => shape.height - shape.margin
+
+/**
  * A miniature of one page, every block a bar or a box at its place down the
  * page, beside the headings that divide it. It is laid in a box of one size
  * whatever the page's length, so the locator holding it never changes size.
@@ -123,10 +129,11 @@ export class Miniature {
   }
 
   /**
-   * The stretch the heading at `head` opens, as where it starts and how far
-   * down it runs.
+   * The stretch the heading at `head` opens, or the one holding the plate's
+   * drawing where no `head` is given, as where it starts and how far down it
+   * runs.
    */
-  span(head: number): { h: number, y: number } {
+  span(head = this.lit.head): { h: number, y: number } {
     const { end, y } = this.heads[head]!
     return { h: end - y, y }
   }
@@ -137,7 +144,7 @@ export class Miniature {
    * row either lacks grows from nothing at the foot of the miniature.
    */
   toward(other: Miniature, share: number, shape: schemas.Shape = schemas.SHAPE): Miniature {
-    const foot: Row = { h: 0, head: 0, kind: 'text', w: 0, y: shape.height - shape.margin }
+    const foot: Row = { h: 0, head: 0, kind: 'text', w: 0, y: footOf(shape) }
     const rows      = ROW_KINDS.flatMap(kind => {
       const [from, to] = [this.rowsOf(kind), other.rowsOf(kind)]
       return Array.from({ length: Math.max(from.length, to.length) }, (_, index) => {

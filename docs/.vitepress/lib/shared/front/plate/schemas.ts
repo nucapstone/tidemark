@@ -34,7 +34,7 @@ export type Plated = { page: string } & ({ fence: number } | { figure: string } 
  * a minute to read for every `rate` of its words, the opening page's first
  * lines run to about `budget` words, and a paragraph or a list counts a line
  * for every `line` words, which widens its bar in the locator's miniature. The
- * rate is the average silent reading rate of adults reading non-fiction in
+ * rate is the average silent reading rate of adults reading nonfiction in
  * English, 238 words a minute, which Brysbaert (2019) found across 190 studies,
  * doi 10.1016/j.jml.2019.104047.
  */

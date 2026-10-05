@@ -7,13 +7,6 @@ import type { SectionPage, SectionPlate } from '../../../../lib/shared/front/pla
 import { SECTIONS, type Section }         from '../../../../lib/shared/site/registries.ts'
 import { layerOf }                        from './plate.ts'
 
-/**
- * Loads a section's plate through the module it sits in, which the browser
- * loads once however often a reader reaches the section.
- */
-export const platedOf = async (slug: Section['slug']): Promise<SectionPlate> =>
-  (await loaders[slug]()).default
-
 const minutes = (page: SectionPage): string => `${page.minutes} min`
 
 /**
@@ -42,6 +35,13 @@ const openedOf = ({ lines, opener, others }: SectionPlate, section: Section): VN
 export const openedStack = (at: number, plates: ReadonlyMap<number, SectionPlate>): VNode =>
   h('div', { class: 'tm-reading-stack tm-opened-stack' }, [...plates].map(([index, plate]) =>
     layerOf(index, at, openedOf(plate, SECTIONS[index]!))))
+
+/**
+ * Loads a section's plate through the module it sits in, which the browser
+ * loads once however often a reader reaches the section.
+ */
+export const platedOf = async (slug: Section['slug']): Promise<SectionPlate> =>
+  (await loaders[slug]()).default
 
 /**
  * Loads each section's plate once a reader reaches that section and the page is

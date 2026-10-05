@@ -1,11 +1,11 @@
 import { withBase }                            from 'vitepress'
 import { type Ref, type VNode, h, ref, watch } from 'vue'
 
-import * as miniature               from '../../../../lib/shared/front/plate/miniature.ts'
-import { SHAPE, type SectionPlate } from '../../../../lib/shared/front/plate/schemas.ts'
-import * as svg                     from '../../../../lib/shared/svg.ts'
-import type { Handover }            from './handover.ts'
-import { layerOf }                  from './plate.ts'
+import * as miniature                           from '../../../../lib/shared/front/plate/miniature.ts'
+import { SHAPE, type SectionPlate, type Shape } from '../../../../lib/shared/front/plate/schemas.ts'
+import * as svg                                 from '../../../../lib/shared/svg.ts'
+import type { Handover }                        from './handover.ts'
+import { layerOf }                              from './plate.ts'
 
 /**
  * What the locator calls the stretch of a page above its first heading but its
@@ -31,6 +31,7 @@ const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 }
  *   handover : The plate's handover, whose moment the miniature is drawn at.
  *   plates   : Each section's plate a reader has reached, under its section.
  *   at       : Which section the water rises to.
+ *   shape    : The size and spacing every page's miniature is laid out at.
  */
 export class Locator {
   readonly map     = ref<SVGSVGElement>()
@@ -39,12 +40,19 @@ export class Locator {
   readonly #handover : Handover
   readonly #maps     = new Map<number, miniature.Miniature>()
   readonly #plates   : ReadonlyMap<number, SectionPlate>
+  readonly #shape    : Shape
 
   #drawn = ''
 
-  constructor(handover: Handover, plates: ReadonlyMap<number, SectionPlate>, at: Ref<number>) {
+  constructor(
+    handover : Handover,
+    plates   : ReadonlyMap<number, SectionPlate>,
+    at       : Ref<number>,
+    shape    : Shape = SHAPE
+  ) {
     this.#handover = handover
     this.#plates   = plates
+    this.#shape    = shape
     watch(at, () => { this.pointed.value = undefined })
     watch(() => plates.size, () => { this.draw(true) }, { flush: 'post' })
   }
@@ -66,19 +74,19 @@ export class Locator {
     const moment              = `${from} ${to} ${share} ${this.pointed.value}`
     if (!map || !other || (moment === this.#drawn && !anew)) return
     this.#drawn = moment
-    const carried = share < 1 && one !== undefined
-    const shown   = carried ? one.toward(other, share) : other
+    const carried = this.#handover.moving && one !== undefined
+    const shown   = carried ? one.toward(other, share, this.#shape) : other
     for (const kind of miniature.ROW_KINDS) {
       const rows = shown.rowsOf(kind)
       map.querySelectorAll(`.tm-locator-${kind}`).forEach((part, index) => {
         const row = rows[index]
-        part.setAttribute('y', svg.fmt(row?.y ?? SHAPE.height - SHAPE.margin))
+        part.setAttribute('y', svg.fmt(row?.y ?? miniature.footOf(this.#shape)))
         part.setAttribute('width', svg.fmt(row?.w ?? 0))
         part.setAttribute('height', svg.fmt(row?.h ?? 0))
       })
     }
-    const goal  = other.span(this.pointed.value ?? other.lit.head)
-    const band  = carried ? one.span(one.lit.head) : goal
+    const goal  = other.span(this.pointed.value)
+    const band  = carried ? one.span() : goal
     const at    = carried ? share : 1
     const moved = (key: 'h' | 'y'): string => svg.fmt(svg.lerp(band[key], goal[key], at))
     map.classList.toggle('tm-locator-carried', carried)
@@ -109,19 +117,19 @@ export class Locator {
         class               : 'tm-locator-map',
         preserveAspectRatio : 'none',
         ref                 : this.map,
-        viewBox             : `0 0 ${SHAPE.width} ${SHAPE.height}`
+        viewBox             : `0 0 ${this.#shape.width} ${this.#shape.height}`
       }, [
         h('rect', {
           class  : 'tm-locator-paper',
-          height : SHAPE.height - 1,
+          height : this.#shape.height - 1,
           rx     : 3,
-          width  : SHAPE.width - 1,
+          width  : this.#shape.width - 1,
           x      : 0.5,
           y      : 0.5
         }),
-        h('rect', { class: 'tm-locator-band', height: 1, width: SHAPE.width - 3, x: 1.5, y: 0 }),
+        h('rect', { class: 'tm-locator-band', height: 1, width: this.#shape.width - 3, x: 1.5, y: 0 }),
         ...miniature.ROW_KINDS.flatMap(kind => Array.from({ length: this.#most(kind) }, () =>
-          h('rect', { class: `tm-locator-${kind}`, rx: 0.5, x: SHAPE.inset })))
+          h('rect', { class: `tm-locator-${kind}`, rx: 0.5, x: this.#shape.inset })))
       ]),
       h('div', { class: 'tm-locator-words' }, [
         h('div', { class: 'tm-reading-stack' }, [...this.#plates].map(([index, one]) =>
@@ -136,7 +144,9 @@ export class Locator {
 
   #mapOf(index: number): miniature.Miniature | undefined {
     const plate = this.#plates.get(index)
-    if (plate && !this.#maps.has(index)) this.#maps.set(index, miniature.Miniature.of(plate.held.blocks))
+    if (plate && !this.#maps.has(index)) {
+      this.#maps.set(index, miniature.Miniature.of(plate.held.blocks, this.#shape))
+    }
     return this.#maps.get(index)
   }
 
@@ -155,7 +165,8 @@ export class Locator {
 
   #pointedAt(event: PointerEvent): void {
     const box = this.map.value!.getBoundingClientRect()
-    this.#point(this.#mapOf(this.#handover.to)?.headAt((event.clientY - box.top) / box.height * SHAPE.height))
+    const y   = (event.clientY - box.top) / box.height * this.#shape.height
+    this.#point(this.#mapOf(this.#handover.to)?.headAt(y))
   }
 
   #stepped(event: KeyboardEvent): void {
