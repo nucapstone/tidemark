@@ -185,7 +185,7 @@ def test_parse_keeps_a_launcher_running_another_subcommand(command: str):
     ("command", "joins"),
     [
         param("cd /x && git stash; ls", ("", "&&", ""), id="and-then-a-semicolon"),
-        param("a || b | c && d", ("", "||", "", "&&"), id="or-then-a-pipe"),
+        param("a || b | c && d", ("", "||", "||", "&&"), id="or-then-a-pipe"),
         param("a 2>/dev/null && b > log", ("", "&&"), id="redirected-sides"),
         param("a && (b; c)", ("", "&&", ""), id="subshell-opening-a-side"),
         param("a\nb", ("", ""), id="newline"),
@@ -201,8 +201,8 @@ def test_parse_reads_the_operator_joining_each_command(
 ):
     """
     Pins the `&&` or `||` joining each command to the list before it, read
-    through a redirection or a subshell opening that side of the list, and
-    the empty string a `;`, a pipe, or a newline leaves.
+    through a redirection, a subshell, or a pipeline holding the command on
+    that side of the list, and the empty string a `;` or a newline leaves.
     """
     assert Script.parsed(command).joins == joins
 

@@ -86,11 +86,11 @@ def run(request: Request) -> Verdict:
     its own scope that closes at its end.
 
     A `cd` holds for each later command joined to the one before it by `&&`.
-    The shell runs a command after a `;`, a newline, or a pipe whatever
-    the command before it returned, and one after an `||` only once that
-    command has failed, so once such a command follows a `cd` away from the
-    payload's directory, every `git` call from it on in that scope is read
-    as running in the checkout.
+    The shell runs a command after a `;` or a newline whatever the command
+    before it returned, and one after an `||` only once that command has
+    failed, so once such a command follows a `cd` away from the payload's
+    directory, every `git` call from it on in that scope is read as running
+    in the checkout.
 
     The payload's own directory is resolved before anything compares against
     it, since a session under a symlinked path would otherwise report a

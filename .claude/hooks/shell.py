@@ -517,13 +517,17 @@ def joined(node: Node) -> str:
     Names the operator joining the command `node` to the commands before it
     in an `&&` or `||` list, which is the operator ahead of the side of that
     list the command opens, or an empty string where anything else comes
-    before it, such as a `;`, a newline, a pipe, or the start of a script.
+    before it, such as a `;`, a newline, or the start of a script. A command
+    anywhere in a pipeline takes the operator ahead of that pipeline, since
+    an `&&` or `||` list joins whole pipelines.
 
     The bash grammar holds an operator that follows a heredoc's opening
     line, and the commands after it, inside that heredoc's redirection, so
     the operator is read there as well.
     """
-    while (parent := node.parent) is not None and node.prev_named_sibling is None:
+    while (parent := node.parent) is not None and (
+        node.prev_named_sibling is None or parent.type == "pipeline"
+    ):
         node = parent
 
     if parent is None or parent.type not in {"heredoc_redirect", "list"}:

@@ -80,6 +80,18 @@ ADVISORIES = [
         (),
         id = "stash-pop-after-a-heredoc-joined-to-a-cd"
     ),
+    param(
+        "cd /tmp/x && ls | head && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-a-pipeline-joined-to-a-cd"
+    ),
+    param(
+        "cd /tmp/x && git log --oneline | head -3 && git fetch --depth 1 origin",
+        ROOT,
+        (),
+        id = "shallow-fetch-after-a-pipeline-joined-to-a-cd"
+    ),
     param("git checkout -b 12/x origin/main", ROOT, (), id="checkout-new-branch"),
     param("git checkout main", ROOT, (), id="checkout-switch"),
     param(
@@ -937,6 +949,12 @@ DENIALS = [
         SCRATCH,
         "stash",
         id = "stash-pop-from-scratch-after-a-cd-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x | true && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-cd-inside-a-pipeline"
     ),
     param(
         "pushd /tmp && popd && git stash",
