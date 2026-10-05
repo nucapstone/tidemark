@@ -1,18 +1,14 @@
 import { type VNode, defineComponent, h, shallowRef } from 'vue'
 
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
+import { listed }    from '../../../lib/shared/listed.ts'
 import { Choice }    from '../../controls/choice.ts'
 import { Stack }     from '../../controls/stack.ts'
 import { inline }    from '../../inline.ts'
 import { hued }      from './card.ts'
 
-/**
- * Joins names the way English writes a list, two by `and` and three or more by
- * commas with `and` before the last.
- */
-const SERIAL = new Intl.ListFormat('en', { type: 'conjunction' })
-const TICK   = '<svg class="tm-promise-tick" viewBox="0 0 12 12" aria-hidden="true">'
-  + '<path d="M2.6 6.4 L5 8.7 L9.6 3.6"/></svg>'
+const TICK = '<svg class="tm-promise-tick" viewBox="0 0 12 12" aria-hidden="true">'
+           + '<path d="M2.6 6.4 L5 8.7 L9.6 3.6"/></svg>'
 const TURNS = [
   {
     by    : -1,
@@ -43,8 +39,6 @@ function kept(step: analysis.Step, promises: analysis.Promises, readers: readonl
       `A table that breaks any of these stops the run at ${coded(step.name)}${later}.`))
   ]
 }
-
-const listed = (names: readonly string[]): string => SERIAL.format(names)
 
 /**
  * What an object's card says, that the run checks nothing at its step, and

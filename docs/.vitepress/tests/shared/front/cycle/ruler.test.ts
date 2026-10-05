@@ -63,6 +63,14 @@ describe('the ruler’s days', () => {
     expect([numbered(tight).get(String(SECOND.number)), numbered(loose).get(String(SECOND.number))])
       .toStrictEqual([SPEC.north - SPEC.named.far, SPEC.north - SPEC.named.near])
   })
+
+  it('sets a number back near its pin where the one before it on its side already stands far', () => {
+    const { cap, far, near } = SPEC.named
+    const south              = NETWORK.flights.filter(flight => !flight.north).slice(0, 3)
+    const drawn              = numbered(new Ruler(NETWORK, 300))
+    expect(south.map(flight => drawn.get(String(flight.number))))
+      .toStrictEqual([near, far, near].map(out => SPEC.south + out + cap))
+  })
 })
 
 describe('the ruler at each moment', () => {

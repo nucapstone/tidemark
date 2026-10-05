@@ -7,6 +7,7 @@ import type { Named }          from '../../../../lib/shared/front/cycle/plate.ts
 import type { Place }          from '../../../../lib/shared/schedule/schedule.ts'
 import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
 import { drawn, markKey }      from '../../../controls/key.ts'
+import { touching }            from '../../../reaching.ts'
 
 /**
  * The key in the plate's lower right corner, naming each mark the plate draws
@@ -17,13 +18,6 @@ const key = (): VNode => markKey('tm-cycle-key', KEY.map(one => ({
   mark : drawn(one.mark),
   name : one.name
 })))
-
-/**
- * Whether a pointer event came from a finger, counting every click that
- * carries no pointer type as one, since Safari before 18.2 sends a tap's click,
- * like a mouse's, as a plain mouse event.
- */
-const tapped = (event: MouseEvent): boolean => !('pointerType' in event) || event.pointerType === 'touch'
 
 /**
  * The place nearest a pointer on the plate, within `spec.touch` of a finger
@@ -37,7 +31,7 @@ function nearest(
 ): Place | undefined {
   const pointer  = new DOMPoint(event.clientX, event.clientY)
   const { x, y } = pointer.matrixTransform(drawing.getScreenCTM()!.inverse())
-  return frame.reached([x, y], tapped(event) ? spec.touch : spec.reach)
+  return frame.reached([x, y], touching(event) ? spec.touch : spec.reach)
 }
 
 /**
@@ -48,7 +42,8 @@ function nearest(
  *
  * Args:
  *   frame   : What the plate draws at this moment.
- *   names   : The ids the plate's drawing gives its shore and its fade.
+ *   names   : The ids the plate's drawing gives its shore, its fade, and the
+ *     box its pen line is kept inside.
  *   drawing : Where the plate's drawing is held once it is on the page.
  *   point   : What is told the place a reader points at, or nothing.
  */
@@ -58,16 +53,16 @@ export function plate(
   drawing : Ref<SVGSVGElement | undefined>,
   point   : (place?: Place) => void
 ): VNode {
-  const map = frame.network.plate
-  const at  = (event: MouseEvent): void => { point(nearest(event, frame, drawing.value!)) }
+  const map   = frame.network.plate
+  const at    = (event: MouseEvent): void => { point(nearest(event, frame, drawing.value!)) }
   const shape = { '--tm-cycle-aspect': `${map.width} / ${map.height}` }
   return h('div', { class: 'tm-cycle-map', style: shape }, [
     h('svg', {
       'aria-label'     : CYCLE_SAID,
       'class'          : 'tm-cycle-plate',
-      'onClick'        : (event: MouseEvent)   => { if (tapped(event)) at(event) },
-      'onPointerleave' : (event: PointerEvent) => { if (!tapped(event)) point() },
-      'onPointermove'  : (event: PointerEvent) => { if (!tapped(event)) at(event) },
+      'onClick'        : (event: MouseEvent)   => { if (touching(event)) at(event) },
+      'onPointerleave' : (event: PointerEvent) => { if (!touching(event)) point() },
+      'onPointermove'  : (event: PointerEvent) => { if (!touching(event)) at(event) },
       'ref'            : drawing,
       'role'           : 'img',
       'viewBox'        : `0 0 ${map.width} ${map.height}`

@@ -1,4 +1,5 @@
 import { nameOf, type Mark }               from '../../gauges/stations.ts'
+import { listed }                          from '../../listed.ts'
 import { type Place, sitting }             from '../../schedule/schedule.ts'
 import type { Cycle }                      from './cycle.ts'
 import type { Flight }                     from './flight.ts'
@@ -62,7 +63,6 @@ export interface Words {
  * face whose figures are tabular.
  */
 const FIGURE_SPACE = '\u2007'
-const LISTED       = new Intl.ListFormat('en-US', { type: 'conjunction' })
 const ORDINALS     = ['first', 'second', 'third', 'fourth'] as const
 const WORDS        = ['no', 'one', 'two', 'three', 'four'] as const
 
@@ -231,7 +231,7 @@ export class Said {
       cells     : cells,
       day       : `Every ${network.days} days`,
       label     : 'Passes',
-      last      : LISTED.format(network.most.map(place => place.title)),
+      last      : listed(network.most.map(place => place.title)),
       lastAs    : `Most covered · ${WORDS[most.numbers.length]} rings`,
       lit       : network.ringed.map(() => spec.settled),
       next      : flown(network.flights[0]!),

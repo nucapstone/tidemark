@@ -4,6 +4,7 @@ import { PLATE }               from '../../../../lib/shared/schedule/ring.ts'
 import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
 import * as schedule           from '../../../../lib/shared/schedule/schedule.ts'
 import * as svg                from '../../../../lib/shared/svg.ts'
+import { touching }            from '../../../reaching.ts'
 import { type View, mapped }   from './view.ts'
 
 /**
@@ -38,11 +39,6 @@ function nearest(event: MouseEvent, plate: SVGSVGElement, view: View, spec: Ring
     .filter(one => one.apart <= within)
     .toSorted((one, other) => one.apart - other.apart)[0]?.station
 }
-
-/**
- * Whether a finger rather than a mouse or a pen made a pointer event.
- */
-const touching = (event: MouseEvent): boolean => 'pointerType' in event && event.pointerType === 'touch'
 
 /**
  * The ring around a place the pointer or the menu reaches, at its place in

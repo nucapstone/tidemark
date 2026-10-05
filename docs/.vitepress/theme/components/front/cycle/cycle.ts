@@ -45,7 +45,7 @@ export const NetworkCycle = defineComponent({
   name: 'NetworkCycle',
 
   setup() {
-    const names   = { edge: useId(), fade: useId(), shore: useId() }
+    const names   = { clip: useId(), edge: useId(), fade: useId(), shore: useId() }
     const box     = ref<HTMLElement>()
     const drawing = ref<SVGSVGElement>()
     const ruled   = ref<SVGSVGElement>()

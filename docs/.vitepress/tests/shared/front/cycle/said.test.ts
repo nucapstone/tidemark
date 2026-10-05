@@ -5,6 +5,7 @@ import { CYCLE_SAID, Network } from '../../../../lib/shared/front/cycle/network.
 import { Said }                from '../../../../lib/shared/front/cycle/said.ts'
 import { SETTLING }            from '../../../../lib/shared/front/cycle/schemas.ts'
 import { nameOf }              from '../../../../lib/shared/gauges/stations.ts'
+import { listed }              from '../../../../lib/shared/listed.ts'
 import * as schedule           from '../../../../lib/shared/schedule/schedule.ts'
 
 const NETWORK = new Network()
@@ -29,7 +30,7 @@ describe('the card while nothing moves', () => {
   it('fills the strip with the pass covering the most places, and names the places most passes cover', () => {
     expect(words.cells).toHaveLength(NETWORK.widest.covers.length)
     expect(words.cells.every(cell => cell.on)).toBe(true)
-    expect(words.last).toBe(new Intl.ListFormat('en-US').format(NETWORK.most.map(place => place.title)))
+    expect(words.last).toBe(listed(NETWORK.most.map(place => place.title)))
     expect(words.lastAs).toBe('Most covered · four rings')
     expect(words.next).toBe(`${String(FIRST.number).padStart(3, FIGURE)} · ${FIRST.way} · day ${FIGURE}1`)
   })
@@ -71,6 +72,11 @@ describe('the card for a place pointed at', () => {
       .toStrictEqual(['covered by one pass', '1 ring a cycle'])
   })
 
+  it.each(NETWORK.places.map(place => ({ place, title: place.title })))(
+    'counts the passes over $title in words the card holds', ({ place }) => {
+      expect(JSON.stringify(Said.pointing(NETWORK, place).words)).not.toContain('undefined')
+    })
+
   it('says a place in the gap of every pass has no pass and no first one', () => {
     const { words } = Said.pointing(NETWORK, GAPPED)
     expect([words.number, words.way, words.day, words.next, words.lastAs]).toStrictEqual([
@@ -105,6 +111,10 @@ describe('the card as the cycle runs', () => {
     expect([after.last, after.lastAs])
       .toStrictEqual([NETWORK.place(FIRST.covers[0]!).title, 'Last reached · first ring'])
   })
+
+  it('draws the ring that has just landed heavier beside the place last reached', () => {
+    expect(Said.moving(new Cycle(NETWORK, FIRST.day)).glyph).toContain('tm-cycle-fresh')
+  })
 })
 
 describe('what the card counts as the cycle runs', () => {
@@ -125,6 +135,11 @@ describe('what the card counts as the cycle runs', () => {
     expect(lit[0]).toBeCloseTo(SETTLING.card.settled)
     expect(lit.at(-1)).toBe(0)
     expect(Said.moving(new Cycle(NETWORK, FIRST.day)).words.lit[0]).toBe(1)
+  })
+
+  it('dims a settled ring’s tick to half its light halfway through the close', () => {
+    const halfway = NETWORK.length - SETTLING.rings.leave / 2
+    expect(Said.moving(new Cycle(NETWORK, halfway)).words.lit[0]).toBeCloseTo(SETTLING.card.settled / 2)
   })
 
   it('pads every count to a fixed width, so the card never moves as the counts grow', () => {

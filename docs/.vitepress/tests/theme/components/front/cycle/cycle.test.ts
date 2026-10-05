@@ -3,12 +3,12 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
-import { CYCLE_SAID, Network }    from '../../../../../lib/shared/front/cycle/network.ts'
-import { SETTLING }               from '../../../../../lib/shared/front/cycle/schemas.ts'
-import * as schedule              from '../../../../../lib/shared/schedule/schedule.ts'
-import { SCHEDULE }               from '../../../../../lib/shared/schedule/schemas.ts'
-import { NetworkCycle }           from '../../../../../theme/components/front/cycle/cycle.ts'
-import { asking, resizing, test } from '../../../../common/mounting.ts'
+import { CYCLE_SAID, Network }             from '../../../../../lib/shared/front/cycle/network.ts'
+import { SETTLING }                        from '../../../../../lib/shared/front/cycle/schemas.ts'
+import * as schedule                       from '../../../../../lib/shared/schedule/schedule.ts'
+import { SCHEDULE }                        from '../../../../../lib/shared/schedule/schemas.ts'
+import { NetworkCycle }                    from '../../../../../theme/components/front/cycle/cycle.ts'
+import { asking, clicked, resizing, test } from '../../../../common/mounting.ts'
 
 const NETWORK = new Network()
 const BAR     = schedule.placeOf('NWLON_8413320')
@@ -56,7 +56,18 @@ describe('the widget as the page draws it', () => {
     const widget = mount(NetworkCycle)
     expect([band(widget), widget.findAll('.tr-pass-ring').length > NETWORK.ringed.length])
       .toStrictEqual(['One cycle of 21 days', true])
-    expect(widget.get('.tm-cycle-plate').attributes('aria-label')).toBe(CYCLE_SAID)
+  })
+
+  test.each([
+    { drawing: 'tm-cycle-plate', named: CYCLE_SAID },
+    {
+      drawing : 'tm-cycle-ruler',
+      named   : `The ${NETWORK.days}-day cycle, each pass on the day it flies, `
+              + 'north above the line and south below'
+    }
+  ])('reads $drawing to a screen reader as one image named for what it shows', ({ drawing, named }) => {
+    const shown = mount(NetworkCycle).get(`.${drawing}`)
+    expect([shown.attributes('role'), shown.attributes('aria-label')]).toStrictEqual(['img', named])
   })
 
   test('sets the key in the plate’s corner, a row for each mark in the hue its name takes', () => {
@@ -90,6 +101,14 @@ describe('the cycle playing', () => {
       .toStrictEqual([true, true])
   })
 
+  test('counts each ring beside its place on the plate as it lands', async () => {
+    const { run, widget } = cycled()
+    const tally           = `.tm-cycle-plate .tm-cycle-tally[data-station="${NETWORK.flights[0]!.covers[0]}"]`
+    await run(0.2)
+    await run(SETTLING.rings.leave / SETTLING.clock.speed + 0.1)
+    expect(widget.get(tally).text()).toBe('1')
+  })
+
   test('holds the settled frame for a reader who prefers reduced motion', async () => {
     await asking('reduce')
     const { widget } = cycled()
@@ -113,6 +132,14 @@ describe('pointing at a place', () => {
     expect(band(widget)).toBe('The cycle closes')
   })
 
+  test('trades the title for a new block as a place is pointed at, so the two can fade', async () => {
+    const { widget } = cycled()
+    const resting    = widget.get('.tm-cycle-readout div').element
+    await pointing(widget, 'pointermove', NETWORK.plate.at(BAR))
+    expect([widget.get('.tm-cycle-readout div').element === resting, widget.get('.tm-cycle-title').text()])
+      .toStrictEqual([false, BAR.title])
+  })
+
   test('points at the place a finger taps, lets it go on a tap over open water, and ignores a finger’s move', async () => {
     const { widget } = cycled()
     const [x, y]     = NETWORK.plate.at(BAR)
@@ -130,7 +157,7 @@ describe('pointing at a place', () => {
   test('takes a click carrying no pointer type as a tap, as Safari before 18.2 sends one', async () => {
     const { widget }         = cycled()
     const [clientX, clientY] = NETWORK.plate.at(BAR)
-    widget.get('.tm-cycle-plate').element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }))
+    widget.get('.tm-cycle-plate').element.dispatchEvent(clicked({ bubbles: true, clientX, clientY }))
     await nextTick()
     expect(widget.get('.tm-cycle-title').text()).toBe(BAR.title)
   })

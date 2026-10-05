@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { Cycle }    from '../../../../lib/shared/front/cycle/cycle.ts'
-import { Frame }    from '../../../../lib/shared/front/cycle/frame.ts'
-import { Layout }   from '../../../../lib/shared/front/cycle/layout.ts'
-import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
-import { Ruler }    from '../../../../lib/shared/front/cycle/ruler.ts'
-import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
-import { xy }       from '../../../../lib/shared/svg.ts'
-import * as markup  from '../../../common/markup.ts'
+import { Cycle }      from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Frame }      from '../../../../lib/shared/front/cycle/frame.ts'
+import { Layout }     from '../../../../lib/shared/front/cycle/layout.ts'
+import { Network }    from '../../../../lib/shared/front/cycle/network.ts'
+import { Ruler }      from '../../../../lib/shared/front/cycle/ruler.ts'
+import { SETTLING }   from '../../../../lib/shared/front/cycle/schemas.ts'
+import { fixed, xy }  from '../../../../lib/shared/svg.ts'
+import { smoothstep } from '../../../../lib/shared/timing.ts'
+import * as markup    from '../../../common/markup.ts'
 
 const NETWORK = new Network()
 const LAYOUT  = new Layout(NETWORK.plate)
@@ -80,7 +81,7 @@ describe('the frame for a place pointed at', () => {
   })
 })
 
-describe('the frame as the cycle runs', () => {
+describe('a ring as the cycle runs', () => {
   it('draws a ring as it lands wider and fainter than it settles', () => {
     const ring = (time: number) => markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).rings)[0]!.node
     const read = (time: number) => ['r', 'stroke-opacity'].map(name => Number(markup.attributeOf(ring(time), name)))
@@ -89,16 +90,44 @@ describe('the frame as the cycle runs', () => {
     expect(landing[1]).toBeLessThan(settled[1]!)
   })
 
+  it.each([
+    {
+      at   : FIRST.day + SETTLING.rings.arrive / 2,
+      is   : Number(fixed(smoothstep(SETTLING.rings.ink / 2), 3)),
+      read : 'stroke-opacity',
+      said : 'inks a ring in faster than it drifts in, nearly full halfway through its arrival'
+    },
+    {
+      at   : NETWORK.length - SETTLING.rings.leave / 2,
+      is   : expect.closeTo(LAYOUT.ring(0) * (1 + SETTLING.rings.carry / 2), 0),
+      read : 'r',
+      said : 'carries a settled ring out past its own radius halfway through the close'
+    }
+  ])('$said', ({ at, is, read }) => {
+    const [ring] = markup.elementsIn(framed({ cycle: new Cycle(NETWORK, at) }).rings)
+    expect(Number(markup.attributeOf(ring!.node, read))).toStrictEqual(is)
+  })
+
   it('draws no ring before it lands, and carries every ring off as the cycle closes', () => {
     expect(framed({ cycle: new Cycle(NETWORK, FIRST.day - 0.01) }).rings).toBe('')
     expect(framed({ cycle: new Cycle(NETWORK, NETWORK.length - 1e-6, 0) }).rings).toBe('')
   })
+})
 
+describe('a count as the cycle runs', () => {
   it('raises a count beside a place as its ring lands, and lets it fade', () => {
     const tallies = (time: number) => markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).tallies)
     expect(tallies(FIRST.day + 0.1).map(({ node }) => markup.attributeOf(node, 'data-station')))
       .toContain(FIRST.covers[0])
     expect(tallies(QUIET)).toHaveLength(0)
+  })
+
+  it('lifts a count up the plate as its ring ages', () => {
+    const height = (age: number): number => {
+      const tallies = markup.elementsIn(framed({ cycle: new Cycle(NETWORK, FIRST.day + age) }).tallies)
+      return Number(markup.attributeOf(markup.carrying(tallies, 'data-station', FIRST.covers[0]!).node, 'y'))
+    }
+    expect(height(1)).toBeLessThan(height(0.2))
   })
 
   it('raises the count of rings a place has taken so far this cycle', () => {
@@ -119,6 +148,12 @@ describe('the fan as the cycle runs', () => {
     expect(markup.attributeOf(line!.node, 'd')!.startsWith(`M${xy(RULER.pin(FIRST))} Q`)).toBe(true)
   })
 
+  it('bends each line through a point straight over its pin, so it leaves the pin upright', () => {
+    const [line]              = markup.elementsIn(framed({ cycle: new Cycle(NETWORK, FIRST.day) }).fan(RULER))
+    const [from, , turn, , to] = markup.numbersOf(markup.attributeOf(line!.node, 'd'))
+    expect([turn, to === from]).toStrictEqual([from, false])
+  })
+
   it('draws each line on from its pin as it sets off, and fades it once its ring has landed', () => {
     const read = (time: number) => {
       const [line] = markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).fan(RULER))
@@ -128,7 +163,9 @@ describe('the fan as the cycle runs', () => {
     const [setting, landing, fading] = [read(FIRST.day - lead * 0.75), read(FIRST.day), read(FIRST.day + fade / 2)]
     expect([setting[0]! < 0.5, landing, fading[1]! < opacity]).toStrictEqual([true, [1, opacity], true])
   })
+})
 
+describe('the fan across the loop', () => {
   it('sets the first pass’s lines off in the close of the lap before, so none starts partway', () => {
     const early = NETWORK.length - (SETTLING.fan.lead - FIRST.day) / 2
     expect(FIRST.day).toBeLessThan(SETTLING.fan.lead)

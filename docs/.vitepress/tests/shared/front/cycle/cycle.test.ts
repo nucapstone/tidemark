@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import { Cycle }    from '../../../../lib/shared/front/cycle/cycle.ts'
-import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
-import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
+import { Cycle }      from '../../../../lib/shared/front/cycle/cycle.ts'
+import { Network }    from '../../../../lib/shared/front/cycle/network.ts'
+import { SETTLING }   from '../../../../lib/shared/front/cycle/schemas.ts'
+import { smoothstep } from '../../../../lib/shared/timing.ts'
 
 const NETWORK               = new Network()
 const { clock, fan, rings } = SETTLING
 const FIRST                 = NETWORK.flights[0]!
 const LAST                  = NETWORK.flights.at(-1)!
+const WIDEST                = NETWORK.widest
 
 /**
  * The ring the cycle lands last.
@@ -86,6 +88,29 @@ describe('the passes and the rings as the cycle runs', () => {
   it('names the place the latest ring landed on, and none before the first lands', () => {
     expect(new Cycle(NETWORK, FIRST.day - 0.01).latest).toBeUndefined()
     expect(new Cycle(NETWORK, FIRST.day).latest).toBe(NETWORK.place(FIRST.covers[0]!))
+  })
+
+  it.each([
+    {
+      at   : WIDEST.day - fan.lead / 2,
+      is   : WIDEST,
+      read : (cycle: Cycle): unknown => cycle.flying,
+      said : 'flies the widest pass once its lines set off, half their lead before its day'
+    },
+    {
+      at   : NETWORK.length - rings.leave * 3 / 4,
+      is   : expect.closeTo(smoothstep(1 / 4)),
+      read : (cycle: Cycle): unknown => cycle.leave,
+      said : 'carries the rings off along the close’s curve, a quarter of the way through it'
+    },
+    {
+      at   : FIRST.landing(FIRST.covers.at(-1)!, fan.spread) + 0.01,
+      is   : NETWORK.place(FIRST.covers.at(-1)!),
+      read : (cycle: Cycle): unknown => cycle.latest,
+      said : 'names the first pass’s last place once its ring lands after the second pass’s first'
+    }
+  ])('$said', ({ at, is, read }) => {
+    expect(read(new Cycle(NETWORK, at))).toStrictEqual(is)
   })
 
   it('counts the rings landed on a place, numbering them out from its first pass', () => {

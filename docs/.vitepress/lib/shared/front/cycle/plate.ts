@@ -1,23 +1,44 @@
 import { type GeoProjection, type GeoStreamWrapper, geoMercator, geoPath, geoTransform } from 'd3-geo'
 
-import { SHORE, lonLat }          from '../../gauges/coast.ts'
-import { alongOf }                from '../../schedule/ring.ts'
-import type * as schedule         from '../../schedule/schedule.ts'
-import { of }                     from '../../drawing/paint.ts'
-import * as svg                   from '../../svg.ts'
-import { type Fitting, SETTLING } from './schemas.ts'
+import { COASTLINE, SHORE, lonLat } from '../../gauges/coast.ts'
+import { alongOf }                  from '../../schedule/ring.ts'
+import type * as schedule           from '../../schedule/schedule.ts'
+import { of }                       from '../../drawing/paint.ts'
+import * as svg                     from '../../svg.ts'
+import { type Fitting, SETTLING }   from './schemas.ts'
 
 type Located = Pick<schedule.Place, 'latitude' | 'longitude'>
 
 /**
- * The ids a drawing of the plate gives its shore, the fade at its edges, and
- * the gradient the fade is drawn from, which a page holding two drawings keeps
- * apart.
+ * The ids a drawing of the plate gives its shore, the fade at its edges, the
+ * gradient the fade is drawn from, and the box the shore's pen line is kept
+ * inside, which a page holding two drawings keeps apart.
  */
 export interface Named {
+  clip  : string
   edge  : string
   fade  : string
   shore : string
+}
+
+/**
+ * The box the shore's pen line is kept inside on the plate `fitted` projects
+ * onto, the corners of the box the coastline is cut to, held inside the
+ * fitting's reach and drawn in by `gap` on every side, so the edges the
+ * coastline is cut along fall outside it. d3-geo draws the box's north edge as
+ * a great-circle arc, which a Mercator plate bows north of the corners, so the
+ * box is read off its corners rather than off the outline's own bounds, which
+ * reach the top of that arc.
+ */
+function inset(fitted: GeoProjection, gap: number): svg.Box {
+  const points               = COASTLINE.flat()
+  const lons                 = points.map(([lon]) => lon)
+  const lats                 = points.map(([, lat]) => lat)
+  const [[x0, y0], [x1, y1]] = fitted.clipExtent()!
+  const [west, north]        = fitted([Math.min(...lons), Math.max(...lats)])!
+  const [east, south]        = fitted([Math.max(...lons), Math.min(...lats)])!
+  const [left, top]          = [Math.max(west, x0) + gap, Math.max(north, y0) + gap]
+  return [left, top, Math.min(east, x1) - gap - left, Math.min(south, y1) - gap - top]
 }
 
 /**
@@ -45,9 +66,11 @@ function thinning(gap: number): GeoStreamWrapper {
 
 /**
  * The plate the network's cycle is drawn on, a Mercator projection fitted to
- * every place the catalog names, with the coast drawn on past the plate's
- * edges, so a drawing taller or wider than the plate still shows coast to its
- * own edges.
+ * every place the catalog names, with the coast drawn on past the plate's edges
+ * as far as the coastline reaches. A drawing taller or wider than the plate
+ * shows coast toward its own edges, and the shore's pen line stops short of the
+ * box the coastline is cut to, so that box's edges draw no line where a drawing
+ * reaches past them.
  */
 export class Plate {
   readonly height : number
@@ -59,6 +82,7 @@ export class Plate {
   readonly width : number
 
   readonly #fitted : GeoProjection
+  readonly #kept   : svg.Box
   readonly #spec   : Fitting
 
   constructor(places: readonly Located[], spec: Fitting = SETTLING.plate) {
@@ -68,6 +92,7 @@ export class Plate {
     this.#fitted = geoMercator()
       .fitExtent([[pad, pad], [width - pad, height - pad]], gauges)
       .clipExtent([[-reach, -tall], [width + reach, height + tall]])
+    this.#kept  = inset(this.#fitted, spec.thin)
     this.#spec  = spec
     this.height = height
     this.shore  = geoPath({ stream: out => this.#fitted.stream(thin.stream(out)) }).digits(1)(SHORE)!
@@ -92,24 +117,27 @@ export class Plate {
 
   /**
    * The land tinted in the shore's sand, fading toward the edges of the part
-   * of the plate the drawing shows, under the shore drawn as one pen line.
+   * of the plate the drawing shows, under the shore drawn as one pen line kept
+   * inside the box the coastline is cut to.
    */
   coast(names: Named): string {
     const shore = `#${names.shore}`
     return [
       svg.el('g', { mask: `url(#${names.fade})` }, [svg.el('use', { class: of('land-wash'), href: shore })]),
-      svg.el('use', { class: of('coast'), href: shore })
+      svg.el('use', { 'class': of('coast'), 'clip-path': `url(#${names.clip})`, 'href': shore })
     ].join('')
   }
 
   /**
-   * What a drawing of the plate defines, meaning the shore traced once and the
+   * What a drawing of the plate defines, meaning the shore traced once, the
    * fade the land's tint takes toward the edges of the part of the plate the
-   * drawing shows, from `top` down `height`.
+   * drawing shows, from `top` down `height`, and the box the shore's pen line
+   * is kept inside.
    */
   defined(names: Named, { height, top }: { height: number, top: number }): string {
-    const { reach, tall } = this.#spec
-    const wide            = {
+    const { reach, tall }            = this.#spec
+    const [left, high, across, down] = this.#kept
+    const wide                       = {
       height : this.height + 2 * tall,
       width  : this.width + 2 * reach,
       x      : -reach,
@@ -123,6 +151,9 @@ export class Plate {
       ]),
       svg.el('mask', { ...wide, id: names.fade, maskUnits: 'userSpaceOnUse' }, [
         svg.el('rect', { fill: `url(#${names.edge})`, height: height, width: this.width, y: top })
+      ]),
+      svg.el('clipPath', { id: names.clip }, [
+        svg.el('rect', { height: svg.fmt(down), width: svg.fmt(across), x: svg.fmt(left), y: svg.fmt(high) })
       ])
     ].join('')
   }

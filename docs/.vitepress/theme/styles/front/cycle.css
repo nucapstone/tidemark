@@ -122,11 +122,14 @@
 }
 
 /* The side holds the title over the line told under it, one height whatever they say, above the
-   card. A place's name takes `--tm-cycle-lines` lines in the title and in the card, three from the
-   page's middle step to the next, where the side column is at its narrowest, and two at every other
-   width, so the longest name in the catalog wraps whole rather than losing its end. */
+   card, and stands over the fan, whose lines pass beneath its words. A place's name takes
+   `--tm-cycle-lines` lines in the title and in the card, three from the page's middle step to the
+   next, where the side column is at its narrowest, and two at every other width, so the longest name
+   in the catalog wraps whole rather than losing its end. */
 .tm-cycle-side {
   --tm-cycle-lines : 2;
+  position         : relative;
+  z-index          : 1;
   display          : grid;
   gap              : 14px;
   align-content    : start;

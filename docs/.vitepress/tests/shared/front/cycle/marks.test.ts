@@ -4,6 +4,7 @@ import * as marks   from '../../../../lib/shared/front/cycle/marks.ts'
 import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
 import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
 import * as gauges  from '../../../../lib/shared/gauges/stations.ts'
+import { fixed }    from '../../../../lib/shared/svg.ts'
 import * as markup  from '../../../common/markup.ts'
 
 const NETWORK = new Network()
@@ -86,5 +87,25 @@ describe('the strip and the ticks', () => {
     expect(held).toHaveLength(NETWORK.ringed.length)
     expect(held.map(tick => markup.classesOf(tick).includes('tm-cycle-on'))).toStrictEqual(lit.map(Boolean))
     expect(xs.at(-1)! + Number(markup.attributeOf(held.at(-1)!, 'width'))).toBeLessThanOrEqual(SETTLING.card.ticks)
+  })
+
+  it.each(NETWORK.flights.map((flight, passes) => ({
+    before : NETWORK.flights.slice(0, passes).flatMap(one => one.covers).length,
+    number : flight.number,
+    passes : passes
+  })))('opens pass $number’s ticks $passes gaps along, one per pass before it', ({ before, passes }) => {
+    const { gap, ticks } = SETTLING.card
+    const step           = (ticks - gap * (NETWORK.flights.length - 1)) / NETWORK.ringed.length
+    const held           = markup.elementsIn(marks.ticks(NETWORK.ringed.map(() => 0), NETWORK.flights))
+    const [x]            = markup.placed(markup.partsOf(held, 'tm-cycle-tick')[before]!, 'x')
+    expect(x).toBe(Number(fixed(before * step + passes * gap, 2)))
+  })
+
+  it.each([
+    { level: 0.3, on: false },
+    { level: SETTLING.card.settled, on: true }
+  ])('marks a tick lit at $level as lit only past half: $on', ({ level, on }) => {
+    const held = markup.elementsIn(marks.ticks(NETWORK.ringed.map(() => level), NETWORK.flights))
+    expect(markup.classesOf(markup.partsOf(held, 'tm-cycle-tick')[0]!).includes('tm-cycle-on')).toBe(on)
   })
 })

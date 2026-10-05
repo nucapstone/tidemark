@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, vi } from 'vitest'
 
-import { Cycle }   from '../../../../../lib/shared/front/cycle/cycle.ts'
-import { Network } from '../../../../../lib/shared/front/cycle/network.ts'
-import { Playing } from '../../../../../theme/components/front/cycle/playing.ts'
-import { test }    from '../../../../common/mounting.ts'
+import { Cycle }        from '../../../../../lib/shared/front/cycle/cycle.ts'
+import { Network }      from '../../../../../lib/shared/front/cycle/network.ts'
+import { Playing }      from '../../../../../theme/components/front/cycle/playing.ts'
+import { frames, test } from '../../../../common/mounting.ts'
 
 const NETWORK = new Network()
 const PLACE   = NETWORK.most[0]!
@@ -45,5 +45,31 @@ describe('playing the cycle', () => {
     running.point(PLACE)
     running.point()
     expect(running.moment.cycle).toStrictEqual(Cycle.closing(NETWORK))
+  })
+})
+
+describe('the clock as the cycle plays', () => {
+  test.each([
+    {
+      said  : 'a place is pointed at once the cycle runs',
+      steps : (playing: Playing) => { playing.point(PLACE) }
+    },
+    {
+      said  : 'a place is pointed at and let go once the page has stopped the cycle',
+      steps : (playing: Playing) => {
+        playing.stop()
+        playing.point(PLACE)
+        playing.point()
+      }
+    }
+  ])('asks the browser for no further frame and holds the cycle where it stood once $said', ({ steps }) => {
+    const playing = new Playing(NETWORK)
+    const held    = new Cycle(NETWORK, 3)
+    playing.start()
+    playing.cycle.value = held
+    const before = asked()
+    steps(playing)
+    frames(1 / 60)
+    expect([playing.moment.cycle, asked()]).toStrictEqual([held, before])
   })
 })

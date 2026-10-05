@@ -46,3 +46,9 @@ describe('the lines a place’s name takes beside the plate', () => {
       .flatMap(rule => rule.declared.map(declared => declared.name))).toStrictEqual([])
   })
 })
+
+describe('the counts the card sets', () => {
+  it.each(['tm-cycle-numeral', 'tm-cycle-figures'])('sets %s in tabular figures', name => {
+    expect(CYCLE.declaredFor(name)['font-variant-numeric']?.values).toStrictEqual(['tabular-nums'])
+  })
+})

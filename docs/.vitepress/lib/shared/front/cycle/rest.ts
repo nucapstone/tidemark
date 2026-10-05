@@ -6,9 +6,15 @@ import { CYCLE_SAID, Network } from './network.ts'
 import type { Named }          from './plate.ts'
 
 /**
- * The ids the committed drawing gives its shore and its fade.
+ * The ids the committed drawing gives its shore, its fade, and the box its pen
+ * line is kept inside.
  */
-const NAMED: Named = { edge: 'tr-cycle-edge', fade: 'tr-cycle-fade', shore: 'tr-cycle-shore' }
+const NAMED: Named = {
+  clip  : 'tr-cycle-clip',
+  edge  : 'tr-cycle-edge',
+  fade  : 'tr-cycle-fade',
+  shore : 'tr-cycle-shore'
+}
 
 /**
  * The network at rest on its plate, which `mise draw` writes as the file the
