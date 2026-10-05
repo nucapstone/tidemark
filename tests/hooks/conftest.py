@@ -49,7 +49,7 @@ def linked(workspace: Path) -> Path:
     return workspace
 
 
-@fixture
+@fixture(scope="session")
 def scratch() -> Path:
     """
     Supplies a directory outside every checkout, so a case can pose a file

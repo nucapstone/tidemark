@@ -64,7 +64,7 @@ def frozen(monkeypatch: MonkeyPatch) -> datetime:
     return instant
 
 
-@fixture
+@fixture(scope="module")
 def june() -> Span:
     """
     Poses the first two days of June 2025, which every reading

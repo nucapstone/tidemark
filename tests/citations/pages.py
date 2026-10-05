@@ -18,7 +18,7 @@ def defined(key: str) -> str:
     return f'[^{key}]: {key.title()} 2024. "A Study." *Water* 1: 2. {link}'
 
 
-@fixture
+@fixture(scope="module")
 def studied() -> Bibliography:
     """
     Holds three studies under `ames2024`, `bell2024`, and `cole2024`, each

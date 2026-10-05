@@ -34,6 +34,8 @@ TODAY  = {
 }
 HELD = [{"commit": f"{n:040x}", "total": 99.5} for n in range(20)]
 
+pytestmark = mark.usefixtures("commit")
+
 
 def laid(root: Path, summaries: dict[str, dict]):
     """
@@ -92,7 +94,7 @@ def site(covered: int, statements: int, *, branches: int = 0, taken: int = 0) ->
     }
 
 
-@fixture(autouse=True)
+@fixture
 def commit(monkeypatch: MonkeyPatch):
     """
     Sets `COMMIT` as a workflow sets it, naming the commit a workflow run

@@ -303,21 +303,21 @@ def test_a_fetched_file_survives_only_a_repeated_request(
 
 
 @mark.parametrize(
-    "manifest",
+    "written",
     [None, "not json", '{"variables": "navd88_meters"}'],
     ids = ["missing", "unparsed", "another request"]
 )
 def test_a_request_reads_no_manifest_it_cannot_read(
-    manifest : str | None,
-    tmp_path : Path
+    tmp_path : Path,
+    written  : str | None
 ):
     """
     Asserts that a directory holding no `manifest.json`, or one that is not
     JSON or records a request of another shape, reads as holding no request,
     which `prepare` then treats as a different one.
     """
-    if manifest is not None:
-        (tmp_path / "manifest.json").write_text(manifest, encoding="utf-8")
+    if written is not None:
+        (tmp_path / "manifest.json").write_text(written, encoding="utf-8")
 
     assert Named.recorded(tmp_path) is None
 

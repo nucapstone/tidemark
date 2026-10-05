@@ -16,10 +16,11 @@ from tidemark.gauges        import schemas
 from tidemark.gauges.frames import StationSchema
 
 
-@fixture
+@fixture(scope="module")
 def identity() -> Identity:
     """
-    Builds the identity page's tables over the shipped palette.
+    Builds the identity page's tables over the shipped palette once for
+    every case below, as a frozen record no case can change.
     """
     return Identity()
 

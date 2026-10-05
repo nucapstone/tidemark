@@ -5,12 +5,14 @@ worked examples its docstring closes on, and the task whose command line
 runs it.
 """
 
-from cyclopts import App, Group, Parameter
-from datetime import date
-from enum     import StrEnum, auto
-from pytest   import Config, MonkeyPatch, fixture, mark, param, raises
-from re       import MULTILINE, findall
-from typing   import Annotated
+from collections.abc import Mapping
+from cyclopts        import App, Group, Parameter
+from datetime        import date
+from enum            import StrEnum, auto
+from pytest          import Config, MonkeyPatch, fixture, mark, param, raises
+from re              import MULTILINE, findall
+from types           import MappingProxyType
+from typing          import Annotated
 
 from tidemark.cli             import app
 from tidemark.docs.commands   import CommandOption, Commands, Invocation, Subcommand, TaskWrapper
@@ -50,7 +52,7 @@ def test_a_reference_lists_every_subcommand_a_reader_can_run(commands: Commands)
     ]
 
 
-@fixture
+@fixture(scope="module")
 def commands() -> Commands:
     """
     Reads the reference of a toy app carrying a group of its own, a command
@@ -77,7 +79,7 @@ def commands() -> Commands:
     )
 
 
-@fixture
+@fixture(scope="module")
 def planned(commands: Commands) -> Subcommand:
     """
     Picks out the toy app's subcommand that takes an option of every kind.
@@ -85,12 +87,13 @@ def planned(commands: Commands) -> Subcommand:
     return commands.subcommands[0]
 
 
-@fixture
-def options(planned: Subcommand) -> dict[str, CommandOption]:
+@fixture(scope="module")
+def options(planned: Subcommand) -> Mapping[str, CommandOption]:
     """
-    Keys the toy subcommand's options by their own names.
+    Keys the toy subcommand's options by their own names, in a mapping no
+    case can change.
     """
-    return {option.name: option for option in planned.options}
+    return MappingProxyType({option.name: option for option in planned.options})
 
 
 def test_a_subcommand_reads_its_help_as_the_help_screen_does(planned: Subcommand):
@@ -214,7 +217,7 @@ def test_an_option_reads_its_help_on_one_line(commands: Commands):
 
 
 def test_an_option_with_no_help_of_its_own_takes_its_groups(
-    options: dict[str, CommandOption]
+    options: Mapping[str, CommandOption]
 ):
     """
     Asserts an option documented only through the group it sits in carries

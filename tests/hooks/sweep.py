@@ -64,7 +64,7 @@ def entry(
 
 
 @mark.parametrize(
-    ("name", "hours", "inner", "stale"),
+    ("name", "hours", "inner", "swept"),
     [
         param("tidemark-47-probe.abc123.junk", 0, None, True, id="junked-just-now"),
         param("tidemark-47-probe.abc123", 4 * 24, None, True, id="idle-four-days"),
@@ -77,8 +77,8 @@ def test_the_sweep_removes_a_junked_or_idle_entry(
     hours : float,
     inner : float | None,
     name  : str,
-    stale : bool,
-    sweep : Sweep
+    sweep : Sweep,
+    swept : bool
 ):
     """
     Asserts that the sweep removes an entry renamed to end in `.junk` at
@@ -92,7 +92,7 @@ def test_the_sweep_removes_a_junked_or_idle_entry(
         sweep = sweep
     )
 
-    assert (folder in sweep.stale) is stale
+    assert (folder in sweep.stale) is swept
 
 
 @mark.parametrize("free", [0], ids=["no-free-space"], indirect=True)
