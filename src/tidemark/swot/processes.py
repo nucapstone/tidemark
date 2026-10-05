@@ -19,8 +19,7 @@ def processes() -> ProcessPoolExecutor:
     the check through a wrapper that drops that refusal, and the module's
     own check is back in place once it returns. Reading a refused limit
     as unknown is the change python/cpython#155912 proposes for the check,
-    which reads an unavailable limit the same way, and the wrapper stands
-    until a 3.14 release carries it.
+    which reads an unavailable limit the same way.
     """
     check = process._check_system_limits
 
