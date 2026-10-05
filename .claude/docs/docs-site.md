@@ -196,7 +196,7 @@ No formatter reads the sheets under `theme/styles/` either, so their form is kep
 A visual decision, as `/build` → Step 5 defines it, reaches the user as a board, one [claude.ai artifact](https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them) holding each option as a working take, so the user picks from what each take does on screen rather than from a description of it.
 
 - The board opens on the widget or the page as it ships, then sets each take beside it with a letter, a name, and one sentence, under one control that sets every take to the same state, and carries no ballot, so the takes are compared by looking across them
-- Its source lives in the parent-level `docs/boards/` rather than in a scratch directory, and the session republishes that one board at its address for every later round and every later decision, each decision a section of its own, so the user keeps one address however many rounds a decision takes
+- Its source lives in the parent-level `docs/boards/` rather than in a scratch directory, and the session republishes that one board at its address for every later round and every later decision, each decision a section of its own, so the user keeps one address however many rounds a decision takes, and a decision's section comes off the board once its pick is built, so the board holds only the takes still under review
 
 ## Citing a Study
 
