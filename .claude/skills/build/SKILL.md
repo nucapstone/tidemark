@@ -5,7 +5,7 @@ argument-hint: <issue number, e.g. 12> [--polish] [--no-user]
 arguments: [issue]
 ---
 
-Arguments: **$ARGUMENTS**, where the issue number is the non-flag positional argument, `--polish` runs the polish mode below, `--no-user` runs either mode unattended, and anything else runs the full sequence from Step 1.
+Arguments: **$ARGUMENTS**, where the issue number comes first, ahead of any flag, since the skill's one named argument takes the first word given, `--polish` runs the polish mode below, `--no-user` runs either mode unattended, and anything else runs the full sequence from Step 1.
 
 Paths for this issue:
 

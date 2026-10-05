@@ -19,7 +19,7 @@ mkdir -p "${snapshot%/*}"
 trap restore EXIT
 cp -p .mise/mise.lock "$snapshot"
 log=$(MISE_LOG_LEVEL=warn MISE_QUIET=0 mise lock 2>&1) \
-  && ! grep -q 'failed to resolve' <<< "$log" \
+  && ! grep -iq 'failed to resolve' <<< "$log" \
   || { echo "$log" >&2; exit 1; }
 diff "$snapshot" .mise/mise.lock >&2
 MISE_LOCKED_SCOPES=project mise install --dry-run --force --locked

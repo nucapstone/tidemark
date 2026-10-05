@@ -84,11 +84,14 @@ def test_a_missing_lockfile_fails_the_task_and_stays_missing(
 ):
     """
     Pins that the task fails where `.mise/mise.lock` is missing, before
-    `mise lock` runs, and leaves no lockfile behind, since the snapshot it
-    would restore from holds nothing.
+    `mise lock` runs, and leaves no lockfile behind even where an earlier
+    run's snapshot still sits under `.cache/lock/`, since the task empties
+    the snapshot before it copies the lockfile.
     """
     locked = audited.root / ".mise/mise.lock"
-    locked.unlink()
+    stale  = audited.root / ".cache/lock/mise.lock"
+    stale.parent.mkdir(parents=True)
+    locked.rename(stale)
 
     assert (checked(audited), locked.exists(), LOCK in calls()) == (1, False, False)
 
@@ -137,6 +140,12 @@ def test_a_failing_check_fails_the_task(
             1,
             "st_mtime_ns",
             id = "unresolved"
+        ),
+        param(
+            "echo 'mise WARN  Failed to resolve tool version list for gh' >&2",
+            1,
+            "st_mtime_ns",
+            id = "unlisted"
         )
     ]
 )
