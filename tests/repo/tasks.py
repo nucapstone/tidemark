@@ -136,6 +136,16 @@ from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
         param(
             Altered(
                 check       = SyncCheck,
+                message     = "runs uv without --exact --locked as its first arguments",
+                path        = ".mise/tasks/data/browse",
+                pattern     = r"uv run --exact --locked",
+                replacement = "mise -C . x -- uv run --locked"
+            ),
+            id = "syncs-inexact-behind-mise-exec"
+        ),
+        param(
+            Altered(
+                check       = SyncCheck,
                 message     = "the drafts:lint task runs uv without --exact --locked",
                 path        = ".mise/config.toml",
                 pattern     = r'"uv run --exact --locked python -m drafts\.lint"',

@@ -187,12 +187,20 @@ No formatter reads the sheets under `theme/styles/` either, so their form is kep
 
 - A page is published prose and takes the full conventions at `.claude/docs/writing-style.md`, with title-case headings per `.claude/docs/writing-style.md` → Headings, and those headings carry no emoji, unlike the README's
 - A page runs substantive prose under short headings, reaching for a table only where the content is a genuine lookup a reader compares row by row, a numbered list for a procedure, and a bullet list for an enumeration, and it states no fact twice in different words
+- A page carries a widget wherever one shows its content more clearly than prose or a table, so `/build` → Step 13a hunts each page a change touches for one and puts each candidate on a board, per A Board of Takes below
 - A table spans the column it sits in, which the theme gives it by laying every table out as a table at full width instead of the default's content-sized block, so no column is sized to its own content and two tables on one page line up with each other. A two-row pairing is bullets rather than a table, per `writing-style.md` → Tables
 - A page addresses two readers at once, the stakeholder who wants the finding and a general reader who wants the story, so it opens on what the result means before it names the product, the datum, or the statistic that produced it
 - The sentence before a figure carrying a measured result names the task that regenerates it, so a reader can go from the picture to the command in one line, whereas a schematic says plainly that it draws no result, per `plotting.md` → Sharing the Drawings’ Voice
 - A page never carries a result the repository cannot reproduce from a fresh clone
 - A page answers questions about *Tidemark* alone, never teaching SWOT processing, geodesy, or the Python stack in general, so it names the product *Tidemark* reads, the correction it applies, and the reference it moves heights onto, and links the canonical documentation for anything a reader would learn from that documentation rather than from here
 - A page under `docs/` is cited from a PR body by its tracked path, which the lint leaves alone because `git ls-files` returns it
+
+## A Board of Takes
+
+A visual decision, as `/build` → Step 5 defines it, reaches the user as a board, one [claude.ai artifact](https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them) holding each option as a working take, so the user picks from what each take does on screen rather than from a description of it.
+
+- The board opens on the widget or the page as it ships, then sets each take beside it with a letter, a name, and one sentence, under one control that sets every take to the same state, and carries no ballot, so the takes are compared by looking across them
+- Its source lives in the parent-level `docs/boards/` rather than in a scratch directory, and the session republishes that one board at its address for every later round and every later decision, each decision a section of its own, so the user keeps one address however many rounds a decision takes, and a decision's section comes off the board once its pick is built, so the board holds only the takes still under review
 
 ## Citing a Study
 

@@ -27,8 +27,8 @@ class Line(BaseModel, extra="forbid", frozen=True):
     # The lookbehind keeps a prefix from matching mid-token, so `mydocs/` stays clear.
     local: ClassVar[Pattern[str]] = compile(
         r"(?<![\w.])("
-        r"~/Documents/|~/\.claude/|/Users/"
-        r"|docs/class/|docs/identity/|docs/papers/|docs/unfiled/"
+        r"~/(?:Documents|\.claude)/|/Users/"
+        r"|docs/(?:boards|class|identity|papers|unfiled)/"
         r")"
     )
     """
