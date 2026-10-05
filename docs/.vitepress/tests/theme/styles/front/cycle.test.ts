@@ -12,11 +12,6 @@ const LINES = '--tm-cycle-lines'
 const SLOTS = ['tm-cycle-last', 'tm-cycle-name', 'tm-cycle-readout', 'tm-cycle-title']
 
 /**
- * The rules the sheet sets from the page's middle step to the next.
- */
-const MIDDLE = CYCLE.media.find(media => media.widths.join() === '48rem,60rem')!.rules
-
-/**
  * What the side column sets its lines to among `rules`.
  */
 const linesIn = (rules: Sheet['rules']): number | undefined => rules
@@ -25,8 +20,9 @@ const linesIn = (rules: Sheet['rules']): number | undefined => rules
   .find(declared => declared.name === LINES)?.amount
 
 describe('the lines a place’s name takes beside the plate', () => {
-  it('gives a name two lines, and three from the page’s middle step to the next, where the column is narrowest', () => {
-    expect([linesIn(CYCLE.unqueried.rules), linesIn(MIDDLE)]).toStrictEqual([2, 3])
+  it('gives a name two lines at every width, with no query setting another count', () => {
+    expect([linesIn(CYCLE.unqueried.rules), CYCLE.media.map(media => linesIn(media.rules)).filter(Boolean)])
+      .toStrictEqual([2, []])
   })
 
   it('sizes the title, the readout, the name, and its row by those lines, so the card holds one height', () => {
