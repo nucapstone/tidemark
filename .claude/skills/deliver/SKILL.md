@@ -127,11 +127,14 @@ When the implementation introduced code that is genuinely hard to test (*a netwo
 
 Before presenting the draft to the user, lint the PR body mechanically, then run the git-tracked cross-check for any path the lint cannot reach. Presume the draft carries one violation the lint will catch and one it cannot, so the cross-check runs even when the lint prints `clean`.
 
-1. Write the body to a scratch file outside the worktree with the section anchors composed from a variable, per the recipe at `.claude/docs/git-workflow.md` → Opening the PR. Then run the lint on that file, which checks what `.claude/docs/pr-template.md` → The Lint describes. The lint prints `clean` and exits zero on a clean draft, and otherwise prints one `<path>:line: kind (token) -> snippet` line per finding and exits nonzero, so fix each one in the file before continuing:
+1. Create a scratch file outside the worktree with `mktemp`, and name it in every later command by the path `mktemp` prints, since each Bash call starts a shell of its own and a variable set in one call is empty in the next. Write the body there with the section anchors composed from a variable, per the recipe at `.claude/docs/git-workflow.md` → Opening the PR. Then run the lint on that file, which checks what `.claude/docs/pr-template.md` → The Lint describes. The lint prints `clean` and exits zero on a clean draft, and otherwise prints one `<path>:line: kind (token) -> snippet` line per finding and exits nonzero, so fix each one in the file before continuing, where `<suffix>` stands for the characters `mktemp` wrote in place of the `X`s:
 
 ```bash
-DRAFT=$(mktemp /tmp/tidemark-$ARGUMENTS-pr-body.XXXXXX)
-mise run drafts:lint "$DRAFT"
+mktemp /tmp/tidemark-$ARGUMENTS-pr-body.XXXXXX
+```
+
+```bash
+mise run drafts:lint /tmp/tidemark-$ARGUMENTS-pr-body.<suffix>
 ```
 
 The same lint reads an unfiled spec (*`docs/unfiled/<milestone>/<slug>.md`*) as a spec and adds the checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes names, which `/file` runs before filing it, and `-` reads a draft from stdin where no file exists yet.
@@ -169,20 +172,34 @@ gh pr create --repo nucapstone/tidemark --base main \
   --title '[<N>] <Descriptive title>' \
   --label "<emoji> <label>" \
   --assignee <login> \
-  --body-file "$DRAFT"
+  --body-file /tmp/tidemark-<N>-pr-body.<suffix>
 
-mv "$DRAFT" "$DRAFT.junk"
+mv /tmp/tidemark-<N>-pr-body.<suffix> /tmp/tidemark-<N>-pr-body.<suffix>.junk
 ```
 
 ```bash
 gh api repos/nucapstone/tidemark/issues/<PR_NUMBER> -X PATCH -F milestone=<MILESTONE_NUMBER>
 ```
 
-The title is single-quoted, because it backticks its code tokens and a double-quoted shell string would read those backticks as command substitution and strip the token silently. The body is passed as the scratch file rather than inline. `mv "$DRAFT" "$DRAFT.junk"` runs the moment `gh` returns, so the sweep removes the file once the turn ends and the filed PR is the only copy. Multi-label PRs repeat `--label` per label, and the assignee is whichever teammate the issue carries.
+The title is single-quoted, because it backticks its code tokens and a double-quoted shell string would read those backticks as command substitution and strip the token silently. The body is passed as the scratch file rather than inline, named by the path Step 6's `mktemp` printed. The `mv` renaming it runs the moment `gh` returns, so the sweep removes the file once the turn ends and the filed PR is the only copy. Multi-label PRs repeat `--label` per label, and the assignee is whichever teammate the issue carries.
 
 The `gh pr create` call never takes the milestone flag, because a milestone closes as soon as its weekly release ships, so by delivery time the one the issue carries can already be closed, and `--milestone` resolves only open ones and fails with `could not add to milestone '<version>': '<version>' not found`. Drop the flag, then PATCH the milestone on by number using the PR number the create call returned. Resolve that number with `gh api 'repos/nucapstone/tidemark/milestones?state=all' --jq '.[] | "\(.number): \(.title)"'`, since `state=all` is what surfaces a closed milestone at all. Never reopen a shipped milestone or mint a successor to work around this.
 
-Then raise the approval modal per `/build` → The Approval Modal, leading with **Push and open the PR** and carrying **Stop here**. A build running as a subagent ends its run on the message this step presents, the body, the log, and the recipe together, as its report in place of the modal. The session that launched it raises the modal, runs the recipe's commands itself on **Push and open the PR**, and sends the build the pull request's number, from which the build carries on with the verification and the clone below, per `/build` → Mode Selection → Unattended Mode. On **Push and open the PR**, run the recipe's commands in order, then verify with `gh pr view <N> --json milestone,labels,assignees`, report the returned PR URL, and re-run Step 3's clone against the pushed branch so the reproducibility claim rests on what GitHub holds. Once that clone reproduces, rename it and every other scratch directory this delivery made with `mv "$S" "$S.junk"`, keeping only a path an open review cites, before stopping at the open PR, per `.claude/docs/git-workflow.md` → Clearing Scratch. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
+Then raise the approval modal per `/build` → The Approval Modal, leading with **Push and open the PR** and carrying **Stop here**. A build running as a subagent ends its run on the message this step presents, the body, the log, and the recipe together, as its report in place of the modal. The session that launched it raises the modal, runs the recipe's commands itself on **Push and open the PR**, and sends the build the pull request's number, from which the build carries on with the verification and the clone below, per `/build` → Mode Selection → Unattended Mode. On **Push and open the PR**, run the recipe's commands in order, then verify with `gh pr view <N> --json milestone,labels,assignees`, report the returned PR URL, and re-run Step 3's clone against the pushed branch so the reproducibility claim rests on what GitHub holds. Once that clone reproduces, rename it and every other scratch directory this delivery made with `mv "$S" "$S.junk"`, keeping only a path an open review cites, per `.claude/docs/git-workflow.md` → Clearing Scratch. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
+
+The delivery then ends on a readiness report rather than on a merge, because the user merges every pull request and no agent runs `gh pr merge`, per `CLAUDE.md` → Hard Rules. Read each line of it live, right before the report, since a pull request's state changes as other branches merge:
+
+1. The pull request's head commit
+2. Each check row's conclusion
+3. `mergeable` and `mergeStateStatus`, where `DIRTY` means GitHub runs no check on the pull request until `main` comes in
+4. The approvals `.github/rulesets/main.json` requires, beside `reviewDecision`
+5. Each issue the closing issue's `blockedBy` lists, with its state, per `.claude/docs/gh-retrieval.md` → Reading an Issue's Dependencies
+6. The issues `closingIssuesReferences` resolves to
+
+```bash
+gh pr view <N> --repo nucapstone/tidemark \
+  --json closingIssuesReferences,headRefOid,mergeStateStatus,mergeable,reviewDecision,statusCheckRollup
+```
 
 ## Step 8: Post-Merge Cleanup
 

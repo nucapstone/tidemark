@@ -136,11 +136,16 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
    cd ~/Documents/Projects/tidemark/worktrees/<NN>-<slug> && git push origin <NN>/<slug>
    ```
 
-3. Write the reviewed body to a scratch file, composing the section anchors from a variable so no `#`-prefixed line sits in the tool parameter:
+3. Create a scratch file with `mktemp` and name it in every later command by the path `mktemp` prints, since each Bash call starts a shell of its own and a variable set in one call is empty in the next, where `<suffix>` stands for the characters `mktemp` wrote in place of the `X`s:
 
    ```bash
-   DRAFT=$(mktemp /tmp/tidemark-<N>-pr-body.XXXXXX)
-   python3 - "$DRAFT" <<'PY'
+   mktemp /tmp/tidemark-<N>-pr-body.XXXXXX
+   ```
+
+4. Write the reviewed body to that file, composing the section anchors from a variable so no `#`-prefixed line sits in the tool parameter:
+
+   ```bash
+   python3 - /tmp/tidemark-<N>-pr-body.<suffix> <<'PY'
    import sys
    anchor = '#' * 3
    lines  = [
@@ -154,21 +159,21 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
    PY
    ```
 
-4. Lint the draft, open the PR against it, and rename the file to end in `.junk` once `gh` returns, per Clearing Scratch below:
+5. Lint the draft, open the PR against it, and rename the file to end in `.junk` once `gh` returns, per Clearing Scratch below:
 
    ```bash
-   mise run drafts:lint "$DRAFT"
+   mise run drafts:lint /tmp/tidemark-<N>-pr-body.<suffix>
 
    gh pr create --repo nucapstone/tidemark --base main \
      --title '[<N>] <Descriptive title>' \
      --label "<emoji> <label>" \
      --assignee <login> \
-     --body-file "$DRAFT"
+     --body-file /tmp/tidemark-<N>-pr-body.<suffix>
 
-   mv "$DRAFT" "$DRAFT.junk"
+   mv /tmp/tidemark-<N>-pr-body.<suffix> /tmp/tidemark-<N>-pr-body.<suffix>.junk
    ```
 
-5. Append the milestone by number, reading the PR number off the URL `gh pr create` returned, and confirm the result:
+6. Append the milestone by number, reading the PR number off the URL `gh pr create` returned, and confirm the result:
 
    ```bash
    gh api 'repos/nucapstone/tidemark/milestones?state=all' --jq '.[] | "\(.number): \(.title)"'

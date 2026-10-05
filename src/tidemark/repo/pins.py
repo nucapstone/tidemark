@@ -2,7 +2,7 @@
 Holds the checks on what the repository pins, meaning `ParityCheck`, which
 holds each pin and each shared declaration equal to the same value in every
 other file that names it, and `LockCheck`, which holds each tool mise pins
-to a full entry in `.mise/mise.lock`.
+to a full entry in `.mise/mise.lock` without reaching the network.
 """
 
 from collections        import defaultdict
@@ -25,9 +25,10 @@ class LockCheck(Check):
     at that version, holding an address and a checksum for each platform the
     lockfile covers.
 
-    `mise lock --dry-run`, which `lock:check` runs, compares versions alone
-    and prints an empty list for a lockfile missing a platform, so this
-    check covers the block a merge dropped or a hand edit removed.
+    This is the half of the lockfile's check `repo:audit` runs offline. The
+    other half is the snapshot `lock:check` takes, which fails wherever a
+    fresh `mise lock` writes the lockfile differently, as it does over an
+    altered checksum, and puts the lockfile back afterwards.
     """
 
     def scan(self) -> Iterator[Finding]:

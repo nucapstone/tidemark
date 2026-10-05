@@ -14,7 +14,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 | Class notes | `nucapstone/fall-2026`, read off GitHub with `gh` rather than cloned |
 | Gauges | Maine's low-cost network operated by GMRI and NERACOOS, with the NOAA stations and the USGS gauges as the standard, since an agency has already established their vertical reference |
 | Repository | `nucapstone/tidemark`, private, created directly under the organization |
-| Assignment mechanics | The separate `ds5500` workspace, not here |
+| Assignment mechanics | Handled outside this repository |
 
 ### Positioning
 
@@ -35,7 +35,13 @@ The README, the site under the repository's `docs/`, and every issue and PR body
 
 **Never commit without explicit user approval.** The user reviews all work before it lands in git. Build, edit, test, run, and show diffs freely. Offer to commit when a logical unit of work is complete, then wait for approval. The one exception is `/build --no-user`, which commits locally without asking once every round is complete, per Agent Authorization below.
 
-**Nothing reaches GitHub without approval.** Every push, PR creation, PR edit, merge, comment, label, release, ruleset, milestone, and `gh api` mutation waits for an explicit go-ahead, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
+**Nothing reaches GitHub without approval.** Every push, PR creation, PR edit, comment, label, release, ruleset, milestone, and `gh api` mutation waits for an explicit go-ahead, and a published asset is corrected by editing it in place, never by deleting and recreating it, because the recreated issue or PR takes a new number and every `#N` that pointed at the old one breaks.
+
+**The user merges every pull request.** No agent runs `gh pr merge` unless the user hands it a specific pull request to merge, because a squash onto `main` is the one step in the flow that no later edit walks back, so an approval to commit or to push never extends to it. A delivery ends at a readiness report instead, per `/deliver` → Step 7.
+
+**A settled choice stays settled.** A choice the user settled is written as settled rather than as an option still open, and no round, finding, or spec proposes it again, because reopening a ruling asks the user to make the same decision twice. A change to it comes from the user.
+
+**Nothing names another of the user's projects.** No rule, page, file, commit, issue, or pull request names another of the user's projects, whether by name, link, path, or comparison, because the project stands on its own, so every rule reads as this project's own beside its reason. A dependency stays named where it is used (*`prose-formatter`, `prose format`*).
 
 **Never improvise on, abridge, or reorder a skill's procedure.** When a skill specifies rounds or numbered steps, carry out every one, individually and in sequence, exactly as written. Never collapse the sequence into a single sweep, batch several rounds into one approval, skip a step as a presumed no-op, or jump ahead to a later step. Surface every finding in the round that produces it, and never defer, withhold, or reassign a finding to a later round because you judge it belongs there. The one deferral this rule names as part of the sequence is `/build` → Critical Rule 14, where a round whose findings all leave the code unchanged still renders them in its own message and applies them at one consolidated gate ahead of `/commit`. A `Workflow` or `Explore` fan-out is a search aid that feeds at most one round, never a stand-in for the round sequence. Running each round individually governs how the work is done and never how often the session stops. A round ends its turn only when it produces findings awaiting a selection. Every other round, meaning an empty one, one whose approved set has already landed, or a sub-skill that applies its own fixes while it reads, posts its report and opens the next round in the same turn. A flag the skill itself documents is not improvisation.
 
@@ -153,7 +159,17 @@ Catching reinvention is the most important thing the compaction discipline does,
 2. Verify the call against the installed version with `mise x -- uv run --locked python -c "import inspect, <module>; print(inspect.signature(<module>.<name>))"` rather than from memory, since a plausible-looking API the pinned version does not carry is worse than the hand-rolled block it would replace
 3. Use the primitive where it exists, and roll your own only when the installed shape is genuinely wrong for the data, where a finding that proposes a new package is an environment change that waits for the user's go-ahead rather than a compaction
 
+A maintained package replaces hand-rolled code wherever one covers the job, with a Rust-backed package preferred where one fits (*polars over pandas*) and the reason for the choice recorded beside it, because a maintained package carries its own tests and fixes while the hand-rolled block carries none. A new dependency still waits for the user's approval, and `typos` stays declined.
+
 A defect found in a dependency is worked around here and named plainly in a comment stating the defect and what the code does about it, never proposed as an upstream patch or tracked as a work item, because that work ships nothing to a reader.
+
+### Objects Where They Fit
+
+Code is object-oriented where it fits, so behavior sits on the type holding the data it reads, a parsed input becomes a record built by a `read` or `from_*` constructor, and a value two call sites work out becomes a property or a method, because a reader looking for where a value comes from then finds it on the record carrying it. A record with one caller and a class wrapped around one function stay out, since each adds a name without moving any behavior onto its data. `.claude/docs/python-style.md` → Objects and Their Derivations sets out the Python forms.
+
+### One Declaration per Fact
+
+The same logic, value, or table appearing twice collapses to one declaration on the type or the file that owns it, across code, config, tasks, workflows, tests, and docs, because two copies of one fact drift apart with nothing to report it. New work extends the records, registries, tokens, and helpers the project already declares before adding its own, so the next change has one place to make.
 
 ### Answering Symbol Questions
 
@@ -240,11 +256,12 @@ PR titles and the squashed commits they collapse into stay free of the 🌊 mark
 The rules below supersede the autonomy granted by auto mode, and both are absolute:
 
 1. **Never commit locally without approval.** Agents must never run `git commit` for the `tidemark` project without the user's explicit go-ahead. Draft the commit message, prepare the plan, and then wait. Staging files with `git add` is itself overreach, so do not stage until told. The one exception is a run the user starts as `/build --no-user`. There, `/commit` stages and commits locally without its modal once every round the build runs before the commit is complete, and again for each revision the `graybeard` reviews produce, while a push and every other write to GitHub still wait for the approval rule 2 names.
-2. **Nothing reaches GitHub without approval.** Agents must never push, merge, or modify any GitHub resource (*issues, pull requests, review comments, releases, labels, rulesets, milestones, branches, or any other server-side object*) without explicit approval. This covers `git push`, `gh pr merge`, `gh issue create/edit/close/comment`, `gh pr create/edit/close/comment`, `gh release create`, `gh label create`, and any `gh api` call that modifies server-side state, so `mise run gha:sync:labels` and `mise run gha:sync:rulesets` wait for the same approval as any other mutation.
+2. **Nothing reaches GitHub without approval.** Agents must never push or modify any GitHub resource (*issues, pull requests, review comments, releases, labels, rulesets, milestones, branches, or any other server-side object*) without explicit approval. This covers `git push`, `gh issue create/edit/close/comment`, `gh pr create/edit/close/comment`, `gh release create`, `gh label create`, and any `gh api` call that modifies server-side state, so `mise run gha:sync:labels` and `mise run gha:sync:rulesets` wait for the same approval as any other mutation.
 
 | **Operation** | **Waits for Approval** |
 |---|---|
-| `git commit`, `git add`, `git push`, `gh pr create`, `gh pr merge`, every `gh` mutation, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
+| `git commit`, `git add`, `git push`, `gh pr create`, every `gh` mutation, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
+| `gh pr merge` | No agent runs it, since the user merges every pull request unless they hand a specific one to an agent, per Hard Rules |
 | `reset --hard`, `checkout .`, `branch -D` against a shared branch | Yes |
 | `git add` and `git commit` inside a `/build --no-user` session, once every round is complete | No |
 | Editing files, running tests, `uv sync`, `mise verify`, creating worktrees, fetching refs | No |
@@ -489,7 +506,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | `mise cover` | `py:cover` | The suite under coverage, failing below the 95% `fail_under` threshold, writing the HTML report and the JSON summary under `.cache/coverage/py`, and forwarding any further arguments |
 | `mise format` | `py:format` | `prose format` over the paths `py:lint` reads, forwarding flags such as `--diff` |
 | `mise lint` | `py:lint` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
-| `mise lockfile` | `lock:check` | Verifies `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests, fails where `uv audit` or `bun audit` finds a published advisory naming a version `uv.lock`, a task script's lockfile, or `docs/bun.lock` pins, and always runs because it declares no `sources` |
+| `mise lockfile` | `lock:check` | Verifies `uv.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests, and holds `.mise/mise.lock` to what a fresh `mise lock` writes against a snapshot it restores on every exit, per `.claude/docs/ci.md`. It fails where `uv audit` or `bun audit` finds a published advisory naming a version `uv.lock`, a task script's lockfile, or `docs/bun.lock` pins, and always runs because it declares no `sources` |
 | `mise relock` | `lock:sync` | Re-resolves every lockfile against its manifest, `uv.lock` and each script's lockfile through `uv lock --no-locked`, which lifts the `UV_LOCKED` the `[env]` block sets, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `mise tally` | `repo:tally` | Prints the pooled total of both suites' last coverage runs as the whole number the README badge reads, and under `-- --publish-to <directory>` writes it into `coverage.json` there beside `coverage-history.json`, the recent totals read back from the deployed site with this workflow run's added. Under `-- --reused <directory>` it reads a suite's totals from the report `gha:reuse` unpacked there instead, refusing any count that is not a whole number no smaller than zero |
 | `mise test` | `py:test` | `pytest` through `.mise/bin/pytest`, forwarding any further arguments |

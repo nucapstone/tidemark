@@ -152,7 +152,8 @@ def audited(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> C
     Copies into `tmp_path` every file the audit's checks read apart from
     the pages `docs:render` writes, then trusts that directory for mise and
     enters it. A check the case runs builds its `Tree` from that copy, which
-    the case edits first.
+    the case edits first, and a task test runs its task there, so a file the
+    task writes lands in the copy.
     """
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))

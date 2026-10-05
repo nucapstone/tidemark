@@ -1,6 +1,6 @@
 # Visual Identity
 
-This file is the operational reference for *Tidemark*'s visual identity, holding the typography, the logo, the color palette, the label colors, the tagline, and the tone. Name styling and the project marks (*🌊 / 🗺️ / 🔭 / 🪢*) stay in `CLAUDE.md` since they govern daily writing, whereas the domain tag emojis live in `.github/labels.toml` and on the GitHub labels themselves, read with `gh label list --repo nucapstone/tidemark`. The identity exploration page, where the user reviewed faces, glyphs, taglines, and label emoji, is recorded in the project's memory bank.
+This file is the operational reference for *Tidemark*'s visual identity, holding the typography, the logo, the color palette, the label colors, the tagline, and the tone. Name styling and the project marks (*🌊 / 🗺️ / 🔭 / 🪢*) stay in `CLAUDE.md` since they govern daily writing, whereas the domain tag emojis live in `.github/labels.toml` and on the GitHub labels themselves, read with `gh label list --repo nucapstone/tidemark`. The file records every pick the identity exploration settled, so it is the whole record of the identity.
 
 ## Typography
 
@@ -23,7 +23,9 @@ The mark is a lowercase serif m whose three arches end in wave crests, supplied 
 | The title | `docs/assets/title.svg` | *Tidemark* set in Young Serif with the monogram standing in for the m, the mark in Toronto and the letters in Toronto Mid at half its chroma, `#8792ac`, the left half of the mark drawn beneath the e and the right half over the a, so the left tail runs under the e and the right crest crosses the a's bowl |
 | The badge glyphs | `docs/assets/badges/python.svg`, `coverage.svg`, `docs.svg` | Small dark-gray logo boxes, each a 32×28 SVG holding a brand-faithful glyph |
 
-- The monogram sits at the m's height with its stems standing where the face sets its own m's stems against the e and the a, where each span is the run of columns whose ink covers at least half the glyph's height. The letters after it therefore move left by the difference between the two stem spans, while the entry wedge and the wave tails overlap their neighbors
+- The renderer sets the title in Young Serif at 200 units and draws the mark 96 units tall, each file holding its drawing 24 units inside every edge, while the favicon centers the mark in a square as wide as the mark and that padding together
+- The title scales the mark to the height of the face's own m and stands its stems where the face sets that m's stems against the e and the a. Each stem span follows the rule `Title.measured` in `src/tidemark/identity/title.py` reads back from the file, cutting a glyph's box into `bands` columns and keeping each column whose ink covers at least `fill` of the glyph's height. The letters after the mark therefore move left by the difference between the two spans, while the entry wedge and the wave tails overlap their neighbors
+- The mark is split at the middle of its stem span, each half reaching past the split by 2% of the mark's height so the halves overlap rather than leave a seam, and the left half is drawn beneath the e and the right half over the a
 - The title carries no tagline and no lockup pairs the two, so a page that shows the tagline sets it as text beneath the title
 - The README pairs each badge glyph inline with a logo-less shields.io `for-the-badge` pill in the primary color, so the visual logo half stays brand-correct while shields.io renders the text
 - Every mark is rendered by `docs/identity/render.py` at the parent level, beside the monogram source and the Young Serif file it shapes with, so a change to the mark or the face re-renders all of them rather than editing one path by hand
@@ -111,7 +113,7 @@ Every label takes its hex from the palette, whether a hue, a neutral, a ramp ste
 
 | **Surface** | **Text** |
 |---|---|
-| Tagline, picked from the twelve on the identity page | *Satellite altimetry against Maine's tide gauges.* |
+| Tagline, settled | *Satellite altimetry against Maine's tide gauges.* |
 | Byline, the repository description on GitHub | *Tests whether SWOT satellite altimetry can set a coastal tide gauge's elevation without a field survey, against Maine's gauge network.* |
 | Topics | `swot`, `altimetry`, `tide-gauge`, `sea-level`, `coastal-flooding`, `gulf-of-maine`, `geodesy`, `vertical-datum`, `remote-sensing`, `xarray`, `python` |
 
@@ -180,9 +182,9 @@ The modules under `docs/.vitepress/lib/shared/` hold what the site computes apar
 
 - The repository's `docs/` stays plain Markdown written to publish as-is, which VitePress renders into the Pages site through the `site:build` task, and the palette above reaches the default theme through `docs/.vitepress/theme/styles/tokens.css`, per `.claude/docs/docs-site.md` → The Theme
 - The tagline is settled, and the glyph treatment and the standalone mark are settled by the monogram. The site loads the faces through their Fontsource packages, which `Faces` in `tidemark.figures.theme` names beside the entries `docs/.vitepress/lib/shared/identity/faces.ts` imports, and **[The Visual Identity](https://tidemark.fyi/reference/identity)** records the wordmark's construction
-- The sand settled as Cashmere `#e3c3a3`, picked over Whiskey from the eight neighbors on the identity page, and the user then named it the secondary, so its token is `secondary` and Celadon's is `success`, with the README carrying no tagline beneath the title by the same decision
+- The sand settled as Cashmere `#e3c3a3`, picked over Whiskey and its other neighbors, and the user then named it the secondary, so its token is `secondary` and Celadon's is `success`, with the README carrying no tagline beneath the title by the same decision
 - Celadon and Monte Carlo read as too close for the user, sitting 4 apart in OKLab, so Monte Carlo gave way to Seacaller `#4b8488`, which is Monte Carlo taken 28% toward black and 20° toward cyan and named Seacaller, one word at the user's ask, for the nearest entry in the color.pizza list, Sea Caller `#45868b` at a distance of 1.25, once the Name That Color match Smalt Blue read as flat, putting the pair 21 apart with Celadon untouched
-- The wordmark's letter color settled as Toronto Mid with its chroma halved, `#8792ac`, which is `CHROMA = 0.5` in `docs/identity/render.py` with `LETTERS` at 27% and `TURN` at 0, picked from the greens and grays on the identity page after the violet turns were dropped
+- The wordmark's letter color settled as Toronto Mid with its chroma halved, `#8792ac`, which is `CHROMA = 0.5` in `docs/identity/render.py` with `LETTERS` at 27% and `TURN` at 0, picked over the greens, the grays, and the violet turns
 - The label set settled after two adversarial reviews and the user's notes, and its colors follow the order in Label Colors above, with `🧭 model` added later for the estimator work in Cashmere, `✨ discovery` added later still in Darkest Forest for work that ends in a finding, and `🌗 analysis` narrowed to the matchup, the error budget, and the figures
 - The marks settled with the user keeping the first draft except the shark on `🦈 Audit`, the mask on `🤿 Suite` and the testing header, the full moon on the releasing header, and the gate renamed `⚓ All Clear` in the workflow, the ruleset context, and every doc
 - The site rows' marks settled with the user picking the boatbuilder's saw on `🪚 Build`, the sponge on `🧽 Lint`, the signal flag on `🚩 Types`, the goggles on `🥽 Vitest` beside the mask on `🤿 Suite`, the bailer on `🪣 Cruft`, and the anchor chain on `⛓️ Links` ahead of `⚓ All Clear`, after a first set of reef animals read as too tropical and a second set of general programming glyphs read as unrelated to the rows' names, and the backpack of `🎒 Setting Up` went to the two Kit jobs of `🌊 Warm` alongside them, since both install the toolchain

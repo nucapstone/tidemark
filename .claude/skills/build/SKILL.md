@@ -2,14 +2,15 @@
 name: build
 description: Implement a `tidemark` issue end-to-end inside its worktree, in the shape the user actually steers, working through a task list, probing the canonical approach and sourcing its citations, hunting installed primitives, implementing one function and one test at a time, running adversarial multi-round tightening with deepening pattern recognition until the yield turns cosmetic, running the style and writing-style cross-checks, auditing test coverage against the spec, running `mise verify` once, and gating the `/commit` and `/deliver` handoffs behind a Proceed modal. Round `--polish` to skip implementation and run only the quality rounds against code already committed on the branch, and `--no-user` to run every round unattended, commit locally, and have three `graybeard` agents review the commit before `/deliver`.
 argument-hint: <issue number, e.g. 12> [--polish] [--no-user]
+arguments: [issue]
 ---
 
 Arguments: **$ARGUMENTS**, where the issue number is the non-flag positional argument, `--polish` runs the polish mode below, `--no-user` runs either mode unattended, and anything else runs the full sequence from Step 1.
 
 Paths for this issue:
 
-- Worktree, found with `git -C ~/Documents/Projects/tidemark/.bare worktree list` (*look for the branch matching `$ARGUMENTS/<slug>`*)
-- Issue spec, read off GitHub with `gh issue view $ARGUMENTS --repo nucapstone/tidemark --json title,body,labels,milestone`
+- Worktree, found with `git -C ~/Documents/Projects/tidemark/.bare worktree list` (*look for the branch matching `$issue/<slug>`*)
+- Issue spec, read off GitHub with `gh issue view $issue --repo nucapstone/tidemark --json title,body,labels,milestone`
 
 GitHub holds the filed spec, so it is read back with `gh` rather than from a local copy, following the recipes at `.claude/docs/gh-retrieval.md`. Every build command runs inside the worktree after a `cd`.
 
@@ -128,8 +129,8 @@ Polish-mode warm-up, before the first round: `cd` into the worktree, run `git st
 
 Under `--no-user`, the build runs every step and every round in the order Critical Rule 12 gives, renders each findings list before applying it, and answers each gate itself, so the session moves from Step 1 to the publish recipe of `/deliver` without waiting on the user.
 
-1. Start only from an existing worktree, because creating one runs `gh issue develop` against GitHub, so where Step 1 finds no branch starting with `<issue>/`, the session stops and reports the recipe for the user to approve
-2. Write the setting into the worktree at Step 1 as `.cache/build/<issue>.json`, which the `/.cache/` line in `.gitignore` keeps out of git, beginning as `{"mode": "no-user", "decisions": [], "contradictions": [], "merges": []}`. Each list then gathers one kind of entry:
+1. Start only from an existing worktree, because creating one runs `gh issue develop` against GitHub, so where Step 1 finds no branch starting with `$issue/`, the session stops and reports the recipe for the user to approve
+2. Write the setting into the worktree at Step 1 as `.cache/build/$issue.json`, which the `/.cache/` line in `.gitignore` keeps out of git, beginning as `{"mode": "no-user", "decisions": [], "contradictions": [], "merges": []}`. Each list then gathers one kind of entry:
 
    - `decisions`, each choice the session makes in the user's place, as `{"round": …, "question": …, "options": […], "chosen": …, "why": …}`
    - `contradictions`, each pair of `graybeard` findings that ask for opposite edits, as `{"findings": […], "why": …}`
@@ -137,7 +138,7 @@ Under `--no-user`, the build runs every step and every round in the order Critic
    - `tasks`, in a build running as a background subagent alone, Step 1's list as `{"task": …, "state": …}`, each state moving from `pending` through `in_progress` to `completed` as its step runs
 
    An attended session that finds the file sets `mode` to `"attended"` and leaves the lists as they stand.
-3. Reread the setting at the start of every round in either mode, with `test -f .cache/build/<issue>.json && jq -r .mode .cache/build/<issue>.json`, so a session whose context was summarized carries on in the mode the file names rather than in whatever mode the summary happens to mention
+3. Reread the setting at the start of every round in either mode, with `test -f .cache/build/$issue.json && jq -r .mode .cache/build/$issue.json`, so a session whose context was summarized carries on in the mode the file names rather than in whatever mode the summary happens to mention
 4. Take **Approve all** wherever a round would raise the approval modal, and the lead option (*Proceed to `/commit`, Proceed to `/deliver`*) wherever a handoff would. The message that would have preceded the modal still renders first, but neither `AskUserQuestion` nor its background nudge is raised, so no round ends the turn.
 5. Take the option that stays inside the spec and adds no package wherever a round surfaces a fork, a primitive needing a new dependency, or a question Step 5 would escalate, and record each such choice in `decisions`
 6. Commit through `/commit` without its modal once every round through Step 13b is complete, per Critical Rule 4, and then run Step 14a before `/deliver`
@@ -185,23 +186,23 @@ The list must include, in order:
 23. Run the claims adjudication through `/adjudicate` when the change adds a page under the repository's `docs/` or analysis prose, reading what it wrote against the precedent the repository already carries, and skip it otherwise (*short name: Adjudicate claims*)
 24. Present the completion summary, raise the **Proceed** modal, and on approval invoke `/commit` via the `Skill` tool, passing build-side context (*running departure note, test-count delta, figure roster*) as args so the commit skill drafts and lands the commit (*short name: Proceed → /commit*)
 25. Under `--no-user`, run the three `graybeard` reviews of the commit, apply every in-branch fix, commit the revision, and have one `graybeard` reread it, marking the task complete with a one-line note in an attended session (*short name: Graybeard review*)
-26. Raise the second **Proceed** modal and, on approval, invoke `/deliver $ARGUMENTS` to prove the clone, produce the PR draft, and walk the publish recipe, marking the task complete with a one-line note when the user chooses **Stop here** (*short name: Proceed → /deliver*)
+26. Raise the second **Proceed** modal and, on approval, invoke `/deliver $issue` to prove the clone, produce the PR draft, and walk the publish recipe, marking the task complete with a one-line note when the user chooses **Stop here** (*short name: Proceed → /deliver*)
 
-If `git -C ~/Documents/Projects/tidemark/.bare worktree list` has no entry whose branch starts with `$ARGUMENTS/`, create the worktree before proceeding to Step 2, or under `--no-user` stop and report the recipe per **Mode Selection** → Unattended Mode:
+If `git -C ~/Documents/Projects/tidemark/.bare worktree list` has no entry whose branch starts with `$issue/`, create the worktree before proceeding to Step 2, or under `--no-user` stop and report the recipe per **Mode Selection** → Unattended Mode:
 
-1. Read the issue spec with `gh issue view $ARGUMENTS --repo nucapstone/tidemark --json title,body` and derive a candidate slug from its title. Cap at **three load-bearing terms** per `CLAUDE.md` → Branch Naming.
+1. Read the issue spec with `gh issue view $issue --repo nucapstone/tidemark --json title,body` and derive a candidate slug from its title. Cap at **three load-bearing terms** per `CLAUDE.md` → Branch Naming.
 
-2. Confirm the issue has an assignee and a milestone set on GitHub, via `gh api repos/nucapstone/tidemark/issues/$ARGUMENTS --jq '{milestone: .milestone.title, assignees: [.assignees[].login]}'`. The closing PR mirrors both fields. If either is missing, surface that to the user before running the recipe.
+2. Confirm the issue has an assignee and a milestone set on GitHub, via `gh api repos/nucapstone/tidemark/issues/$issue --jq '{milestone: .milestone.title, assignees: [.assignees[].login]}'`. The closing PR mirrors both fields. If either is missing, surface that to the user before running the recipe.
 
 3. Present the worktree-creation recipe from `.claude/docs/git-workflow.md` → Creating an Issue Worktree with the candidate slug filled in. The branch creation mutates GitHub state and requires explicit approval per `CLAUDE.md` → Agent Authorization. Wait for the user to approve, or to override the slug.
 
-4. On approval, run the recipe's commands in order, confirm `gh issue develop --list <N>` reports the branch so the link is proven before building on it, and proceed with Step 2 from inside the new worktree.
+4. On approval, run the recipe's commands in order, confirm `gh issue develop --list $issue` reports the branch so the link is proven before building on it, and proceed with Step 2 from inside the new worktree.
 
 ## Step 2: Read Context
 
 Read in parallel:
 
-1. The issue spec, read with `gh issue view $ARGUMENTS --repo nucapstone/tidemark --json title,body`. Its prerequisites come from the `blockedBy` GraphQL query at `.claude/docs/gh-retrieval.md`, which reports each one's state. If any depended-on issue is not yet merged, stop and surface that to the user.
+1. The issue spec, read with `gh issue view $issue --repo nucapstone/tidemark --json title,body`. Its prerequisites come from the `blockedBy` GraphQL query at `.claude/docs/gh-retrieval.md`, which reports each one's state. If any depended-on issue is not yet merged, stop and surface that to the user.
 
 2. Every issue it depends on, so the implementation is written against the contract of every function it relies on.
 
@@ -276,7 +277,7 @@ The same sub-step discipline applies to **Phase A** and to **Steps 10a, 10b, 10c
 
 After a round applies its findings, the build checks only what the round touched rather than running every gate again, because a defect one round introduces is carried into every round after it, whereas the whole suite and every other check run at Step 13.
 
-1. Before the round's first edit, record the suite's collected names with `mkdir -p .cache/build && mise collect > .cache/build/<issue>.tests`
+1. Before the round's first edit, record the suite's collected names with `mkdir -p .cache/build && mise collect > .cache/build/$issue.tests`
 2. After the edits, run `mise format`, which rewrites only what the round touched, since every other file already holds the house style the `🪻 Prose` row gates
 3. Run the test modules covering the touched files, through `mise test` for the package and `mise run site:test` for the site:
 
@@ -286,7 +287,7 @@ After a round applies its findings, the build checks only what the round touched
    - A touch to `tests/conftest.py` or `tests/common/` runs the whole suite
    - A file under `docs/.vitepress/` runs the test file sharing its name under `docs/.vitepress/tests/` through `mise run site:test -- <name>`, which Vitest takes as a filter on the path, so `lib/shared/palette.ts` runs `tests/shared/palette.test.ts` alone
 
-4. Compare the collected names with `mise collect | comm -23 .cache/build/<issue>.tests -`, where each line printed is a test the round removed, and restore any the round did not mean to remove before it reports, since `prose format` can move an undecorated test to an earlier position in its file, and an edit that cuts out a span of the file around that position removes the test with it while every check stays green
+4. Compare the collected names with `mise collect | comm -23 .cache/build/$issue.tests -`, where each line printed is a test the round removed, and restore any the round did not mean to remove before it reports, since `prose format` can move an undecorated test to an earlier position in its file, and an edit that cuts out a span of the file around that position removes the test with it while every check stays green
 
 Never claim the tightening has *"reached the floor"*, *"hit primitive surface"*, exhausted *"real wins"*, or *"we're done"*. Subsequent rounds always find more, and the user has flagged this overclaim repeatedly. Report the findings (*or the empty list*) for the current round and stop, letting the user's trigger or silence decide whether further rounds are warranted.
 
@@ -405,9 +406,9 @@ When the verification gate is green, present a one-paragraph completion summary 
 
 On a **Proceed to `/commit`** selection, invoke `/commit` directly via the `Skill` tool with no pre-formed message. `/commit` is the canonical place for drafting the commit message, running the local-path pre-flight, presenting the staged plan to the user, waiting for explicit approval, staging the right files, and running the local `git commit` itself. The build skill's contribution at this step is the file roster and any context the commit author would not see at a glance (*the running departure note, the test-count delta, the figure roster*), passed as the `Skill` tool's `args`.
 
-Once `/commit` lands the commit, raise a second **Proceed** modal asking whether to continue into `/deliver`, again per **The Approval Modal**. It leads with **Proceed to `/deliver`** and carries a **Stop here** option that ends the build with the commit landed and delivery left for a later invocation. On a **Proceed to `/deliver`** selection, invoke `/deliver $ARGUMENTS` via the `Skill` tool to prove the clone, produce the PR draft, and walk the publish recipe, where `/deliver` gates its own push and `gh pr create` on explicit approval. On **Stop here**, end the build, leaving `/deliver $ARGUMENTS` as the next step.
+Once `/commit` lands the commit, raise a second **Proceed** modal asking whether to continue into `/deliver`, again per **The Approval Modal**. It leads with **Proceed to `/deliver`** and carries a **Stop here** option that ends the build with the commit landed and delivery left for a later invocation. On a **Proceed to `/deliver`** selection, invoke `/deliver $issue` via the `Skill` tool to prove the clone, produce the PR draft, and walk the publish recipe, where `/deliver` gates its own push and `gh pr create` on explicit approval. On **Stop here**, end the build, leaving `/deliver $issue` as the next step.
 
-Under `--no-user`, the summary still renders, and the build then takes the lead option at each handoff itself. `/commit` reads the setting and lands the commit without its modal, Step 14a runs next, and `/deliver $ARGUMENTS` follows, stopping at its publish recipe, the one gate the mode leaves to the user, which a build running as a subagent reports in place of the publish modal.
+Under `--no-user`, the summary still renders, and the build then takes the lead option at each handoff itself. `/commit` reads the setting and lands the commit without its modal, Step 14a runs next, and `/deliver $issue` follows, stopping at its publish recipe, the one gate the mode leaves to the user, which a build running as a subagent reports in place of the publish modal.
 
 ## Step 14a: Graybeard Review
 
