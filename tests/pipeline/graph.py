@@ -70,6 +70,16 @@ def test_a_result_breaking_its_check_fails_at_its_own_step(
         Graph.over(config, failing.__name__).compute(step)
 
 
+@mark.parametrize("step", built().tables)
+def test_every_table_the_package_ships_is_checked_against_its_schema(step: str):
+    """
+    Asserts that each step the package ships returning a table carries the
+    validator node the shared check adds, so a frame breaking its schema
+    fails at the step that produced it rather than several steps later.
+    """
+    assert f"{step}_pandera_schema_validator" in built().nodes
+
+
 def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
     """
     Asserts that a graph naming no module declares no step, which is the

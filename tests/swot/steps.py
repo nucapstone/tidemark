@@ -511,16 +511,6 @@ def test_every_cycle_from_the_first_to_the_last_starts_one_period_after_another(
     ]
 
 
-@mark.parametrize("step", built(steps.__name__).tables)
-def test_every_pass_step_is_checked_against_its_schema(step: str):
-    """
-    Asserts that each step returning a table carries the validator node the
-    shared check adds, so a frame breaking its schema fails at the step that
-    produced it.
-    """
-    assert f"{step}_pandera_schema_validator" in built(steps.__name__).nodes
-
-
 @mark.parametrize("step", built(steps.__name__).declared)
 def test_every_pass_step_is_read_again_on_every_run(step: str):
     """

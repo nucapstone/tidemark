@@ -120,6 +120,18 @@ def test_parse_reads_past_each_wrapper_to_the_command_it_runs(command: str):
     assert Script.parsed(command).commands == (("git", "stash"),)
 
 
+def test_the_wrappers_known_are_the_ones_a_command_runs_behind():
+    """
+    Asserts `Wrapper.known` declares every wrapper a command can sit behind,
+    so a wrapper dropped from the table fails here rather than taking its
+    own case with it.
+    """
+    assert sorted(Wrapper.known()) == [
+        "-", "arch", "caffeinate", "command", "env", "exec", "nice", "nocorrect",
+        "noglob", "nohup", "stdbuf", "sudo", "time", "timeout", "xargs"
+    ]
+
+
 @mark.parametrize(
     ("command", "commands"),
     [

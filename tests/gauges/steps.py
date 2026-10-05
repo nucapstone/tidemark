@@ -75,16 +75,6 @@ def test_every_gauge_step_is_read_again_on_every_run(step: str):
     assert step not in built(steps.__name__).reused
 
 
-@mark.parametrize("step", built(steps.__name__).tables)
-def test_every_subset_step_is_checked_against_the_schema(step: str):
-    """
-    Asserts that each step returning a table carries the validator node the
-    shared check adds, so a frame breaking `StationSchema` fails at the step
-    that produced it rather than several steps later.
-    """
-    assert f"{step}_pandera_schema_validator" in built(steps.__name__).nodes
-
-
 @mark.usefixtures("data")
 def test_the_catalog_step_never_serves_a_stale_table(shipped: Path):
     """
