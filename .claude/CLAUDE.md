@@ -26,6 +26,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 | Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
 | The monogram source, the Young Serif file, and the script that renders the marks | The parent-level `docs/identity/` | *Never as themselves, only as the SVG files they render under the repository's `docs/assets/`, whereas the faces a chart is drawn in ship with the package under `src/tidemark/figures/fonts/` beside their licenses* |
 | The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
+| The source of the board a session publishes for each visual decision, per `.claude/docs/docs-site.md` → A Board of Takes | The parent-level `docs/boards/` | *Never as itself, only as the take the user picks, built into the page or the widget it shapes* |
 
 The README, the site under the repository's `docs/`, and every issue and PR body read as a research project's rather than as a class submission.
 
@@ -53,7 +54,7 @@ The README, the site under the repository's `docs/`, and every issue and PR body
 
 **GitHub is the source of truth for every published asset.** A filed issue's body, a PR's title and body, an issue or PR comment, a release's notes, and a milestone's description all live on GitHub and are read back with `gh` rather than mirrored to a local file. A staged draft is deleted once the asset is filed, leaving the unfiled specs under `docs/unfiled/` as the only local artifacts of this kind, and the retrieval recipes live at `.claude/docs/gh-retrieval.md`.
 
-**Never cite local, non-tracked paths in GitHub-facing assets.** PR titles and bodies, issue titles, bodies, and comments, release notes, and commit messages reference only paths returned by `git ls-files`. Anything under the parent-level `docs/` (*`docs/unfiled/`, `docs/class/`, `docs/identity/`, `docs/papers/`*), memory files, and every other parent-level artifact are off-limits from these assets. A citation is judged by whether `git ls-files` returns it rather than by the directory it sits in, so the repository's own `docs/` is citable and a path that merely looks in-repo is not. The one exception is a spec whose own requirements make a path tracked, which names that path freely, since `git ls-files` returns it by the time the closing pull request merges. Before publishing any text that will render on GitHub, scan it and strip or inline any local reference.
+**Never cite local, non-tracked paths in GitHub-facing assets.** PR titles and bodies, issue titles, bodies, and comments, release notes, and commit messages reference only paths returned by `git ls-files`. Anything under the parent-level `docs/` (*`docs/unfiled/`, `docs/class/`, `docs/identity/`, `docs/papers/`, `docs/boards/`*), memory files, and every other parent-level artifact are off-limits from these assets. A citation is judged by whether `git ls-files` returns it rather than by the directory it sits in, so the repository's own `docs/` is citable and a path that merely looks in-repo is not. The one exception is a spec whose own requirements make a path tracked, which names that path freely, since `git ls-files` returns it by the time the closing pull request merges. Before publishing any text that will render on GitHub, scan it and strip or inline any local reference.
 
 **Never link to GitHub `tree/` or `blob/` URLs.** They break when upstream files move or branches rename. Cite canonical documentation instead (*docs.astral.sh, the SWOT product pages at podaac.jpl.nasa.gov, readthedocs, a library's own docs site*). This rule applies to issue bodies, issue comments, PR bodies, release notes, and any other GitHub-facing prose.
 
@@ -254,13 +255,14 @@ Pushes batch, so approved work accumulates in local commits and reaches the bran
 
 ### The Approval Modal
 
-Every gate that waits on the user, covering a staged commit plan, a publish recipe, a findings list, and a **Proceed** handoff, raises its selection through a single-question, single-select `AskUserQuestion` modal rather than a wait for typed text, following the sequence at `/build` → The Approval Modal.
+Every gate that waits on the user, covering a staged commit plan, a publish recipe, a findings list, a visual decision's board, and a **Proceed** handoff, raises its selection through a single-question, single-select `AskUserQuestion` modal rather than a wait for typed text, following the sequence at `/build` → The Approval Modal. A visual decision's board is the one exception to a single question, since its modal asks one question per decision still open on the board, up to four per modal.
 
 - The message carrying the plan or the findings goes out first as a turn's final text, and the modal opens alone in the turn after, because the harness drops any text emitted in the same turn that raises a modal
 - The lead option is the approval itself (*Approve all, Run the commit, Push and open the PR*), a genuine fork earns its own option, and **Stop here** or **Apply none** fills the two-option minimum
+- A visual decision's board puts its address in each question and each open decision's lettered takes in that question's options, with no approval leading them, since a visual decision takes no default
 - A partial or redirecting reply (*"All but #3", "More bullets than that"*) arrives through the modal's auto *"Other"* option
 - A typed reply that arrives instead of a selection is honored as the selection it names, whereas after a reply that only comments on the message's shape, the message is redrafted and presented again
-- Under `/build --no-user` the message still goes out first, and the build then takes the lead option itself with no modal, recording in its log each choice it made between two options, per `/build` → Mode Selection → Unattended Mode, whereas the publish recipe of `/deliver` keeps its modal, which a build running as a subagent leaves to the session that launched it, along with the recipe's commands
+- Under `/build --no-user` the message still goes out first, and the build then takes the lead option itself with no modal, recording in its log each choice it made between two options, per `/build` → Mode Selection → Unattended Mode, whereas a visual decision's board, per `/build` → Step 5, and the publish recipe of `/deliver` keep their modals, which a build running as a subagent leaves to the session that launched it, along with the recipe's commands
 
 ---
 
@@ -278,6 +280,7 @@ tidemark/
 │   │   └── <milestone>/          0.1/, 0.2/, and so on, named for the milestone each spec is planned for
 │   ├── papers/                   The PDF of each study in the bibliography, named for its BibTeX key
 │   ├── identity/                 The monogram source, the Young Serif file, and the script that renders the marks
+│   ├── boards/                   The source of the board a session publishes for each visual decision
 │   └── class/                    Class-facilitative material that never enters the repository
 └── worktrees/
     ├── main/                     A worktree on main, materialized when wanted as a baseline
