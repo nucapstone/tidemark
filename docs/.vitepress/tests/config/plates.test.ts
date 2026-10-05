@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import { buildSidebar }              from '../../lib/config/navigation.ts'
 import { buildPlates, plateModules } from '../../lib/config/plates.ts'
+import { rendering }                 from '../../lib/config/rendering.ts'
+import { markdownRules }             from '../../lib/markdown/rules.ts'
 import { PLATES, READING }           from '../../lib/shared/front/plate/schemas.ts'
 import { pagesDir }                  from '../../lib/shared/site/paths.ts'
 import { SECTIONS }                  from '../../lib/shared/site/registries.ts'
 import * as routes                   from '../../lib/shared/site/routes.ts'
+import { pageFile, parsedOf }        from '../common/pages.ts'
 
 const PAGES               = pagesDir(import.meta.url)
 const SIDEBAR             = await buildSidebar(PAGES)
@@ -13,9 +16,23 @@ const BUILT               = await buildPlates(SIDEBAR, PAGES)
 const { load, resolveId } = plateModules(BUILT)
 
 /**
- * Each section beside its plate, as a case a table of tests runs over.
+ * Each section beside its plate and the first lines of the page its rung opens
+ * on, read straight from that page through a renderer carrying every rule the
+ * site adds, as a case a table of tests runs over.
  */
-const CASES = SECTIONS.map(({ slug }) => ({ plate: BUILT[slug], slug }))
+const CASES = await rendering(PAGES, md => SECTIONS.map(({ slug }) => ({
+  lines : parsedOf(md, pageFile(routes.openerOf(SIDEBAR, slug).link)).lines(READING.budget),
+  plate : BUILT[slug],
+  slug  : slug
+})), { config: markdownRules })
+
+/**
+ * How many lines each paragraph and each list counts on every section's page
+ * holding its drawing, in the order the pages set them.
+ */
+const linesOf = (plates: typeof BUILT): number[] => SECTIONS.flatMap(({ slug }) => plates[slug].held.blocks)
+  .filter(block => block.kind === 'paragraph' || block.kind === 'list')
+  .map(block => block.size)
 
 describe('every section’s plate', () => {
   it.each(CASES)(
@@ -40,10 +57,14 @@ describe('every section’s plate', () => {
     }
   )
 
-  it.each(CASES)('sets $slug’s first lines with no link and no citation mark', ({ plate }) => {
-    expect(plate.lines).toMatch(/^<p>/u)
-    expect(plate.lines).not.toMatch(/<a |footnote/u)
-  })
+  it.each(CASES)(
+    'sets $slug’s first lines from the page its rung opens on, with no link and no citation mark',
+    ({ lines, plate }) => {
+      expect(plate.lines).toBe(lines)
+      expect(plate.lines).toMatch(/^<p>/u)
+      expect(plate.lines).not.toMatch(/<a |footnote/u)
+    }
+  )
 
   it('stops where a section’s sidebar lists no page where its plate’s drawing stands', async () => {
     const pruned = structuredClone(SIDEBAR)
@@ -54,6 +75,11 @@ describe('every section’s plate', () => {
   it('takes a minute to read for every rate of a page’s words, so a slower rate reads longer', async () => {
     const slower = await buildPlates(SIDEBAR, PAGES, { ...READING, rate: READING.rate / 2 })
     expect(slower.methods.opener.minutes).toBeGreaterThan(BUILT.methods.opener.minutes)
+  })
+
+  it('counts half as many lines in each paragraph and list once a line holds twice the words', async () => {
+    const longer = await buildPlates(SIDEBAR, PAGES, { ...READING, line: READING.line * 2 })
+    expect(linesOf(longer)).toStrictEqual(linesOf(BUILT).map(lines => Math.ceil(lines / 2)))
   })
 })
 

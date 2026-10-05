@@ -12,7 +12,7 @@ import { layerOf }                        from './plate.ts'
  * loads once however often a reader reaches the section.
  */
 export const platedOf = async (slug: Section['slug']): Promise<SectionPlate> =>
-  (await loaders[slug]!()).default as SectionPlate
+  (await loaders[slug]()).default
 
 const minutes = (page: SectionPage): string => `${page.minutes} min`
 

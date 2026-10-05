@@ -16,6 +16,12 @@ import { openedStack, usePlates } from '../../../../../theme/components/front/re
 import { test }                   from '../../../../common/mounting.ts'
 import { PLATED, platesOf }       from '../../../../common/plates.ts'
 
+/**
+ * Each section beside its place in the reading order, as a case a table of
+ * tests runs over.
+ */
+const CASES = SECTIONS.map((section, index) => ({ index, section }))
+
 const stacked = (at: number, ...indices: readonly number[]) =>
   mount({ render: () => h('div', [openedStack(at, platesOf(...indices))]) })
 
@@ -36,7 +42,7 @@ describe('the opened pages', () => {
       .toStrictEqual([['0', false], ['1', true]])
   })
 
-  test.for(SECTIONS.map((section, index) => ({ index, section })))(
+  test.for(CASES)(
     'opens $section.label on its opening page, its minutes, and its first lines',
     ({ index }) => {
       const plate  = PLATED.get(index)!
@@ -52,6 +58,14 @@ describe('the opened pages', () => {
     expect(rows.map(row => [row.attributes('href'), row.text()])).toStrictEqual(PLATED.get(1)!.others
       .map(page => [`/under${page.link}`, `${page.title}${page.minutes} min`]))
   })
+
+  test.for(CASES.filter(({ index }) => PLATED.get(index)!.others.length > 0))(
+    'heads the other pages of $section.label with the section’s own name',
+    ({ index, section }) => {
+      const head = stacked(index, index).get('.tm-opened-also .tm-opened-head')
+      expect(head.text()).toBe(`Also in ${section.label}`)
+    }
+  )
 
   test('leaves the list out of a section whose only other page is its overview', () => {
     expect(stacked(0, 0).find('.tm-opened-also').exists()).toBe(false)

@@ -1,4 +1,14 @@
-import type { Declaration, TokenOrValue, Variable } from 'lightningcss'
+import { formatHex8 }                                         from 'culori'
+import type { Declaration, RGBColor, TokenOrValue, Variable } from 'lightningcss'
+
+/**
+ * Every color a parsed value holds at any depth in sRGB, in order, as its
+ * eight-digit hex, such as each stop of a gradient.
+ */
+const colorsIn = (value: unknown): string[] => picked(value, node => {
+  const { alpha, b, g, r, type } = node as RGBColor
+  return type === 'rgb' ? formatHex8({ alpha, b: b / 255, g: g / 255, mode: 'rgb', r: r / 255 }) : undefined
+})
 
 /**
  * Whether a custom property's whole value is `initial`, which leaves it unset.
@@ -34,10 +44,18 @@ const nameOf = (setting: Declaration): string => {
 }
 
 /**
+ * Every bare number a parsed value holds at any depth, in order, such as the
+ * weight and the line height a shorthand sets, each to the thousandth, since
+ * the parser holds `1.6` a hair over it in single precision.
+ */
+const numbersIn = (value: unknown): number[] => picked(value, ({ type, value: held }) =>
+  type === 'number' && typeof held === 'number' ? Math.round(held * 1000) / 1000 : undefined)
+
+/**
  * Every node of a parsed value, at any depth, that `pick` names, as the name it
  * gives, where a node `pick` names is not searched further.
  */
-const picked = (value: unknown, pick: (node: Record<string, unknown>) => string | undefined): string[] => {
+const picked = <T>(value: unknown, pick: (node: Record<string, unknown>) => T | undefined): T[] => {
   if (Array.isArray(value)) return value.flatMap(item => picked(item, pick))
   if (typeof value !== 'object' || value === null) return []
   const named = pick(value as Record<string, unknown>)
@@ -77,13 +95,16 @@ export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, typ
 /**
  * One declaration a rule makes, read once, as the name the parser files it
  * under beside what its value holds, meaning the custom properties it reads,
- * its literal times, its lengths and keywords, a percentage it sets, and the
- * bare number it sets, such as an opacity, to the thousandth, since the parser
- * holds one in single precision.
+ * its literal times, its lengths and keywords, its colors, the bare numbers it
+ * holds at any depth, a percentage it sets, and the bare number it sets, such
+ * as an opacity, to the thousandth, since the parser holds one in single
+ * precision.
  */
 export class Declared {
   readonly amount  : number | undefined
+  readonly colors  : string[]
   readonly name    : string
+  readonly numbers : number[]
   readonly percent : number | undefined
   readonly reads   : string[]
   readonly times   : string[]
@@ -95,7 +116,9 @@ export class Declared {
   constructor(setting: Declaration) {
     const shown  = (setting as { value?: { value?: { type: string, value: number } } }).value?.value
     this.amount  = typeof setting.value === 'number' ? Math.round(setting.value * 1000) / 1000 : undefined
+    this.colors  = colorsIn(setting.value)
     this.name    = nameOf(setting)
+    this.numbers = numbersIn(setting.value)
     this.percent = shown?.type === 'percentage' ? Math.round(shown.value * 10_000) / 100 : undefined
     this.vars    = varsIn(tokensOf(setting))
     this.reads   = this.vars.map(read => read.name.ident)

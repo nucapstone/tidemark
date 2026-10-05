@@ -8,6 +8,7 @@ import { FRONT_KEY, type Front }  from '../shared/site/content-schemas.ts'
 import { FRONT_PAGE, TAGLINE }    from '../shared/site/constants.ts'
 import { projectFacts }           from '../shared/site/manifest.ts'
 import { pageRoute, sectionPage } from '../shared/site/routes.ts'
+import { ParsedPage }             from './reading.ts'
 import { rendering }              from './rendering.ts'
 
 
@@ -69,9 +70,10 @@ export function withFrontPage(
  *   srcDir: The folder the site's pages sit in.
  */
 export const setupBlock = (srcDir: string): Promise<string> => rendering(srcDir, md => {
-  const file  = path.join(srcDir, sectionPage('reproduce', PLATES.reproduce.page))
+  const page  = sectionPage('reproduce', PLATES.reproduce.page)
+  const file  = path.join(srcDir, page)
   const text  = fs.readFileSync(file, 'utf8')
-  const fence = md.parse(text, {}).filter(token => token.type === 'fence')[PLATES.reproduce.fence]
+  const fence = new ParsedPage(md, text, page).fences[PLATES.reproduce.fence]
   if (!fence?.map) throw new Error(`${file} carries no fenced block`)
   return md.renderAsync(text.split('\n').slice(...fence.map).join('\n'))
 })

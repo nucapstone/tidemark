@@ -80,4 +80,13 @@ describe('setupBlock', () => {
     })
     await expect(setupBlock(pagesDir(metaUrl))).rejects.toThrow('carries no fenced block')
   })
+
+  test('opens on the first top-level code block, passing over one nested in a list', async ({ checkout }) => {
+    const { metaUrl } = checkout({
+      'docs/pages/reproduce/clone.md': '# From a Fresh Clone\n\n- A step\n\n  ```bash\n  nested\n  ```\n\n'
+                                     + '```bash\nstanding\n```\n'
+    })
+    const html = await setupBlock(pagesDir(metaUrl))
+    expect([html.includes('standing'), html.includes('nested')]).toStrictEqual([true, false])
+  })
 })

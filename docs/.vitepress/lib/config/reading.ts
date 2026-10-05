@@ -13,6 +13,10 @@ type Token = ReturnType<MarkdownRenderer['parse']>[number]
  */
 const DROPPED = new Set(['footnote_ref', 'link_close', 'link_open'])
 /**
+ * The tokens a code block stands as, fenced or indented.
+ */
+const FENCED = new Set(['code_block', 'fence'])
+/**
  * The tag the renderer writes where the configuration places a drawing, with
  * the drawing's name.
  */
@@ -61,6 +65,14 @@ export class ParsedPage {
   }
 
   /**
+   * Every code block standing at the top of the page, fenced or indented, in
+   * the order the page sets them, which is how a plate's `fence` counts them.
+   */
+  get fences(): Token[] {
+    return [...this.#opened()].map(([, token]) => token).filter(token => FENCED.has(token.type))
+  }
+
+  /**
    * How many words the page's prose, headings, lists, and tables hold, which
    * leaves its code blocks out.
    */
@@ -90,14 +102,14 @@ export class ParsedPage {
    */
   blocks(plated: plate.Plated, line: number): plate.Block[] {
     const blocks: plate.Block[] = []
-    let [fences, record]        = [0, '']
+    const fence                 = 'fence' in plated ? this.fences[plated.fence] : undefined
+    let record                  = ''
     for (const [at, token, inline] of this.#opened()) {
       const block = this.#blockOf(token, inline, at, line)
       if (!block) continue
       const lit = 'figure' in plated ? (imaged(inline) ?? token.content.match(FIGURED)?.[1]) === plated.figure
-                : 'fence' in plated ? block.kind === 'fence' && fences === plated.fence
+                : 'fence' in plated ? token === fence
                 : block.kind === 'table' && record === plated.record
-      if (block.kind === 'fence') fences += 1
       if (block.kind === 'table') record = ''
       if ('anchor' in block) record = inline!.content.replaceAll('`', '')
       blocks.push(lit ? { ...block, lit } : block)
@@ -133,6 +145,7 @@ export class ParsedPage {
    * draws.
    */
   #blockOf(token: Token, inline: Token | undefined, at: number, line: number): plate.Block | undefined {
+    if (FENCED.has(token.type)) return { kind: 'fence', size: token.content.split('\n').length - 1 }
     const within = (closes: string): Token[] => this.#tokens.slice(at + 1, this.#tokens.findIndex(
       (one, index) => index > at && one.level === 0 && one.type === closes))
     switch (token.type) {
@@ -155,9 +168,6 @@ export class ParsedPage {
       }
       case 'table_open':
         return { kind: 'table', size: within('table_close').filter(one => one.type === 'tr_open').length }
-      case 'fence':
-      case 'code_block':
-        return { kind: 'fence', size: token.content.split('\n').length - 1 }
       case 'html_block':
         return FIGURED.test(token.content) ? { kind: 'figure', size: 1 } : undefined
       default:

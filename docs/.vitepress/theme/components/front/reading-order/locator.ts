@@ -1,10 +1,9 @@
-import { lerp }                                from 'culori/fn'
 import { withBase }                            from 'vitepress'
 import { type Ref, type VNode, h, ref, watch } from 'vue'
 
 import * as miniature               from '../../../../lib/shared/front/plate/miniature.ts'
 import { SHAPE, type SectionPlate } from '../../../../lib/shared/front/plate/schemas.ts'
-import { clamp, fmt }               from '../../../../lib/shared/svg.ts'
+import * as svg                     from '../../../../lib/shared/svg.ts'
 import type { Handover }            from './handover.ts'
 import { layerOf }                  from './plate.ts'
 
@@ -63,27 +62,27 @@ export class Locator {
   readonly draw = (anew = false): void => {
     const { from, share, to } = this.#handover
     const [one, other]        = [this.#mapOf(from), this.#mapOf(to)]
-    const svg                 = this.map.value
+    const map                 = this.map.value
     const moment              = `${from} ${to} ${share} ${this.pointed.value}`
-    if (!svg || !other || (moment === this.#drawn && !anew)) return
+    if (!map || !other || (moment === this.#drawn && !anew)) return
     this.#drawn = moment
     const carried = share < 1 && one !== undefined
     const shown   = carried ? one.toward(other, share) : other
     for (const kind of miniature.ROW_KINDS) {
       const rows = shown.rowsOf(kind)
-      svg.querySelectorAll(`.tm-locator-${kind}`).forEach((part, index) => {
+      map.querySelectorAll(`.tm-locator-${kind}`).forEach((part, index) => {
         const row = rows[index]
-        part.setAttribute('y', fmt(row?.y ?? SHAPE.height - SHAPE.margin))
-        part.setAttribute('width', fmt(row?.w ?? 0))
-        part.setAttribute('height', fmt(row?.h ?? 0))
+        part.setAttribute('y', svg.fmt(row?.y ?? SHAPE.height - SHAPE.margin))
+        part.setAttribute('width', svg.fmt(row?.w ?? 0))
+        part.setAttribute('height', svg.fmt(row?.h ?? 0))
       })
     }
     const goal  = other.span(this.pointed.value ?? other.lit.head)
     const band  = carried ? one.span(one.lit.head) : goal
     const at    = carried ? share : 1
-    const moved = (key: 'h' | 'y'): string => fmt(lerp(band[key], goal[key], at))
-    svg.classList.toggle('tm-locator-carried', carried)
-    svg.querySelector<SVGRectElement>('.tm-locator-band')!.style.transform =
+    const moved = (key: 'h' | 'y'): string => svg.fmt(svg.lerp(band[key], goal[key], at))
+    map.classList.toggle('tm-locator-carried', carried)
+    map.querySelector<SVGRectElement>('.tm-locator-band')!.style.transform =
       `translate(0px, ${moved('y')}px) scale(1, ${moved('h')})`
   }
 
@@ -164,7 +163,7 @@ export class Locator {
     const map  = this.#mapOf(this.#handover.to)
     if (step === undefined || !map) return
     event.preventDefault()
-    this.#point(clamp((this.pointed.value ?? map.lit.head) + step, 0, map.heads.length - 1))
+    this.#point(svg.clamp((this.pointed.value ?? map.lit.head) + step, 0, map.heads.length - 1))
   }
 
   /**

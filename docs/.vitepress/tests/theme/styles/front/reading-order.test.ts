@@ -21,16 +21,6 @@ describe('the plate’s containers', () => {
     expect(SHEET.declaredFor(name)['container-type']?.values).toStrictEqual(['size'])
   })
 
-  it('sets the first lines’ face on their box, so the lines its query counts are the lines it holds', () => {
-    const { font } = SHEET.declaredFor('tm-opened-lines')
-    expect([font?.values, font?.reads]).toStrictEqual([['14.5px'], ['--vp-font-family-base']])
-    expect(SHEET.declaredFor('tm-opened-text', 'p')['line-height']?.values).toStrictEqual(['inherit'])
-  })
-
-  it('fades the last two of the first lines out where their box ends', () => {
-    expect(SHEET.declaredFor('tm-opened-text')['mask-image']?.values).toStrictEqual(['-2lh'])
-  })
-
   it.each([
     {
       does : 'leaves the first lines out wherever their box holds fewer than three',
@@ -52,6 +42,37 @@ describe('the plate’s containers', () => {
 
   it('carries no container rule but the two the plate asks about', () => {
     expect(SHEET.containers.map(rule => rule.sizes)).toStrictEqual([['height < 3lh'], ['height < 880px']])
+  })
+})
+
+describe('the opened page’s words', () => {
+  it.each([
+    {
+      does     : 'sets the first lines’ face and line height on their box, so its query counts their lines',
+      names    : ['tm-opened-lines'],
+      property : 'font',
+      reads    : { numbers: [400, 1.6], reads: ['--vp-font-family-base'], values: ['14.5px'] }
+    },
+    {
+      does     : 'sets each paragraph of the first lines in the line height of their box',
+      names    : ['tm-opened-text', 'p'],
+      property : 'line-height',
+      reads    : { values: ['inherit'] }
+    },
+    {
+      does     : 'fades the last two of the first lines from solid to clear where their box ends',
+      names    : ['tm-opened-text'],
+      property : 'mask-image',
+      reads    : { colors: ['#000000ff', '#00000000'], values: ['-2lh'] }
+    },
+    {
+      does     : 'sets each other page’s minutes in figures of one width',
+      names    : ['tm-opened-minutes'],
+      property : 'font-variant-numeric',
+      reads    : { values: ['tabular-nums'] }
+    }
+  ])('$does', ({ names, property, reads }) => {
+    expect(SHEET.declaredFor(...names)[property]).toMatchObject(reads)
   })
 })
 

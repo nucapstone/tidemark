@@ -87,6 +87,12 @@ describe('a parsed page', () => {
     expect(parsed().blocks({ fence: 0, page: 'graph' }, 2).map(block => block.size))
       .toStrictEqual([1, 5, 1, 2, 2, 1, 1, 3, 3, 1])
   })
+
+  it('counts each code block at the top of the page, fenced or indented, and none nested in a list', () => {
+    const text = '- A step\n\n  ```bash\n  nested\n  ```\n\n```bash\nfenced\n```\n\nWords.\n\n    indented\n'
+    expect(parsed(text, 'reproduce/clone.md').fences.map(token => token.content))
+      .toStrictEqual(['fenced\n', 'indented\n'])
+  })
 })
 
 describe('where the plate’s drawing stands on a parsed page', () => {
@@ -106,6 +112,12 @@ describe('where the plate’s drawing stands on a parsed page', () => {
     { page: 'records', record: 'ErddapCatalog' }
   ])('stops where no block stands where the plate’s drawing should, %o', plated => {
     expect(() => parsed().blocks(plated, 12)).toThrow('holds no block where')
+  })
+
+  it('lights the plate’s code block by its place at the top of the page, passing over one nested', () => {
+    const text = '- A step\n\n  ```bash\n  nested\n  ```\n\n```bash\nfenced\n```'
+    expect(parsed(text, 'reproduce/clone.md').blocks({ fence: 0, page: 'clone' }, 12)
+      .map(block => [block.kind, Boolean(block.lit)])).toStrictEqual([['list', false], ['fence', true]])
   })
 
   it('lights only the first table under the record’s heading', () => {

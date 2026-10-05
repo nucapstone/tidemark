@@ -185,13 +185,18 @@ describe('stepping through the locator', () => {
     { from: 'the drawing’s heading', key: 'ArrowUp',   presses: 1, reaches: lit.head - 1     },
     { from: 'the first heading',     key: 'ArrowUp',   presses: 9, reaches: 0                },
     { from: 'the last heading',      key: 'ArrowDown', presses: 9, reaches: heads.length - 1 }
-  ])('steps with $key from $from, standing at the end of the page', async ({ key, presses, reaches }) => {
-    const anchor = located(0, 0).wrapper.get('.tm-locator')
-    for (const _ of Array.from({ length: presses })) {
-      anchor.element.dispatchEvent(new KeyboardEvent('keydown', { key }))
-    }
+  ])('steps with $key from $from, standing at the end of the page, and keeps the key from the page', async ({
+    key,
+    presses,
+    reaches
+  }) => {
+    const anchor  = located(0, 0).wrapper.get('.tm-locator')
+    const pressed = Array.from({ length: presses }, () =>
+      new KeyboardEvent('keydown', { cancelable: true, key }))
+    for (const press of pressed) anchor.element.dispatchEvent(press)
     await nextTick()
     expect(anchor.get('.tm-locator-pointed').text()).toBe(`${heads[reaches]!.text}Opens the page here`)
+    expect(pressed.map(press => press.defaultPrevented)).toStrictEqual(pressed.map(() => true))
   })
 
   test('leaves every other key to the page', async () => {

@@ -1,5 +1,4 @@
-import { lerp } from 'culori/fn'
-
+import { lerp }     from '../../svg.ts'
 import * as schemas from './schemas.ts'
 
 /**
