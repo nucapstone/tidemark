@@ -147,7 +147,7 @@ The README carries the quick hits a reader needs before cloning, and the site un
 
 1. **About**, a statement of what the project tests in the stakeholder's own vocabulary, which gauges it compares against which standard, and one sentence on what the site explains
 2. **Aims**, the framing paragraph and a numbered list of the questions the work puts to the data, in the order it answers them, each claim resting on a study carrying its footnote per `CLAUDE.md` → Citing a Study
-3. **Quickstart**, meaning the clone, `mise install`, the first command, and `mise doctor project`, with nothing assumed beyond mise and a pointer to the mise installation page, then a link to the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page for the checks, the login, and the data directory
+3. **Quickstart**, meaning mise's own installer for each shell, labeled by platform, followed by the clone, `mise install`, the first command, and `mise doctor project`, with nothing assumed beyond a terminal, then a link to the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page for the checks, the login, and the data directory
 4. **Development**, naming `mise verify` and the tasks reached for most, and pointing at `.github/CONTRIBUTING.md` for the workflow and the checks a pull request runs
 5. **Documentation**, one row per section of the site, linking to its overview
 6. **Results**, once the first finding lands, one sentence per finding linking to the site page that presents it, since the figure, the task that reproduces it, and its interpretation live on the site under `writing-style.md` → Results Prose
@@ -174,7 +174,7 @@ Before a release is called ready, prove it reproduces from nothing:
 1. Clone the repository into a fresh temporary directory outside the workspace
 2. Unset `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` and set `TERM=dumb`, so the scratch shell prints the way the runner does
 3. Run `mise trust`, so the clone's config is trusted under mise's paranoid mode too, where every non-global config needs explicit trust
-4. Run the README's quickstart under `mise x --`, since the scratch shell has not activated mise, then `mise verify`
+4. Run the block of the README's quickstart that follows mise's installer under `mise x --`, since the scratch shell has not activated mise, then `mise verify`
 5. Run the data tasks and the subcommands the README names
 
 ```bash

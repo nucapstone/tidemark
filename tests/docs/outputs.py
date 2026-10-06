@@ -98,7 +98,12 @@ def test_a_json_file_prose_cannot_read_is_named_in_the_error(tmp_path: Path):
             "One line wrapped onto two",
             id = "wrapped"
         ),
-        param("Spelled `id`", "Spelled `id`", id="already-a-cell")
+        param("Spelled `id`", "Spelled `id`", id="already-a-cell"),
+        param(
+            "Run `curl -fsSL https://mise.run/zsh | sh`.",
+            r"Run `curl -fsSL https://mise.run/zsh \| sh`",
+            id = "piped"
+        )
     ]
 )
 def test_a_description_enters_a_cell_on_one_line_without_its_period(
@@ -106,9 +111,11 @@ def test_a_description_enters_a_cell_on_one_line_without_its_period(
     text     : str
 ):
     """
-    Asserts a wrapped docstring becomes one line, because a newline inside a
-    cell ends the table row, and that the closing period goes, so the cells
-    a docstring fills match the cells a `Field` description fills.
+    Asserts a wrapped docstring becomes one line, because a newline inside
+    a cell ends the table row, that the closing period goes, so the cells
+    a docstring fills match the cells a `Field` description fills, and that
+    each pipe is escaped, because a bare one ends the cell even inside a
+    code span.
     """
     assert Table.cell(text) == expected
 

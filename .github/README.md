@@ -34,7 +34,26 @@ The survey protocol the network follows is designed to hold a sensor's vertical 
 
 ## 🚤 Quickstart
 
-[mise](https://mise.jdx.dev) reads `.mise/config.toml` and installs the Python interpreter, `uv`, and the Bun and Node.js the site under `docs/` builds with, each at the version that file pins, so one `mise install` sets up every tool. *Tidemark* runs on macOS and Linux, including the Linux that WSL 2 runs on Windows, which **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone#on-windows)** walks through setting up. After installing mise and [activating it in your shell](https://mise.jdx.dev/installing-mise.html):
+[mise](https://mise.jdx.dev) reads `.mise/config.toml` and installs the Python interpreter, `uv`, and the Bun and Node.js the site under `docs/` builds with, each at the version that file pins, so one `mise install` sets up every tool. *Tidemark* runs on macOS and Linux, including the Linux that WSL 2 runs on Windows, which **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone#on-windows)** walks through setting up. [mise's installer](https://mise.jdx.dev/installing-mise.html) for each shell installs mise and appends the line activating it to that shell's startup file, and activation is what puts the clone's commands on the path. On macOS, whose default shell is zsh, run:
+
+```bash
+curl -fsSL https://mise.run/zsh | sh
+```
+
+On Linux, WSL included, whose default shell is bash, run:
+
+```bash
+curl -fsSL https://mise.run/bash | sh
+```
+
+Where mise is already installed, such as through Homebrew, append the activation alone instead, each line reaching only the shell whose startup file it names:
+
+```bash
+echo 'eval "$(mise activate zsh)"' >> ~/.zshrc
+echo 'eval "$(mise activate bash)"' >> ~/.bashrc
+```
+
+Then open a new terminal, since activation reaches only a shell started after the line is written, and run:
 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git

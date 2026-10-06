@@ -142,10 +142,15 @@ class Table(BaseModel, extra="forbid", frozen=True):
     @staticmethod
     def cell(text: str) -> str:
         """
-        Writes a description as one table cell holds it, on a single line
-        and without the closing period a docstring carries.
+        Writes a description as one table cell holds it, on a single line,
+        without the closing period a docstring carries, and with each pipe
+        escaped, since a bare one ends the cell even inside a code span.
         """
-        return " ".join(text.split()).removesuffix(".")
+        return (
+            " ".join(text.split())
+               .removesuffix(".")
+               .replace("|", r"\|")
+        )
 
 
 class Footnotes(Output):

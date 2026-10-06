@@ -4,7 +4,26 @@ Reproducing ***Tidemark*** starts from an empty directory and two things the rep
 
 ## Install the Toolchain
 
-`mise` reads `.mise/config.toml` and installs the Python interpreter, [`uv`](https://docs.astral.sh/uv/), and the [Bun](https://bun.com/) and [Node.js](https://nodejs.org/) this site builds with, each at a pinned version whose download address and checksum `.mise/mise.lock` records. After installing `mise` and [activating it in your shell](https://mise.jdx.dev/installing-mise.html), clone the repository (*which needs access to `nucapstone/tidemark` while the repository is private*) and install the rest:
+`mise` reads `.mise/config.toml` and installs the Python interpreter, [`uv`](https://docs.astral.sh/uv/), and the [Bun](https://bun.com/) and [Node.js](https://nodejs.org/) this site builds with, each at a pinned version whose download address and checksum `.mise/mise.lock` records. [mise's installer](https://mise.jdx.dev/installing-mise.html) for each shell installs `mise` and appends a line running `mise activate` to that shell's startup file. On macOS, whose default shell is zsh, run:
+
+```bash
+curl -fsSL https://mise.run/zsh | sh
+```
+
+On Linux, WSL included, whose default shell is bash, run:
+
+```bash
+curl -fsSL https://mise.run/bash | sh
+```
+
+Where `mise` is already installed, such as through Homebrew, append the activation alone instead, each line reaching only the shell whose startup file it names:
+
+```bash
+echo 'eval "$(mise activate zsh)"' >> ~/.zshrc
+echo 'eval "$(mise activate bash)"' >> ~/.bashrc
+```
+
+Then open a new terminal, since activation reaches only a shell started after the line is written, clone the repository (*which needs access to `nucapstone/tidemark` while the repository is private*), and install the rest:
 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
@@ -29,7 +48,7 @@ A bare `tidemark` is found only in a shell running [`mise activate`](https://mis
 
 1. Open PowerShell as an administrator, run `wsl --install`, and restart, which installs WSL 2 with Ubuntu
 2. Open Ubuntu from the Start menu and choose the Linux username and password it asks for on its first launch
-3. Inside Ubuntu, install `mise` and activate it in bash through the same instructions linked above
+3. Inside Ubuntu, run the Linux line under [Install the Toolchain](#install-the-toolchain), `curl -fsSL https://mise.run/bash | sh`, which installs `mise` and activates it in bash, then open a new Ubuntu terminal
 4. Run `sudo apt install -y jq`, which installs the [`jq`](https://jqlang.org/) that the Claude Code hooks read each payload through, since a fresh Ubuntu does not carry it
 
 Every command on this page then runs from Ubuntu, with the clone in the Linux home directory, rather than under `/mnt/c`, since Microsoft [advises keeping files in the WSL file system](https://learn.microsoft.com/windows/wsl/filesystems) when working from a Linux command line. An editor installed on Windows opens the clone through its WSL support, such as VS Code's [WSL extension](https://code.visualstudio.com/docs/remote/wsl), which `code .` starts from inside the clone.
@@ -42,6 +61,7 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 
 | **Check** | **What It Confirms** | **When It Fails** |
 |---|---|---|
+| `activated` | *`mise` is activated in the shell, which is what puts `.mise/bin` on the path* | On macOS, run `curl -fsSL https://mise.run/zsh \| sh`, and on Linux, WSL included, run `curl -fsSL https://mise.run/bash \| sh`, then open a new terminal, since activation reaches only a shell started after it. Where `mise` came from elsewhere, such as Homebrew, run `echo 'eval "$(mise activate zsh)"' >> ~/.zshrc`, or the bash form with `~/.bashrc`, in place of the installer |
 | `clone` | *The clone carries its full history rather than a shallow copy of it* | Run `git fetch --unshallow origin` to download the rest of the history |
 | `coops` | *The NOAA CO-OPS Data API answers, so a catalog rebuild can read each NOAA station's metadata* | Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning `mise run data:catalog` |
 | `earthdata` | *A NASA Earthdata login is available and has not expired* | Once the `urs` and `venv` checks pass, run `mise run data:login` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well |
