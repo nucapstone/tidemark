@@ -242,6 +242,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | `network` mark | A test that reaches a live service |
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
 | Socket guard | `--disable-socket` stops every test from opening a network connection, and a test carrying the `network` mark can reach a live service again through pytest-socket's `enable_socket` mark |
+| Workers | pytest-xdist runs `mise test` and `mise cover` on one worker per core, each test module whole on one worker, while every worker shuffles from the one seed the run prints, and `mise test -- -n 0` runs the suite in one process, which a snapshot update needs |
 | Hypothesis profiles | The built-in `ci` profile, which Hypothesis loads on a CI runner, runs two hundred examples with a fixed seed and no deadline, and the `default` profile runs twenty-five locally |
 | Coverage | `pytest-cov` measures the suite in the `🤿 Suite` row, and the `🌊 Pages` workflow pools its total with the site suite's, and publishes it for the README's badge after each merge, its summary linking both HTML reports and the recent totals |
 

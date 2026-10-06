@@ -73,6 +73,7 @@ dev = [
     "pytest-randomly",
     "pytest-socket",
     "pytest-subprocess",
+    "pytest-xdist",
     "syrupy",
     "time-machine",
     "tree-sitter",
@@ -125,9 +126,11 @@ first-party = ["drafts", "hooks", "tidemark"]
 addopts                  = [
     "--allow-unix-socket",
     "--disable-socket",
+    "--dist=loadscope",
     "--import-mode=importlib",
     "-m",
     "not network",
+    "--numprocesses=auto",
     "-ra",
     "--snapshot-dirname=fixtures"
 ]
