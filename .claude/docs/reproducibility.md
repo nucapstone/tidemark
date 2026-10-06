@@ -73,7 +73,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 
 `CLAUDE.md` → Tooling tables every task beside its alias and what it runs, and the site's **[The Task Reference](https://tidemark.fyi/reference/tasks)**, which `docs:render` writes into `docs/pages/reference/tasks.md` from each task's own frontmatter, carries the same list for a reader.
 
-- Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and sets `UV_LOCKED` only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv run pytest` writes `.hypothesis/` and `__pycache__/` beside the source and rewrites a `uv.lock` that lags the manifest rather than refusing it
+- Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and sets `UV_LOCKED` only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv run pytest` writes `__pycache__/` beside the source and rewrites a `uv.lock` that lags the manifest rather than refusing it
 - An operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks built first are the ones that shorten the local loop and the ones a workflow or a remote machine calls, since a CI row and a laptop then run the same command
 - A data fetch is a task under `.mise/tasks/data/` rather than a function's side effect, and from then on a function reads a file that task already produced
 - The site's tools install only from `docs/bun.lock`, in that `site:install` passes `--frozen-lockfile` and then runs `bun prune`, which removes a package the lockfile no longer names the way `--exact` does for a `uv run`, and every site task runs its tool from `docs/node_modules/.bin`, so a tool the lockfile lacks stops the task. No task runs `bunx`, because `bunx` downloads the newest release of a missing tool, and `bunx --no-install`, measured on bun 1.4.2, still runs the copy an earlier download left in bun's temporary directory. `repo:audit` fails a task that runs `bunx` or installs without the flag. `docs/bunfig.toml` sets `ignoreScripts`, so no install runs a package's install script, a `bun add` typed by hand included, where the `--ignore-scripts` flag on `site:install` covers that task alone
@@ -92,7 +92,6 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The formatter | `.cache/prose/` | `PROSE_CACHE_DIR` in the mise `[env]` block |
 | The interpreter's bytecode | `.cache/pycache/` | `PYTHONPYCACHEPREFIX` in the mise `[env]` block |
 | Node's compiled modules | `.cache/node/` | `NODE_COMPILE_CACHE` in the mise `[env]` block |
-| Hypothesis | `.cache/hypothesis/` | `HYPOTHESIS_STORAGE_DIRECTORY` in the mise `[env]` block |
 | Hamilton | `.cache/hamilton/` | The driver's `with_cache` path in `tidemark.pipeline` |
 | The advisory ledger | `.cache/ledger/` | `HOOKS_STATE_DIR` in the mise `[env]` block |
 | Bun's packages | `.cache/bun/` | `[install.cache].dir` in `docs/bunfig.toml` |

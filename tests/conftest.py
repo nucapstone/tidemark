@@ -1,9 +1,6 @@
 """
-Sets the example count on Hypothesis's built-in profiles, two hundred under
-the `ci` profile Hypothesis loads on a CI runner and twenty-five under
-`default`, which also drops the deadline the `ci` profile already drops, so
-a heavily loaded machine fails no test a runner passes. It also defines the
-fixtures two or more test folders share, each described where it is defined.
+Defines the fixtures two or more test folders share, each described where it
+is defined.
 
 The autouse `isolated` and `environment` fixtures isolate the whole run and
 then every test from the machine running it, the collection hook lets a test
@@ -18,7 +15,6 @@ from common.granules  import Archive, Service
 from common.services  import Answered, Answering, Recorded
 from common.tasks     import ManifestWriter
 from functools        import partial
-from hypothesis       import settings
 from pathlib          import Path
 from pydantic         import BaseModel
 from pytest           import Config, Item, MonkeyPatch, TempPathFactory, fixture, mark
@@ -35,14 +31,6 @@ from tidemark.storage.store     import Store
 from tidemark.swot              import schemas
 from tidemark.swot.schedule     import Schedule
 from tidemark.swot.schemas      import OpendapPass
-
-settings.register_profile("ci", settings.get_profile("ci"), max_examples=200)
-settings.register_profile(
-    "default",
-    settings.get_profile("default"),
-    deadline     = None,
-    max_examples = 25
-)
 
 
 class PlainFile(SingleFileSnapshotExtension):

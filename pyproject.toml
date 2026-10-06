@@ -65,7 +65,6 @@ Repository    = "https://github.com/nucapstone/tidemark"
 dev = [
     "apache-hamilton[experiments]",
     "coverage",
-    "hypothesis",
     "minijinja",
     "prose-formatter",
     "pytest",
