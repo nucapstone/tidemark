@@ -23,5 +23,5 @@ wrote and where, and exits 1 when:
  • A pass fails to fetch, after the table is written from the rest
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
-│ --threads  How many requests are in flight at once. [default: 64]            │
+│ --threads INT  How many requests are in flight at once. [default: 64]        │
 ╰──────────────────────────────────────────────────────────────────────────────╯

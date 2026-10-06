@@ -391,10 +391,10 @@ Each worktree is the repository:
 │                                 login · schedule), docs/ (render), gha/ (cut · lint · prune ·
 │                                 reuse · summarize · sync/ (labels · rulesets), beside task_io.py,
 │                                 holding the input and output the GitHub tasks share), lock/ (check ·
-│                                 sync), py/ (collect · cover · format · lint · test), repo/ (audit ·
-│                                 bump · tally · verify), site/ (build · cover · draw · install ·
-│                                 linkcheck · lint · proof · scour · serve · test · typecheck),
-│                                 workspace/ (link)
+│                                 lift · sync), py/ (collect · cover · format · lint · test), repo/
+│                                 (audit · bump · tally · verify), site/ (build · cover · draw ·
+│                                 install · linkcheck · lint · proof · scour · serve · test ·
+│                                 typecheck), workspace/ (link)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -493,10 +493,10 @@ Each worktree is the repository:
 |---|---|---|
 | `aqua:lycheeverse/lychee` | `0.24.2` | The link checker `site:linkcheck` runs over the built site, one checksummed binary installed through mise's aqua backend |
 | `bun` | `1.4.2` | The site's package manager and script runner, which `bunfig.toml` pins to exact installs that run no package's install script |
-| `gh` | `2.101.0` | The GitHub CLI the `gha` tasks and `repo:bump` call from a laptop |
-| `node` | `26.9.0` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `docs/node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
-| `python` | `3.14.6` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
-| `uv` | `0.12.13` | Environment, lockfile, and script runner, which `required-version` in `[tool.uv]` holds every machine to |
+| `gh` | `2.102.0` | The GitHub CLI the `gha` tasks and `repo:bump` call from a laptop |
+| `node` | `26.10.0` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `docs/node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
+| `python` | `3.14.8` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
+| `uv` | `0.12.23` | Environment, lockfile, and script runner, which `required-version` in `[tool.uv]` holds every machine to |
 | `zizmor` | `1.30.1` | The workflow auditor `gha:lint` runs over `.github/`, one checksummed binary installed through mise's aqua backend, the backend mise's registry lists first for the short name |
 
 Every cache sits under `.cache/<tool>/`, which `.gitignore` excludes, and `.claude/docs/reproducibility.md` → Caches names the setting that routes each one there.
@@ -512,6 +512,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | `mise collect` | `py:collect` | Prints the name of every test the suite collects in sorted order, a list the build records before each round and compares against afterward, forwarding any further arguments to `pytest` |
 | `mise cover` | `py:cover` | The suite under coverage, failing below the 95% `fail_under` threshold, writing the HTML report and the JSON summary under `.cache/coverage/py`, and forwarding any further arguments |
 | `mise format` | `py:format` | `prose format` over the paths `py:lint` reads, forwarding flags such as `--diff` |
+| `mise lift` | `lock:lift` | Prints one table of every pin behind its newest release, read from each manager's own report, naming the current and the newest version, whether the lift crosses a major version, the newest release's age in days, and each advisory the lift clears. Under `-- --try` it lifts every pin in a scratch clone and runs `mise verify` there, holding back each major lift in turn where the whole lift fails, and under `-- --write` it writes the lift into the checkout and runs `mise relock`, with `-- --hold <pin>` leaving a pin where it stands, per `.claude/docs/ci.md` → Lifting the Pins |
 | `mise lint` | `py:lint` | `prose check` over `.claude`, `.mise/tasks`, `src`, and `tests`, as annotations under GitHub Actions |
 | `mise lockfile` | `lock:check` | Verifies `uv.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests, and holds `.mise/mise.lock` to what a fresh `mise lock` writes against a snapshot it restores on every exit, per `.claude/docs/ci.md`. It fails where `uv audit` or `bun audit` finds a published advisory naming a version `uv.lock`, a task script's lockfile, or `docs/bun.lock` pins, and always runs because it declares no `sources` |
 | `mise relock` | `lock:sync` | Re-resolves every lockfile against its manifest, `uv.lock` and each script's lockfile through `uv lock --no-locked`, which lifts the `UV_LOCKED` the `[env]` block sets, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |

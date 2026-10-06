@@ -10,6 +10,13 @@ const LAST                  = DEPTHS.lines - 1
 const LINES                 = range(0, LAST, 1)
 const stops: (() => void)[] = []
 
+/**
+ * How far below the shallowest line the deepest one sits once the scroll has
+ * gone `travel` down the page.
+ */
+const apart = (travel: number): number =>
+  middle(contours.contourAt(LAST, travel, 0)) - middle(contours.contourAt(0, travel, 0))
+
 const crestsOf = (line: readonly Point[]): number[] => {
   const ys = depths(line)
   return ys.filter((y, step) => step > 0 && step < ys.length - 1 && y < ys[step - 1]! && y <= ys[step + 1]!)
@@ -110,8 +117,6 @@ describe('the contours themselves', () => {
 
 describe('what the scroll does to the water', () => {
   it('opens the lines away from one another as the scroll goes down', () => {
-    const apart = (travel: number): number =>
-      middle(contours.contourAt(LAST, travel, 0)) - middle(contours.contourAt(0, travel, 0))
     expect(apart(DEPTHS.run)).toBeGreaterThan(apart(0) + 40)
   })
 

@@ -58,7 +58,7 @@ jobs:
         with : { caches: "${{ env.CACHES }}", tools: "${{ env.TOOLS }}" }
 
       - name : ${{ matrix.command }}
-        env  : { ZIZMOR_GITHUB_TOKEN: "${{ github.token }}" }
+        env  : { MISE_GITHUB_TOKEN: "${{ github.token }}", ZIZMOR_GITHUB_TOKEN: "${{ github.token }}" }
         run  : ${{ matrix.command }}
 
       - name : Attach the coverage report

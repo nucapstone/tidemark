@@ -60,13 +60,14 @@ The `gha:` group holds the GitHub-side plumbing and the lint over the workflows,
 
 ### Locks
 
-The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve, and `lock:check` also fails where a published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins. Both run every time.
+The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve, and `lock:check` also fails where a published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins. `lock:lift` reads the newest release of each pin from the manager that resolves it and lists every pin behind one, where `-- --try` lifts them all in a scratch clone and runs `mise verify` there and `-- --write` writes the lift into the checkout. Each runs every time.
 
 <!-- tidemark-tasks-lock -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest and no uv or bun lockfile pins a version a published advisory names* |
+| `mise lift` | `lock:lift` | *List the pins behind their newest release, and try or write them* |
 | `mise relock` | `lock:sync` | *Re-resolve every lockfile against its manifest* |
 
 <!-- /tidemark-tasks-lock -->

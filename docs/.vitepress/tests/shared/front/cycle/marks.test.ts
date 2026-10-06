@@ -22,6 +22,12 @@ const tip = (north: boolean): number | undefined => {
  */
 const only = (drawn: string) => markup.elementsIn(drawn)[0]!.node
 
+/**
+ * Whether the dot a gauge of `mark` takes is drawn dashed.
+ */
+const dashed = (mark: gauges.Mark): boolean =>
+  markup.attributeOf(only(marks.dot(mark, [0, 0], 3)), 'stroke-dasharray') !== undefined
+
 describe('a place’s dot', () => {
   it.each(gauges.KEY.map(one => one.mark))('paints a %s in its own mark, its stroke a share of its radius', kind => {
     const dot = only(marks.dot(kind, [10, 20], 4))
@@ -30,7 +36,6 @@ describe('a place’s dot', () => {
   })
 
   it('dashes a retired gauge’s dot, and no other', () => {
-    const dashed = (mark: gauges.Mark): boolean => markup.attributeOf(only(marks.dot(mark, [0, 0], 3)), 'stroke-dasharray') !== undefined
     expect(gauges.KEY.map(one => dashed(one.mark)))
       .toStrictEqual(gauges.KEY.map(one => one.mark === 'retired'))
   })

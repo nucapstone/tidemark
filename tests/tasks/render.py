@@ -55,13 +55,14 @@ def test_a_call_writes_the_page_once_and_then_finds_it_current(
 
 def test_an_unknown_flag_is_refused(drifted: Region, render: ModuleType):
     """
-    Asserts a mistyped `--check` stops the task rather than falling through
-    to the path that writes.
+    Asserts a mistyped `--check` stops the task with the status 2 cyclopts
+    gives a usage error, rather than falling through to the path that
+    writes.
     """
     with raises(SystemExit) as stopped:
         render.app(["--chekc"])
 
-    assert stopped.value.code == 1
+    assert stopped.value.code == 2
     assert "stale" in drifted.page.read_text(encoding="utf-8")
 
 

@@ -74,3 +74,37 @@ def test_the_scripts_are_the_directory_the_mise_config_puts_on_the_path(
     (Path("bin") / "folder").mkdir()
 
     assert Tree().scripts == [Path("bin/first"), Path("bin/second")]
+
+
+def test_the_standalone_scripts_are_the_tasks_declaring_their_own_dependencies(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts `standalone` reads the inline metadata of each task under
+    `.mise/tasks/` carrying a `script` block, stripped of its comment marks,
+    leaving out a task carrying no block and one whose block is of another
+    type.
+    """
+    monkeypatch.chdir(tmp_path)
+    tasks = Path(".mise/tasks/gha")
+    tasks.mkdir(parents=True)
+    (tasks / "summarize.py").write_text(
+        "#!/usr/bin/env -S uv run --exact --locked --script\n"
+        "# /// script\n"
+        '# dependencies    = ["minijinja==2.24.0"]\n'
+        "#\n"
+        '# requires-python = ">=3.14"\n'
+        "# ///\n"
+        '"""\nSummarizes.\n"""\n',
+        encoding = "utf-8"
+    )
+    (tasks / "other.py").write_text("# /// other\n# key = 1\n# ///\n", encoding="utf-8")
+    (tasks / "plain.py").write_text('"""\nPlain.\n"""\n', encoding="utf-8")
+
+    assert Tree().standalone == {
+        tasks / "summarize.py": {
+            "requires-python" : ">=3.14",
+            "dependencies"    : ["minijinja==2.24.0"]
+        }
+    }

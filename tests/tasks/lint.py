@@ -3,7 +3,8 @@ Pins that the `gha:lint` task runs zizmor over `.github/` in the format the
 place it runs in reads, with any argument it receives ahead of the folder,
 that a finding zizmor reports fails the task, that a change to a workflow
 or to the composite action starts the `🌊 CI` workflow run, and that the row
-running the task hands zizmor the workflow token its online audits read.
+running the task hands zizmor the workflow token its online audits read, as
+the same step hands it to the `mise lock` the `🪝 Lockfile` row runs.
 
 The cases that run the task do so from the repository root behind a stand-in
 for `zizmor`, which prints the arguments it receives and exits with the
@@ -121,17 +122,26 @@ def test_a_change_to_a_file_zizmor_reads_starts_the_ci_workflow(path: Path):
     )
 
 
-def test_the_lint_row_hands_zizmor_the_workflow_token():
+@mark.parametrize(
+    "command, variable",
+    [
+        param("mise run gha:lint", "ZIZMOR_GITHUB_TOKEN", id="zizmor"),
+        param("mise run lock:check", "MISE_GITHUB_TOKEN", id="mise")
+    ]
+)
+def test_the_row_step_hands_each_tool_the_workflow_token(command: str, variable: str):
     """
-    Pins that a row of the `🌊 CI` matrix runs `gha:lint`, and that the
-    step running each row's command hands zizmor the workflow token through
-    `ZIZMOR_GITHUB_TOKEN`, since a token zizmor never receives turns its
-    online audits off with nothing failing.
+    Pins that a row of the `🌊 CI` matrix runs `command`, and that the step
+    running each row's command hands the workflow token to the tool reading
+    `variable`. A token zizmor never receives turns its online audits off
+    with nothing failing, and `jdx/mise-action` keeps its own token inside
+    its own step, so `mise lock` would otherwise read GitHub's API with
+    none.
     """
     check = Tree().jobs[Path(".github/workflows/ci.yml")]["check"]
     step  = next(
         step for step in check.steps if step.get("run") == "${{ matrix.command }}"
     )
 
-    assert "mise run gha:lint" in {row["command"] for row in check.matrix}
-    assert step["env"] == {"ZIZMOR_GITHUB_TOKEN": "${{ github.token }}"}
+    assert command in {row["command"] for row in check.matrix}
+    assert step["env"][variable] == "${{ github.token }}"

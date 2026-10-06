@@ -16,6 +16,12 @@ const RINGS   = NETWORK.ringed.length
 const FIRST   = NETWORK.flights[0]!
 const SECOND  = NETWORK.flights[1]!
 
+/**
+ * `count` written across at least `places` digits, padded with figure spaces
+ * so the card's numerals keep one width.
+ */
+const padded = (count: number, places = 2): string => String(count).padStart(places, FIGURE)
+
 describe('the card while nothing moves', () => {
   const { words } = Said.resting(NETWORK)
 
@@ -121,7 +127,6 @@ describe('what the card counts as the cycle runs', () => {
   it('names the pass after the one flying, and counts the places and the anchors it has reached', () => {
     const cycle     = new Cycle(NETWORK, FIRST.day + 0.3)
     const { words } = Said.moving(cycle)
-    const padded    = (count: number, places = 2) => String(count).padStart(places, FIGURE)
     const places    = padded(NETWORK.coveredBy(FIRST).length)
     expect(words.next).toBe(`${padded(SECOND.number, 3)} · ${SECOND.way} · day ${padded(SECOND.dated)}`)
     expect(words.reached.value).toBe(padded(cycle.reachedBy(FIRST).length))

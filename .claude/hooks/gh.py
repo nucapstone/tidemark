@@ -4,7 +4,7 @@ through `gh api`, split into its options and operands and read for whether
 it sets an issue's body around `/file`, which the rule in `hooks.bash`
 denies. `Pflag` reads each command's options as `gh` does, from tables that
 follow `gh issue create --help`, `gh issue edit --help`, and `gh api --help`
-on `gh` 2.101.0.
+on `gh` 2.102.0.
 """
 
 from collections.abc import Mapping, Sequence
