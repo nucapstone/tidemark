@@ -8,9 +8,10 @@ requesting, cutting, and reading paths offline.
 """
 from common.services import Answered
 from datetime        import datetime, timedelta
+from functools       import cache
+from io              import BytesIO
 from numpy           import arange, array, nan
 from pathlib         import Path
-from threading       import get_ident
 from xarray          import DataArray, Dataset, open_dataset
 
 from tidemark.geodesy.sphere  import Position
@@ -133,7 +134,7 @@ class Service:
     Stands in for the session a thread holds on PO.DAAC's OPeNDAP service,
     answering each pass's DMR, the positions of every pixel on it, and the
     lines and the variables a constraint names, all read out of the whole
-    pass `whole` writes for that pass, and recording each request as the
+    pass `packed` builds for that pass, and recording each request as the
     pass's stem beside the constraint it sent.
 
     A pass named in `missing` answers with a 404, as one the service does
@@ -144,65 +145,34 @@ class Service:
     one named in `remote` is written far from every gauge.
     """
 
-    def __init__(self, directory: Path):
+    def __init__(self):
         """
-        Starts with nothing asked for and every pass served near the gauge,
-        writing each whole pass it reads into `directory`.
+        Starts with nothing asked for and every pass served near the gauge.
         """
-        self.asked     = []
-        self.clipped   = set()
-        self.directory = directory
-        self.failing   = set()
-        self.missing   = set()
-        self.remote    = set()
-        self.short     = set()
+        self.asked   = []
+        self.clipped = set()
+        self.failing = set()
+        self.missing = set()
+        self.remote  = set()
+        self.short   = set()
 
     def answer(self, constraint: str, stem: str, suffix: str) -> bytes:
         """
-        Reads the whole pass `whole` writes for `stem` and answers its DMR,
-        or the lines and the variables `constraint` names, where `suffix` is
-        `dmr` or `dap.nc4`.
+        Answers the request `served` reads for `stem`, `constraint`, and
+        `suffix`, in the way `clipped`, `remote`, and `short` set the pass
+        to be served.
 
         Returns:
             The body the service would answer with.
         """
-        path = whole(
-            self.directory / f"{stem}-{get_ident()}.nc",
-            **numbered(stem),
-            remote = stem in self.remote
+        return served(
+            clipped    = stem in self.clipped,
+            constraint = constraint,
+            remote     = stem in self.remote,
+            short      = stem in self.short,
+            stem       = stem,
+            suffix     = suffix
         )
-
-        with open_dataset(
-            path,
-            decode_times   = False,
-            engine         = "h5netcdf",
-            mask_and_scale = False
-        ) as stored:
-            if suffix == "dmr":
-                return described(stored)
-            if stem in self.short:
-                return b"not a NetCDF file"
-
-            sliced = constraint.split(";")
-            lines  = slice(None)
-
-            if sliced[0].startswith("/num_lines="):
-                first, last = map(
-                    int,
-                    (
-                        sliced.pop(0)
-                              .removeprefix("/num_lines=")
-                              .strip("[]")
-                              .split(":")
-                    )
-                )
-                lines = slice(first, last + (stem not in self.clipped))
-
-            answer = stored[[clause.removeprefix("/") for clause in sliced]].isel(
-                num_lines = lines
-            ).load()
-
-        return bytes(answer.to_netcdf(engine="h5netcdf"))
 
     def get(
         self,
@@ -375,18 +345,19 @@ def result(
     }
 
 
-def whole(
-    path         : Path,
-    cycle_number : int = 29,
-    pass_number  : int = 214,
+@cache
+def packed(
+    cycle_number : int,
+    pass_number  : int,
     *,
-    remote       : bool     = False,
-    started      : datetime = STARTED
-) -> Path:
+    remote       : bool,
+    started      : datetime
+) -> bytes:
     """
-    Writes a whole pass to `path`, holding every variable `SampleSchema`
-    and `TrackSchema` read beside one neither does, with every line moved 14
-    degrees south where `remote` is set.
+    Builds a whole pass as the bytes of a NetCDF file, once per process
+    for each cycle, pass, placement, and start, holding every variable
+    `SampleSchema` and `TrackSchema` read beside one neither does, with
+    every line moved 14 degrees south where `remote` is set.
 
     The pass is four lines by five pixels over the Bar Harbor gauge. On the
     second and third lines the first three pixels sit within 50 km of it,
@@ -400,9 +371,6 @@ def whole(
     the gauge, on a heading of 17 degrees, and the pass began at `started`,
     the instant its first line was measured, written without a zone as the
     product writes it.
-
-    Returns:
-        `path`, once the file is written.
     """
     grid     = ("num_lines", "num_pixels")
     position = arange(20.0).reshape(4, 5)
@@ -450,34 +418,114 @@ def whole(
     }
     variables["sig0_karin"] = DataArray(position * 2, dims=grid)
 
-    Dataset(
-        variables,
-        attrs = {
-            "crid"                 : "PGD0",
-            "cycle_number"         : cycle_number,
-            "ellipsoid_flattening" : 1 / 298.257223563,
-            "ellipsoid_semi_major_axis" : 6378137.0,
-            "pass_number"               : pass_number,
-            "time_coverage_start"       : started.strftime("%Y-%m-%dT%H:%M:%S.%f")
-        },
-        coords = {
-            "latitude"  : (grid, array(LATITUDE) - 14 * remote),
-            "longitude" : (grid, LONGITUDE)
-        }
-    ).to_netcdf(
-        path,
-        encoding = {
-            "ssh_karin_2": PACKED | {"scale_factor": 0.0001},
-            **dict.fromkeys(
-                SampleSchema.bands().values(),
-                {"_FillValue": 2**32 - 1, "dtype": "uint32"}
-            ),
-            **dict.fromkeys(
-                ["latitude", "longitude", *NADIR],
-                PACKED | {"scale_factor": 1e-06}
+    return bytes(
+        Dataset(
+            variables,
+            attrs = {
+                "crid"                 : "PGD0",
+                "cycle_number"         : cycle_number,
+                "ellipsoid_flattening" : 1 / 298.257223563,
+                "ellipsoid_semi_major_axis" : 6378137.0,
+                "pass_number"               : pass_number,
+                "time_coverage_start"       : started.strftime("%Y-%m-%dT%H:%M:%S.%f")
+            },
+            coords = {
+                "latitude"  : (grid, array(LATITUDE) - 14 * remote),
+                "longitude" : (grid, LONGITUDE)
+            }
+        ).to_netcdf(
+            encoding = {
+                "ssh_karin_2": PACKED | {"scale_factor": 0.0001},
+                **dict.fromkeys(
+                    SampleSchema.bands().values(),
+                    {"_FillValue": 2**32 - 1, "dtype": "uint32"}
+                ),
+                **dict.fromkeys(
+                    ["latitude", "longitude", *NADIR],
+                    PACKED | {"scale_factor": 1e-06}
+                )
+            },
+            engine = "h5netcdf"
+        )
+    )
+
+
+@cache
+def served(
+    constraint : str,
+    stem       : str,
+    suffix     : str,
+    *,
+    clipped    : bool,
+    remote     : bool,
+    short      : bool
+) -> bytes:
+    """
+    Reads the whole pass `packed` builds for `stem` and answers its DMR, or
+    the lines and the variables `constraint` names, where `suffix` is `dmr`
+    or `dap.nc4`, once per process for each request. The pass is written far
+    from every gauge where `remote` is set, its answer is bytes no NetCDF
+    reader opens where `short` is set, and it answers one line fewer than
+    the constraint names where `clipped` is set.
+
+    Returns:
+        The body the service would answer with.
+    """
+    with open_dataset(
+        BytesIO(packed(**numbered(stem), remote=remote, started=STARTED)),
+        decode_times   = False,
+        engine         = "h5netcdf",
+        mask_and_scale = False
+    ) as stored:
+        if suffix == "dmr":
+            return described(stored)
+        if short:
+            return b"not a NetCDF file"
+
+        sliced = constraint.split(";")
+        lines  = slice(None)
+
+        if sliced[0].startswith("/num_lines="):
+            first, last = map(
+                int,
+                (
+                    sliced.pop(0)
+                          .removeprefix("/num_lines=")
+                          .strip("[]")
+                          .split(":")
+                )
             )
-        },
-        engine = "h5netcdf"
+            lines = slice(first, last + (not clipped))
+
+        answer = stored[[clause.removeprefix("/") for clause in sliced]].isel(
+            num_lines = lines
+        ).load()
+
+    return bytes(answer.to_netcdf(engine="h5netcdf"))
+
+
+def whole(
+    path         : Path,
+    cycle_number : int = 29,
+    pass_number  : int = 214,
+    *,
+    remote       : bool     = False,
+    started      : datetime = STARTED
+) -> Path:
+    """
+    Writes the whole pass `packed` builds for `cycle_number`, `pass_number`,
+    `remote`, and `started` to `path`.
+
+    Returns:
+        `path`, once the file is written.
+    """
+    path.write_bytes(
+        packed(
+            cycle_number = cycle_number,
+            pass_number  = pass_number,
+            remote       = remote,
+            started      = started
+        )
     )
 
     return path

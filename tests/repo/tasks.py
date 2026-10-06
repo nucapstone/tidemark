@@ -12,8 +12,7 @@ from pytest            import Config, MonkeyPatch, mark, param
 from pytest_subprocess import FakeProcess
 
 from tidemark.citations.schemas import Bibliography
-from tidemark.docs.inventory    import Outputs
-from tidemark.docs.outputs      import Footnotes, Region
+from tidemark.docs.outputs      import Footnotes, Output, Region
 from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
 
 
@@ -77,7 +76,10 @@ def test_the_render_check_names_a_declaration_it_cannot_open(tmp_path: Path):
     ]
 
 
-def test_the_render_check_names_a_key_naming_no_entry_at_its_page(tmp_path: Path):
+def test_the_render_check_names_a_key_naming_no_entry_at_its_page(
+    references : Bibliography,
+    tmp_path   : Path
+):
     """
     Asserts that a page citing a key with no entry is reported as an error
     on that page naming the key and its line, rather than as drift the task
@@ -85,7 +87,7 @@ def test_the_render_check_names_a_key_naming_no_entry_at_its_page(tmp_path: Path
     """
     page = tmp_path / "cited.md"
     page.write_text("One[^zhu2099].\n", encoding="utf-8")
-    notes = Footnotes(bibliography=Bibliography.shipped(), name="footnotes", page=page)
+    notes = Footnotes(bibliography=references, name="footnotes", page=page)
 
     assert [finding.annotation for finding in RenderCheck(outputs=[notes]).scan()] == [
         f"::error file={page}::line 1: zhu2099 names no entry in docs/references.bib"
@@ -94,6 +96,7 @@ def test_the_render_check_names_a_key_naming_no_entry_at_its_page(tmp_path: Path
 
 def test_the_render_check_reads_every_output_the_task_writes(
     monkeypatch  : MonkeyPatch,
+    outputs      : tuple[Output, ...],
     pytestconfig : Config
 ):
     """
@@ -104,7 +107,7 @@ def test_the_render_check_reads_every_output_the_task_writes(
     monkeypatch.chdir(pytestconfig.rootpath)
 
     assert [output.name for output in RenderCheck().outputs] == [
-        output.name for output in Outputs.shipped()
+        output.name for output in outputs
     ]
 
 
