@@ -5,9 +5,14 @@ import { GRAPH }     from '../../../lib/shared/analysis/schemas.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
 import * as graphs   from '../../common/graphs.ts'
 import * as markup   from '../../common/markup.ts'
+import { Sheet }     from '../../common/sheet/sheet.ts'
+import { WRITTEN }   from '../../common/sheet/written.ts'
 
 const marked = (drawn: string, mark: string): markup.Held[] =>
   markup.marked(markup.elementsIn(drawn), mark)
+
+const outline = (one: markup.Held): number[] =>
+  ['x', 'y', 'width', 'height'].map(side => Number(markup.attributeOf(one.node, side)))
 
 const read = (held: readonly markup.Held[], named: string): (string | undefined)[] =>
   held.map(one => markup.attributeOf(one.node, named))
@@ -62,14 +67,30 @@ describe('the color an edge is drawn in', () => {
   it('carries no width of its own, so it scales to the column it sits in', () => {
     expect(plate.analysisGraph(analysis.laid(graphs.CHAIN))).not.toContain('max-width')
   })
+})
 
-  it('takes each step’s own sentence, so the package supplies the words', () => {
-    expect(plate.analysisGraph(analysis.laid(graphs.CHAIN))).toContain('source: Returns the rows')
+describe('what each step carries', () => {
+  it('names each step by its name alone, leaving its sentence to the card it opens', () => {
+    const drawn = plate.analysisGraph(analysis.laid(graphs.CHAIN))
+    expect(read(marked(drawn, 'tm-dag-step'), 'aria-label').toSorted())
+      .toStrictEqual(graphs.CHAIN.map(step => step.name).toSorted())
+    expect(drawn).not.toContain('<title>')
   })
 
-  it('titles a step the package wrote no sentence for with its name alone', () => {
-    const bare = analysis.laid([{ kind: 'object', name: 'silent', reads: [], says: '' }])
-    expect(plate.analysisGraph(bare)).toContain('<title>silent</title>')
+  it('sets each step’s own hue on it and lays a ring round its box for a run to draw', () => {
+    const drawn = plate.analysisGraph(analysis.laid(graphs.CHAIN))
+    expect(read(marked(drawn, 'tm-dag-step'), 'style')).toContain(`--tm-dag-ink: ${analysis.ink('entry')}`)
+    expect(marked(drawn, 'tm-dag-ring')).toHaveLength(graphs.CHAIN.length)
+  })
+
+  it('lays each step’s ring its own width clear of the box, its corners rounded that much wider', () => {
+    const drawn            = plate.analysisGraph(analysis.laid(graphs.CHAIN))
+    const rings            = marked(drawn, 'tm-dag-ring')
+    const { radius, ring } = GRAPH.box
+    const cleared          = ([x, y, width, height]: number[]): number[] =>
+      [x! - ring, y! - ring, width! + ring * 2, height! + ring * 2]
+    expect(rings.map(outline)).toStrictEqual(marked(drawn, 'tm-dag-box').map(outline).map(cleared))
+    expect(read(rings, 'rx')).toStrictEqual(rings.map(() => `${radius + ring}`))
   })
 
   it('leaves every step reachable by keyboard, so a reader can hold one without a pointer', () => {
@@ -87,11 +108,21 @@ describe('the order a keyboard reaches the steps in', () => {
 })
 
 describe('the tide a held step raises', () => {
-  it('washes what it came from apart from what it ends up in', () => {
-    const { plan }  = graphs.seats()
-    const { under } = plate.tide('joined', plan)
-    expect(under).toContain(analysis.ink('from'))
-    expect(under).toContain(analysis.ink('into'))
+  it('washes what it came from apart from what it ends up in, naming each side for the sheet', () => {
+    const { plan } = graphs.seats()
+    expect(read(markup.elementsIn(plate.tide('joined', plan).under), 'data-side').toSorted())
+      .toStrictEqual(['from', 'from', 'from', 'into'])
+  })
+
+  it('fills each side in the hue its ring takes in the key, the warm one mixed again in the dark', () => {
+    const sheet = Sheet.read(WRITTEN.find(one => one.name === 'analysis/graph.css')!.css)
+    expect(sheet.rules.filter(rule => rule.names('tm-dag-tint')).filter(rule => rule.attributes.length > 0)
+      .map(rule => [rule.classes.includes('dark'), rule.attributes.map(one => one.value).join(), `var(${rule.reads[0]})`]))
+      .toStrictEqual([
+        [false, 'from', analysis.ink('from')],
+        [false, 'into', analysis.ink('into')],
+        [true,  'from', analysis.ink('from')]
+      ])
   })
 
   it('washes one step at a time, so a step beside an ancestor is never tinted with it', () => {

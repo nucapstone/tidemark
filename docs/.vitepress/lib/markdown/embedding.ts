@@ -8,17 +8,17 @@ import { embedded }   from '../shared/drawing/paint.ts'
 import type { Piece } from './tokens.ts'
 
 /**
- * The drawing an image names, by the file it embeds.
- */
-const drawingOf = (image: Piece): string => path.basename(image.attrGet('src')!, '.svg')
-
-/**
  * Whether a run of a paragraph's words is one image alone, naming a drawing in
  * `resting`.
  */
 const restsOn = (piece: Piece | undefined, resting: ReadonlySet<string>): boolean =>
   piece?.type === 'inline' && piece.children?.length === 1 && piece.children[0]!.type === 'image'
   && resting.has(drawingOf(piece.children[0]!))
+
+/**
+ * The drawing an image names, by the file it embeds.
+ */
+export const drawingOf = (image: Piece): string => path.basename(image.attrGet('src')!, '.svg')
 
 /**
  * Replaces each image a page embeds with the drawing that image names, labeled

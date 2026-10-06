@@ -279,6 +279,20 @@ def test_the_build_skill_runs_through_the_skill_tool_by_its_name_alone():
     )
 
 
+def test_the_build_skill_writes_its_issue_as_a_named_argument():
+    """
+    Pins that the `build` skill declares `issue` as its one named argument
+    and names `$ARGUMENTS` on one line alone, since Claude Code substitutes
+    the whole argument string, flags included, wherever `$ARGUMENTS`
+    appears.
+    """
+    text = (Checkout().skills / "build" / "SKILL.md").read_text()
+    assert (
+        next(safe_load_all(text))["arguments"],
+        sum("$ARGUMENTS" in line for line in text.splitlines())
+    ) == (["issue"], 1)
+
+
 def test_the_hook_task_never_fails_on_repository_state():
     """
     Pins that the hook task neither checks the lockfile nor syncs the

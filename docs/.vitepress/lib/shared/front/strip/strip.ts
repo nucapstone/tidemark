@@ -1,10 +1,11 @@
-import { isLength }      from '../../drawing/letters.ts'
-import * as marks        from '../../drawing/marks.ts'
-import * as paint        from '../../drawing/paint.ts'
-import * as recorder     from '../../drawing/recorder.ts'
-import * as schemas      from '../../drawing/schemas.ts'
-import * as stripSchemas from './schemas.ts'
-import * as svg          from '../../svg.ts'
+import { isLength }            from '../../drawing/letters.ts'
+import * as marks              from '../../drawing/marks.ts'
+import * as paint              from '../../drawing/paint.ts'
+import * as recorder           from '../../drawing/recorder.ts'
+import * as schemas            from '../../drawing/schemas.ts'
+import * as stripSchemas       from './schemas.ts'
+import * as svg                from '../../svg.ts'
+import { easeOut, smoothstep } from '../../timing.ts'
 
 interface Bead {
   cx    : number
@@ -120,17 +121,13 @@ function chainOf(
   }
 }
 
-const easeOut = (u: number): number => 1 - (1 - svg.clamp(u)) ** 4
-
 const envelope = (age: number, { fade, hold, rise } = stripSchemas.TIMING): number =>
-  Math.min(easeOut(age / rise), 1 - glide(svg.clamp((age - rise - hold) / fade)))
+  Math.min(easeOut(age / rise), 1 - smoothstep((age - rise - hold) / fade))
 
-const fadeIn = (seconds: number, { enter } = stripSchemas.TIMING): number => glide(svg.clamp(seconds / enter))
-
-const glide = (u: number): number => u * u * (3 - 2 * u)
+const fadeIn = (seconds: number, { enter } = stripSchemas.TIMING): number => smoothstep(seconds / enter)
 
 const heightOf = (reading: Reading, time: number): number =>
-  reading.from + (reading.to - reading.from) * glide(settle(reading, time))
+  reading.from + (reading.to - reading.from) * smoothstep(settle(reading, time))
 
 /**
  * One place's marks, drawn from the reading it holds at that moment.

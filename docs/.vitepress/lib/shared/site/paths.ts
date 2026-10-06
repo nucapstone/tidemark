@@ -16,6 +16,10 @@ export function pagesDir(metaUrl: string): string {
   return path.join(docsDir(metaUrl), PAGES_DIR)
 }
 
+export function publicDir(metaUrl: string): string {
+  return path.join(docsDir(metaUrl), 'public')
+}
+
 export function repoRoot(metaUrl: string): string {
   let directory = path.dirname(fileURLToPath(metaUrl))
   while (!fs.existsSync(path.join(directory, '.git'))) {

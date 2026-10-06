@@ -8,7 +8,7 @@ from common.cli import invoke
 from hamilton.plugins.h_experiments.cache      import JsonCache
 from hamilton.plugins.h_experiments.data_model import RunMetadata
 from importlib import import_module
-from pytest    import CaptureFixture, MonkeyPatch, mark
+from pytest    import CaptureFixture, MonkeyPatch, mark, param
 from re        import search
 
 from tidemark.pipeline.graph import Graph
@@ -30,7 +30,8 @@ def records(store: Store) -> list[RunMetadata]:
     return [RunMetadata.model_validate_json(cache.read(key)) for key in cache.keys()]
 
 
-def test_a_config_flag_reaches_the_graph(clone: Store, monkeypatch: MonkeyPatch):
+@mark.usefixtures("clone")
+def test_a_config_flag_reaches_the_graph(monkeypatch: MonkeyPatch):
     """
     Asserts that `--radius-m`, which cyclopts renders flat from the
     `radius_m` field, sets the value on the settings `tidemark run` builds
@@ -70,7 +71,8 @@ def test_each_run_keeps_a_record_of_its_own(clone: Store):
     }
 
 
-def test_run_computes_every_step_by_default(clone: Store):
+@mark.usefixtures("clone")
+def test_run_computes_every_step_by_default():
     """
     Asserts that naming no step computes every step the graph declares, the
     station catalog and the pass schedule among them.
@@ -83,8 +85,12 @@ def test_run_computes_every_step_by_default(clone: Store):
     )
 
 
-@mark.parametrize("named", [(), ("stations",)])
-def test_run_counts_only_the_steps_it_names(clone: Store, named: tuple[str, ...]):
+@mark.parametrize(
+    "named",
+    [param((), id="naming-no-step"), param(("stations",), id="naming-stations")]
+)
+@mark.usefixtures("clone")
+def test_run_counts_only_the_steps_it_names(named: tuple[str, ...]):
     """
     Asserts that the steps computed and the steps read back together account
     for every step returned, whether a reader names one or names none, so
@@ -100,7 +106,8 @@ def test_run_counts_only_the_steps_it_names(clone: Store, named: tuple[str, ...]
     assert int(reported[2]) + int(reported[3]) == int(reported[1])
 
 
-def test_run_computes_the_steps_it_is_given(clone: Store):
+@mark.usefixtures("clone")
+def test_run_computes_the_steps_it_is_given():
     """
     Asserts that `tidemark run` computes the steps named on the command line
     and reports where their results were written.
@@ -157,9 +164,9 @@ def test_run_refuses_a_name_the_graph_declares_no_step_for(
     ],
     ids = ["bound", "closed-set", "shape"]
 )
+@mark.usefixtures("data")
 def test_a_value_a_setting_refuses_is_reported_on_the_command_line(
     complaint : str,
-    data      : Store,
     flag      : str
 ):
     """

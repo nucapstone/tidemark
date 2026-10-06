@@ -470,10 +470,10 @@ def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_agai
     ]
 
 
+@mark.usefixtures("frozen")
 def test_a_fetch_whose_refusal_the_columns_do_not_explain_raises_and_keeps_its_ranges(
     answering : Answering,
-    bath      : Series,
-    frozen    : datetime
+    bath      : Series
 ):
     """
     Asserts that a fetch refused once it has asked which columns the dataset
@@ -530,10 +530,10 @@ def test_a_join_of_a_dataset_publishing_other_columns_fetches_the_whole_series(
     ]
 
 
+@mark.usefixtures("frozen")
 def test_a_join_under_the_name_a_range_already_takes_keeps_that_file(
     answering : Answering,
     bath      : Series,
-    frozen    : datetime,
     june      : Span
 ):
     """
@@ -1152,10 +1152,10 @@ def test_a_day_whose_tally_changed_before_the_newest_is_patched_into_its_file(
     assert not any(bath.directory.glob("*.part"))
 
 
+@mark.usefixtures("frozen")
 def test_an_answer_holding_no_reading_leaves_the_readings_a_gauge_holds_in_place(
     answering : Answering,
-    bath      : Series,
-    frozen    : datetime
+    bath      : Series
 ):
     """
     Asserts that a fetch the ERDDAP answers with no reading, where its tally
@@ -1254,8 +1254,7 @@ def test_a_range_refuses_an_end_at_or_before_its_start(end: tuple[int, ...]):
 
 def test_consecutive_days_whose_tallies_changed_are_patched_as_one_run(
     answering : Answering,
-    bath      : Series,
-    june      : Span
+    bath      : Series
 ):
     """
     Asserts that two consecutive days before the newest one held whose

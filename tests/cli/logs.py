@@ -8,7 +8,6 @@ from loguru     import logger
 from pytest     import CaptureFixture, mark
 
 from tidemark.cli.logs      import listen
-from tidemark.storage.store import Store
 
 
 def test_log_lines_reach_standard_error_only_when_verbose_is_passed(
@@ -31,10 +30,10 @@ def test_log_lines_reach_standard_error_only_when_verbose_is_passed(
 
 
 @mark.parametrize("argv", [("cache",), ("run", "stations")], ids=["cache", "run"])
+@mark.usefixtures("clone")
 def test_verbose_reaches_each_command_that_declares_it(
     argv   : tuple[str, ...],
-    capsys : CaptureFixture,
-    clone  : Store
+    capsys : CaptureFixture
 ):
     """
     Asserts that `--verbose` puts the log lines the analysis steps write on

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect, vi }   from 'vitest'
-import { nextTick }               from 'vue'
+import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, vi }                  from 'vitest'
+import { nextTick }                              from 'vue'
 
 const site = vi.hoisted((): Site => ({ frontmatter: {}, sidebar: {} }))
 
@@ -24,6 +24,7 @@ import { RISE }             from '../../../../../lib/shared/front/schemas.ts'
 import { ReadingOrder }     from '../../../../../theme/components/front/reading-order/reading-order.ts'
 import { type Site, built } from '../../../../common/front.ts'
 import { asking, test }     from '../../../../common/mounting.ts'
+import { mapOf }            from '../../../../common/plates.ts'
 
 Object.assign(site, await built())
 
@@ -144,13 +145,18 @@ describe('the reading order', () => {
   })
 })
 
+/**
+ * Waits for every plate a reached section loads, and for the page to show it.
+ */
+const settled = (): Promise<unknown> => vi.dynamicImportSettled().then(flushPromises)
+
 describe('reaching for a rung', () => {
   test.for(SECTIONS.map((section, index) => ({ index, section })))(
     'lights $section.label on the staff and shows its caption and its drawing on the plate',
     async ({ index, section }) => {
       const { staff } = staffed()
       await pointAt(staff, index)
-      const shown = staff.findAll('.tm-reading-plate .tm-reading-shown')
+      const shown = staff.findAll('.tm-reading-plate > :not(.tm-opened-stack) > .tm-reading-shown')
       expect(shown.map(layer => layer.attributes('data-section'))).toStrictEqual([`${index}`, `${index}`])
       expect(shown[1]!.text()).toContain(section.today)
       expect(staff.findAll('.tm-reading-row.tm-reading-on .tm-caps').map(on => on.text()))
@@ -177,6 +183,20 @@ describe('reaching for a rung', () => {
     const { staff } = staffed()
     await staff.findAll('.tm-reading-rung')[4]!.trigger('focus')
     expect(staff.find('.tm-reading-shown .tm-reading-record').exists()).toBe(true)
+  })
+
+  test('loads what each section opens on, and where its drawing sits, once a reader reaches it', async () => {
+    const { staff, tick } = staffed()
+    const loaded          = () => ['.tm-opened-stack', '.tm-locator-words .tm-reading-stack']
+      .map(stack => staff.findAll(`${stack} > .tm-reading-layer`)
+        .map(layer => layer.attributes('data-section')))
+    await settled()
+    const first = loaded()
+    await staff.findAll('.tm-reading-rung')[4]!.trigger('focus')
+    await settled()
+    running(tick, 0, 120)
+    expect([first, loaded()]).toStrictEqual([[['0'], ['0']], [['0', '4'], ['0', '4']]])
+    expect(Number(staff.get('.tm-locator-lit').attributes('y'))).toBeCloseTo(mapOf(4).lit.y, 1)
   })
 })
 

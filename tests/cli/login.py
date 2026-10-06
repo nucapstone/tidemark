@@ -276,7 +276,8 @@ def test_a_command_stops_without_a_login_where_no_terminal_can_answer(
     )
 
 
-def test_a_login_leaves_another_machine_alone(machine: Machine, prompted: MagicMock):
+@mark.usefixtures("prompted")
+def test_a_login_leaves_another_machine_alone(machine: Machine):
     """
     Asserts that writing the `urs.earthdata.nasa.gov` entry keeps the login
     and password another machine holds in the same file, since `~/.netrc` is
@@ -312,10 +313,8 @@ def test_a_malformed_netrc_ends_the_login_before_the_prompt(
     )
 
 
-def test_a_password_the_file_cannot_carry_leaves_it_as_it_was(
-    authenticate : MagicMock,
-    machine      : Machine
-):
+@mark.usefixtures("authenticate")
+def test_a_password_the_file_cannot_carry_leaves_it_as_it_was(machine: Machine):
     """
     Asserts that a password no `~/.netrc` line can carry leaves the file
     holding exactly what it held before, since the entry written for it
@@ -331,9 +330,8 @@ def test_a_password_the_file_cannot_carry_leaves_it_as_it_was(
     assert Netrc(netrc_path())[PROD.edl_hostname]["login"] is None
 
 
-def test_a_password_the_file_cannot_carry_leaves_no_file_behind(
-    authenticate: MagicMock
-):
+@mark.usefixtures("authenticate")
+def test_a_password_the_file_cannot_carry_leaves_no_file_behind():
     """
     Asserts that the same password leaves no `~/.netrc` at all where none
     was there to restore, rather than one the library cannot read.
@@ -386,10 +384,8 @@ def test_login_names_the_account_or_the_token_expiry(
     assert result.unwrapped == line.format(day=f"{upcoming(days):%Y-%m-%d}")
 
 
-def test_a_read_back_earthdata_rejects_leaves_the_file_as_it_was(
-    authenticate : MagicMock,
-    reads        : MagicMock
-):
+@mark.usefixtures("authenticate")
+def test_a_read_back_earthdata_rejects_leaves_the_file_as_it_was(reads: MagicMock):
     """
     Asserts that a credential Earthdata accepts at the check and then turns
     down on the read-back raises `Unsaved` and restores the file, which is
@@ -601,7 +597,8 @@ def test_login_keeps_the_library_log_off_standard_error(
     assert capsys.readouterr().err == ""
 
 
-def test_login_leaves_a_dodsrc_it_did_not_write_alone(prompted: MagicMock):
+@mark.usefixtures("prompted")
+def test_login_leaves_a_dodsrc_it_did_not_write_alone():
     """
     Asserts that a `~/.dodsrc` already on the machine keeps what it holds,
     since a reader may point it at paths of their own, and that the login
@@ -751,10 +748,8 @@ def test_the_prompt_offers_the_username_the_entry_already_holds(
     assert Credential.remembered() == offered
 
 
-def test_login_reports_a_typed_credential_earthdata_rejects(
-    authenticate : MagicMock,
-    typed        : MagicMock
-):
+@mark.usefixtures("typed")
+def test_login_reports_a_typed_credential_earthdata_rejects(authenticate: MagicMock):
     """
     Asserts that a mistyped password is reported as the typed login
     Earthdata rejected, since the check runs before anything is written and
@@ -860,10 +855,8 @@ def test_the_check_hides_a_token_and_puts_the_environment_back(
     assert "EARTHDATA_USERNAME" not in environ
 
 
-def test_the_library_reads_back_the_entry_the_command_wrote(
-    authenticate : MagicMock,
-    monkeypatch  : MonkeyPatch
-):
+@mark.usefixtures("authenticate")
+def test_the_library_reads_back_the_entry_the_command_wrote(monkeypatch: MonkeyPatch):
     """
     Asserts that `earthaccess` parses the `urs.earthdata.nasa.gov` entry
     the command wrote and logs in from it, against a real `Auth` rather than
@@ -977,10 +970,8 @@ def test_the_login_contract_names_what_the_command_reads(
     assert isinstance(carried, Login) is satisfies
 
 
-def test_the_prompt_keeps_the_password_off_the_screen(
-    prompted : MagicMock,
-    typed    : MagicMock
-):
+@mark.usefixtures("prompted")
+def test_the_prompt_keeps_the_password_off_the_screen(typed: MagicMock):
     """
     Asserts that the prompt reads the username with no password flag and
     the password with `password=True`, and that a first login offers rich's
@@ -997,10 +988,8 @@ def test_the_prompt_keeps_the_password_off_the_screen(
     assert password.kwargs["password"] is True
 
 
-def test_the_prompt_offers_the_remembered_username_as_its_default(
-    prompted : MagicMock,
-    typed    : MagicMock
-):
+@mark.usefixtures("prompted")
+def test_the_prompt_offers_the_remembered_username_as_its_default(typed: MagicMock):
     """
     Asserts that a `urs.earthdata.nasa.gov` entry already naming an account
     reaches the prompt as its default, so someone whose password alone has
@@ -1016,7 +1005,8 @@ def test_the_prompt_offers_the_remembered_username_as_its_default(
     assert typed.call_args_list[0].kwargs["default"] == "jybbs"
 
 
-def test_the_prompt_opens_on_where_to_register(prompted: MagicMock):
+@mark.usefixtures("prompted")
+def test_the_prompt_opens_on_where_to_register():
     """
     Asserts that the prompt opens on the page a free account is registered
     on, above the two fields it then asks for.

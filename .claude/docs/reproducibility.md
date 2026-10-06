@@ -35,6 +35,8 @@ tidemark/
 └── tests/              The suite, its conftest files and common/ helpers, and its fixtures/
 ```
 
+The repository root holds only the files a tool requires there, meaning the manifest and its lockfile, git's `.gitattributes` and `.gitignore`, the citation, and the license, because every other file at the root is one a reader passes before reaching the code. The README and the templates sit under `.github/`, the version pins in `.mise/config.toml`, and each tool's configuration in the folder holding the code it governs, split per folder where that code spans several, so the site's `tsconfig.json`, `vitest.config.ts`, `knip.ts`, and `.oxlintrc.json` sit under `docs/.vitepress/` and the Python tools read their `[tool.*]` tables in the manifest.
+
 The package layout beneath `src/tidemark/` lives at `python-style.md` → Package Layout, and the suite's shape at `testing.md`.
 
 ## The Manifest
@@ -43,16 +45,16 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 
 | **Table** | **Holds** |
 |---|---|
-| `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, and the runtime dependencies |
+| `[project]` | The name, the version the weekly release bumps, `readme` naming `.github/README.md`, `requires-python`, the runtime dependencies, and the keywords `gha:sync:rulesets` sends as the repository's topics |
 | `[project.scripts]` | `tidemark`, pointing at the cyclopts `App` in `tidemark.cli` |
 | `[project.urls]` | `Documentation`, `Homepage`, and `Repository`, the labels the [well-known project URLs](https://packaging.python.org/en/latest/specifications/well-known-project-urls/) specification normalizes |
-| `[dependency-groups].dev` | The formatter, the test tools, `coverage` for the pooled total the `🌊 Pages` workflow publishes and for the path of the HTML report's stylesheet, which `tidemark.docs.inventory` reads out of `[tool.coverage.html]`, `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, and `apache-hamilton[experiments]` for the viewer `data:browse` opens, every one of which a task or a workflow runs through `uv run` |
+| `[dependency-groups].dev` | The formatter, the test tools, `minijinja` for the summary templates the audit's `TemplateCheck` reads, `coverage` for the pooled total the `🌊 Pages` workflow publishes and for the path of the HTML report's stylesheet, which `tidemark.docs.inventory` reads out of `[tool.coverage.html]`, `tree-sitter` beside `tree-sitter-bash` for the grammar the hooks read a command through, and `apache-hamilton[experiments]` for the viewer `data:browse` opens, every one of which a task or a workflow runs through `uv run` |
 | `[tool.coverage.html]` | The directory under `.cache/coverage/` the HTML report takes, the stylesheet `docs:render` writes from the palette, and a title naming the commit `COMMIT` carries |
 | `[tool.coverage.json]` | The JSON summary beside the HTML report, which `repo:tally` pools with the site's |
-| `[tool.coverage.report]` | `fail_under = 95`, the project gate `py:cover` enforces, `precision = 2` so the gate compares the total to two decimals, and `show_missing` so a local run names the uncovered lines |
+| `[tool.coverage.report]` | `fail_under = 95`, the project gate `py:cover` enforces, `include_namespace_packages` so a module no test imports counts against it, `precision = 2` so the gate compares the total to two decimals, and `show_missing` so a local run names the uncovered lines |
 | `[tool.coverage.run]` | Branch coverage over `.claude/drafts`, `.claude/hooks`, and `src/tidemark`, with the data file under `.cache/coverage/` |
 | `[tool.hatch.build.targets.sdist]` | `only-include` naming the tracked top-level paths, so the archive carries the package, the tests, the hooks the tests import, the tasks, and the workflows without the caches or `data/` from any working tree. Hatchling adds the readme, the license, `pyproject.toml`, and `.gitignore` on its own |
-| `[tool.hatch.build.targets.wheel]` | The package path, so the editable install finds a namespace package, and `dev-mode-dirs` naming `.mise/tasks/gha` beside `src`, so the editable install also puts `task_io.py`, the module holding the input and output the GitHub tasks share, on the environment's path for the tests and for every task that does not sit beside it |
+| `[tool.hatch.build.targets.wheel]` | The package path, so the editable install finds a namespace package, and `dev-mode-dirs` naming `.mise/tasks/gha` beside `src`, so the editable install also puts `task_io.py`, the module holding the input and output the GitHub tasks share, on the environment's path for the tests, for every task that does not sit beside it, and for the audit's `TemplateCheck`, which is why `tidemark.repo.workflows` imports only inside a checkout |
 | `[tool.prose]` and `[tool.prose.imports]` | The formatter's target version and the first-party package name |
 | `[tool.pytest]` | The strict options, the registered marks, the cache path, and `pythonpath` naming `.claude` so `hooks` imports without an install, per `testing.md` |
 
@@ -97,6 +99,7 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | VitePress | `.cache/vitepress/` | `cacheDir` in `docs/.vitepress/config.ts` |
 | Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/vitest.config.ts` |
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
+| zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
 | The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/vitest.config.ts` |
 
@@ -140,7 +143,7 @@ A sample cleansed of anything the stakeholder has not cleared may be committed u
 
 ## The README
 
-The README carries the quick hits a reader needs before cloning, and the site under `docs/` does the explaining, so a fact a page states in full reaches the README as a link to that page rather than as a second copy. Its sections land in this order:
+The README carries the quick hits a reader needs before cloning, and the site under `docs/` does the explaining, so a fact a page states in full reaches the README as a link to that page rather than as a second copy. It opens on the identity's logo, set in the title `docs/assets/title.svg` draws, and then one row of linked badges, each pairing a glyph under `docs/assets/badges/` with a shields.io pill in Toronto, as `visual-identity.md` → Logo sets out, because the first screen a reader meets on GitHub is then the project's own mark and its live figures. Its sections land in this order:
 
 1. **About**, a statement of what the project tests in the stakeholder's own vocabulary, which gauges it compares against which standard, and one sentence on what the site explains
 2. **Aims**, the framing paragraph and a numbered list of the questions the work puts to the data, in the order it answers them, each claim resting on a study carrying its footnote per `CLAUDE.md` → Citing a Study

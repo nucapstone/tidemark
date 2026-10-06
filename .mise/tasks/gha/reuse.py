@@ -35,6 +35,33 @@ class Artifact(BaseModel, extra="ignore", frozen=True):
     name    : str
 
 
+class PullRequest(BaseModel, extra="ignore", frozen=True):
+    """
+    One pull request a commit belongs to, as GitHub's listing of a commit's
+    pull requests describes it.
+    """
+
+    head: str = Field(validation_alias=AliasPath("head", "sha"))
+
+
+class Attachments(BaseModel, extra="ignore", frozen=True):
+    """
+    The artifacts one workflow run attached, as GitHub's listing of the
+    run's artifacts returns them.
+    """
+
+    artifacts: list[Artifact]
+
+    @classmethod
+    def listed(cls, run: int) -> Self:
+        """
+        Lists the artifacts the workflow run numbered `run` attached.
+        """
+        return cls.model_validate_json(
+            GhCall.api(f"actions/runs/{run}/artifacts").output()
+        )
+
+
 class WorkflowRun(BaseModel, extra="ignore", frozen=True):
     """
     One workflow run, as GitHub's listing of workflow runs describes it.
@@ -53,10 +80,7 @@ class WorkflowRun(BaseModel, extra="ignore", frozen=True):
         """
         return [
             artifact
-            for artifact in map(
-                Artifact.model_validate,
-                GhCall.api(f"actions/runs/{self.id}/artifacts").read()["artifacts"]
-            )
+            for artifact in Attachments.listed(self.id).artifacts
             if not artifact.expired
         ]
 
@@ -86,19 +110,6 @@ class WorkflowRun(BaseModel, extra="ignore", frozen=True):
         ).call()
         return f"{self.url}/artifacts/{artifact.id}"
 
-    @classmethod
-    def listed(cls, head: str) -> list[Self]:
-        """
-        Lists the hundred newest runs of every workflow on the commit
-        `head`.
-        """
-        return [
-            cls.model_validate(run)
-            for run in GhCall.api(
-                f"actions/runs?head_sha={head}&per_page=100"
-            ).read()["workflow_runs"]
-        ]
-
 
 class Merged(BaseModel, frozen=True):
     """
@@ -123,8 +134,11 @@ class Merged(BaseModel, frozen=True):
         ).strip()
         runs = [
             run
-            for pull in GhCall.api(f"commits/{commit}/pulls").read()
-            for run in WorkflowRun.listed(pull["head"]["sha"])
+            for pull in map(
+                PullRequest.model_validate,
+                GhCall.api(f"commits/{commit}/pulls").read()
+            )
+            for run in WorkflowRuns.listed(pull.head).workflow_runs
             if run.tree == tree
         ]
         newest = unique_everseen(
@@ -152,6 +166,24 @@ class Merged(BaseModel, frozen=True):
         )
         EnvironmentFile.OUTPUT.write(
             (artifact.name, run.download(artifact, into)) for run, artifact in reusable
+        )
+
+
+class WorkflowRuns(BaseModel, extra="ignore", frozen=True):
+    """
+    The workflow runs GitHub's listing of the runs on one commit returns.
+    """
+
+    workflow_runs: list[WorkflowRun]
+
+    @classmethod
+    def listed(cls, head: str) -> Self:
+        """
+        Lists the hundred newest runs of every workflow on the commit
+        `head`.
+        """
+        return cls.model_validate_json(
+            GhCall.api(f"actions/runs?head_sha={head}&per_page=100").output()
         )
 
 

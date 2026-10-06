@@ -37,10 +37,10 @@ def drifted(monkeypatch: MonkeyPatch, render: ModuleType, stale: StaleRegion) ->
     return region
 
 
+@mark.usefixtures("drifted")
 def test_a_call_writes_the_page_once_and_then_finds_it_current(
-    capsys  : CaptureFixture[str],
-    drifted : Region,
-    render  : ModuleType
+    capsys : CaptureFixture[str],
+    render : ModuleType
 ):
     """
     Asserts a plain call rewrites a drifted page, that the check then

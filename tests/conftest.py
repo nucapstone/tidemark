@@ -10,6 +10,7 @@ running it, and the collection hook lets a test open a network connection
 only when it carries the `network` mark.
 """
 
+from common.audit     import Copy
 from common.docs      import StaleRegion
 from common.granules  import Archive, Service
 from common.services  import Answered, Answering, Recorded
@@ -85,14 +86,16 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
 
     workflow: tuple[str, ...] = (
-        "COMMIT", "GITHUB_HEAD_REF", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"
+        "COMMIT", "GITHUB_ACTIONS", "GITHUB_HEAD_REF",
+        "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"
     )
     """
     The variables a GitHub Actions workflow run carries, meaning the
     `COMMIT` a workflow here sets in its own `env` to name the commit it
-    reports on, and the ones the runner sets to name the branch a pull
-    request merges from and the files it collects a workflow step's outputs
-    and the workflow run's summary page from.
+    reports on, and the ones the runner sets to tell a lint task it runs on
+    a runner, to name the branch a pull request merges from, and to name the
+    files it collects a workflow step's outputs and the workflow run's
+    summary page from.
     """
 
     @property
@@ -137,6 +140,21 @@ def archive(monkeypatch: MonkeyPatch) -> Archive:
     monkeypatch.setattr(schemas, "download", stand_in)
 
     return stand_in
+
+
+@fixture
+def audited(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Copy:
+    """
+    Copies into `tmp_path` every file the audit's checks read apart from
+    the pages `docs:render` writes, then trusts that directory for mise and
+    enters it. A check the case runs builds its `Tree` from that copy, which
+    the case edits first, and a task test runs its task there, so a file the
+    task writes lands in the copy.
+    """
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
+
+    return Copy.made(pytestconfig.rootpath, tmp_path)
 
 
 @fixture

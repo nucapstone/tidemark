@@ -13,6 +13,7 @@ from pathlib       import Path
 from pydantic      import BaseModel, PrivateAttr
 from pydantic_core import from_json
 from tomllib       import loads
+from urllib.parse  import urlsplit
 from yaml          import safe_load
 
 from hooks.shell           import Interpreter, argv, captures, stripped
@@ -27,6 +28,15 @@ class Tree(BaseModel, extra="forbid", frozen=True):
 
     _documents : dict[Path, dict] = PrivateAttr(default_factory=dict)
     _texts     : dict[Path, str]  = PrivateAttr(default_factory=dict)
+
+    @property
+    def domain(self) -> str:
+        """
+        Reads the domain the `Homepage` address names, meaning the address
+        without its scheme or its path, which the repository carries as its
+        homepage and its Pages site takes as its domain.
+        """
+        return urlsplit(self.homepage).netloc
 
     @property
     def homepage(self) -> str:
@@ -46,6 +56,14 @@ class Tree(BaseModel, extra="forbid", frozen=True):
             path: {name: Job.model_validate(job) for name, job in jobs.items()}
             for path, jobs in self.workflows.items()
         }
+
+    @property
+    def keywords(self) -> list[str]:
+        """
+        Reads the keywords `[project]` in `pyproject.toml` declares, which
+        are the repository's topics.
+        """
+        return self.pyproject["project"]["keywords"]
 
     @cached_property
     def manifests(self) -> list[Path]:

@@ -34,7 +34,7 @@ def test_a_rule_key_the_table_lacks_is_rejected():
         Advice.parsed(declared)
 
 
-def test_reply_appends_an_advisorys_details_after_its_own_text():
+def test_reply_appends_the_details_of_an_advisory_after_its_own_text():
     """
     Pins that the text a verdict holds under an advisory's key follows that
     advisory's own text in the reply, while an advisory holding none reads

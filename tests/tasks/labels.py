@@ -5,7 +5,7 @@ task with every `gh` command answered by `pytest-subprocess`, so no test
 reaches GitHub.
 """
 
-from common.tasks      import TaskLoader
+from common.tasks      import Lister, TaskLoader
 from pytest            import raises
 from pytest_subprocess import FakeProcess
 from subprocess        import CalledProcessError
@@ -29,17 +29,29 @@ def test_a_refused_label_write_stops_the_sync(
 
 
 def test_stray_names_only_the_labels_the_registry_does_not_declare(
-    fp        : FakeProcess,
+    listed    : Lister,
     load_task : TaskLoader
 ):
     """
     Asserts that the labels listed for the user to keep or delete by hand
-    are the ones the repository carries beyond the registry, and never a
-    label the registry declares that the repository lacks.
+    are the ones the repository carries beyond the registry on any page of
+    its listing, and never a label the registry declares that the repository
+    lacks.
     """
-    fp.register(
-        ["gh", "api", "repos/{owner}/{repo}/labels", "--paginate", fp.any()],
-        stdout = "🐚 shell\nretired\n"
+    listed(
+        "labels",
+        [{
+            "color"       : "0a0b0c",
+            "description" : "Shells",
+            "id"          : 1,
+            "name"        : "🐚 shell"
+        }],
+        [{
+            "color"       : "ededed",
+            "description" : None,
+            "id"          : 2,
+            "name"        : "retired"
+        }]
     )
 
     assert load_task(".mise/tasks/gha/sync/labels.py").Mirror(

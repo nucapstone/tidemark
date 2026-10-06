@@ -9,10 +9,9 @@ from common.granules import STARTED, whole
 from datetime        import timedelta
 from math            import pi, radians
 from numpy           import array
-from pathlib         import Path
 from polars          import col, concat
 from pydantic        import ValidationError
-from pytest          import approx, raises
+from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, raises
 
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY
@@ -35,6 +34,35 @@ def cells(name: str, table: str) -> list[str]:
     ]
 
     return row
+
+
+@fixture(scope="module")
+def revisited(tmp_path_factory: TempPathFactory) -> Schedule:
+    """
+    Computes the schedule once for the module, from a fetch that kept one
+    pass over the Bar Harbor gauge in two cycles a repeat period apart,
+    with the data root pointed at a directory of its own until the schedule
+    is computed.
+    """
+    root = tmp_path_factory.mktemp("repository")
+    (root / "data").mkdir()
+
+    with MonkeyPatch.context() as patch:
+        patch.setattr(Store, "repository", classmethod(lambda cls: root))
+        subset = Subset.over()
+        subset.directory.mkdir(parents=True)
+
+        for cycle_number, started in (
+            (29, STARTED),
+            (30, STARTED + timedelta(days=21))
+        ):
+            whole(
+                subset.directory / f"cycle-{cycle_number}.nc",
+                cycle_number = cycle_number,
+                started      = started
+            )
+
+        return Schedule.computed()
 
 
 def test_a_half_swath_of_a_pass_lies_abeam_its_track_on_either_side():
@@ -109,7 +137,8 @@ def test_a_pass_whose_swath_covers_no_gauge_takes_no_half_swath():
     assert len(uncovered.swaths) == len(shipped.swaths)
 
 
-def test_a_schedule_computed_over_no_fetched_pass_holds_no_look(data: Store):
+@mark.usefixtures("data")
+def test_a_schedule_computed_over_no_fetched_pass_holds_no_look():
     """
     Asserts that computing the schedule over a clone that fetched no pass
     dates no cycle and lists no look, while the counts still list every
@@ -132,26 +161,25 @@ def test_a_schedule_drifts_nowhere_from_itself():
     assert shipped.drift(shipped) == []
 
 
-def test_a_schedule_of_one_pass_over_two_cycles_passes_every_check(data: Store):
+@mark.parametrize("table", Schedule.model_fields)
+def test_a_schedule_of_one_pass_over_two_cycles_passes_every_check(
+    revisited : Schedule,
+    table     : str
+):
     """
     Asserts that a fetch keeping one pass over the Bar Harbor gauge in two
-    cycles a repeat period apart computes every table through its step's
-    check, each holding a row.
+    cycles a repeat period apart computes each table through its step's
+    check, holding a row.
     """
-    subset = Subset.over()
-    subset.directory.mkdir(parents=True)
+    assert not getattr(revisited, table).is_empty()
 
-    for cycle_number, started in ((29, STARTED), (30, STARTED + timedelta(days=21))):
-        whole(
-            subset.directory / f"cycle-{cycle_number}.nc",
-            cycle_number = cycle_number,
-            started      = started
-        )
 
-    schedule = Schedule.computed()
-
-    assert all(not table.is_empty() for _, table in schedule)
-    assert schedule.looks["seen"].all()
+def test_a_schedule_of_one_pass_over_two_cycles_sees_each_look_due(revisited: Schedule):
+    """
+    Asserts that each look due at a gauge the one pass covers in either
+    cycle is one the fetch kept.
+    """
+    assert revisited.looks["seen"].all()
 
 
 def test_a_table_missing_a_column_is_refused_as_invalid():
@@ -315,7 +343,8 @@ def test_the_shipped_schedule_counts_every_gauge_the_catalog_ships():
     )
 
 
-def test_the_shipped_schedule_reads_back_what_a_write_wrote(scheduled: Path):
+@mark.usefixtures("scheduled")
+def test_the_shipped_schedule_reads_back_what_a_write_wrote():
     """
     Asserts that each table a write puts in the package reads back as it was
     written, through the copies the test owns.

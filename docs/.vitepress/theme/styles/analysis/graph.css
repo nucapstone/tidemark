@@ -2,13 +2,14 @@
    line drawn from the color of the step it leaves into the color of the step it reaches,
    and each edge lays a short bar on the border it leaves from and the one it lands on. */
 .tm-dag-frame {
-  position      : relative;
-  border        : var(--tm-hairline);
-  border-radius : 8px;
-  background    : var(--vp-c-bg-alt);
-  padding       : 0.9rem 2.2rem 0.9rem 0.8rem;
-  width         : 100%;
-  box-sizing    : border-box;
+  position       : relative;
+  container-type : inline-size;
+  border         : var(--tm-hairline);
+  border-radius  : 8px;
+  background     : var(--vp-c-bg-alt);
+  padding        : 0.9rem 2.2rem 0.9rem 0.8rem;
+  width          : 100%;
+  box-sizing     : border-box;
 }
 
 .tm-dag-plate svg {
@@ -30,8 +31,13 @@
 }
 
 .tm-dag-edge,
-.tm-dag-sill,
-.tm-dag-step { transition: opacity var(--tm-time-fade) var(--tm-glide); }
+.tm-dag-sill { transition: opacity var(--tm-time-fade) var(--tm-glide); }
+
+.tm-dag-step {
+  transition-duration        : var(--tm-time-fade);
+  transition-property        : opacity, filter;
+  transition-timing-function : var(--tm-glide);
+}
 
 .tm-dag-edge,
 .tm-dag-sill { fill: none; }
@@ -85,6 +91,62 @@
 
 .tm-dag-tint { stroke: none; }
 
+/* Each step a held one came from is washed in Cashmere's mark step and each it ends up in in
+   Toronto's, the warm wash mixed stronger on the light ground, where Cashmere reads paler. */
+.tm-dag-tint[data-side='from'] { fill: color-mix(in oklab, var(--tr-sand) 60%, var(--vp-c-bg-alt)); }
+
+.tm-dag-tint[data-side='into'] { fill: color-mix(in oklab, var(--tr-trace) 40%, var(--vp-c-bg-alt)); }
+
+.dark .tm-dag-tint[data-side='from'] { fill: color-mix(in oklab, var(--tr-sand) 40%, var(--vp-c-bg-alt)); }
+
+/* A run sets back every step it leaves out, rules each step it has yet to reach in dashes, runs
+   a ring once round the step computing as a shadow in that step's own hue lifts it, and fills
+   each step it has computed, every edge into a step it has reached coming up at full strength. */
+.tm-dag-ring {
+  visibility        : hidden;
+  fill              : none;
+  stroke            : var(--tm-dag-ink);
+  stroke-width      : 2.4;
+  stroke-dasharray  : 100;
+  stroke-dashoffset : 100;
+  stroke-linecap    : round;
+}
+
+.tm-dag[data-run='1'] {
+  :is(.tm-dag-edge, .tm-dag-sill) { opacity: 0.1; }
+
+  .tm-dag-edge[data-run='lit'] { opacity: 1; }
+
+  .tm-dag-step[data-run='out'] { opacity: 0.2; }
+
+  .tm-dag-box { transition: fill var(--tm-time-fade) var(--tm-glide), stroke var(--tm-time-fade) var(--tm-glide); }
+
+  [data-run='due'] .tm-dag-box {
+    stroke           : var(--vp-c-text-3);
+    stroke-dasharray : 2 2.5;
+  }
+
+  [data-run='now'] { filter: drop-shadow(0 4px 7px color-mix(in oklab, var(--tm-dag-ink) 42%, transparent)); }
+
+  :is([data-run='now'], [data-run='done']) .tm-dag-box {
+    stroke       : var(--tm-dag-ink);
+    stroke-width : 1.8;
+  }
+
+  [data-run='now'] .tm-dag-ring {
+    visibility : visible;
+    animation  : tm-dag-ring var(--tm-time-compute) linear forwards;
+  }
+
+  [data-run='done'] .tm-dag-box { fill: color-mix(in oklab, var(--tm-dag-ink) 16%, var(--vp-c-bg)); }
+
+  [data-run='done'] .tm-dag-name { font-weight: 700; }
+}
+
+@keyframes tm-dag-ring {
+  to { stroke-dashoffset: 0; }
+}
+
 .tm-dag-waterline {
   fill             : none;
   stroke           : var(--vp-c-text-3);
@@ -111,4 +173,334 @@
   height     : 13px;
   border     : 3px solid var(--tm-mark-ink);
   background : var(--vp-c-bg);
+}
+
+/* The step's card, its band standing the layer staff beside the step written as its function and
+   closing on its kind, its sentence beneath, and its well naming the steps it reads and the steps
+   reading it, each row ringed and its names tinted in that side's wash. */
+.tm-step {
+  width       : min(21.5rem, calc(100vw - 1.5rem));
+  font-size   : 0.78rem;
+  line-height : 1.55;
+  color       : var(--vp-c-text-1);
+
+  & code {
+    border-radius : 3px;
+    background    : var(--vp-code-bg);
+    padding       : 0.05em 0.3em;
+    font-family   : var(--vp-font-family-mono);
+    font-size     : 0.92em;
+    color         : var(--vp-code-color);
+  }
+}
+
+.tm-step-band {
+  display     : flex;
+  align-items : center;
+  gap         : 0.6rem;
+  padding     : 0.55rem 0.8rem 0.5rem;
+}
+
+.tm-step-staff {
+  display     : inline-grid;
+  flex-shrink : 0;
+  gap         : 2px;
+
+  & i {
+    width         : 8px;
+    height        : 2px;
+    border-radius : 1px;
+    background    : var(--vp-c-divider);
+  }
+
+  & i.on {
+    width      : 12px;
+    background : var(--tm-card-hue);
+  }
+}
+
+.tm-step-sig {
+  min-width     : 0;
+  font-family   : var(--vp-font-family-mono);
+  font-size     : 0.86rem;
+  overflow-wrap : anywhere;
+
+  & b {
+    font-weight    : 800;
+    letter-spacing : -0.01em;
+    color          : var(--tm-step-text);
+  }
+}
+
+.tm-step-args {
+  font-weight : 300;
+  color       : var(--vp-c-text-2);
+}
+
+.tm-step-tag {
+  margin-left   : auto;
+  border-radius : 4px;
+  background    : color-mix(in srgb, var(--tm-card-hue) 22%, var(--vp-c-bg-elv));
+  padding       : 0.05rem 0.4rem;
+  color         : var(--tm-step-text);
+}
+
+.tm-step-says {
+  margin  : 0;
+  padding : 0.6rem 0.8rem 0.7rem;
+  color   : var(--vp-c-text-2);
+}
+
+.tm-step-links {
+  display : grid;
+  gap     : 0.45rem;
+  padding : 0.55rem 0.8rem 0.65rem;
+}
+
+.tm-step-link {
+  display     : flex;
+  align-items : baseline;
+  gap         : 0.45rem;
+}
+
+.tm-step-ring {
+  flex-shrink   : 0;
+  align-self    : flex-start;
+  width         : 10px;
+  height        : 10px;
+  margin-top    : 0.22rem;
+  border        : 2.5px solid var(--ring);
+  border-radius : 50%;
+  background    : var(--vp-c-bg);
+  box-sizing    : border-box;
+}
+
+.tm-step-label {
+  min-width : 3.9rem;
+  color     : var(--word);
+}
+
+.tm-step-names {
+  display     : inline-flex;
+  flex        : 1 1 0;
+  flex-wrap   : wrap;
+  align-items : baseline;
+  gap         : 0.25rem;
+  min-width   : 0;
+}
+
+.tm-step-chip {
+  border-radius : 3px;
+  background    : color-mix(in oklch, var(--ring) 32%, var(--vp-c-bg-alt));
+  padding       : 0.05em 0.35em;
+  font-family   : var(--vp-font-family-mono);
+  font-size     : 0.72rem;
+  color         : var(--vp-c-text-1);
+}
+
+.tm-step-count {
+  display      : inline-flex;
+  align-items  : center;
+  gap          : 0.2rem;
+  margin-left  : auto;
+  padding-left : 0.5rem;
+  font-family  : var(--vp-font-family-mono);
+  font-size    : 0.72rem;
+  color        : var(--vp-c-text-2);
+  white-space  : nowrap;
+}
+
+.tm-step-glyph svg {
+  display      : block;
+  width        : 12px;
+  height       : 12px;
+  fill         : none;
+  stroke       : var(--ring);
+  stroke-width : 1.4;
+
+  & circle {
+    fill   : var(--ring);
+    stroke : none;
+  }
+}
+
+/* The command line over the drawing, a raised strip with a rule in the link's hue down its left
+   edge, whose bands fill one per step behind its words as a run computes. */
+.tm-dag-line {
+  position      : relative;
+  display       : flex;
+  align-items   : center;
+  gap           : 0.55rem;
+  min-height    : 44px;
+  margin-bottom : 0.8rem;
+  border-radius : 8px;
+  background    : var(--vp-c-bg-elv);
+  padding       : 0.35rem 0.4rem 0.35rem 0.95rem;
+  overflow      : hidden;
+  box-shadow    : inset 2px 0 0 var(--tm-dag-line-rule, var(--tm-link)),
+    0 0 0 1px var(--tm-dag-line-ring, var(--vp-c-divider)), var(--tm-lift);
+  font-family   : var(--vp-font-family-mono);
+  font-size     : 0.82rem;
+  line-height   : 1.5;
+
+  & > :not(.tm-dag-bands, .visually-hidden) {
+    position : relative;
+    z-index  : 1;
+  }
+
+  &[data-invalid] {
+    --tm-dag-line-rule : var(--vp-c-danger-1);
+    --tm-dag-line-ring : color-mix(in oklab, var(--vp-c-danger-1) 45%, var(--vp-c-divider));
+  }
+}
+
+.tm-dag-line-prompt { color: var(--vp-c-text-3); }
+
+.tm-dag-line-said {
+  color       : var(--vp-c-text-1);
+  white-space : nowrap;
+}
+
+/* The step's slot holds the longest name the graph declares, so a name typed in or completed
+   never moves the mark or the return beside it. */
+.tm-dag-line-entry {
+  position : relative;
+  flex     : none;
+}
+
+.tm-dag-line-field,
+.tm-dag-line-ghost {
+  padding     : 0 0 1px;
+  font        : inherit;
+  font-weight : 700;
+}
+
+.tm-dag-line-field {
+  position      : relative;
+  width         : 100%;
+  border        : 0;
+  border-bottom : 1.5px solid color-mix(in oklab, var(--tm-link) 45%, transparent);
+  background    : transparent;
+  color         : var(--tm-link);
+  caret-color   : var(--tm-link);
+  outline       : none;
+  transition    : border-color var(--tm-time-hover) var(--tm-glide);
+
+  &:focus { border-bottom-color: var(--tm-link); }
+
+  &:read-only { caret-color: transparent; }
+}
+
+.tm-dag-line-ghost {
+  position       : absolute;
+  inset          : 0 0 auto;
+  color          : var(--vp-c-text-3);
+  white-space    : pre;
+  pointer-events : none;
+}
+
+.tm-dag-line-written { visibility: hidden; }
+
+.tm-dag-line[data-invalid] .tm-dag-line-field {
+  border-bottom-color : var(--vp-c-danger-1);
+  color               : var(--vp-c-danger-1);
+  caret-color         : var(--vp-c-danger-1);
+}
+
+/* VitePress's own danger red marks a name the graph does not declare, the palette declaring no
+   red of its own. */
+.tm-dag-line-mark {
+  display     : grid;
+  flex        : none;
+  place-items : center;
+  width       : 18px;
+  height      : 18px;
+  opacity     : 0;
+  scale       : 0.5;
+  transition  : opacity var(--tm-time-fade) var(--tm-glide), scale var(--tm-time-move) var(--tm-glide);
+
+  & svg {
+    width          : 16px;
+    height         : 16px;
+    fill           : none;
+    stroke         : var(--vp-c-danger-1);
+    stroke-width   : 1.7;
+    stroke-linecap : round;
+  }
+}
+
+.tm-dag-line[data-invalid] .tm-dag-line-mark {
+  opacity : 1;
+  scale   : 1;
+}
+
+.tm-dag-line-return {
+  display       : grid;
+  flex          : none;
+  place-items   : center;
+  width         : 30px;
+  height        : 30px;
+  margin-left   : auto;
+  border        : 0;
+  border-radius : 6px;
+  background    : color-mix(in oklab, var(--tm-link) 12%, var(--vp-c-bg-elv));
+  padding       : 0;
+  color         : var(--tm-link);
+  cursor        : pointer;
+  transition    : background var(--tm-time-hover) var(--tm-glide);
+
+  &:hover { background: color-mix(in oklab, var(--tm-link) 22%, var(--vp-c-bg-elv)); }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-link);
+    outline-offset : 2px;
+  }
+
+  & svg {
+    width           : 15px;
+    height          : 15px;
+    fill            : none;
+    stroke          : currentcolor;
+    stroke-width    : 1.6;
+    stroke-linecap  : round;
+    stroke-linejoin : round;
+  }
+}
+
+.tm-dag-bands {
+  position       : absolute;
+  inset          : 0;
+  z-index        : 0;
+  display        : flex;
+  pointer-events : none;
+
+  & i {
+    flex       : 1 1 0;
+    box-shadow : inset -1px 0 0 color-mix(in oklab, var(--vp-c-divider) 70%, transparent);
+  }
+
+  & b {
+    display          : block;
+    height           : 100%;
+    background       : color-mix(in oklab, var(--tm-dag-band-ink) 20%, transparent);
+    transform        : scaleX(0);
+    transform-origin : left center;
+  }
+
+  & [data-stage='now'] b {
+    transform  : scaleX(1);
+    transition : transform var(--tm-time-compute) linear;
+  }
+
+  & [data-stage='done'] b { transform: scaleX(1); }
+}
+
+/* On a phone's column the line sets its words a size smaller, so the longest name and the return
+   beside it still fit on the one line. */
+@container (max-width: 380px) {
+  .tm-dag-line {
+    gap          : 0.4rem;
+    padding-left : 0.75rem;
+    font-size    : 0.72rem;
+  }
 }
