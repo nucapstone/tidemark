@@ -24,10 +24,11 @@ RECORDS = [
 ]
 
 
-@fixture
+@fixture(scope="module")
 def identity() -> Identity:
     """
-    Builds the identity page's tables over the shipped palette.
+    Builds the identity page's tables over the shipped palette once for
+    every case below, each of which only reads it.
     """
     return Identity()
 

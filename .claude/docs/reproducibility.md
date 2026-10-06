@@ -32,7 +32,7 @@ tidemark/
 │                       drawings under pages/figures/, the annotated bibliography, the
 │                       badge and logo assets, and the site's own tooling
 ├── src/tidemark/       The namespace package, one subpackage per subject as each lands
-└── tests/              The suite, its conftest and common/ helpers, and its fixtures/
+└── tests/              The suite, its conftest files and common/ helpers, and its fixtures/
 ```
 
 The repository root holds only the files a tool requires there, meaning the manifest and its lockfile, git's `.gitattributes` and `.gitignore`, the citation, and the license, because every other file at the root is one a reader passes before reaching the code. The README and the templates sit under `.github/`, the version pins in `.mise/config.toml`, and each tool's configuration in the folder holding the code it governs, split per folder where that code spans several, so the site's `tsconfig.json`, `vitest.config.ts`, `knip.ts`, and `.oxlintrc.json` sit under `docs/.vitepress/` and the Python tools read their `[tool.*]` tables in the manifest.

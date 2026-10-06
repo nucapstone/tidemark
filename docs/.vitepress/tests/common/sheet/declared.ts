@@ -2,14 +2,17 @@ import { formatHex8 }                                         from 'culori'
 import type { Declaration, RGBColor, TokenOrValue, Variable } from 'lightningcss'
 
 /**
- * The bare number a declaration sets, such as an opacity, or a count a custom
- * property sets as its one token, to the thousandth, since the parser holds one
- * in single precision.
+ * The bare number a declaration sets, such as an opacity, a whole number the
+ * parser types as an integer, such as a `z-index`, or a count a custom property
+ * sets as its one token, to the thousandth, since the parser holds one in single
+ * precision.
  */
 const amountOf = (setting: Declaration): number | undefined => {
   const [only, ...rest] = tokensOf(setting)
   const counted = only?.type === 'token' && only.value.type === 'number' && rest.length === 0 ? only.value.value : undefined
-  const held    = typeof setting.value === 'number' ? setting.value : counted
+  const whole   = setting.value as { type?: unknown, value?: unknown }
+  const integer = whole.type === 'integer' && typeof whole.value === 'number' ? whole.value : undefined
+  const held    = typeof setting.value === 'number' ? setting.value : integer ?? counted
   return held === undefined ? undefined : thousandth(held)
 }
 
@@ -23,6 +26,17 @@ const colorsIn = (value: unknown): string[] => picked(value, node => {
     ? formatHex8({ alpha, b: b / 255, g: g / 255, mode: 'rgb', r: r / 255 })
     : undefined
 })
+
+/**
+ * The keyword a declaration sets where the parser types its whole value as that
+ * keyword alone, such as the `relative` of a `position`.
+ */
+const keywordOf = (setting: Declaration): string | undefined => {
+  const whole = setting.value as { type?: unknown }
+  return typeof whole === 'object' && whole !== null && Object.keys(whole).length === 1 && typeof whole.type === 'string'
+    ? whole.type
+    : undefined
+}
 
 /**
  * Whether a custom property's whole value is `initial`, which leaves it unset.
@@ -123,6 +137,7 @@ export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, typ
 export class Declared {
   readonly amount  : number | undefined
   readonly colors  : string[]
+  readonly keyword : string | undefined
   readonly name    : string
   readonly numbers : number[]
   readonly percent : number | undefined
@@ -137,6 +152,7 @@ export class Declared {
     const shown  = (setting as { value?: { value?: { type: string, value: number } } }).value?.value
     this.amount  = amountOf(setting)
     this.colors  = colorsIn(setting.value)
+    this.keyword = keywordOf(setting)
     this.name    = nameOf(setting)
     this.numbers = numbersIn(setting.value)
     this.percent = shown?.type === 'percentage' ? Math.round(shown.value * 10_000) / 100 : undefined

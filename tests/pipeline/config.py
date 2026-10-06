@@ -13,30 +13,16 @@ over, covering:
 - The order a span's days have to run in, and the instants that bound it
 """
 
-from contextlib import chdir
-from datetime   import UTC, date, datetime
-from fnmatch    import fnmatch
-from pathlib    import Path
-from polars     import DataFrame, Int64
-from pydantic   import TypeAdapter, ValidationError
-from pytest     import mark, param, raises
+from common.tasks import ManifestWriter
+from contextlib   import chdir
+from datetime     import UTC, date, datetime
+from fnmatch      import fnmatch
+from pathlib      import Path
+from polars       import DataFrame, Int64
+from pydantic     import TypeAdapter, ValidationError
+from pytest       import mark, param, raises
 
 from tidemark.pipeline.config import Box, Days, Names, PipelineConfig, Quality, Reference, Span, Variant, to_kebab
-from tidemark.storage.store   import Store
-
-
-def settings(table: str):
-    """
-    Writes a `pyproject.toml` beside the package's own `data/` whose
-    `[tool.tidemark]` table holds `table`.
-
-    Args:
-        table: The lines of the table, each a kebab-case key and its value.
-    """
-    (Store.repository() / "pyproject.toml").write_text(
-        f"[tool.tidemark]\n{table}\n",
-        encoding = "utf-8"
-    )
 
 
 @mark.usefixtures("data")
@@ -188,12 +174,12 @@ def test_a_span_of_one_day_is_accepted():
 
 
 @mark.usefixtures("data")
-def test_a_typed_value_outranks_the_file():
+def test_a_typed_value_outranks_the_file(manifest: ManifestWriter):
     """
     Asserts that a value passed in, which is what a `--radius-m` flag
     supplies, wins over the file while the rest of the table still applies.
     """
-    settings("radius-m = 250\nmin-coast-distance-m = 40")
+    manifest("[tool.tidemark]\nradius-m = 250\nmin-coast-distance-m = 40\n")
     config = PipelineConfig(radius_m=1234)
 
     assert config.radius_m             == 1234
@@ -216,12 +202,12 @@ def test_falls_back_to_the_defaults_without_a_file():
 
 
 @mark.usefixtures("data")
-def test_reads_the_table():
+def test_reads_the_table(manifest: ManifestWriter):
     """
     Asserts that a field the `[tool.tidemark]` table sets reaches the model
     and that a field the table leaves out keeps its default.
     """
-    settings('radius-m = 250\nreference = "ellipsoid"')
+    manifest('[tool.tidemark]\nradius-m = 250\nreference = "ellipsoid"\n')
     config = PipelineConfig()
 
     assert config.radius_m             == 250
@@ -230,12 +216,12 @@ def test_reads_the_table():
 
 
 @mark.usefixtures("data")
-def test_refuses_a_key_the_model_does_not_declare():
+def test_refuses_a_key_the_model_does_not_declare(manifest: ManifestWriter):
     """
     Asserts that `extra="forbid"` turns a misspelled or retired key in the
     table into an error rather than a silently ignored line.
     """
-    settings("radius-km = 5")
+    manifest("[tool.tidemark]\nradius-km = 5\n")
 
     with raises(ValidationError, match="radius-km"):
         PipelineConfig()
@@ -258,13 +244,16 @@ def test_the_box_stays_a_tuple_that_names_its_edges():
 
 
 @mark.usefixtures("data")
-def test_the_file_is_read_from_the_install_record(tmp_path: Path):
+def test_the_file_is_read_from_the_install_record(
+    manifest : ManifestWriter,
+    tmp_path : Path
+):
     """
     Asserts that the table is read from the `pyproject.toml` beside the
     package's own `data/` rather than from the working directory, so a run
     from a subdirectory reads the same choices.
     """
-    settings("radius-m = 375")
+    manifest("[tool.tidemark]\nradius-m = 375\n")
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
 

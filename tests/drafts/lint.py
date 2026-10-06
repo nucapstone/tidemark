@@ -12,6 +12,7 @@ from io      import StringIO
 from pathlib import Path
 from pytest  import CaptureFixture, MonkeyPatch, mark, param
 
+from drafts       import lint
 from drafts.lint  import Body, Spec, Violation, main
 from drafts.rules import Line
 
@@ -507,7 +508,7 @@ def test_main_reads_a_draft_from_standard_input(
     """
     Pins that `-` reads the draft from standard input and labels it `stdin`.
     """
-    monkeypatch.setattr("drafts.lint.stdin", StringIO("A footgun.\n"))
+    monkeypatch.setattr(lint, "stdin", StringIO("A footgun.\n"))
     assert (main(["-"]), capfd.readouterr().out.strip()) == (
         1, "stdin:1: banned word ('footgun') -> A footgun."
     )
@@ -521,7 +522,7 @@ def test_main_without_a_draft_prints_the_usage_and_returns_two(
     error stream.
     """
     usage = StringIO()
-    monkeypatch.setattr("drafts.lint.stderr", usage)
+    monkeypatch.setattr(lint, "stderr", usage)
 
     assert (main([]), usage.getvalue()) == (
         2, "usage: lint.py <draft.md|-> [<draft.md> ...]\n"

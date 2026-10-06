@@ -48,3 +48,10 @@ describe('the counts the card sets', () => {
     expect(CYCLE.declaredFor(name)['font-variant-numeric']?.values).toStrictEqual(['tabular-nums'])
   })
 })
+
+describe('the side column', () => {
+  it('stands over the fan beneath its words, positioned on a layer of its own', () => {
+    const side = CYCLE.declaredFor('tm-cycle-side')
+    expect([side.position?.keyword, side['z-index']?.amount]).toStrictEqual(['relative', 1])
+  })
+})

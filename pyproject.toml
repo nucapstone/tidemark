@@ -74,6 +74,7 @@ dev = [
     "pytest-socket",
     "pytest-subprocess",
     "syrupy",
+    "time-machine",
     "tree-sitter",
     "tree-sitter-bash"
 ]

@@ -16,9 +16,9 @@ checkout's own lockfile.
 from collections.abc import Callable
 from common.audit    import Copy
 from common.hooks    import Command
+from common.tasks    import Placer
 from fnmatch         import fnmatchcase
-from os              import pathsep
-from pytest          import MonkeyPatch, TempPathFactory, fixture, mark, param
+from pytest          import MonkeyPatch, fixture, mark, param
 from re              import MULTILINE, search
 
 type Calls = Callable[[], list[str]]
@@ -37,7 +37,7 @@ def checked(copy: Copy) -> int:
 
 
 @fixture
-def calls(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory) -> Calls:
+def calls(monkeypatch: MonkeyPatch, placed: Placer) -> Calls:
     """
     Puts a stand-in for each of `mise`, `uv`, and `bun` ahead of the real
     ones on the path, and returns a reader of the calls they write, one
@@ -49,31 +49,24 @@ def calls(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory) -> Calls:
     the copy's root, and it exits 1 where its call matches the shell pattern
     `FAILING` holds.
     """
-    carried  = ("MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
-    folder   = tmp_path_factory.mktemp("stand-ins")
+    carried = ("MISE_LOCKED_SCOPES", "MISE_LOG_LEVEL", "MISE_QUIET")
+    folder  = placed(
+        'call="'
+        + "".join(f"${{{variable}:+{variable}=${variable} }}" for variable in carried)
+        + '${0##*/} $*"\n'
+        'echo "$call" >> "$CALLS"\n'
+        f'[ "$call" = "{LOCK}" ] && eval "$LOCKING"\n'
+        '[ -n "$FAILING" ] && case "$call" in $FAILING) exit 1 ;; esac\n'
+        "exit 0\n",
+        "bun",
+        "mise",
+        "uv"
+    )
     received = folder / "calls"
-
-    for name in ("bun", "mise", "uv"):
-        stand_in = folder / name
-        stand_in.write_text(
-            "#!/bin/sh\n"
-            'call="'
-            + "".join(
-                f"${{{variable}:+{variable}=${variable} }}" for variable in carried
-            )
-            + '${0##*/} $*"\n'
-            'echo "$call" >> "$CALLS"\n'
-            f'[ "$call" = "{LOCK}" ] && eval "$LOCKING"\n'
-            '[ -n "$FAILING" ] && case "$call" in $FAILING) exit 1 ;; esac\n'
-            "exit 0\n",
-            encoding = "utf-8"
-        )
-        stand_in.chmod(0o755)
 
     for variable in carried:
         monkeypatch.delenv(variable, raising=False)
     monkeypatch.setenv("CALLS", str(received))
-    monkeypatch.setenv("PATH", str(folder), prepend=pathsep)
 
     return lambda: received.read_text(encoding="utf-8").splitlines()
 

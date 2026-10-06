@@ -19,15 +19,16 @@
         "culori"       : "4.0.2",
         "d3-geo"       : "3.1.1",
         "happy-dom"    : "20.14.5",
-        "katex"        : "0.16.47",
+        "katex"        : "0.18.2",
         "knip"         : "6.37.0",
         "lightningcss" : "1.33.0",
         "oxlint"       : "1.83.0",
-        "smol-toml"    : "1.8.0",
+        "smol-toml"    : "1.9.0",
         "typescript"   : "7.0.2",
         "vite"         : "8.3.0",
         "vitepress"    : "2.0.0-alpha.20",
         "vitest"       : "5.0.1",
         "vue"          : "3.5.43"
-    }
+    },
+    "overrides"       : {"katex": "0.18.2"}
 }

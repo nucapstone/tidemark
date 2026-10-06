@@ -7,7 +7,7 @@ extends from what the deployed site already holds.
 """
 
 from common.services  import Answered, Answering
-from common.tasks     import TaskLoader
+from common.tasks     import ManifestWriter, TaskLoader
 from coverage.results import Numbers
 from json             import dumps, loads
 from pathlib          import Path
@@ -100,7 +100,7 @@ def commit(monkeypatch: MonkeyPatch):
 
 
 @fixture
-def measured(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+def measured(manifest: ManifestWriter, tmp_path: Path) -> Path:
     """
     Enters a directory holding the summary each suite's coverage run leaves,
     the Python suite missing ten of its ninety statements and the site's
@@ -114,11 +114,10 @@ def measured(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
             ".cache/coverage/site/coverage-summary.json": {"total": site(10, 10)}
         }
     )
-    (tmp_path / "pyproject.toml").write_text(
+    manifest(
         '[project.urls]\nHomepage = "https://example.test/"\n\n'
         '[tool.coverage.json]\noutput = "summaries/python.json"\n'
     )
-    monkeypatch.chdir(tmp_path)
 
     return tmp_path
 

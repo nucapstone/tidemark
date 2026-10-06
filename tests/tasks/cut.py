@@ -7,7 +7,7 @@ Each path's commands are compared against a plain snapshot under
 """
 
 from collections.abc   import Callable
-from common.tasks      import Lister, TaskLoader
+from common.tasks      import Lister, ManifestWriter, TaskLoader
 from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
@@ -28,11 +28,10 @@ GENERATED = (
 
 @fixture
 def cut(
-    fp          : FakeProcess,
-    listed      : Lister,
-    load_task   : TaskLoader,
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
+    fp        : FakeProcess,
+    listed    : Lister,
+    load_task : TaskLoader,
+    manifest  : ManifestWriter
 ) -> DraftLoader:
     """
     Writes a scratch manifest carrying version `0.2.0` and enters its
@@ -46,11 +45,7 @@ def cut(
         A loader that imports the cut task against those answers and builds
         the draft of the manifest's version.
     """
-    (tmp_path / "pyproject.toml").write_text(
-        '[project]\nversion = "0.2.0"\n',
-        encoding = "utf-8"
-    )
-    monkeypatch.chdir(tmp_path)
+    manifest('[project]\nversion = "0.2.0"\n')
 
     def load(releases: list[dict], returncode: int = 0) -> Any:
         """

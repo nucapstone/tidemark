@@ -12,11 +12,13 @@ from pathlib      import Path
 from pytest       import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from subprocess   import run
 from time         import time
-from types        import SimpleNamespace
 
+from hooks          import sweep as hook
 from hooks.paths    import Checkout
 from hooks.protocol import Advice, Verdict
 from hooks.sweep    import Sweep, Volume, main
+
+FLOOR = Advice.declared().scratch.floor_bytes
 
 
 @fixture
@@ -62,7 +64,7 @@ def entry(
 
 
 @mark.parametrize(
-    ("name", "hours", "inner", "stale"),
+    ("name", "hours", "inner", "swept"),
     [
         param("tidemark-47-probe.abc123.junk", 0, None, True, id="junked-just-now"),
         param("tidemark-47-probe.abc123", 4 * 24, None, True, id="idle-four-days"),
@@ -75,8 +77,8 @@ def test_the_sweep_removes_a_junked_or_idle_entry(
     hours : float,
     inner : float | None,
     name  : str,
-    stale : bool,
-    sweep : Sweep
+    sweep : Sweep,
+    swept : bool
 ):
     """
     Asserts that the sweep removes an entry renamed to end in `.junk` at
@@ -90,19 +92,15 @@ def test_the_sweep_removes_a_junked_or_idle_entry(
         sweep = sweep
     )
 
-    assert (folder in sweep.stale) is stale
+    assert (folder in sweep.stale) is swept
 
 
-def test_a_checkout_with_no_workspace_is_never_measured(monkeypatch: MonkeyPatch):
+@mark.parametrize("free", [0], ids=["no-free-space"], indirect=True)
+def test_a_checkout_with_no_workspace_is_never_measured():
     """
     Asserts that a checkout with no workspace above it, such as a clone on a
     CI runner, reads as having room whatever its disk holds.
     """
-    monkeypatch.setattr(
-        "hooks.sweep.disk_usage",
-        lambda path: SimpleNamespace(free=0)
-    )
-
     assert Volume(checkout=Checkout(root=Path("/tmp/plain-clone"))).low is False
 
 
@@ -169,7 +167,7 @@ def test_the_detached_removal_runs_as_its_own_process(monkeypatch: MonkeyPatch):
     """
     entry("tidemark-47-probe.abc123.junk", Sweep())
     monkeypatch.setenv("PYTHONPATH", str(Checkout.repository() / ".claude"))
-    monkeypatch.setattr("hooks.sweep.Popen", run)
+    monkeypatch.setattr(hook, "Popen", run)
 
     Sweep().clear()
 
@@ -274,7 +272,8 @@ def test_the_sweep_runs_as_a_module(
     """
     folder = entry("tidemark-47-probe.abc123", Sweep(), hours=4 * 24)
     monkeypatch.setattr(
-        "hooks.sweep.argv",
+        hook,
+        "argv",
         ["sweep", *(arg.format(folder=folder) for arg in argv)]
     )
 
@@ -335,7 +334,8 @@ def test_the_sweep_hands_the_removal_to_a_detached_process(
     """
     started = []
     monkeypatch.setattr(
-        "hooks.sweep.Popen",
+        hook,
+        "Popen",
         lambda argv, **options: started.append((argv, options["start_new_session"]))
     )
 
@@ -351,15 +351,14 @@ def test_the_sweep_hands_the_removal_to_a_detached_process(
 @mark.parametrize(
     ("free", "advice"),
     [
-        param(-1, ("session", "disk"), id="under-the-floor"),
-        param(0, ("session",), id="at-the-floor")
-    ]
+        param(FLOOR - 1, ("session", "disk"), id="under-the-floor"),
+        param(FLOOR, ("session",), id="at-the-floor")
+    ],
+    indirect = ["free"]
 )
 def test_a_session_on_a_full_volume_is_told_what_to_clear(
-    advice      : tuple[str, ...],
-    free        : int,
-    linked      : Path,
-    monkeypatch : MonkeyPatch
+    advice : tuple[str, ...],
+    linked : Path
 ):
     """
     Asserts that a session starting on a volume with less free space than
@@ -369,11 +368,6 @@ def test_a_session_on_a_full_volume_is_told_what_to_clear(
     build = linked / "worktrees" / "24-slug" / ".venv"
     build.mkdir(parents=True)
     (build / "lib.so").write_bytes(bytes(2048))
-    floor = Advice.declared().scratch.floor_bytes
-    monkeypatch.setattr(
-        "hooks.sweep.disk_usage",
-        lambda path: SimpleNamespace(free=floor + free)
-    )
 
     verdict = Payload.session().verdict()
 
@@ -390,7 +384,7 @@ def test_the_sweep_module_refuses_a_call_naming_no_issue(monkeypatch: MonkeyPatc
     Asserts that the module stops with a message naming the call it expects
     where it is given no issue.
     """
-    monkeypatch.setattr("hooks.sweep.argv", ["sweep"])
+    monkeypatch.setattr(hook, "argv", ["sweep"])
 
     with raises(SystemExit, match="hooks:sweep -- 47"):
         main()

@@ -12,7 +12,7 @@ status the case sets, so no case reaches the network.
 
 from collections.abc import Callable
 from common.hooks    import ROOT
-from os              import pathsep
+from common.tasks    import Placer
 from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark, param
 from subprocess      import CompletedProcess, run
@@ -23,17 +23,13 @@ type Linter = Callable[..., CompletedProcess]
 
 
 @fixture
-def linted(monkeypatch: MonkeyPatch, tmp_path: Path) -> Linter:
+def linted(placed: Placer) -> Linter:
     """
     Puts a stand-in for `zizmor`, which exits with the status `STATUS`
     holds, ahead of the real one on the path, and returns a runner of the
     task from the repository root, which forwards the arguments it is given.
     """
-    stand_in = tmp_path / "zizmor"
-    stand_in.write_text('#!/bin/sh\necho "$*"\nexit "${STATUS:-0}"\n', encoding="utf-8")
-    stand_in.chmod(0o755)
-
-    monkeypatch.setenv("PATH", str(tmp_path), prepend=pathsep)
+    placed('echo "$*"\nexit "${STATUS:-0}"\n', "zizmor")
 
     return lambda *arguments: run(
         [ROOT / ".mise/tasks/gha/lint", *arguments],

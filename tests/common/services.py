@@ -1,10 +1,10 @@
 """
-Holds the responses the station catalog's services answer with, so a test
-exercises the real request path offline and a malformed answer is as easy to
-pose as a well-formed one.
+Holds the responses the station catalog's services and Earthdata's token
+request answer with, so a test exercises the real request path offline and a
+malformed answer is as easy to pose as a well-formed one.
 
-Each builder returns what `requests` would hand back, meaning an
-object carrying `content`, `status_code`, `text`, `json`, `url`, and
+Each builder returns what `requests` would hand back, meaning an object
+carrying `content`, `ok`, `status_code`, `text`, `json`, `url`, and
 `raise_for_status`, so a test patches the session rather than the record and
 the code under test runs unchanged.
 """
@@ -35,6 +35,13 @@ class Answered:
     status_code : int    = 200
     text        : str    = ""
     url         : str    = "https://service.test/asked"
+
+    @property
+    def ok(self) -> bool:
+        """
+        Reads whether the status names success, the way `requests` does.
+        """
+        return self.status_code < 400
 
     def json(self) -> object:
         """

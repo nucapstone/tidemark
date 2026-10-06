@@ -7,9 +7,9 @@ declares no step for.
 from common.cli import invoke
 from hamilton.plugins.h_experiments.cache      import JsonCache
 from hamilton.plugins.h_experiments.data_model import RunMetadata
-from pytest        import CaptureFixture, mark, param
-from re            import search
-from unittest.mock import patch
+from importlib import import_module
+from pytest    import CaptureFixture, MonkeyPatch, mark, param
+from re        import search
 
 from tidemark.pipeline.graph import Graph
 from tidemark.pipeline.runs  import Recorder, Revision, Run
@@ -31,7 +31,7 @@ def records(store: Store) -> list[RunMetadata]:
 
 
 @mark.usefixtures("clone")
-def test_a_config_flag_reaches_the_graph():
+def test_a_config_flag_reaches_the_graph(monkeypatch: MonkeyPatch):
     """
     Asserts that `--radius-m`, which cyclopts renders flat from the
     `radius_m` field, sets the value on the settings `tidemark run` builds
@@ -50,8 +50,9 @@ def test_a_config_flag_reaches_the_graph():
             """
             received.append(self.config)
 
-    with patch("tidemark.cli.run.Graph", Recording):
-        assert invoke("run", "stations", "--radius-m", "99").code == 0
+    monkeypatch.setattr(import_module("tidemark.cli.run"), "Graph", Recording)
+
+    assert invoke("run", "stations", "--radius-m", "99").code == 0
 
     assert received[0].radius_m == 99
 
