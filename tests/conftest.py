@@ -5,11 +5,13 @@ the `ci` profile Hypothesis loads on a CI runner and twenty-five under
 a heavily loaded machine fails no test a runner passes. It also defines the
 fixtures two or more test folders share, each described where it is defined.
 
-The autouse `environment` fixture isolates every test from the machine
-running it, and the collection hook lets a test open a network connection
-only when it carries the `network` mark.
+The autouse `isolated` and `environment` fixtures isolate the whole run and
+then every test from the machine running it, the collection hook lets a test
+open a network connection only when it carries the `network` mark, and the
+worker hook runs a call naming the paths it tests in one process.
 """
 
+from collections.abc  import Iterator
 from common.audit     import Copy
 from common.docs      import StaleRegion
 from common.granules  import Archive, Service
@@ -23,13 +25,16 @@ from pytest           import Config, Item, MonkeyPatch, TempPathFactory, fixture
 from subprocess       import run
 from syrupy.assertion import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
+from tempfile import mkdtemp
 
-from tidemark.docs.outputs   import Region
-from tidemark.gauges.catalog import Catalog
-from tidemark.storage.store  import Store
-from tidemark.swot           import schemas
-from tidemark.swot.schedule  import Schedule
-from tidemark.swot.schemas   import OpendapPass
+from tidemark.citations.schemas import Bibliography
+from tidemark.docs.inventory    import Outputs
+from tidemark.docs.outputs      import Output, Region
+from tidemark.gauges.catalog    import Catalog
+from tidemark.storage.store     import Store
+from tidemark.swot              import schemas
+from tidemark.swot.schedule     import Schedule
+from tidemark.swot.schemas      import OpendapPass
 
 settings.register_profile("ci", settings.get_profile("ci"), max_examples=200)
 settings.register_profile(
@@ -54,7 +59,7 @@ class PlainFile(SingleFileSnapshotExtension):
 
 class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The shell variables the autouse `environment` fixture clears before
+    The shell variables `withhold` clears for the whole run and again before
     every test, any of which would let the machine running the suite change
     a result, grouped by what the variables in each group hold.
     """
@@ -201,38 +206,44 @@ def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
 
 
 @fixture(autouse=True)
-def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
+def environment(isolated: Path, monkeypatch: MonkeyPatch):
     """
-    Clears every shell variable `Withheld` lists, where the docstring of
-    each group says what its variables hold.
+    Isolates each test from the machine running it through `withhold`, in a
+    home, a ledger, and a scratch directory of its own under `isolated`, on
+    top of the variables `isolated` sets for the whole run.
+    """
+    withhold(monkeypatch, isolated)
+
+
+@fixture(autouse=True, scope="session")
+def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
+    """
+    Isolates the whole run from the machine running it before any fixture
+    built once for a module or for the run starts, through `withhold`, and
+    makes the directory, once per worker, that `environment` makes each
+    test's own home, ledger, and scratch directories in, outside every
+    test's `tmp_path`.
 
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
-    from choosing a color system, then points `HOME`, `HOOKS_STATE_DIR`, and
-    `HOOKS_SCRATCH_DIR` at empty directories the test owns, so a tool that
-    falls back to `~` finds none of the developer's files there, no test
-    reads or writes the advisory ledger a real session keeps, and no test
-    sweeps the machine's own `/tmp`.
+    from choosing a color system.
 
     mise reads a configuration file out of every directory above the one it
     runs in, as well as the file at `HOME`. Moving `HOME` therefore leaves
     the developer's own configuration sitting above the checkout as an
     ordinary ancestor rather than as the global file, and mise stops on it
     as one it has never been told to trust. The two `MISE_` variables name
-    that file as one to skip and this checkout as one to trust, so a test
-    can read the task listing.
+    that file as one to skip and this checkout as one to trust, so a fixture
+    or a test can read the task listing.
     """
-    for name in Withheld().names:
-        monkeypatch.delenv(name, raising=False)
-
+    root    = tmp_path_factory.mktemp("isolated")
     settled = Path.home() / ".config" / "mise" / "config.toml"
 
-    # `mktemp` puts the directory beside `tmp_path`, which stays empty for the test.
-    monkeypatch.setenv("HOOKS_SCRATCH_DIR", str(tmp_path_factory.mktemp("scratch")))
-    monkeypatch.setenv("HOOKS_STATE_DIR", str(tmp_path_factory.mktemp("ledger")))
-    monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
-    monkeypatch.setenv("MISE_IGNORED_CONFIG_PATHS", str(settled))
-    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(Path(__file__).parent.parent))
-    monkeypatch.setenv("TERM", "dumb")
+    with MonkeyPatch.context() as patch:
+        withhold(patch, root)
+        patch.setenv("MISE_IGNORED_CONFIG_PATHS", str(settled))
+        patch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(Path(__file__).parent.parent))
+        patch.setenv("TERM", "dumb")
+        yield root
 
 
 @fixture
@@ -250,6 +261,15 @@ def manifest(monkeypatch: MonkeyPatch, tmp_path: Path) -> ManifestWriter:
     return partial(Path("pyproject.toml").write_text, encoding="utf-8")
 
 
+@fixture(scope="session")
+def outputs() -> tuple[Output, ...]:
+    """
+    Lists every file `docs:render` writes, in the order the task writes
+    them, once for every case that only reads the listing.
+    """
+    return tuple(Outputs.shipped())
+
+
 def pytest_collection_modifyitems(items: list[Item]):
     """
     Adds pytest-socket's `enable_socket` mark to every test carrying the
@@ -262,15 +282,38 @@ def pytest_collection_modifyitems(items: list[Item]):
             item.add_marker(mark.enable_socket)
 
 
+def pytest_xdist_auto_num_workers(config: Config) -> int | None:
+    """
+    Runs a call naming the paths it tests in one process, and leaves every
+    other call on pytest-xdist's own count of one worker per core. A call
+    setting `--numprocesses` to a number never reaches this hook.
+
+    Returns:
+        No workers where the paths came from the command line, and `None`
+        otherwise, which hands the count to pytest-xdist's own
+        implementation of the hook.
+    """
+    return 0 if config.args_source is Config.ArgsSource.ARGS else None
+
+
+@fixture(scope="session")
+def references() -> Bibliography:
+    """
+    Reads `docs/references.bib` once for every case that only reads the
+    studies it holds.
+    """
+    return Bibliography.shipped()
+
+
 @fixture
-def service(monkeypatch: MonkeyPatch, tmp_path: Path) -> Service:
+def service(monkeypatch: MonkeyPatch) -> Service:
     """
     Points every request to PO.DAAC's OPeNDAP service at a stand-in reading
-    each pass out of the whole pass `whole` writes, which a case sets to
+    each pass out of the whole pass `packed` builds, which a case sets to
     refuse a pass, fail it, cut its answer short or a line short, or move it
     far from every gauge by naming its stem.
     """
-    stand_in = Service(tmp_path)
+    stand_in = Service()
     monkeypatch.setattr(OpendapPass, "connection", staticmethod(lambda: stand_in))
 
     return stand_in
@@ -338,3 +381,21 @@ def scheduled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     )
 
     return tmp_path
+
+
+def withhold(patch: MonkeyPatch, root: Path):
+    """
+    Clears every shell variable `Withheld` lists, where the docstring
+    of each group says what its variables hold, then points `HOME`,
+    `HOOKS_STATE_DIR`, and `HOOKS_SCRATCH_DIR` at empty directories made
+    under `root`, so a tool that falls back to `~` finds none of the
+    developer's files there, nothing reads or writes the advisory ledger a
+    real session keeps, and nothing sweeps the machine's own `/tmp`.
+    """
+    for name in Withheld().names:
+        patch.delenv(name, raising=False)
+
+    # `mkdtemp` makes each directory without reading the entries beside it.
+    patch.setenv("HOOKS_SCRATCH_DIR", mkdtemp(dir=root, prefix="scratch"))
+    patch.setenv("HOOKS_STATE_DIR", mkdtemp(dir=root, prefix="ledger"))
+    patch.setenv("HOME", mkdtemp(dir=root, prefix="home"))

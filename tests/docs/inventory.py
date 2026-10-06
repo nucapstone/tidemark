@@ -11,7 +11,6 @@ from pydantic_core import from_json
 from pytest        import fixture, mark, param
 from subprocess    import check_output
 
-from tidemark.docs.inventory   import Outputs
 from tidemark.docs.outputs     import Document, Footnotes, Layout, Output
 from tidemark.docs.records     import Identity
 from tidemark.identity.schemas import Palette
@@ -20,7 +19,7 @@ from tidemark.repo.schemas     import Citation
 
 
 @fixture(scope="module")
-def drawn() -> dict[str, dict]:
+def drawn(outputs: tuple[Output, ...]) -> dict[str, dict]:
     """
     Writes the graph document once for the module.
 
@@ -28,32 +27,36 @@ def drawn() -> dict[str, dict]:
         Each step the document writes, keyed by its name in the order the
         document writes them.
     """
-    return {step["name"]: step for step in from_json(named("graph").rendered())}
+    return {
+        step["name"]: step for step in from_json(named("graph", outputs).rendered())
+    }
 
 
 @fixture(scope="module")
-def pages() -> dict[str, Path]:
+def pages(outputs: tuple[Output, ...]) -> dict[str, Path]:
     """
-    Maps each output the task writes to the page it writes, listed once for
-    every case that reads it.
+    Maps each output the task writes to the page it writes, once for every
+    case that reads it.
     """
-    return {output.name: output.page for output in Outputs.shipped()}
+    return {output.name: output.page for output in outputs}
 
 
-def named(name: str) -> Output:
+def named(name: str, outputs: tuple[Output, ...]) -> Output:
     """
-    Finds the output the task writes under `name`, so a test reaches a page
-    through that listing rather than by naming the path a second time.
+    Finds the output among `outputs` the task writes under `name`, so a test
+    reaches a page through that listing rather than by naming the path a
+    second time.
     """
-    return next(output for output in Outputs.shipped() if output.name == name)
+    return next(output for output in outputs if output.name == name)
 
 
-def test_every_tracked_json_file_is_rendered_or_laid_out_once():
+def test_every_tracked_json_file_is_rendered_or_laid_out_once(
+    outputs: tuple[Output, ...]
+):
     """
     Asserts each JSON file git tracks that no declaration writes is laid out
     as written by hand, and that no file is both.
     """
-    outputs  = list(Outputs.shipped())
     rendered = {
         output.page
         for output in outputs
@@ -66,25 +69,27 @@ def test_every_tracked_json_file_is_rendered_or_laid_out_once():
     ]
 
 
-def test_every_tracked_markdown_file_takes_its_footnotes():
+def test_every_tracked_markdown_file_takes_its_footnotes(outputs: tuple[Output, ...]):
     """
     Asserts the task reads the footnotes of every Markdown file git tracks,
     so a page added under any directory is held to the bibliography with no
     edit to the task.
     """
     tracked = check_output(["git", "ls-files", "*.md"], encoding="utf-8").splitlines()
-    notes   = [output for output in Outputs.shipped() if isinstance(output, Footnotes)]
+    notes   = [output for output in outputs if isinstance(output, Footnotes)]
 
     assert [note.page for note in notes] == list(map(Path, tracked))
 
 
-def test_the_authors_document_names_each_author_beside_their_profile():
+def test_the_authors_document_names_each_author_beside_their_profile(
+    outputs: tuple[Output, ...]
+):
     """
     Asserts the document the site stamps round the team's disk lists every
     author the citation names, in its order, each by the name and the
     profile address the site reads and nothing besides.
     """
-    assert from_json(named("authors").rendered()) == [
+    assert from_json(named("authors", outputs).rendered()) == [
         {"name": author.name, "profile": author.profile}
         for author in Citation.read().authors
     ]
@@ -163,13 +168,15 @@ def test_the_identity_regions_sit_on_the_identity_page(pages: dict[str, Path]):
     } == {Identity().page}
 
 
-def test_the_palette_file_carries_every_color_the_record_declares():
+def test_the_palette_file_carries_every_color_the_record_declares(
+    outputs: tuple[Output, ...]
+):
     """
     Asserts the file the site imports holds the declared palette in full,
     each ramp step with its color beside its mix, so the site reads a color
     and never computes one.
     """
-    written = from_json(named("palette").rendered())
+    written = from_json(named("palette", outputs).rendered())
 
     assert written == Palette.shipped().model_dump()
     assert written["ramps"]["toronto"]["deep"] == {

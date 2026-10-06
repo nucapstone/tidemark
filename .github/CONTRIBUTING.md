@@ -237,12 +237,12 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | `invoke` runner | Runs `tidemark` with the given tokens through one captured console per stream, so a test reads the line the command returned apart from the message it wrote. A test imports it from `tests/common/cli.py` |
 | `answering` fixture | Points a record's session at a stand-in that answers with each response it was given, and records every call, so a test exercises the real request path offline |
 | `data` fixture | Returns a `Store` rooted at a temporary directory, so a test fills a data root of its own |
-| `environment` fixture | Clears every shell variable that would let the machine change a result, each named once in the `Withheld` record in `tests/conftest.py` under the group whose docstring says what it holds, then points `HOME` at an empty directory the test owns |
+| `environment` fixture | Clears every shell variable that would let the machine change a result, each named once in the `Withheld` record in `tests/conftest.py` under the group whose docstring says what it holds, for the whole run through the autouse `isolated` fixture and again for each test, then points `HOME` at an empty directory the test owns |
 | `shipped` fixture | Points every read and write of `stations.parquet` at a copy inside a temporary directory, so a test rebuilds the catalog without touching the table the package ships |
 | `network` mark | A test that reaches a live service |
 | `slow` mark | A test that runs longer than a few seconds, so a fast local run deselects it |
 | Socket guard | `--disable-socket` stops every test from opening a network connection, and a test carrying the `network` mark can reach a live service again through pytest-socket's `enable_socket` mark |
-| Workers | pytest-xdist runs `mise test` and `mise cover` on one worker per core, each test module whole on one worker, while every worker shuffles from the one seed the run prints, and `mise test -- -n 0` runs the suite in one process, which a snapshot update needs |
+| Workers | pytest-xdist runs `mise test` and `mise cover` on one worker per core, each test module whole on one worker, while every worker shuffles from the one seed the run prints. A run naming the paths it tests (*`mise test tests/cli/app.py`*) runs in one process unless `-n` names a count of workers, and `mise test -- -n 0` runs the whole suite in one process, which a snapshot update needs |
 | Hypothesis profiles | The built-in `ci` profile, which Hypothesis loads on a CI runner, runs two hundred examples with a fixed seed and no deadline, and the `default` profile runs twenty-five locally |
 | Coverage | `pytest-cov` measures the suite in the `🤿 Suite` row, and the `🌊 Pages` workflow pools its total with the site suite's, and publishes it for the README's badge after each merge, its summary linking both HTML reports and the recent totals |
 

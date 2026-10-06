@@ -104,6 +104,20 @@ def listing(
     return answer
 
 
+@fixture
+def threaded(monkeypatch: MonkeyPatch):
+    """
+    Settles every part a fetch keeps on threads in place of the pool of
+    processes the command opens, which serve the same calls without starting
+    a process.
+    """
+    monkeypatch.setattr(
+        import_module("tidemark.cli.fetch"),
+        "ProcessPoolExecutor",
+        ThreadPoolExecutor
+    )
+
+
 def test_fetch_fetches_each_named_gauge_and_prints_its_line_in_turn(
     capsys   : CaptureFixture,
     fetching : list[Asked]
@@ -236,7 +250,7 @@ def test_fetch_without_a_name_fetches_every_gauge_the_erddap_publishes_whole(
     ]
 
 
-@mark.usefixtures("listing")
+@mark.usefixtures("listing", "threaded")
 def test_fetching_again_downloads_only_the_passes_that_failed(
     archive  : Archive,
     granules : list[Granule]
@@ -263,7 +277,7 @@ def test_fetching_again_downloads_only_the_passes_that_failed(
     assert "fetching 1 and keeping 1 from an earlier fetch" in result.unwrapped
 
 
-@mark.usefixtures("archive", "listing")
+@mark.usefixtures("archive", "listing", "threaded")
 def test_fetching_again_keeps_every_pass_without_logging_in(authenticate: MagicMock):
     """
     Asserts that a second fetch downloads nothing and reads no login, since
@@ -287,7 +301,7 @@ def test_fetching_again_keeps_every_pass_without_logging_in(authenticate: MagicM
     ids      = ["logged-in"],
     indirect = True
 )
-@mark.usefixtures("archive", "listing", "terminal")
+@mark.usefixtures("archive", "listing", "terminal", "threaded")
 def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     authenticate: MagicMock
 ):
@@ -325,7 +339,7 @@ def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     assert archive.asked == []
 
 
-@mark.usefixtures("listing")
+@mark.usefixtures("listing", "threaded")
 def test_fetching_counts_a_pass_holding_no_sample_within_reach(
     archive  : Archive,
     granules : list[Granule]
@@ -342,7 +356,7 @@ def test_fetching_counts_a_pass_holding_no_sample_within_reach(
     assert "where 1 hold no sample within reach, and wrote 6" in result.unwrapped
 
 
-@mark.usefixtures("listing")
+@mark.usefixtures("listing", "threaded")
 def test_fetching_counts_passes_in_its_progress_bar(
     archive     : Archive,
     granules    : list[Granule],
@@ -429,7 +443,7 @@ def test_fetching_refuses_when_earthdata_lists_no_pass(
     assert not (data.root / "swot").exists()
 
 
-@mark.usefixtures("listing")
+@mark.usefixtures("listing", "threaded")
 def test_fetching_refuses_when_every_download_fails(
     archive  : Archive,
     data     : Store,
@@ -465,7 +479,7 @@ def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
     )
 
 
-@mark.usefixtures("service")
+@mark.usefixtures("service", "threaded")
 def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
     archive : Archive,
     listing : Searching

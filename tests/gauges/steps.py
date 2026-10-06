@@ -26,8 +26,10 @@ def test_a_kept_result_comes_back_as_the_table_it_was():
     def computed() -> DataFrame:
         return Graph.over().compute("stations")["stations"]
 
-    assert computed().schema == computed().schema
-    assert StationSchema.validate(computed(), lazy=True) is not None
+    first, kept = computed(), computed()
+
+    assert first.schema == kept.schema
+    assert StationSchema.validate(kept, lazy=True) is not None
 
 
 @mark.usefixtures("data")
