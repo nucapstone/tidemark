@@ -130,6 +130,7 @@ addopts                  = [
     "--import-mode=importlib",
     "-m",
     "not network",
+    "--no-loadscope-reorder",
     "--numprocesses=auto",
     "-ra",
     "--snapshot-dirname=fixtures"
