@@ -129,11 +129,11 @@ def test_the_checks_table_names_every_check_with_its_hint():
 @mark.usefixtures("rooted")
 def test_the_pin_table_names_every_tool_with_its_version_beside_its_note():
     """
-    Asserts the pin table carries one row per tool `.mise/config.toml` pins,
-    in the order declared, each beside the version pinned there and the note
-    the page holds for it, and no row for a note whose tool is no longer
-    pinned, so a lift moving a pin reaches `.claude/CLAUDE.md` on the next
-    render.
+    Asserts the pin table carries one row per tool `.mise/config.toml`
+    pins, in the order declared, alphabetical or not, each beside the
+    version pinned there and the note the page holds for it, and no row for
+    a note whose tool is no longer pinned, so a lift moving a pin reaches
+    `.claude/CLAUDE.md` on the next render.
     """
     notes = {f"`{tool}`": f"Note on {tool}" for tool in MISE["tools"]}
     table = Pins.read().table(notes | {"`retired`": "Note on retired"})
@@ -147,6 +147,9 @@ def test_the_pin_table_names_every_tool_with_its_version_beside_its_note():
         [f"`{tool}`", f"`{version}`", f"Note on {tool}"]
         for tool, version in MISE["tools"].items()
     ]
+    assert [row[0] for row in Table.read(
+        Pins(tools=dict(reversed(MISE["tools"].items()))).table(notes)
+    ).rows] == [f"`{tool}`" for tool in reversed(MISE["tools"])]
 
 
 def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
@@ -165,9 +168,9 @@ def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
         keys     = [label["name"] for label in declared],
         rendered = table
     )
-    assert [row.split(" | ")[1].removesuffix(
-        " |"
-    ) for row in table.splitlines()[2:]] == [label["description"] for label in declared]
+    assert [row[1] for row in Table.read(table).rows] == [
+        label["description"] for label in declared
+    ]
 
 
 def test_the_pin_table_refuses_a_tool_its_page_holds_no_note_for():
