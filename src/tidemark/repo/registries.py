@@ -273,15 +273,16 @@ def audit(argv: Sequence[str], cwd: Path | None = None) -> Any:
     """
     Runs the audit `argv` names, in `cwd` where one is given, and parses the
     JSON report it prints, reading an exit status of 1, which an audit gives
-    on finding an advisory, as a finished report.
+    on finding an advisory, as a finished report wherever it prints one.
 
     Raises:
         CalledProcessError: Where the audit exits with any status but 0 and
-                            the 1 it reports a finding with, as it does when
-                            its advisory database is unreachable.
+                            1, as `uv audit` does when its advisory database
+                            is unreachable, or exits 1 printing no report,
+                            as `bun audit` does then.
     """
     audited = run(argv, capture_output=True, cwd=cwd)
-    if audited.returncode != 1:
+    if audited.returncode != 1 or not audited.stdout.strip():
         audited.check_returncode()
 
     return from_json(audited.stdout)

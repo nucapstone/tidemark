@@ -36,7 +36,8 @@ def lifted(load_task: TaskLoader, monkeypatch: MonkeyPatch) -> tuple[ModuleType,
 
     Returns:
         The task, beside the list of `(step, argument)` pairs each stand-in
-        records.
+        records, the write's argument holding its root beside the name of
+        each pin it writes.
     """
     called = []
     monkeypatch.setattr(
@@ -60,48 +61,54 @@ def lifted(load_task: TaskLoader, monkeypatch: MonkeyPatch) -> tuple[ModuleType,
     monkeypatch.setattr(
         Lifts,
         "write",
-        lambda self, root: called.append(("write", root))
+        lambda self, root: called.append(
+            ("write", (root, tuple(lift.name for lift in self.lifts)))
+        )
     )
 
     return load_task(".mise/tasks/lock/lift.py"), called
 
 
 @mark.parametrize(
-    "flags, status, steps",
+    "flags, status, steps, written",
     [
-        param({}, 0, [], id="no flag"),
-        param({"write": True}, 0, ["write"], id="write"),
-        param({"trial": True}, 1, ["tried"], id="a failing trial"),
+        param({}, 0, [], (), id="no flag"),
+        param({"write": True}, 0, ["write"], ("cyclopts", "python"), id="write"),
+        param({"trial": True}, 1, ["tried"], (), id="a failing trial"),
         param(
             {"trial": True, "write": True},
             1,
             ["tried"],
+            (),
             id = "a failing trial and write"
         ),
         param(
             {"trial": True, "write": True, "hold": ("python",)},
             0,
             ["tried", "write"],
+            ("cyclopts",),
             id = "a passing trial and write"
         )
     ]
 )
 def test_the_task_tries_or_writes_the_lift_each_flag_names(
-    flags  : dict,
-    lifted : tuple[ModuleType, list],
-    status : int,
-    steps  : list[str]
+    flags   : dict,
+    lifted  : tuple[ModuleType, list],
+    status  : int,
+    steps   : list[str],
+    written : tuple[str, ...]
 ):
     """
     Asserts that the task tries the lift under `--try`, writes it under
-    `--write` into the checkout it runs in, writes nothing after a failing
-    trial, and exits with the trial's status.
+    `--write` into the checkout it runs in, leaving each held pin out of the
+    write, writes nothing after a failing trial, and exits with the trial's
+    status.
     """
     task, called = lifted
 
     assert task.main(**flags) == status
     assert [step for step, _ in called] == steps
-    assert dict(called).get("write", Path.cwd()) == Path.cwd()
+    assert dict(called).get("write", (Path.cwd(), ())) == (Path.cwd(), written)
 
 
 def test_a_hold_naming_no_pin_in_the_table_stops_the_task(
@@ -117,23 +124,41 @@ def test_a_hold_naming_no_pin_in_the_table_stops_the_task(
     assert capsys.readouterr().err == "The table names no pin cyclops to hold.\n"
 
 
+@mark.parametrize(
+    "posed, hold, printed",
+    [
+        param(
+            Lifts(found=(Packages(lifts=(CYCLOPTS,)),)),
+            ("cyclopts",),
+            "cyclopts",
+            id = "a lift the task holds back"
+        ),
+        param(
+            Lifts(found=()),
+            (),
+            "Every pin stands at its newest release.\n",
+            id = "no lift at all"
+        )
+    ]
+)
 def test_the_task_prints_the_table_or_says_every_pin_is_current(
     capsys      : CaptureFixture[str],
+    hold        : tuple[str, ...],
     lifted      : tuple[ModuleType, list],
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    posed       : Lifts,
+    printed     : str
 ):
     """
     Asserts that the task prints the table naming each lift, a pin it holds
     back among them, and says every pin stands at its newest release where
     none trails it.
     """
-    task, _ = lifted
-    task.main(hold=("cyclopts",))
-    assert "cyclopts" in capsys.readouterr().out
+    monkeypatch.setattr(Lifts, "read", classmethod(lambda cls: posed))
 
-    monkeypatch.setattr(Lifts, "read", classmethod(lambda cls: cls(found=())))
-    task.main()
-    assert capsys.readouterr().out == "Every pin stands at its newest release.\n"
+    lifted[0].main(hold=hold)
+
+    assert printed in capsys.readouterr().out
 
 
 @mark.parametrize(

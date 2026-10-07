@@ -10,6 +10,7 @@ its steps in, and the attempts a trial makes in a scratch clone.
 
 from common.tasks      import Compiler, TreeWriter
 from datetime          import UTC, datetime, timedelta
+from itertools         import chain
 from json              import dumps, loads
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
@@ -169,6 +170,12 @@ def test_a_lift_crosses_a_major_version_where_its_left_most_non_zero_part_moves(
             vulnerability("5.0.0"),
             False,
             id = "an added package"
+        ),
+        param(
+            lift(newest=None),
+            vulnerability("5.0.0"),
+            False,
+            id = "a dropped package"
         )
     ]
 )
@@ -433,22 +440,25 @@ def test_the_package_report_reads_each_package_the_dry_run_moves(
     monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that the report reads an update, an addition, and a removal
-    out of uv's dry run, dates the release each update and addition reaches
-    by its earliest upload, leaving the removal undated, and names against
-    an update each advisory the audit reports whose fix its newest version
-    reaches.
+    Asserts that the report reads an update, an addition, a removal, and
+    an update of a package resolved at one version per fork out of uv's dry
+    run, the last at its highest version on each side, dates the release
+    each update and addition reaches by its earliest upload, leaving the
+    removal undated, and names against an update each advisory the audit
+    reports whose fix its newest version reaches.
     """
     fp.register(
         DRY,
-        stderr = "Resolved 4 packages in 1ms\n"
+        stderr = "Resolved 5 packages in 1ms\n"
         "Update cyclopts v4.25.2 -> v5.1.1\n"
         "Add opentelemetry-api v1.45.0\n"
         "Remove packaging v26.3\n"
+        "Update idna v3.7, v3.10 -> v3.7, v3.20\n"
     )
     compiled(
         ("cyclopts", "5.1.1", NOW + timedelta(minutes=2), NOW),
         ("opentelemetry-api", "1.45.0", NOW),
+        ("idna", "3.20", NOW),
         flags = ("--no-deps",)
     )
     monkeypatch.setattr(
@@ -470,7 +480,13 @@ def test_the_package_report_reads_each_package_the_dry_run_moves(
             newest   = "1.45.0",
             released = NOW
         ),
-        lift("packaging", current="26.3", newest=None)
+        lift("packaging", current="26.3", newest=None),
+        lift(
+            current  = "3.10",
+            name     = "idna",
+            newest   = "3.20",
+            released = NOW
+        )
     ]
 
 
@@ -751,9 +767,23 @@ def test_the_table_draws_one_markdown_row_per_lift_in_the_managers_order():
         param((0, 0, 1), False, id="the verify fails")
     ]
 )
+@mark.parametrize(
+    "posed, holds",
+    [
+        param(Lifts(found=()), ("cyclopts",), id="no pin the task holds"),
+        param(
+            Lifts(found=()).holding({"polars"}),
+            ("cyclopts", "polars"),
+            id = "a pin the task holds"
+        )
+    ]
+)
 def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
     fp          : FakeProcess,
+    holds       : tuple[str, ...],
+    monkeypatch : MonkeyPatch,
     passed      : bool,
+    posed       : Lifts,
     returncodes : tuple[int, ...],
     scratch     : Path,
     tmp_path    : Path,
@@ -762,12 +792,15 @@ def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
     """
     Asserts that an attempt clones the checkout, lays its uncommitted
     changes and its untracked files over the clone, runs the clone's own
-    write holding the lift back, builds `.venv` again, and runs `mise
-    verify` there, recording what each step printed in the log and renaming
-    the clone's scratch to end in `.junk`.
+    write holding back the lift and each pin the task holds, builds `.venv`
+    again, and runs `mise verify` there, each step inside the clone under no
+    `VIRTUAL_ENV` and trusting the clone's config, recording what each step
+    printed in the log and renaming the clone's scratch to end in `.junk`.
     """
+    monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / ".venv"))
     tree("notes.txt", "untracked\n")
     held = lift()
+    ran  = []
     fp.register(CLONE)
     fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"diff --git a/x b/x\n")
     fp.register(["git", "-C", fp.any(max=1, min=1), "apply"])
@@ -777,18 +810,33 @@ def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
     )
     for argv, returncode in zip(
         (
-            ["mise", "run", "lock:lift", "--", "--write", "--hold", "cyclopts"],
+            [
+                "mise", "run", "lock:lift", "--", "--write",
+                *chain.from_iterable(("--hold", name) for name in holds)
+            ],
             ["mise", "x", "--", "uv", "venv", "--clear", "--quiet"],
             ["mise", "run", "repo:verify"]
         ),
         returncodes,
         strict = True
     ):
-        fp.register(argv, returncode=returncode, stdout=f"{argv[-1]} ran\n")
+        fp.register(
+            argv,
+            callback = lambda process: ran.append(
+                (
+                    process.kwargs["cwd"],
+                    "VIRTUAL_ENV" in process.kwargs["env"],
+                    process.kwargs["env"]["MISE_TRUSTED_CONFIG_PATHS"]
+                )
+            ),
+            returncode = returncode,
+            stdout     = f"{argv[-1]} ran\n"
+        )
 
-    attempt = Lifts(found=()).attempt(held, tmp_path / "logs")
+    attempt = posed.attempt(held, tmp_path / "logs")
 
     junked, = scratch.glob("tidemark-lift.*.junk")
+    clone   = Path(str(junked).removesuffix(".junk")) / "repo"
     assert attempt == Attempt(
         held   = held,
         log    = tmp_path / "logs/without-cyclopts.log",
@@ -796,8 +844,10 @@ def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
     )
     assert (junked / "repo/notes.txt").read_text(encoding="utf-8") == "untracked\n"
     assert attempt.log.read_text(encoding="utf-8").splitlines() == [
-        "cyclopts ran", "--quiet ran", "repo:verify ran"
+        f"{holds[-1]} ran",
+        "--quiet ran", "repo:verify ran"
     ]
+    assert ran == [(clone, False, str(clone))] * 3
 
 
 @mark.parametrize(

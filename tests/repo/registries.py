@@ -42,21 +42,44 @@ NOW = datetime(2026, 10, 6, 12, tzinfo=UTC)
             {"wheels": [{}, {"upload-time": NOW}]},
             NOW,
             id = "a wheel naming no time beside one naming it"
-        )
+        ),
+        param(
+            {
+                "wheels": [
+                    {"upload-time": NOW + timedelta(minutes=2)},
+                    {"upload-time": NOW}
+                ]
+            },
+            NOW,
+            id = "the first of several wheels"
+        ),
+        param({}, None, id="no file at all")
     ]
 )
 def test_a_locked_release_reads_every_file_naming_an_upload_time(
     files    : dict,
-    released : datetime
+    released : datetime | None
 ):
     """
     Asserts that a locked release dates from the earliest upload among its
     source archive and its wheels, passing over a file whose index names no
-    upload time.
+    upload time, and names no time where it holds no file.
     """
     locked = Locked.model_validate({"name": "cyclopts", "version": "5.1.1", **files})
 
     assert locked.released == released
+
+
+def test_a_compiled_lockfile_names_each_release_under_its_package(compiled: Compiler):
+    """
+    Asserts that the lockfile `uv pip compile` writes reads each release it
+    pins under its package's name, beside the upload time its files name.
+    """
+    compiled(("cyclopts", "5.1.1", NOW), flags=("--no-deps",))
+
+    locked = Pylock.compiled(["cyclopts==5.1.1"], "--no-deps").named["cyclopts"]
+
+    assert (locked.version, locked.released) == ("5.1.1", NOW)
 
 
 def test_the_latest_release_reads_its_tag_and_its_publication_time(fp: FakeProcess):
@@ -136,30 +159,6 @@ def test_the_site_audit_reads_each_advisory_under_its_package(fp: FakeProcess):
     } == {"vite": ["GHSA-1"]}
 
 
-@mark.parametrize(
-    "uploaded, released",
-    [
-        param((NOW + timedelta(minutes=2), NOW), NOW, id="the first of several files"),
-        param((), None, id="no file at all")
-    ]
-)
-def test_a_locked_release_dates_from_its_first_file(
-    compiled : Compiler,
-    released : datetime | None,
-    uploaded : tuple[datetime, ...]
-):
-    """
-    Asserts that a release the lockfile `uv pip compile` writes pins dates
-    from the earliest upload among its files, under its package's name, and
-    names no time where it holds no file.
-    """
-    compiled(("cyclopts", "5.1.1", *uploaded), flags=("--no-deps",))
-
-    locked = Pylock.compiled(["cyclopts==5.1.1"], "--no-deps").named["cyclopts"]
-
-    assert (locked.version, locked.released) == ("5.1.1", released)
-
-
 def test_the_tags_name_the_commit_each_carries_and_each_commit_by_its_longest_tag(
     fp: FakeProcess
 ):
@@ -183,23 +182,30 @@ def test_the_tags_name_the_commit_each_carries_and_each_commit_by_its_longest_ta
 
 
 @mark.parametrize(
-    "argv, read",
+    "argv, read, returncode",
     [
-        param(AUDIT, Vulnerability.audited, id="uv"),
-        param(["bun", "audit", "--json"], lambda: Advisory.audited(Path(".")), id="bun")
+        param(AUDIT, Vulnerability.audited, 2, id="uv"),
+        param(
+            ["bun", "audit", "--json"],
+            lambda: Advisory.audited(Path(".")),
+            1,
+            id = "bun"
+        )
     ]
 )
 def test_an_audit_that_stops_short_of_a_finding_stops_the_read(
-    argv : list[str],
-    fp   : FakeProcess,
-    read : Callable[[], object]
+    argv       : list[str],
+    fp         : FakeProcess,
+    read       : Callable[[], object],
+    returncode : int
 ):
     """
-    Asserts that an audit exiting with a status other than the 1 it reports
-    a finding with raises, as when its advisory database is unreachable,
-    rather than reading as a lockfile with no advisory.
+    Asserts that an audit its advisory database is unreachable from raises
+    rather than reading as a lockfile with no advisory, whether it exits
+    with a status other than the 1 it reports a finding with, as `uv audit`
+    does, or exits 1 printing no report, as `bun audit` does.
     """
-    fp.register(argv, returncode=2)
+    fp.register(argv, returncode=returncode)
 
     with raises(CalledProcessError):
         read()

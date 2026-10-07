@@ -326,7 +326,9 @@ class Packages(Manager):
     def moved(home: str) -> Iterator[Lift]:
         """
         Reads each lift `uv lock --upgrade --dry-run` reports for the
-        lockfile `home`.
+        lockfile `home`, reading a package the lockfile resolves at one
+        version for each fork of the resolution, which the dry run lists
+        joined by commas, at the highest version on each side.
         """
         reported = run(
             [
@@ -339,14 +341,21 @@ class Packages(Manager):
             text           = True
         )
         for line in finditer(
-            r"(?m)^(?P<verb>Update|Add|Remove) (?P<name>\S+) v(?P<first>\S+)"
-            r"(?: -> v(?P<second>\S+))?$",
+            r"(?m)^(?P<verb>Update|Add|Remove) (?P<name>\S+)"
+            r" (?P<first>v\S+(?:, v\S+)*)(?: -> (?P<second>v\S+(?:, v\S+)*))?$",
             reported.stderr
         ):
+            first, second = (
+                max(
+                    group.removeprefix("v").split(", v"),
+                    key = Version
+                ) if group else None
+                for group in (line["first"], line["second"])
+            )
             current, newest = {
-                "Add"    : (None, line["first"]),
-                "Remove" : (line["first"], None),
-                "Update" : (line["first"], line["second"])
+                "Add"    : (None, first),
+                "Remove" : (first, None),
+                "Update" : (first, second)
             }[line["verb"]]
             yield Lift(
                 current = current,
@@ -615,8 +624,8 @@ class Tools(Manager):
         Builds the lift of the tool `name` from the version it pins to the
         newest release `reported`, its entry in mise's report, names, dated
         by the time mise lists that release under, or nothing where the
-        entry names no newer release, as mise's entry for a tool it has not
-        installed does.
+        entry names no newer release, as mise's entry for the floor does
+        once the floor is mise's newest release.
         """
         if not (newest := reported["bump"]):
             return None
@@ -730,6 +739,12 @@ class Lifts(BaseModel, extra="forbid", frozen=True):
 
     found: tuple[Manager, ...]
 
+    holds: frozenset[str] = frozenset()
+    """
+    The name of each pin `holding` leaves where it stands, which each
+    attempt holds back in its clone as well.
+    """
+
     @property
     def lifts(self) -> list[Lift]:
         """
@@ -779,9 +794,9 @@ class Lifts(BaseModel, extra="forbid", frozen=True):
     def attempt(self, held: Lift | None, logs: Path) -> Attempt:
         """
         Tries the lift in a scratch clone of the checkout carrying its
-        uncommitted changes and untracked files, holding `held` back where
-        it names a lift, then junks the clone whether or not its setup
-        raised.
+        uncommitted changes and untracked files, holding back each pin
+        `holds` names and `held` where it names a lift, then junks the clone
+        whether or not its setup raised.
 
         Inside the clone, the clone's own `lock:lift` writes the lift,
         `.venv` is built again on the interpreter the lift pins, and `mise
@@ -790,6 +805,7 @@ class Lifts(BaseModel, extra="forbid", frozen=True):
         """
         label = "whole" if held is None else f"without-{held.name.replace('/', '-')}"
         log   = logs / f"{label}.log"
+        holds = sorted(self.holds | ({held.name} if held else set()))
         with self.junked() as scratch:
             clone = scratch / "repo"
             env   = {
@@ -809,7 +825,7 @@ class Lifts(BaseModel, extra="forbid", frozen=True):
                     for argv in (
                         [
                             "mise", "run", "lock:lift", "--", "--write",
-                            *(("--hold", held.name) if held else ())
+                            *chain.from_iterable(("--hold", name) for name in holds)
                         ],
                         ["mise", "x", "--", "uv", "venv", "--clear", "--quiet"],
                         ["mise", "run", "repo:verify"]
@@ -820,10 +836,14 @@ class Lifts(BaseModel, extra="forbid", frozen=True):
 
     def holding(self, names: Collection[str]) -> Self:
         """
-        Copies the lifts with the lift of each pin `names` lists left out.
+        Copies the lifts with the lift of each pin `names` lists left out
+        and its name added to `holds`.
         """
         return self.model_copy(
-            update = {"found": tuple(manager.holding(names) for manager in self.found)}
+            update = {
+                "found" : tuple(manager.holding(names) for manager in self.found),
+                "holds" : self.holds | set(names)
+            }
         )
 
     @staticmethod
