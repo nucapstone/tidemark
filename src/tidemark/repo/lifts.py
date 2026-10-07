@@ -19,7 +19,7 @@ from itertools          import chain
 from json               import dumps
 from more_itertools     import map_reduce
 from operator           import attrgetter
-from os                 import environ
+from os                 import environ, pathsep
 from packaging.requirements import Requirement
 from packaging.utils        import canonicalize_name
 from packaging.version      import InvalidVersion, Version
@@ -32,6 +32,7 @@ from rich.table import Table
 from rich.text  import Text
 from shutil     import copy2
 from subprocess import check_output, run
+from sysconfig  import get_path
 from tempfile   import mkdtemp
 from tomlkit    import TOMLDocument, dumps as written, parse
 from typing     import ClassVar, Self
@@ -748,6 +749,15 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     attempt holds back in its clone as well.
     """
 
+    uv_run: ClassVar[frozenset[str]] = frozenset(
+        {"UV", "UV_RUN_RECURSION_DEPTH", "VIRTUAL_ENV"}
+    )
+    """
+    The variables `uv run` sets for the task it starts in the checkout's
+    `.venv`, beside the folder of that environment's scripts it puts first
+    on `PATH`.
+    """
+
     @property
     def lifts(self) -> list[Lift]:
         """
@@ -803,17 +813,16 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
         Inside the clone, the clone's own `lock:lift` writes the lift,
         `.venv` is built again on the interpreter the lift pins, and `mise
-        verify` runs, each writing what it prints into a log under `logs`,
-        which the junked clone leaves in place.
+        verify` runs, each under the variables `environment` copies and each
+        writing what it prints into a log under `logs`, which the junked
+        clone leaves in place.
         """
         label = "whole" if held is None else f"without-{held.name.replace('/', '-')}"
         log   = logs / f"{label}.log"
         holds = sorted(self.holds | ({held.name} if held else set()))
         with self.junked() as scratch:
             clone = scratch / "repo"
-            env   = {
-                key: value for key, value in environ.items() if key != "VIRTUAL_ENV"
-            } | {"MISE_TRUSTED_CONFIG_PATHS": str(clone)}
+            env   = self.environment(clone)
             cloned(clone)
             logs.mkdir(exist_ok=True, parents=True)
             with log.open("w", encoding="utf-8") as output:
@@ -836,6 +845,27 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 )
 
         return Attempt(held=held, log=log, passed=passed)
+
+    @staticmethod
+    def environment(clone: Path) -> dict[str, str]:
+        """
+        Copies the task's environment for a step inside `clone`, trusting
+        the clone's config, without each variable `uv_run` names and without
+        the folder of the running environment's scripts on `PATH`. A nested
+        mise keeps every folder ahead of its own on `PATH` in front of the
+        clone's `.mise/bin`, and it reads `__MISE_DIFF`, which stays with
+        every other variable mise set, to take back what it set for the
+        checkout before it sets what the clone's config declares.
+        """
+        scripts = get_path("scripts")
+        return {
+            key: value for key, value in environ.items() if key not in Lifts.uv_run
+        } | {
+            "MISE_TRUSTED_CONFIG_PATHS": str(clone),
+            "PATH": pathsep.join(
+                folder for folder in environ["PATH"].split(pathsep) if folder != scripts
+            )
+        }
 
     def holding(self, names: Collection[str]) -> Self:
         """

@@ -4,20 +4,26 @@ into a checkout, with every command a manager runs answered by
 `pytest-subprocess`, the lockfile `uv pip compile` writes answered through
 the `compiled` fixture, and every audit's advisories posed in memory, as
 `tests/repo/registries.py` reads them through the audits' own commands,
-beside the rule a lift crosses a major version by, the order a write runs
-its steps in, and the attempts a trial makes in a scratch clone.
+beside the rule a lift crosses a major version by, the order a write
+runs its steps in, the attempts a trial makes in a scratch clone, and the
+environment each step there runs under.
 """
 
-from common.tasks      import Compiler, TreeWriter
-from datetime          import UTC, datetime, timedelta
-from itertools         import chain
-from json              import dumps, loads
-from pathlib           import Path
-from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
-from pytest_subprocess import FakeProcess
-from rich.console      import Console
-from subprocess        import CalledProcessError
-from time_machine      import TimeMachineFixture
+from common.tasks import Compiler, TreeWriter
+from datetime     import UTC, datetime, timedelta
+from itertools    import chain
+from json         import dumps, loads
+from os           import pathsep
+from pathlib      import Path
+from pytest            import (
+    CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
+)
+from pytest_subprocess            import FakeProcess
+from pytest_subprocess.fake_popen import FakePopen
+from rich.console                 import Console
+from subprocess   import CalledProcessError
+from sysconfig    import get_path
+from time_machine import TimeMachineFixture
 
 from hooks.sweep import Sweep
 from tidemark.repo.lifts      import (
@@ -33,6 +39,7 @@ DRY   = [
 NOW      = datetime(2026, 10, 6, 12, tzinfo=UTC)
 OUTDATED = ["mise", "outdated", "--bump", "--json"]
 PINNED   = "a" * 40
+SCRIPTS  = get_path("scripts")
 TARGET   = "b" * 40
 
 
@@ -112,6 +119,37 @@ def scratch() -> Path:
         That directory.
     """
     return Sweep.scratch()
+
+
+@fixture
+def stepped(fp: FakeProcess, request: FixtureRequest) -> list[FakePopen]:
+    """
+    Answers through `fp` the steps an attempt runs inside its clone, meaning
+    the clone's write whatever it holds back, the rebuild of `.venv`, and
+    `mise verify`, each printing its name and exiting on its status in the
+    indirect parameter a case names, or on 0 where it names none.
+
+    Returns:
+        The list each step's process joins as it runs.
+    """
+    ran   = []
+    steps = {
+        "write"  : ["mise", "run", "lock:lift", "--", "--write", fp.any()],
+        "venv"   : ["mise", "x", "--", "uv", "venv", "--clear", "--quiet"],
+        "verify" : ["mise", "run", "repo:verify"]
+    }
+    for (step, argv), returncode in zip(
+        steps.items(),
+        getattr(request, "param", (0, 0, 0)),
+        strict = True
+    ):
+        fp.register(
+            argv,
+            callback   = ran.append,
+            returncode = returncode,
+            stdout     = f"{step} ran\n"
+        )
+    return ran
 
 
 @mark.parametrize(
@@ -763,11 +801,12 @@ def test_the_table_draws_one_markdown_row_per_lift_in_the_managers_order():
 
 
 @mark.parametrize(
-    "returncodes, passed",
+    "stepped, passed",
     [
         param((0, 0, 0), True, id="every step passes"),
         param((0, 0, 1), False, id="the verify fails")
-    ]
+    ],
+    indirect = ["stepped"]
 )
 @mark.parametrize(
     "posed, held, holds, log",
@@ -796,30 +835,27 @@ def test_the_table_draws_one_markdown_row_per_lift_in_the_managers_order():
     ]
 )
 def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
-    fp          : FakeProcess,
-    held        : Lift | None,
-    holds       : tuple[str, ...],
-    log         : str,
-    monkeypatch : MonkeyPatch,
-    passed      : bool,
-    posed       : Lifts,
-    returncodes : tuple[int, ...],
-    scratch     : Path,
-    tmp_path    : Path,
-    tree        : TreeWriter
+    fp       : FakeProcess,
+    held     : Lift | None,
+    holds    : tuple[str, ...],
+    log      : str,
+    passed   : bool,
+    posed    : Lifts,
+    scratch  : Path,
+    stepped  : list[FakePopen],
+    tmp_path : Path,
+    tree     : TreeWriter
 ):
     """
     Asserts that an attempt clones the checkout, lays its uncommitted
     changes and its untracked files over the clone, runs the clone's own
     write holding back the lift it tries without, if any, and each pin the
     task holds, builds `.venv` again, and runs `mise verify` there, each
-    step inside the clone under no `VIRTUAL_ENV` and trusting the clone's
-    config, recording what each step printed in the log and renaming the
-    clone's scratch to end in `.junk`.
+    step inside the clone and trusting the clone's config, recording what
+    each step printed in the log and renaming the clone's scratch to end
+    in `.junk`.
     """
-    monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / ".venv"))
     tree("notes.txt", "untracked\n")
-    ran = []
     fp.register(CLONE)
     fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"diff --git a/x b/x\n")
     fp.register(["git", "-C", fp.any(max=1, min=1), "apply"])
@@ -827,30 +863,6 @@ def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
         ["git", "ls-files", "--exclude-standard", "--others", "-z"],
         stdout = "notes.txt\0"
     )
-    for argv, returncode in zip(
-        (
-            [
-                "mise", "run", "lock:lift", "--", "--write",
-                *chain.from_iterable(("--hold", name) for name in holds)
-            ],
-            ["mise", "x", "--", "uv", "venv", "--clear", "--quiet"],
-            ["mise", "run", "repo:verify"]
-        ),
-        returncodes,
-        strict = True
-    ):
-        fp.register(
-            argv,
-            callback = lambda process: ran.append(
-                (
-                    process.kwargs["cwd"],
-                    "VIRTUAL_ENV" in process.kwargs["env"],
-                    process.kwargs["env"]["MISE_TRUSTED_CONFIG_PATHS"]
-                )
-            ),
-            returncode = returncode,
-            stdout     = f"{argv[-1]} ran\n"
-        )
 
     attempt = posed.attempt(held, tmp_path / "logs")
 
@@ -863,10 +875,68 @@ def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
     )
     assert (junked / "repo/notes.txt").read_text(encoding="utf-8") == "untracked\n"
     assert attempt.log.read_text(encoding="utf-8").splitlines() == [
-        f"{holds[-1]} ran",
-        "--quiet ran", "repo:verify ran"
+        "write ran", "venv ran", "verify ran"
     ]
-    assert ran == [(clone, False, str(clone))] * 3
+    assert [step.args for step in stepped] == [
+        [
+            "mise", "run", "lock:lift", "--", "--write",
+            *chain.from_iterable(("--hold", name) for name in holds)
+        ],
+        ["mise", "x", "--", "uv", "venv", "--clear", "--quiet"],
+        ["mise", "run", "repo:verify"]
+    ]
+    assert [(
+        step.kwargs["cwd"],
+        step.kwargs["env"]["MISE_TRUSTED_CONFIG_PATHS"]
+    ) for step in stepped] == [(clone, str(clone))] * 3
+
+
+@mark.parametrize(
+    "name, inherited, expected",
+    [
+        *(
+            param(name, "set", None, id=f"{name}, which uv run sets")
+            for name in sorted(Lifts.uv_run)
+        ),
+        param(
+            "PATH",
+            pathsep.join([SCRIPTS, "/usr/bin", SCRIPTS]),
+            "/usr/bin",
+            id = "the scripts folder uv run puts first on PATH"
+        ),
+        param("__MISE_DIFF", "diff", "diff", id="the diff a nested mise takes back"),
+        param(
+            "PYTHONPATH",
+            "/checkout/.claude",
+            "/checkout/.claude",
+            id = "a value mise set for the checkout"
+        )
+    ]
+)
+def test_each_clone_step_runs_under_the_environment_mise_gave_the_task(
+    expected    : str | None,
+    fp          : FakeProcess,
+    inherited   : str,
+    monkeypatch : MonkeyPatch,
+    name        : str,
+    stepped     : list[FakePopen],
+    tmp_path    : Path
+):
+    """
+    Asserts that each step an attempt runs inside its clone takes the
+    task's environment without what `uv run` set to start the task in the
+    checkout's `.venv`, while every variable mise set reaches the step
+    as the task received it, so the mise inside the clone takes back the
+    checkout's activation through `__MISE_DIFF` itself.
+    """
+    monkeypatch.setenv(name, inherited)
+    fp.register(CLONE)
+    fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"")
+    fp.register(["git", "ls-files", "--exclude-standard", "--others", "-z"])
+
+    Lifts(found=()).attempt(None, tmp_path / "logs")
+
+    assert [step.kwargs["env"].get(name) for step in stepped] == [expected] * 3
 
 
 @mark.parametrize(
