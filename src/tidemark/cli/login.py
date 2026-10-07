@@ -1,6 +1,7 @@
 """
-Logs in to NASA Earthdata, or names the source that already supplies a
-login. The `data:login` task runs this command.
+Logs in to NASA Earthdata or to AVISO+, writing each login as its own
+entry in `~/.netrc`, or names the source that already supplies one. The
+`data:login:earthdata` and `data:login:aviso` tasks run the two commands.
 
 Each failure prints one line naming what went wrong and then exits 1, and
 every one of those lines closes on the task that saves a login beside the
@@ -13,26 +14,29 @@ handler of last resort writes that log line to standard error with a bare
 lines and discards them.
 """
 
-from collections.abc        import Mapping
-from contextlib             import suppress
-from datetime               import UTC, date, datetime, timedelta
-from earthaccess            import Auth, login as authenticate
-from earthaccess.auth       import netrc_path
+from abc              import abstractmethod
+from collections.abc  import Mapping
+from contextlib       import suppress
+from datetime         import UTC, date, datetime, timedelta
+from earthaccess      import Auth, login as authenticate
+from earthaccess.auth import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from earthaccess.system     import PROD
-from enum          import StrEnum, auto
-from jwt           import InvalidTokenError, decode
-from logging       import NullHandler, getLogger
-from netrc         import NetrcParseError
-from os            import environ
-from pathlib       import Path
-from pydantic      import BaseModel, Field, SecretStr
-from requests      import RequestException
-from rich.prompt   import InvalidResponse, Prompt
-from sys           import stdin
-from tinynetrc     import Netrc
-from typing        import ClassVar, Protocol, Self, TYPE_CHECKING, runtime_checkable
-from unittest.mock import patch
+from enum           import StrEnum, auto
+from http           import HTTPStatus
+from jwt            import InvalidTokenError, decode
+from logging        import NullHandler, getLogger
+from netrc          import NetrcParseError
+from os             import environ
+from pathlib        import Path
+from pydantic       import BaseModel, Field, SecretStr
+from requests       import HTTPError, RequestException, head
+from requests.utils import get_netrc_auth
+from rich.prompt    import InvalidResponse, Prompt
+from sys            import stdin
+from tinynetrc      import Netrc
+from typing         import ClassVar, Protocol, Self, TYPE_CHECKING, runtime_checkable
+from unittest.mock  import patch
 
 if TYPE_CHECKING:
     from cyclopts import App
@@ -42,9 +46,16 @@ getLogger("earthaccess").addHandler(NullHandler())
 
 class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
     """
-    A NASA Earthdata username and password typed at the prompt, which checks
-    itself against Earthdata before either value reaches disk and then
-    writes the `urs.earthdata.nasa.gov` entry the library reads back.
+    A username and password typed at the prompt for one service, which
+    checks itself against that service before either value reaches disk and
+    then writes the service's own entry in `~/.netrc`, leaving every other
+    entry in the file as it was.
+
+    Each subclass names the service through `host`, the machine its entry
+    is written under, `service`, the name a line a reader sees gives it,
+    `registration`, the page a free account is registered on, `status`, the
+    page to check when the service cannot be reached, and `task`, the task
+    that saves its login.
     """
 
     password: SecretStr
@@ -55,8 +66,313 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
     username: str
     """
-    The Earthdata account the entry is written under.
+    The account the entry is written under.
     """
+
+    host         : ClassVar[str]
+    registration : ClassVar[str]
+    service      : ClassVar[str]
+    status       : ClassVar[str]
+    task         : ClassVar[str]
+
+    def accepted(self) -> object:
+        """
+        Checks the credential, writes its entry, and reads that entry back
+        the way the service's own client reads it.
+
+        Returns:
+            What `recalled` read back out of the entry.
+
+        Raises:
+            Unsaved: When the entry just written does not read back, which
+                     restores the file as it was before the write.
+        """
+        self.check()
+
+        path   = netrc_path()
+        before = path.read_bytes() if path.exists() else None
+
+        self.write()
+
+        try:
+            return self.recalled()
+        except Unsaved:
+            if before is None:
+                path.unlink()
+            else:
+                path.write_bytes(before)
+
+            raise
+
+    @abstractmethod
+    def check(self):
+        """
+        Logs in to the service with the typed credential, which each
+        subclass does through the service's own client.
+        """
+
+    @classmethod
+    def entered(cls) -> Self:
+        """
+        Asks for a username and password at the prompt, opening on a line
+        naming where a free account is registered and offering the username
+        the service's entry already holds.
+
+        A first login has no username to offer and passes rich's own
+        no-default sentinel in its place, since `PromptBase.__call__`
+        returns any other default on an empty entry before the check for
+        one runs.
+        """
+        console = cli().console
+
+        console.print(
+            f"Log in to {cls.service}, registering a free account at "
+            f"{cls.registration} first if you do not have one."
+        )
+
+        username = Entered.ask(
+            "Username",
+            console = console,
+            default = cls.remembered() or ...
+        )
+        password = Entered.ask("Password", console=console, password=True)
+
+        return cls(password=password, username=username)
+
+    @classmethod
+    def entry(cls) -> str:
+        """
+        Names the service's entry the way a line a reader sees names it.
+        """
+        return f"the {cls.host} entry in ~/.netrc"
+
+    @abstractmethod
+    def recalled(self) -> object:
+        """
+        Reads the entry `write` wrote back through the service's own client,
+        which each subclass does for its service.
+        """
+
+    @classmethod
+    def refuse(cls, problem: str) -> int:
+        """
+        Prints `problem` to the error console, followed by the task
+        that saves a login to the service and the page a free account is
+        registered on, and returns the 1 the command exits with.
+
+        Args:
+            problem: One sentence naming what went wrong, ending in a
+                     period.
+        """
+        cli().error_console.print(
+            f"{problem} Run `mise run {cls.task}` to save a new login, or register a "
+            f"free account at {cls.registration}."
+        )
+        return 1
+
+    @classmethod
+    def remembered(cls) -> str:
+        """
+        Reads the username the service's entry holds.
+
+        Returns:
+            That username, or an empty string where the file or the entry is
+            absent, which is what a first login finds.
+        """
+        try:
+            return Netrc(netrc_path())[cls.host]["login"] or ""
+        except FileNotFoundError:
+            return ""
+
+    @classmethod
+    def unreachable(cls, error: RequestException) -> int:
+        """
+        Reports the kind of failure the service could not be reached with,
+        and returns the 1 the command exits with.
+        """
+        return cls.refuse(
+            problem = f"{cls.service} could not be reached ({type(error).__name__}), "
+            f"so check {cls.status} before trying again."
+        )
+
+    @classmethod
+    def unreadable(cls, error: NetrcParseError) -> int:
+        """
+        Reports the file and the line `~/.netrc` stopped parsing at, and
+        returns the 1 the command exits with.
+        """
+        return cls.refuse(
+            problem = f"{error.filename} does not parse at line {error.lineno}, so "
+            "correct or remove that file."
+        )
+
+    @classmethod
+    def unsaved(cls, remedy: str) -> int:
+        """
+        Reports that the entry written for the typed login did not read
+        back, closing on `remedy`, and returns the 1 the command exits with.
+        """
+        return cls.refuse(
+            problem = "The login typed at the prompt did not read back from the "
+            "~/.netrc entry written for it, and that file now holds what it held "
+            "before. A space in the password ends the value early and a backslash "
+            f"is dropped when the entry is read, so {remedy}."
+        )
+
+    def write(self):
+        """
+        Writes the service's entry at the path `earthaccess.auth.netrc_path`
+        returns, readable by its owner alone.
+        """
+        path = netrc_path()
+
+        path.touch(mode=0o600)
+        path.chmod(0o600)  # `touch` sets the mode on creation alone.
+
+        with Netrc(path) as entry:
+            entry[self.host] = {
+                "login"    : self.username,
+                "password" : self.password.get_secret_value()
+            }
+
+
+class AvisoCredential(Credential):
+    """
+    An AVISO+ username and password, which AVISO's THREDDS server reads
+    through HTTP Basic authentication on every download and every OPeNDAP
+    request, so a client sending the `tds-odatis.aviso.altimetry.fr` entry
+    in `~/.netrc` reaches each SWOT Level 3 file without a prompt.
+
+    The check asks for the head of `probe`, the first pass of version 3.0 of
+    the reprocessed Level 3 Expert product, where the server answers 401 to
+    a login it rejects.
+    """
+
+    host         : ClassVar[str] = "tds-odatis.aviso.altimetry.fr"
+    registration : ClassVar[str] = (
+        "https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html"
+    )
+    service : ClassVar[str] = "AVISO+"
+    status  : ClassVar[str] = "https://www.aviso.altimetry.fr"
+    task    : ClassVar[str] = "data:login:aviso"
+
+    probe: ClassVar[str] = (
+        f"https://{host}/thredds/fileServer/"
+        "dataset-l3-swot-karin-nadir-validated/l3_lr_ssh/v3_0/Expert/reproc/cycle_001/"
+        "SWOT_L3_LR_SSH_Expert_001_149_20230726T122756_20230726T131923_v3.0.nc"
+    )
+
+    def check(self):
+        """
+        Asks the THREDDS server for the head of `probe` with the typed
+        credential.
+
+        Raises:
+            HTTPError: When the server answers with an error, a 401 where it
+                       rejects the credential.
+        """
+        self.opens((self.username, self.password.get_secret_value()))
+
+    @classmethod
+    def logged_in(cls) -> str:
+        """
+        Asks for a credential at the prompt and saves it once the server
+        opens `probe` with it.
+
+        Returns:
+            The line naming the account it logged in as.
+        """
+        credential = cls.entered()
+        credential.accepted()
+
+        return f"Logged in to AVISO+ as {credential.username}"
+
+    @classmethod
+    def opens(cls, login: tuple[str, str]):
+        """
+        Asks the THREDDS server for the head of `probe` with `login`,
+        following any redirect the server answers with.
+
+        Raises:
+            HTTPError: When the server answers with an error, a 401 where it
+                       rejects the login.
+        """
+        head(cls.probe, allow_redirects=True, auth=login, timeout=30).raise_for_status()
+
+    def recalled(self) -> tuple[str, str]:
+        """
+        Reads the entry back through `requests.utils.get_netrc_auth`, the
+        lookup `requests` runs on every request that names no login of its
+        own.
+
+        Returns:
+            The username and the password the entry holds.
+
+        Raises:
+            Unsaved: When the entry reads back as anything other than the
+                     credential, as a password holding a backslash does,
+                     or the file no longer parses, as one holding a space
+                     leaves it.
+        """
+        try:
+            saved = self.saved()
+        except NetrcParseError as error:
+            raise Unsaved from error
+
+        if saved != (self.username, self.password.get_secret_value()):
+            raise Unsaved
+
+        return saved
+
+    @classmethod
+    def reported(cls) -> str:
+        """
+        Asks the server for `probe` with the saved entry, without prompting
+        and without writing `~/.netrc`.
+
+        Returns:
+            The line naming the account the entry holds, or the line saying
+            that no entry is saved, since only a comparison with the Level 3
+            products reads one.
+        """
+        if (saved := cls.saved()) is None:
+            return (
+                f"No AVISO+ login is saved in {cls.entry()}, which only a comparison "
+                "with the SWOT Level 3 products needs"
+            )
+
+        cls.opens(saved)
+
+        return (
+            f"A login to AVISO+ as {saved[0]} comes from {cls.entry()} and opens a "
+            "Level 3 file"
+        )
+
+    @classmethod
+    def saved(cls) -> tuple[str, str] | None:
+        """
+        Reads the `tds-odatis.aviso.altimetry.fr` entry through
+        `requests.utils.get_netrc_auth`, the lookup `requests` runs on every
+        request that names no login of its own.
+
+        Returns:
+            The username and the password the entry holds, or `None` where
+            no entry is saved.
+        """
+        return get_netrc_auth(cls.probe, raise_errors=True)
+
+
+class EarthdataCredential(Credential):
+    """
+    A NASA Earthdata username and password, written as the
+    `urs.earthdata.nasa.gov` entry the library reads back.
+    """
+
+    host         : ClassVar[str] = PROD.edl_hostname
+    registration : ClassVar[str] = "https://urs.earthdata.nasa.gov"
+    service      : ClassVar[str] = "NASA Earthdata"
+    status       : ClassVar[str] = "https://status.earthdata.nasa.gov"
+    task         : ClassVar[str] = "data:login:earthdata"
 
     @property
     def environment(self) -> dict[str, str]:
@@ -68,40 +384,6 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
             "EARTHDATA_PASSWORD" : self.password.get_secret_value(),
             "EARTHDATA_USERNAME" : self.username
         }
-
-    def accepted(self) -> Login:
-        """
-        Returns the login read back out of the entry this credential wrote,
-        once Earthdata has accepted it.
-
-        The read-back runs on an `Auth` of its own rather than through
-        `earthaccess.login`, because that function holds one `Auth` for
-        the process and `Auth.login` returns early while it is already
-        authenticated, which the check just made it.
-
-        Raises:
-            LoginAttemptFailure : When Earthdata rejects the credential,
-                                  which leaves every file as it was.
-            Unsaved             : When the entry just written does not read
-                                  back, which restores the file as it was
-                                  before the write.
-        """
-        self.check()
-
-        path   = netrc_path()
-        before = path.read_bytes() if path.exists() else None
-
-        self.write()
-
-        try:
-            return Auth().login(strategy=Strategy.NETRC)
-        except (LoginAttemptFailure, LoginStrategyUnavailable) as error:
-            if before is None:
-                path.unlink()
-            else:
-                path.write_bytes(before)
-
-            raise Unsaved from error
 
     def check(self):
         """
@@ -123,62 +405,136 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
             authenticate(strategy=Strategy.ENVIRONMENT)
 
     @classmethod
-    def entered(cls) -> Self:
+    def logged_in(cls) -> int | str:
         """
-        Returns the credential typed at the prompt, which opens on a line
-        naming where a free account is registered and offers the username
-        the `urs.earthdata.nasa.gov` entry already holds.
+        Logs in to NASA Earthdata from the sources `earthaccess` reads
+        without prompting, and prompts for a credential of its own when none
+        of them is set.
 
-        A first login has no username to offer and passes rich's own
-        no-default sentinel in its place, since `PromptBase.__call__`
-        returns any other default on an empty entry before the check for
-        one runs.
+        A rejected pair ends the run, because `earthaccess.login` reads
+        those variables first in every fetch and nothing written here is
+        reached past them, whereas a rejected `urs.earthdata.nasa.gov` entry
+        goes on to the prompt, whose typed login replaces that entry.
+
+        Returns:
+            The line naming the account it logged in as, or the source the
+            token came from, beside the day that token expires and how much of
+            its life is left, or 1 where Earthdata rejects the variable pair.
+
+        Raises:
+            InvalidTokenError   : When the token has expired, carries no
+                                  expiry, does not decode, or carries an
+                                  expiry no date can be read from.
+            LoginAttemptFailure : When Earthdata rejects the typed
+                                  credential at the check, before anything
+                                  is written.
+            Unsaved             : When the entry written for the typed
+                                  credential does not read back.
         """
-        console = cli().console
+        for strategy in Strategy:
+            try:
+                auth: Login = authenticate(strategy=strategy)
+            except LoginStrategyUnavailable:
+                continue
+            except LoginAttemptFailure as error:
+                if strategy is Strategy.ENVIRONMENT:
+                    return cls.refuse(
+                        problem = f"{strategy.rejected(error)}, and every fetch reads "
+                        f"those variables before ~/.netrc{strategy.remedy}."
+                    )
 
-        console.print(
-            "Log in to NASA Earthdata, registering a free account at "
-            "https://urs.earthdata.nasa.gov first if you do not have one."
+                cli().error_console.print(
+                    f"{strategy.rejected(error)}, so the login typed below replaces it."
+                )
+                continue
+            break
+        else:
+            auth = cls.entered().accepted()
+
+        expiry = Expiry.sourced(auth)
+
+        if auth.username:
+            return (
+                f"Logged in to NASA Earthdata as {auth.username}, with a token that "
+                f"{expiry.stated}"
+            )
+
+        return (
+            f"Logged in to NASA Earthdata with EARTHDATA_TOKEN, which {expiry.stated}"
         )
 
-        username = Entered.ask(
-            "Username",
-            console = console,
-            default = cls.remembered() or ...
-        )
-        password = Entered.ask("Password", console=console, password=True)
-
-        return cls(password=password, username=username)
-
-    @staticmethod
-    def remembered() -> str:
+    def recalled(self) -> Login:
         """
-        Returns the username the `urs.earthdata.nasa.gov` entry holds, or an
-        empty string where that file or that entry is absent, which is what
-        a first login finds.
+        Reads the entry back through an `Auth` of its own rather than
+        through `earthaccess.login`, because that function holds one `Auth`
+        for the process and `Auth.login` returns early while it is already
+        authenticated, which the check just made it.
+
+        Returns:
+            The login read back out of the entry.
+
+        Raises:
+            Unsaved: When `earthaccess` cannot log in from the entry.
         """
         try:
-            return Netrc(netrc_path())[PROD.edl_hostname]["login"] or ""
-        except FileNotFoundError:
-            return ""
+            return Auth().login(strategy=Strategy.NETRC)
+        except (LoginAttemptFailure, LoginStrategyUnavailable) as error:
+            raise Unsaved from error
+
+    @classmethod
+    def reported(cls) -> int | str:
+        """
+        Names the source that supplies a NASA Earthdata login, reading
+        the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and
+        `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry
+        in `~/.netrc`, without prompting and without writing `~/.netrc`.
+
+        Returns:
+            The line naming that source beside the day the token expires and
+            how much of its life is left, or 1 when none of them supplies a
+            login or Earthdata rejects the one it found.
+
+        Raises:
+            InvalidTokenError: When the token in `EARTHDATA_TOKEN` has
+                               expired, carries no expiry, does not decode,
+                               or carries an expiry no date can be read
+                               from.
+        """
+        for strategy in Strategy:
+            try:
+                auth: Login = authenticate(strategy=strategy)
+            except LoginStrategyUnavailable:
+                continue
+            except LoginAttemptFailure as error:
+                return cls.refuse(
+                    problem = f"{strategy.rejected(error)}{strategy.remedy}."
+                )
+            break
+        else:
+            return cls.refuse(
+                problem = "No NASA Earthdata login is set in EARTHDATA_TOKEN, in "
+                f"{Strategy.ENVIRONMENT.supplier}, or in {Strategy.NETRC.supplier}."
+            )
+
+        expiry = Expiry.sourced(auth)
+
+        if auth.username:
+            return (
+                f"A login to NASA Earthdata as {auth.username} comes from "
+                f"{strategy.supplier} and {expiry.stated}"
+            )
+
+        return (
+            f"A login to NASA Earthdata comes from EARTHDATA_TOKEN and {expiry.stated}"
+        )
 
     def write(self):
         """
-        Writes the `urs.earthdata.nasa.gov` entry at the path
-        `earthaccess.auth.netrc_path` returns, readable by its owner alone,
-        and creates the `~/.urs_cookies` and `~/.dodsrc` files a netCDF
-        reader needs wherever either one is missing.
+        Writes the `urs.earthdata.nasa.gov` entry, and creates the
+        `~/.urs_cookies` and `~/.dodsrc` files a netCDF reader needs
+        wherever either one is missing.
         """
-        path = netrc_path()
-
-        path.touch(mode=0o600)
-        path.chmod(0o600)  # `touch` sets the mode on creation alone.
-
-        with Netrc(path) as entry:
-            entry[PROD.edl_hostname] = {
-                "login"    : self.username,
-                "password" : self.password.get_secret_value()
-            }
+        super().write()
 
         cookies = Path.home() / ".urs_cookies"
 
@@ -188,7 +544,7 @@ class Credential(BaseModel, extra="forbid", use_attribute_docstrings=True):
 
         if not settings.is_file():
             settings.write_text(
-                f"HTTP.COOKIEJAR={cookies}\nHTTP.NETRC={path}\n",
+                f"HTTP.COOKIEJAR={cookies}\nHTTP.NETRC={netrc_path()}\n",
                 encoding = "utf-8"
             )
 
@@ -210,7 +566,7 @@ class Entered(Prompt):
         """
         if not (entered := super().process_response(value)):
             raise InvalidResponse(
-                "Neither field may be empty, because Earthdata rejects a login "
+                "Neither field may be empty, because each service rejects a login "
                 "missing either one."
             )
 
@@ -360,8 +716,8 @@ class Expiry(BaseModel, extra="forbid", use_attribute_docstrings=True):
 @runtime_checkable
 class Login(Protocol):
     """
-    The account and the token `tidemark login` reads off the object
-    `earthaccess.login` returns.
+    The account and the token `tidemark login earthdata` reads off the
+    object `earthaccess.login` returns.
 
     The `Auth` class in `earthaccess` carries both, its token holding `None`
     until a login supplies one.
@@ -400,13 +756,14 @@ class Strategy(StrEnum):
         match self:
             case Strategy.ENVIRONMENT:
                 return "the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair"
-            case Strategy.NETRC: return "the urs.earthdata.nasa.gov entry in ~/.netrc"
+            case Strategy.NETRC: return EarthdataCredential.entry()
 
     @classmethod
     def obtained(cls) -> int | None:
         """
-        Logs in to NASA Earthdata from the first source that supplies a
-        login, and where none does, opens the prompt `tidemark login` opens.
+        Logs in to NASA Earthdata from the first source that supplies
+        a login, and where none does, opens the prompt `tidemark login
+        earthdata` opens.
 
         Returns:
             `None` once logged in, or 1 where Earthdata rejects the login or
@@ -416,17 +773,17 @@ class Strategy(StrEnum):
             if cls.supplied() is not None:
                 return None
         except LoginAttemptFailure as error:
-            return refuse(
+            return EarthdataCredential.refuse(
                 problem = f"NASA Earthdata rejected the saved login ({reason(error)}), "
                 "so nothing was downloaded."
             )
 
         if not stdin.isatty():
-            return refuse(
+            return EarthdataCredential.refuse(
                 problem = "No NASA Earthdata login is saved, so nothing was downloaded."
             )
 
-        answer = login()
+        answer = earthdata()
 
         if answer == 1:
             return 1
@@ -470,10 +827,84 @@ class Strategy(StrEnum):
 
 class Unsaved(Exception):
     """
-    Raised where Earthdata accepted a credential and `earthaccess` could not
+    Raised where a service accepted a credential and its client could not
     read back the entry written for it, which leaves `~/.netrc` holding what
     it held before that write.
     """
+
+
+def aviso(*, check: bool = False) -> int | str:
+    """
+    Logs in to AVISO+, or confirms that the saved login opens a SWOT Level
+    3 file.
+
+    Prompts for an AVISO+ username and password, offering the username
+    the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` already holds,
+    and asks AVISO's THREDDS server for one Level 3 file with them before
+    writing that entry, leaving every other entry in the file as it was.
+
+    Prints the account it logged in as, and exits 1 when:
+
+    - AVISO rejects the login
+    - AVISO answers the request for the file with another error, as an
+      account not yet granted the SWOT products may meet
+    - The password typed cannot be written as a `~/.netrc` line
+    - `~/.netrc` holds a line the standard library cannot read
+    - Nothing answers the prompt
+    - AVISO cannot be reached at all
+
+    Args:
+        check: Reads the `tds-odatis.aviso.altimetry.fr` entry without
+               prompting and without writing `~/.netrc`, asks for the same
+               file with it, and exits 1 when AVISO rejects the one saved or
+               answers with another error, or when AVISO cannot be reached
+               at all. A clone with no entry saved passes, since the login
+               is optional while the Level 3 products are assessed. The
+               `aviso` check in `mise doctor project` runs this mode.
+
+    Examples:
+        Save an AVISO+ username and password to `~/.netrc` once, so every
+        later request for a Level 3 file authenticates without a prompt:
+
+        ```bash
+        mise run data:login:aviso
+        ```
+
+        Confirm that the saved login opens a Level 3 file, without
+        prompting and without writing anything:
+
+        ```bash
+        tidemark login aviso --check
+        ```
+    """
+    try:
+        return AvisoCredential.reported() if check else AvisoCredential.logged_in()
+    except EOFError:
+        return AvisoCredential.refuse(
+            problem = "Nothing answered the prompt for an AVISO+ login, so run the "
+            "command at a terminal."
+        )
+    except HTTPError as error:
+        status   = error.response.status_code
+        answered = f"{status} {error.response.reason}"
+        whose    = AvisoCredential.entry() if check else "the login typed at the prompt"
+
+        if status == HTTPStatus.UNAUTHORIZED:
+            return AvisoCredential.refuse(
+                problem = f"AVISO rejected {whose} ({answered})"
+                + ("." if check else ", so nothing was written.")
+            )
+
+        return AvisoCredential.refuse(
+            problem = f"AVISO answered the request for a Level 3 file with {answered}, "
+            "so check that the account has been granted the SWOT products."
+        )
+    except NetrcParseError as error:
+        return AvisoCredential.unreadable(error)
+    except RequestException as error:
+        return AvisoCredential.unreachable(error)
+    except Unsaved:
+        return AvisoCredential.unsaved("change the password to one holding neither")
 
 
 def cli() -> App:
@@ -486,63 +917,7 @@ def cli() -> App:
     return app
 
 
-def log_in() -> int | str:
-    """
-    Logs in to NASA Earthdata from the sources `earthaccess` reads without
-    prompting, and prompts for a credential of its own when none of them
-    is set.
-
-    A rejected pair ends the run, because `earthaccess.login` reads those
-    variables first in every fetch and nothing written here is reached past
-    them, whereas a rejected `urs.earthdata.nasa.gov` entry goes on to the
-    prompt, whose typed login replaces that entry.
-
-    Returns:
-        The line naming the account it logged in as, or the source the token came from,
-        beside the day that token expires and how much of its life is left, or 1 where
-        Earthdata rejects the variable pair.
-
-    Raises:
-        InvalidTokenError   : When the token has expired, carries no expiry,
-                              does not decode, or carries an expiry no date
-                              can be read from.
-        LoginAttemptFailure : When Earthdata rejects the typed credential at
-                              the check, before anything is written.
-        Unsaved             : When the entry written for the typed
-                              credential does not read back.
-    """
-    for strategy in Strategy:
-        try:
-            auth: Login = authenticate(strategy=strategy)
-        except LoginStrategyUnavailable:
-            continue
-        except LoginAttemptFailure as error:
-            if strategy is Strategy.ENVIRONMENT:
-                return refuse(
-                    problem = f"{strategy.rejected(error)}, and every fetch reads "
-                    f"those variables before ~/.netrc{strategy.remedy}."
-                )
-
-            cli().error_console.print(
-                f"{strategy.rejected(error)}, so the login typed below replaces it."
-            )
-            continue
-        break
-    else:
-        auth = Credential.entered().accepted()
-
-    expiry = Expiry.sourced(auth)
-
-    if auth.username:
-        return (
-            f"Logged in to NASA Earthdata as {auth.username}, with a token that "
-            f"{expiry.stated}"
-        )
-
-    return f"Logged in to NASA Earthdata with EARTHDATA_TOKEN, which {expiry.stated}"
-
-
-def login(*, check: bool = False) -> int | str:
+def earthdata(*, check: bool = False) -> int | str:
     """
     Logs in to NASA Earthdata, or names the source that already supplies
     a login.
@@ -556,7 +931,7 @@ def login(*, check: bool = False) -> int | str:
     Prompts for a username and password when none of those is set, and
     when Earthdata rejects the `~/.netrc` entry, which the typed login then
     replaces. Checks what is typed against Earthdata before writing that
-    entry itself.
+    entry itself, leaving every other entry in the file as it was.
 
     Prints the account it logged in as beside the day its token expires and
     how many days remain, and exits 1 when:
@@ -583,53 +958,46 @@ def login(*, check: bool = False) -> int | str:
         every later fetch authenticates without a prompt:
 
         ```bash
-        mise run data:login
+        mise run data:login:earthdata
         ```
 
         Ask which source already supplies the login, without prompting and
         without writing anything:
 
         ```bash
-        tidemark login --check
+        tidemark login earthdata --check
         ```
     """
     try:
-        return report_source() if check else log_in()
+        if check:
+            return EarthdataCredential.reported()
+
+        return EarthdataCredential.logged_in()
     except EOFError:
-        return refuse(
+        return EarthdataCredential.refuse(
             problem = "Nothing answered the prompt for a NASA Earthdata login, so set "
             "EARTHDATA_TOKEN or the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair to "
             "log in where no terminal can answer."
         )
     except InvalidTokenError as error:
-        return refuse(
+        return EarthdataCredential.refuse(
             problem = f"The token in EARTHDATA_TOKEN is unusable ({error}), so replace "
             "it with a new token or unset it to log in through ~/.netrc."
         )
     except LoginAttemptFailure as error:
-        return refuse(
+        return EarthdataCredential.refuse(
             problem = "NASA Earthdata rejected the login typed at the prompt "
             f"({reason(error)}), so nothing was written."
         )
     except NetrcParseError as error:
-        return refuse(
-            problem = f"{error.filename} does not parse at line {error.lineno}, so "
-            "correct or remove that file."
-        )
+        return EarthdataCredential.unreadable(error)
     # `earthaccess` leaves its own `session.post` unguarded, so the error escapes.
     except RequestException as error:
-        return refuse(
-            problem = "NASA Earthdata could not be reached "
-            f"({type(error).__name__}), so check "
-            "https://status.earthdata.nasa.gov before trying again."
-        )
+        return EarthdataCredential.unreachable(error)
     except Unsaved:
-        return refuse(
-            problem = "The login typed at the prompt did not read back from the "
-            "~/.netrc entry written for it, and that file now holds what it held "
-            "before. A space in the password ends the value early and a backslash is "
-            "dropped when the entry is read, so set EARTHDATA_TOKEN to a token "
-            "instead, or change the password to one holding neither."
+        return EarthdataCredential.unsaved(
+            "set EARTHDATA_TOKEN to a token instead, or change the password to one "
+            "holding neither"
         )
 
 
@@ -648,61 +1016,3 @@ def reason(error: LoginAttemptFailure) -> str:
     framing = "Authentication with Earthdata Login failed with:"
 
     return " ".join(str(error).removeprefix(framing).split()) or "no reason given"
-
-
-def refuse(problem: str) -> int:
-    """
-    Prints `problem` to the error console, followed by the task that saves
-    a NASA Earthdata login and the page a free account is registered on, and
-    returns the 1 the command exits with.
-
-    Args:
-        problem: One sentence naming what went wrong, ending in a period.
-    """
-    cli().error_console.print(
-        f"{problem} Run `mise run data:login` to save a new login, or register a "
-        "free account at https://urs.earthdata.nasa.gov."
-    )
-    return 1
-
-
-def report_source() -> int | str:
-    """
-    Names the source that supplies a NASA Earthdata login, reading
-    the `EARTHDATA_TOKEN` variable, then the `EARTHDATA_USERNAME` and
-    `EARTHDATA_PASSWORD` pair, then the `urs.earthdata.nasa.gov` entry in
-    `~/.netrc`, without prompting and without writing `~/.netrc`.
-
-    Returns:
-        The line naming that source beside the day the token expires and
-        how much of its life is left, or 1 when none of them supplies a
-        login or Earthdata rejects the one it found.
-
-    Raises:
-        InvalidTokenError: When the token in `EARTHDATA_TOKEN` has expired,
-                           carries no expiry, does not decode, or carries an
-                           expiry no date can be read from.
-    """
-    for strategy in Strategy:
-        try:
-            auth: Login = authenticate(strategy=strategy)
-        except LoginStrategyUnavailable:
-            continue
-        except LoginAttemptFailure as error:
-            return refuse(problem=f"{strategy.rejected(error)}{strategy.remedy}.")
-        break
-    else:
-        return refuse(
-            problem = "No NASA Earthdata login is set in EARTHDATA_TOKEN, in "
-            f"{Strategy.ENVIRONMENT.supplier}, or in {Strategy.NETRC.supplier}."
-        )
-
-    expiry = Expiry.sourced(auth)
-
-    if auth.username:
-        return (
-            f"A login to NASA Earthdata as {auth.username} comes from "
-            f"{strategy.supplier} and {expiry.stated}"
-        )
-
-    return f"A login to NASA Earthdata comes from EARTHDATA_TOKEN and {expiry.stated}"

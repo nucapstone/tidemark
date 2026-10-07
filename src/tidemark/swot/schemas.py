@@ -396,9 +396,9 @@ class OpendapPass(Fetched):
         sets once it has checked the token.
 
         `Auth.get_session` in `earthaccess` builds it from the login
-        `tidemark login` saved, sending its token as a bearer token that
-        `requests` strips from any request redirected to another host, and
-        every request is retried as `retries` declares.
+        `tidemark login earthdata` saved, sending its token as a bearer
+        token that `requests` strips from any request redirected to another
+        host, and every request is retried as `retries` declares.
 
         Args:
             thread: The number `threading.get_ident` gives the thread.

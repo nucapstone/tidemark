@@ -1,4 +1,4 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`"
 
-tidemark login
+tidemark login earthdata
