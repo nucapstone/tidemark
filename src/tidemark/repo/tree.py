@@ -12,6 +12,7 @@ from os            import X_OK, access
 from pathlib       import Path
 from pydantic      import BaseModel, PrivateAttr
 from pydantic_core import from_json
+from re            import search, sub
 from tomllib       import loads
 from urllib.parse  import urlsplit
 from yaml          import safe_load
@@ -97,6 +98,29 @@ class Tree(BaseModel, extra="forbid", frozen=True):
         return sorted(
             path for path in folder.iterdir() if path.is_file() and access(path, X_OK)
         )
+
+    @cached_property
+    def standalone(self) -> dict[Path, dict]:
+        """
+        Reads the inline metadata of every task script under `.mise/tasks/`
+        that declares its own dependencies, which uv locks into a lockfile
+        beside the script. The `script` block is found and stripped of its
+        comment marks the way the reference reader in the Python Packaging
+        Authority's Inline Script Metadata specification does it.
+
+        Returns:
+            The metadata each such script declares, under its path.
+        """
+        return {
+            path: loads(sub(r"(?m)^# ?", "", block["content"]))
+            for path in sorted(Path(".mise/tasks").rglob("*"))
+            if path.is_file() and (
+                block := search(
+                    r"(?m)^# /// script$\s(?P<content>(^#(| .*)$\s)+)^# ///$",
+                    self.read(path)
+                )
+            )
+        }
 
     @cached_property
     def tasks(self) -> dict[str, Task]:

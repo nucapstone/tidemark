@@ -241,23 +241,23 @@ describe('the water behind the rungs', () => {
   })
 })
 
-describe('a staff the page lays out anew', () => {
-  /**
-   * The staff mounted where the page moves every part down `drop` once it lays
-   * the staff out again, with the observer the staff hands its resize to held
-   * so the test can run it.
-   */
-  function relaid(drop: number): { resized: () => void, top: () => number } {
-    let resized: (() => void) | undefined
-    vi.stubGlobal('ResizeObserver', vi.fn(function observer(run: () => void) {
-      resized = run
-      return { disconnect: vi.fn<() => void>(), observe: vi.fn<() => void>() }
-    }))
-    const { top } = staffed()
-    laying(drop)
-    return { resized: () => resized!(), top }
-  }
+/**
+ * The staff mounted where the page moves every part down `drop` once it lays
+ * the staff out again, with the observer the staff hands its resize to held
+ * so the test can run it.
+ */
+function relaid(drop: number): { resized: () => void, top: () => number } {
+  let resized: (() => void) | undefined
+  vi.stubGlobal('ResizeObserver', vi.fn(function observer(run: () => void) {
+    resized = run
+    return { disconnect: vi.fn<() => void>(), observe: vi.fn<() => void>() }
+  }))
+  const { top } = staffed()
+  laying(drop)
+  return { resized: () => resized!(), top }
+}
 
+describe('a staff the page lays out anew', () => {
   test('stands the water at its rung again while the water is still', async () => {
     await asking('reduce')
     const { resized, top } = relaid(40)

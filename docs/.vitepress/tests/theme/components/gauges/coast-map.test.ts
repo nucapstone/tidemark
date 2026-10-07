@@ -20,6 +20,11 @@ const keyed = (name: string): HTMLElement => [...document.querySelectorAll<HTMLE
   .find(row => row.textContent!.includes(name))!
 
 /**
+ * The glyph the map's key draws in the row naming `mark`.
+ */
+const glyph = (mark: string): string => keyed(mark).querySelector('.tm-mark-key-mark')!.innerHTML
+
+/**
  * The map on an empty page, beside a way to point at a gauge, to press a key on
  * one, to cross the plate between them, and to leave the map altogether.
  */
@@ -48,7 +53,6 @@ describe('the key the chart carries', () => {
 
   test('draws each glyph from the very mark the map draws on the coast', () => {
     map()
-    const glyph = (mark: string): string => keyed(mark).querySelector('.tm-mark-key-mark')!.innerHTML
     expect(glyph('Anchor')).toContain('<path d="M5 9 h8 M9 5 v8"')
     expect(glyph('Target')).toContain('<circle cx="9" cy="9" r="4"')
     expect(glyph('Retired')).toContain('tm-pin-retired')

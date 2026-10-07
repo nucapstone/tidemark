@@ -43,11 +43,11 @@ def test_cite_prints_each_definition_on_one_line_a_blank_line_apart(
 
 def test_cite_refuses_a_call_naming_no_key():
     """
-    Asserts that a call naming no key exits 1 with the error that the
-    command requires an argument, rather than printing an empty line and
-    exiting 0.
+    Asserts that a call naming no key exits 2, the status cyclopts gives
+    a usage error, with the error that the command requires an argument,
+    rather than printing an empty line and exiting 0.
     """
     ran = invoke("cite")
 
-    assert ran.code == 1
+    assert ran.code == 2
     assert "requires an argument" in ran.errors
