@@ -1,18 +1,20 @@
 """
 Pins the files `docs:render` writes, meaning the footnotes of every tracked
-Markdown file, the paths the site imports each document from, the page the
-identity tables sit on, and the documents written from the package's own
-records.
+Markdown file, the paths the site imports each document from, the page
+the identity tables sit on, the pin table and the notes it keeps, and the
+documents written from the package's own records.
 """
 
 from common.graphs import built
+from common.hooks  import MISE
 from pathlib       import Path
 from pydantic_core import from_json
 from pytest        import fixture, mark, param
 from subprocess    import check_output
 
-from tidemark.docs.outputs     import Document, Footnotes, Layout, Output
+from tidemark.docs.outputs     import Document, Footnotes, Layout, Output, Table
 from tidemark.docs.records     import Identity
+from tidemark.docs.repository  import Pins
 from tidemark.identity.schemas import Palette
 from tidemark.pipeline.schemas import DeclaredStep
 from tidemark.repo.schemas     import Citation
@@ -185,3 +187,25 @@ def test_the_palette_file_carries_every_color_the_record_declares(
         "share"  : 22,
         "toward" : "black"
     }
+
+
+def test_the_pin_region_writes_the_tooling_table_from_the_notes_it_holds(
+    outputs: tuple[Output, ...]
+):
+    """
+    Asserts the pin region sits in `.claude/CLAUDE.md` and writes the
+    pin table from the notes the page holds between its markers, whatever
+    version each row there names, so a lift moving a pin reaches the Tooling
+    table on the next render.
+    """
+    region = named("pins", outputs)
+    notes  = {f"`{tool}`": f"Note on {tool}" for tool in MISE["tools"]}
+    held   = Table(
+        headers = ["Pin", "Value", "Note"],
+        rows    = [[pin, "`0`", note] for pin, note in notes.items()]
+    )
+
+    assert (region.page, region.written(str(held))) == (
+        Path(".claude/CLAUDE.md"),
+        Pins.read().table(notes)
+    )

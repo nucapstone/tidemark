@@ -13,9 +13,9 @@ from typing          import Self
 from tidemark.citations.schemas import Bibliography
 from tidemark.cli               import app
 from tidemark.docs.commands     import Commands
-from tidemark.docs.outputs      import Document, Footnotes, Layout, Output, Region
+from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Output, Region
 from tidemark.docs.records      import Columns, Identity, Records
-from tidemark.docs.repository   import Doctor, Labels, Tasks
+from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import StationSchema
 from tidemark.identity.schemas  import Report
@@ -130,6 +130,11 @@ class Outputs(RootModel[list[Output]]):
                 name     = "labels",
                 page     = Path(".github/CONTRIBUTING.md"),
                 rendered = lambda: Labels.read().table
+            ),
+            Noted(
+                name     = "pins",
+                page     = Path(".claude/CLAUDE.md"),
+                rendered = lambda notes: Pins.read(tree).table(notes)
             ),
             Region(
                 name     = "records",

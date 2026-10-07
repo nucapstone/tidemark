@@ -51,13 +51,13 @@ jobs:
       - name : Attach the Python coverage report
         id   : python
         if   : ${{ !cancelled() && !steps.reused.outputs.python-coverage }}
-        uses : actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with : { name: python-coverage, path: .cache/coverage/py, retention-days: 14 }
 
       - name : Attach the site's coverage report
         id   : site
         if   : ${{ !cancelled() && !steps.reused.outputs.site-coverage }}
-        uses : actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with : { name: site-coverage, path: .cache/coverage/site, retention-days: 14 }
 
       - name : Write the pooled total and its history into the site source

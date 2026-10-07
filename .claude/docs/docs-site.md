@@ -60,6 +60,7 @@ A page that carries a table or a list the code writes brackets that span with a 
 
 - The task counts each marker across the whole page and rewrites nothing unless it finds one opening marker followed by one closing marker, so a page whose own prose names a marker, in backticks for instance, is refused rather than split at that mention with the text after it lost
 - A file whose format carries no comment to hold a pair, meaning the palette and the station positions the site reads, is written whole instead, so it takes no markers and a hand edit to it is replaced rather than spliced
+- A table whose last column is written by hand, meaning the tool pins in the Tooling table of `.claude/CLAUDE.md`, takes a `Noted` region, which keeps the note each row holds beside its first cell and writes every other cell from the declaration, so a pin the table holds no note for stops the task with the pin named
 - The sentence beside a region names what the region is written from and ends on the task that rewrites it, following `docs/pages/reproduce/clone.md`, whereas the task's own flags and the pull-request gate stay in `.github/CONTRIBUTING.md`, since a reader of the site runs neither
 
 ### Laying Out JSON

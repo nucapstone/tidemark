@@ -130,17 +130,17 @@ describe('the locator’s miniature', () => {
   })
 })
 
-describe('pointing along the locator', () => {
-  /**
-   * Points at the heading at `head` of the page the section at `at` holds its
-   * drawing on.
-   */
-  async function pointing(at: number, head: number) {
-    const anchor = located(at, at).wrapper.get<HTMLElement>('.tm-locator')
-    await anchor.trigger('pointermove', { clientY: mapOf(at).heads[head]!.y + 0.5 })
-    return anchor
-  }
+/**
+ * Points at the heading at `head` of the page the section at `at` holds its
+ * drawing on.
+ */
+async function pointing(at: number, head: number) {
+  const anchor = located(at, at).wrapper.get<HTMLElement>('.tm-locator')
+  await anchor.trigger('pointermove', { clientY: mapOf(at).heads[head]!.y + 0.5 })
+  return anchor
+}
 
+describe('pointing along the locator', () => {
   test('names the heading over the stretch a reader points at, and opens the page there', async () => {
     const plate  = PLATED.get(0)!
     const head   = mapOf(0).heads[2]!

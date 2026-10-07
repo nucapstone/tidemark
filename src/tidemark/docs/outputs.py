@@ -3,6 +3,7 @@ Holds the kinds of file `docs:render` writes, each naming where the file on
 disk has drifted from what it renders:
 
 - `Region`, the part of a page between a pair of HTML comments
+- `Noted`, a region holding a table whose last column is written by hand
 - `Document`, a file written whole
 - `Footnotes`, the footnote definitions of a Markdown file
 - `Layout`, a JSON file written by hand
@@ -151,6 +152,23 @@ class Table(BaseModel, extra="forbid", frozen=True):
                .removesuffix(".")
                .replace("|", r"\|")
         )
+
+    @classmethod
+    def read(cls, text: str) -> Self:
+        """
+        Reads the table `text` holds in the form `__str__` writes, each
+        header without its bold and each cell as the Markdown it holds,
+        where `cell` leaves no bare pipe inside a cell to split it at.
+        """
+        header, _, *rows = (
+            (
+                line.removeprefix("| ")
+                    .removesuffix(" |")
+                    .split(" | ")
+            )
+            for line in text.splitlines()
+        )
+        return cls(headers=[cell.strip("*") for cell in header], rows=rows)
 
 
 class Footnotes(Output):
@@ -326,9 +344,10 @@ class Region(Output):
 
     def spliced(self, text: str) -> str:
         """
-        Replaces the region between the markers in `text` with its freshly
-        rendered form, raising where the page carries anything other than
-        one opening marker followed by one closing marker.
+        Replaces the region between the markers in `text` with the form
+        `written` renders from what the markers hold, raising where the
+        page carries anything other than one opening marker followed by one
+        closing marker.
 
         Each marker is counted across the whole page, so a page whose prose
         names a marker of its own, in backticks for instance, is refused.
@@ -338,9 +357,18 @@ class Region(Output):
             raise ValueError(
                 f"{self.page} carries no single ordered pair of {self.name} markers"
             )
-        head = text.partition(self.opens)[0]
-        tail = text.partition(self.closes)[2]
-        return f"{head}{self.opens}\n\n{self.rendered()}\n\n{self.closes}{tail}"
+        head, _, rest = text.partition(self.opens)
+        held, _, tail = rest.partition(self.closes)
+        return "\n\n".join(
+            [f"{head}{self.opens}", self.written(held.strip()), f"{self.closes}{tail}"]
+        )
+
+    def written(self, held: str) -> str:
+        """
+        Renders the region afresh, whatever the page holds between its
+        markers in `held`.
+        """
+        return self.rendered()
 
 
 class Document(Region):
@@ -397,3 +425,20 @@ class Document(Region):
         Renders the file afresh, whatever `text` held.
         """
         return self.rendered()
+
+
+class Noted(Region):
+    """
+    One generated region holding a table whose last column is written by
+    hand, where a render keeps the note each row holds beside its first cell
+    and writes every other cell from the declaration.
+    """
+
+    rendered: Callable[[dict[str, str]], str]
+
+    def written(self, held: str) -> str:
+        """
+        Renders the table from the last cell of each row `held` carries,
+        keyed by the row's first cell.
+        """
+        return self.rendered({row[0]: row[-1] for row in Table.read(held).rows})

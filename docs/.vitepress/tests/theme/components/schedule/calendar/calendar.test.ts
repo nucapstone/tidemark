@@ -160,20 +160,20 @@ describe('moving through the span', () => {
   })
 })
 
-describe('the window gliding', () => {
-  /**
-   * The calendar pressed on the strip's last day, with its track laid out a
-   * thousand pixels wide.
-   */
-  async function pressed() {
-    const { widget } = shown()
-    const track      = widget.find<HTMLElement>('.tm-span-track')
-    track.element.getBoundingClientRect = () => DOMRect.fromRect({ height: 30, width: 1000, x: 0, y: 0 })
-    track.element.setPointerCapture = vi.fn<(pointer: number) => void>()
-    await track.trigger('pointerdown', { button: 0, clientX: 1000, pointerId: 1 })
-    return widget
-  }
+/**
+ * The calendar pressed on the strip's last day, with its track laid out a
+ * thousand pixels wide.
+ */
+async function pressed() {
+  const { widget } = shown()
+  const track      = widget.find<HTMLElement>('.tm-span-track')
+  track.element.getBoundingClientRect = () => DOMRect.fromRect({ height: 30, width: 1000, x: 0, y: 0 })
+  track.element.setPointerCapture = vi.fn<(pointer: number) => void>()
+  await track.trigger('pointerdown', { button: 0, clientX: 1000, pointerId: 1 })
+  return widget
+}
 
+describe('the window gliding', () => {
   test('slides the weeks toward a press on the strip, drawing one more week while they slide', async () => {
     const widget    = await pressed()
     const { count } = calendar.windowAt(0)

@@ -49,6 +49,42 @@ const scaled = (scale: number) => ({
 
 const framed = (moment: ConstructorParameters<typeof Frame>[2] = {}) => new Frame(NETWORK, LAYOUT, moment)
 
+/**
+ * The first ring a frame drawn `time` days into the cycle carries.
+ */
+const firstRing = (time: number) =>
+  markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).rings)[0]!.node
+
+/**
+ * The radius and the opacity of the first ring a frame drawn `time` days into
+ * the cycle carries.
+ */
+const ringReadings = (time: number): number[] =>
+  ['r', 'stroke-opacity'].map(name => Number(markup.attributeOf(firstRing(time), name)))
+
+/**
+ * Every count a frame drawn `time` days into the cycle raises beside a place.
+ */
+const talliesAt = (time: number) => markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).tallies)
+
+/**
+ * How far down the plate the first pass's count stands `age` days after the
+ * pass.
+ */
+const tallyHeight = (age: number): number => Number(
+  markup.attributeOf(markup.carrying(talliesAt(FIRST.day + age), 'data-station', FIRST.covers[0]!).node, 'y')
+)
+
+/**
+ * The dash and the opacity of the first line a frame drawn `time` days into
+ * the cycle fans out.
+ */
+const lineReadings = (time: number): number[] => {
+  const [line] = markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).fan(RULER))
+  return ['stroke-dasharray', 'opacity']
+    .map(name => Number(markup.attributeOf(line!.node, name)!.split(' ')[0]))
+}
+
 describe('the frame while nothing moves', () => {
   const frame = framed()
 
@@ -83,9 +119,8 @@ describe('the frame for a place pointed at', () => {
 
 describe('a ring as the cycle runs', () => {
   it('draws a ring as it lands wider and fainter than it settles', () => {
-    const ring = (time: number) => markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).rings)[0]!.node
-    const read = (time: number) => ['r', 'stroke-opacity'].map(name => Number(markup.attributeOf(ring(time), name)))
-    const [landing, settled] = [read(FIRST.day + 0.2), read(FIRST.day + SETTLING.rings.arrive)]
+    const landing = ringReadings(FIRST.day + 0.2)
+    const settled = ringReadings(FIRST.day + SETTLING.rings.arrive)
     expect(landing[0]).toBeGreaterThan(settled[0]!)
     expect(landing[1]).toBeLessThan(settled[1]!)
   })
@@ -116,18 +151,13 @@ describe('a ring as the cycle runs', () => {
 
 describe('a count as the cycle runs', () => {
   it('raises a count beside a place as its ring lands, and lets it fade', () => {
-    const tallies = (time: number) => markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).tallies)
-    expect(tallies(FIRST.day + 0.1).map(({ node }) => markup.attributeOf(node, 'data-station')))
+    expect(talliesAt(FIRST.day + 0.1).map(({ node }) => markup.attributeOf(node, 'data-station')))
       .toContain(FIRST.covers[0])
-    expect(tallies(QUIET)).toHaveLength(0)
+    expect(talliesAt(QUIET)).toHaveLength(0)
   })
 
   it('lifts a count up the plate as its ring ages', () => {
-    const height = (age: number): number => {
-      const tallies = markup.elementsIn(framed({ cycle: new Cycle(NETWORK, FIRST.day + age) }).tallies)
-      return Number(markup.attributeOf(markup.carrying(tallies, 'data-station', FIRST.covers[0]!).node, 'y'))
-    }
-    expect(height(1)).toBeLessThan(height(0.2))
+    expect(tallyHeight(1)).toBeLessThan(tallyHeight(0.2))
   })
 
   it('raises the count of rings a place has taken so far this cycle', () => {
@@ -155,12 +185,10 @@ describe('the fan as the cycle runs', () => {
   })
 
   it('draws each line on from its pin as it sets off, and fades it once its ring has landed', () => {
-    const read = (time: number) => {
-      const [line] = markup.elementsIn(framed({ cycle: new Cycle(NETWORK, time) }).fan(RULER))
-      return ['stroke-dasharray', 'opacity'].map(name => Number(markup.attributeOf(line!.node, name)!.split(' ')[0]))
-    }
     const { fade, lead, opacity }    = SETTLING.fan
-    const [setting, landing, fading] = [read(FIRST.day - lead * 0.75), read(FIRST.day), read(FIRST.day + fade / 2)]
+    const [setting, landing, fading] = [
+      lineReadings(FIRST.day - lead * 0.75), lineReadings(FIRST.day), lineReadings(FIRST.day + fade / 2)
+    ]
     expect([setting[0]! < 0.5, landing, fading[1]! < opacity]).toStrictEqual([true, [1, opacity], true])
   })
 })

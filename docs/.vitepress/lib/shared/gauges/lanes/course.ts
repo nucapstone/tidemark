@@ -70,9 +70,9 @@ export class Course {
    * key of its seat or its link.
    */
   static along(route: Route, length: (key: string) => number): Course {
+    const part = (key: string, rounds: boolean): Part => ({ key, length: length(key), rounds })
     return new Course(route.seats.flatMap((seat, index) => {
       const link = route.links[index]
-      const part = (key: string, rounds: boolean): Part => ({ key, length: length(key), rounds })
       return link === undefined ? [part(seat, true)] : [part(seat, true), part(link, false)]
     }))
   }
