@@ -722,7 +722,7 @@ class Trial(BaseModel, extra="forbid", frozen=True):
         return f"The lift that breaks the tree is {Check.serial(breaking)}."
 
 
-class Lifts(BaseModel, extra="forbid", frozen=True):
+class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     Every pin the repository carries behind its newest release, gathered
     from each manager's own report, in the order the managers write.
@@ -738,6 +738,9 @@ class Lifts(BaseModel, extra="forbid", frozen=True):
     """
 
     found: tuple[Manager, ...]
+    """
+    Each manager holding its lifts, in the order `managers` names them.
+    """
 
     holds: frozenset[str] = frozenset()
     """

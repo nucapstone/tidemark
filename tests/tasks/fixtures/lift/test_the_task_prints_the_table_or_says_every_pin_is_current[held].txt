@@ -1,0 +1,3 @@
+ Pin      | In      | Current | Newest | Major | Days | Clears 
+----------|---------|---------|--------|-------|------|--------
+ cyclopts | uv.lock | 4.25.2  | 5.1.1  | yes   |      |        

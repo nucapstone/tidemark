@@ -289,7 +289,8 @@ def test_an_attempt_junks_a_clone_whose_setup_fails(
 def test_holding_a_pin_leaves_its_lift_out_of_every_manager():
     """
     Asserts that holding a pin back by its name leaves its lift out of the
-    manager naming it, with the lift of every other pin in place.
+    manager naming it, with the lift of every other pin in place, and adds
+    the name to the pins held before it.
     """
     lifts = Lifts(
         found = (
@@ -298,9 +299,10 @@ def test_holding_a_pin_leaves_its_lift_out_of_every_manager():
         )
     )
 
-    assert [kept.name for kept in lifts.holding({"cyclopts"}).lifts] == [
-        "pandera", "hatchling"
-    ]
+    held = lifts.holding({"cyclopts"})
+
+    assert [kept.name for kept in held.lifts] == ["pandera", "hatchling"]
+    assert held.holding({"pandera"}).holds == {"cyclopts", "pandera"}
 
 
 def test_the_action_report_names_each_repository_whose_latest_release_moves_its_pin(
@@ -768,19 +770,36 @@ def test_the_table_draws_one_markdown_row_per_lift_in_the_managers_order():
     ]
 )
 @mark.parametrize(
-    "posed, holds",
+    "posed, held, holds, log",
     [
-        param(Lifts(found=()), ("cyclopts",), id="no pin the task holds"),
+        param(
+            Lifts(found=()),
+            lift(),
+            ("cyclopts",),
+            "without-cyclopts.log",
+            id = "a lift held back alone"
+        ),
         param(
             Lifts(found=()).holding({"polars"}),
+            lift(),
             ("cyclopts", "polars"),
-            id = "a pin the task holds"
+            "without-cyclopts.log",
+            id = "a lift held back beside a pin the task holds"
+        ),
+        param(
+            Lifts(found=()).holding({"polars"}),
+            None,
+            ("polars",),
+            "whole.log",
+            id = "the whole lift beside a pin the task holds"
         )
     ]
 )
 def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
     fp          : FakeProcess,
+    held        : Lift | None,
     holds       : tuple[str, ...],
+    log         : str,
     monkeypatch : MonkeyPatch,
     passed      : bool,
     posed       : Lifts,
@@ -792,15 +811,15 @@ def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
     """
     Asserts that an attempt clones the checkout, lays its uncommitted
     changes and its untracked files over the clone, runs the clone's own
-    write holding back the lift and each pin the task holds, builds `.venv`
-    again, and runs `mise verify` there, each step inside the clone under no
-    `VIRTUAL_ENV` and trusting the clone's config, recording what each step
-    printed in the log and renaming the clone's scratch to end in `.junk`.
+    write holding back the lift it tries without, if any, and each pin the
+    task holds, builds `.venv` again, and runs `mise verify` there, each
+    step inside the clone under no `VIRTUAL_ENV` and trusting the clone's
+    config, recording what each step printed in the log and renaming the
+    clone's scratch to end in `.junk`.
     """
     monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / ".venv"))
     tree("notes.txt", "untracked\n")
-    held = lift()
-    ran  = []
+    ran = []
     fp.register(CLONE)
     fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"diff --git a/x b/x\n")
     fp.register(["git", "-C", fp.any(max=1, min=1), "apply"])
@@ -839,7 +858,7 @@ def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
     clone   = Path(str(junked).removesuffix(".junk")) / "repo"
     assert attempt == Attempt(
         held   = held,
-        log    = tmp_path / "logs/without-cyclopts.log",
+        log    = tmp_path / "logs" / log,
         passed = passed
     )
     assert (junked / "repo/notes.txt").read_text(encoding="utf-8") == "untracked\n"

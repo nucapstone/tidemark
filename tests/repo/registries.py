@@ -51,7 +51,7 @@ NOW = datetime(2026, 10, 6, 12, tzinfo=UTC)
                 ]
             },
             NOW,
-            id = "the first of several wheels"
+            id = "the earliest of several wheels"
         ),
         param({}, None, id="no file at all")
     ]
@@ -200,7 +200,7 @@ def test_an_audit_that_stops_short_of_a_finding_stops_the_read(
     returncode : int
 ):
     """
-    Asserts that an audit its advisory database is unreachable from raises
+    Asserts that an audit that cannot reach its advisory database raises
     rather than reading as a lockfile with no advisory, whether it exits
     with a status other than the 1 it reports a finding with, as `uv audit`
     does, or exits 1 printing no report, as `bun audit` does.

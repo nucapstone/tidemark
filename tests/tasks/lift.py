@@ -5,10 +5,11 @@ the write each replaced by a stand-in recording how it was called, so no
 case reaches a registry or changes a file.
 """
 
-from common.tasks import TaskLoader
-from pathlib      import Path
-from pytest       import CaptureFixture, MonkeyPatch, fixture, mark, param
-from types        import ModuleType
+from common.tasks     import TaskLoader
+from pathlib          import Path
+from pytest           import CaptureFixture, MonkeyPatch, fixture, mark, param
+from syrupy.assertion import SnapshotAssertion
+from types            import ModuleType
 
 from tidemark.repo.lifts import Attempt, Lift, Lifts, Packages, Tools, Trial
 
@@ -125,20 +126,14 @@ def test_a_hold_naming_no_pin_in_the_table_stops_the_task(
 
 
 @mark.parametrize(
-    "posed, hold, printed",
+    "posed, hold",
     [
         param(
             Lifts(found=(Packages(lifts=(CYCLOPTS,)),)),
             ("cyclopts",),
-            "cyclopts",
-            id = "a lift the task holds back"
+            id = "held"
         ),
-        param(
-            Lifts(found=()),
-            (),
-            "Every pin stands at its newest release.\n",
-            id = "no lift at all"
-        )
+        param(Lifts(found=()), (), id="current")
     ]
 )
 def test_the_task_prints_the_table_or_says_every_pin_is_current(
@@ -147,7 +142,7 @@ def test_the_task_prints_the_table_or_says_every_pin_is_current(
     lifted      : tuple[ModuleType, list],
     monkeypatch : MonkeyPatch,
     posed       : Lifts,
-    printed     : str
+    snapshot    : SnapshotAssertion
 ):
     """
     Asserts that the task prints the table naming each lift, a pin it holds
@@ -158,7 +153,7 @@ def test_the_task_prints_the_table_or_says_every_pin_is_current(
 
     lifted[0].main(hold=hold)
 
-    assert printed in capsys.readouterr().out
+    assert capsys.readouterr().out == snapshot
 
 
 @mark.parametrize(
