@@ -52,6 +52,7 @@ The `gha:` group holds the GitHub-side plumbing and the lint over the workflows,
 | `mise run gha:lint` | `gha:lint` | *Lint the workflows and the composite action with `zizmor`, as annotations under GitHub Actions* |
 | `mise run gha:prune` | `gha:prune` | *Delete the Actions cache entries newer workflow runs replaced* |
 | `mise run gha:reuse` | `gha:reuse` | *Unpack each coverage report a run of the deployed tree attached* |
+| `mise run gha:save` | `gha:save` | *Save what one `gh` read prints to the file named first* |
 | `mise run gha:summarize` | `gha:summarize` | *Write a workflow step summary and exit with its gate verdict* |
 | `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/labels.toml`* |
 | `mise run gha:sync:rulesets` | `gha:sync:rulesets` | *Apply the rulesets and the settings at `.github/settings.toml`* |

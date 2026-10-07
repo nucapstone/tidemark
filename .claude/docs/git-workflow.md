@@ -15,7 +15,7 @@ The parent `tidemark/` directory is not itself a git repository. `.bare/` and `w
 
 ## Setting Up the Bare Clone
 
-A teammate keeping every branch checked out at once builds the layout above from nothing with the recipe below, run from the directory that will hold `tidemark/`:
+A teammate keeping every branch checked out at once builds the layout above from nothing with the recipe below, run from the directory that will hold `tidemark/` in a terminal of their own rather than through a session, since the clone and the fetch reach the private repository with the credential the keychain holds, which the sandbox never reaches:
 
 ```bash
 git clone --bare https://github.com/nucapstone/tidemark.git tidemark/.bare
@@ -74,11 +74,14 @@ Before the recipe runs, confirm on GitHub that the issue carries an assignee and
    gh issue develop --list 12 --repo nucapstone/tidemark
    ```
 
-3. Fetch and add the worktree, both carrying `-C` so they run from anywhere:
+3. Fetch and add the worktree from the bare clone step 1 entered, each as a call of its own, since `git fetch` runs outside the sandbox only as a plain call with no `-C` ahead of it:
 
    ```bash
-   git -C ~/Documents/Projects/tidemark/.bare fetch origin
-   git -C ~/Documents/Projects/tidemark/.bare worktree add -b 12/gauge-catalog ../worktrees/12-gauge-catalog origin/12/gauge-catalog
+   git fetch origin
+   ```
+
+   ```bash
+   git worktree add -b 12/gauge-catalog ../worktrees/12-gauge-catalog origin/12/gauge-catalog
    ```
 
 4. Enter the worktree and create its environment with `mise x -- uv sync`, which builds it from `uv.lock` against the interpreter mise pins. The `[tool.uv]` table in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never`, so uv builds on that interpreter or stops with an error, and `UV_LOCKED` in the `[env]` block of `.mise/config.toml` makes the sync refuse a `uv.lock` that lags the manifest rather than rewrite it:
@@ -104,7 +107,7 @@ Where the worktree removed is the one the level above links into, `mise run work
 
 When pull requests have merged to `main` since the branch was cut, which happens whenever a teammate's pull request lands first, merge the new `main` into the branch before its own pull request opens or updates. `hooks.bash` returns these steps as the `merge` advisory whenever a `git merge`, `git pull`, or `git rebase` names `main`, other than a merge or a pull run with `--ff-only`, and again on a commit or a `git merge --continue` while the merge is in progress.
 
-1. Run `git fetch origin` and then `git merge --no-ff --no-commit origin/main`, never a rebase, so the branch's own commits keep the hashes already pushed, cited, or read
+1. Run `git fetch origin` and then `git merge --no-ff --no-commit origin/main` from the worktree, each as a call of its own with no `cd` or `-C`, so both run outside the sandbox, and never a rebase, so the branch's own commits keep the hashes already pushed, cited, or read
 2. Keep both flags, since without `--no-commit` a merge with no conflicts commits at once under git's default message, and without `--no-ff` a branch with no commits of its own fast-forwards and leaves no merge commit to hold the consolidation
 3. Resolve each conflict hunk by hunk, keeping what both sides changed. Never resolve through `git checkout --ours` or `--theirs` on a file, which drops the other side's clean hunks in it, or through `-s ours`, which drops every change `main` made
 4. List what landed on `main` since the merge base with `git diff HEAD...MERGE_HEAD`, and sweep the whole tree against it rather than only the conflicted files, since a fact the branch and a pull request that just landed both declare rarely conflicts as text
@@ -134,10 +137,14 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
    gh api repos/nucapstone/tidemark/issues/<N> --jq '{milestone: .milestone.title, assignees: [.assignees[].login]}'
    ```
 
-2. Push from inside the issue's worktree:
+2. Push from inside the issue's worktree, entering it through a `cd` that runs as a call of its own ahead of a plain `git push`, since a `cd` in the same call keeps the push inside the sandbox, and the `cd` carries over to the push only in the main session:
 
    ```bash
-   cd ~/Documents/Projects/tidemark/worktrees/<NN>-<slug> && git push origin <NN>/<slug>
+   cd ~/Documents/Projects/tidemark/worktrees/<NN>-<slug>
+   ```
+
+   ```bash
+   git push origin <NN>/<slug>
    ```
 
 3. Create a scratch file with `mktemp` and name it in every later command by the path `mktemp` prints, since each Bash call starts a shell of its own and a variable set in one call is empty in the next, where `<suffix>` stands for the characters `mktemp` wrote in place of the `X`s:
@@ -163,17 +170,21 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
    PY
    ```
 
-5. Lint the draft, open the PR against it, and rename the file to end in `.junk` once `gh` returns, per Clearing Scratch below:
+5. Lint the draft, open the PR against it, and rename the file to end in `.junk` once `gh` returns, per Clearing Scratch below, each as a call of its own, since `gh` sharing a call with another command stays inside the sandbox:
 
    ```bash
    mise run drafts:lint /tmp/tidemark-<N>-pr-body.<suffix>
+   ```
 
+   ```bash
    gh pr create --repo nucapstone/tidemark --base main \
      --title '[<N>] <Descriptive title>' \
      --label "<emoji> <label>" \
      --assignee <login> \
      --body-file /tmp/tidemark-<N>-pr-body.<suffix>
+   ```
 
+   ```bash
    mv /tmp/tidemark-<N>-pr-body.<suffix> /tmp/tidemark-<N>-pr-body.<suffix>.junk
    ```
 

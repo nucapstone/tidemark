@@ -6,6 +6,12 @@ hint        = '''On macOS, run `curl -fsSL https://mise.run/zsh | sh`, and on Li
 run         = "mise doctor --json | jq -e .activated"
 timeout     = "5s"
 
+[doctor.checks.claude]
+description = "Claude Code, wherever it is installed, is 2.1.290 or later, the release the sandbox in `.claude/settings.json` is written against"
+hint        = "Run `claude update`, or update Claude Code through whatever installed it, such as mise or Homebrew, then start a new session."
+run         = '''! command -v claude || printf '%s\n' 2.1.290 "$(claude --version | cut -d ' ' -f 1)" | sort -C -V'''
+timeout     = "10s"
+
 [doctor.checks.clone]
 description = "The clone carries its full history rather than a shallow copy of it"
 hint        = "Run `git fetch --unshallow origin` to download the rest of the history."
@@ -38,7 +44,7 @@ timeout     = "15s"
 
 [doctor.checks.jq]
 description = "`jq` is installed, which `.claude/hooks/hook.sh` reads each hook payload's `cwd` through"
-hint        = "On Ubuntu, WSL included, run `sudo apt install -y jq`, and elsewhere install it through the system's package manager."
+hint        = "On Ubuntu, WSL included, run `sudo apt install -y bubblewrap jq socat`, which installs it beside the sandbox's two packages, and elsewhere install it through the system's package manager."
 run         = "command -v jq"
 timeout     = "5s"
 
@@ -62,7 +68,7 @@ timeout     = "15s"
 
 [doctor.checks.sandbox]
 description = "On Linux, `bubblewrap` and `socat` are installed, which Claude Code's sandbox runs every Bash command a session starts through"
-hint        = "On Ubuntu, WSL included, run `sudo apt install -y bubblewrap socat`, and elsewhere install both through the system's package manager."
+hint        = "On Ubuntu, WSL included, run `sudo apt install -y bubblewrap jq socat`, which installs both beside the `jq` the hooks read, and elsewhere install both through the system's package manager."
 run         = '''test "$(uname -s)" != Linux || { command -v bwrap && command -v socat; }'''
 timeout     = "5s"
 

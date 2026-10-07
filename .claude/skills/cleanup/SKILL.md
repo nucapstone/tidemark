@@ -105,10 +105,10 @@ Show the resulting pool so the user sees the worktree is gone:
 git -C ~/Documents/Projects/tidemark/.bare worktree list
 ```
 
-Report which worktree and branch were removed in one line, and which scratch directories were cleared or left in another. If a remote branch lingered past the squash-merge, mention it and offer the explicit-approval recipe rather than running it:
+Report which worktree and branch were removed in one line, and which scratch directories were cleared or left in another. If a remote branch lingered past the squash-merge, mention it and offer the explicit-approval recipe rather than running it, which deletes the branch's ref through the REST API as a call of its own, since a push written with `-C` stays inside the sandbox, per `.claude/docs/reproducibility.md` → Commands Outside the Sandbox:
 
 ```bash
-git -C ~/Documents/Projects/tidemark/.bare push origin --delete <NN>/<slug>
+gh api -X DELETE repos/nucapstone/tidemark/git/refs/heads/<NN>/<slug>
 ```
 
 Stop there, because milestone closing and starting the next issue are the user's separate calls rather than part of cleanup.

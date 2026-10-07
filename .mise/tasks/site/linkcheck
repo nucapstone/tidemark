@@ -3,6 +3,8 @@
 #MISE depends     = ["site:build"]
 #MISE description = "Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists"
 #MISE dir         = "docs"
+#USAGE flag "--online" help="Check every external address as well, over the network"
+#USAGE arg "[options]..." var=#true help="Options lychee reads"
 
 dist="$PWD/.vitepress/dist"
 read -r homepage base < <(node --input-type=module --eval '
@@ -12,7 +14,8 @@ read -r homepage base < <(node --input-type=module --eval '
 ')
 
 offline=true
-[[ -z "${ONLINE:-}" ]] || offline=false
+[[ "${usage_online:-}" != true ]] || offline=false
+eval "set -- ${usage_options:-}"
 
 lychee \
   --fallback-extensions html \

@@ -2,15 +2,15 @@
 Pins how `.claude/settings.json` hands every hook event to the one routing
 script and runs that script end to end through `/bin/sh` for each route,
 the way Claude Code does, beside the skill it lists by its name alone and
-the sandbox it runs every Bash command in. It also pins which checkout the
-script starts the interpreter in for a payload, the environment it starts
-it under, and the mise config pointing the advisory ledger and matplotlib's
-font list at the repository's cache.
+the sandbox it runs every Bash command in, read through `Sandbox`, the
+record the Bash hook matches excluded commands with. It also pins which
+checkout the script starts the interpreter in for a payload, the environment
+it starts it under, and the mise config pointing the advisory ledger and
+matplotlib's font list at the repository's cache.
 """
 
 from common.hooks       import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH
 from earthaccess.system import PROD
-from fnmatch            import fnmatchcase
 from importlib          import import_module
 from json               import dumps
 from os                 import environ
@@ -26,6 +26,7 @@ from yaml               import safe_load_all
 
 from hooks.paths    import Checkout
 from hooks.protocol import Advice, Verdict
+from hooks.sandbox  import Sandbox
 from hooks.sweep    import Sweep
 
 AMBIENT  = dict(environ)
@@ -330,6 +331,24 @@ def test_the_mise_config_routes_each_cache_under_the_repository(name: str, folde
     assert MISE["env"][name] == f"{{{{config_root}}}}/.cache/{folder}"
 
 
+@mark.parametrize(
+    ("path", "ignored"),
+    [
+        param(".claude/settings.local.json", True, id="a-teammate-s-own-settings"),
+        param(".mcp.json", True, id="a-teammate-s-own-servers"),
+        param(".claude/settings.json", False, id="the-repository-s-settings")
+    ]
+)
+def test_git_keeps_a_teammate_s_own_claude_code_files_out(path: str, ignored: bool):
+    """
+    Pins that git ignores the settings and the server list a teammate keeps
+    for Claude Code beside the repository's, whose lists combine with the
+    sandbox's, while it tracks the repository's own settings.
+    """
+    checked = run(["git", "check-ignore", "--quiet", path], check=False, cwd=ROOT)
+    assert (checked.returncode == 0) is ignored
+
+
 def test_the_project_gates_reach_the_tracked_hooks():
     """
     Pins that coverage measures the hook package and the formatter reads
@@ -351,9 +370,43 @@ def test_the_project_gates_reach_the_tracked_hooks():
     [
         param(
             "gh issue view 133 --repo nucapstone/tidemark",
-            False,
-            id = "gh-verifying-tls-through-the-trust-service-inside"
+            True,
+            id = "gh-reading-its-credential-from-the-keychain"
         ),
+        param("git fetch origin", True, id="a-fetch-over-https"),
+        param("git pull --ff-only", True, id="a-pull-over-https"),
+        param("git push origin 12/gauge-catalog", True, id="a-push-over-https"),
+        param("git ls-remote origin", True, id="a-remote-listing-over-https"),
+        param(
+            "git -C ~/Documents/Projects/tidemark/.bare fetch origin",
+            False,
+            id = "a-fetch-behind-a-directory-option"
+        ),
+        param("mise bump", True, id="the-bump-reading-a-milestone-through-gh"),
+        param("mise run repo:bump", True, id="the-bump-by-its-full-name"),
+        param("mise lift -- --try", True, id="the-lift-reading-releases-through-gh"),
+        param("mise run lock:lift -- --write", True, id="the-lift-by-its-full-name"),
+        param("mise run gha:sync:labels", True, id="the-label-sync-calling-gh"),
+        param("mise run gha:sync:rulesets", True, id="the-ruleset-sync-calling-gh"),
+        param(
+            "mise run gha:save -- /tmp/tidemark-12-file.abc123/draft.md issue view 12",
+            True,
+            id = "the-task-saving-a-gh-read-to-a-file"
+        ),
+        param("mise serve", True, id="the-dev-server-a-browser-reaches"),
+        param("mise run site:serve", True, id="the-dev-server-by-its-full-name"),
+        param(
+            "mise run data:browse",
+            True,
+            id = "the-experiment-viewer-a-browser-reaches"
+        ),
+        param(
+            "mise x -- uv run --locked python -m http.server --bind 127.0.0.1 "
+            "--directory /tmp/tidemark-12-graybeard-spec.abc123/tree/docs",
+            True,
+            id = "the-server-a-reviewer-opens-a-built-site-through"
+        ),
+        param("mise run data:login", True, id="the-login-writing-the-home-directory"),
         param(
             "git -C ~/Documents/Projects/tidemark/.bare branch -D 12/gauge-catalog",
             True,
@@ -381,8 +434,8 @@ def test_the_project_gates_reach_the_tracked_hooks():
             False,
             id = "a-worktree-add-the-sandbox-keeps-whatever-the-list-says"
         ),
-        param("git push origin 12/gauge-catalog", False, id="a-push"),
         param("mise verify", False, id="the-full-sweep"),
+        param("mise linkcheck --online", False, id="the-online-link-check"),
         param("mise -C ../main format", False, id="the-formatter-behind-an-option")
     ]
 )
@@ -392,15 +445,11 @@ def test_the_sandbox_runs_outside_it_only_what_it_cannot_bound(
 ):
     """
     Pins which commands run outside the sandbox, matching each against
-    the `excludedCommands` patterns the way a `Bash(...)` rule matches,
-    where `*` stands for any text and a trailing ` *` also matches the bare
-    command.
+    the `excludedCommands` patterns through `Sandbox`, which matches them
+    the way a `Bash(...)` rule does, where `*` stands for any text and a
+    trailing ` *` also matches the bare command.
     """
-    assert any(
-        fnmatchcase(command, form)
-        for pattern in SANDBOX["excludedCommands"]
-        for form in (pattern, pattern.removesuffix(" *"))
-    ) is outside
+    assert Sandbox.declared().excludes(command.split()) is outside
 
 
 def test_the_routing_script_hands_a_differing_checkout_to_its_hook_task(
@@ -545,7 +594,8 @@ def test_the_sandbox_bounds_every_command_or_stops_claude_code():
     Pins that `.claude/settings.json` runs every Bash command inside the
     sandbox, refuses a retry outside it, stops Claude Code at startup where
     the sandbox cannot start, and lets a command on macOS reach the trust
-    service `gh` and lychee verify a certificate through.
+    service mise, lychee, and zizmor verify a certificate through, since
+    each links Apple's Security framework.
     """
     assert (
         SANDBOX["enabled"],
@@ -658,24 +708,32 @@ def test_the_sandbox_reaches_every_host_the_repository_declares(hosts: set[str])
 @mark.parametrize(
     "host",
     [
-        param("api.github.com", id="the-api-gh-calls-inside-the-sandbox"),
+        param("api.crossref.org", id="the-api-a-doi-request-redirects-to"),
+        param("api.github.com", id="the-api-zizmor-audits-online-through"),
         param("api.osv.dev", id="the-advisories-uv-audit-reads"),
+        param("api.waterdata.usgs.gov", id="the-api-serving-each-usgs-gauge"),
         param(
             "d176wrl3f7yqfo.cloudfront.net",
             id = "the-redirect-each-whole-pass-downloads-from"
         ),
+        param("doi.org", id="the-resolver-a-citation-request-starts-at"),
         param("mise-versions.jdx.dev", id="the-release-data-mise-install-reads"),
         param("registry.npmjs.org", id="the-registry-bun-install-reads"),
         param(
             "release-assets.githubusercontent.com",
             id = "the-redirect-each-github-tool-downloads-from"
+        ),
+        param(
+            "tds-odatis.aviso.altimetry.fr",
+            id = "the-thredds-server-serving-the-level-3-product"
         )
     ]
 )
 def test_the_sandbox_reaches_each_host_a_run_reaches_that_no_file_declares(host: str):
     """
-    Pins each host the fresh clone, `mise verify`, or a fetch reaches that
-    no lockfile, doctor check, or earthaccess setting names.
+    Pins each host the fresh clone, `mise verify`, a fetch, or a citation's
+    request reaches that no lockfile, doctor check, or earthaccess setting
+    names.
     """
     assert host in SANDBOX["network"]["allowedDomains"]
 

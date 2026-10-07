@@ -75,7 +75,7 @@ cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
 mise trust && mise install && mise x -- tidemark && mise verify
 ```
 
-The clone reads the branch from the bare clone, so a branch not yet pushed still reproduces, and the block runs again against the pushed branch after Step 7's push, with `https://github.com/nucapstone/tidemark.git` in place of the bare-clone path. Where the branch adds a fetch task or a figure builder, run the task the README names for it and diff the regenerated figures under `docs/pages/figures/` against the committed ones. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`.
+The clone reads the branch from the bare clone, so a branch not yet pushed still reproduces. The block runs again after Step 7's push, once `git fetch origin` has run as a call of its own, and that run first holds the commit its clone checked out to the one `gh api repos/nucapstone/tidemark/branches/<branch> --jq .commit.sha` prints, per `.claude/docs/reproducibility.md` → The Six-Month Rule, since an agent inside the sandbox cannot clone the private repository from GitHub itself. Where the branch adds a fetch task or a figure builder, run the task the README names for it and diff the regenerated figures under `docs/pages/figures/` against the committed ones. A figure that differs only in typeface passes, whereas a figure that differs in data or layout, a fetch that fails, or an import that fails is a finding to fix on the branch before continuing, and the fix goes through `/commit`.
 
 ## Step 4: Choose What the Notes Carry
 
@@ -161,10 +161,14 @@ Lead with what the recipe itself does not carry:
 4. Any reversal from an earlier position in the conversation, such as a drafted note dropped once a Key Changes bullet absorbed what it carried
 5. Where the build ran under `--no-user`, every entry in its log as one numbered list, each decision beside the options the build weighed and the one it took, each contradiction with the findings behind it, and each merge note, so the user reverses any entry through `/commit` before choosing **Push and open the PR**
 
-Then show the recipe in three parts, the push, the create call reading the linted scratch file from Step 6, and the milestone PATCH:
+Then show the recipe, each block a call of its own, since a `cd`, or any other command sharing the call, keeps `git push` and `gh` inside the sandbox, per `.claude/docs/reproducibility.md` → Commands Outside the Sandbox. The `cd` carries over to the push only in the main session, which is the one that runs the recipe. The recipe covers the push, the create call reading the linted scratch file from Step 6, the rename of that file, and the milestone PATCH:
 
 ```bash
-cd ~/Documents/Projects/tidemark/worktrees/<NN>-<slug> && git push origin <NN>/<slug>
+cd ~/Documents/Projects/tidemark/worktrees/<NN>-<slug>
+```
+
+```bash
+git push origin <NN>/<slug>
 ```
 
 ```bash
@@ -173,7 +177,9 @@ gh pr create --repo nucapstone/tidemark --base main \
   --label "<emoji> <label>" \
   --assignee <login> \
   --body-file /tmp/tidemark-<N>-pr-body.<suffix>
+```
 
+```bash
 mv /tmp/tidemark-<N>-pr-body.<suffix> /tmp/tidemark-<N>-pr-body.<suffix>.junk
 ```
 
@@ -185,7 +191,7 @@ The title is single-quoted, because it backticks its code tokens and a double-qu
 
 The `gh pr create` call never takes the milestone flag, because a milestone closes as soon as its weekly release ships, so by delivery time the one the issue carries can already be closed, and `--milestone` resolves only open ones and fails with `could not add to milestone '<version>': '<version>' not found`. Drop the flag, then PATCH the milestone on by number using the PR number the create call returned. Resolve that number with `gh api 'repos/nucapstone/tidemark/milestones?state=all' --jq '.[] | "\(.number): \(.title)"'`, since `state=all` is what surfaces a closed milestone at all. Never reopen a shipped milestone or mint a successor to work around this.
 
-Then raise the approval modal per `/build` → The Approval Modal, leading with **Push and open the PR** and carrying **Stop here**. A build running as a subagent ends its run on the message this step presents, the body, the log, and the recipe together, as its report in place of the modal. The session that launched it raises the modal, runs the recipe's commands itself on **Push and open the PR**, and sends the build the pull request's number, from which the build carries on with the verification and the clone below, per `/build` → Mode Selection → Unattended Mode. On **Push and open the PR**, run the recipe's commands in order, then verify with `gh pr view <N> --json milestone,labels,assignees`, report the returned PR URL, and re-run Step 3's clone against the pushed branch so the reproducibility claim rests on what GitHub holds. Once that clone reproduces, rename it and every other scratch directory this delivery made by the path its `mktemp` printed, as `mv /tmp/tidemark-<N>-repro.<suffix> /tmp/tidemark-<N>-repro.<suffix>.junk`, keeping only a path an open review cites, per `.claude/docs/git-workflow.md` → Clearing Scratch. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
+Then raise the approval modal per `/build` → The Approval Modal, leading with **Push and open the PR** and carrying **Stop here**. A build running as a subagent ends its run on the message this step presents, the body, the log, and the recipe together, as its report in place of the modal. The session that launched it raises the modal, runs the recipe's commands itself on **Push and open the PR**, and sends the build the pull request's number, from which the build carries on with the verification and the clone below, per `/build` → Mode Selection → Unattended Mode. On **Push and open the PR**, run the recipe's commands in order, then verify with `gh pr view <N> --json milestone,labels,assignees`, report the returned PR URL, and re-run Step 3's clone after `git fetch origin`, holding its commit to the one GitHub reports for the branch, so the reproducibility claim rests on what GitHub holds. Once that clone reproduces, rename it and every other scratch directory this delivery made by the path its `mktemp` printed, as `mv /tmp/tidemark-<N>-repro.<suffix> /tmp/tidemark-<N>-repro.<suffix>.junk`, keeping only a path an open review cites, per `.claude/docs/git-workflow.md` → Clearing Scratch. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
 
 The delivery then ends on a readiness report rather than on a merge, because the user merges every pull request and no agent runs `gh pr merge`, per `CLAUDE.md` → Hard Rules. Read each line of it live, right before the report, since a pull request's state changes as other branches merge:
 

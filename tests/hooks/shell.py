@@ -327,3 +327,51 @@ def test_parse_reports_the_files_a_command_writes(
     Pins the written files each file-writing shape reports.
     """
     assert Script.parsed(command).writes == writes
+
+
+@mark.parametrize(
+    ("command", "shapes"),
+    [
+        param("gh issue view 12 && ls", (), id="a-list-alone"),
+        param("make 2>&1", (), id="a-descriptor-copied-to-another"),
+        param("gh api x | grep y", ("pipeline",), id="a-pipe"),
+        param("gh api x > out.md", ("file_redirect",), id="a-redirection-to-a-file"),
+        param("sort < in.txt", ("file_redirect",), id="a-redirection-from-a-file"),
+        param("gh api --input - <<< x", ("herestring_redirect",), id="a-here-string"),
+        param(
+            "x=$(gh api user)",
+            ("command_substitution",),
+            id = "a-command-substitution"
+        ),
+        param("diff <(ls) b", ("process_substitution",), id="a-process-substitution"),
+        param("(cd /x && ls)", ("subshell",), id="a-subshell"),
+        param("if true; then ls; fi", ("if_statement",), id="a-branch"),
+        param("for n in 1; do ls; done", ("for_statement",), id="a-loop"),
+        param("cat <<EOF\nx\nEOF", ("heredoc_redirect",), id="a-heredoc"),
+        param("while true; do ls; done", ("while_statement",), id="a-while-loop"),
+        param("case x in x) ls ;; esac", ("case_statement",), id="a-case-block"),
+        param(
+            "for ((i = 0; i < 1; i++)); do ls; done",
+            ("c_style_for_statement",),
+            id = "a-counted-loop"
+        ),
+        param("make >> build.log", ("file_redirect",), id="an-appending-redirection"),
+        param(
+            "GH_REPO=x gh issue view 12",
+            ("variable_assignment",),
+            id = "a-variable-ahead"
+        ),
+        param("bash -c 'ls | wc'", ("pipeline",), id="a-pipe-in-a-nested-script")
+    ]
+)
+def test_parse_records_each_shape_the_line_carries(
+    command : str,
+    shapes  : tuple[str, ...]
+):
+    """
+    Pins the node type `shapes` records for each pipeline, substitution,
+    subshell, control-flow block, redirection other than a copied file
+    descriptor, and variable set ahead of a command, including one inside a
+    script handed to a shell.
+    """
+    assert Script.parsed(command).shapes == shapes

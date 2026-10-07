@@ -33,10 +33,14 @@ gh api user --jq .login
 gh issue view <N> --repo nucapstone/tidemark --json author,state --jq '"\(.author.login) \(.state)"'
 ```
 
-Then write the draft with one query, which quotes the title as JSON so a title opening on a backtick still reads as YAML:
+Then make the scratch directory and write the draft into it with one query, which quotes the title as JSON so a title opening on a backtick still reads as YAML. The query runs through `mise run gha:save`, which saves what one `gh` read prints to the file named first, so `gh` runs outside the sandbox with no redirection or substitution keeping it in, per `.claude/docs/reproducibility.md` → Commands Outside the Sandbox:
 
 ```bash
-scratch=$(mktemp -d /tmp/tidemark-<N>-file.XXXXXX) && gh api graphql -F number=<N> -f query='query($number: Int!) { repository(owner: "nucapstone", name: "tidemark") { issue(number: $number) { title body labels(first: 20) { nodes { name } } blockedBy(first: 20) { nodes { number } } } } }' --jq '.data.repository.issue | "---\ntitle   : \(.title | tojson)\nlabels  : [\([.labels.nodes[].name] | join(", "))]\ndepends : [\([.blockedBy.nodes[].number | tostring] | join(", "))]\n---\n\n\(.body)"' > "$scratch/draft.md" && echo "$scratch"
+mktemp -d /tmp/tidemark-<N>-file.XXXXXX
+```
+
+```bash
+mise run gha:save -- <scratch>/draft.md api graphql -F number=<N> -f query='query($number: Int!) { repository(owner: "nucapstone", name: "tidemark") { issue(number: $number) { title body labels(first: 20) { nodes { name } } blockedBy(first: 20) { nodes { number } } } } }' --jq '.data.repository.issue | "---\ntitle   : \(.title | tojson)\nlabels  : [\([.labels.nodes[].name] | join(", "))]\ndepends : [\([.blockedBy.nodes[].number | tostring] | join(", "))]\n---\n\n\(.body)"'
 ```
 
 ## Step 1: Check the Draft
@@ -91,16 +95,20 @@ gh issue edit <N> --repo nucapstone/tidemark --body-file <scratch>/body.md
 
 ## Step 4: Wire the Blockers
 
-Add a blocking edge for each `depends` entry the issue does not already carry, through `addBlockedBy` per `.claude/docs/issue-deps.md` → Confirming the Mutation and Adding a Blocker. For an issue number, also remove each edge whose entry the draft dropped, through `removeBlockedBy` per Removing a Blocker in the same file.
+Add a blocking edge for each `depends` entry the issue does not already carry, through `gh issue edit <N> --repo nucapstone/tidemark --add-blocked-by <M>` per `.claude/docs/issue-deps.md` → Adding a Blocker, one call per edge. For an issue number, also remove each edge whose entry the draft dropped, through `--remove-blocked-by` per Removing a Blocker in the same file.
 
 ## Step 5: Read the Issue Back
 
 Treat the issue as unfiled until each comparison below matches the draft, and fix a mismatch through this skill before reporting.
 
-1. Compare the body, where an empty diff means the two match:
+1. Save the filed body beside the draft's through `mise run gha:save`, then compare the two, each as a call of its own, where an empty diff means they match:
 
    ```bash
-   diff <(gh issue view <N> --repo nucapstone/tidemark --json body --jq .body) <scratch>/body.md
+   mise run gha:save -- <scratch>/filed.md issue view <N> --repo nucapstone/tidemark --json body --jq .body
+   ```
+
+   ```bash
+   diff <scratch>/filed.md <scratch>/body.md
    ```
 
 2. Compare the labels against the frontmatter and, for a new issue, the milestone against the one Step 2 read:

@@ -12,6 +12,9 @@ data/*
 .dodsrc
 .urs_cookies
 
+.claude/settings.local.json
+.mcp.json
+
 docs/public/coverage*.json
 docs/.vitepress/.temp/
 docs/.vitepress/dist/

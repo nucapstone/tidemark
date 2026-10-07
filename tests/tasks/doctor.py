@@ -1,17 +1,48 @@
 """
 Pins what a check in `mise doctor project` that runs through `uv run`
 reports on a clone that has not built `.venv`, which is a failure that
-leaves the clone as it found it, and which machines the `sandbox` check
-holds to `bubblewrap` and `socat`.
+leaves the clone as it found it, which machines the `sandbox` check holds
+to `bubblewrap` and `socat`, and which releases of Claude Code the `claude`
+check passes.
 
 Each case runs its check out of `.mise/config.toml` as a `Command`, so a
 case cannot drift from the declaration it is about.
 """
 
-from common.hooks import Command, MISE, ROOT
-from pathlib      import Path
-from pytest       import MonkeyPatch, mark, param
-from shutil       import which
+from collections.abc import Callable
+from common.hooks    import Command, MISE, ROOT
+from common.tasks    import Placer
+from pathlib         import Path
+from pytest          import MonkeyPatch, fixture, mark, param
+from shutil          import which
+
+
+@fixture
+def confined(monkeypatch: MonkeyPatch, placed: Placer) -> Callable[..., Path]:
+    """
+    Points the path at the folder `placed` writes its stand-ins into, and at
+    nothing else, so a check finds only the programs a case puts there.
+
+    Returns:
+        A function writing a stand-in into that folder for each keyword,
+        which runs the shell line the keyword gives, linking each real tool
+        it names beside them, and returning the folder.
+    """
+    def confine(*tools: str, **stand_ins: str) -> Path:
+        """
+        Fills the folder with the scripts `stand_ins` names and links to
+        `tools`, and points the path at it alone.
+        """
+        folder = placed("")
+        for name, line in stand_ins.items():
+            placed(f"{line}\n", name)
+        for name in tools:
+            (folder / name).symlink_to(which(name))
+        monkeypatch.setenv("PATH", str(folder))
+
+        return folder
+
+    return confine
 
 
 @mark.parametrize(
@@ -56,11 +87,10 @@ def test_the_venv_hint_clears_the_environment_before_syncing():
     ]
 )
 def test_the_sandbox_check_holds_linux_alone_to_bubblewrap_and_socat(
-    code        : int,
-    installed   : tuple[str, ...],
-    monkeypatch : MonkeyPatch,
-    system      : str,
-    tmp_path    : Path
+    code      : int,
+    confined  : Callable[..., Path],
+    installed : tuple[str, ...],
+    system    : str
 ):
     """
     Pins that the `sandbox` check passes any machine other than Linux, and
@@ -68,13 +98,33 @@ def test_the_sandbox_check_holds_linux_alone_to_bubblewrap_and_socat(
     with a path holding the shell, a `uname` naming `system`, and a stand-in
     for each program in `installed`.
     """
-    for name in installed:
-        (tmp_path / name).write_text("#!/bin/sh\n")
-        (tmp_path / name).chmod(0o755)
+    machine = confined("sh", uname=f"echo {system}", **dict.fromkeys(installed, ""))
+    assert Command.checks()["sandbox"].ran(machine).returncode == code
 
-    (tmp_path / "uname").write_text(f"#!/bin/sh\necho {system}\n")
-    (tmp_path / "uname").chmod(0o755)
-    (tmp_path / "sh").symlink_to(which("sh"))
-    monkeypatch.setenv("PATH", str(tmp_path))
 
-    assert Command.checks()["sandbox"].ran(tmp_path).returncode == code
+@mark.parametrize(
+    ("version", "code"),
+    [
+        param(None, 0, id="no-claude-code-installed"),
+        param("2.1.289", 1, id="a-release-before-the-floor"),
+        param("2.1.290", 0, id="the-floor-itself"),
+        param("2.1.1000", 0, id="a-patch-number-past-three-digits"),
+        param("2.2.0", 0, id="a-later-minor-release")
+    ]
+)
+def test_the_claude_check_holds_claude_code_to_the_sandbox_floor(
+    code     : int,
+    confined : Callable[..., Path],
+    version  : str | None
+):
+    """
+    Pins that the `claude` check passes a machine without Claude Code,
+    and otherwise holds the release `claude --version` prints to 2.1.290
+    or later, compared as a version rather than as text, run with a path
+    holding the shell, `cut`, `sort`, and a stand-in `claude` printing
+    `version` the way Claude Code prints its own.
+    """
+    stand_ins = {"claude": f"echo '{version} (Claude Code)'"} if version else {}
+    machine   = confined("cut", "sh", "sort", **stand_ins)
+
+    assert Command.checks()["claude"].ran(machine).returncode == code

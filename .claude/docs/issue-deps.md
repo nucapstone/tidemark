@@ -4,58 +4,27 @@ GitHub's Issue Dependencies feature (*the **Mark as blocked by** UI introduced i
 
 ## The Limits That Hold
 
-- The feature is exposed through GraphQL, through the [REST endpoints](https://docs.github.com/en/rest/issues/issue-dependencies) under `/repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by`, and since `gh` 2.94.0 through the [`--blocked-by`](https://cli.github.com/manual/gh_issue_create) flag of `gh issue create` and the `--add-blocked-by` flag of `gh issue edit`, and the recipes below keep to GraphQL
-- The mutation is `addBlockedBy`, and `addIssueDependency` does not exist
-- Both `issueId` and `blockingIssueId` are GraphQL node IDs of the form `I_kwDO...` rather than issue numbers, so each edge needs a lookup query first
-- A timeline event a mutation leaves is permanent, since only GitHub Support can remove it, so the wrong mutation marks the issue for good
-- Every mutation below reaches GitHub and waits for explicit approval per `CLAUDE.md` → Agent Authorization, so the edges for a batch of freshly filed specs are presented as one recipe and wired together on the go-ahead
+- The feature is exposed through GraphQL, through the [REST endpoints](https://docs.github.com/en/rest/issues/issue-dependencies) under `/repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by`, and through the flags of `gh` itself, [`--blocked-by`](https://cli.github.com/manual/gh_issue_create) on `gh issue create` since `gh` 2.94.0 and [`--add-blocked-by` and `--remove-blocked-by`](https://cli.github.com/manual/gh_issue_edit) on `gh issue edit` in the release `.mise/config.toml` pins, and the recipes below keep to those flags, which name each issue by its number
+- Each recipe runs as a call of its own, since `gh` sharing a call with another command, a substitution, or a pipe stays inside the sandbox, where it cannot reach the credential the keychain holds, per `.claude/docs/reproducibility.md` → Commands Outside the Sandbox
+- A timeline event an edge leaves is permanent, since only GitHub Support can remove it, so an edge added to the wrong issue marks it for good
+- Every edge below reaches GitHub and waits for explicit approval per `CLAUDE.md` → Agent Authorization, so the edges for a batch of freshly filed specs are presented as one recipe and wired together on the go-ahead
 - Sub-issues are distinct from blocking, in that `addSubIssue` and `removeSubIssue` exist for parent-child roll-ups, which *Tidemark* does not use, so every prerequisite is a blocking relationship and `addSubIssue` is reached for only if the user explicitly requests roll-up tracking
-
-## Confirming the Mutation
-
-Before invoking any mutation, confirm its name and its input shape against the schema, and never alias a mutation name in the query, because `mutation { addBlockedBy: addSubIssue(...) }` runs `addSubIssue` while the response reads as `addBlockedBy`:
-
-```bash
-gh api graphql -f query='{ __schema { mutationType { fields { name } } } }' --jq '.data.__schema.mutationType.fields[] | select(.name | test("Block")) | .name'
-gh api graphql -f query='{ __type(name: "AddBlockedByInput") { inputFields { name type { name kind ofType { name } } } } }'
-```
 
 ## Adding a Blocker
 
-One edge takes a lookup for the dependent issue's node ID, a lookup for the blocker's, and then the mutation:
+One edge takes one call naming the dependent issue and its blocker, here marking #14 as blocked by #12:
 
 ```bash
-DEP_ID=$(gh api graphql -f query='
-  query {
-    repository(owner: "nucapstone", name: "tidemark") {
-      issue(number: 14) { id }
-    }
-  }
-' --jq '.data.repository.issue.id')
-
-BLOCKER_ID=$(gh api graphql -f query='
-  query {
-    repository(owner: "nucapstone", name: "tidemark") {
-      issue(number: 12) { id }
-    }
-  }
-' --jq '.data.repository.issue.id')
-
-gh api graphql -f query="
-  mutation {
-    addBlockedBy(input: {
-      issueId: \"$DEP_ID\",
-      blockingIssueId: \"$BLOCKER_ID\"
-    }) {
-      issue { number }
-    }
-  }
-"
+gh issue edit 14 --repo nucapstone/tidemark --add-blocked-by 12
 ```
 
 ## Removing a Blocker
 
-Removing a blocker runs the same node-ID lookup and then calls `removeBlockedBy(input: { issueId, blockingIssueId })`, which serves a spec whose `depends` frontmatter drops an entry and never removes a relationship while the prerequisite still applies.
+Removing a blocker takes the same call with `--remove-blocked-by`, which serves a spec whose `depends` frontmatter drops an entry and never removes a relationship while the prerequisite still applies:
+
+```bash
+gh issue edit 14 --repo nucapstone/tidemark --remove-blocked-by 12
+```
 
 ## Verifying
 

@@ -188,7 +188,7 @@ The list must include, in order:
 22. Land the `docs/` and README updates the change needs, meaning the page that describes the method or the figure the change produced, hunt each page the change touches for a widget to put on the board, and scan the README for a task, a path, or a claim the change made stale (*short name: Docs + README scan*)
 23. Run the claims adjudication through `/adjudicate` when the change adds a page under the repository's `docs/` or analysis prose, reading what it wrote against the precedent the repository already carries, and skip it otherwise (*short name: Adjudicate claims*)
 24. Present the completion summary, raise the **Proceed** modal, and on approval invoke `/commit` via the `Skill` tool, passing build-side context (*running departure note, test-count delta, figure roster*) as args so the commit skill drafts and lands the commit (*short name: Proceed → /commit*)
-25. Under `--no-user`, run the three `graybeard` reviews of the commit, apply every in-branch fix, commit the revision, and have one `graybeard` reread it, marking the task complete with a one-line note in an attended session (*short name: Graybeard review*)
+25. Under `--no-user`, run the commit's tasks for real in a scratch clone, run the three `graybeard` reviews of the commit, apply every in-branch fix, commit the revision, and recruit one reviewer for the revision by what it changed, marking the task complete with a one-line note in an attended session (*short name: Graybeard review*)
 26. Raise the second **Proceed** modal and, on approval, invoke `/deliver $issue` to prove the clone, produce the PR draft, and walk the publish recipe, marking the task complete with a one-line note when the user chooses **Stop here** (*short name: Proceed → /deliver*)
 
 If `git -C ~/Documents/Projects/tidemark/.bare worktree list` has no entry whose branch starts with `$issue/`, create the worktree before proceeding to Step 2, or under `--no-user` stop and report the recipe per **Mode Selection** → Unattended Mode:
@@ -213,7 +213,7 @@ Read in parallel:
 
 4. `.claude/docs/python-style.md` in the worktree, *"scrupulously"*, plus `.claude/docs/code-comments.md`, `.claude/docs/plotting.md` when the work draws a figure, `.claude/docs/reproducibility.md` when the work adds a fetch or a task, and `.claude/docs/taxonomy.md` when the work names a module, a subcommand, a task, or a label.
 
-5. The class guidance and the LLM policy, read off GitHub with `gh api repos/nucapstone/fall-2026/contents/docs/guidance.md --jq '.content' | base64 -d` and the same for `docs/llm-policy.md`, since the guidance names the reproducibility bar every deliverable is graded on.
+5. The class guidance and the LLM policy, read off GitHub with `gh api repos/nucapstone/fall-2026/contents/docs/guidance.md -H 'Accept: application/vnd.github.raw+json'`, a header that returns the file's text as it stands, and the same for `docs/llm-policy.md`, since the guidance names the reproducibility bar every deliverable is graded on.
 
 6. Two recent merged PRs in the same surface area (*find them with `git log --oneline main -20` or `gh pr list --repo nucapstone/tidemark --state merged --search "<topic>"`*). These serve as templates for tone, bullet shape, and structure.
 
@@ -422,23 +422,30 @@ Under `--no-user`, the summary still renders, and the build then takes the lead 
 
 ## Step 14a: Graybeard Review
 
-This step runs under `--no-user` alone, after `/commit` lands the build's commit, and an attended session marks its task complete with a one-line note. `.claude/agents/graybeard.md` defines the reviewer, which reads a committed SHA from a `git archive` export and reports without editing.
+This step runs under `--no-user` alone, after `/commit` lands the build's commit, and an attended session marks its task complete with a one-line note. `.claude/agents/graybeard.md` defines the reviewer, which reads a committed SHA from a `git archive` export and reports without editing. A reviewer is recruited for what a commit changed rather than by default, and only after a real run of the change, since an export whose tests fake every subprocess misses what running the change shows.
 
-1. Launch three `graybeard` agents in one message through the `Agent` tool with `subagent_type: "graybeard"` and no `model` parameter, since a per-call model overrides the definition's pin, each prompt naming the issue, the SHA from `git rev-parse HEAD`, and one lens:
+1. Run every task and command the commit adds or alters, for real and end to end, in a scratch clone of the branch made the way `.claude/docs/git-workflow.md` → Scratch Work and Shared-Clone Hazards describes, and land what the run turns up through `/commit` before any reviewer starts
+2. Run `git fetch origin` as a call of its own from a checkout of the clone, so the shared clone each reviewer mirrors holds every branch on GitHub
+3. Launch three `graybeard` agents in one message through the `Agent` tool with `subagent_type: "graybeard"` and no `model` parameter, since a per-call model overrides the definition's pin, each prompt naming the issue, the SHA from `git rev-parse HEAD`, and one lens:
 
    - `spec`, the spec, the tests, and a mutation of each new behavior
    - `claims`, each factual claim against its live source and the installed version
    - `merges`, the merges against every open pull request, the workflows, the lockfiles, and the hook rules
 
-2. Take each report as its completion notice arrives rather than polling for it, and verify every finding against the files, per **Sub-Agent Prompt Discipline**
-3. Render the verified findings, then act on each one by its label:
+4. Take each report as its completion notice arrives rather than polling for it, and verify every finding against the files, per **Sub-Agent Prompt Discipline**
+5. Render the verified findings, then act on each one by its label:
 
    - Apply every *in-branch fix*
    - Record each *decision for the user* in `decisions`, leaving the branch as it stands
    - Record each *merge note* in `merges`
    - Record in `contradictions` any two findings that ask for opposite edits, applying neither
 
-4. Run the round check over the revision and `mise verify` once, then land the revision through `/commit` without its modal
-5. Launch one `graybeard` on the revision's diff, from the reviewed SHA to the new `HEAD`, through all three lenses under the slug `reread`, and treat its report the same way once, with no reread after it
+6. Run the round check over the revision and `mise verify` once, then land the revision through `/commit` without its modal
+7. Run step 1 over the revision, then recruit one `graybeard` for it under the lens matching what it changed, reading the revision's diff from the reviewed SHA to the new `HEAD`, and treat its report the same way once, with no review after it:
 
-Where the reviews carry no in-branch fix, no revision lands and no reread runs. A session whose agent list carries no `graybeard`, because the file or the `agents` link at the parent level arrived after the session started, launches `general-purpose` with the definition's body as its brief and `model: "opus"` in its place, and records the substitution in `decisions`. That agent keeps the model but neither the effort nor the removed edit tools, so the rules in its brief are all that keep it from writing.
+   - The `spec` lens, for a revision adding behavior, whose mutations test it
+   - The `claims` lens, for a revision stating a new external fact, such as a version, a flag, or a service's answer
+   - The `merges` lens, for a revision touching a workflow, a lockfile, or a hook rule
+   - No reviewer, for a revision changing wording alone or resolving a merge, which the session reads through `git show --remerge-diff` instead
+
+The review of the session that launched the build may stand in for the revision's reviewer where the revision is small and a real run proved it, whereas the three reviews of the first commit never take a stand-in. Where the reviews carry no in-branch fix, no revision lands and no reviewer is recruited for one. A session whose agent list carries no `graybeard`, because the file or the `agents` link at the parent level arrived after the session started, launches `general-purpose` with the definition's body as its brief and `model: "opus"` in its place, and records the substitution in `decisions`. That agent keeps the model but neither the effort nor the removed edit tools, so the rules in its brief are all that keep it from writing.
