@@ -7,19 +7,28 @@ identity page.
 
 from common.tables import tabulated
 from inspect       import getmembers, isclass
-from operator      import attrgetter
 from pydantic      import BaseModel
 from pytest        import fixture, mark, param
+from re            import MULTILINE, findall
 
-from tidemark.docs.records  import Attribute, Columns, Identity, Records
+from tidemark.docs.records  import Attribute, Columns, Identity, Record, Records
 from tidemark.gauges        import schemas
 from tidemark.gauges.frames import StationSchema
 
+# `RECORDS` holds every record `tidemark.gauges.schemas` declares, base records among
+# them.
+RECORDS = [
+    model
+    for _, model in getmembers(schemas, isclass)
+    if issubclass(model, BaseModel) and model.__module__ == schemas.__name__
+]
 
-@fixture
+
+@fixture(scope="module")
 def identity() -> Identity:
     """
-    Builds the identity page's tables over the shipped palette.
+    Builds the identity page's tables over the shipped palette once for
+    every case below, each of which only reads it.
     """
     return Identity()
 
@@ -67,48 +76,65 @@ def test_a_json_schema_type_reads_in_plain_words(expected: str, schema: dict):
 @mark.parametrize(
     "model",
     [
-        model
-        for _, model in getmembers(schemas, isclass)
-        if issubclass(model, BaseModel) and model.__module__ == schemas.__name__
-    ],
-    ids = attrgetter("__name__")
+        param(model, id=model.__name__)
+        for model in RECORDS
+        if model.__subclasses__() or not model.model_fields
+    ]
 )
-def test_every_record_no_other_extends_reaches_the_page_with_its_fields(
-    model: type[BaseModel]
+def test_a_base_record_reaches_the_page_with_no_section(model: type[BaseModel]):
+    """
+    Asserts that a record another extends, or one declaring no field, is not
+    among the records the page documents, since a reader never meets it on
+    its own.
+    """
+    assert model not in {record.model for record in Records.documented().records}
+
+
+@mark.parametrize(
+    ("model", "field"),
+    [
+        param(model, field, id=f"{model.__name__}.{field}")
+        for model in RECORDS
+        if model.model_fields and not model.__subclasses__()
+        for field in model.model_fields
+    ]
+)
+def test_every_field_of_a_record_no_other_extends_reaches_its_section(
+    field : str,
+    model : type[BaseModel]
 ):
     """
-    Asserts each record the catalog reads a response through has a section
-    naming every one of its fields, and that a base record, which a reader
-    never meets on its own, has none.
+    Asserts each field of a record the catalog reads a response through has
+    a row in that record's section of the page, beside the type `fields`,
+    which the front page reads, names for it.
     """
-    rendered = Records.documented().sections
-    section  = rendered.partition(f"`{model.__name__}`\n")[2].partition("\n\n###")[0]
+    (record,) = [one for one in Records.documented().records if one.model is model]
 
-    if model.__subclasses__() or not model.model_fields:
-        assert section == ""
-    else:
-        assert all(f"| `{name}` |" in section for name in model.model_fields)
+    assert f"| `{field}` | {record.fields[field]} |" in record.section
 
 
-def test_the_fields_name_each_documented_record_beside_its_types():
+@mark.parametrize(
+    "record",
+    [param(record, id=record.model.__name__) for record in Records.documented().records]
+)
+def test_the_fields_name_every_field_each_documented_record_declares(record: Record):
+    """
+    Asserts that `fields` names exactly the fields each record the reference
+    documents declares.
+    """
+    assert record.fields.keys() == record.model.model_fields.keys()
+
+
+def test_the_fields_name_each_documented_record_in_order():
     """
     Asserts that `fields`, which the front page reads, names every record
-    the reference documents, in the same order and each with every field it
-    declares, and that each field of `CoopsStation` carries the type its row
-    in the reference shows.
+    the reference documents, in the same order.
     """
     documented = Records.documented()
-    written    = documented.fields
 
-    assert list(written) == [record.model.__name__ for record in documented.records]
-    assert all(
-        written[record.model.__name__].keys() == record.model.model_fields.keys()
-        for record in documented.records
-    )
-    assert all(
-        f"| `{name}` | {kind} |" in documented.sections
-        for name, kind in written["CoopsStation"].items()
-    )
+    assert list(documented.fields) == [
+        record.model.__name__ for record in documented.records
+    ]
 
 
 def test_the_identity_faces_table_links_each_face_and_its_package(identity: Identity):
@@ -246,6 +272,19 @@ def test_the_palette_tables_leave_out_the_hues_only_a_label_wears(identity: Iden
 
     assert not [name for name in identity.palette.labels if f"`{name}`" in rendered]
     assert rows["| `chambray`"].endswith("| *A cool accent and a chart series* |")
+
+
+def test_the_region_heads_each_documented_record_once_in_order():
+    """
+    Asserts the region the records page carries sets out the section
+    of every record the reference documents once, in the order they are
+    documented.
+    """
+    documented = Records.documented()
+
+    assert findall(r"^### `(.+)`$", documented.sections, MULTILINE) == [
+        record.model.__name__ for record in documented.records
+    ]
 
 
 def test_the_station_table_names_every_column_with_its_prose():

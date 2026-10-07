@@ -99,7 +99,8 @@ def test_a_revision_takes_what_git_prints_without_its_line_break():
     ).commit == "c0ffee"
 
 
-def test_the_record_reads_back_as_the_run_it_holds(clone: Store):
+@mark.usefixtures("clone")
+def test_the_record_reads_back_as_the_run_it_holds():
     """
     Asserts that what the recorder stores in place of Hamilton's
     configuration reads back as the run it was given.

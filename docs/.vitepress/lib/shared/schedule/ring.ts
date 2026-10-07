@@ -43,21 +43,37 @@ export const PLATE = ringPlate()
 
 
 /**
- * The point on a track nearest `at`, measured on the plate, which is where the
- * line of the swath crossing a gauge meets the track.
+ * The point on a track nearest `at`, measured on the plate, beside how far
+ * along the track from its first point that point lies.
  */
-export function footOf(at: svg.Point, track: readonly svg.Point[]): svg.Point {
-  let nearest: svg.Point = track[0]!
+function nearestOn(at: svg.Point, track: readonly svg.Point[]): { along: number, foot: svg.Point } {
+  let nearest = { along: 0, foot: track[0]! }
+  let run     = 0
   for (const [index, to] of track.slice(1).entries()) {
     const from  = track[index]!
     const along = [to[0] - from[0], to[1] - from[1]] as const
     const span  = along[0] ** 2 + along[1] ** 2
     const share = svg.clamp(((at[0] - from[0]) * along[0] + (at[1] - from[1]) * along[1]) / (span || 1))
     const foot  = [from[0] + share * along[0], from[1] + share * along[1]] as const
-    if (svg.distance(foot, at) < svg.distance(nearest, at)) nearest = foot
+    const reach = Math.sqrt(span)
+    const near  = svg.distance(foot, at) < svg.distance(nearest.foot, at)
+    if (near) nearest = { along: run + share * reach, foot }
+    run += reach
   }
   return nearest
 }
+
+/**
+ * How far along a track, from its first point and measured on the plate, the
+ * point nearest `at` lies, which orders the places a pass reaches.
+ */
+export const alongOf = (at: svg.Point, track: readonly svg.Point[]): number => nearestOn(at, track).along
+
+/**
+ * The point on a track nearest `at`, measured on the plate, which is where the
+ * line of the swath crossing a gauge meets the track.
+ */
+export const footOf = (at: svg.Point, track: readonly svg.Point[]): svg.Point => nearestOn(at, track).foot
 
 /**
  * The point a track reaches once run on straight from its last point, along

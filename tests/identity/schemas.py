@@ -409,6 +409,32 @@ def test_each_description_sits_on_its_own_field():
     assert "as words" in described["Roles"]["text"]
 
 
+def test_each_emblem_is_sized_along_its_side():
+    """
+    Asserts the title is sized by its width and the two monograms by their
+    height.
+    """
+    assert {
+        path: emblem.size.side for path, emblem in Palette.shipped().emblems.items()
+    } == {
+        "docs/assets/logo.svg"    : "height",
+        "docs/assets/title.svg"   : "width",
+        "docs/public/favicon.svg" : "height"
+    }
+
+
+@mark.parametrize(
+    "size",
+    [param(emblem.size, id=path) for path, emblem in Palette.shipped().emblems.items()]
+)
+def test_each_emblem_rests_at_a_size_it_can_be_set_to(size: Sizing):
+    """
+    Asserts each emblem rests at a size between the least and the most a
+    reader can set it to.
+    """
+    assert size.least <= size.shown <= size.most
+
+
 def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
     """
     Asserts each emblem's fills resolve to the hexes the palette holds for
@@ -418,22 +444,6 @@ def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
         "docs/assets/logo.svg"    : {"#5069ad"},
         "docs/assets/title.svg"   : {"#5069ad", "#8792ac"},
         "docs/public/favicon.svg" : {"#5069ad"}
-    }
-
-
-def test_each_emblem_rests_at_a_size_it_can_be_set_to():
-    """
-    Asserts each emblem rests at a size between the least and the most a
-    reader can set it to, the title sized by its width and the two monograms
-    by their height.
-    """
-    sizes = {path: emblem.size for path, emblem in Palette.shipped().emblems.items()}
-
-    assert all(size.least <= size.shown <= size.most for size in sizes.values())
-    assert {path: size.side for path, size in sizes.items()} == {
-        "docs/assets/logo.svg"    : "height",
-        "docs/assets/title.svg"   : "width",
-        "docs/public/favicon.svg" : "height"
     }
 
 

@@ -205,12 +205,7 @@ class Graph(BaseModel, extra="forbid"):
         Narrows what the cache records to each declared step that opts in to
         reading its result back, ordered by step name.
         """
-        reused = {
-            variable.name
-            for variable in self.variables
-            if variable.tags.get(cache.BEHAVIOR_KEY) == "default"
-        }
-        declared = set(self.declared) & reused
+        declared = set(self.declared) & self.reused
 
         return [entry for entry in self.cached if entry.step in declared]
 
@@ -264,13 +259,25 @@ class Graph(BaseModel, extra="forbid"):
             f"Computed by the most recent run: {computed or 'nothing'}"
         ]
 
+    @property
+    def reused(self) -> set[str]:
+        """
+        Names each node that opts in to reading its kept result back,
+        through Hamilton's `default` cache behavior.
+        """
+        return {
+            variable.name
+            for variable in self.variables
+            if variable.tags.get(cache.BEHAVIOR_KEY) == "default"
+        }
+
     @cached_property
     def saved(self) -> dict[str, MaterializerFactory]:
         """
         Pairs each table a recorded run derives from another table with the
         saver writing it into the run's directory as Parquet.
         """
-        tables = {step.name for step in self.shape if step.kind == "table"}
+        tables = set(self.tables)
 
         return {
             step.name: to.parquet(
@@ -292,6 +299,13 @@ class Graph(BaseModel, extra="forbid"):
             DeclaredStep.of(self.followed(name), self.nodes[name])
             for name in sorted(self.declared)
         ]
+
+    @property
+    def tables(self) -> list[str]:
+        """
+        Names each step returning a table, in name order.
+        """
+        return [step.name for step in self.shape if step.kind == "table"]
 
     @cached_property
     def variables(self) -> list[Variable]:

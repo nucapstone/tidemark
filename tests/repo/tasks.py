@@ -1,8 +1,8 @@
 """
-Pins that each check on the tasks and the scripts under `.mise/bin/` can
-still fail, running it over a scratch copy of the files it reads with
-one file altered, and that the render check reports a page it cannot read
-differently from a page that has drifted.
+Pins what the checks on the tasks and the scripts under `.mise/bin/` read,
+meaning the outputs and the pages the render check reads and how it tells
+a page it cannot read from one that has drifted, the lines a shell runs and
+the file each sync finding names, and what `mise tasks validate` reports.
 """
 
 from common.audit      import Altered, Copy
@@ -12,156 +12,8 @@ from pytest            import Config, MonkeyPatch, mark, param
 from pytest_subprocess import FakeProcess
 
 from tidemark.citations.schemas import Bibliography
-from tidemark.docs.inventory    import Outputs
-from tidemark.docs.outputs      import Footnotes, Region
+from tidemark.docs.outputs      import Footnotes, Output, Region
 from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
-
-
-@mark.parametrize(
-    "altered",
-    [
-        param(
-            Altered(
-                check       = SyncCheck,
-                message     = "runs uv without --exact --locked as its first arguments",
-                path        = ".mise/tasks/data/browse",
-                pattern     = r"uv run --exact --locked",
-                replacement = "uv run --locked"
-            ),
-            id = "syncs-inexact"
-        ),
-        param(
-            Altered(
-                check       = SyncCheck,
-                message     = "runs uv without --exact --locked as its first arguments",
-                path        = ".mise/bin/tidemark",
-                pattern     = r"uv run --exact --locked",
-                replacement = "uv run --locked"
-            ),
-            id = "syncs-script-on-the-path-inexact"
-        ),
-        param(
-            Altered(
-                check       = SyncCheck,
-                message     = "runs uv without --exact --locked as its first arguments",
-                path        = ".mise/tasks/gha/summarize.py",
-                pattern     = r"uv run --exact --locked --script",
-                replacement = "uv run --exact --script"
-            ),
-            id = "syncs-script-unlocked"
-        ),
-        param(
-            Altered(
-                check       = SyncCheck,
-                message     = "runs uv without --exact --locked as its first arguments",
-                path        = ".mise/tasks/gha/summarize.py",
-                pattern     = r"-S uv run --exact --locked --script",
-                replacement = "-S -u HOME uv run --script"
-            ),
-            id = "syncs-script-behind-an-env-option"
-        ),
-        param(
-            Altered(
-                check       = SyncCheck,
-                message     = "the drafts:lint task runs uv without --exact --locked",
-                path        = ".mise/config.toml",
-                pattern     = r"uv run --exact --locked python -m drafts\.lint",
-                replacement = "uv run python -m drafts.lint"
-            ),
-            id = "syncs-inline-task-inexact"
-        ),
-        param(
-            Altered(
-                check   = SyncCheck,
-                message = "installs through bun without --frozen-lockfile or "
-                "--lockfile-only",
-                path        = ".mise/tasks/site/install",
-                pattern     = r"bun install --frozen-lockfile",
-                replacement = "bun install"
-            ),
-            id = "syncs-bun-unfrozen"
-        ),
-        param(
-            Altered(
-                check   = SyncCheck,
-                message = "runs a tool through bunx rather than from node_modules/.bin",
-                path    = ".mise/tasks/site/build",
-                pattern = r"node_modules/\.bin/vitepress",
-                replacement = "bunx --no-install vitepress"
-            ),
-            id = "syncs-bunx"
-        ),
-        param(
-            Altered(
-                check   = SyncCheck,
-                message = "installs through bun without --frozen-lockfile or "
-                "--lockfile-only",
-                path        = ".mise/tasks/lock/check",
-                pattern     = r" --frozen-lockfile",
-                replacement = ""
-            ),
-            id = "syncs-bun-unfrozen-inside-a-substitution"
-        ),
-        param(
-            Altered(
-                check   = SyncCheck,
-                message = "runs a tool through bunx rather than from node_modules/.bin",
-                path    = ".mise/tasks/site/test",
-                pattern = r"node_modules/\.bin/vitest",
-                replacement = "  exec bunx vitest"
-            ),
-            id = "syncs-bunx-indented-behind-exec"
-        ),
-        param(
-            Altered(
-                check   = SyncCheck,
-                message = "installs through bun without --frozen-lockfile or "
-                "--lockfile-only",
-                path        = ".mise/tasks/site/install",
-                pattern     = r"bun install --frozen-lockfile --ignore-scripts",
-                replacement = "cd docs && bun install"
-            ),
-            id = "syncs-bun-chained-after-a-cd"
-        ),
-        param(
-            Altered(
-                check       = SyncCheck,
-                message     = "runs uv without --exact --locked as its first arguments",
-                path        = ".mise/tasks/data/browse",
-                pattern     = r"uv run --exact --locked",
-                replacement = "  uv run"
-            ),
-            id = "syncs-indented"
-        ),
-        param(
-            Altered(
-                check       = SyncCheck,
-                message     = "the drafts:lint task runs uv without --exact --locked",
-                path        = ".mise/config.toml",
-                pattern     = r'"uv run --exact --locked python -m drafts\.lint"',
-                replacement = '"""\nuv run --exact --locked python -m drafts.lint\n'
-                'uv run pip install x\n"""'
-            ),
-            id = "syncs-inline-task-body-inexact"
-        ),
-        param(
-            Altered(
-                check       = TaskCheck,
-                message     = "is used by multiple tasks",
-                path        = ".mise/tasks/py/lint",
-                pattern     = r'alias       = "lint"',
-                replacement = 'alias       = "test"'
-            ),
-            id = "tasks-alias-shared"
-        )
-    ]
-)
-def test_drift_fails_its_check(altered: Altered, audited: Copy):
-    """
-    Asserts that each case's edit makes the check it names report the
-    message it expects.
-    """
-    assert altered.message in altered.reported(audited)
 
 
 @mark.parametrize(
@@ -224,7 +76,10 @@ def test_the_render_check_names_a_declaration_it_cannot_open(tmp_path: Path):
     ]
 
 
-def test_the_render_check_names_a_key_naming_no_entry_at_its_page(tmp_path: Path):
+def test_the_render_check_names_a_key_naming_no_entry_at_its_page(
+    references : Bibliography,
+    tmp_path   : Path
+):
     """
     Asserts that a page citing a key with no entry is reported as an error
     on that page naming the key and its line, rather than as drift the task
@@ -232,7 +87,7 @@ def test_the_render_check_names_a_key_naming_no_entry_at_its_page(tmp_path: Path
     """
     page = tmp_path / "cited.md"
     page.write_text("One[^zhu2099].\n", encoding="utf-8")
-    notes = Footnotes(bibliography=Bibliography.shipped(), name="footnotes", page=page)
+    notes = Footnotes(bibliography=references, name="footnotes", page=page)
 
     assert [finding.annotation for finding in RenderCheck(outputs=[notes]).scan()] == [
         f"::error file={page}::line 1: zhu2099 names no entry in docs/references.bib"
@@ -241,6 +96,7 @@ def test_the_render_check_names_a_key_naming_no_entry_at_its_page(tmp_path: Path
 
 def test_the_render_check_reads_every_output_the_task_writes(
     monkeypatch  : MonkeyPatch,
+    outputs      : tuple[Output, ...],
     pytestconfig : Config
 ):
     """
@@ -251,7 +107,7 @@ def test_the_render_check_reads_every_output_the_task_writes(
     monkeypatch.chdir(pytestconfig.rootpath)
 
     assert [output.name for output in RenderCheck().outputs] == [
-        output.name for output in Outputs.shipped()
+        output.name for output in outputs
     ]
 
 

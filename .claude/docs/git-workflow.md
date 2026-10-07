@@ -140,11 +140,16 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
    cd ~/Documents/Projects/tidemark/worktrees/<NN>-<slug> && git push origin <NN>/<slug>
    ```
 
-3. Write the reviewed body to a scratch file, composing the section anchors from a variable so no `#`-prefixed line sits in the tool parameter:
+3. Create a scratch file with `mktemp` and name it in every later command by the path `mktemp` prints, since each Bash call starts a shell of its own and a variable set in one call is empty in the next, where `<suffix>` stands for the characters `mktemp` wrote in place of the `X`s:
 
    ```bash
-   DRAFT=$(mktemp /tmp/tidemark-<N>-pr-body.XXXXXX)
-   python3 - "$DRAFT" <<'PY'
+   mktemp /tmp/tidemark-<N>-pr-body.XXXXXX
+   ```
+
+4. Write the reviewed body to that file, composing the section anchors from a variable so no `#`-prefixed line sits in the tool parameter:
+
+   ```bash
+   python3 - /tmp/tidemark-<N>-pr-body.<suffix> <<'PY'
    import sys
    anchor = '#' * 3
    lines  = [
@@ -158,21 +163,21 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
    PY
    ```
 
-4. Lint the draft, open the PR against it, and rename the file to end in `.junk` once `gh` returns, per Clearing Scratch below:
+5. Lint the draft, open the PR against it, and rename the file to end in `.junk` once `gh` returns, per Clearing Scratch below:
 
    ```bash
-   mise run drafts:lint "$DRAFT"
+   mise run drafts:lint /tmp/tidemark-<N>-pr-body.<suffix>
 
    gh pr create --repo nucapstone/tidemark --base main \
      --title '[<N>] <Descriptive title>' \
      --label "<emoji> <label>" \
      --assignee <login> \
-     --body-file "$DRAFT"
+     --body-file /tmp/tidemark-<N>-pr-body.<suffix>
 
-   mv "$DRAFT" "$DRAFT.junk"
+   mv /tmp/tidemark-<N>-pr-body.<suffix> /tmp/tidemark-<N>-pr-body.<suffix>.junk
    ```
 
-5. Append the milestone by number, reading the PR number off the URL `gh pr create` returned, and confirm the result:
+6. Append the milestone by number, reading the PR number off the URL `gh pr create` returned, and confirm the result:
 
    ```bash
    gh api 'repos/nucapstone/tidemark/milestones?state=all' --jq '.[] | "\(.number): \(.title)"'
@@ -206,6 +211,7 @@ Some git operations and the `EnterWorktree` tool alter the shared clone silently
 | The `EnterWorktree` tool | Fails from the parent, which is not a git repository. From inside a worktree it registers a new one under `.claude/worktrees/` on a branch cut from `origin/main`, so the shared clone gains a worktree and a branch that no issue is linked to and no recipe removes | *Create the worktree through the recipe under Creating an Issue Worktree and address it by absolute path* |
 | `git checkout <ref> -- <pathspec>`, or the same without the `--` | Stages that ref's tree into the live index without moving `HEAD` and leaves behind the files that ref no longer carries | *`git show <ref>:<path>`, `git ls-tree`, or `git diff <ref> -- <path>`, bracing the variable as `"${ref}:<path>"` because zsh reads a bare `$ref:c` as the `:c` history modifier* |
 | A bare `git stash`, a `git stash pop`, or a `git stash drop` or `git stash branch` that names no entry | Reaches a stash stack every worktree and every session shares | *Park work as a temporary WIP commit* |
+| A `cd` into a scratch directory joined to the `git` command after it by anything but `&&`, such as a `;` or a newline | Runs that command in the checkout whenever the `cd` fails, so `hooks.bash` judges a shallow fetch, a pathspec checkout, or a stash after it as running there | *Join the `cd` and the command with `&&`, or name the directory through `git -C`* |
 | A command naming two globs in zsh (*`mv a/* b/* "$S"`*) | Aborts the whole command when either glob matches nothing | *Name the paths or use `find`* |
 | `for d in $list` in zsh | Reads a newline-separated list as one word, because zsh never splits an unquoted variable, so a loop over the list matches no path and reports nothing | *Feed the list through `while IFS= read -r d`* |
 

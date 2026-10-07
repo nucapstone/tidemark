@@ -25,6 +25,36 @@ export class Handover {
   }
 
   /**
+   * The section the plate is handed from.
+   */
+  get from(): number {
+    return this.#from
+  }
+
+  /**
+   * Whether the plate is still being handed over, the water short of the rung.
+   */
+  get moving(): boolean {
+    return this.#share < 1
+  }
+
+  /**
+   * How much the section handed to shows, which is as much of the way from one
+   * section's rung to the other's as the water has come but never less than it
+   * has shown, and the whole once the water reaches the rung.
+   */
+  get share(): number {
+    return this.#share
+  }
+
+  /**
+   * The section the plate is handed to.
+   */
+  get to(): number {
+    return this.#to
+  }
+
+  /**
    * Shows each section's layers by the share of the way the water at `level`
    * has come toward `goal`, taking up a new handover from wherever the water
    * stands once the rung reached changes.
@@ -59,7 +89,7 @@ export class Handover {
    * nothing once the water has reached its rung or the section takes no part.
    */
   #shownOf(section: number): number | undefined {
-    if (this.#share >= 1) return undefined
+    if (!this.moving) return undefined
     if (section === this.#to) return this.#share
     return section === this.#from ? 1 - this.#share : undefined
   }

@@ -1,20 +1,24 @@
 """
 Pins the station table's schema and the series schema, covering the values
-each column accepts, the ones it refuses, and the columns each fills or
-leaves as text, beside the QARTOD codes a flag column holds.
+each column accepts, the ones it refuses, and the columns each fills
+or leaves as text, beside the QARTOD codes a flag column holds and the
+description every column of every table the package declares carries.
 """
 
 from collections.abc  import Callable
 from common.services  import erddap_readings
+from inspect          import getmembers, isclass
 from pandera.errors   import SchemaError
-from pandera.polars   import DataFrameModel
+from pandera.polars   import Column
 from polars           import DataFrame, Datetime, String, col, lit
 from polars.selectors import contains
 from pydantic         import ValidationError
-from pytest           import mark, raises
+from pytest           import mark, param, raises
 
+from tidemark.gauges         import frames
 from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import QartodFlag, SeriesSchema, StationSchema
+from tidemark.gauges.frames  import QartodFlag, SeriesSchema, TableSchema
+from tidemark.swot           import frames as swot_frames
 
 
 def readings(**columns: list[object]) -> DataFrame:
@@ -117,15 +121,23 @@ def test_the_schema_refuses_a_value_its_column_does_not_accept(
         )
 
 
-@mark.parametrize("schema", [SeriesSchema, StationSchema])
-def test_every_column_the_schema_declares_carries_a_description(
-    schema: type[DataFrameModel]
-):
+@mark.parametrize(
+    "column",
+    [
+        param(column, id=f"{schema.__name__}.{name}")
+        for module in (frames, swot_frames)
+        for _, schema in getmembers(module, isclass)
+        if issubclass(schema, TableSchema) and schema.__module__ == module.__name__
+        for name, column in schema.to_schema().columns.items()
+    ]
+)
+def test_every_column_of_every_table_carries_a_description(column: Column):
     """
-    Asserts that each column says what it holds, so the schema is the one
-    place a reader learns the table without opening the site's data page.
+    Asserts that each column of each table the package declares says what it
+    holds, so the schema is the one place a reader learns the table without
+    opening the site's data page.
     """
-    assert all(column.description for column in schema.to_schema().columns.values())
+    assert column.description
 
 
 def test_the_schema_fills_a_supplied_column_the_table_lost():

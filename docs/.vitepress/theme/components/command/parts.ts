@@ -2,6 +2,7 @@ import { type VNode, h, withDirectives } from 'vue'
 
 import * as blanks    from '../../../lib/shared/command/blanks.ts'
 import * as commands  from '../../../lib/shared/command/commands.ts'
+import { listed }     from '../../../lib/shared/listed.ts'
 import { swatch }     from '../../../lib/shared/palette.ts'
 import * as sentences from '../../../lib/shared/command/sentences.ts'
 import { vFit }       from '../../controls/fitting.ts'
@@ -58,12 +59,6 @@ function blank(panel: Panel, option: commands.Option, labels: Labels = {}): VNod
     'value'      : typed ? String(value) : blanks.labelOf(option, value)
   })
 }
-
-/**
- * Joins words the way a sentence lists them, with `and` or `or` before the last.
- */
-const listing = (words: readonly string[], type: 'conjunction' | 'disjunction'): string =>
-  new Intl.ListFormat('en-US', { type }).format(words)
 
 /**
  * One piece of a subcommand's sentence, live or as the unseen copy that holds
@@ -221,7 +216,7 @@ export function task(panel: Panel): VNode {
   }
   const run   = `\`mise run ${state.task}\``
   const named = state.options.map(option => `\`${option.name}\``)
-  const forms = [`${run} runs it without ${listing(named, 'disjunction')}`, run]
+  const forms = [`${run} runs it without ${listed(named, 'disjunction')}`, run]
   return h('div', { class: 'tm-command-task' }, [
     label,
     withDirectives(h('span', { class: 'tm-command-task-note' }), [[vFit, { last: true, readings: forms }]]),

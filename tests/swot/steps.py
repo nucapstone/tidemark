@@ -7,20 +7,19 @@ tracks the schedule reads out of the passes a fetch kept.
 """
 
 from common.granules import STARTED, whole
+from common.graphs   import built
 from datetime        import UTC, datetime, timedelta
-from hamilton.function_modifiers import cache
-from math   import asin, cos, radians, sin
-from polars import DataFrame, Datetime, Int64, concat, duration, int_range, lit, select
-from pytest import approx, mark, raises
+from math            import asin, cos, radians, sin
+from polars          import DataFrame, Datetime, Int64, concat, duration, int_range, lit, select
+from pytest          import approx, mark, raises
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import PipelineConfig
-from tidemark.pipeline.graph  import Graph
-from tidemark.storage.store   import Store
 from tidemark.swot            import steps
 from tidemark.swot.frames     import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema
+from tidemark.swot.schedule   import Schedule
 from tidemark.swot.schemas    import Reach, Subset
 
 LATITUDE = 44.0
@@ -512,21 +511,14 @@ def test_every_cycle_from_the_first_to_the_last_starts_one_period_after_another(
     ]
 
 
-def test_every_pass_step_is_read_again_on_every_run():
+@mark.parametrize("step", built(steps.__name__).declared)
+def test_every_pass_step_is_read_again_on_every_run(step: str):
     """
     Asserts that no step the module declares opts in to reading a kept
     result back, since the tracks come from files the graph did not write
-    and every step calls code outside its own source, and that each is
-    checked against its schema.
+    and every step calls code outside its own source.
     """
-    graph = Graph.over(None, "tidemark.swot.steps")
-    nodes = graph.nodes
-
-    assert set(graph.declared) == {
-        "counts", "crossings", "cycles", "distances", "ground_tracks", "looks", "tracks"
-    }
-    assert all(cache.BEHAVIOR_KEY not in nodes[step].tags for step in graph.declared)
-    assert all(f"{step}_pandera_schema_validator" in nodes for step in graph.declared)
+    assert step not in built(steps.__name__).reused
 
 
 def test_the_crossing_carries_the_time_of_the_line_across_the_gauge():
@@ -542,7 +534,20 @@ def test_the_crossing_carries_the_time_of_the_line_across_the_gauge():
     assert row["pass_number"] == 7
 
 
-def test_the_tracks_step_reads_every_part_the_fetch_kept(data: Store):
+def test_the_module_declares_the_tracks_the_crossings_and_each_schedule_table():
+    """
+    Asserts that the module declares the nadir tracks, the crossings read
+    from them, and a step for each table the pass schedule holds.
+    """
+    assert set(built(steps.__name__).declared) == {
+        "crossings",
+        "tracks",
+        *Schedule.model_fields
+    }
+
+
+@mark.usefixtures("data")
+def test_the_tracks_step_reads_every_part_the_fetch_kept():
     """
     Asserts that the step reads the nadir track of each part in the fetch's
     directory, one row per line, into one table.

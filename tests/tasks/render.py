@@ -5,9 +5,9 @@ flag it refuses, beside the title of the Python coverage report and the link
 from each general page to the reference.
 """
 
+from common.docs  import StaleRegion
 from common.tasks import TaskLoader
 from coverage     import Coverage
-from pathlib      import Path
 from pytest       import CaptureFixture, Config, MonkeyPatch, fixture, mark, param, raises
 from types        import ModuleType
 
@@ -23,18 +23,12 @@ def render(load_task: TaskLoader) -> ModuleType:
 
 
 @fixture
-def stale(monkeypatch: MonkeyPatch, render: ModuleType, tmp_path: Path) -> Region:
+def drifted(monkeypatch: MonkeyPatch, render: ModuleType, stale: StaleRegion) -> Region:
     """
-    Points the task at one region over a scratch page whose table is out of
-    date, with prose on either side of the markers.
+    Points the task at one region, rendering `fresh` over the scratch page
+    `stale` writes, in place of every region the task writes.
     """
-    page = tmp_path / "stations.md"
-    page.write_text(
-        "before\n\n<!-- tidemark-stations -->\n\nstale\n\n"
-        "<!-- /tidemark-stations -->\n\nafter\n",
-        encoding = "utf-8"
-    )
-    region = Region(name="stations", page=page, rendered=lambda: "fresh")
+    region = stale("fresh")
     monkeypatch.setattr(
         render.Outputs,
         "shipped",
@@ -43,10 +37,10 @@ def stale(monkeypatch: MonkeyPatch, render: ModuleType, tmp_path: Path) -> Regio
     return region
 
 
+@mark.usefixtures("drifted")
 def test_a_call_writes_the_page_once_and_then_finds_it_current(
     capsys : CaptureFixture[str],
-    render : ModuleType,
-    stale  : Region
+    render : ModuleType
 ):
     """
     Asserts a plain call rewrites a drifted page, that the check then
@@ -59,7 +53,7 @@ def test_a_call_writes_the_page_once_and_then_finds_it_current(
     assert capsys.readouterr().out == ""
 
 
-def test_an_unknown_flag_is_refused(render: ModuleType, stale: Region):
+def test_an_unknown_flag_is_refused(drifted: Region, render: ModuleType):
     """
     Asserts a mistyped `--check` stops the task rather than falling through
     to the path that writes.
@@ -68,27 +62,27 @@ def test_an_unknown_flag_is_refused(render: ModuleType, stale: Region):
         render.app(["--chekc"])
 
     assert stopped.value.code == 1
-    assert "stale" in stale.page.read_text(encoding="utf-8")
+    assert "stale" in drifted.page.read_text(encoding="utf-8")
 
 
 def test_check_reports_the_drift_and_leaves_the_page_alone(
-    capsys : CaptureFixture[str],
-    render : ModuleType,
-    stale  : Region
+    capsys  : CaptureFixture[str],
+    drifted : Region,
+    render  : ModuleType
 ):
     """
     Asserts `--check` exits nonzero on a drifted page, names the page in an
     annotation above the lines that differ, and writes nothing.
     """
-    committed = stale.page.read_text(encoding="utf-8")
+    committed = drifted.page.read_text(encoding="utf-8")
 
     assert render.main(check=True) == 1
     reported = capsys.readouterr().out
     assert reported.startswith(
-        f"::error file={stale.page}::the stations region has drifted"
+        f"::error file={drifted.page}::the stations region has drifted"
     )
     assert "-stale" in reported
-    assert stale.page.read_text(encoding="utf-8") == committed
+    assert drifted.page.read_text(encoding="utf-8") == committed
 
 
 @mark.parametrize(

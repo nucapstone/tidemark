@@ -1,5 +1,11 @@
 min_version = "2026.10.0"
 
+[doctor.checks.activated]
+description = "`mise` is activated in the shell, which is what puts `.mise/bin` on the path"
+hint        = '''On macOS, run `curl -fsSL https://mise.run/zsh | sh`, and on Linux, WSL included, run `curl -fsSL https://mise.run/bash | sh`, then open a new terminal, since activation reaches only a shell started after it. Where `mise` came from elsewhere, such as Homebrew, run `echo 'eval "$(mise activate zsh)"' >> ~/.zshrc`, or the bash form with `~/.bashrc`, in place of the installer.'''
+run         = "mise doctor --json | jq -e .activated"
+timeout     = "5s"
+
 [doctor.checks.clone]
 description = "The clone carries its full history rather than a shallow copy of it"
 hint        = "Run `git fetch --unshallow origin` to download the rest of the history."
@@ -29,6 +35,12 @@ description = "The Hohonu dashboard answers, so a catalog rebuild can read each 
 hint        = "Check https://dashboard.hohonu.io/ for an outage before rerunning `mise run data:catalog`."
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://dashboard.hohonu.io/"
 timeout     = "15s"
+
+[doctor.checks.jq]
+description = "`jq` is installed, which `.claude/hooks/hook.sh` reads each hook payload's `cwd` through"
+hint        = "On Ubuntu, WSL included, run `sudo apt install -y jq`, and elsewhere install it through the system's package manager."
+run         = "command -v jq"
+timeout     = "5s"
 
 [doctor.checks.lockfile]
 description = "`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, and no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins"
@@ -62,7 +74,7 @@ timeout     = "15s"
 
 [doctor.checks.venv]
 description = "`.venv` was built on the interpreter `.mise/config.toml` pins"
-hint        = "Run `mise x -- uv sync`, which builds `.venv` on the interpreter `mise` pins."
+hint        = "Run `mise x -- uv venv --clear` and then `mise x -- uv sync`, which rebuild `.venv` on the interpreter `mise` pins, since `uv sync` alone keeps a `.venv` whose interpreter still meets `requires-python`."
 run         = '''test -d .venv && test "$(uv run --no-sync python -c "import sys; print(sys.base_prefix)")" = "$(python -c "import sys; print(sys.prefix)")"'''
 timeout     = "10s"
 
@@ -75,7 +87,6 @@ timeout     = "5s"
 [env]
 HAMILTON_AUTOLOAD_EXTENSIONS = "0"
 HOOKS_STATE_DIR              = "{{config_root}}/.cache/ledger"
-HYPOTHESIS_STORAGE_DIRECTORY = "{{config_root}}/.cache/hypothesis"
 MPLCONFIGDIR                 = "{{config_root}}/.cache/matplotlib"
 NODE_COMPILE_CACHE           = "{{config_root}}/.cache/node"
 PROSE_CACHE_DIR              = "{{config_root}}/.cache/prose"
@@ -114,3 +125,4 @@ gh                        = "2.101.0"
 node                      = "26.9.0"
 python                    = "3.14.6"
 uv                        = "0.12.13"
+zizmor                    = "1.30.1"

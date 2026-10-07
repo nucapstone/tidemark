@@ -1,4 +1,4 @@
-import { MATH }                                                    from '../identity/faces.ts'
+import { FONTS, MATH }                                             from '../identity/faces.ts'
 import { PALETTE, type Pair, type PaletteName, ROLES, SHOWN, type Scheme, swatch } from '../palette.ts'
 import * as svg                                                    from '../svg.ts'
 import { HALF }                                                     from './schemas.ts'
@@ -29,14 +29,6 @@ type Style = Readonly<Partial<Record<Extract<keyof CSSStyleDeclaration, string>,
 const CAPPED         = { strokeLinecap: 'round' } as const satisfies Style
 export const FOCUSES = ['gauge', 'satellite', 'height', 'water'] as const
 /**
- * The font stacks the drawings set their words in, which the site also serves
- * as `--tm-font-*`.
- */
-const FONTS = {
-  mono  : 'ui-monospace, SFMono-Regular, Menlo, monospace',
-  serif : 'Georgia, "Times New Roman", serif'
-} as const
-/**
  * A mark filled from a gradient, which takes its fill from the attribute the
  * drawing writes on it, since a rule naming the gradient would reach past a
  * scoped id to the first drawing on the page.
@@ -66,6 +58,7 @@ const MARKS = {
   bench           : outline('sand', 1.6, { fill: token('ground'), strokeLinejoin: 'round' }),
   'bench-line'    : outline('sand', 0.9, { strokeDasharray: '2 3' }),
   built           : outline('ink', 3, CAPPED),
+  coast           : outline('sand', 0.75, { strokeOpacity: 0.8, vectorEffect: 'non-scaling-stroke' }),
   cone            : GRADED,
   'cone-stop'     : { stopColor: token('stand') },
   craft           : outline('ink', 1.25, { fill: token('ground'), strokeLinejoin: 'round' }),
@@ -75,6 +68,10 @@ const MARKS = {
   dotted          : outline('deep', 1.5, { ...CAPPED, strokeDasharray: '1.5 3.5' }),
   edge            : outline('accent', 2.25),
   footprint       : outline('accent', 4, { strokeOpacity: 0.5 }),
+  gap             : outline('faint', 1.2, { strokeDasharray: '2 2.5', vectorEffect: 'non-scaling-stroke' }),
+  'gauge-anchor'  : solid('stand', { stroke: token('stand') }),
+  'gauge-retired' : solid('ground', { stroke: token('faint') }),
+  'gauge-target'  : solid('ground', { stroke: token('stand') }),
   glow            : outline('accent', 9, { strokeOpacity: 0.26 }),
   ground          : outline('ink', 1.25, CAPPED),
   half            : solid('accent', { fillOpacity: HALF }),
@@ -82,11 +79,13 @@ const MARKS = {
   key             : { overflow: 'visible', verticalAlign: 'middle' },
   known           : outline('deep', 1.5),
   land            : { fill: tinted('shore', 38), stroke: 'none' },
+  'land-wash'     : solid('shore', { fillOpacity: 0.17 }),
   lead            : outline('ink', 1, { strokeOpacity: 0.85 }),
   'lead-edge'     : outline('faint', 2, { strokeOpacity: 0.2 }),
   leader          : outline('deep', 0.75, { strokeOpacity: 0.75 }),
   leg             : outline('leg', 2, { strokeLinecap: 'butt' }),
   paper           : outline('faint', 1, { fill: token('ground'), vectorEffect: 'non-scaling-stroke' }),
+  'pass-ring'     : outline('accent', 1.15, { vectorEffect: 'non-scaling-stroke' }),
   pin             : outline('leg', 1, { fill: token('accent') }),
   rail            : outline('faint', 1),
   reach           : { fill: 'transparent', stroke: 'none' },

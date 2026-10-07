@@ -4,7 +4,26 @@ Reproducing ***Tidemark*** starts from an empty directory and two things the rep
 
 ## Install the Toolchain
 
-`mise` reads `.mise/config.toml` and installs the Python interpreter, [`uv`](https://docs.astral.sh/uv/), and the [Bun](https://bun.com/) and [Node.js](https://nodejs.org/) this site builds with, each at a pinned version whose download address and checksum `.mise/mise.lock` records. After installing `mise` and [activating it in your shell](https://mise.jdx.dev/installing-mise.html), clone the repository (*which needs access to `nucapstone/tidemark` while the repository is private*) and install the rest:
+`mise` reads `.mise/config.toml` and installs the Python interpreter, [`uv`](https://docs.astral.sh/uv/), and the [Bun](https://bun.com/) and [Node.js](https://nodejs.org/) this site builds with, each at a pinned version whose download address and checksum `.mise/mise.lock` records. [mise's installer](https://mise.jdx.dev/installing-mise.html) for each shell installs `mise` and appends a line running `mise activate` to that shell's startup file. On macOS, whose default shell is zsh, run:
+
+```bash
+curl -fsSL https://mise.run/zsh | sh
+```
+
+On Linux, WSL included, whose default shell is bash, run:
+
+```bash
+curl -fsSL https://mise.run/bash | sh
+```
+
+Where `mise` is already installed, such as through Homebrew, append the activation alone instead, each line reaching only the shell whose startup file it names:
+
+```bash
+echo 'eval "$(mise activate zsh)"' >> ~/.zshrc
+echo 'eval "$(mise activate bash)"' >> ~/.bashrc
+```
+
+Then open a new terminal, since activation reaches only a shell started after the line is written, clone the repository (*which needs access to `nucapstone/tidemark` while the repository is private*), and install the rest:
 
 ```bash
 git clone https://github.com/nucapstone/tidemark.git
@@ -29,8 +48,8 @@ A bare `tidemark` is found only in a shell running [`mise activate`](https://mis
 
 1. Open PowerShell as an administrator, run `wsl --install`, and restart, which installs WSL 2 with Ubuntu
 2. Open Ubuntu from the Start menu and choose the Linux username and password it asks for on its first launch
-3. Inside Ubuntu, install `mise` and activate it in bash through the same instructions linked above
-4. Run `sudo apt install -y bubblewrap socat`, which installs the two packages [Claude Code's sandbox](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) runs every command through on Linux, since the repository's `.claude/settings.json` stops Claude Code at startup where the sandbox cannot start
+3. Inside Ubuntu, run the Linux line under [Install the Toolchain](#install-the-toolchain), `curl -fsSL https://mise.run/bash | sh`, which installs `mise` and activates it in bash, then open a new Ubuntu terminal
+4. Run `sudo apt install -y bubblewrap jq socat`, which installs the [`jq`](https://jqlang.org/) that the Claude Code hooks read each payload through and the two packages [Claude Code's sandbox](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) runs every command through on Linux, since a fresh Ubuntu carries none of them and the repository's `.claude/settings.json` stops Claude Code at startup where the sandbox cannot start
 
 On Ubuntu 24.04 and later, WSL included, AppArmor can stop bubblewrap from creating the user namespaces the sandbox needs. Where `sysctl kernel.apparmor_restrict_unprivileged_userns` prints `1`, add the AppArmor profile the sandboxing page's [setup for Linux and WSL 2](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) gives for `bwrap`, which applies to `bwrap` alone rather than to the commands it runs, and reload AppArmor:
 
@@ -51,23 +70,25 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 
 ## Check the Machine
 
-`mise doctor project` runs one check for each thing a clone needs beyond the tools and prints whether each passed. The checks only read the machine, so on a fresh clone, the `venv` check fails until the first `tidemark` has built `.venv`, and the `earthdata` check fails until the login below is saved. A failing check prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
+`mise doctor project` runs one check for each thing a clone needs beyond the tools and prints whether each passed. The checks only read the machine, so on a fresh clone, the `venv` check fails until the first `tidemark` has built `.venv`, a `.venv` built on another interpreter fails it until the hint's two commands rebuild it, and the `earthdata` check fails until the login below is saved. A failing check prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
 
 <!-- tidemark-checks -->
 
 | **Check** | **What It Confirms** | **When It Fails** |
 |---|---|---|
+| `activated` | *`mise` is activated in the shell, which is what puts `.mise/bin` on the path* | On macOS, run `curl -fsSL https://mise.run/zsh \| sh`, and on Linux, WSL included, run `curl -fsSL https://mise.run/bash \| sh`, then open a new terminal, since activation reaches only a shell started after it. Where `mise` came from elsewhere, such as Homebrew, run `echo 'eval "$(mise activate zsh)"' >> ~/.zshrc`, or the bash form with `~/.bashrc`, in place of the installer |
 | `clone` | *The clone carries its full history rather than a shallow copy of it* | Run `git fetch --unshallow origin` to download the rest of the history |
 | `coops` | *The NOAA CO-OPS Data API answers, so a catalog rebuild can read each NOAA station's metadata* | Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning `mise run data:catalog` |
 | `earthdata` | *A NASA Earthdata login is available and has not expired* | Once the `urs` and `venv` checks pass, run `mise run data:login` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well |
 | `erddap` | *The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauges' series* | Check https://data.neracoos.org/erddap/status.html for an outage before rerunning the fetch |
 | `hohonu` | *The Hohonu dashboard answers, so a catalog rebuild can read each gauge's sensor type and position* | Check https://dashboard.hohonu.io/ for an outage before rerunning `mise run data:catalog` |
+| `jq` | *`jq` is installed, which `.claude/hooks/hook.sh` reads each hook payload's `cwd` through* | On Ubuntu, WSL included, run `sudo apt install -y jq`, and elsewhere install it through the system's package manager |
 | `lockfile` | *`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, and no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins* | Run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package a published advisory names to the version the advisory gives as fixed. Where `uv audit` or `bun audit` could not reach its advisory database, rerun once the network is back |
 | `opendap` | *PO.DAAC's OPeNDAP service answers, so a fetch can request the lines of each SWOT pass near the gauges* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `podaac` | *PO.DAAC's archive answers, so a fetch can download the whole of each SWOT pass the OPeNDAP service does not serve* | Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch |
 | `sandbox` | *On Linux, `bubblewrap` and `socat` are installed, which Claude Code's sandbox runs every Bash command a session starts through* | On Ubuntu, WSL included, run `sudo apt install -y bubblewrap socat`, and elsewhere install both through the system's package manager |
 | `urs` | *Earthdata Login answers, so a fetch can get the token it needs* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
-| `venv` | *`.venv` was built on the interpreter `.mise/config.toml` pins* | Run `mise x -- uv sync`, which builds `.venv` on the interpreter `mise` pins |
+| `venv` | *`.venv` was built on the interpreter `.mise/config.toml` pins* | Run `mise x -- uv venv --clear` and then `mise x -- uv sync`, which rebuild `.venv` on the interpreter `mise` pins, since `uv sync` alone keeps a `.venv` whose interpreter still meets `requires-python` |
 | `workspace` | *The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, and skills from* | Run `mise run workspace:link` from an up-to-date worktree, which links what a session reads from its `.claude/` into that directory |
 
 <!-- /tidemark-checks -->

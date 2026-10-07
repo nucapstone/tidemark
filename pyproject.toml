@@ -65,7 +65,6 @@ Repository    = "https://github.com/nucapstone/tidemark"
 dev = [
     "apache-hamilton[experiments]",
     "coverage",
-    "hypothesis",
     "minijinja",
     "prose-formatter",
     "pytest",
@@ -73,7 +72,9 @@ dev = [
     "pytest-randomly",
     "pytest-socket",
     "pytest-subprocess",
+    "pytest-xdist",
     "syrupy",
+    "time-machine",
     "tree-sitter",
     "tree-sitter-bash"
 ]
@@ -87,9 +88,10 @@ title     = "Python coverage of ${COMMIT-the working tree}"
 output = ".cache/coverage/py/coverage.json"
 
 [tool.coverage.report]
-fail_under   = 95
-precision    = 2
-show_missing = true
+fail_under                 = 95
+include_namespace_packages = true
+precision                  = 2
+show_missing               = true
 
 [tool.coverage.run]
 branch    = true
@@ -123,9 +125,12 @@ first-party = ["drafts", "hooks", "tidemark"]
 addopts                  = [
     "--allow-unix-socket",
     "--disable-socket",
+    "--dist=loadscope",
     "--import-mode=importlib",
     "-m",
     "not network",
+    "--no-loadscope-reorder",
+    "--numprocesses=auto",
     "-ra",
     "--snapshot-dirname=fixtures"
 ]

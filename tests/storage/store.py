@@ -5,13 +5,11 @@ empties a fetched directory, which request values it refuses, and what
 `clean` leaves in place.
 """
 
-from datetime              import UTC, date, datetime
-from hypothesis            import example, given
-from hypothesis.strategies import dictionaries, text
-from pathlib               import Path
-from pydantic              import ValidationError
-from pydantic_core         import from_json
-from pytest                import Config, TempPathFactory, mark, param, raises
+from datetime      import UTC, date, datetime
+from pathlib       import Path
+from pydantic      import ValidationError
+from pydantic_core import from_json
+from pytest        import Config, TempPathFactory, mark, param, raises
 
 from tidemark.pipeline.config import Box, Span
 from tidemark.storage.store   import Request, Source, Store
@@ -281,43 +279,58 @@ def test_prepare_writes_the_request_as_the_manifest(data: Store, tmp_path: Path)
     }
 
 
-@example(first={"start": "2024-01-01"}, second={"start": "2024-01-01"})
-@example(first={"start": "2024-01-01"}, second={"start": "2024-02-01"})
-@given(first=dictionaries(text(), text()), second=dictionaries(text(), text()))
+@mark.parametrize(
+    "first, second",
+    [
+        param({"start": "2024-01-01"}, {"start": "2024-01-01"}, id="repeated"),
+        param({"start": "2024-01-01"}, {"start": "2024-02-01"}, id="another value"),
+        param({"start": "2024-01-01"}, {"stop": "2024-01-01"}, id="another key"),
+        param(
+            {"start": "2024-01-01", "stop": "2024-02-01"},
+            {"stop": "2024-02-01", "start": "2024-01-01"},  # prose: skip
+            id = "reordered"
+        ),
+        param({}, {}, id="both empty"),
+        param({}, {"start": "2024-01-01"}, id="one empty"),
+        param({"": "2024-01-01"}, {"": "2024-02-01"}, id="blank key"),
+        param({"station": "Bar Harbor ⚓"}, {"station": "Bar Harbor ⚓"}, id="unicode"),
+        param({"quoted": 'a"b\\c\n'}, {"quoted": 'a"b\\c'}, id="escaped")
+    ]
+)
 def test_a_fetched_file_survives_only_a_repeated_request(
-    first            : dict[str, str],
-    second           : dict[str, str],
-    tmp_path_factory : TempPathFactory
+    first    : dict[str, str],
+    second   : dict[str, str],
+    tmp_path : Path
 ):
     """
     Asserts that a file written after one request survives `prepare` for a
-    second request exactly when the two requests are equal.
+    second request exactly when the two requests are equal, whatever order
+    their keys were given in and whatever characters JSON escapes in them.
     """
-    directory = tmp_path_factory.mktemp("cache")
-    store     = Store(root=directory)
-    store.prepare(directory, Window(station="8418150", temporal=first))
-    (directory / "pass.nc").touch()
-    store.prepare(directory, Window(station="8418150", temporal=second))
+    store = Store(root=tmp_path)
+    store.prepare(tmp_path, Window(station="8418150", temporal=first))
+    (tmp_path / "pass.nc").touch()
+    store.prepare(tmp_path, Window(station="8418150", temporal=second))
 
-    assert (directory / "pass.nc").exists() == (first == second)
+    assert (tmp_path / "pass.nc").exists() == (first == second)
 
 
 @mark.parametrize(
-    "manifest",
+    "written",
     [None, "not json", '{"variables": "navd88_meters"}'],
     ids = ["missing", "unparsed", "another request"]
 )
 def test_a_request_reads_no_manifest_it_cannot_read(
-    manifest : str | None,
-    tmp_path : Path
+    tmp_path : Path,
+    written  : str | None
 ):
     """
     Asserts that a directory holding no `manifest.json`, or one that is not
     JSON or records a request of another shape, reads as holding no request,
     which `prepare` then treats as a different one.
     """
-    if manifest is not None:
-        (tmp_path / "manifest.json").write_text(manifest, encoding="utf-8")
+    if written is not None:
+        (tmp_path / "manifest.json").write_text(written, encoding="utf-8")
 
     assert Named.recorded(tmp_path) is None
 

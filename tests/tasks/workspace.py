@@ -83,7 +83,7 @@ def link() -> Command:
     """
     Reads the `workspace:link` task.
     """
-    return Command((ROOT / ".mise/tasks/workspace/link").read_text(encoding="utf-8"))
+    return Command.read(ROOT / ".mise/tasks/workspace/link")
 
 
 @mark.parametrize("present", ["agents", "skills"])

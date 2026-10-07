@@ -10,15 +10,16 @@ make together.
 from collections.abc import Sequence
 from common.services import Answered, Answering, erddap_info, erddap_nothing, erddap_readings, erddap_refusal
 from common.services import erddap_series, erddap_tally
-from datetime        import UTC, date, datetime, timedelta, tzinfo
+from datetime        import UTC, date, datetime, timedelta
 from operator        import attrgetter
 from pathlib         import Path
 from polars          import DataFrame, Expr, col, read_parquet
 from pyarrow         import ArrowInvalid
 from pydantic        import ValidationError
 from pydantic_core   import from_json
-from pytest          import MonkeyPatch, fixture, mark, raises
+from pytest          import fixture, mark, raises
 from requests        import HTTPError
+from time_machine    import TimeMachineFixture
 from urllib.parse    import unquote
 
 from tidemark.gauges.frames   import KEY, SeriesSchema
@@ -38,32 +39,19 @@ def bath(data: Store) -> Series:
 
 
 @fixture
-def frozen(monkeypatch: MonkeyPatch) -> datetime:
+def frozen(time_machine: TimeMachineFixture) -> datetime:
     """
     Pins the instant every fetch runs at to 13:45 UTC on 2025-06-10, after
     every range a case saves and less than 30 days after the readings
     `erddap_readings` builds, so two fetches land in the same second.
     """
     instant = datetime(2025, 6, 10, 13, 45, tzinfo=UTC)
-
-    class Frozen(datetime):
-        """
-        A `datetime` whose `now` returns the pinned instant.
-        """
-
-        @classmethod
-        def now(cls, tz: tzinfo | None = None) -> datetime:
-            """
-            Gives the pinned instant, whatever zone is asked for.
-            """
-            return instant
-
-    monkeypatch.setattr("tidemark.gauges.series.datetime", Frozen)
+    time_machine.move_to(instant, tick=False)
 
     return instant
 
 
-@fixture
+@fixture(scope="module")
 def june() -> Span:
     """
     Poses the first two days of June 2025, which every reading
@@ -482,10 +470,10 @@ def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_agai
     ]
 
 
+@mark.usefixtures("frozen")
 def test_a_fetch_whose_refusal_the_columns_do_not_explain_raises_and_keeps_its_ranges(
     answering : Answering,
-    bath      : Series,
-    frozen    : datetime
+    bath      : Series
 ):
     """
     Asserts that a fetch refused once it has asked which columns the dataset
@@ -542,10 +530,10 @@ def test_a_join_of_a_dataset_publishing_other_columns_fetches_the_whole_series(
     ]
 
 
+@mark.usefixtures("frozen")
 def test_a_join_under_the_name_a_range_already_takes_keeps_that_file(
     answering : Answering,
     bath      : Series,
-    frozen    : datetime,
     june      : Span
 ):
     """
@@ -1164,10 +1152,10 @@ def test_a_day_whose_tally_changed_before_the_newest_is_patched_into_its_file(
     assert not any(bath.directory.glob("*.part"))
 
 
+@mark.usefixtures("frozen")
 def test_an_answer_holding_no_reading_leaves_the_readings_a_gauge_holds_in_place(
     answering : Answering,
-    bath      : Series,
-    frozen    : datetime
+    bath      : Series
 ):
     """
     Asserts that a fetch the ERDDAP answers with no reading, where its tally
@@ -1266,8 +1254,7 @@ def test_a_range_refuses_an_end_at_or_before_its_start(end: tuple[int, ...]):
 
 def test_consecutive_days_whose_tallies_changed_are_patched_as_one_run(
     answering : Answering,
-    bath      : Series,
-    june      : Span
+    bath      : Series
 ):
     """
     Asserts that two consecutive days before the newest one held whose

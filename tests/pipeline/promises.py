@@ -5,6 +5,7 @@ and a refusal wherever a check, a flag, or a column takes no phrase, which
 fails this suite for any table step whose schema carries one.
 """
 
+from common.graphs      import built
 from enum               import StrEnum
 from hamilton.htypes    import Parallelizable
 from inspect            import signature
@@ -14,12 +15,8 @@ from pandera.typing.polars import DataFrame as Checked
 from polars                import DataFrame, LazyFrame, col
 from pytest                import mark, param, raises
 
-from tidemark.pipeline.graph    import Graph
 from tidemark.pipeline.promises import PHRASES, Promises, Unphrased
 from tidemark.pipeline.schemas  import DeclaredStep
-
-# The graph the package ships, read once at collection for the steps it declares.
-SHIPPED = Graph.over()
 
 
 class Cast(DataFrameModel):
@@ -146,11 +143,14 @@ class Pair(Posed):
 
 def test_a_builtin_check_on_the_whole_table_is_refused():
     """
-    Asserts that one of pandera's own checks laid on the table as a whole is
-    refused, since its phrase would name no column.
+    Asserts that one of pandera's own checks laid on the table as a whole
+    is refused even where its description opens on what it holds, since its
+    phrase would name no column.
     """
     with raises(Unphrased):
-        Promises.described(Check.ge(0))
+        Promises.described(
+            Check.ge(0, description="Checks that every level is 0 or more.")
+        )
 
 
 def test_a_check_on_the_whole_table_with_no_stated_docstring_is_refused():
@@ -412,7 +412,7 @@ def test_each_phrase_is_keyed_by_a_kind_pandera_files(kind: str):
     assert Check.is_builtin_check(kind)
 
 
-@mark.parametrize("name", SHIPPED.declared)
+@mark.parametrize("name", built().declared)
 def test_every_table_the_package_declares_states_its_promises(name: str):
     """
     Asserts that each step returning a table states the promises its schema
@@ -423,7 +423,7 @@ def test_every_table_the_package_declares_states_its_promises(name: str):
     Args:
         name: One step the package ships.
     """
-    step = DeclaredStep.of(SHIPPED.followed(name), SHIPPED.nodes[name])
+    step = DeclaredStep.of(built().followed(name), built().nodes[name])
 
     assert (step.promises is None) == (step.kind == "object")
 

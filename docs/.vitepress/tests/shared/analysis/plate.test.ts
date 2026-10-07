@@ -11,6 +11,9 @@ import { WRITTEN }   from '../../common/sheet/written.ts'
 const marked = (drawn: string, mark: string): markup.Held[] =>
   markup.marked(markup.elementsIn(drawn), mark)
 
+const outline = (one: markup.Held): number[] =>
+  ['x', 'y', 'width', 'height'].map(side => Number(markup.attributeOf(one.node, side)))
+
 const read = (held: readonly markup.Held[], named: string): (string | undefined)[] =>
   held.map(one => markup.attributeOf(one.node, named))
 
@@ -78,6 +81,16 @@ describe('what each step carries', () => {
     const drawn = plate.analysisGraph(analysis.laid(graphs.CHAIN))
     expect(read(marked(drawn, 'tm-dag-step'), 'style')).toContain(`--tm-dag-ink: ${analysis.ink('entry')}`)
     expect(marked(drawn, 'tm-dag-ring')).toHaveLength(graphs.CHAIN.length)
+  })
+
+  it('lays each step’s ring its own width clear of the box, its corners rounded that much wider', () => {
+    const drawn            = plate.analysisGraph(analysis.laid(graphs.CHAIN))
+    const rings            = marked(drawn, 'tm-dag-ring')
+    const { radius, ring } = GRAPH.box
+    const cleared          = ([x, y, width, height]: number[]): number[] =>
+      [x! - ring, y! - ring, width! + ring * 2, height! + ring * 2]
+    expect(rings.map(outline)).toStrictEqual(marked(drawn, 'tm-dag-box').map(outline).map(cleared))
+    expect(read(rings, 'rx')).toStrictEqual(rings.map(() => `${radius + ring}`))
   })
 
   it('leaves every step reachable by keyboard, so a reader can hold one without a pointer', () => {

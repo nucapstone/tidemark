@@ -172,6 +172,16 @@ describe('a run the command line plays', () => {
     expect(face.find('svg').attributes('data-lit')).toBe('1')
   })
 
+  test('sets aside the lighting of a step reached before it, letting the tide back out', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    const face  = drawn.find('.tm-dag-plate')
+    await face.find(`[data-step="${ROOT}"]`).trigger('pointermove')
+    expect(face.find('svg').attributes('data-lit')).toBe('1')
+    await drawn.find('.tm-dag-line-return').trigger('click')
+    expect(face.find('svg').attributes('data-lit')).toBe('0')
+    expect(face.find(`.${plate.WASH}`).element.innerHTML).toBe('')
+  })
+
   test('lights no step a pointer reaches while the run plays', async () => {
     const drawn = mount(AnalysisGraph, { attachTo: document.body })
     const face  = drawn.find('.tm-dag-plate')

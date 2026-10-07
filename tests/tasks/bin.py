@@ -7,7 +7,7 @@ checkout holding it, whatever directory it runs from, each being a copy of
 """
 
 from common.hooks import ROOT
-from os           import pathsep
+from common.tasks import Placer
 from pathlib      import Path
 from pytest       import MonkeyPatch, mark
 from subprocess   import run
@@ -37,9 +37,9 @@ def test_mise_puts_each_script_on_the_path_of_a_command_it_runs(name: str):
 
 @mark.parametrize("name", ["prose", "pytest", "tidemark"])
 def test_each_script_passes_every_argument_to_a_locked_run_of_its_program(
-    monkeypatch : MonkeyPatch,
-    name        : str,
-    tmp_path    : Path
+    name     : str,
+    placed   : Placer,
+    tmp_path : Path
 ):
     """
     Asserts that the script named `name`, started from a directory outside
@@ -47,10 +47,7 @@ def test_each_script_passes_every_argument_to_a_locked_run_of_its_program(
     same name in the `.venv` of the checkout holding it, followed by each
     argument as it was given, a word holding a space included.
     """
-    uv = tmp_path / "uv"
-    uv.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n', encoding="utf-8")
-    uv.chmod(0o755)
-    monkeypatch.setenv("PATH", str(tmp_path), prepend=pathsep)
+    placed('printf "%s\\n" "$@"\n', "uv")
 
     started = run(
         [ROOT / ".mise/bin" / name, "fetch", "two words"],

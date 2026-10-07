@@ -1,49 +1,36 @@
 """
-Sets the example count on Hypothesis's built-in profiles, two hundred under
-the `ci` profile Hypothesis loads on a CI runner and twenty-five under
-`default`, which also drops the deadline the `ci` profile already drops, so
-a heavily loaded machine fails no test a runner passes. It also defines the
-fixtures the suite shares, each described where it is defined.
+Defines the fixtures two or more test folders share, each described where it
+is defined.
 
-The autouse `environment` fixture isolates every test from the machine
-running it, and the collection hook lets a test open a network connection
-only when it carries the `network` mark.
+The autouse `isolated` and `environment` fixtures isolate the whole run and
+then every test from the machine running it, the collection hook lets a test
+open a network connection only when it carries the `network` mark, and the
+worker hook runs a call naming the paths it tests in one process.
 """
 
-from collections.abc   import Iterator
-from common.audit      import Copy
-from common.granules   import Archive, Service
-from common.hooks      import SCRATCH
-from common.services   import Answered, Answering, Recorded
-from common.tasks      import ManifestWriter, TaskLoader
-from functools         import partial
-from hypothesis        import settings
-from importlib.util    import module_from_spec, spec_from_file_location
-from matplotlib        import rc_context
-from matplotlib.axes   import Axes
-from matplotlib.figure import Figure
-from pathlib           import Path
-from pydantic          import BaseModel
-from pytest            import Config, Item, MonkeyPatch, TempPathFactory, fixture, mark
-from subprocess        import run
-from syrupy.assertion  import SnapshotAssertion
+from collections.abc  import Iterator
+from common.audit     import Copy
+from common.docs      import StaleRegion
+from common.granules  import Archive, Service
+from common.services  import Answered, Answering, Recorded
+from common.tasks     import ManifestWriter
+from functools        import partial
+from pathlib          import Path
+from pydantic         import BaseModel
+from pytest           import Config, Item, MonkeyPatch, TempPathFactory, fixture, mark
+from subprocess       import run
+from syrupy.assertion import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
-from types import ModuleType, SimpleNamespace
+from tempfile import mkdtemp
 
-from hooks.paths             import Checkout
-from tidemark.figures.theme  import Theme
-from tidemark.gauges.catalog import Catalog
-from tidemark.storage.store  import Store
-from tidemark.swot.schedule  import Schedule
-from tidemark.swot.schemas   import OpendapPass
-
-settings.register_profile("ci", settings.get_profile("ci"), max_examples=200)
-settings.register_profile(
-    "default",
-    settings.get_profile("default"),
-    deadline     = None,
-    max_examples = 25
-)
+from tidemark.citations.schemas import Bibliography
+from tidemark.docs.inventory    import Outputs
+from tidemark.docs.outputs      import Output, Region
+from tidemark.gauges.catalog    import Catalog
+from tidemark.storage.store     import Store
+from tidemark.swot              import schemas
+from tidemark.swot.schedule     import Schedule
+from tidemark.swot.schemas      import OpendapPass
 
 
 class PlainFile(SingleFileSnapshotExtension):
@@ -60,7 +47,7 @@ class PlainFile(SingleFileSnapshotExtension):
 
 class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The shell variables the autouse `environment` fixture clears before
+    The shell variables `withhold` clears for the whole run and again before
     every test, any of which would let the machine running the suite change
     a result, grouped by what the variables in each group hold.
     """
@@ -92,14 +79,16 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
 
     workflow: tuple[str, ...] = (
-        "COMMIT", "GITHUB_HEAD_REF", "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"
+        "COMMIT", "GITHUB_ACTIONS", "GITHUB_HEAD_REF",
+        "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"
     )
     """
     The variables a GitHub Actions workflow run carries, meaning the
     `COMMIT` a workflow here sets in its own `env` to name the commit it
-    reports on, and the ones the runner sets to name the branch a pull
-    request merges from and the files it collects a workflow step's outputs
-    and the workflow run's summary page from.
+    reports on, and the ones the runner sets to tell a lint task it runs on
+    a runner, to name the branch a pull request merges from, and to name the
+    files it collects a workflow step's outputs and the workflow run's
+    summary page from.
     """
 
     @property
@@ -141,7 +130,7 @@ def archive(monkeypatch: MonkeyPatch) -> Archive:
     gauge by naming it in `remote`.
     """
     stand_in = Archive()
-    monkeypatch.setattr("tidemark.swot.schemas.download", stand_in)
+    monkeypatch.setattr(schemas, "download", stand_in)
 
     return stand_in
 
@@ -152,32 +141,13 @@ def audited(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> C
     Copies into `tmp_path` every file the audit's checks read apart from
     the pages `docs:render` writes, then trusts that directory for mise and
     enters it. A check the case runs builds its `Tree` from that copy, which
-    the case edits first.
+    the case edits first, and a task test runs its task there, so a file the
+    task writes lands in the copy.
     """
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(tmp_path))
 
     return Copy.made(pytestconfig.rootpath, tmp_path)
-
-
-@fixture
-def axes() -> Iterator[Axes]:
-    """
-    Yields the empty axes of a chart with the shipped theme in force until
-    the test ends, on a figure built directly rather than through pyplot, so
-    no test reaches a plotting backend.
-    """
-    with rc_context(Theme().params):
-        yield Figure().subplots()
-
-
-@fixture
-def checkout() -> Checkout:
-    """
-    Builds the checkout the hooks resolve a written file against, the one
-    root every hook case joins a relative path to.
-    """
-    return Checkout()
 
 
 @fixture
@@ -224,80 +194,44 @@ def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
 
 
 @fixture(autouse=True)
-def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
+def environment(isolated: Path, monkeypatch: MonkeyPatch):
     """
-    Clears every shell variable `Withheld` lists, where the docstring of
-    each group says what its variables hold.
+    Isolates each test from the machine running it through `withhold`, in a
+    home, a ledger, and a scratch directory of its own under `isolated`, on
+    top of the variables `isolated` sets for the whole run.
+    """
+    withhold(monkeypatch, isolated)
+
+
+@fixture(autouse=True, scope="session")
+def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
+    """
+    Isolates the whole run from the machine running it before any fixture
+    built once for a module or for the run starts, through `withhold`, and
+    makes the directory, once per worker, that `environment` makes each
+    test's own home, ledger, and scratch directories in, outside every
+    test's `tmp_path`.
 
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
-    from choosing a color system, then points `HOME`, `HOOKS_STATE_DIR`,
-    and `HOOKS_SCRATCH_DIR` at empty directories the test owns, so a tool
-    that falls back to `~` finds none of the developer's files there, no
-    test reads or writes the advisory ledger a real session keeps, and no
-    test sweeps the machine's own `/tmp`. The free space the disk advisory
-    reads is set well above its floor, so a runner's small disk leaves every
-    session verdict unchanged, and a case posing a full disk sets its own.
+    from choosing a color system.
 
     mise reads a configuration file out of every directory above the one it
     runs in, as well as the file at `HOME`. Moving `HOME` therefore leaves
     the developer's own configuration sitting above the checkout as an
     ordinary ancestor rather than as the global file, and mise stops on it
     as one it has never been told to trust. The two `MISE_` variables name
-    that file as one to skip and this checkout as one to trust, so a test
-    can read the task listing.
+    that file as one to skip and this checkout as one to trust, so a fixture
+    or a test can read the task listing.
     """
-    for name in Withheld().names:
-        monkeypatch.delenv(name, raising=False)
-
+    root    = tmp_path_factory.mktemp("isolated")
     settled = Path.home() / ".config" / "mise" / "config.toml"
 
-    # `mktemp` puts the directory beside `tmp_path`, which stays empty for the test.
-    monkeypatch.setenv("HOOKS_SCRATCH_DIR", str(tmp_path_factory.mktemp("scratch")))
-    monkeypatch.setenv("HOOKS_STATE_DIR", str(tmp_path_factory.mktemp("ledger")))
-    monkeypatch.setenv("HOME", str(tmp_path_factory.mktemp("home")))
-    monkeypatch.setattr(
-        "hooks.sweep.disk_usage",
-        lambda path: SimpleNamespace(free=2**50)
-    )
-    monkeypatch.setenv("MISE_IGNORED_CONFIG_PATHS", str(settled))
-    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(Path(__file__).parent.parent))
-    monkeypatch.setenv("TERM", "dumb")
-
-
-@fixture
-def linked(workspace: Path) -> Path:
-    """
-    Lays out a workspace carrying the `.claude` directory a session started
-    there reads its agents, settings, hooks, and skills from. A case starts
-    in this state unless it poses a workspace with no linked agents or
-    skills, or a checkout with no workspace above it.
-    """
-    for piece in ("agents", "skills"):
-        (workspace / ".claude" / piece).mkdir(parents=True)
-
-    return workspace
-
-
-@fixture(scope="session")
-def load_task(pytestconfig: Config) -> TaskLoader:
-    """
-    Imports a task script as a module, so a test calls that script's checks
-    directly.
-
-    Returns:
-        A loader taking a path under the worktree root.
-    """
-    def load(path: str) -> ModuleType:
-        """
-        Imports the script at `path` under the worktree root as a module
-        named for its file stem.
-        """
-        spec   = spec_from_file_location(Path(path).stem, pytestconfig.rootpath / path)
-        module = module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
-
-    return load
+    with MonkeyPatch.context() as patch:
+        withhold(patch, root)
+        patch.setenv("MISE_IGNORED_CONFIG_PATHS", str(settled))
+        patch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(Path(__file__).parent.parent))
+        patch.setenv("TERM", "dumb")
+        yield root
 
 
 @fixture
@@ -315,6 +249,15 @@ def manifest(monkeypatch: MonkeyPatch, tmp_path: Path) -> ManifestWriter:
     return partial(Path("pyproject.toml").write_text, encoding="utf-8")
 
 
+@fixture(scope="session")
+def outputs() -> tuple[Output, ...]:
+    """
+    Lists every file `docs:render` writes, in the order the task writes
+    them, once for every case that only reads the listing.
+    """
+    return tuple(Outputs.shipped())
+
+
 def pytest_collection_modifyitems(items: list[Item]):
     """
     Adds pytest-socket's `enable_socket` mark to every test carrying the
@@ -327,24 +270,38 @@ def pytest_collection_modifyitems(items: list[Item]):
             item.add_marker(mark.enable_socket)
 
 
-@fixture
-def scratch() -> Path:
+def pytest_xdist_auto_num_workers(config: Config) -> int | None:
     """
-    Supplies a directory outside every checkout, so a case can pose a file
-    that no repository rule and no parent-level rule matches.
+    Runs a call naming the paths it tests in one process, and leaves every
+    other call on pytest-xdist's own count of one worker per core. A call
+    setting `--numprocesses` to a number never reaches this hook.
+
+    Returns:
+        No workers where the paths came from the command line, and `None`
+        otherwise, which hands the count to pytest-xdist's own
+        implementation of the hook.
     """
-    return SCRATCH
+    return 0 if config.args_source is Config.ArgsSource.ARGS else None
+
+
+@fixture(scope="session")
+def references() -> Bibliography:
+    """
+    Reads `docs/references.bib` once for every case that only reads the
+    studies it holds.
+    """
+    return Bibliography.shipped()
 
 
 @fixture
-def service(monkeypatch: MonkeyPatch, tmp_path: Path) -> Service:
+def service(monkeypatch: MonkeyPatch) -> Service:
     """
     Points every request to PO.DAAC's OPeNDAP service at a stand-in reading
-    each pass out of the whole pass `whole` writes, which a case sets to
+    each pass out of the whole pass `packed` builds, which a case sets to
     refuse a pass, fail it, cut its answer short or a line short, or move it
     far from every gauge by naming its stem.
     """
-    stand_in = Service(tmp_path)
+    stand_in = Service()
     monkeypatch.setattr(OpendapPass, "connection", staticmethod(lambda: stand_in))
 
     return stand_in
@@ -372,6 +329,30 @@ def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
 
 
 @fixture
+def stale(tmp_path: Path) -> StaleRegion:
+    """
+    Writes a scratch page whose stations table is out of date, with prose on
+    either side of the markers.
+
+    Returns:
+        A function building the stations region over that page, which
+        renders the text it is given.
+    """
+    page = tmp_path / "stations.md"
+    page.write_text(
+        "before\n\n<!-- tidemark-stations -->\n\nstale\n\n"
+        "<!-- /tidemark-stations -->\n\nafter\n",
+        encoding = "utf-8"
+    )
+
+    return lambda rendered: Region(
+        name     = "stations",
+        page     = page,
+        rendered = lambda: rendered
+    )
+
+
+@fixture
 def scheduled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     """
     Points every read and write of the pass schedule's Parquet files at
@@ -390,17 +371,19 @@ def scheduled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     return tmp_path
 
 
-@fixture
-def workspace(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+def withhold(patch: MonkeyPatch, root: Path):
     """
-    Points the hooks' `Checkout` at a worktree inside `tmp_path` and returns
-    the workspace above it, so a case for the untracked trees beside a bare
-    clone's worktrees reads the same in a worktree and in a plain clone.
+    Clears every shell variable `Withheld` lists, where the docstring
+    of each group says what its variables hold, then points `HOME`,
+    `HOOKS_STATE_DIR`, and `HOOKS_SCRATCH_DIR` at empty directories made
+    under `root`, so a tool that falls back to `~` finds none of the
+    developer's files there, nothing reads or writes the advisory ledger a
+    real session keeps, and nothing sweeps the machine's own `/tmp`.
     """
-    monkeypatch.setattr(
-        Checkout,
-        "repository",
-        classmethod(lambda cls: tmp_path / "worktrees" / "24-slug")
-    )
+    for name in Withheld().names:
+        patch.delenv(name, raising=False)
 
-    return tmp_path
+    # `mkdtemp` makes each directory without reading the entries beside it.
+    patch.setenv("HOOKS_SCRATCH_DIR", mkdtemp(dir=root, prefix="scratch"))
+    patch.setenv("HOOKS_STATE_DIR", mkdtemp(dir=root, prefix="ledger"))
+    patch.setenv("HOME", mkdtemp(dir=root, prefix="home"))

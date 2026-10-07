@@ -5,16 +5,18 @@ worked examples its docstring closes on, and the task whose command line
 runs it.
 """
 
-from cyclopts import App, Group, Parameter
-from datetime import date
-from enum     import StrEnum, auto
-from pytest   import Config, MonkeyPatch, fixture, mark, param, raises
-from re       import MULTILINE, findall
-from typing   import Annotated
+from collections.abc import Mapping
+from cyclopts        import App, Group, Parameter
+from datetime        import date
+from enum            import StrEnum, auto
+from pytest          import Config, MonkeyPatch, fixture, mark, param, raises
+from re              import MULTILINE, findall
+from types           import MappingProxyType
+from typing          import Annotated
 
 from tidemark.cli             import app
 from tidemark.docs.commands   import CommandOption, Commands, Invocation, Subcommand, TaskWrapper
-from tidemark.docs.inventory  import Outputs
+from tidemark.docs.outputs    import Output
 from tidemark.docs.repository import Tasks
 from tidemark.pipeline.config import Quality, Reference
 
@@ -50,7 +52,7 @@ def test_a_reference_lists_every_subcommand_a_reader_can_run(commands: Commands)
     ]
 
 
-@fixture
+@fixture(scope="module")
 def commands() -> Commands:
     """
     Reads the reference of a toy app carrying a group of its own, a command
@@ -77,7 +79,7 @@ def commands() -> Commands:
     )
 
 
-@fixture
+@fixture(scope="module")
 def planned(commands: Commands) -> Subcommand:
     """
     Picks out the toy app's subcommand that takes an option of every kind.
@@ -85,12 +87,13 @@ def planned(commands: Commands) -> Subcommand:
     return commands.subcommands[0]
 
 
-@fixture
-def options(planned: Subcommand) -> dict[str, CommandOption]:
+@fixture(scope="module")
+def options(planned: Subcommand) -> Mapping[str, CommandOption]:
     """
-    Keys the toy subcommand's options by their own names.
+    Keys the toy subcommand's options by their own names, in a mapping no
+    case can change.
     """
-    return {option.name: option for option in planned.options}
+    return MappingProxyType({option.name: option for option in planned.options})
 
 
 def test_a_subcommand_reads_its_help_as_the_help_screen_does(planned: Subcommand):
@@ -131,7 +134,7 @@ def test_an_option_names_what_it_accepts_and_its_default(
     accepts : str,
     left    : str,
     name    : str,
-    options : dict[str, CommandOption]
+    options : Mapping[str, CommandOption]
 ):
     """
     Asserts each kind of option reads in plain words, a closed set naming
@@ -181,14 +184,14 @@ def test_a_task_handing_its_subcommand_a_word_of_its_own_is_refused(
         )
 
 
-def test_an_option_carries_the_meaning_each_of_its_values_states(shipped: Commands):
+def test_an_option_carries_the_meaning_each_of_its_values_states(reference: Commands):
     """
     Asserts that an option reading a closed set whose members each state
     a meaning carries every meaning under its value, while one reading a
     closed set whose members state none, or reading a number, carries no
     reading at all.
     """
-    [run]      = [one for one in shipped.subcommands if one.name == "tidemark run"]
+    [run]      = [one for one in reference.subcommands if one.name == "tidemark run"]
     options    = {option.name: option for option in run.options}
     bands      = {str(band): band.meaning for band in Quality}
     references = {str(one): one.meaning for one in Reference}
@@ -214,7 +217,7 @@ def test_an_option_reads_its_help_on_one_line(commands: Commands):
 
 
 def test_an_option_with_no_help_of_its_own_takes_its_groups(
-    options: dict[str, CommandOption]
+    options: Mapping[str, CommandOption]
 ):
     """
     Asserts an option documented only through the group it sits in carries
@@ -256,27 +259,25 @@ def test_a_docstring_paragraph_joins_onto_one_line(text: str, unwrapped: str):
     assert Subcommand.unwrapped(text) == unwrapped
 
 
-def test_each_section_sets_out_what_the_page_promises(shipped: Commands):
+@mark.parametrize("name", [one.name for one in Commands.read(app, []).subcommands])
+def test_each_section_sets_out_what_the_page_promises(name: str, reference: Commands):
     """
-    Asserts each section opens on its subcommand's heading, carries the
+    Asserts each subcommand's section opens on its heading, carries the
     paragraphs its help sets beneath the summary, sets the line `--help`
     opens on above the sentence naming the task that runs it, carries a
     table of options wherever the subcommand takes one and says it takes
     none otherwise, and closes on the worked examples its docstring carries.
     """
-    header = "| **Option** | **Accepts** | **Left Out** | **Meaning** |"
+    header     = "| **Option** | **Accepts** | **Left Out** | **Meaning** |"
+    subcommand = next(one for one in reference.subcommands if one.name == name)
+    section    = subcommand.section
 
-    for section, subcommand in zip(
-        shipped.sections.split("### ")[1:],
-        shipped.subcommands,
-        strict = True
-    ):
-        assert section.startswith(f"`{subcommand.name}`")
-        assert f"```console\n{subcommand.usage}\n```" in section
-        assert (header in section) == bool(subcommand.options)
-        assert ("It takes no options." in section) != bool(subcommand.options)
-        assert subcommand.description in section
-        assert section.rstrip().endswith(subcommand.examples)
+    assert section.startswith(f"{'#' * 3} `{name}`")
+    assert f"```console\n{subcommand.usage}\n```" in section
+    assert (header in section) == bool(subcommand.options)
+    assert ("It takes no options." in section) != bool(subcommand.options)
+    assert subcommand.description in section
+    assert section.rstrip().endswith(subcommand.examples)
 
 
 def test_every_subcommand_the_app_carries_works_an_example():
@@ -291,32 +292,35 @@ def test_every_subcommand_the_app_carries_works_an_example():
     assert [one.name for one in read.subcommands if "```bash" not in one.examples] == []
 
 
-@fixture
-def shipped(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Commands:
-    """
-    Reads the `tidemark` command beside the command line of each task the
-    checkout declares, from the repository root, as `docs:render` reads it.
-    """
-    monkeypatch.chdir(pytestconfig.rootpath)
-    return Commands.read(app, Tasks().invocations(app))
-
-
-def test_the_commands_page_heads_every_subcommand_and_states_it_once(shipped: Commands):
+def test_the_commands_page_heads_every_subcommand_and_states_it_once(
+    outputs   : tuple[Output, ...],
+    reference : Commands
+):
     """
     Asserts every subcommand the app carries sits under a heading of its own
     at the level the page's outline lists, and that its summary appears on
     the page once, rather than again in a list above the sections.
     """
-    page = next(
-        output for output in Outputs.shipped() if output.name == "commands"
-    ).committed
+    page = next(output for output in outputs if output.name == "commands").committed
 
     assert findall(r"^### `(.+)`$", page, MULTILINE) == [
-        one.name for one in shipped.subcommands
+        one.name for one in reference.subcommands
     ]
-    assert [one.name for one in shipped.subcommands if page.count(
+    assert [one.name for one in reference.subcommands if page.count(
         one.summary
     ) != 1] == []
+
+
+@fixture(scope="module")
+def reference(pytestconfig: Config) -> Commands:
+    """
+    Reads the `tidemark` command beside the command line of each task the
+    checkout declares, from the repository root, as `docs:render` reads it,
+    once for every case below.
+    """
+    with MonkeyPatch.context() as patch:
+        patch.chdir(pytestconfig.rootpath)
+        return Commands.read(app, Tasks().invocations(app))
 
 
 def test_the_commands_read_the_same_while_a_subcommand_runs():
@@ -329,6 +333,18 @@ def test_the_commands_read_the_same_while_a_subcommand_runs():
 
     with app.app_stack([app, app["cite"]]):
         assert Commands.read(app, []) == read
+
+
+def test_the_region_heads_every_subcommand_once_in_the_order_help_lists_them(
+    reference: Commands
+):
+    """
+    Asserts the region the commands page carries sets out the section of
+    every subcommand once, in the order `--help` lists them.
+    """
+    assert findall(r"^### `(.+)`$", reference.sections, MULTILINE) == [
+        one.name for one in reference.subcommands
+    ]
 
 
 def test_the_site_reads_neither_the_description_nor_the_examples(commands: Commands):

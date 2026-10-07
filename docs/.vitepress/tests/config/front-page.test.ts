@@ -18,9 +18,9 @@ interface Linked { link: string }
  */
 const COPYABLE = /^<div class="language-\w+"><button [^>]*class="copy"><\/button><span class="lang">/u
 
-const front                       = frontPage(import.meta.url, block)
-const { hero, layout }            = front as { hero: { actions: Linked[] }, layout: string }
-const { address, authors, setup } = front[FRONT_KEY] as Front
+const front              = frontPage(import.meta.url, block)
+const { hero, layout }   = front as { hero: { actions: Linked[] }, layout: string }
+const { address, setup } = front[FRONT_KEY] as Front
 
 const added = (relativePath: string, frontmatter: Record<string, unknown> = {}) =>
   withFrontPage({ frontmatter, relativePath }, import.meta.url, block)
@@ -51,10 +51,6 @@ describe('the front page', () => {
 describe('what the front page’s sections read from the repository', () => {
   const facts = projectFacts(import.meta.url)
 
-  it('names the authors the manifest names, in its order', () => {
-    expect(authors).toStrictEqual(facts.authors)
-  })
-
   it('stamps the address the site publishes at, without its scheme or its closing slash', () => {
     expect(address).toBe(new URL(facts.homepage).host)
     expect(address).not.toMatch(/[:/]/u)
@@ -79,5 +75,15 @@ describe('setupBlock', () => {
       'docs/pages/reproduce/clone.md': '# From a Fresh Clone\n\nNo commands here.\n'
     })
     await expect(setupBlock(pagesDir(metaUrl))).rejects.toThrow('carries no fenced block')
+  })
+
+  test('opens on the first top-level code block, passing over one nested in a list', async ({ checkout }) => {
+    const { metaUrl } = checkout({
+      'docs/pages/reproduce/clone.md': '# From a Fresh Clone\n\n- A step\n\n  ```bash\n  nested\n  ```\n\n'
+                                     + '```bash\nstanding\n```\n\n```bash\nlater\n```\n'
+    })
+    const html = await setupBlock(pagesDir(metaUrl))
+    expect(['standing', 'nested', 'later'].map(word => html.includes(word)))
+      .toStrictEqual([true, false, false])
   })
 })

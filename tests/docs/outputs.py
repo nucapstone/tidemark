@@ -5,28 +5,14 @@ document written whole, the footnotes of a Markdown file, and the form every
 table the task writes shares.
 """
 
+from common.docs   import StaleRegion
 from pathlib       import Path
 from pydantic_core import from_json
-from pytest        import fixture, mark, param, raises
+from pytest        import mark, param, raises
 from subprocess    import CalledProcessError
 
 from tidemark.citations.schemas import Bibliography
 from tidemark.docs.outputs      import Document, Footnotes, Layout, Region, Table
-
-
-@fixture
-def stale(tmp_path: Path) -> Region:
-    """
-    Builds a stations region over a scratch page whose table is out of date,
-    with prose on either side of the markers.
-    """
-    page = tmp_path / "stations.md"
-    page.write_text(
-        "before\n\n<!-- tidemark-stations -->\n\nstale\n\n"
-        "<!-- /tidemark-stations -->\n\nafter\n",
-        encoding = "utf-8"
-    )
-    return Region(name="stations", page=page, rendered=lambda: "| **Column** |\n|---|")
 
 
 def test_a_document_is_written_whole_and_then_found_in_step(tmp_path: Path):
@@ -112,7 +98,12 @@ def test_a_json_file_prose_cannot_read_is_named_in_the_error(tmp_path: Path):
             "One line wrapped onto two",
             id = "wrapped"
         ),
-        param("Spelled `id`", "Spelled `id`", id="already-a-cell")
+        param("Spelled `id`", "Spelled `id`", id="already-a-cell"),
+        param(
+            "Run `curl -fsSL https://mise.run/zsh | sh`.",
+            r"Run `curl -fsSL https://mise.run/zsh \| sh`",
+            id = "piped"
+        )
     ]
 )
 def test_a_description_enters_a_cell_on_one_line_without_its_period(
@@ -120,9 +111,11 @@ def test_a_description_enters_a_cell_on_one_line_without_its_period(
     text     : str
 ):
     """
-    Asserts a wrapped docstring becomes one line, because a newline inside a
-    cell ends the table row, and that the closing period goes, so the cells
-    a docstring fills match the cells a `Field` description fills.
+    Asserts a wrapped docstring becomes one line, because a newline inside
+    a cell ends the table row, that the closing period goes, so the cells
+    a docstring fills match the cells a `Field` description fills, and that
+    each pipe is escaped, because a bare one ends the cell even inside a
+    code span.
     """
     assert Table.cell(text) == expected
 
@@ -148,7 +141,10 @@ def test_a_description_enters_a_cell_on_one_line_without_its_period(
         )
     ]
 )
-def test_a_page_without_one_ordered_pair_of_markers_raises(page: str, stale: Region):
+def test_a_page_without_one_ordered_pair_of_markers_raises(
+    page  : str,
+    stale : StaleRegion
+):
     """
     Asserts a page the markers do not bracket exactly once raises rather
     than being rewritten, since a reversed pair would otherwise grow the
@@ -157,7 +153,7 @@ def test_a_page_without_one_ordered_pair_of_markers_raises(page: str, stale: Reg
     between that mention and the real one.
     """
     with raises(ValueError, match="no single ordered pair of stations markers"):
-        stale.spliced(page)
+        stale("| **Column** |\n|---|").spliced(page)
 
 
 def test_a_region_is_named_for_the_markers_its_page_carries(tmp_path: Path):
@@ -189,7 +185,10 @@ def test_a_table_bolds_its_headers_and_rules_them_off_from_its_rows():
     )
 
 
-def test_footnotes_annotate_each_drifted_definition_at_its_line(tmp_path: Path):
+def test_footnotes_annotate_each_drifted_definition_at_its_line(
+    references : Bibliography,
+    tmp_path   : Path
+):
     """
     Asserts that a page holding a hand-edited definition of a study it
     cites, and a definition of a study it no longer cites, is annotated once
@@ -202,7 +201,7 @@ def test_footnotes_annotate_each_drifted_definition_at_its_line(tmp_path: Path):
         "[^hay2025]: No longer cited.\n",
         encoding = "utf-8"
     )
-    notes = Footnotes(bibliography=Bibliography.shipped(), name="footnotes", page=page)
+    notes = Footnotes(bibliography=references, name="footnotes", page=page)
 
     drifted = (
         "footnote differs from its entry in docs/references.bib or sits out of the "
@@ -217,7 +216,10 @@ def test_footnotes_annotate_each_drifted_definition_at_its_line(tmp_path: Path):
     assert notes.drift == []
 
 
-def test_footnotes_in_step_but_for_the_closing_newline_read_as_drifted(tmp_path: Path):
+def test_footnotes_in_step_but_for_the_closing_newline_read_as_drifted(
+    references : Bibliography,
+    tmp_path   : Path
+):
     """
     Asserts that a page whose definitions all match the bibliography but
     which lacks its closing newline is still reported as drifted, in one
@@ -225,7 +227,7 @@ def test_footnotes_in_step_but_for_the_closing_newline_read_as_drifted(tmp_path:
     would rewrite.
     """
     page  = tmp_path / "cited.md"
-    notes = Footnotes(bibliography=Bibliography.shipped(), name="footnotes", page=page)
+    notes = Footnotes(bibliography=references, name="footnotes", page=page)
     page.write_text("Against the gauges[^lichtman2025].\n", encoding="utf-8")
     notes.write()
     page.write_text(
@@ -258,12 +260,14 @@ def test_json_is_laid_out_as_prose_lays_out_a_dictionary():
     assert from_json(laid) == from_json(text)
 
 
-def test_only_the_marked_region_is_replaced(stale: Region):
+def test_only_the_marked_region_is_replaced(stale: StaleRegion):
     """
     Asserts the prose on either side of the markers survives a render
     unchanged while the stale table between them goes.
     """
-    assert stale.spliced(stale.page.read_text(encoding="utf-8")) == (
+    region = stale("| **Column** |\n|---|")
+
+    assert region.spliced(region.page.read_text(encoding="utf-8")) == (
         "before\n\n<!-- tidemark-stations -->\n\n| **Column** |\n|---|\n\n"
         "<!-- /tidemark-stations -->\n\nafter\n"
     )

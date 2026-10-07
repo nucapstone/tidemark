@@ -16,7 +16,7 @@ from json               import dumps
 from os                 import environ
 from pathlib            import Path
 from pydantic_core      import from_json
-from pytest             import MonkeyPatch, fixture, mark, param
+from pytest             import MonkeyPatch, TempPathFactory, fixture, mark, param
 from re                 import findall
 from shutil             import copy2
 from subprocess         import CompletedProcess, run
@@ -76,14 +76,15 @@ SHAPES  = [
 ]
 
 
-@fixture
-def stand_in(tmp_path: Path) -> Path:
+@fixture(scope="module")
+def stand_in(tmp_path_factory: TempPathFactory) -> Path:
     """
-    Builds a checkout inside `tmp_path` that `provisioned` fills, with a
-    package directory inside it, so a case reads which checkout the script
-    names and what it hands over without starting the hooks.
+    Builds a checkout that `provisioned` fills, with a package directory
+    inside it, once for every case below, none of which changes it, so
+    a case reads which checkout the script names and what it hands over
+    without starting the hooks.
     """
-    holder = provisioned(tmp_path / "checkout")
+    holder = provisioned(tmp_path_factory.mktemp("checkout"))
     (holder / "src" / "tidemark").mkdir(parents=True)
     run(["git", "init", "--quiet", str(holder)], check=True)
 
@@ -284,6 +285,20 @@ def test_the_build_skill_runs_through_the_skill_tool_by_its_name_alone():
         {"build": "name-only"},
         False
     )
+
+
+def test_the_build_skill_writes_its_issue_as_a_named_argument():
+    """
+    Pins that the `build` skill declares `issue` as its one named argument
+    and names `$ARGUMENTS` on one line alone, since Claude Code substitutes
+    the whole argument string, flags included, wherever `$ARGUMENTS`
+    appears.
+    """
+    text = (Checkout().skills / "build" / "SKILL.md").read_text()
+    assert (
+        next(safe_load_all(text))["arguments"],
+        sum("$ARGUMENTS" in line for line in text.splitlines())
+    ) == (["issue"], 1)
 
 
 def test_the_hook_task_never_fails_on_repository_state():

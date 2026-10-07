@@ -19,7 +19,7 @@ from polars             import DataFrame, col, read_parquet
 from polars.exceptions  import InvalidOperationError
 from polars.testing     import assert_frame_equal
 from pydantic           import ValidationError
-from pytest             import MonkeyPatch, approx, fixture, mark, raises
+from pytest             import FixtureRequest, MonkeyPatch, approx, fixture, mark, param, raises
 from requests           import HTTPError
 from threading          import get_ident
 from xarray             import open_dataset
@@ -30,6 +30,7 @@ from tidemark.gauges.schemas  import Fetched
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Quality
 from tidemark.storage.store   import Store
+from tidemark.swot            import schemas
 from tidemark.swot.frames     import Orbit, SampleSchema, TrackSchema
 from tidemark.swot.schemas    import Granule, Listing, OpendapPass, Reach, Subset, Tally, Unserved
 
@@ -150,19 +151,36 @@ def stem(granule: Granule) -> str:
 
 
 @fixture
+def limits(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[tuple[int, int]]:
+    """
+    Poses the process's limit on open files as the soft and hard pair a case
+    names through an indirect parameter, and records each limit a fetch sets
+    in its place.
+
+    Returns:
+        The limits set, in the order they were set.
+    """
+    applied = []
+    monkeypatch.setattr(schemas, "getrlimit", lambda kind: request.param)
+    monkeypatch.setattr(schemas, "setrlimit", lambda kind, limit: applied.append(limit))
+
+    return applied
+
+
+@fixture
 def search(monkeypatch: MonkeyPatch) -> Search:
     """
     Points every search at a stand-in for `earthaccess.search_data`, which a
     case sets the results of through `found`.
     """
     stand_in = Search()
-    monkeypatch.setattr("tidemark.swot.schemas.search_data", stand_in)
+    monkeypatch.setattr(schemas, "search_data", stand_in)
 
     return stand_in
 
 
+@mark.usefixtures("archive")
 def test_a_cut_keeps_the_run_of_lines_the_reach_finds(
-    archive     : Archive,
     granules    : list[Granule],
     monkeypatch : MonkeyPatch,
     subset      : Subset
@@ -178,11 +196,10 @@ def test_a_cut_keeps_the_run_of_lines_the_reach_finds(
         assert kept.sizes["num_lines"] == 3
 
 
+@mark.usefixtures("archive", "service")
 def test_a_directory_holding_parts_of_both_kinds_writes_the_same_table(
-    archive : Archive,
-    cores   : ThreadPoolExecutor,
-    service : Service,
-    subset  : Subset
+    cores  : ThreadPoolExecutor,
+    subset : Subset
 ):
     """
     Asserts that a directory holding one part cut from a whole pass and one
@@ -235,9 +252,13 @@ def test_a_fetch_fills_a_directory_per_collection_and_file(data: Store):
 @mark.parametrize(
     ("part", "path"),
     [
-        ("CRID", ("umm", "DataGranule", "Identifiers")),
-        ("ProductCounter", ("umm", "DataGranule", "Identifiers")),
-        ("RelatedUrls", ("umm", "RelatedUrls"))
+        param("CRID", ("umm", "DataGranule", "Identifiers"), id="crid"),
+        param(
+            "ProductCounter",
+            ("umm", "DataGranule", "Identifiers"),
+            id = "product-counter"
+        ),
+        param("RelatedUrls", ("umm", "RelatedUrls"), id="related-urls")
     ]
 )
 def test_a_granule_refuses_a_record_missing_what_it_reads(part: str, path: tuple):
@@ -267,8 +288,8 @@ def test_a_granule_refuses_a_record_missing_what_it_reads(part: str, path: tuple
     assert [error["loc"] for error in refused.value.errors()] == [path]
 
 
+@mark.usefixtures("archive")
 def test_a_fetch_keeps_every_variable_on_the_lines_within_reach(
-    archive  : Archive,
     granules : list[Granule],
     subset   : Subset
 ):
@@ -330,8 +351,8 @@ def test_a_flag_code_the_file_does_not_name_fails_the_read(subset: Subset):
         subset.read(subset.directory / "drifted.nc")
 
 
+@mark.usefixtures("archive")
 def test_a_gauge_between_the_outermost_gauges_leaves_every_part_in_place(
-    archive  : Archive,
     granules : list[Granule],
     subset   : Subset
 ):
@@ -360,8 +381,8 @@ def test_a_gauge_between_the_outermost_gauges_leaves_every_part_in_place(
     assert grown.passes == [part]
 
 
+@mark.usefixtures("archive")
 def test_a_gauge_past_the_outermost_gauges_empties_the_directory(
-    archive  : Archive,
     granules : list[Granule],
     subset   : Subset
 ):
@@ -411,8 +432,8 @@ def test_a_line_carrying_no_instant_is_left_out_of_the_track(
     "written",
     ["2025-03-04T01:14:00.000000", "2025-03-04T01:14:00.000000Z"]
 )
+@mark.usefixtures("archive")
 def test_a_part_reads_the_instant_its_pass_began_with_or_without_a_zone(
-    archive  : Archive,
     granules : list[Granule],
     subset   : Subset,
     written  : str
@@ -499,10 +520,8 @@ def test_a_part_names_each_flag_and_bands_each_quality(samples: DataFrame):
     ]
 
 
-def test_a_part_names_its_pass_and_ellipsoid_on_every_row(
-    archive : Archive,
-    subset  : Subset
-):
+@mark.usefixtures("archive")
+def test_a_part_names_its_pass_and_ellipsoid_on_every_row(subset: Subset):
     """
     Asserts that every row carries the pass's cycle, pass, and CRID and the
     ellipsoid the file names, and the instant of its own line in UTC.
@@ -520,8 +539,8 @@ def test_a_part_names_its_pass_and_ellipsoid_on_every_row(
     assert samples["time"].dt.second().to_list() == [1] * 3 + [2] * 3
 
 
+@mark.usefixtures("archive")
 def test_a_part_reads_its_nadir_track_one_row_per_line(
-    archive  : Archive,
     granules : list[Granule],
     subset   : Subset
 ):
@@ -677,7 +696,8 @@ def test_a_pass_with_no_address_downloads_whole_beside_the_served_ones(
 
 
 @mark.network
-def test_earthdata_lists_one_file_for_each_pass_within_reach_of_a_gauge(data: Store):
+@mark.usefixtures("data")
+def test_earthdata_lists_one_file_for_each_pass_within_reach_of_a_gauge():
     """
     Asserts that the live listing over every gauge in the station catalog
     names each cycle and pass once, and holds the reprocessed file of the
@@ -692,11 +712,8 @@ def test_earthdata_lists_one_file_for_each_pass_within_reach_of_a_gauge(data: St
     }
 
 
-def test_a_pass_with_no_sample_within_reach_is_kept_empty(
-    archive  : Archive,
-    data     : Store,
-    granules : list[Granule]
-):
+@mark.usefixtures("archive", "data")
+def test_a_pass_with_no_sample_within_reach_is_kept_empty(granules: list[Granule]):
     """
     Asserts that a pass whose every sample lies beyond reach of every
     gauge is kept as a part holding no line, so a later fetch counts it as
@@ -751,10 +768,10 @@ def test_a_search_sends_the_box_around_the_gauges_and_the_file_it_reads(
     }
 
 
+@mark.usefixtures("service")
 def test_a_served_pass_keeps_the_response_as_its_part(
     archive : Archive,
     cores   : ThreadPoolExecutor,
-    service : Service,
     subset  : Subset
 ):
     """
@@ -866,7 +883,7 @@ def test_each_thread_holds_a_session_sending_the_token_and_every_retry_but_a_500
     """
     auth       = Auth()
     auth.token = {"access_token": "token"}
-    monkeypatch.setattr("tidemark.swot.schemas.__auth__", auth)
+    monkeypatch.setattr(schemas, "__auth__", auth)
     session = OpendapPass.opened.__wrapped__(get_ident())
     retries = session.get_adapter(f"{OPENDAP}/pass").max_retries
 
@@ -1095,33 +1112,26 @@ def test_the_listing_keeps_passes_in_the_order_they_were_measured(
 
 
 @mark.parametrize(
-    ("threads", "soft", "hard", "raised"),
+    ("threads", "limits", "raised"),
     [
-        (signature(swot).parameters["threads"].default, 256, 10_000, []),
-        (512, 256, 10_000, [(1152, 10_000)]),
-        (512, 256, 1000, [(1000, 1000)]),
-        (512, 4096, 10_000, [])
+        (signature(swot).parameters["threads"].default, (256, 10_000), []),
+        (512, (256, 10_000), [(1152, 10_000)]),
+        (512, (256, 1000), [(1000, 1000)]),
+        (512, (4096, 10_000), [])
     ],
-    ids = ["default fits", "raised", "held to the hard limit", "already high"]
+    ids      = ["default fits", "raised", "held to the hard limit", "already high"],
+    indirect = ["limits"]
 )
 def test_a_fetch_raises_the_soft_limit_on_open_files_where_its_requests_need_it(
-    hard        : int,
-    monkeypatch : MonkeyPatch,
-    raised      : list[tuple[int, int]],
-    soft        : int,
-    threads     : int
+    limits  : list[tuple[int, int]],
+    raised  : list[tuple[int, int]],
+    threads : int
 ):
     """
     Asserts that a fetch raises the process's soft limit on open files to
     two for each request in flight and 128 more, no further than the hard
     limit, and leaves a limit already that high as it stands.
     """
-    limits = []
-    monkeypatch.setattr("tidemark.swot.schemas.getrlimit", lambda kind: (soft, hard))
-    monkeypatch.setattr(
-        "tidemark.swot.schemas.setrlimit",
-        lambda kind, limit: limits.append(limit)
-    )
     Subset.permit(threads)
 
     assert limits == raised
@@ -1246,11 +1256,8 @@ def test_the_opendap_session_is_one_per_thread():
     assert threaded is not OpendapPass.connection()
 
 
-def test_the_parts_a_listing_no_longer_names_are_pruned(
-    archive : Archive,
-    search  : Search,
-    subset  : Subset
-):
+@mark.usefixtures("archive")
+def test_the_parts_a_listing_no_longer_names_are_pruned(search: Search, subset: Subset):
     """
     Asserts that once the archive makes a newer file of a pass, the part of
     the older one is removed, so the table never reads the pass twice.
@@ -1265,8 +1272,8 @@ def test_the_parts_a_listing_no_longer_names_are_pruned(
     assert subset.absent(newer) == list(newer)
 
 
+@mark.usefixtures("archive")
 def test_the_samples_table_holds_every_pass_the_directory_holds(
-    archive  : Archive,
     cores    : ThreadPoolExecutor,
     granules : list[Granule],
     subset   : Subset
@@ -1289,8 +1296,8 @@ def test_the_samples_table_holds_every_pass_the_directory_holds(
     assert_frame_equal(read_parquet(subset.table), written)
 
 
+@mark.usefixtures("archive")
 def test_the_tracks_hold_every_part_the_directory_holds(
-    archive  : Archive,
     cores    : ThreadPoolExecutor,
     granules : list[Granule],
     subset   : Subset

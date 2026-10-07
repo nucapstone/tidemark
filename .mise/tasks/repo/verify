@@ -1,6 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "verify"
 #MISE depends     = [
+#MISE   "gha:lint",
 #MISE   "lock:check",
 #MISE   "py:lint",
 #MISE   "py:cover",

@@ -132,10 +132,19 @@ describe('the card of a step returning an object', () => {
   }
 
   /**
+   * The card of the object `root`, laid out over `steps`.
+   */
+  const carded = (steps: analysis.Step[]) =>
+    mount({ setup: () => () => promiseCard(root, analysis.laid(steps)) })
+
+  /**
    * The words an object's card says, laid out over `steps`.
    */
-  const said = (steps: analysis.Step[]): string =>
-    mount({ setup: () => () => promiseCard(root, analysis.laid(steps)) }).find('.tm-promise-none').text()
+  const said = (steps: analysis.Step[]): string => carded(steps).find('.tm-promise-none').text()
+
+  test('says in its band that no schema checks it', () => {
+    expect(carded([root, leaf]).find('.tm-promise-model').text()).toBe('not checked')
+  })
 
   test('names the one checked step reading it in the singular', () => {
     expect(said([root, leaf])).toBe('root returns an object rather than a table, so the run checks nothing at '

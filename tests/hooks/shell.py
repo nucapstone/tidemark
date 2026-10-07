@@ -1,19 +1,13 @@
 """
-Pins how `hooks.shell` reads a command line, meaning the argument vectors it
-finds, the wrappers it strips, the nested scripts it follows, and the files
+Pins how `hooks.shell` reads a command line, meaning the argument vectors
+it finds, the wrappers and launchers it strips, the operator joining each
+command to the ones before it, the nested scripts it follows, and the files
 it reports as written.
 """
 
 from pytest  import mark, param
 
-from hooks.shell import Script
-
-
-def test_parse_finds_a_command_substitution():
-    """
-    Pins that a command inside `$(...)` is found.
-    """
-    assert ("git", "stash") in Script.parsed('echo "$(git stash)"').commands
+from hooks.shell import Script, Wrapper
 
 
 def test_parse_reads_a_heredoc_body_fed_to_cat_as_data():
@@ -24,21 +18,19 @@ def test_parse_reads_a_heredoc_body_fed_to_cat_as_data():
     assert (script.commands, script.writes) == ((("cat",),), ("notes.md",))
 
 
-def test_parse_reads_a_separator_before_the_command():
-    """
-    Pins that `uv run -- pytest` runs `pytest`, since `--` ends the
-    wrapper's own options and everything after it is the command.
-    """
-    assert Script.parsed("uv run -- pytest").commands == (("pytest",),)
-
-
 @mark.parametrize(
     "command",
-    ["bash -lc 'git stash pop'", "sh -c 'git stash pop'", "eval git stash pop"]
+    [
+        param('echo "$(git stash pop)"', id="command-substitution"),
+        param("bash -lc 'git stash pop'", id="bash-string"),
+        param("sh -c 'git stash pop'", id="sh-string"),
+        param("eval git stash pop", id="eval")
+    ]
 )
-def test_parse_follows_a_script_handed_to_a_shell(command: str):
+def test_parse_follows_a_command_nested_in_another(command: str):
     """
-    Pins that a script handed to a shell or to `eval` is parsed in turn.
+    Pins that a command inside `$(...)`, and a script handed to a shell or
+    to `eval`, is parsed in turn.
     """
     assert ("git", "stash", "pop") in Script.parsed(command).commands
 
@@ -86,22 +78,13 @@ def test_parse_stops_following_nested_scripts_past_three_levels():
 
 
 @mark.parametrize(
-    "wrapper",
-    [
-        "-", "arch", "caffeinate", "command", "exec", "nice",
-        "nocorrect", "noglob", "nohup", "stdbuf", "time", "xargs"
-    ]
-)
-def test_parse_strips_each_wrapper(wrapper: str):
-    """
-    Pins that each wrapper in front of a command is removed.
-    """
-    assert Script.parsed(f"{wrapper} git stash").commands == (("git", "stash"),)
-
-
-@mark.parametrize(
     "command",
     [
+        *(
+            param(f"{name} git stash", id=name)
+            for name, wrapper in Wrapper.known().items()
+            if not wrapper.leading
+        ),
         param("env -u HOME git stash", id="env-unset"),
         param("env -C /tmp git stash", id="env-chdir"),
         param("env --unset=HOME git stash", id="env-unset-with-an-equals-sign"),
@@ -118,44 +101,116 @@ def test_parse_strips_each_wrapper(wrapper: str):
         param("arch -arm64e git stash", id="arch-name-ending-on-a-valued-letter"),
         param("exec -a name git stash", id="exec-argv0"),
         param("nice -n 5 git stash", id="nice-adjustment"),
-        param("time -o out.txt git stash", id="time-output")
+        param("time -o out.txt git stash", id="time-output"),
+        param("env -S 'git stash'", id="env-split-string-after-the-option"),
+        param("env -S'git stash'", id="env-split-string-glued"),
+        param("env --split-string='git stash'", id="env-split-long-option"),
+        param("env -iS 'git stash'", id="env-split-option-in-a-cluster"),
+        param("env -S git stash", id="env-split-words-after-the-string"),
+        param("env -S '-u HOME git stash'", id="env-split-options-inside-the-string"),
+        param("env -S \"-S 'git stash'\"", id="env-split-string-inside-the-string"),
+        param("mise -C .claude x -- git stash", id="mise-cd"),
+        param("mise --cd=.claude exec -- git stash", id="mise-cd-joined"),
+        param("mise -qj 2 x -- git stash", id="mise-jobs-in-a-cluster"),
+        param("mise --no-config x node@26 -- git stash", id="mise-flag-and-a-tool"),
+        param("uv --directory x run git stash", id="uv-directory"),
+        param("uv --color never -q run git stash", id="uv-color-and-a-flag"),
+        param("uv run --color never git stash", id="uv-run-color"),
+        param("uv run --no-group dev git stash", id="uv-run-no-group"),
+        param("uv tool run --from x git stash", id="uv-tool-run"),
+        param("uv tool --color never run git stash", id="uv-tool-color-before-run"),
+        param("uvx --from x git stash", id="uvx"),
+        param("/usr/local/bin/uvx -p 3.14 git stash", id="uvx-by-its-path")
     ]
 )
-def test_parse_strips_the_value_a_wrapper_option_takes(command: str):
+def test_parse_reads_past_each_wrapper_to_the_command_it_runs(command: str):
     """
-    Pins that the value an option of a wrapper takes is removed with it,
-    rather than read as the command the wrapper runs.
+    Pins that a wrapper `Wrapper.known` declares is removed from in front
+    of the command it runs, with the value each of its options takes and
+    the words the string `env -S` names splits into, which `env` reads for
+    its own options before the command, and that a launcher such as `uv
+    run` or `mise exec` is removed past its own options before and after its
+    subcommand, the value each of those options takes with it.
     """
     assert Script.parsed(command).commands == (("git", "stash"),)
+
+
+def test_the_wrappers_known_are_the_ones_a_command_runs_behind():
+    """
+    Asserts `Wrapper.known` declares every wrapper a command can sit behind,
+    so a wrapper dropped from the table fails here rather than taking its
+    own case with it.
+    """
+    assert sorted(Wrapper.known()) == [
+        "-", "arch", "caffeinate", "command", "env", "exec", "nice", "nocorrect",
+        "noglob", "nohup", "stdbuf", "sudo", "time", "timeout", "xargs"
+    ]
+
+
+@mark.parametrize(
+    ("command", "commands"),
+    [
+        param("uv run -- pytest", (("pytest",),), id="uv-run-separator"),
+        param(
+            "FOO=1 sudo -E mise x -- uv run --with pytest prose check",
+            (("prose", "check"),),
+            id = "assignment-sudo-mise-and-uv"
+        )
+    ]
+)
+def test_parse_strips_mise_and_uv_from_the_front_of_a_command(
+    command  : str,
+    commands : tuple[tuple[str, ...], ...]
+):
+    """
+    Pins that an assignment, `mise exec` through its `--`, and `uv run` with
+    its options are removed from in front of the command, the `--` after `uv
+    run` ending its own options.
+    """
+    assert Script.parsed(command).commands == commands
 
 
 @mark.parametrize(
     "command",
     [
-        param("env -S 'git stash'", id="string-after-the-option"),
-        param("env -S'git stash'", id="string-glued"),
-        param("env --split-string='git stash'", id="long-option"),
-        param("env -iS 'git stash'", id="option-in-a-cluster"),
-        param("env -S git stash", id="words-after-the-string"),
-        param("env -S '-u HOME git stash'", id="options-inside-the-string"),
-        param("env -S \"-S 'git stash'\"", id="string-inside-the-string")
+        param("mise -C x run drafts:lint body.md", id="mise-task"),
+        param("uv --directory x sync", id="uv-sync"),
+        param("uv tool list", id="uv-tool-list"),
+        param("uv --color never", id="options-alone")
     ]
 )
-def test_parse_splits_the_string_env_s_names(command: str):
+def test_parse_keeps_a_launcher_running_another_subcommand(command: str):
     """
-    Pins that the string `env -S` names is split into words that `env` reads
-    for its own options before the command.
+    Pins that a launcher stays whole under a subcommand that runs no
+    command, or under no subcommand at all.
     """
-    assert Script.parsed(command).commands == (("git", "stash"),)
+    assert Script.parsed(command).commands == (tuple(command.split()),)
 
 
-def test_parse_strips_wrappers_from_the_front_of_a_command():
+@mark.parametrize(
+    ("command", "joins"),
+    [
+        param("cd /x && git stash; ls", ("", "&&", ""), id="and-then-a-semicolon"),
+        param("a || b | c && d", ("", "||", "||", "&&"), id="or-then-a-pipe"),
+        param("a 2>/dev/null && b > log", ("", "&&"), id="redirected-sides"),
+        param("a && (b; c)", ("", "&&", ""), id="subshell-opening-a-side"),
+        param("a\nb", ("", ""), id="newline"),
+        param("bash -c 'a && b'", ("", "", "&&"), id="nested-script"),
+        param("cat <<EOF && b\nx\nEOF", ("", "&&"), id="heredoc-opening-a-side"),
+        param("cat <<EOF || b\nx\nEOF", ("", "||"), id="heredoc-opening-an-or-side"),
+        param("cat <<EOF | b\nx\nEOF", ("", ""), id="heredoc-opening-a-pipe")
+    ]
+)
+def test_parse_reads_the_operator_joining_each_command(
+    command : str,
+    joins   : tuple[str, ...]
+):
     """
-    Pins that assignments, `sudo`, `mise exec`, and `uv run` are removed.
+    Pins the `&&` or `||` joining each command to the list before it, read
+    through a redirection, a subshell, or a pipeline holding the command on
+    that side of the list, and the empty string a `;` or a newline leaves.
     """
-    assert Script.parsed(
-        "FOO=1 sudo -E mise x -- uv run --with pytest prose check"
-    ).commands == (("prose", "check"),)
+    assert Script.parsed(command).joins == joins
 
 
 @mark.parametrize(
@@ -183,11 +238,19 @@ def test_parse_removes_a_backslash_outside_quotes(
     assert Script.parsed(command).commands == commands
 
 
-@mark.parametrize("command", ["env", "/usr/bin/env FOO=1", "sudo"])
+@mark.parametrize(
+    "command",
+    [
+        param("env", id="env"),
+        param("/usr/bin/env FOO=1", id="env-by-its-path"),
+        param("sudo", id="sudo"),
+        param("mise x node@26", id="mise-exec-without-a-separator")
+    ]
+)
 def test_parse_records_nothing_for_a_wrapper_running_no_command(command: str):
     """
     Pins that a wrapper running no command, named bare or by its path,
-    records no command.
+    records no command, as `mise x node@26` runs none without a `--`.
     """
     assert Script.parsed(command).commands == ()
 

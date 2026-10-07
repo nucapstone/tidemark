@@ -2,21 +2,23 @@
 Pins the graph's contract, covering where the cache lands, which steps a
 module declares, which of them a run computes, what a step naming `config`
 receives, how a rerun reads a frame back rather than computing it again,
-what the cache reports afterwards, how a frame outside its schema fails,
-how a record outside its model fails, and what the shape the site draws from
-holds, over the one table the steps build.
+what the cache reports afterwards, how a result breaking its check stops the
+run at its own step, and what the shape the site draws from holds, over the
+one table the steps build.
 """
 
 
-from common.steps import Coverage, HEIGHT, HeightSchema, MODULE
-from gc           import collect
+from common        import failing
+from common.graphs import built
+from common.steps  import Coverage, HEIGHT, HeightSchema, MODULE
+from gc            import collect
 from hamilton.data_quality.base import DataValidationError
 from importlib      import import_module, reload
 from loguru         import logger
 from pathlib        import Path
 from polars         import DataFrame, read_parquet
 from polars.testing import assert_frame_equal
-from pytest         import MonkeyPatch, fixture, raises
+from pytest         import MonkeyPatch, fixture, mark, raises
 from sqlite3        import ProgrammingError
 from threading      import Thread
 
@@ -52,13 +54,30 @@ def run_twice(config: PipelineConfig) -> list[CachedStep]:
     return graph.cached
 
 
-def test_a_frame_outside_its_schema_fails_at_its_own_step(config: PipelineConfig):
+@mark.parametrize("step", built(failing.__name__).declared)
+def test_a_result_breaking_its_check_fails_at_its_own_step(
+    config : PipelineConfig,
+    step   : str
+):
     """
-    Asserts that a step returning a frame the schema rejects raises rather
-    than passing the frame to the steps beneath it.
+    Asserts that each step `common.failing` declares stops the run at that
+    step rather than passing its result to the steps beneath, whether it
+    returns a frame the schema rejects, a table holding no sample, or a
+    record outside its model, the last at the importance its check is set to
+    rather than the warning the plugin defaults to.
     """
-    with raises(DataValidationError, match="strays"):
-        Graph.over(config, "common.failing").compute("strays")
+    with raises(DataValidationError, match=rf"\[{step}:"):
+        Graph.over(config, failing.__name__).compute(step)
+
+
+@mark.parametrize("step", built().tables)
+def test_every_table_the_package_ships_is_checked_against_its_schema(step: str):
+    """
+    Asserts that each step the package ships returning a table carries the
+    validator node the shared check adds, so a frame breaking its schema
+    fails at the step that produced it rather than several steps later.
+    """
+    assert f"{step}_pandera_schema_validator" in built().nodes
 
 
 def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
@@ -69,7 +88,8 @@ def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
     assert Graph(config=config, modules=()).declared == []
 
 
-def test_a_graph_released_closes_its_cache_connection(data: Store):
+@mark.usefixtures("data")
+def test_a_graph_released_closes_its_cache_connection():
     """
     Asserts that releasing a graph closes the connection its cache opened,
     rather than leaving it to a later collection of the cycle Hamilton's
@@ -85,7 +105,8 @@ def test_a_graph_released_closes_its_cache_connection(data: Store):
         connection.execute("select 1")
 
 
-def test_a_moved_setting_recomputes_the_step_that_reads_it(data: Store):
+@mark.usefixtures("data")
+def test_a_moved_setting_recomputes_the_step_that_reads_it():
     """
     Asserts that a step reading `config` is computed again once a setting it
     reads moves, and reused while the settings stand, so a threshold changed
@@ -124,19 +145,9 @@ def test_a_parquet_kept_result_comes_back_as_the_step_produced_it(
     assert "samples" not in graphs[1].executed
 
 
-def test_a_record_outside_its_model_fails_at_its_own_step(config: PipelineConfig):
-    """
-    Asserts that a step whose record breaks the model it is checked against
-    stops the run at that step, which is the importance the check is set to
-    rather than the warning the plugin defaults to.
-    """
-    with raises(DataValidationError, match="granules"):
-        Graph.over(config, "common.failing").compute("miscounted")
-
-
+@mark.usefixtures("clone")
 def test_a_recorded_run_writes_each_table_it_derives_into_its_directory(
-    clone  : Store,
-    config : PipelineConfig
+    config: PipelineConfig
 ):
     """
     Asserts that a recorded run writes each table it computed from another
@@ -179,8 +190,8 @@ def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineCon
     )
 
 
+@mark.usefixtures("data")
 def test_a_step_delegating_to_a_helper_never_serves_a_stale_result(
-    data        : Store,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ):
@@ -213,7 +224,8 @@ def test_a_step_delegating_to_a_helper_never_serves_a_stale_result(
     assert Graph.over(None, "delegating").compute("derived")["derived"] == 700
 
 
-def test_a_step_is_computed_again_when_any_setting_moves(data: Store):
+@mark.usefixtures("data")
+def test_a_step_is_computed_again_when_any_setting_moves():
     """
     Asserts that a step re-executes once a setting it never reads moves,
     since the settings arrive as one input whose fingerprint covers every
@@ -235,7 +247,8 @@ def test_a_step_is_computed_again_when_any_setting_moves(data: Store):
     assert executed(radius_m = 4321) == ["samples_path"]
 
 
-def test_a_step_naming_config_receives_it(config: PipelineConfig):
+@mark.usefixtures("data")
+def test_a_step_naming_config_receives_it():
     """
     Asserts that the settings reach a step whose parameter list names
     `config`, so a choice arrives as one field rather than as a literal
@@ -274,10 +287,8 @@ def test_a_summary_names_no_record_where_the_graph_keeps_none(config: PipelineCo
     assert "recorded" not in graph.summary(graph.compute("granules"))
 
 
-def test_a_summary_names_the_run_a_recorded_graph_recorded(
-    clone  : Store,
-    config : PipelineConfig
-):
+@mark.usefixtures("clone")
+def test_a_summary_names_the_run_a_recorded_graph_recorded(config: PipelineConfig):
     """
     Asserts that the line a recorded graph tallies a run with ends on that
     run's own directory, named for the identifier Hamilton's tracker gave
@@ -288,16 +299,6 @@ def test_a_summary_names_the_run_a_recorded_graph_recorded(
 
     assert summary.startswith("Returned 1 of the graph's steps")
     assert summary.endswith(f"recorded under {graph.recorder.run_directory}")
-
-
-def test_a_table_holding_no_sample_fails_at_its_own_step(config: PipelineConfig):
-    """
-    Asserts that an empty table stops the run at the step that produced it,
-    which is what a search matching nothing would otherwise carry into every
-    step beneath as silently as a full one.
-    """
-    with raises(DataValidationError, match="unmatched"):
-        Graph.over(config, "common.failing").compute("unmatched")
 
 
 def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
@@ -376,10 +377,8 @@ def test_describing_the_graph_opens_no_cache(monkeypatch: MonkeyPatch, tmp_path:
     assert list(tmp_path.rglob("*")) == []
 
 
-def test_only_a_recorded_graph_attaches_a_recorder(
-    clone  : Store,
-    config : PipelineConfig
-):
+@mark.usefixtures("clone")
+def test_only_a_recorded_graph_attaches_a_recorder(config: PipelineConfig):
     """
     Asserts that a graph leaving `recorded` unset holds no recorder and
     runs no hook beside its steps, whereas a recorded graph runs its one
@@ -542,14 +541,11 @@ def test_the_shape_names_each_step_and_what_it_reads(config: PipelineConfig):
     assert all(read in named for step in shape for read in step.reads)
 
 
-def test_the_shipped_graph_draws_its_own_steps(data: Store):
+@mark.usefixtures("data")
+def test_the_shipped_graph_draws_its_own_steps():
     """
     Asserts the steps the package ships reach the shape, so the site's
     drawing follows the package rather than a list kept beside it.
-
-    Args:
-        data: Points the cache and the manifest at this test's own
-              directory.
     """
     assert {step.name: step.reads for step in Graph.over().shape} == {
         "anchors"       : ("catalog",),
