@@ -1,25 +1,25 @@
 """
-Holds the records the `lock:lift` task reads off the registries publishing
-what the repository pins and off the advisories the audits report, meaning
-`Published`, the latest release a GitHub repository publishes, `Tag`, one
-tag it carries, `Remote`, one version mise lists for a tool, `Upload`, one
-release PyPI publishes, `Vulnerability`, one advisory `uv audit` reports,
+Holds the records the `lock:lift` task reads out of what each manager and
+each audit reports, meaning `Published`, the latest release `gh release
+view` names for a GitHub repository, `Tags`, the commit each of its tags
+names as `git ls-remote` lists them, `Remote`, one version `mise ls-remote`
+lists for a tool, `Pylock`, the lockfile `uv pip compile` writes in the
+format PEP 751 sets out, `Vulnerability`, one advisory `uv audit` reports,
 and `Advisory`, one advisory `bun audit` reports, beside `audit`, which
-reads either audit's report. The GitHub records read through `GhCall`
-from `task_io`, which the editable install puts on the path, so the module
+reads either audit's report. `Published` reads through `GhCall` from
+`task_io`, which the editable install puts on the path, so the module
 imports only inside a checkout.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime        import datetime
 from pathlib         import Path
 from pydantic        import AliasPath, BaseModel, Field
 from pydantic_core   import from_json
 from subprocess      import check_output, run
 from task_io         import GhCall
-from typing          import Any, ClassVar, Self
-
-from tidemark.gauges.schemas import Fetched, Retrieved
+from tomllib         import loads
+from typing          import Any, Self
 
 
 class Advisory(BaseModel, extra="ignore", frozen=True):
@@ -67,32 +67,23 @@ class Advisory(BaseModel, extra="ignore", frozen=True):
         }
 
 
-class Distribution(Retrieved):
+class Distribution(BaseModel, extra="ignore", frozen=True):
     """
-    One file of a release PyPI publishes, as its JSON API describes it.
+    One file of a release a PEP 751 lockfile pins, beside the time the index
+    serving it names for its upload, where it names one.
     """
 
-    uploaded: datetime = Field(validation_alias="upload_time_iso_8601")
-    """
-    When the file was uploaded.
-    """
+    uploaded: datetime | None = Field(default=None, validation_alias="upload-time")
 
 
 class Published(BaseModel, extra="ignore", frozen=True):
     """
-    The latest release a GitHub repository publishes, as GitHub's endpoint
-    for it describes it, which leaves out a draft and a prerelease.
+    The latest release a GitHub repository publishes, as `gh release view`
+    describes it, which leaves out a draft and a prerelease.
     """
 
-    published : datetime = Field(validation_alias="published_at")
-    tag       : str      = Field(validation_alias="tag_name")
-
-    @property
-    def version(self) -> str:
-        """
-        Reads the version the tag names, without the `v` it may open on.
-        """
-        return self.tag.removeprefix("v")
+    published : datetime = Field(validation_alias="publishedAt")
+    tag       : str      = Field(validation_alias="tagName")
 
     @classmethod
     def latest(cls, repository: str) -> Self:
@@ -100,7 +91,14 @@ class Published(BaseModel, extra="ignore", frozen=True):
         Reads the latest release of `repository`, named as `owner/name`.
         """
         return cls.model_validate(
-            GhCall.of("api", f"repos/{repository}/releases/latest").read()
+            GhCall.of(
+                "release",
+                "view",
+                "--json",
+                "publishedAt,tagName",
+                "--repo",
+                repository
+            ).read()
         )
 
 
@@ -126,27 +124,41 @@ class Remote(BaseModel, extra="ignore", frozen=True):
         ]
 
 
-class Tag(BaseModel, extra="ignore", frozen=True):
+class Tags(BaseModel, extra="forbid", frozen=True):
     """
-    One tag a GitHub repository carries, beside the commit it names, as
-    GitHub's listing of a repository's tags describes it.
+    The commit each tag of a GitHub repository names, as `git ls-remote
+    --tags` lists them, which follows an annotated tag's own object with the
+    commit it names under the tag's name and `^{}`.
     """
 
-    name   : str
-    commit : str = Field(validation_alias=AliasPath("commit", "sha"))
+    commits: dict[str, str]
 
     @classmethod
-    def listed(cls, repository: str) -> list[Self]:
+    def listed(cls, repository: str) -> Self:
         """
-        Lists every tag `repository`, named as `owner/name`, carries, across
-        every page of GitHub's listing.
+        Lists every tag `repository`, named as `owner/name`, carries.
         """
-        return GhCall.of(
-            "api",
-            f"repos/{repository}/tags",
-            "--paginate",
-            "--slurp"
-        ).entries(cls.model_validate)
+        listed = check_output(
+            ["git", "ls-remote", "--tags", f"https://github.com/{repository}"],
+            text = True
+        )
+        return cls(
+            commits = {
+                ref.removeprefix("refs/tags/").removesuffix("^{}"): commit
+                for commit, ref in (line.split("\t") for line in listed.splitlines())
+            }
+        )
+
+    def naming(self, commit: str) -> str:
+        """
+        Names `commit` by the longest tag carrying it, which is the most
+        specific, or by the commit itself where no tag carries it.
+        """
+        return max(
+            (tag for tag, named in self.commits.items() if named == commit),
+            default = commit,
+            key     = len
+        )
 
 
 class Vulnerability(BaseModel, extra="ignore", frozen=True):
@@ -193,33 +205,68 @@ class Vulnerability(BaseModel, extra="ignore", frozen=True):
         return distinct
 
 
-class Upload(Fetched):
+class Locked(BaseModel, extra="ignore", frozen=True):
     """
-    One release of a package PyPI publishes, as its JSON API describes the
-    files the release holds.
+    One release a PEP 751 lockfile pins, under the normalized name of its
+    package, beside the source archive and the wheels it holds.
     """
 
-    service: ClassVar[str] = "https://pypi.org/pypi/"
-
-    urls: list[Distribution]
-    """
-    Every file the release holds, its wheels and its source archive alike.
-    """
+    name    : str
+    version : str
+    sdist   : Distribution | None = None
+    wheels  : list[Distribution]  = []
 
     @property
-    def published(self) -> datetime | None:
+    def released(self) -> datetime | None:
         """
         Reads when the release's first file was uploaded, or nothing where
-        the release holds no file.
+        no file names a time.
         """
-        return min((file.uploaded for file in self.urls), default=None)
+        return min(
+            (
+                file.uploaded
+                for file in (self.sdist, *self.wheels)
+                if file and file.uploaded
+            ),
+            default = None
+        )
+
+
+class Pylock(BaseModel, extra="ignore", frozen=True):
+    """
+    The lockfile `uv pip compile --format pylock.toml` writes, in the format
+    PEP 751 sets out, which names the time each file it pins was uploaded.
+    """
+
+    packages: list[Locked]
+
+    @property
+    def named(self) -> dict[str, Locked]:
+        """
+        Gathers every release under the normalized name of its package.
+        """
+        return {locked.name: locked for locked in self.packages}
 
     @classmethod
-    def of(cls, name: str, version: str) -> Self:
+    def compiled(cls, requirements: Iterable[str], *flags: str) -> Self:
         """
-        Reads the release of the package `name` at `version`.
+        Resolves `requirements` for every platform through `uv pip compile`,
+        passing it `flags` as well.
         """
-        return cls.fetched(f"{name}/{version}/json")
+        return cls.model_validate(
+            loads(
+                check_output(
+                    [
+                        "uv", "pip", "compile", "--format",
+                        "pylock.toml", "--no-header", "--quiet", "--universal",
+                        *flags,
+                        "-"
+                    ],
+                    input = "\n".join(requirements),
+                    text  = True
+                )
+            )
+        )
 
 
 def audit(argv: Sequence[str], cwd: Path | None = None) -> Any:

@@ -1,13 +1,13 @@
 """
 Holds what the `lock:lift` task reads and writes, meaning `Lift`, one pin
 beside the newest release of what it pins, and `Manager`, the pins one
-manager resolves as its own report names them, which `Actions`, `Floor`,
-`Packages`, `Requirements`, `Site`, and `Tools` each read and write into
-a checkout. `Lifts` gathers every manager's lifts into the table the task
-prints, writes them, and tries them in a scratch clone, recording each
-`Attempt` in a `Trial`. The module writes TOML through tomlkit from the dev
-group and reads `gh` through `tidemark.repo.registries`, so it imports only
-inside a checkout.
+manager resolves as its own report names them, which `Actions`, `Packages`,
+`Requirements`, `Site`, and `Tools` each read and write into a checkout.
+`Lifts` gathers every manager's lifts into the table the task prints,
+writes them, and tries them in a scratch clone, recording each `Attempt`
+in a `Trial`. The module writes TOML through tomlkit from the dev group and
+reads `gh` through `tidemark.repo.registries`, so it imports only inside
+a checkout.
 """
 
 from abc                import abstractmethod
@@ -15,6 +15,7 @@ from collections.abc    import Callable, Collection, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import contextmanager
 from datetime           import UTC, datetime
+from itertools          import chain
 from json               import dumps
 from more_itertools     import map_reduce
 from operator           import attrgetter
@@ -35,9 +36,10 @@ from tempfile   import mkdtemp
 from tomlkit    import TOMLDocument, dumps as written, parse
 from typing     import ClassVar, Self
 
+from hooks.sweep              import Sweep
 from tidemark.repo.checks     import Check
 from tidemark.repo.pins       import ParityCheck
-from tidemark.repo.registries import Advisory, Published, Remote, Tag, Upload, Vulnerability
+from tidemark.repo.registries import Advisory, Published, Pylock, Remote, Tags, Vulnerability
 from tidemark.repo.tree       import Tree
 
 
@@ -126,6 +128,14 @@ class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         )
         return before[: lead + 1] != after[: lead + 1]
 
+    @property
+    def moves(self) -> bool:
+        """
+        Tells whether the lift holds a version on both sides, moving the pin
+        from one release to another.
+        """
+        return bool(self.current and self.newest)
+
     def cleared(self, vulnerability: Vulnerability) -> bool:
         """
         Tells whether the lift moves the package `vulnerability` names
@@ -135,7 +145,7 @@ class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         """
         if (vulnerability.package, vulnerability.version) != (
             self.name, self.current
-        ) or not self.newest:
+        ) or not self.moves:
             return False
 
         current, newest = Version(self.current), Version(self.newest)
@@ -237,8 +247,7 @@ class Actions(Manager):
     """
     The third-party actions each workflow and the composite action pin
     by commit, one lift per repository, beside the latest release the
-    repository publishes, the pinned commit named by the longest tag that
-    carries it, which is the most specific.
+    repository publishes, each commit named by a tag it carries.
     """
 
     @staticmethod
@@ -249,17 +258,13 @@ class Actions(Manager):
         where the two are one commit.
         """
         latest = Published.latest(repository)
-        tags   = Tag.listed(repository)
-        target = next(tag.commit for tag in tags if tag.name == latest.tag)
+        tags   = Tags.listed(repository)
+        target = tags.commits[latest.tag]
         if target == pinned:
             return None
 
         return ActionLift(
-            current = max(
-                (tag.name for tag in tags if tag.commit == pinned),
-                default = pinned,
-                key     = len
-            ),
+            current  = tags.naming(pinned),
             home     = ".github",
             name     = repository,
             newest   = latest.tag,
@@ -301,82 +306,38 @@ class Actions(Manager):
                 home.write_text(text, encoding="utf-8")
 
 
-class Floor(Manager):
-    """
-    The mise release `.mise/config.toml` sets as `min_version`, which the
-    provisioning action installs on every CI row, beside the latest release
-    mise's repository publishes.
-    """
-
-    repository: ClassVar[str] = "jdx/mise"
-
-    @classmethod
-    def read(cls) -> Self:
-        """
-        Reads the floor and mise's latest release, naming a lift where the
-        release is the newer of the two.
-        """
-        floor  = Tree().parsed(Tools.home)["min_version"]
-        latest = Published.latest(cls.repository)
-        lift   = Lift(
-            current  = floor,
-            home     = Tools.home,
-            name     = "mise",
-            newest   = latest.version,
-            released = latest.published
-        )
-        return cls(lifts=(lift,) if Version(lift.newest) > Version(floor) else ())
-
-    def write(self, root: Path):
-        """
-        Writes the newest release as the floor.
-        """
-        for lift in self.lifts:
-            with edited(root / Tools.home) as config:
-                config["min_version"] = lift.newest
-
-
 class Packages(Manager):
     """
     The packages `uv.lock` and the lockfile beside each task script
     declaring its own dependencies pin, read through `uv lock --upgrade
     --dry-run`, which names each package an upgrade would move, add, or
-    drop. Each package the lift moves to a release is dated through PyPI and
-    checked against the advisories `uv audit` reports on its lockfile.
+    drop. Each release a package moves to or is added at is dated through
+    the lockfile `uv pip compile` writes for it, and each lift is checked
+    against the advisories `uv audit` reports on its lockfile.
     """
 
-    @classmethod
-    def read(cls) -> Self:
-        """
-        Reads the dry run and the audit of `uv.lock` and of each script's
-        lockfile, then dates the release each package moves to.
-        """
-        homes = ["uv.lock", *(f"{script}.lock" for script in Tree().standalone)]
-        return cls.built(
-            items = [lift for home in homes for lift in cls.reported(home)],
-            work  = dated
-        )
+    home: ClassVar[str] = "uv.lock"
+    """
+    The project's own lockfile, which a `uv` command reads unless it is
+    pointed at a script.
+    """
 
     @staticmethod
-    def reported(home: str) -> Iterator[Lift]:
+    def moved(home: str) -> Iterator[Lift]:
         """
         Reads each lift `uv lock --upgrade --dry-run` reports for the
-        lockfile `home`, beside the advisories `uv audit` names against the
-        package's current version that its newest version is past.
+        lockfile `home`.
         """
-        scope    = Packages.scope(home)
         reported = run(
             [
                 "uv", "lock", "--color", "never",
                 "--dry-run", "--no-locked", "--upgrade",
-                *scope
+                *Packages.scope(home)
             ],
             capture_output = True,
             check          = True,
             text           = True
         )
-        audited = Vulnerability.audited(*scope)
-
         for line in finditer(
             r"(?m)^(?P<verb>Update|Add|Remove) (?P<name>\S+) v(?P<first>\S+)"
             r"(?: -> v(?P<second>\S+))?$",
@@ -387,19 +348,47 @@ class Packages(Manager):
                 "Remove" : (line["first"], None),
                 "Update" : (line["first"], line["second"])
             }[line["verb"]]
-            lift = Lift(
+            yield Lift(
                 current = current,
                 home    = home,
                 name    = line["name"],
                 newest  = newest
             )
-            yield lift.model_copy(
+
+    @classmethod
+    def read(cls) -> Self:
+        """
+        Reads the dry run and the audit of `uv.lock` and of each script's
+        lockfile at once, each dating the releases its packages move to.
+        """
+        homes = [cls.home, *(f"{script}.lock" for script in Tree().standalone)]
+        return cls(lifts=tuple(chain.from_iterable(concurrently(homes, cls.reported))))
+
+    @staticmethod
+    def reported(home: str) -> list[Lift]:
+        """
+        Dates each lift `moved` reads for the lockfile `home` by the
+        earliest upload of its newest release, beside the advisories `uv
+        audit` names against the package's current version that its newest
+        version is past.
+        """
+        moved    = list(Packages.moved(home))
+        audited  = Vulnerability.audited(*Packages.scope(home))
+        released = Pylock.compiled(
+            (f"{lift.name}=={lift.newest}" for lift in moved if lift.newest),
+            "--no-deps"
+        ).named
+        return [
+            lift.model_copy(
                 update = {
-                    "clears": tuple(
+                    "clears"   : tuple(
                         found.id for found in audited if lift.cleared(found)
-                    )
+                    ),
+                    "released" : released[lift.name].released if lift.newest else None
                 }
             )
+            for lift in moved
+        ]
 
     @staticmethod
     def scope(home: str) -> tuple[str, ...]:
@@ -408,7 +397,7 @@ class Packages(Manager):
         takes, which point it at the task script beside a script's lockfile
         and at the project otherwise.
         """
-        return () if home == "uv.lock" else ("--script", home.removesuffix(".lock"))
+        return () if home == Packages.home else ("--script", home.removesuffix(".lock"))
 
     def write(self, root: Path):
         """
@@ -416,14 +405,14 @@ class Packages(Manager):
         lift moves, so a package a held lift names stays where it stands.
         """
         for home, lifts in self.homes.items():
-            if moved := [lift.name for lift in lifts if lift.current and lift.newest]:
+            if moved := [lift.name for lift in lifts if lift.moves]:
                 run(
                     [
                         "uv", "lock", "--no-locked",
                         *self.scope(home),
-                        *(word for name in moved for word in (
-                            "--upgrade-package", name
-                        ))
+                        *chain.from_iterable(
+                            ("--upgrade-package", name) for name in moved
+                        )
                     ],
                     check = True,
                     cwd   = root
@@ -435,8 +424,8 @@ class Requirements(Manager):
     The exact requirements no lockfile upgrade moves, meaning the hatchling
     build requirement and the build constraints `pyproject.toml` spells out
     and each dependency a task script's inline metadata pins, read through
-    `uv pip compile`, which resolves the newest release of each beside its
-    dependencies.
+    the lockfile `uv pip compile` writes, which resolves the newest release
+    of each beside its dependencies and dates each release it pins.
     """
 
     @classmethod
@@ -461,13 +450,12 @@ class Requirements(Manager):
                 for script, metadata in tree.standalone.items()
             }
         }
-        return cls.built(
-            items = [
+        return cls(
+            lifts = tuple(
                 lift
                 for home, (resolved, pinned) in groups.items()
                 for lift in cls.resolved(home=home, pinned=pinned, resolved=resolved)
-            ],
-            work = dated
+            )
         )
 
     @staticmethod
@@ -479,28 +467,19 @@ class Requirements(Manager):
         """
         Resolves the newest release of each package `resolved` requires,
         and names a lift for each exact pin in `pinned` that the resolution
-        moves past.
+        moves past, dated by that release's earliest upload.
         """
-        compiled = dict(
-            line.split("==")
-            for line in check_output(
-                [
-                    "uv", "pip", "compile", "--no-annotate",
-                    "--no-header", "--quiet", "-"
-                ],
-                input = "\n".join(Requirement(spec).name for spec in resolved),
-                text  = True
-            ).splitlines()
-        )
+        locked = Pylock.compiled(Requirement(spec).name for spec in resolved).named
         for pin in filter(ParityCheck.exact, map(Requirement, pinned)):
             current = next(iter(pin.specifier)).version
-            newest  = compiled.get(canonicalize_name(pin.name), current)
-            if Version(newest) > Version(current):
+            newest  = locked.get(canonicalize_name(pin.name))
+            if newest and Version(newest.version) > Version(current):
                 yield Lift(
-                    current = current,
-                    home    = home,
-                    name    = pin.name,
-                    newest  = newest
+                    current  = current,
+                    home     = home,
+                    name     = pin.name,
+                    newest   = newest.version,
+                    released = newest.released
                 )
 
     def write(self, root: Path):
@@ -614,25 +593,36 @@ class Site(Manager):
 
 class Tools(Manager):
     """
-    The tools `.mise/config.toml` pins, read through `mise outdated --bump
-    --json`, which names the newest release of each past the version the
-    file pins, and dated through `mise ls-remote --json`. Lifting `uv` moves
-    `required-version` in `pyproject.toml` with it, which `repo:audit` holds
-    to the same release.
+    The tools `.mise/config.toml` pins and the mise release it sets as
+    `min_version`, which the provisioning action installs on every CI row,
+    read through `mise outdated --bump --json`, which names the newest
+    release of each past the version the file pins, and dated through
+    `mise ls-remote --json`. Lifting `uv` moves `required-version` in
+    `pyproject.toml` with it, which `repo:audit` holds to the same release.
+    """
+
+    floor: ClassVar[str] = "aqua:jdx/mise"
+    """
+    The name mise's report gives mise itself, the package the aqua registry
+    publishes it under.
     """
 
     home: ClassVar[str] = ".mise/config.toml"
 
     @staticmethod
-    def lifted(name: str, outdated: dict) -> Lift:
+    def lifted(name: str, reported: dict) -> Lift | None:
         """
         Builds the lift of the tool `name` from the version it pins to the
-        newest release `outdated`, its entry in mise's report, names, dated
-        by the time mise lists that release under.
+        newest release `reported`, its entry in mise's report, names, dated
+        by the time mise lists that release under, or nothing where the
+        entry names no newer release, as mise's entry for a tool it has not
+        installed does.
         """
-        newest = outdated["bump"]
+        if not (newest := reported["bump"]):
+            return None
+
         return Lift(
-            current  = outdated["requested"],
+            current  = reported["requested"],
             home     = Tools.home,
             name     = name,
             newest   = newest,
@@ -646,24 +636,39 @@ class Tools(Manager):
             )
         )
 
+    @staticmethod
+    def outdated(*arguments: str) -> dict[str, dict]:
+        """
+        Reads mise's report of each tool `arguments` names behind its newest
+        release, under the name the report gives it.
+        """
+        return from_json(
+            check_output(
+                ["mise", "outdated", "--bump", "--json", *arguments],
+                text = True
+            )
+        )
+
     @classmethod
     def read(cls) -> Self:
         """
-        Reads mise's report of the tools it pins behind their newest
-        release, then dates each newest release.
+        Reads mise's report of the tools the checkout pins and of the floor,
+        named to it as that release of mise, then dates each newest release.
         """
-        outdated = from_json(
-            check_output(["mise", "outdated", "--bump", "--json", "--local"], text=True)
-        )
+        floor    = Tree().parsed(cls.home)["min_version"]
+        outdated = cls.outdated("--local") | cls.outdated(f"{cls.floor}@{floor}")
         return cls.built(sorted(outdated.items()), lambda pair: cls.lifted(*pair))
 
     def write(self, root: Path):
         """
-        Writes each newest release into the `[tools]` table, and the newest
-        `uv` into `required-version` as well.
+        Writes the newest mise as the floor and each other newest
+        release into the `[tools]` table, and the newest `uv` into
+        `required-version` as well.
         """
         newest = {lift.name: lift.newest for lift in self.lifts}
         with edited(root / self.home) as config:
+            if floor := newest.pop(self.floor, None):
+                config["min_version"] = floor
             config["tools"].update(newest)
         if "uv" in newest:
             with edited(root / "pyproject.toml") as manifest:
@@ -715,18 +720,12 @@ class Lifts(BaseModel, extra="forbid", frozen=True):
     """
 
     managers: ClassVar[tuple[type[Manager], ...]] = (
-        Packages, Requirements, Site, Actions, Tools, Floor
+        Packages, Requirements, Site, Actions, Tools
     )
     """
     Every manager whose pins the task reads, in the order `write` writes
     them, which lifts the Python lockfiles before `Tools` moves the uv
     release `required-version` holds every uv command to.
-    """
-
-    scratch: ClassVar[Path] = Path("/tmp")
-    """
-    The directory each scratch clone is made in, whose entries opening on
-    `tidemark-` the sweep in `.claude/hooks/sweep.py` clears once renamed.
     """
 
     found: tuple[Manager, ...]
@@ -827,15 +826,16 @@ class Lifts(BaseModel, extra="forbid", frozen=True):
             update = {"found": tuple(manager.holding(names) for manager in self.found)}
         )
 
-    @classmethod
+    @staticmethod
     @contextmanager
-    def junked(cls) -> Iterator[Path]:
+    def junked() -> Iterator[Path]:
         """
-        Makes a scratch directory under `scratch`, opening on
-        `tidemark-lift.`, and renames it to end in `.junk` once the block
-        ends, whether or not the block raises.
+        Makes a scratch directory opening on `tidemark-lift.` in the
+        directory the sweep in `.claude/hooks/sweep.py` reads, and renames
+        it to end in `.junk` once the block ends, whether or not the block
+        raises, so the sweep clears it.
         """
-        scratch = Path(mkdtemp(dir=cls.scratch, prefix="tidemark-lift."))
+        scratch = Path(mkdtemp(dir=Sweep.scratch(), prefix="tidemark-lift."))
         try:
             yield scratch
         finally:
@@ -911,19 +911,6 @@ def concurrently[T, R](items: Iterable[T], work: Callable[[T], R]) -> list[R]:
     """
     with ThreadPoolExecutor() as pool:
         return list(pool.map(work, items))
-
-
-def dated(lift: Lift) -> Lift:
-    """
-    Dates the release a Python package's lift moves it to through PyPI, or
-    returns the lift as it stands where it drops the package.
-    """
-    if not lift.newest:
-        return lift
-
-    return lift.model_copy(
-        update = {"released": Upload.of(lift.name, lift.newest).published}
-    )
 
 
 @contextmanager

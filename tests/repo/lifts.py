@@ -1,15 +1,14 @@
 """
-Pins what each manager reads out of its own report and writes into a
-checkout, with every command a manager runs answered by `pytest-subprocess`,
-every PyPI read answered through the `answering` fixture, and every audit's
-advisories posed in memory, as `tests/repo/registries.py` reads them through
-the audits' own commands, beside the rule a lift crosses a major version
-by, the order a write runs its steps in, and the attempts a trial makes in a
-scratch clone.
+Pins what each manager reads out of its own report and writes
+into a checkout, with every command a manager runs answered by
+`pytest-subprocess`, the lockfile `uv pip compile` writes answered through
+the `compiled` fixture, and every audit's advisories posed in memory, as
+`tests/repo/registries.py` reads them through the audits' own commands,
+beside the rule a lift crosses a major version by, the order a write runs
+its steps in, and the attempts a trial makes in a scratch clone.
 """
 
-from collections.abc   import Callable
-from common.services   import Answered, Answering
+from common.tasks      import Compiler, TreeWriter
 from datetime          import UTC, datetime, timedelta
 from json              import dumps, loads
 from pathlib           import Path
@@ -19,20 +18,21 @@ from rich.console      import Console
 from subprocess        import CalledProcessError
 from time_machine      import TimeMachineFixture
 
+from hooks.sweep import Sweep
 from tidemark.repo.lifts      import (
-    ActionLift, Actions, Attempt, Floor, Lift, Lifts, Packages, Requirements, Site,
-    Tools, Trial, cloned, dated
+    ActionLift, Actions, Attempt, Lift, Lifts, Packages, Requirements, Site, Tools,
+    Trial, cloned
 )
-from tidemark.repo.registries import Advisory, Upload, Vulnerability
+from tidemark.repo.registries import Advisory, Vulnerability
 
-type Writer = Callable[[str, str], Path]
-DRY         = [
+CLONE = ["git", "clone", "--quiet", "--shared", ".", FakeProcess.any(max=1, min=1)]
+DRY   = [
     "uv", "lock", "--color", "never", "--dry-run", "--no-locked", "--upgrade"
 ]
-NOW    = datetime(2026, 10, 6, 12, tzinfo=UTC)
-PINNED = "a" * 40
-TARGET = "b" * 40
-UPLOAD = Answered(body={"urls": [{"upload_time_iso_8601": NOW.isoformat()}]})
+NOW      = datetime(2026, 10, 6, 12, tzinfo=UTC)
+OUTDATED = ["mise", "outdated", "--bump", "--json"]
+PINNED   = "a" * 40
+TARGET   = "b" * 40
 
 
 def lift(
@@ -92,7 +92,7 @@ def test_a_clone_of_a_checkout_holding_no_change_applies_nothing(
     Asserts that cloning a checkout holding no uncommitted change and no
     untracked file runs no `git apply` over the clone.
     """
-    fp.register(["git", "clone", "--quiet", "--shared", ".", fp.any(max=1, min=1)])
+    fp.register(CLONE)
     fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"")
     fp.register(["git", "ls-files", "--exclude-standard", "--others", "-z"])
 
@@ -102,26 +102,15 @@ def test_a_clone_of_a_checkout_holding_no_change_applies_nothing(
 
 
 @fixture
-def tree(monkeypatch: MonkeyPatch, tmp_path: Path) -> Writer:
+def scratch() -> Path:
     """
-    Enters `tmp_path`, where a case writes the files a manager reads.
+    Reads the directory the sweep clears, which the autouse `environment`
+    fixture points at an empty directory the test owns.
 
     Returns:
-        A writer putting the text it is given at the path it is given under
-        `tmp_path`, making its folders, and returning that path.
+        That directory.
     """
-    monkeypatch.chdir(tmp_path)
-
-    def write(path: str, text: str) -> Path:
-        """
-        Writes `text` at `path` under `tmp_path`.
-        """
-        written = tmp_path / path
-        written.parent.mkdir(exist_ok=True, parents=True)
-        written.write_text(text, encoding="utf-8")
-        return written
-
-    return write
+    return Sweep.scratch()
 
 
 @mark.parametrize(
@@ -231,18 +220,6 @@ def test_a_lift_writes_its_row(
     assert posed.cells == cells
 
 
-def test_a_dropped_package_keeps_its_lift_undated(answering: Answering):
-    """
-    Asserts that dating the lift of a package the lift drops returns it as
-    it stands, without reading PyPI, which the stand-in session holding no
-    answer fails any read on.
-    """
-    answering(Upload)
-    dropped = lift(newest=None)
-
-    assert dated(dropped) == dropped
-
-
 @mark.parametrize(
     "posed, rebuilds",
     [
@@ -267,24 +244,38 @@ def test_the_lift_rebuilds_the_environment_where_it_moves_the_interpreter(
     assert Lifts(found=(Tools(lifts=(posed,)),)).rebuilds is rebuilds
 
 
-def test_an_attempt_junks_a_clone_whose_setup_fails(
+def test_a_lockfile_the_dry_run_moves_nothing_in_reports_no_lift(
+    compiled    : Compiler,
     fp          : FakeProcess,
-    monkeypatch : MonkeyPatch,
-    tree        : Writer
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a lockfile uv's dry run moves nothing in reports no lift,
+    the lockfile `uv pip compile` writes for no requirement pinning nothing.
+    """
+    fp.register(DRY, stderr="Resolved 106 packages in 1ms\n")
+    compiled(flags=("--no-deps",))
+    monkeypatch.setattr(Vulnerability, "audited", classmethod(lambda cls, *scope: []))
+
+    assert Packages.reported("uv.lock") == []
+
+
+def test_an_attempt_junks_a_clone_whose_setup_fails(
+    fp       : FakeProcess,
+    scratch  : Path,
+    tmp_path : Path
 ):
     """
     Asserts that an attempt whose uncommitted changes fail to apply over
     the clone raises the failure and still renames the scratch to end in
     `.junk`.
     """
-    scratch = tree("scratch/.keep", "").parent
-    monkeypatch.setattr(Lifts, "scratch", scratch)
-    fp.register(["git", "clone", "--quiet", "--shared", ".", fp.any(max=1, min=1)])
+    fp.register(CLONE)
     fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"diff --git a/x b/x\n")
     fp.register(["git", "-C", fp.any(max=1, min=1), "apply"], returncode=1)
 
     with raises(CalledProcessError):
-        Lifts(found=()).attempt(None, scratch.parent / "logs")
+        Lifts(found=()).attempt(None, tmp_path / "logs")
     assert [path.suffix for path in scratch.glob("tidemark-lift.*")] == [".junk"]
 
 
@@ -307,7 +298,7 @@ def test_holding_a_pin_leaves_its_lift_out_of_every_manager():
 
 def test_the_action_report_names_each_repository_whose_latest_release_moves_its_pin(
     fp   : FakeProcess,
-    tree : Writer
+    tree : TreeWriter
 ):
     """
     Asserts that the report reads each repository's pin out of every
@@ -329,14 +320,15 @@ def test_the_action_report_names_each_repository_whose_latest_release_moves_its_
         "jdx/mise-action"  : [("v5", PINNED), ("v5.0.1", PINNED), ("v5.1.1", TARGET)]
     }.items():
         fp.register(
-            ["gh", "api", f"repos/{repository}/releases/latest"],
-            stdout = dumps({"published_at": NOW.isoformat(), "tag_name": tags[-1][0]})
+            [
+                "gh", "release", "view", "--json",
+                "publishedAt,tagName", "--repo", repository
+            ],
+            stdout = dumps({"publishedAt": NOW.isoformat(), "tagName": tags[-1][0]})
         )
         fp.register(
-            ["gh", "api", f"repos/{repository}/tags", "--paginate", "--slurp"],
-            stdout = dumps(
-                [[{"name": name, "commit": {"sha": sha}} for name, sha in tags]]
-            )
+            ["git", "ls-remote", "--tags", f"https://github.com/{repository}"],
+            stdout = "".join(f"{sha}\trefs/tags/{name}\n" for name, sha in tags)
         )
 
     assert Actions.read().lifts == (
@@ -352,7 +344,7 @@ def test_the_action_report_names_each_repository_whose_latest_release_moves_its_
     )
 
 
-def test_the_action_write_moves_every_step_pinning_a_lifted_commit(tree: Writer):
+def test_the_action_write_moves_every_step_pinning_a_lifted_commit(tree: TreeWriter):
     """
     Asserts that the write replaces the pinned commit with its target in
     each workflow and composite action manifest naming it, leaving the file
@@ -386,23 +378,6 @@ def test_the_action_write_moves_every_step_pinning_a_lifted_commit(tree: Writer)
     )
 
 
-def test_the_lifts_read_every_manager_in_the_managers_order(monkeypatch: MonkeyPatch):
-    """
-    Asserts that the lifts read each manager's own report, listing each
-    manager's lifts in the order the managers write.
-    """
-    for kind in Lifts.managers:
-        monkeypatch.setattr(
-            kind,
-            "read",
-            classmethod(lambda cls: cls(lifts=(lift(cls.__name__),)))
-        )
-
-    assert [found.name for found in Lifts.read().lifts] == [
-        kind.__name__ for kind in Lifts.managers
-    ]
-
-
 @mark.parametrize(
     "spelled",
     [
@@ -412,7 +387,7 @@ def test_the_lifts_read_every_manager_in_the_managers_order(monkeypatch: MonkeyP
 )
 def test_the_requirements_write_refuses_a_pin_its_file_spells_other_than_once(
     spelled : str,
-    tree    : Writer
+    tree    : TreeWriter
 ):
     """
     Asserts that the write raises, writing nothing, where the file spells
@@ -435,14 +410,34 @@ def test_the_requirements_write_refuses_a_pin_its_file_spells_other_than_once(
     assert path.read_text(encoding="utf-8") == f"requires = [{spelled}]\n"
 
 
+def test_the_lifts_read_every_manager_in_the_managers_order(monkeypatch: MonkeyPatch):
+    """
+    Asserts that the lifts read each manager's own report, listing each
+    manager's lifts in the order the managers write.
+    """
+    for kind in Lifts.managers:
+        monkeypatch.setattr(
+            kind,
+            "read",
+            classmethod(lambda cls: cls(lifts=(lift(cls.__name__),)))
+        )
+
+    assert [found.name for found in Lifts.read().lifts] == [
+        kind.__name__ for kind in Lifts.managers
+    ]
+
+
 def test_the_package_report_reads_each_package_the_dry_run_moves(
+    compiled    : Compiler,
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that the report reads an update, an addition, and a removal out
-    of uv's dry run, and names against an update each advisory the audit
-    reports whose fix its newest version reaches.
+    Asserts that the report reads an update, an addition, and a removal
+    out of uv's dry run, dates the release each update and addition reaches
+    by its earliest upload, leaving the removal undated, and names against
+    an update each advisory the audit reports whose fix its newest version
+    reaches.
     """
     fp.register(
         DRY,
@@ -450,6 +445,11 @@ def test_the_package_report_reads_each_package_the_dry_run_moves(
         "Update cyclopts v4.25.2 -> v5.1.1\n"
         "Add opentelemetry-api v1.45.0\n"
         "Remove packaging v26.3\n"
+    )
+    compiled(
+        ("cyclopts", "5.1.1", NOW + timedelta(minutes=2), NOW),
+        ("opentelemetry-api", "1.45.0", NOW),
+        flags = ("--no-deps",)
     )
     monkeypatch.setattr(
         Vulnerability,
@@ -462,23 +462,28 @@ def test_the_package_report_reads_each_package_the_dry_run_moves(
         )
     )
 
-    assert list(Packages.reported("uv.lock")) == [
-        lift().model_copy(update={"clears": ("GHSA-1",)}),
-        lift("opentelemetry-api", current=None, newest="1.45.0"),
+    assert Packages.reported("uv.lock") == [
+        lift(released=NOW).model_copy(update={"clears": ("GHSA-1",)}),
+        lift(
+            current  = None,
+            name     = "opentelemetry-api",
+            newest   = "1.45.0",
+            released = NOW
+        ),
         lift("packaging", current="26.3", newest=None)
     ]
 
 
 def test_the_package_report_reads_each_scripts_lockfile_through_its_script(
-    answering   : Answering,
+    compiled    : Compiler,
     fp          : FakeProcess,
     monkeypatch : MonkeyPatch,
-    tree        : Writer
+    tree        : TreeWriter
 ):
     """
     Asserts that the report reads `uv.lock` and the lockfile beside each
     task script declaring its own dependencies, pointing uv at the script
-    for the second, and dates each release a package moves to through PyPI.
+    for the second, and dates each release a package moves to.
     """
     tree(
         ".mise/tasks/gha/summarize.py",
@@ -488,7 +493,12 @@ def test_the_package_report_reads_each_scripts_lockfile_through_its_script(
     fp.register(DRY, stderr="Update coverage v7.16.1 -> v7.16.2\n")
     fp.register([*DRY, *script], stderr="Update minijinja v2.24.0 -> v2.25.0\n")
     monkeypatch.setattr(Vulnerability, "audited", classmethod(lambda cls, *scope: []))
-    answering(Upload, UPLOAD, UPLOAD)
+    compiled(
+        ("coverage", "7.16.2", NOW),
+        ("minijinja", "2.25.0", NOW),
+        flags       = ("--no-deps",),
+        occurrences = 2
+    )
 
     assert [(
         read.home, read.name, read.released
@@ -542,28 +552,28 @@ def test_the_package_write_upgrades_each_moved_package_in_its_own_lockfile(
 
 
 def test_the_requirements_name_each_exact_pin_the_resolution_moves_past(
-    answering : Answering,
-    fp        : FakeProcess,
-    tree      : Writer
+    compiled : Compiler,
+    tree     : TreeWriter
 ):
     """
     Asserts that the requirements resolve the build requirement's newest
-    release beside its dependencies, naming a lift for each exact pin that
-    trails the resolution, and none for a pin that names no one version.
+    release beside its dependencies, naming a lift dated by that release's
+    upload for each exact pin that trails the resolution, and none for a pin
+    that names no one version or a package the resolution leaves out.
     """
     tree(
         "pyproject.toml",
         '[build-system]\nrequires = ["hatchling==1.32.0"]\n\n[tool.uv]\n'
         'build-constraint-dependencies = ["Trove-Classifiers==2026.6.1.19", '
-        '"packaging==26.3", "pluggy>=1"]\n'
+        '"packaging==26.3", "pluggy>=1", "tomlkit==0.15.1"]\n'
     )
     tree(".mise/tasks/plain.py", "print()\n")
-    fp.register(
-        ["uv", "pip", "compile", "--no-annotate", "--no-header", "--quiet", "-"],
-        stdout = "hatchling==1.32.4\npackaging==26.3\npluggy==1.6.0\n"
-        "trove-classifiers==2026.9.21.13\n"
+    compiled(
+        ("hatchling", "1.32.4", NOW),
+        ("packaging", "26.3", NOW),
+        ("pluggy", "1.6.0", NOW),
+        ("trove-classifiers", "2026.9.21.13", NOW)
     )
-    answering(Upload, UPLOAD, UPLOAD)
 
     assert Requirements.read().lifts == (
         lift(
@@ -583,7 +593,9 @@ def test_the_requirements_name_each_exact_pin_the_resolution_moves_past(
     )
 
 
-def test_the_requirements_write_moves_each_pin_in_the_file_spelling_it(tree: Writer):
+def test_the_requirements_write_moves_each_pin_in_the_file_spelling_it(
+    tree: TreeWriter
+):
     """
     Asserts that the write replaces each exact requirement with its newest
     release in the file the lift names, leaving every other line as it was.
@@ -676,7 +688,7 @@ def test_the_site_report_reads_each_row_bun_outdated_draws(
 
 def test_the_site_write_pins_each_release_with_its_override_and_refreshes_the_lockfile(
     fp   : FakeProcess,
-    tree : Writer
+    tree : TreeWriter
 ):
     """
     Asserts that the write pins each latest release exactly in
@@ -717,40 +729,6 @@ def test_the_site_write_pins_each_release_with_its_override_and_refreshes_the_lo
     assert fp.call_count(["bun", "update", "--ignore-scripts", "--lockfile-only"]) == 1
 
 
-@mark.parametrize(
-    "tag, lifted",
-    [
-        param("v2026.10.3", True, id="a newer release"),
-        param("v2026.10.0", False, id="the floor itself")
-    ]
-)
-def test_the_floor_names_a_lift_where_mises_latest_release_is_newer(
-    fp     : FakeProcess,
-    lifted : bool,
-    tag    : str,
-    tree   : Writer
-):
-    """
-    Asserts that the floor names a lift to mise's latest release only where
-    that release is newer than the floor `.mise/config.toml` sets.
-    """
-    tree(".mise/config.toml", 'min_version = "2026.10.0"\n')
-    fp.register(
-        ["gh", "api", "repos/jdx/mise/releases/latest"],
-        stdout = dumps({"published_at": NOW.isoformat(), "tag_name": tag})
-    )
-
-    assert Floor.read().lifts == ((
-        lift(
-            current  = "2026.10.0",
-            home     = ".mise/config.toml",
-            name     = "mise",
-            newest   = "2026.10.3",
-            released = NOW
-        ),
-    ) if lifted else ())
-
-
 def test_the_table_draws_one_markdown_row_per_lift_in_the_managers_order():
     """
     Asserts that the table draws a header, the rule Markdown puts beneath
@@ -775,10 +753,11 @@ def test_the_table_draws_one_markdown_row_per_lift_in_the_managers_order():
 )
 def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
     fp          : FakeProcess,
-    monkeypatch : MonkeyPatch,
     passed      : bool,
     returncodes : tuple[int, ...],
-    tree        : Writer
+    scratch     : Path,
+    tmp_path    : Path,
+    tree        : TreeWriter
 ):
     """
     Asserts that an attempt clones the checkout, lays its uncommitted
@@ -787,11 +766,9 @@ def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
     verify` there, recording what each step printed in the log and renaming
     the clone's scratch to end in `.junk`.
     """
-    scratch = tree("scratch/.keep", "").parent
     tree("notes.txt", "untracked\n")
-    monkeypatch.setattr(Lifts, "scratch", scratch)
     held = lift()
-    fp.register(["git", "clone", "--quiet", "--shared", ".", fp.any(max=1, min=1)])
+    fp.register(CLONE)
     fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"diff --git a/x b/x\n")
     fp.register(["git", "-C", fp.any(max=1, min=1), "apply"])
     fp.register(
@@ -809,12 +786,12 @@ def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
     ):
         fp.register(argv, returncode=returncode, stdout=f"{argv[-1]} ran\n")
 
-    attempt = Lifts(found=()).attempt(held, scratch.parent / "logs")
+    attempt = Lifts(found=()).attempt(held, tmp_path / "logs")
 
     junked, = scratch.glob("tidemark-lift.*.junk")
     assert attempt == Attempt(
         held   = held,
-        log    = scratch.parent / "logs/without-cyclopts.log",
+        log    = tmp_path / "logs/without-cyclopts.log",
         passed = passed
     )
     assert (junked / "repo/notes.txt").read_text(encoding="utf-8") == "untracked\n"
@@ -929,14 +906,38 @@ def test_a_trial_names_the_lift_that_breaks_the_tree(
     assert (trial.verdict, trial.status) == (verdict, status)
 
 
-def test_the_tool_report_dates_each_newest_release_mise_lists(fp: FakeProcess):
+@mark.parametrize(
+    "bump, floor",
+    [
+        param(
+            "2026.10.3",
+            (lift(
+                current = "2026.10.0",
+                home    = ".mise/config.toml",
+                name    = "aqua:jdx/mise",
+                newest  = "2026.10.3"
+            ),),
+            id = "a newer mise"
+        ),
+        param(None, (), id="a floor at mise's newest release")
+    ]
+)
+def test_the_tool_report_dates_each_tool_and_the_floor_mise_names_behind(
+    bump  : str | None,
+    floor : tuple[Lift, ...],
+    fp    : FakeProcess,
+    tree  : TreeWriter
+):
     """
-    Asserts that the report reads each tool mise's report names behind its
-    newest release, dated by the time `mise ls-remote` lists that release
-    under, and undated where mise lists none for it.
+    Asserts that the report reads each tool mise's report names behind
+    its newest release, and the floor `.mise/config.toml` sets where mise
+    names a newer release of itself than the floor, dated by the time `mise
+    ls-remote` lists that release under, and undated where mise lists none
+    for it.
     """
+    tree(".mise/config.toml", 'min_version = "2026.10.0"\n')
     fp.register(
-        ["mise", "outdated", "--bump", "--json", "--local"],
+        [*OUTDATED, "--local"],
         stdout = dumps(
             {
                 "gh" : {"bump": "2.102.0", "requested": "2.101.0"},
@@ -945,15 +946,21 @@ def test_the_tool_report_dates_each_newest_release_mise_lists(fp: FakeProcess):
         )
     )
     fp.register(
-        ["mise", "ls-remote", "--json", "gh", "2.102.0"],
-        stdout = dumps([{"version": "2.102.0"}])
+        [*OUTDATED, "aqua:jdx/mise@2026.10.0"],
+        stdout = dumps({"aqua:jdx/mise": {"bump": bump, "requested": "2026.10.0"}})
     )
-    fp.register(
-        ["mise", "ls-remote", "--json", "uv", "0.12.23"],
-        stdout = dumps([{"created_at": NOW.isoformat(), "version": "0.12.23"}])
-    )
+    for tool, listed in {
+        "aqua:jdx/mise" : {"version": "2026.10.3"},
+        "gh"            : {"version": "2.102.0"},
+        "uv"            : {"created_at": NOW.isoformat(), "version": "0.12.23"}
+    }.items():
+        fp.register(
+            ["mise", "ls-remote", "--json", tool, listed["version"]],
+            stdout = dumps([listed])
+        )
 
     assert Tools.read().lifts == (
+        *floor,
         lift(
             current = "2.101.0",
             home    = ".mise/config.toml",
@@ -970,82 +977,64 @@ def test_the_tool_report_dates_each_newest_release_mise_lists(fp: FakeProcess):
     )
 
 
-def test_the_tool_write_keeps_the_aligned_layout_and_moves_the_uv_requirement(
-    tree: Writer
+@mark.parametrize(
+    "config, lifted, written, required",
+    [
+        param(
+            'min_version = "2026.10.0"\n\n[tools]\ngh = "2.101.0"\n'
+            'node            = "26.9.0"\nuv              = "0.12.13"\n',
+            {
+                "aqua:jdx/mise" : ("2026.10.0", "2026.10.3"),
+                "node"          : ("26.9.0", "26.10.0"),
+                "uv"            : ("0.12.13", "0.12.23")
+            },
+            'min_version = "2026.10.3"\n\n[tools]\ngh = "2.101.0"\n'
+            'node            = "26.10.0"\nuv              = "0.12.23"\n',
+            "==0.12.23",
+            id = "the floor and uv beside another tool"
+        ),
+        param(
+            '[tools]\nnode = "26.9.0"\n',
+            {"node": ("26.9.0", "26.10.0")},
+            '[tools]\nnode = "26.10.0"\n',
+            "==0.12.13",
+            id = "no uv lift"
+        )
+    ]
+)
+def test_the_tool_write_keeps_the_aligned_layout_and_moves_the_uv_requirement_with_uv(
+    config   : str,
+    lifted   : dict[str, tuple[str, str]],
+    required : str,
+    tree     : TreeWriter,
+    written  : str
 ):
     """
-    Asserts that the write moves each tool pin and the floor while every key
-    keeps the padding that aligns it, and moves `required-version` with the
-    `uv` pin.
+    Asserts that the write moves each tool pin and the floor while every
+    key keeps the padding that aligns it, and moves `required-version` in
+    `pyproject.toml` with the `uv` pin alone.
     """
-    config = tree(
-        ".mise/config.toml",
-        'min_version = "2026.10.0"\n\n[tools]\ngh = "2.101.0"\n'
-        'node            = "26.9.0"\nuv              = "0.12.13"\n'
-    )
+    mise     = tree(".mise/config.toml", config)
     manifest = tree(
         "pyproject.toml",
         '[tool.uv]\npython-downloads = "never"\nrequired-version = "==0.12.13"\n'
     )
     Tools(
-        lifts = (
+        lifts = tuple(
             lift(
-                current = "26.9.0",
+                current = current,
                 home    = ".mise/config.toml",
-                name    = "node",
-                newest  = "26.10.0"
-            ),
-            lift(
-                current = "0.12.13",
-                home    = ".mise/config.toml",
-                name    = "uv",
-                newest  = "0.12.23"
+                name    = name,
+                newest  = newest
             )
+            for name, (current, newest) in lifted.items()
         )
-    ).write(config.parents[1])
-    Floor(
-        lifts = (lift(
-            current = "2026.10.0",
-            home    = ".mise/config.toml",
-            name    = "mise",
-            newest  = "2026.10.3"
-        ),)
-    ).write(
-        config.parents[1]
+    ).write(mise.parents[1])
+
+    assert (mise.read_text(encoding="utf-8"), manifest.read_text(encoding="utf-8")) == (
+        written,
+        f'[tool.uv]\npython-downloads = "never"\nrequired-version = "{required}"\n'
     )
-
-    assert (
-        config.read_text(encoding="utf-8"),
-        manifest.read_text(encoding="utf-8")
-    ) == (
-        'min_version = "2026.10.3"\n\n[tools]\ngh = "2.101.0"\n'
-        'node            = "26.10.0"\nuv              = "0.12.23"\n',
-        '[tool.uv]\npython-downloads = "never"\nrequired-version = "==0.12.23"\n'
-    )
-
-
-def test_the_tool_write_leaves_the_uv_requirement_where_no_uv_lift_moves_it(
-    tree: Writer
-):
-    """
-    Asserts that a write lifting no `uv` pin leaves `required-version` in
-    `pyproject.toml` as it stood.
-    """
-    config   = tree(".mise/config.toml", '[tools]\nnode = "26.9.0"\n')
-    manifest = tree("pyproject.toml", '[tool.uv]\nrequired-version = "==0.12.13"\n')
-    Tools(
-        lifts = (lift(
-            current = "26.9.0",
-            home    = ".mise/config.toml",
-            name    = "node",
-            newest  = "26.10.0"
-        ),)
-    ).write(config.parents[1])
-
-    assert (
-        config.read_text(encoding="utf-8"),
-        manifest.read_text(encoding="utf-8")
-    ) == ('[tools]\nnode = "26.10.0"\n', '[tool.uv]\nrequired-version = "==0.12.13"\n')
 
 
 def test_the_write_runs_each_manager_then_locks_installs_relocks_and_renders(

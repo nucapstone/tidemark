@@ -1,13 +1,14 @@
 """
-Pins what each record the lift reads off a registry or an audit holds, with
-every command it runs answered by `pytest-subprocess` and every PyPI read
-answered through the `answering` fixture, covering the release a GitHub
-repository names latest, the tags it carries, the versions mise lists, the
-time PyPI uploaded a release, and the advisories each audit reports.
+Pins what each record the lift reads out of a manager's or an audit's report
+holds, with every command it runs answered by `pytest-subprocess` and the
+lockfile `uv pip compile` writes answered through the `compiled` fixture,
+covering the release a GitHub repository names latest, the tags it carries,
+the versions mise lists, the time each release a lockfile pins was uploaded,
+and the advisories each audit reports.
 """
 
 from collections.abc   import Callable
-from common.services   import Answered, Answering
+from common.tasks      import Compiler
 from datetime          import UTC, datetime, timedelta
 from json              import dumps
 from pathlib           import Path
@@ -16,7 +17,7 @@ from pytest_subprocess import FakeProcess
 from subprocess        import CalledProcessError
 
 from tidemark.repo.registries import (
-    Advisory, Published, Remote, Tag, Upload, Vulnerability
+    Advisory, Locked, Published, Pylock, Remote, Tags, Vulnerability
 )
 
 AUDIT = [
@@ -26,23 +27,54 @@ AUDIT = [
 NOW = datetime(2026, 10, 6, 12, tzinfo=UTC)
 
 
-def test_the_latest_release_reads_its_version_without_the_v_its_tag_opens_on(
-    fp: FakeProcess
+@mark.parametrize(
+    "files, released",
+    [
+        param(
+            {
+                "sdist"  : {"upload-time": NOW},
+                "wheels" : [{"upload-time": NOW + timedelta(minutes=2)}]
+            },
+            NOW,
+            id = "a source archive uploaded first"
+        ),
+        param(
+            {"wheels": [{}, {"upload-time": NOW}]},
+            NOW,
+            id = "a wheel naming no time beside one naming it"
+        )
+    ]
+)
+def test_a_locked_release_reads_every_file_naming_an_upload_time(
+    files    : dict,
+    released : datetime
 ):
     """
+    Asserts that a locked release dates from the earliest upload among its
+    source archive and its wheels, passing over a file whose index names no
+    upload time.
+    """
+    locked = Locked.model_validate({"name": "cyclopts", "version": "5.1.1", **files})
+
+    assert locked.released == released
+
+
+def test_the_latest_release_reads_its_tag_and_its_publication_time(fp: FakeProcess):
+    """
     Asserts that the latest release a repository publishes reads its tag and
-    its publication time, and names its version without the `v`.
+    its publication time out of `gh release view`.
     """
     fp.register(
-        ["gh", "api", "repos/jdx/mise/releases/latest"],
-        stdout = dumps({"published_at": NOW.isoformat(), "tag_name": "v2026.10.3"})
+        [
+            "gh", "release", "view", "--json",
+            "publishedAt,tagName", "--repo", "jdx/mise-action"
+        ],
+        stdout = dumps({"publishedAt": NOW.isoformat(), "tagName": "v5.1.1"})
     )
 
-    latest = Published.latest("jdx/mise")
+    latest = Published.latest("jdx/mise-action")
 
-    assert (latest.tag, latest.version, latest.published) == (
-        "v2026.10.3", "2026.10.3", NOW
-    )
+    assert (latest.tag, latest.published) == ("v5.1.1", NOW)
 
 
 def test_the_package_audit_lists_each_advisory_once_whatever_ids_it_carries(
@@ -105,58 +137,49 @@ def test_the_site_audit_reads_each_advisory_under_its_package(fp: FakeProcess):
 
 
 @mark.parametrize(
-    "files, published",
+    "uploaded, released",
     [
-        param(
-            [NOW + timedelta(minutes=2), NOW],
-            NOW,
-            id = "the first of several files"
-        ),
-        param([], None, id="no file at all")
+        param((NOW + timedelta(minutes=2), NOW), NOW, id="the first of several files"),
+        param((), None, id="no file at all")
     ]
 )
-def test_a_release_on_pypi_dates_from_its_first_file(
-    answering : Answering,
-    files     : list[datetime],
-    published : datetime | None
+def test_a_locked_release_dates_from_its_first_file(
+    compiled : Compiler,
+    released : datetime | None,
+    uploaded : tuple[datetime, ...]
 ):
     """
-    Asserts that a release PyPI publishes dates from the earliest upload
-    among its files, asking PyPI's JSON API for that release, and names no
-    time where it holds no file.
+    Asserts that a release the lockfile `uv pip compile` writes pins dates
+    from the earliest upload among its files, under its package's name, and
+    names no time where it holds no file.
     """
-    session = answering(
-        Upload,
-        Answered(
-            body = {
-                "urls": [{"upload_time_iso_8601": time.isoformat()} for time in files]
-            }
-        )
-    )
+    compiled(("cyclopts", "5.1.1", *uploaded), flags=("--no-deps",))
 
-    assert Upload.of("cyclopts", "5.1.1").published == published
-    assert session.calls[0]["url"] == "https://pypi.org/pypi/cyclopts/5.1.1/json"
+    locked = Pylock.compiled(["cyclopts==5.1.1"], "--no-deps").named["cyclopts"]
+
+    assert (locked.version, locked.released) == ("5.1.1", released)
 
 
-def test_the_tags_join_every_page_of_the_listing(fp: FakeProcess):
+def test_the_tags_name_the_commit_each_carries_and_each_commit_by_its_longest_tag(
+    fp: FakeProcess
+):
     """
-    Asserts that the tags of a repository join every page GitHub's listing
-    returns, each naming the commit it carries.
+    Asserts that the tags read the commit each one names out of `git
+    ls-remote`, the commit an annotated tag names in place of the tag's
+    own object, and name a commit by the longest tag carrying it, or by the
+    commit itself where no tag carries it.
     """
     fp.register(
-        ["gh", "api", "repos/actions/checkout/tags", "--paginate", "--slurp"],
-        stdout = dumps(
-            [
-                [{"name": "v7", "commit": {"sha": "a"}}],
-                [{"name": "v6", "commit": {"sha": "b"}}]
-            ]
-        )
+        ["git", "ls-remote", "--tags", "https://github.com/actions/checkout"],
+        stdout = "a\trefs/tags/v7\nt\trefs/tags/v7.0.1\na\trefs/tags/v7.0.1^{}\n"
     )
 
-    assert [(tag.name, tag.commit) for tag in Tag.listed("actions/checkout")] == [
-        ("v7", "a"),
-        ("v6", "b")
-    ]
+    tags = Tags.listed("actions/checkout")
+
+    assert (tags.commits, tags.naming("a"), tags.naming("b")) == (
+        {"v7": "a", "v7.0.1": "a"},
+        "v7.0.1", "b"
+    )
 
 
 @mark.parametrize(

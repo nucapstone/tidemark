@@ -5,7 +5,7 @@ domain, and the keywords out of the manifest, and that it lists the scripts
 the mise config puts on the path.
 """
 
-from common.tasks import ManifestWriter
+from common.tasks import ManifestWriter, TreeWriter
 from pathlib      import Path
 from pytest       import MonkeyPatch, mark, param
 
@@ -77,8 +77,7 @@ def test_the_scripts_are_the_directory_the_mise_config_puts_on_the_path(
 
 
 def test_the_standalone_scripts_are_the_tasks_declaring_their_own_dependencies(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
+    tree: TreeWriter
 ):
     """
     Asserts `standalone` reads the inline metadata of each task under
@@ -86,24 +85,21 @@ def test_the_standalone_scripts_are_the_tasks_declaring_their_own_dependencies(
     leaving out a task carrying no block and one whose block is of another
     type.
     """
-    monkeypatch.chdir(tmp_path)
-    tasks = Path(".mise/tasks/gha")
-    tasks.mkdir(parents=True)
-    (tasks / "summarize.py").write_text(
+    tree(
+        ".mise/tasks/gha/summarize.py",
         "#!/usr/bin/env -S uv run --exact --locked --script\n"
         "# /// script\n"
         '# dependencies    = ["minijinja==2.24.0"]\n'
         "#\n"
         '# requires-python = ">=3.14"\n'
         "# ///\n"
-        '"""\nSummarizes.\n"""\n',
-        encoding = "utf-8"
+        '"""\nSummarizes.\n"""\n'
     )
-    (tasks / "other.py").write_text("# /// other\n# key = 1\n# ///\n", encoding="utf-8")
-    (tasks / "plain.py").write_text('"""\nPlain.\n"""\n', encoding="utf-8")
+    tree(".mise/tasks/gha/other.py", "# /// other\n# key = 1\n# ///\n")
+    tree(".mise/tasks/gha/plain.py", '"""\nPlain.\n"""\n')
 
     assert Tree().standalone == {
-        tasks / "summarize.py": {
+        Path(".mise/tasks/gha/summarize.py"): {
             "requires-python" : ">=3.14",
             "dependencies"    : ["minijinja==2.24.0"]
         }

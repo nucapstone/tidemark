@@ -152,12 +152,12 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 
 | **Pins** | **Read Through** |
 |---|---|
-| The tools `.mise/config.toml` pins | *`mise outdated --bump --json`, each newest release dated through `mise ls-remote --json`* |
-| The `min_version` floor, the mise every CI row installs | *The latest release `jdx/mise` publishes, read through `gh`* |
-| `uv.lock` and each task script's lockfile | *`uv lock --upgrade --dry-run`, each release dated through PyPI's JSON API* |
-| The hatchling build requirement, the build constraints, and each task script's inline pins | *`uv pip compile`, since no lockfile upgrade moves an exact requirement* |
+| The tools `.mise/config.toml` pins | *`mise outdated --bump --json --local`, each newest release dated through `mise ls-remote --json`* |
+| The `min_version` floor, the mise every CI row installs | *`mise outdated --bump --json aqua:jdx/mise@<floor>`, which reports the floor as that release of mise* |
+| `uv.lock` and each task script's lockfile | *`uv lock --upgrade --dry-run`, each release dated through the PEP 751 lockfile `uv pip compile --format pylock.toml` writes, which names each file's upload time* |
+| The hatchling build requirement, the build constraints, and each task script's inline pins | *That same `uv pip compile` lockfile, since no lockfile upgrade moves an exact requirement* |
 | `docs/package.json` | *`bun outdated`, each release dated through `bun info`* |
-| Each action a workflow or the composite action pins by commit | *The tag that commit carries and the latest release its repository publishes, read through `gh`* |
+| Each action a workflow or the composite action pins by commit | *The latest release `gh release view` names and the commit each tag carries as `git ls-remote --tags` lists them* |
 
 - A lift crosses a major version where it changes the left-most non-zero part of the version, the part a caret range holds steady in npm's semver, so `0.33.1` to `0.34.0` crosses one as `4.25.2` to `5.1.1` does, whereas `2026.7.0` to `2026.9.0` crosses none
 - `-- --try` lifts every pin in a scratch clone carrying the checkout's uncommitted changes and untracked files, builds `.venv` again on the interpreter the lift pins, and runs `mise verify` there. Where the whole lift fails, it tries again holding back each major lift in turn, so the report names the lift that breaks the tree. Each attempt writes its log under `.cache/lift/`, and the clone is renamed for the sweep, leaving the checkout as it was
