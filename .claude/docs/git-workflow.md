@@ -74,14 +74,14 @@ Before the recipe runs, confirm on GitHub that the issue carries an assignee and
    gh issue develop --list 12 --repo nucapstone/tidemark
    ```
 
-3. Fetch and add the worktree from the bare clone step 1 entered, each as a call of its own, since `git fetch` runs outside the sandbox only as a plain call with no `-C` ahead of it:
+3. Fetch through a plain `git fetch origin` as a call of its own, since a fetch runs outside the sandbox only with no `-C` ahead of it, then add the worktree through `-C`, which `excludedCommands` never covers, so its relative path resolves from the bare clone whichever directory the session sits in:
 
    ```bash
    git fetch origin
    ```
 
    ```bash
-   git worktree add -b 12/gauge-catalog ../worktrees/12-gauge-catalog origin/12/gauge-catalog
+   git -C ~/Documents/Projects/tidemark/.bare worktree add -b 12/gauge-catalog ../worktrees/12-gauge-catalog origin/12/gauge-catalog
    ```
 
 4. Enter the worktree and create its environment with `mise x -- uv sync`, which builds it from `uv.lock` against the interpreter mise pins. The `[tool.uv]` table in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never`, so uv builds on that interpreter or stops with an error, and `UV_LOCKED` in the `[env]` block of `.mise/config.toml` makes the sync refuse a `uv.lock` that lags the manifest rather than rewrite it:

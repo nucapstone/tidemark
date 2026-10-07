@@ -356,6 +356,17 @@ def test_parse_reports_the_files_a_command_writes(
             id = "a-counted-loop"
         ),
         param("make >> build.log", ("file_redirect",), id="an-appending-redirection"),
+        param("make &> build.log", ("file_redirect",), id="both-streams-to-a-file"),
+        param(
+            "make &>> build.log",
+            ("file_redirect",),
+            id = "both-streams-appended-to-a-file"
+        ),
+        param(
+            "make >| build.log",
+            ("file_redirect",),
+            id = "a-redirection-past-noclobber"
+        ),
         param(
             "GH_REPO=x gh issue view 12",
             ("variable_assignment",),

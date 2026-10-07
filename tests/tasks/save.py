@@ -1,7 +1,7 @@
 """
 Pins that the `gha:save` task hands `gh` every argument after the file it
-names first, writes what `gh` prints into that file, and exits with the
-status `gh` returns.
+names first, writes what `gh` prints into that file, replacing what the file
+held, and exits with the status `gh` returns.
 
 Each case runs the task behind a stand-in for `gh`, which prints the
 arguments it receives and exits with the status the case sets, so no case
@@ -27,11 +27,13 @@ def test_the_task_saves_what_gh_prints_to_the_file_named_first(
 ):
     """
     Pins that the file named first holds what `gh` printed for the words
-    after it, and that the task's exit status is the one `gh` returned.
+    after it in place of an earlier read, and that the task's exit status is
+    the one `gh` returned.
     """
     placed('echo "$*"\nexit "$STATUS"\n', "gh")
     monkeypatch.setenv("STATUS", str(status))
     saved = tmp_path / "body.md"
+    saved.write_text("an earlier read\n", encoding="utf-8")
 
     completed = run(
         [ROOT / ".mise/tasks/gha/save", saved, "issue", "view", "12", "--jq", ".body"],
