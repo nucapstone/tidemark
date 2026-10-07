@@ -5,13 +5,14 @@ monogram's stems by, which `docs:render` writes out as the identity page's
 list of lengths and for the site's drawing of how the title is built.
 """
 
+from functools       import cache
 from matplotlib.path import Path as Outline
 from numpy           import arange, array, column_stack, meshgrid, zeros
 from pathlib         import Path
 from pydantic        import BaseModel, PlainSerializer, computed_field
 from re              import findall, fullmatch
 from typing          import Annotated, Literal, Self
-from xml.etree.ElementTree import Element, parse
+from xml.etree.ElementTree import Element, fromstring
 
 # `Units` is a length written to a thousandth of a unit, since curve extents
 # differ past it by CPU.
@@ -201,22 +202,18 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return [at for at, drawn in enumerate(self.parts) if drawn == part]
 
     @classmethod
-    def measured(
-        cls,
-        path  : Path  = Path("docs/assets/title.svg"),
-        bands : int   = 240,
-        fill  : float = 0.5,
-        scale : int   = 10
-    ) -> Self:
+    @cache
+    def from_svg(cls, svg: bytes, *, bands: int, fill: float, scale: int) -> Self:
         """
-        Measures the title the file at `path` draws. The monogram's stem
-        span follows the rule the marks' renderer places the stems by, which
-        cuts the monogram's box into `bands` columns and keeps each whose
-        ink, counting only the rows it fills, covers at least `fill` of the
-        box's height, the span running from the first such column to the end
-        of the last. Its ink is read off a grid of `scale` points per unit.
+        Measures the title the SVG text `svg` draws, once per process for
+        each text and settings. The monogram's stem span follows the rule
+        the marks' renderer places the stems by, which cuts the monogram's
+        box into `bands` columns and keeps each whose ink, counting only the
+        rows it fills, covers at least `fill` of the box's height, the span
+        running from the first such column to the end of the last. Its ink
+        is read off a grid of `scale` points per unit.
         """
-        root    = parse(path).getroot()
+        root    = fromstring(svg)
         glyphs  = [Glyph.read(element) for element in root.iter(f"{SVG}path")]
         marks   = [glyph.outline for glyph in glyphs if glyph.mark]
         letters = [glyph for glyph in glyphs if not glyph.mark]
@@ -265,6 +262,20 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             stems    = (box.x0 + hits[0] * step, box.x0 + (hits[-1] + 1) * step),
             view     = (width, tall)
         )
+
+    @classmethod
+    def measured(
+        cls,
+        path  : Path  = Path("docs/assets/title.svg"),
+        bands : int   = 240,
+        fill  : float = 0.5,
+        scale : int   = 10
+    ) -> Self:
+        """
+        Measures the title the file at `path` draws, reading the file on
+        every call and measuring the text it holds through `from_svg`.
+        """
+        return cls.from_svg(path.read_bytes(), bands=bands, fill=fill, scale=scale)
 
     @computed_field
     @property

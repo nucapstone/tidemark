@@ -98,7 +98,12 @@ def test_a_json_file_prose_cannot_read_is_named_in_the_error(tmp_path: Path):
             "One line wrapped onto two",
             id = "wrapped"
         ),
-        param("Spelled `id`", "Spelled `id`", id="already-a-cell")
+        param("Spelled `id`", "Spelled `id`", id="already-a-cell"),
+        param(
+            "Run `curl -fsSL https://mise.run/zsh | sh`.",
+            r"Run `curl -fsSL https://mise.run/zsh \| sh`",
+            id = "piped"
+        )
     ]
 )
 def test_a_description_enters_a_cell_on_one_line_without_its_period(
@@ -106,9 +111,11 @@ def test_a_description_enters_a_cell_on_one_line_without_its_period(
     text     : str
 ):
     """
-    Asserts a wrapped docstring becomes one line, because a newline inside a
-    cell ends the table row, and that the closing period goes, so the cells
-    a docstring fills match the cells a `Field` description fills.
+    Asserts a wrapped docstring becomes one line, because a newline inside
+    a cell ends the table row, that the closing period goes, so the cells
+    a docstring fills match the cells a `Field` description fills, and that
+    each pipe is escaped, because a bare one ends the cell even inside a
+    code span.
     """
     assert Table.cell(text) == expected
 
@@ -178,7 +185,10 @@ def test_a_table_bolds_its_headers_and_rules_them_off_from_its_rows():
     )
 
 
-def test_footnotes_annotate_each_drifted_definition_at_its_line(tmp_path: Path):
+def test_footnotes_annotate_each_drifted_definition_at_its_line(
+    references : Bibliography,
+    tmp_path   : Path
+):
     """
     Asserts that a page holding a hand-edited definition of a study it
     cites, and a definition of a study it no longer cites, is annotated once
@@ -191,7 +201,7 @@ def test_footnotes_annotate_each_drifted_definition_at_its_line(tmp_path: Path):
         "[^hay2025]: No longer cited.\n",
         encoding = "utf-8"
     )
-    notes = Footnotes(bibliography=Bibliography.shipped(), name="footnotes", page=page)
+    notes = Footnotes(bibliography=references, name="footnotes", page=page)
 
     drifted = (
         "footnote differs from its entry in docs/references.bib or sits out of the "
@@ -206,7 +216,10 @@ def test_footnotes_annotate_each_drifted_definition_at_its_line(tmp_path: Path):
     assert notes.drift == []
 
 
-def test_footnotes_in_step_but_for_the_closing_newline_read_as_drifted(tmp_path: Path):
+def test_footnotes_in_step_but_for_the_closing_newline_read_as_drifted(
+    references : Bibliography,
+    tmp_path   : Path
+):
     """
     Asserts that a page whose definitions all match the bibliography but
     which lacks its closing newline is still reported as drifted, in one
@@ -214,7 +227,7 @@ def test_footnotes_in_step_but_for_the_closing_newline_read_as_drifted(tmp_path:
     would rewrite.
     """
     page  = tmp_path / "cited.md"
-    notes = Footnotes(bibliography=Bibliography.shipped(), name="footnotes", page=page)
+    notes = Footnotes(bibliography=references, name="footnotes", page=page)
     page.write_text("Against the gauges[^lichtman2025].\n", encoding="utf-8")
     notes.write()
     page.write_text(

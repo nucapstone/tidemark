@@ -26,14 +26,15 @@ def test_cite_names_each_key_no_entry_holds_and_prints_no_definition(
 
 
 def test_cite_prints_each_definition_on_one_line_a_blank_line_apart(
-    capsys: CaptureFixture
+    capsys     : CaptureFixture,
+    references : Bibliography
 ):
     """
     Asserts that `tidemark cite` prints the definition each key's entry
     takes, in the order given and a blank line apart, each whole on one line
     whatever the terminal's width, as the task writes it on a page.
     """
-    studies = Bibliography.shipped().studies
+    studies = references.studies
     assert invoke("cite", "watson2011", "lichtman2025").code == 0
     assert capsys.readouterr().out == (
         f"{studies['watson2011'].definition}\n\n{studies['lichtman2025'].definition}\n"

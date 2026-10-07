@@ -56,7 +56,7 @@ The package layout beneath `src/tidemark/` lives at `python-style.md` → Packag
 | `[tool.hatch.build.targets.sdist]` | `only-include` naming the tracked top-level paths, so the archive carries the package, the tests, the hooks the tests import, the tasks, and the workflows without the caches or `data/` from any working tree. Hatchling adds the readme, the license, `pyproject.toml`, and `.gitignore` on its own |
 | `[tool.hatch.build.targets.wheel]` | The package path, so the editable install finds a namespace package, and `dev-mode-dirs` naming `.mise/tasks/gha` beside `src`, so the editable install also puts `task_io.py`, the module holding the input and output the GitHub tasks share, on the environment's path for the tests, for every task that does not sit beside it, and for the audit's `TemplateCheck`, which is why `tidemark.repo.workflows` imports only inside a checkout |
 | `[tool.prose]` and `[tool.prose.imports]` | The formatter's target version and the first-party package name |
-| `[tool.pytest]` | The strict options, the registered marks, the cache path, and `pythonpath` naming `.claude` so `hooks` imports without an install, per `testing.md` |
+| `[tool.pytest]` | The strict options, the registered marks, the cache path, the workers the suite runs on, and `pythonpath` naming `.claude` so `hooks` imports without an install, per `testing.md` |
 
 A dependency lands as follows:
 
@@ -73,7 +73,7 @@ The task tree under `.mise/tasks/` is the reproducibility contract, in that ever
 
 `CLAUDE.md` → Tooling tables every task beside its alias and what it runs, and the site's **[The Task Reference](https://tidemark.fyi/reference/tasks)**, which `docs:render` writes into `docs/pages/reference/tasks.md` from each task's own frontmatter, carries the same list for a reader.
 
-- Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and sets `UV_LOCKED` only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv run pytest` writes `.hypothesis/` and `__pycache__/` beside the source and rewrites a `uv.lock` that lags the manifest rather than refusing it
+- Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and sets `UV_LOCKED` only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv run pytest` writes `__pycache__/` beside the source and rewrites a `uv.lock` that lags the manifest rather than refusing it
 - An operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks built first are the ones that shorten the local loop and the ones a workflow or a remote machine calls, since a CI row and a laptop then run the same command
 - A data fetch is a task under `.mise/tasks/data/` rather than a function's side effect, and from then on a function reads a file that task already produced
 - The site's tools install only from `docs/bun.lock`, in that `site:install` passes `--frozen-lockfile` and then runs `bun prune`, which removes a package the lockfile no longer names the way `--exact` does for a `uv run`, and every site task runs its tool from `docs/node_modules/.bin`, so a tool the lockfile lacks stops the task. No task runs `bunx`, because `bunx` downloads the newest release of a missing tool, and `bunx --no-install`, measured on bun 1.4.2, still runs the copy an earlier download left in bun's temporary directory. `repo:audit` fails a task that runs `bunx` or installs without the flag. `docs/bunfig.toml` sets `ignoreScripts`, so no install runs a package's install script, a `bun add` typed by hand included, where the `--ignore-scripts` flag on `site:install` covers that task alone
@@ -92,7 +92,6 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The formatter | `.cache/prose/` | `PROSE_CACHE_DIR` in the mise `[env]` block |
 | The interpreter's bytecode | `.cache/pycache/` | `PYTHONPYCACHEPREFIX` in the mise `[env]` block |
 | Node's compiled modules | `.cache/node/` | `NODE_COMPILE_CACHE` in the mise `[env]` block |
-| Hypothesis | `.cache/hypothesis/` | `HYPOTHESIS_STORAGE_DIRECTORY` in the mise `[env]` block |
 | Hamilton | `.cache/hamilton/` | The driver's `with_cache` path in `tidemark.pipeline` |
 | The advisory ledger | `.cache/ledger/` | `HOOKS_STATE_DIR` in the mise `[env]` block |
 | Bun's packages | `.cache/bun/` | `[install.cache].dir` in `docs/bunfig.toml` |
@@ -147,7 +146,7 @@ The README carries the quick hits a reader needs before cloning, and the site un
 
 1. **About**, a statement of what the project tests in the stakeholder's own vocabulary, which gauges it compares against which standard, and one sentence on what the site explains
 2. **Aims**, the framing paragraph and a numbered list of the questions the work puts to the data, in the order it answers them, each claim resting on a study carrying its footnote per `CLAUDE.md` → Citing a Study
-3. **Quickstart**, meaning the clone, `mise install`, the first command, and `mise doctor project`, with nothing assumed beyond mise and a pointer to the mise installation page, then a link to the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page for the checks, the login, and the data directory
+3. **Quickstart**, meaning mise's own installer for each shell, labeled by platform, followed by the clone, `mise install`, the first command, and `mise doctor project`, with nothing assumed beyond a terminal, then a link to the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page for the checks, the login, and the data directory
 4. **Development**, naming `mise verify` and the tasks reached for most, and pointing at `.github/CONTRIBUTING.md` for the workflow and the checks a pull request runs
 5. **Documentation**, one row per section of the site, linking to its overview
 6. **Results**, once the first finding lands, one sentence per finding linking to the site page that presents it, since the figure, the task that reproduces it, and its interpretation live on the site under `writing-style.md` → Results Prose
@@ -174,7 +173,7 @@ Before a release is called ready, prove it reproduces from nothing:
 1. Clone the repository into a fresh temporary directory outside the workspace
 2. Unset `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` and set `TERM=dumb`, so the scratch shell prints the way the runner does
 3. Run `mise trust`, so the clone's config is trusted under mise's paranoid mode too, where every non-global config needs explicit trust
-4. Run the README's quickstart under `mise x --`, since the scratch shell has not activated mise, then `mise verify`
+4. Run the block of the README's quickstart that follows mise's installer under `mise x --`, since the scratch shell has not activated mise, then `mise verify`
 5. Run the data tasks and the subcommands the README names
 
 ```bash

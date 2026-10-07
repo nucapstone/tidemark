@@ -16,7 +16,7 @@ from typing          import Annotated
 
 from tidemark.cli             import app
 from tidemark.docs.commands   import CommandOption, Commands, Invocation, Subcommand, TaskWrapper
-from tidemark.docs.inventory  import Outputs
+from tidemark.docs.outputs    import Output
 from tidemark.docs.repository import Tasks
 from tidemark.pipeline.config import Quality, Reference
 
@@ -293,16 +293,15 @@ def test_every_subcommand_the_app_carries_works_an_example():
 
 
 def test_the_commands_page_heads_every_subcommand_and_states_it_once(
-    reference: Commands
+    outputs   : tuple[Output, ...],
+    reference : Commands
 ):
     """
     Asserts every subcommand the app carries sits under a heading of its own
     at the level the page's outline lists, and that its summary appears on
     the page once, rather than again in a list above the sections.
     """
-    page = next(
-        output for output in Outputs.shipped() if output.name == "commands"
-    ).committed
+    page = next(output for output in outputs if output.name == "commands").committed
 
     assert findall(r"^### `(.+)`$", page, MULTILINE) == [
         one.name for one in reference.subcommands
@@ -312,14 +311,16 @@ def test_the_commands_page_heads_every_subcommand_and_states_it_once(
     ) != 1] == []
 
 
-@fixture
-def reference(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Commands:
+@fixture(scope="module")
+def reference(pytestconfig: Config) -> Commands:
     """
     Reads the `tidemark` command beside the command line of each task the
-    checkout declares, from the repository root, as `docs:render` reads it.
+    checkout declares, from the repository root, as `docs:render` reads it,
+    once for every case below.
     """
-    monkeypatch.chdir(pytestconfig.rootpath)
-    return Commands.read(app, Tasks().invocations(app))
+    with MonkeyPatch.context() as patch:
+        patch.chdir(pytestconfig.rootpath)
+        return Commands.read(app, Tasks().invocations(app))
 
 
 def test_the_commands_read_the_same_while_a_subcommand_runs():
