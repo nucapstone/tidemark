@@ -258,7 +258,7 @@ Before a release is called ready, prove it reproduces from nothing:
 
 1. Run `git fetch origin` as a call of its own from a checkout of the clone, which brings what GitHub holds into the bare clone
 2. Read the commit GitHub holds for the branch with `gh api repos/nucapstone/tidemark/branches/<branch> --jq .commit.sha`, as a call of its own
-3. Clone the branch from the bare clone into a fresh temporary directory outside the workspace, stopping where the commit it checked out differs from the one step 2 printed, since an agent inside the sandbox cannot clone the private repository from GitHub itself
+3. Clone the bare clone into a fresh temporary directory outside the workspace and check out the commit step 2 printed, which the clone holds once step 1 has fetched it, since a local clone carries every object the bare clone holds and an agent inside the sandbox cannot clone the private repository from GitHub itself
 4. Unset `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` and set `TERM=dumb`, so the scratch shell prints the way the runner does
 5. Run `mise trust`, so the clone's config is trusted under mise's paranoid mode too, where every non-global config needs explicit trust
 6. Run the block of the README's quickstart that follows mise's installer under `mise x --`, since the scratch shell has not activated mise, then `mise verify`
@@ -266,8 +266,8 @@ Before a release is called ready, prove it reproduces from nothing:
 
 ```bash
 scratch=$(mktemp -d /tmp/tidemark-<issue>-repro.XXXXXX)
-git clone --branch <branch> ~/Documents/Projects/tidemark/.bare "$scratch/repo"
-cd "$scratch/repo" && test "$(git rev-parse HEAD)" = <sha> \
+git clone ~/Documents/Projects/tidemark/.bare "$scratch/repo"
+cd "$scratch/repo" && git switch --detach <sha> \
   && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb \
   && mise trust && mise install && mise x -- tidemark && mise verify
 ```
