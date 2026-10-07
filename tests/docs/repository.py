@@ -1,20 +1,20 @@
 """
 Pins the records of what the repository declares for itself, covering the
-table of the checks `mise doctor project` runs, the label table, and the
-task reference beside the command line each task runs.
+table of the checks `mise doctor project` runs, the label table, the pin
+table, and the task reference beside the command line each task runs.
 """
 
 from common.hooks      import MISE, ROOT
 from common.tables     import tabulated
 from pathlib           import Path
-from pytest            import Config, MonkeyPatch, fixture, mark
+from pytest            import Config, MonkeyPatch, fixture, mark, raises
 from pytest_subprocess import FakeProcess
 from tomllib           import loads
 
 from tidemark.cli             import app
 from tidemark.docs.commands   import Invocation
-from tidemark.docs.outputs    import Region
-from tidemark.docs.repository import Doctor, Labels, Tasks
+from tidemark.docs.outputs    import Region, Table
+from tidemark.docs.repository import Doctor, Labels, Pins, Tasks
 from tidemark.repo.schemas    import Task
 from tidemark.repo.tree       import Tree
 
@@ -126,6 +126,29 @@ def test_the_checks_table_names_every_check_with_its_hint():
     )
 
 
+@mark.usefixtures("rooted")
+def test_the_pin_table_names_every_tool_with_its_version_beside_its_note():
+    """
+    Asserts the pin table carries one row per tool `.mise/config.toml` pins,
+    in the order declared, each beside the version pinned there and the note
+    the page holds for it, and no row for a note whose tool is no longer
+    pinned, so a lift moving a pin reaches `.claude/CLAUDE.md` on the next
+    render.
+    """
+    notes = {f"`{tool}`": f"Note on {tool}" for tool in MISE["tools"]}
+    table = Pins.read().table(notes | {"`retired`": "Note on retired"})
+
+    tabulated(
+        headers  = "| **Pin** | **Value** | **Note** |",
+        keys     = list(MISE["tools"]),
+        rendered = table
+    )
+    assert Table.read(table).rows == [
+        [f"`{tool}`", f"`{version}`", f"Note on {tool}"]
+        for tool, version in MISE["tools"].items()
+    ]
+
+
 def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
     """
     Asserts the label table carries one row per label the registry at
@@ -145,6 +168,18 @@ def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
     assert [row.split(" | ")[1].removesuffix(
         " |"
     ) for row in table.splitlines()[2:]] == [label["description"] for label in declared]
+
+
+def test_the_pin_table_refuses_a_tool_its_page_holds_no_note_for():
+    """
+    Asserts a tool the page holds no note for stops the render with each
+    such tool named, so a pin added to `.mise/config.toml` never reaches the
+    page beside an empty note.
+    """
+    with raises(ValueError, match="holds no note for `gh`, `uv`$"):
+        Pins(tools={"bun": "1.4.2", "gh": "2.102.0", "uv": "0.12.23"}).table(
+            {"`bun`": "The runner"}
+        )
 
 
 @mark.parametrize("group", Tasks(page=PAGE).documented)

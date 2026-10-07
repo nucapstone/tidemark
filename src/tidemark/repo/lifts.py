@@ -924,7 +924,8 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         order, then locks the tools the lift pins, installs them,
         re-resolves every lockfile through `lock:sync`, and renders each
         file `docs:render` writes or lays out, `docs/package.json` among
-        them.
+        them. That render keeps the pin table in `.claude/CLAUDE.md`
+        current, writing the version of each tool the lift moved.
         """
         for manager in self.found:
             manager.write(root)
