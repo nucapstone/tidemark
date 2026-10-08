@@ -71,9 +71,9 @@ class Answered:
 @dataclass
 class Admissions:
     """
-    Stands in for the limiter every request to NOAA's CO-OPS Data API waits
-    on, admitting each request at once and recording the name each one
-    waited under.
+    Stands in for the limiter every request to NOAA's CO-OPS Data API and
+    data inventory waits on, admitting each request at once and recording
+    the name each one waited under.
     """
 
     acquired: list[str] = field(default_factory=list)
@@ -209,16 +209,16 @@ def coops_levels(*readings: CoopsReading, flags: str = "0,0,0,0") -> Answered:
     `None`, as the Data API leaves a missing one.
 
     Returns:
-        That answer, or the line the Data API answers with where no reading
-        matches, where `readings` holds none.
+        That answer, which beneath its header carries the line the Data API
+        writes where no reading matches, where `readings` holds none.
     """
-    if not readings:
-        return Answered(
-            text = (
-                "Error: No data was found. This product may not be offered at this "
-                "station at the requested time.\n"
-            )
-        )
+    rows = [
+        f"{time},{'' if level is None else level},0.004,{flags},{quality}"
+        for time, level, quality in readings
+    ] or [
+        "Error: No data was found. This product may not be offered at this "
+        "station at the requested time."
+    ]
 
     return Answered(
         text = "\n".join(
@@ -227,10 +227,7 @@ def coops_levels(*readings: CoopsReading, flags: str = "0,0,0,0") -> Answered:
                     "Date Time, Water Level, Sigma, O or I (for verified), F, R, L, "
                     "Quality "
                 ),
-                *(
-                    f"{time},{'' if level is None else level},0.004,{flags},{quality}"
-                    for time, level, quality in readings
-                ),
+                *rows,
                 ""
             ]
         )

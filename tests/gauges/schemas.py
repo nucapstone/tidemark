@@ -36,6 +36,7 @@ from tidemark.gauges.schemas import (
     CoopsEntry,
     CoopsInventory,
     CoopsLevels,
+    CoopsPaced,
     CoopsRoster,
     CoopsStation,
     CoopsStretch,
@@ -89,6 +90,7 @@ def test_a_coops_station_is_fetched_on_navd_88_wherever_its_datum_table_lists_it
     assert station.datums == list(datums)
 
 
+@mark.usefixtures("paced")
 def test_a_coops_inventory_reads_every_stretch_its_envelope_lists(answering: Answering):
     """
     Asserts that the inventory reads each `parameter` element of its SOAP
@@ -150,18 +152,47 @@ def test_a_coops_inventory_lists_each_month_its_six_minute_stretches_reach(
     ]
 
 
-def test_a_data_api_request_waits_on_the_limiter_before_it_is_sent(
+@mark.parametrize(
+    "record, answer",
+    [
+        param(
+            CoopsInventory,
+            coops_inventory((VERIFIED, "2025-03-01 00:00", "2025-03-31 23:54")),
+            id = "inventory"
+        ),
+        param(CoopsLevels, coops_levels(), id="data api")
+    ]
+)
+def test_a_co_ops_request_waits_on_the_limiter_before_it_is_sent(
+    answer    : Answered,
     answering : Answering,
-    paced     : Admissions
+    paced     : Admissions,
+    record    : type[CoopsPaced]
 ):
     """
-    Asserts that every request to the Data API waits its turn on the limiter
-    `paced` builds before the session sends it.
+    Asserts that every request to the Data API and to the data inventory
+    waits its turn on the limiter `paced` builds before the session sends
+    it.
     """
-    session = answering(CoopsLevels, coops_levels())
-    CoopsLevels.answered(CoopsLevels.service, station="8418150")
+    session = answering(record, answer)
+    record.answered(record.service, station="8418150")
 
-    assert (paced.acquired, len(session.calls)) == (["CoopsLevels"], 1)
+    assert (paced.acquired, len(session.calls)) == ([record.__name__], 1)
+
+
+@mark.usefixtures("paced")
+def test_a_coops_inventory_listing_no_stretch_raises_naming_its_address(
+    answering: Answering
+):
+    """
+    Asserts that an inventory answer whose envelope lists no stretch of any
+    kind raises an error naming the address, so the station fails with a
+    line of its own rather than reading as one holding nothing to fetch.
+    """
+    answering(CoopsInventory, coops_inventory())
+
+    with raises(HTTPError, match="service.test/asked lists no stretch of readings"):
+        CoopsInventory.from_station("8419317")
 
 
 def test_a_dataset_groups_its_attributes_by_variable(answering: Answering):
@@ -444,14 +475,15 @@ def test_hohonu_position_reads_longitude_first(answering: Answering):
     assert HohonuStation.from_station("hohonu-246").position == (-68.6629, 44.154)
 
 
-def test_the_data_api_limiter_admits_one_request_a_second_across_every_thread():
+def test_the_co_ops_limiter_admits_one_request_a_second_across_every_thread():
     """
-    Asserts that every request to the Data API waits on one limiter, built
-    once, which admits a single request in any second.
+    Asserts that every request to the Data API and to the data inventory
+    waits on one limiter, built once, which admits a single request in any
+    second.
     """
     limiter = CoopsLevels.paced()
 
-    assert limiter is CoopsLevels.paced()
+    assert limiter is CoopsInventory.paced()
     assert [str(rate) for rate in limiter.buckets()[0].rates] == [
         str(Rate(1, Duration.SECOND))
     ]

@@ -19,7 +19,7 @@ from polars             import DataFrame, col, datetime_ranges, read_csv
 from pydantic           import AliasPath, BaseModel, BeforeValidator, Field, field_validator
 from pydantic_core      import from_json
 from pyrate_limiter     import Duration, Limiter, Rate
-from requests           import Response, Session
+from requests           import HTTPError, Response, Session
 from requests.adapters  import HTTPAdapter, Retry
 from threading          import get_ident
 from typing             import Annotated, ClassVar, Self
@@ -272,87 +272,12 @@ class Positioned(Retrieved):
         )
 
 
-class CoopsInventory(Fetched):
+class CoopsPaced(Fetched):
     """
-    Every stretch of readings one NOAA station holds, as the CO-OPS Water
-    Level/Met Data Inventory lists them, naming the first and the last
-    reading of each unbroken stretch.
+    A record a CO-OPS service answers a NOAA station's fetch with, every
+    request to which waits its turn on the one limiter `paced` builds,
+    whichever service and whichever thread sends it.
     """
-
-    service: ClassVar[str] = (
-        "https://opendap.co-ops.nos.noaa.gov/axis/webservices/datainventory"
-    )
-
-    stretches: list[CoopsStretch]
-    """
-    Every stretch the inventory lists, one for each `parameter` element.
-    """
-
-    @classmethod
-    def from_station(cls, identifier: str) -> Self:
-        """
-        Asks the inventory for the station NOAA files under `identifier`.
-
-        Returns:
-            The record its XML answer holds.
-        """
-        return cls.fetched("/response.jsp", format="xml", stationId=identifier)
-
-    def months(self, after: datetime | None) -> list[datetime]:
-        """
-        Lists the calendar months a stretch of six-minute water levels
-        reaches into, counting only the part of each stretch after `after`
-        where it is given.
-
-        Returns:
-            The first instant of each such month in UTC, in order.
-        """
-        reaching = [
-            {"first": stretch.first, "last": stretch.last}
-            for stretch in self.stretches
-            if stretch.six_minute and (after is None or stretch.last > after)
-        ]
-
-        return (
-            DataFrame(reaching, schema={"first": Instant, "last": Instant})
-                .select(
-                    datetime_ranges(
-                        col("first").clip(after).dt.truncate("1mo"),
-                        "last",
-                        "1mo"
-                    )
-                )
-                .explode("first", empty_as_null=False)
-                .unique()
-                .sort("first")
-                .to_series()
-                .to_list()
-        )
-
-    @classmethod
-    def payload(cls, response: Response) -> dict[str, object]:
-        """
-        Reads the attributes of every `parameter` element the SOAP envelope
-        carries, whatever namespace the envelope gives it.
-
-        Returns:
-            Those attributes as the `stretches` field reads them.
-        """
-        return {
-            "stretches": [
-                element.attrib
-                for element in fromstring(response.content).iterfind(".//{*}parameter")
-            ]
-        }
-
-
-class CoopsLevels(Fetched):
-    """
-    The six-minute water levels NOAA's CO-OPS Data API answers with, every
-    request to which waits its turn on the one limiter `paced` builds.
-    """
-
-    service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter"
 
     @classmethod
     def answered(cls, url: str, **params: str) -> Response:
@@ -361,7 +286,7 @@ class CoopsLevels(Fetched):
         request.
 
         Returns:
-            The response the Data API answered with.
+            The response the service answered with.
         """
         cls.paced().try_acquire(cls.__name__)
 
@@ -371,8 +296,9 @@ class CoopsLevels(Fetched):
     @cache
     def paced() -> Limiter:
         """
-        Builds, on the first request, the one limiter every thread's Data
-        API request waits on, which admits one request a second.
+        Builds, on the first request, the one limiter every thread's request
+        to the Data API and to the data inventory waits on, which admits one
+        request a second across both.
         """
         return Limiter(Rate(1, Duration.SECOND))
 
@@ -604,6 +530,98 @@ class HohonuStation(Fetched, Positioned):
         return from_json(
             embedded.partition("</script>")[0]
         )["props"]["pageProps"]["station"]
+
+
+class CoopsInventory(CoopsPaced):
+    """
+    Every stretch of readings one NOAA station holds, as the CO-OPS Water
+    Level/Met Data Inventory lists them, naming the first and the last
+    reading of each unbroken stretch.
+    """
+
+    service: ClassVar[str] = (
+        "https://opendap.co-ops.nos.noaa.gov/axis/webservices/datainventory"
+    )
+
+    stretches: list[CoopsStretch]
+    """
+    Every stretch the inventory lists, one for each `parameter` element.
+    """
+
+    @classmethod
+    def from_station(cls, identifier: str) -> Self:
+        """
+        Asks the inventory for the station NOAA files under `identifier`.
+
+        Returns:
+            The record its XML answer holds.
+        """
+        return cls.fetched("/response.jsp", format="xml", stationId=identifier)
+
+    def months(self, after: datetime | None) -> list[datetime]:
+        """
+        Lists the calendar months a stretch of six-minute water levels
+        reaches into, counting only the part of each stretch after `after`
+        where it is given.
+
+        Returns:
+            The first instant of each such month in UTC, in order.
+        """
+        reaching = [
+            {"first": stretch.first, "last": stretch.last}
+            for stretch in self.stretches
+            if stretch.six_minute and (after is None or stretch.last > after)
+        ]
+
+        return (
+            DataFrame(reaching, schema={"first": Instant, "last": Instant})
+                .select(
+                    datetime_ranges(
+                        col("first").clip(after).dt.truncate("1mo"),
+                        "last",
+                        "1mo"
+                    )
+                )
+                .explode("first", empty_as_null=False)
+                .unique()
+                .sort("first")
+                .to_series()
+                .to_list()
+        )
+
+    @classmethod
+    def payload(cls, response: Response) -> dict[str, object]:
+        """
+        Reads the attributes of every `parameter` element the SOAP envelope
+        carries, whatever namespace the envelope gives it.
+
+        Returns:
+            Those attributes as the `stretches` field reads them.
+
+        Raises:
+            HTTPError: When the envelope lists no stretch of any kind,
+                       naming the address it answered.
+        """
+        stretches = [
+            element.attrib
+            for element in fromstring(response.content).iterfind(".//{*}parameter")
+        ]
+
+        if not stretches:
+            raise HTTPError(
+                f"{response.url} lists no stretch of readings",
+                response = response
+            )
+
+        return {"stretches": stretches}
+
+
+class CoopsLevels(CoopsPaced):
+    """
+    The six-minute water levels NOAA's CO-OPS Data API answers with.
+    """
+
+    service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter"
 
 
 class CoopsRoster(CoopsRecord):

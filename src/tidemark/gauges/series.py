@@ -40,7 +40,8 @@ class CoopsRequest(Request):
     Level, Sigma, O or I (for verified), F, R, L, Quality`.
     """
 
-    # The Data API answers a query no reading matches with a 200 holding this line.
+    # The Data API answers a query no reading matches with a 200 holding its CSV
+    # header and then a line saying this.
     nothing: ClassVar[str] = "No data was found"
 
     datum   : Datum
@@ -100,7 +101,9 @@ class CoopsRequest(Request):
         answer = CoopsLevels.answered(CoopsLevels.service, **self.query(covered))
         empty  = SeriesSchema.empty().select(self.columns)
 
-        if answer.text.startswith("Date Time"):
+        if self.nothing in answer.text:
+            readings = empty
+        elif answer.text.startswith("Date Time"):
             readings = read_csv(
                 StringIO(answer.text),
                 schema = empty.schema | {"time": String, "verified": String}
@@ -111,8 +114,6 @@ class CoopsRequest(Request):
                 ),
                 col("verified") == "v"
             )
-        elif self.nothing in answer.text:
-            readings = empty
         else:
             raise HTTPError(
                 f"{answer.url} answered {answer.text.strip()}",
