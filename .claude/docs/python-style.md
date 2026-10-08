@@ -120,7 +120,7 @@ The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the 
 | Parameters are typed | Every parameter carries a type hint the app parses from, with a `Path` for a file, a `datetime` parsed from a string for an instant, and `PipelineConfig` for the run settings, which cyclopts renders as one flag per field, so a reader sees the contract in the signature |
 | Output is plain | A command prints what a reader pastes into the next step and writes files only under `data/` and `docs/pages/figures/`, leaving rich tables and progress display to a later decision once an operation runs long enough to need one |
 
-The rejection contract is that any token list the app does not declare exits with status `1` and names the unknown command, which cyclopts enforces and its own suite tests, so `tests/cli/app.py` does not re-test it.
+The rejection contract is that any token list the app does not declare exits with status `2`, the status cyclopts gives a usage error, and names the unknown command, which cyclopts enforces and its own suite tests, so `tests/cli/app.py` does not re-test it.
 
 ---
 

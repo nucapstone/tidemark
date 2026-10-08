@@ -169,7 +169,7 @@ class CommandOption(
             default    = None if flag else entry.default,
             flag       = flag,
             help       = " ".join((argument.parameter.help or group.help).split()),
-            name       = entry.names[0],
+            name       = entry.display_labels[0],
             positional = argument.field_info.is_positional,
             readings   = {str(member): member.meaning for member in meant},
             required   = entry.required

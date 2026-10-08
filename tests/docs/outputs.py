@@ -1,18 +1,20 @@
 """
 Pins the kinds of file `docs:render` writes, covering a region spliced
-between its markers and refused where they do not enclose it exactly once, a
-document written whole, the footnotes of a Markdown file, and the form every
-table the task writes shares.
+between its markers and refused where they do not enclose it exactly once,
+a region keeping the notes written by hand on its page, a document written
+whole, the footnotes of a Markdown file, and the form every table the task
+writes shares, which `Table.read` reads back.
 """
 
 from common.docs   import StaleRegion
+from json          import dumps
 from pathlib       import Path
 from pydantic_core import from_json
 from pytest        import mark, param, raises
 from subprocess    import CalledProcessError
 
 from tidemark.citations.schemas import Bibliography
-from tidemark.docs.outputs      import Document, Footnotes, Layout, Region, Table
+from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Region, Table
 
 
 def test_a_document_is_written_whole_and_then_found_in_step(tmp_path: Path):
@@ -156,6 +158,41 @@ def test_a_page_without_one_ordered_pair_of_markers_raises(
         stale("| **Column** |\n|---|").spliced(page)
 
 
+@mark.parametrize(
+    "rows, notes",
+    [
+        param(
+            [["`gh`", "`2.101.0`", "The CLI"], ["`uv`", "`0.12.13`", "The runner"]],
+            {"`gh`": "The CLI", "`uv`": "The runner"},
+            id = "rows"
+        ),
+        param([], {}, id="no row"),
+        param(
+            [["`gh`", "`2.101.0`", r"Run `gh \| sh`"]],
+            {"`gh`": r"Run `gh \| sh`"},
+            id = "an escaped pipe"
+        )
+    ]
+)
+def test_a_noted_region_renders_from_the_last_cell_beside_each_first_cell(
+    notes : dict[str, str],
+    rows  : list[list[str]]
+):
+    """
+    Asserts a noted region hands its render the last cell of each row the
+    page holds between its markers, keyed by the row's first cell and kept
+    as the Markdown it holds, and replaces only that text.
+    """
+    page = (
+        "before\n\n<!-- tidemark-pins -->\n\n{}\n\n"
+        "<!-- /tidemark-pins -->\n\nafter\n"
+    )
+
+    assert Noted(name="pins", page=Path("pins.md"), rendered=dumps).spliced(
+        page.format(Table(headers=["Pin", "Value", "Note"], rows=rows))
+    ) == page.format(dumps(notes))
+
+
 def test_a_region_is_named_for_the_markers_its_page_carries(tmp_path: Path):
     """
     Asserts that `Region.named` returns the part after `tasks-` in the name
@@ -172,6 +209,29 @@ def test_a_region_is_named_for_the_markers_its_page_carries(tmp_path: Path):
     )
 
     assert Region.named(page, "tasks-") == ["data", "site"]
+
+
+@mark.parametrize(
+    "table",
+    [
+        param(
+            Table(headers=["Check", "Hint"], rows=[["`a`", "b"], ["`c`", "d"]]),
+            id = "rows"
+        ),
+        param(Table(headers=["Check"], rows=[]), id="no row"),
+        param(
+            Table(headers=["Pin", "Note"], rows=[["`a`", Table.cell("Run `a | b`.")]]),
+            id = "an escaped pipe"
+        )
+    ]
+)
+def test_a_table_reads_back_as_it_was_written(table: Table):
+    """
+    Asserts a table read from the Markdown it writes holds the same headers
+    and cells, a pipe `Table.cell` escaped among them, so a region can keep
+    a column written by hand.
+    """
+    assert Table.read(str(table)) == table
 
 
 def test_a_table_bolds_its_headers_and_rules_them_off_from_its_rows():
