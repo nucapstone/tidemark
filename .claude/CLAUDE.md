@@ -293,8 +293,7 @@ tidemark/
 ├── .claude/                      agents, hooks, settings.json, and skills, each a link into
 │                                 the worktree workspace:link last ran in
 ├── docs/
-│   ├── unfiled/                  Issue specs awaiting one last review, one folder per milestone
-│   │   └── <milestone>/          0.1/, 0.2/, and so on, named for the milestone each spec is planned for
+│   ├── unfiled/                  Issue specs staged for the user's review before /file files them
 │   ├── papers/                   The PDF of each study in the bibliography, named for its BibTeX key
 │   ├── identity/                 The monogram source, the Young Serif file, and the script that renders the marks
 │   ├── boards/                   The source of the board a session publishes for each visual decision

@@ -1,12 +1,12 @@
 ---
 name: file
 description: File an unfiled tidemark spec as a GitHub issue, or replace the body of an issue already filed, which is the one route either change takes. Checks the draft through `drafts:lint` and the writing style, raises the approval modal, files or replaces the body, wires each `depends` entry as a blocking edge, and reads the issue back against the draft. Invoke when the user asks to file a spec, file a folder of specs, or edit an issue's body.
-argument-hint: <an unfiled spec's path such as docs/unfiled/0.3/landing-page.md, or an issue number such as 12>
+argument-hint: <an unfiled spec's path such as docs/unfiled/landing-page.md, or an issue number such as 12>
 ---
 
 You are filing an issue spec for `tidemark`, or replacing the body of an issue already filed. The argument is **$ARGUMENTS**, where a path names an unfiled spec under the parent-level `docs/unfiled/` and a number names an issue on `nucapstone/tidemark`.
 
-This skill is the one route by which an issue is filed or its body is edited. The Bash hook therefore denies a `gh issue create` or a `gh issue edit` whose body arrives inline, through the editor, through the browser, or through a `gh api` write, and one whose `--body-file` fails the checks `drafts:lint` holds a spec to. A folder sweep runs this skill once per spec, filing each spec's blockers before the spec that names them.
+This skill is the one route by which an issue is filed or its body is edited. The Bash hook therefore denies a `gh issue create` or a `gh issue edit` whose body arrives inline, through the editor, through the browser, or through a `gh api` write, and one whose `--body-file` fails the checks `drafts:lint` holds a spec to. Several staged specs file through this skill one at a time, each spec's blockers before the spec that names them.
 
 The draft is published prose and takes the full conventions at `.claude/docs/writing-style.md` and `.claude/docs/spec-writing.md`, whereas a report to the user takes the narrower set at Talking to the User. The checks run adversarially, presuming the draft carries one violation the lint catches and one it cannot, so the reading round in Step 1 runs even when the lint prints `clean`.
 
@@ -23,7 +23,7 @@ Every step reads one draft, meaning a Markdown file opening on the frontmatter `
 
 | **Argument** | **The Draft** |
 |---|---|
-| An unfiled spec's path | *The spec itself, under the parent-level `docs/unfiled/<milestone>/`* |
+| An unfiled spec's path | *The spec itself, under the parent-level `docs/unfiled/`* |
 | An issue's number | *A scratch file holding the issue's title, labels, and blockers as frontmatter above its current body* |
 
 For a number, confirm the issue's author against Hard Rule 2 and read its state, since Step 1 treats a closed issue's title differently:
@@ -57,7 +57,7 @@ Run each check below over the draft and fix what it finds in the draft itself, t
 
 ## Step 2: Present the Draft
 
-For a spec not yet filed, read the one open milestone, and stop where the query prints none or several, since filing takes the open milestone rather than the folder a spec sat in:
+For a spec not yet filed, read the one open milestone, and stop where the query prints none or several, since filing takes the open milestone:
 
 ```bash
 gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq '.[].title'

@@ -39,13 +39,13 @@ CLEARED = [
 FINDINGS = [
     param("A note at /Users/me/x.md", "local-only path", "/Users/", id="home-absolute"),
     param(
-        "The spec at docs/unfiled/0.2/x.md",
+        "The spec at docs/unfiled/x.md",
         "local-only path",
         "docs/unfiled/",
         id = "unfiled-spec"
     ),
     param(
-        "See [notes](docs/unfiled/0.3/x.md) here",
+        "See [notes](docs/unfiled/x.md) here",
         "local-only path",
         "docs/unfiled/",
         id = "relative-link-to-a-spec"
@@ -87,7 +87,7 @@ FINDINGS = [
     param("It is, namely, this", "banned word", "namely", id="banned-word-in-commas"),
     param("It is a FOOTGUN", "banned word", "footgun", id="banned-word-upper"),
     param(
-        "The spec at `docs/unfiled/0.2/x.md` says so.",
+        "The spec at `docs/unfiled/x.md` says so.",
         "local-only path",
         "docs/unfiled/",
         id = "backticked-path"
