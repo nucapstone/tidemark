@@ -5,10 +5,8 @@ workspace, a push to main or a forced push, a stash another session can
 reach, a notebook write, any command that removes a file, and an issue filed
 or edited around `/file`. Otherwise it returns the commit advisory, the
 merge advisory when a command merges `main` into the branch, the PR body
-advisory ahead of a draft lint, a `gh pr create`, or a `gh pr edit`, the
-sandbox advisory when a call keeps a command `excludedCommands` names inside
-the sandbox, and the advisory the path rules attach to each file the command
-writes.
+advisory ahead of a draft lint, a `gh pr create`, or a `gh pr edit`, and the
+advisory the path rules attach to each file the command writes.
 """
 
 from collections.abc import Iterator
@@ -21,7 +19,6 @@ from hooks.git      import Git
 from hooks.options  import program
 from hooks.paths    import Checkout
 from hooks.protocol import Request, Verdict
-from hooks.sandbox  import Sandbox
 from hooks.shell    import Script
 
 
@@ -136,7 +133,6 @@ def run(request: Request) -> Verdict:
         or (args[:1] == ("mise",) and "drafts:lint" in args)
         for args in script.commands
     )
-    kept = Sandbox.declared().keeps(script)
 
     return Verdict.merged(
         *(
@@ -148,6 +144,5 @@ def run(request: Request) -> Verdict:
         Verdict(advice=("commit",)) if commits else Verdict(),
         Verdict(advice=("merge",)) if merges(calls) else Verdict(),
         Verdict(advice=("pr",)) if drafts else Verdict(),
-        Verdict(advice=("sandboxed",)) if kept else Verdict(),
         *(checkout.rule(resolve(here, path)) for path in script.writes)
     )

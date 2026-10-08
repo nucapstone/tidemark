@@ -6,7 +6,8 @@ runs near it, count the passes whose swath covers each gauge, and list every
 look due at each gauge.
 """
 
-from polars import Float64, Int64, coalesce, col, int_ranges, lit
+from concurrent.futures import ProcessPoolExecutor
+from polars             import Float64, Int64, coalesce, col, int_ranges, lit
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import Instant, KEY, StationFrame
@@ -16,7 +17,6 @@ from tidemark.pipeline.graph  import checked
 from tidemark.swot.frames     import CountFrame, CountSchema, CrossingFrame, CrossingSchema, CycleFrame, CycleSchema
 from tidemark.swot.frames     import DistanceFrame, DistanceSchema, GroundTrackFrame, GroundTrackSchema, Half, LookFrame
 from tidemark.swot.frames     import LookSchema, PassSchema, TrackFrame
-from tidemark.swot.processes  import processes
 from tidemark.swot.schemas    import Reach, Subset
 
 
@@ -303,5 +303,5 @@ def tracks(catalog: Catalog, config: PipelineConfig) -> TrackFrame:
                   fetch kept each pass around.
         config  : The settings naming the collection and the file.
     """
-    with processes() as cores:
+    with ProcessPoolExecutor() as cores:
         return Subset.over(catalog, config).tracks(cores)

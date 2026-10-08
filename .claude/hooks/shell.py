@@ -40,16 +40,12 @@ class Script:
     script's commands sitting one level deeper than every command before
     them, `joins` holds the operator `joined` reads for each command, and
     `writes` holds the destination of each redirection and each file-writing
-    command as written on the command line. `shapes` holds the node type
-    of each pipeline, substitution, subshell, control-flow block, and
-    redirection other than one copying a file descriptor, and of each
-    variable a command sets ahead of its name, in source order.
+    command as written on the command line.
     """
 
     commands : tuple[tuple[str, ...], ...]
     depths   : tuple[int, ...]
     joins    : tuple[str, ...]
-    shapes   : tuple[str, ...]
     writes   : tuple[str, ...]
 
     @staticmethod
@@ -58,8 +54,7 @@ class Script:
         """
         Builds the bash parser and the query in `command.scm` once per
         process, the query capturing every command, the file each writing
-        redirection names, each heredoc body and here-string, and each shape
-        `shapes` names.
+        redirection names, and each heredoc body and here-string.
         """
         bash  = Language(language())
         query = Path(__file__).with_name("command.scm").read_text(encoding="utf-8")
@@ -79,7 +74,6 @@ class Script:
         joins    = []
         writes   = list(map(word, nodes["redirect"]))
         bodies   = list(map(word, nodes["body"]))
-        shapes   = [node.type for node in nodes["shape"]]
         scripts  = []
 
         for node in nodes["command"]:
@@ -106,14 +100,12 @@ class Script:
             commands += inner.commands
             depths   += [deepest + nested for nested in inner.depths]
             joins    += inner.joins
-            shapes   += inner.shapes
             writes   += inner.writes
 
         return cls(
             commands = tuple(commands),
             depths   = tuple(depths),
             joins    = tuple(joins),
-            shapes   = tuple(shapes),
             writes   = tuple(writes)
         )
 
@@ -496,14 +488,14 @@ def argv(node: Node) -> tuple[str, ...]:
 
 def captures(command: str) -> dict[str, list[Node]]:
     """
-    Collects the `command`, `redirect`, `body`, and `shape` nodes the query
-    captures from `command`, each list in source order.
+    Collects the `command`, `redirect`, and `body` nodes the query captures
+    from `command`, each list in source order.
     """
     parser, query = Script.grammar()
     found = QueryCursor(query).captures(parser.parse(command.encode()).root_node)
     return {
         name: sorted(found.get(name, []), key=attrgetter("start_byte"))
-        for name in ("body", "command", "redirect", "shape")
+        for name in ("body", "command", "redirect")
     }
 
 

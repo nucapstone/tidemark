@@ -69,7 +69,7 @@ git -C ~/Documents/Projects/tidemark/.bare worktree remove ../worktrees/<NN>-<sl
 git -C ~/Documents/Projects/tidemark/.bare branch -D <NN>/<slug>
 ```
 
-Substitute the resolved directory and branch names, and run each command as a call of its own, because `worktree remove` is not on the sandbox's excluded list, so a call it shares keeps `branch -D` inside the sandbox, per `.claude/docs/reproducibility.md` → The Sandbox.
+Substitute the resolved directory and branch names. The two commands may be `&&`-chained.
 
 This deletion proceeds without a fresh approval prompt, because the user already authorized cleanup by reporting the merge and invoking this skill, and Steps 2 and 3 confirmed nothing is at stake. Asking again here would be redundant. Stop and report to the user only when a gate fails.
 
@@ -85,7 +85,7 @@ mv ~/Documents/Projects/tidemark/worktrees/<NN>-<slug> "$(mktemp -u /tmp/tidemar
 git -C ~/Documents/Projects/tidemark/.bare branch -D <NN>/<slug>
 ```
 
-The `mv` names the exact de-registered directory and nothing above it, and each command runs as a call of its own, as in Step 4.
+The `mv` names the exact de-registered directory and nothing above it.
 
 ## Step 5: Clear the Issue's Scratch
 
@@ -105,10 +105,10 @@ Show the resulting pool so the user sees the worktree is gone:
 git -C ~/Documents/Projects/tidemark/.bare worktree list
 ```
 
-Report which worktree and branch were removed in one line, and which scratch directories were cleared or left in another. If a remote branch lingered past the squash-merge, mention it and offer the explicit-approval recipe rather than running it, which deletes the branch's ref through the REST API as a call of its own, since a push written with `-C` stays inside the sandbox, per `.claude/docs/reproducibility.md` → Commands Outside the Sandbox:
+Report which worktree and branch were removed in one line, and which scratch directories were cleared or left in another. If a remote branch lingered past the squash-merge, mention it and offer the explicit-approval recipe rather than running it:
 
 ```bash
-gh api -X DELETE repos/nucapstone/tidemark/git/refs/heads/<NN>/<slug>
+git -C ~/Documents/Projects/tidemark/.bare push origin --delete <NN>/<slug>
 ```
 
 Stop there, because milestone closing and starting the next issue are the user's separate calls rather than part of cleanup.

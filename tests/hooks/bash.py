@@ -16,7 +16,7 @@ ADVISORIES = [
     param(
         f"git -C {SCRATCH} fetch --depth=1",
         ROOT,
-        ("sandboxed",),
+        (),
         id = "shallow-fetch-through-C-to-scratch"
     ),
     param("git fetch --unshallow origin", ROOT, (), id="unshallow"),
@@ -89,7 +89,7 @@ ADVISORIES = [
     param(
         "cd /tmp/x && git log --oneline | head -3 && git fetch --depth 1 origin",
         ROOT,
-        ("sandboxed",),
+        (),
         id = "shallow-fetch-after-a-pipeline-joined-to-a-cd"
     ),
     param("git checkout -b 12/x origin/main", ROOT, (), id="checkout-new-branch"),
@@ -100,13 +100,6 @@ ADVISORIES = [
         (),
         id = "checkout-new-branch-in-a-cluster"
     ),
-    param(
-        "cd /tmp/x && mise format",
-        ROOT,
-        ("sandboxed",),
-        id = "formatter-kept-inside-the-sandbox"
-    ),
-    param("mise format", ROOT, (), id="formatter-alone-in-its-call"),
     param("env -u HOME ls", ROOT, (), id="env-option-value-before-a-command"),
     param("sudo -u root ls", ROOT, (), id="sudo-option-value-before-a-command"),
     param("sudo --login ls", ROOT, (), id="sudo-flag-before-a-command"),
@@ -1280,4 +1273,4 @@ def test_bash_reads_a_body_file_from_the_directory_the_command_reaches(
     (tmp_path / "body.md").write_text(f"{lead}\n", encoding="utf-8")
     command = f"cd {tmp_path} && gh issue create --title x --body-file body.md"
 
-    assert Payload.bash(command, ROOT).verdict().deny == deny
+    assert Payload.bash(command, ROOT).verdict() == Verdict(deny=deny)

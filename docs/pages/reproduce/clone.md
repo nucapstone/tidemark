@@ -42,29 +42,6 @@ A bare `tidemark` is found only in a shell running [`mise activate`](https://mis
 
 `uv` is held to the same standard as `mise`, in that it never downloads an interpreter of its own and refuses a `uv.lock` that lags `pyproject.toml`, rather than rewriting it, while `--exact` removes any package the lockfile no longer names. A clone therefore runs on the versions the lockfiles name, or stops with an error that says which file is behind.
 
-### On Linux
-
-On Linux, WSL included, the Claude Code hooks read each payload through [`jq`](https://jqlang.org/), and [Claude Code's sandbox](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) runs every command through `bubblewrap` and `socat`. Ubuntu's WSL image carries no `jq` or `socat`, and its desktop image carries no `socat`. The repository's `.claude/settings.json` stops Claude Code at startup where the sandbox cannot start, so one line installs whichever of them a machine lacks:
-
-```bash
-sudo apt install -y bubblewrap jq socat
-```
-
-On Ubuntu 24.04 and later, WSL included, AppArmor can stop bubblewrap from creating the user namespaces the sandbox needs. Where `sysctl kernel.apparmor_restrict_unprivileged_userns` prints `1`, add the AppArmor profile the sandboxing page's [setup for Linux and WSL 2](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) gives for `bwrap`, which applies to `bwrap` alone rather than to the commands it runs, and reload AppArmor:
-
-```bash
-sudo tee /etc/apparmor.d/bwrap > /dev/null <<'EOF'
-abi <abi/4.0>,
-include <tunables/global>
-
-profile bwrap /usr/bin/bwrap flags=(unconfined) {
-  userns,
-  include if exists <local/bwrap>
-}
-EOF
-sudo systemctl reload apparmor
-```
-
 ### On Windows
 
 *Tidemark* runs on macOS and Linux, and on Windows, it runs in the Linux that [WSL 2](https://learn.microsoft.com/windows/wsl/install) provides, so a Windows machine first sets that Linux up:
@@ -72,9 +49,7 @@ sudo systemctl reload apparmor
 1. Open PowerShell as an administrator, run `wsl --install`, and restart, which installs WSL 2 with Ubuntu
 2. Open Ubuntu from the Start menu and choose the Linux username and password it asks for on its first launch
 3. Inside Ubuntu, run the Linux line under [Install the Toolchain](#install-the-toolchain), `curl -fsSL https://mise.run/bash | sh`, which installs `mise` and activates it in bash, then open a new Ubuntu terminal
-4. Run the line under [On Linux](#on-linux), `sudo apt install -y bubblewrap jq socat`, and add the AppArmor profile it describes where the `sysctl` check there prints `1`
-
-Claude Code runs inside Ubuntu as well, installed there as on any Linux. Its sandbox runs on macOS, Linux, and WSL 2 alone, and the repository's `.claude/settings.json` stops it at startup wherever the sandbox cannot start, native Windows included, which [Claude Code's sandboxing page](https://code.claude.com/docs/en/sandboxing) explains.
+4. Run `sudo apt install -y jq`, which installs the [`jq`](https://jqlang.org/) that the Claude Code hooks read each payload through, since a fresh Ubuntu does not carry it
 
 Every command on this page then runs from Ubuntu, with the clone in the Linux home directory, rather than under `/mnt/c`, since Microsoft [advises keeping files in the WSL file system](https://learn.microsoft.com/windows/wsl/filesystems) when working from a Linux command line. An editor installed on Windows opens the clone through its WSL support, such as VS Code's [WSL extension](https://code.visualstudio.com/docs/remote/wsl), which `code .` starts from inside the clone.
 
@@ -87,17 +62,15 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 | **Check** | **What It Confirms** | **When It Fails** |
 |---|---|---|
 | `activated` | *`mise` is activated in the shell, which is what puts `.mise/bin` on the path* | On macOS, run `curl -fsSL https://mise.run/zsh \| sh`, and on Linux, WSL included, run `curl -fsSL https://mise.run/bash \| sh`, then open a new terminal, since activation reaches only a shell started after it. Where `mise` came from elsewhere, such as Homebrew, run `echo 'eval "$(mise activate zsh)"' >> ~/.zshrc`, or the bash form with `~/.bashrc`, in place of the installer |
-| `claude` | *Claude Code, wherever it is installed, is 2.1.290 or later, the release the sandbox in `.claude/settings.json` is written against* | Run `claude update`, or update Claude Code through whatever installed it, such as mise or Homebrew, then start a new session |
 | `clone` | *The clone carries its full history rather than a shallow copy of it* | Run `git fetch --unshallow origin` to download the rest of the history |
 | `coops` | *The NOAA CO-OPS Data API answers, so a catalog rebuild can read each NOAA station's metadata* | Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning `mise run data:catalog` |
 | `earthdata` | *A NASA Earthdata login is available and has not expired* | Once the `urs` and `venv` checks pass, run `mise run data:login` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well |
 | `erddap` | *The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauges' series* | Check https://data.neracoos.org/erddap/status.html for an outage before rerunning the fetch |
 | `hohonu` | *The Hohonu dashboard answers, so a catalog rebuild can read each gauge's sensor type and position* | Check https://dashboard.hohonu.io/ for an outage before rerunning `mise run data:catalog` |
-| `jq` | *`jq` is installed, which `.claude/hooks/hook.sh` reads each hook payload's `cwd` through* | On Ubuntu, WSL included, run `sudo apt install -y bubblewrap jq socat`, which installs it beside the sandbox's two packages, and elsewhere install it through the system's package manager |
+| `jq` | *`jq` is installed, which `.claude/hooks/hook.sh` reads each hook payload's `cwd` through* | On Ubuntu, WSL included, run `sudo apt install -y jq`, and elsewhere install it through the system's package manager |
 | `lockfile` | *`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, and no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins* | Run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package a published advisory names to the version the advisory gives as fixed. Where `uv audit` or `bun audit` could not reach its advisory database, rerun once the network is back |
 | `opendap` | *PO.DAAC's OPeNDAP service answers, so a fetch can request the lines of each SWOT pass near the gauges* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `podaac` | *PO.DAAC's archive answers, so a fetch can download the whole of each SWOT pass the OPeNDAP service does not serve* | Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch |
-| `sandbox` | *On Linux, `bubblewrap` and `socat` are installed, which Claude Code's sandbox runs every Bash command a session starts through* | On Ubuntu, WSL included, run `sudo apt install -y bubblewrap jq socat`, which installs both beside the `jq` the hooks read, and elsewhere install both through the system's package manager |
 | `urs` | *Earthdata Login answers, so a fetch can get the token it needs* | Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch |
 | `venv` | *`.venv` was built on the interpreter `.mise/config.toml` pins* | Run `mise x -- uv venv --clear` and then `mise x -- uv sync`, which rebuild `.venv` on the interpreter `mise` pins, since `uv sync` alone keeps a `.venv` whose interpreter still meets `requires-python` |
 | `workspace` | *The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, and skills from* | Run `mise run workspace:link` from an up-to-date worktree, which links what a session reads from its `.claude/` into that directory |

@@ -44,7 +44,6 @@ REPOSITORY = {
     "pr"           : Payload.bash("gh pr edit 55 --body-file body.md", ROOT),
     "published"    : Payload.edit(ROOT / "docs/pages/index.md"),
     "python"       : Payload.edit(ROOT / "src/tidemark/storage/store.py"),
-    "sandboxed"    : Payload.bash("gh api user | grep login", ROOT),
     "session"      : Payload.session(),
     "skill"        : Payload.skill("build"),
     "tasks"        : Payload.edit(ROOT / ".mise/tasks/py/test"),

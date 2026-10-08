@@ -1,5 +1,5 @@
 {
-    "hooks": {
+    "hooks"          : {
         "PreToolUse": [
             {
                 "matcher" : "Bash|Edit|EnterWorktree|NotebookEdit|Skill|Write",
@@ -49,53 +49,5 @@
             }
         ]
     },
-
-    "sandbox": {
-        "allowUnsandboxedCommands"     : false,
-        "enableWeakerNetworkIsolation" : true,
-        "enabled"           : true,
-        "failIfUnavailable" : true,
-
-        "excludedCommands": [
-            "gh *", "git -C ~/Documents/Projects/tidemark/.bare branch -D *",
-            "git checkout *", "git fetch *",
-            "git ls-remote *", "git merge *",
-            "git pull *", "git push *",
-            "mise bump *", "mise format *",
-            "mise lift *", "mise run data:browse *",
-            "mise run data:login *", "mise run data:login:aviso *",
-            "mise run data:login:earthdata *", "mise run gha:save *",
-            "mise run gha:sync:labels *", "mise run gha:sync:rulesets *",
-            "mise run lock:lift *", "mise run repo:bump *",
-            "mise run site:serve *", "mise run workspace:link",
-            "mise serve *", "mise x -- uv run --locked python -m http.server *"
-        ],
-
-        "filesystem": {
-            "allowWrite": [
-                "/private/tmp", "/tmp", "~/.cache/mise",
-                "~/.cache/uv", "~/.local/share/mise",
-                "~/.local/state/mise", "~/Documents/Projects/tidemark/docs/unfiled",
-                "~/Documents/Projects/tidemark/worktrees", "~/Library/Caches/mise"
-            ]
-        },
-
-        "network": {
-            "allowedDomains": [
-                "api.crossref.org", "api.github.com",
-                "api.osv.dev", "api.tidesandcurrents.noaa.gov",
-                "api.waterdata.usgs.gov", "archive.swot.podaac.earthdata.nasa.gov",
-                "cmr.earthdata.nasa.gov", "d176wrl3f7yqfo.cloudfront.net",
-                "dashboard.hohonu.io", "data.neracoos.org",
-                "doi.org", "files.pythonhosted.org",
-                "github.com", "mise-versions.jdx.dev",
-                "nodejs.org", "opendap.earthdata.nasa.gov",
-                "pypi.org", "registry.npmjs.org",
-                "release-assets.githubusercontent.com", "tds-odatis.aviso.altimetry.fr",
-                "unofficial-builds.nodejs.org", "urs.earthdata.nasa.gov"
-            ]
-        }
-    },
-
-    "skillOverrides": {"build": "name-only"}
+    "skillOverrides" : {"build": "name-only"}
 }

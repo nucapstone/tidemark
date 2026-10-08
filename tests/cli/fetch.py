@@ -113,7 +113,7 @@ def threaded(monkeypatch: MonkeyPatch):
     """
     monkeypatch.setattr(
         import_module("tidemark.cli.fetch"),
-        "processes",
+        "ProcessPoolExecutor",
         ThreadPoolExecutor
     )
 

@@ -1,6 +1,6 @@
 # Reproducibility and Repository Shape
 
-The repository is graded on whether a peer can reproduce its results from the command line, end to end, six months from now, and the same bar is what makes it worth handing to the stakeholder after the semester. This file holds what the repository carries, how a dependency and a data file arrive, where every cache lives, what a session's commands may write and reach, what the task tree promises, and how the promise is proven from a fresh clone.
+The repository is graded on whether a peer can reproduce its results from the command line, end to end, six months from now, and the same bar is what makes it worth handing to the stakeholder after the semester. This file holds what the repository carries, how a dependency and a data file arrive, where every cache lives, what the task tree promises, and how the promise is proven from a fresh clone.
 
 ## The Repository's Contents
 
@@ -115,91 +115,6 @@ The settings below hold a machine to the pinned toolchain, where the `[tool.uv]`
 
 There is no `.python-version`, because the pin lives in `.mise/config.toml` and `requires-python` in the manifest.
 
-## The Sandbox
-
-Every command a session runs through the Bash tool runs inside Claude Code's [sandbox](https://code.claude.com/docs/en/sandboxing), which the operating system enforces on the command and on every process it starts, through Seatbelt on macOS and bubblewrap on Linux and WSL 2. The sandbox is the boundary and the Bash hook is the guard on phrasing, in that the hook reads a command's text the way a permission rule does, whereas the sandbox holds whatever the command runs to the paths and hosts below. A write or a connection the sandbox refuses is therefore the sandbox working rather than a defect to route around, so the session names the path or the host to the user instead of trying the command in another form. The one exception is a GitHub call the sandbox kept inside because its call held something besides it, such as a `cd`, a pipe, or another command, which runs again as a call of its own, per Commands Outside the Sandbox below. Claude Code runs every hook outside the sandbox, so the sweep clears scratch whatever the sandbox allows.
-
-The `sandbox` block in `.claude/settings.json` sets the boundary through the keys the [settings reference](https://code.claude.com/docs/en/settings-reference#sandbox-settings) documents:
-
-| **Key** | **Value** | **What It Does** |
-|---|---|---|
-| `enabled` | `true` | *Runs every Bash command inside the sandbox* |
-| `allowUnsandboxedCommands` | `false` | *Ignores a retry outside the sandbox, so a command the sandbox refuses stays refused unless `excludedCommands` names it* |
-| `failIfUnavailable` | `true` | *Stops Claude Code at startup on a machine where the sandbox cannot start, such as a Linux or WSL 2 machine without the `bubblewrap` and `socat` packages the sandboxing page's [Linux setup](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) installs, which the `sandbox` check in `mise doctor project` looks for* |
-| `enableWeakerNetworkIsolation` | `true` | *Lets a command on macOS reach the system's TLS trust service, `com.apple.trustd.agent`, which mise, lychee, and zizmor each verify a certificate through, since each links Apple's Security framework, so a `mise install` or a `mise lock` on an empty cache, `mise linkcheck --online`, and zizmor's online audits fail without it, where the [settings reference](https://code.claude.com/docs/en/settings-reference#sandbox-enableweakernetworkisolation) says it "reduces security by opening a potential data exfiltration path through the trust service"* |
-| `filesystem.allowWrite` | *The paths below* | *Lets a command write them beside the paths the sandbox already allows* |
-| `network.allowedDomains` | *The hosts below* | *Lets a command reach them through the proxy the sandbox routes every connection through* |
-| `excludedCommands` | *The commands below* | *Runs each outside the sandbox, through the permission flow rather than around it* |
-
-### A Teammate's Own Settings
-
-Claude Code combines each list in this block with the same list in a teammate's `.claude/settings.local.json`, which `.gitignore` keeps out of git, and in their `~/.claude/settings.json`, so an entry there adds a path, a host, or an excluded command beside the repository's, per the settings page's [Lists Merge Instead of Overriding](https://code.claude.com/docs/en/settings#lists-merge-instead-of-overriding). A switch set in `.claude/settings.local.json` overrides the repository's, whereas one set in `~/.claude/settings.json` gives way to it, except a `false` for `allowUnsandboxedCommands`, which holds from either file. The same `false` passed through `--settings` or set in managed settings makes the sandbox admin-required, and Claude Code then ignores every `excludedCommands`, `allowedDomains`, and `allowWrite` entry in the repository's file along with its `true` for `enableWeakerNetworkIsolation`, so each `gh` call, fetch, push, and write above the worktree fails until the teammate's own `~/.claude/settings.json` carries the entries the session needs, per the sandboxing page's [Repository Settings Under an Admin-Required Sandbox](https://code.claude.com/docs/en/sandboxing#repository-settings-under-an-admin-required-sandbox).
-
-The `claude` check in `mise doctor project` holds Claude Code to 2.1.290 or later, the release that brought the last change this section rests on, per the [changelog](https://code.claude.com/docs/en/changelog). From 2.1.277 every command in a call has to match an excluded pattern, from 2.1.285 a teammate's own settings meet the repository's as above, and from 2.1.290 Claude Code asks before an edit to the file a linked settings file points at, which is how the `.claude/settings.json` above the worktrees reaches a worktree.
-
-### Paths a Command Writes
-
-Inside the sandbox a command writes the working directory, the per-user temp directory Claude Code points `TMPDIR` at, and, from a session started in a worktree, the bare clone's shared git directory apart from its `config` and `hooks`. `filesystem.allowWrite` adds the paths the fresh clone `/deliver` proves, `mise verify`, and the data tasks write outside those, whereas every cache the repository's own tools write lands under `.cache/`, per Caches above:
-
-| **Path** | **Written By** |
-|---|---|
-| `/tmp` and `/private/tmp` | *The scratch every experiment starts in, under the name Linux gives it and the name macOS resolves `/tmp` to, since a Seatbelt rule matches the resolved path* |
-| `~/.cache/uv` | *uv's cache, which `uv sync` fills and writes again each time it builds the project itself* |
-| `~/.local/share/mise` and `~/.local/state/mise` | *mise's installed tools beside the shims `mise install` rewrites, and the configs `mise trust` records* |
-| `~/Library/Caches/mise` and `~/.cache/mise` | *mise's cache, on macOS and on Linux* |
-| `~/Documents/Projects/tidemark/docs/unfiled` and `~/Documents/Projects/tidemark/worktrees` | *The unfiled specs `/file` moves and the worktrees `/cleanup` removes, which sit above a session started in a worktree* |
-
-### Hosts a Command Reaches
-
-A command reaches the network only through the sandbox's proxy, which passes each host `network.allowedDomains` lists:
-
-| **Host** | **Reached By** |
-|---|---|
-| `github.com`, `release-assets.githubusercontent.com`, `nodejs.org`, and `unofficial-builds.nodejs.org` | *`mise install`, downloading each tool `.mise/mise.lock` records, with node on a musl Linux coming from `unofficial-builds.nodejs.org`, and git over HTTPS* |
-| `api.github.com` | *zizmor's online audits under `gha:lint` wherever a token is set, and `gh` in a call the sandbox keeps, where `gh` reads its token from a file rather than the keychain* |
-| `mise-versions.jdx.dev` | *`mise install`, reading the release data of the tools it installs* |
-| `pypi.org` and `files.pythonhosted.org` | *`uv sync`* |
-| `api.osv.dev` | *`uv audit` in `lock:check`* |
-| `registry.npmjs.org` | *`bun install` in `site:install`, and `bun audit` in `lock:check`* |
-| `data.neracoos.org` | *`data:fetch:gauges` and `data:catalog`* |
-| `api.tidesandcurrents.noaa.gov` and `dashboard.hohonu.io` | *`data:catalog`* |
-| `cmr.earthdata.nasa.gov`, `urs.earthdata.nasa.gov`, and `opendap.earthdata.nasa.gov` | *`data:fetch:swot`, listing the passes, logging in, and requesting each pass's lines* |
-| `archive.swot.podaac.earthdata.nasa.gov` and `d176wrl3f7yqfo.cloudfront.net` | *`data:fetch:swot`, downloading whole each pass the OPeNDAP service does not serve, from the CloudFront address the archive redirects the download to* |
-| `api.waterdata.usgs.gov` | *The USGS Water Data API, which serves each USGS gauge's water levels* |
-| `tds-odatis.aviso.altimetry.fr` | *AVISO+'s THREDDS server, which serves the SWOT Level 3 product `swot-data.md` describes* |
-| `doi.org` and `api.crossref.org` | *The request for a study's BibTeX that `.github/CONTRIBUTING.md` → Citing a Study sends to `doi.org`, which redirects it to Crossref's API* |
-
-Each check `mise doctor project` runs against a service reaches one of these hosts, and `tests/hooks/settings.py` holds the list to every host those checks, earthaccess's search and login, and the downloads in `.mise/mise.lock` and `uv.lock` name. A host the list leaves out prompts in Manual and `acceptEdits` mode, passes in `bypassPermissions` mode, and is refused in `dontAsk` mode, whereas under auto mode it is reached only where the command names it for the classifier to review, per the sandboxing page's [Hosts Outside Your Allowed Domains](https://code.claude.com/docs/en/sandboxing#hosts-outside-your-allowed-domains). `mise linkcheck --online` reaches every address the site links to, which no list keeps current, so it runs at the `!` prompt, where Claude Code runs a command outside the sandbox even with the retry turned off, per the sandboxing page's [Turn Off the Retry With Strict Sandbox Mode](https://code.claude.com/docs/en/sandboxing#turn-off-the-retry-with-strict-sandbox-mode).
-
-### Commands Outside the Sandbox
-
-`excludedCommands` runs each command below outside the sandbox, where it needs a credential, a port, or a path that no setting opens inside it:
-
-| **Command** | **Why It Runs Outside** |
-|---|---|
-| `gh`, `git fetch`, `git pull`, `git push`, and `git ls-remote` | *Each reaches GitHub with the credential `gh` and git keep, which macOS holds in the keychain, a store no sandbox setting opens* |
-| `mise bump`, `mise lift`, and their full names, `mise run repo:bump` and `mise run lock:lift`, beside `mise run gha:sync:labels` and `mise run gha:sync:rulesets` | *Each calls `gh` inside its task, which `gh *` never reaches, since a pattern matches the text of a call rather than the programs a task runs* |
-| `mise run gha:save` | *It runs one `gh` read and writes what it prints to the file named first, since `gh` takes no flag naming an output file and a redirection keeps the call inside the sandbox* |
-| `mise serve`, `mise run site:serve`, `mise run data:browse`, and the `mise x -- uv run --locked python -m http.server` line `.claude/agents/graybeard.md` serves a built site through | *Each listens on a local port, which the sandbox refuses to bind on macOS and keeps private to the command on Linux and WSL 2, so a browser on the same machine never reaches it* |
-| `mise run data:login` | *It writes the login to `~/.netrc` and creates `~/.urs_cookies` and `~/.dodsrc`, three files in the home directory `allowWrite` leaves out, and where no variable carries a login it prompts, which a teammate answers by running it at the `!` prompt* |
-| `mise format` | *It rewrites the hook package under `.claude/hooks/`, a [protected path](https://code.claude.com/docs/en/sandboxing#protected-paths) the sandbox denies a write to whatever `allowWrite` says* |
-| `mise run workspace:link` | *It repoints the links in the `.claude` above the worktrees, which the sandbox protects in every directory above the working one* |
-| `git -C ~/Documents/Projects/tidemark/.bare branch -D` | *It rewrites the bare clone's `config`, which the sandbox denies from a linked worktree, so a delete inside the sandbox removes the branch and leaves its section in `config` behind* |
-| `git merge` and `git checkout` | *Replacing a file under a protected path such as `.claude/skills/` fails inside the sandbox with `unable to unlink old`* |
-
-- A pattern matches the text of each command in a call, as written, and a call runs outside only where a pattern covers every command in it, so `git -C <directory> push`, `mise -C <directory> format`, a `gh` call behind `GH_REPO=nucapstone/tidemark`, and a `gh` call piped into `grep` or `base64` all stay inside
-- Claude Code keeps a call inside whatever the patterns say where it holds a `cd`, `pushd`, or `popd`, a command substitution or a subshell, a control-flow block such as `if` or `for`, or a redirection other than one that only duplicates a file descriptor, as `2>&1` does, per the [`excludedCommands` reference](https://code.claude.com/docs/en/settings-reference#sandbox-excludedcommands)
-- A recipe therefore runs an excluded command as a call of its own, with any `cd` as a call before it, passes `--repo` to `gh` rather than setting `GH_REPO`, filters what `gh` prints through `--jq` rather than a pipe, and saves a read to a file through `mise run gha:save` rather than a redirection
-- A `cd` carries over to the next call in the main session alone, and only into a directory inside the one the session started in or a working directory added to it, so a subagent runs an excluded command from the directory its session started in, and a recipe that needs another directory, such as the bare clone, runs in the main session
-- A GitHub call the sandbox kept inside fails on macOS, `git` with `could not read Username` and `gh` with a `401`, and it runs again as a call of its own, the one refusal a session answers by retrying
-- `hooks.bash` returns the `sandboxed` advisory whenever it reads an excluded command in a call that stays inside, naming these forms, and never denies the call
-- `git worktree add` with a path that is absolute, starts with `~`, or holds a `..` segment stays inside the sandbox whatever the list says, so `.claude/docs/git-workflow.md` → Creating an Issue Worktree runs from a session started at the parent level, where the bare clone sits inside the working directory, whereas from a session started in a worktree the new worktree lands without its upstream
-- A file under a protected path that no command can write inside the sandbox is edited through the Edit or Write tool, which runs outside the sandbox and passes through the permission flow
-
-### Process Pools on macOS
-
-`ProcessPoolExecutor` checks the system's semaphore limit as it is constructed through `os.sysconf("SC_SEM_NSEMS_MAX")`, a read the sandbox's Seatbelt profile refuses on macOS with `PermissionError`, which the check lets through. `data:fetch:swot` and the tracks step in `tidemark.swot.steps` therefore open their pools through `processes` in `tidemark.swot.processes`, which reads that refusal as a limit that cannot be known, the change [python/cpython#155912](https://github.com/python/cpython/issues/155912) proposes for the check itself.
-
 ## The Pipeline DAG
 
 Every analysis step after the fetch is an [Apache Hamilton](https://hamilton.apache.org/) node, meaning a function whose parameters name its inputs, declared in the subpackage of what it produces and driven from `tidemark.pipeline`. The run order therefore comes out of the functions rather than out of a written order, . The driver computes every step again on every run, since the fingerprint its cache under `.cache/hamilton/` files a result by covers the step's own source and inputs and misses a file the graph did not write and the code a step calls. A recorded run writes each table derived from another table into its own directory under `data/runs/` as Parquet, through the savers `Graph.saved` names. The seam sits at the fetch, in that a fetched file's cache is `data/` itself, so the graph begins at the first step that reads a fetched file. Every analytic choice is a field of `PipelineConfig` in `tidemark.pipeline.config`, a [Pydantic](https://docs.pydantic.dev/) model with `extra="forbid"` that steps take as `config`, so a threshold is one named field with a docstring rather than a literal. Hamilton imports every extension it finds installed the first time a module imports its decorators, the matplotlib and pandas ones among them, which adds seconds to the start of every `tidemark` command. `HAMILTON_AUTOLOAD_EXTENSIONS = "0"` in the mise `[env]` block turns that off, and `tidemark.pipeline.graph` loads the polars extension its checks and savers use itself, so it is loaded whether or not a command runs under mise.
@@ -256,20 +171,17 @@ A large file committed by accident is removed from history rather than merely de
 
 Before a release is called ready, prove it reproduces from nothing:
 
-1. Run `git fetch origin` as a call of its own from a checkout of the clone, which brings what GitHub holds into the bare clone
-2. Read the commit GitHub holds for the branch with `gh api repos/nucapstone/tidemark/branches/<branch> --jq .commit.sha`, as a call of its own
-3. Clone the bare clone into a fresh temporary directory outside the workspace and check out the commit step 2 printed, which the clone holds once step 1 has fetched it, since a local clone carries every object the bare clone holds and an agent inside the sandbox cannot clone the private repository from GitHub itself
-4. Unset `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` and set `TERM=dumb`, so the scratch shell prints the way the runner does
-5. Run `mise trust`, so the clone's config is trusted under mise's paranoid mode too, where every non-global config needs explicit trust
-6. Run the block of the README's quickstart that follows mise's installer under `mise x --`, since the scratch shell has not activated mise, then `mise verify`
-7. Run the data tasks and the subcommands the README names
+1. Clone the repository into a fresh temporary directory outside the workspace
+2. Unset `FORCE_COLOR`, `CLICOLOR`, and `COLORTERM` and set `TERM=dumb`, so the scratch shell prints the way the runner does
+3. Run `mise trust`, so the clone's config is trusted under mise's paranoid mode too, where every non-global config needs explicit trust
+4. Run the block of the README's quickstart that follows mise's installer under `mise x --`, since the scratch shell has not activated mise, then `mise verify`
+5. Run the data tasks and the subcommands the README names
 
 ```bash
 scratch=$(mktemp -d /tmp/tidemark-<issue>-repro.XXXXXX)
-git clone ~/Documents/Projects/tidemark/.bare "$scratch/repo"
-cd "$scratch/repo" && git switch --detach <sha> \
-  && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb \
-  && mise trust && mise install && mise x -- tidemark && mise verify
+git clone https://github.com/nucapstone/tidemark.git "$scratch/repo"
+cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
+mise trust && mise install && mise x -- tidemark && mise verify
 ```
 
 The runner sets none of the color variables, whereas the agent's shell exports `FORCE_COLOR=3`. `rich`'s `Console.is_terminal` returns true whenever `FORCE_COLOR` is non-empty, even for a console writing into a buffer, so a console built without `color_system=None` writes escape codes the runner never prints. `no_color=True` alone removes the color and keeps the bold, so a snapshot recorded in that shell holds bold codes the runner's output lacks. `TERM=dumb` in turn stops `rich` from choosing a color system when a command writes to a real terminal. Paste the block whole, because an `unset` applies only to the commands that follow it in the same shell. The clone is a full install of both toolchains, so `mv "$scratch" "$scratch.junk"` runs once its result is reported, and the sweep removes it when the turn ends, per `.claude/docs/git-workflow.md` → Clearing Scratch.

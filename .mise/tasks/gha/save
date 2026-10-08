@@ -1,4 +1,0 @@
-#!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Save what one `gh` read prints to the file named first"
-
-gh "${@:2}" > "$1"

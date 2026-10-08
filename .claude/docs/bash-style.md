@@ -25,7 +25,6 @@ The `#MISE` block beneath the shebang is TOML that mise parses, so it takes the 
 - A `sources` declaration is reserved for a task whose skip is safe, meaning a data fetch whose `outputs` are the files it writes under `data/`, because mise exits zero on a skipped task exactly as on a passing one. `lock:check` and `lock:sync` therefore declare none and run every time. `data:fetch:gauges` and `data:fetch:swot` declare none either, for the reason `.claude/docs/reproducibility.md` → The Task Tree gives
 - A task that deletes what a rerun cannot restore quickly carries a `confirm` prompt. Without a terminal the prompt fails the task, so a script runs `data:clean` only as `mise run --yes data:clean`, with `--yes` ahead of the task name
 - `repo:audit` reads the block back through `mise tasks validate`, and `mise task info <task>` shows what mise resolved from it
-- A flag a task reads itself rather than forwarding is declared in `#USAGE` lines beneath the block, through mise's [usage specification](https://mise.jdx.dev/tasks/task-arguments.html), beside a variadic argument that takes every other word, since a specification naming the flag alone refuses any word it does not declare. mise still hands the flag to the script in `"$@"`, so the script reads the flag from the `usage_` variable mise sets and forwards the variadic argument through `eval "set -- ${usage_options:-}"`, as `site:linkcheck` does for `--online`
 
 ## Line Length
 
@@ -58,7 +57,7 @@ docs/node_modules/.bin/oxlint \
 ## Environment Guards
 
 - A task that behaves differently under GitHub Actions reads `GITHUB_ACTIONS` through a guard rather than a second task, the way `py:lint` chooses `--output-format github` when the variable is set and `text` otherwise, so one task serves both the runner and a developer's terminal and the two never drift apart
-- A variable a task reads from its environment (*`GITHUB_ACTIONS` from the runner, `usage_online` from mise's reading of the `--online` flag `site:linkcheck` declares*) is read with a `${NAME:-}` default where its absence is legitimate locally and bare where the task cannot run without it, so a missing value fails on the line that needs it under `set -u`
+- A variable a task reads from its environment (*`GITHUB_ACTIONS` from the runner, `ONLINE` from a reader checking the external links as well*) is read with a `${NAME:-}` default where its absence is legitimate locally and bare where the task cannot run without it, so a missing value fails on the line that needs it under `set -u`
 
 ## Libraries and Execution
 

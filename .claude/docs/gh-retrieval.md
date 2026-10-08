@@ -40,18 +40,20 @@ The reciprocal `blocking` field lists the issues a given issue unblocks, and `is
 
 ## Sweeping the Merged Corpus
 
-When a phrasing or convention is contested, the established form is whatever the merged corpus already uses, so sweep it before proposing a fix rather than substituting a guess. One paginated call pulls every PR body, flattens each to a single line, and keeps the lines matching a pattern through jq's `test` with the `"i"` flag, which ignores case, so the filter runs inside `gh` rather than in a pipe that would keep the call inside the sandbox:
+When a phrasing or convention is contested, the established form is whatever the merged corpus already uses, so sweep it before proposing a fix rather than substituting a guess. One paginated call pulls every PR body, and flattening each to a single line makes the result greppable:
 
 ```bash
 gh api --paginate '/repos/nucapstone/tidemark/pulls?state=all&per_page=100' \
-  --jq '.[] | "\(.number)\t\(.title)\t\(.body // "" | gsub("\n"; " "))" | select(test("<pattern>"; "i"))'
+  --jq '.[] | "\(.number)\t\(.title)\t\(.body // "" | gsub("\n"; " "))"' \
+  | grep -i '<pattern>'
 ```
 
 Sweeping issue bodies instead takes the `issues` endpoint with the PRs filtered out, which that endpoint also returns:
 
 ```bash
 gh api --paginate '/repos/nucapstone/tidemark/issues?state=all&per_page=100' \
-  --jq '.[] | select(.pull_request == null) | "\(.number)\t\(.title)\t\(.body // "" | gsub("\n"; " "))" | select(test("<pattern>"; "i"))'
+  --jq '.[] | select(.pull_request == null) | "\(.number)\t\(.title)\t\(.body // "" | gsub("\n"; " "))"' \
+  | grep -i '<pattern>'
 ```
 
-Both calls return the whole corpus in a single request, so a sweep that needs several patterns saves the corpus to a scratch file once, through `mise run gha:save` with the same arguments and no `select`, and greps that file repeatedly.
+Both calls return the whole corpus in a single request, so a sweep that needs several patterns is worth redirecting to a scratch file once and grepping repeatedly.

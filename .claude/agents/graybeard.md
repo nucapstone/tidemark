@@ -35,13 +35,14 @@ A subagent started with `isolation: worktree` gets a worktree branched from `mai
 ```bash
 S=$(mktemp -d /tmp/tidemark-<issue>-graybeard-<lens>.XXXXXX)
 git clone --mirror --quiet "$HOME/Documents/Projects/tidemark/.bare" "$S/mirror"
+git -C "$S/mirror" fetch --quiet https://github.com/nucapstone/tidemark.git '+refs/heads/*:refs/remotes/origin/*'
 mkdir "$S/tree" && git -C "$S/mirror" archive <sha> | tar -xf - -C "$S/tree"
 cd "$S/tree" && git init -q && git add -A
 mise trust && mise x -- uv sync
 ```
 
 - `Bash` keeps no variable from one call to the next, so each later command writes out in full the directory `mktemp` printed and the merge base Step 2 computes, and each command meant for the export opens with `cd <that directory>/tree &&`, since the working directory can also reset between calls
-- The mirror carries the unpushed commit and every branch on GitHub, which a `git fetch origin` brought into the shared clone before you started, run by the build itself or, where the build runs as a subagent, by the session that launched the build, so you fetch nothing yourself and no worktree and no ref in the shared clone moves
+- The mirror carries the unpushed commit from the shared clone and every branch on GitHub from the fetch, so no worktree and no ref in the shared clone moves
 - `git add -A` in the export stages it as the index, so `git diff` afterwards shows a mutation you made and nothing else, and `git show ":${file}" > "$file"` restores a file from that index with no commit and no pathspec checkout
 - A lens running a site task runs `mise run site:install` in the export first
 - Until `mise trust` and `uv sync` finish, the hooks cannot start inside the export and every call there reports a non-blocking error, so the setup runs before anything else
@@ -113,4 +114,4 @@ End on one line naming how many findings the report carries and what the second 
 | A `?` in a `gh api` path globs in zsh | *Quote the whole path* |
 | `python3` is a mise shim that needs `mise trust`, and the system interpreter lacks `tomllib` | *`mise x -- uv run --locked python` from inside the export* |
 | macOS carries no `timeout` | *Bound a slow command by what it reads rather than by a clock* |
-| The Playwright browser refuses a `file:` URL | *Serve the built site with `mise x -- uv run --locked python -m http.server --bind 127.0.0.1 --directory <that directory>/tree/docs/.vitepress/dist` as a call of its own, which runs outside the sandbox, so the browser reaches the port* |
+| The Playwright browser refuses a `file:` URL | *Serve the built site with `mise x -- uv run --locked python -m http.server --bind 127.0.0.1 --directory <that directory>/tree/docs/.vitepress/dist`, which binds the port on this machine alone* |
