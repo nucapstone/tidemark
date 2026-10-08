@@ -41,7 +41,7 @@ mise trust && mise x -- uv sync
 ```
 
 - `Bash` keeps no variable from one call to the next, so each later command writes out in full the directory `mktemp` printed and the merge base Step 2 computes, and each command meant for the export opens with `cd <that directory>/tree &&`, since the working directory can also reset between calls
-- The mirror carries the unpushed commit and every branch on GitHub, which the build's own `git fetch origin` brought into the shared clone before it launched you, so you fetch nothing yourself and no worktree and no ref in the shared clone moves
+- The mirror carries the unpushed commit and every branch on GitHub, which a `git fetch origin` brought into the shared clone before you started, run by the build itself or, where the build runs as a subagent, by the session that launched the build, so you fetch nothing yourself and no worktree and no ref in the shared clone moves
 - `git add -A` in the export stages it as the index, so `git diff` afterwards shows a mutation you made and nothing else, and `git show ":${file}" > "$file"` restores a file from that index with no commit and no pathspec checkout
 - A lens running a site task runs `mise run site:install` in the export first
 - Until `mise trust` and `uv sync` finish, the hooks cannot start inside the export and every call there reports a non-blocking error, so the setup runs before anything else

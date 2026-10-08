@@ -408,6 +408,16 @@ def test_the_project_gates_reach_the_tracked_hooks():
         ),
         param("mise run data:login", True, id="the-login-writing-the-home-directory"),
         param(
+            "mise run data:login:earthdata",
+            True,
+            id = "the-earthdata-login-once-the-login-splits"
+        ),
+        param(
+            "mise run data:login:aviso",
+            True,
+            id = "the-aviso-login-once-the-login-splits"
+        ),
+        param(
             "git -C ~/Documents/Projects/tidemark/.bare branch -D 12/gauge-catalog",
             True,
             id = "a-branch-delete-rewriting-the-bare-clone-config"
