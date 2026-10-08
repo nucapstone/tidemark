@@ -20,7 +20,7 @@ Every comparison starts from where a gauge is and what its readings are measured
 |---|---|---|
 | `title` | `--title` | Sentence case, every code token backticked, and within the title limit under The Checks a Spec Takes |
 | `labels` | One `--label` flag apiece | Names from `.github/labels.toml` verbatim, one per domain the work touches, so a spec often carries two (*a catalog of gauges and their datums takes both `🛟 gauges` and `🌐 geodesy`*). A spec whose work fixes a defect or ends in a finding takes `🦞 bug` or `✨ discovery` beside its domain labels |
-| `depends` | One blocking edge apiece, wired through `gh issue edit --add-blocked-by` per `.claude/docs/issue-deps.md` | Issue numbers, or the slug of a spec not yet filed, which filing maps to the number `gh issue create` returns, and these entries rather than the milestone folders record what a spec waits on |
+| `depends` | One blocking edge apiece, wired through `gh issue edit --add-blocked-by` per `.claude/docs/issue-deps.md` | Issue numbers, or the slug of a spec not yet filed, which filing maps to the number `gh issue create` returns, and these entries record what a spec waits on |
 
 The colons align across the block, and these fields are the whole set. A spec carries no `status`, `owner`, `milestone`, or `reviewer`, because the milestone is set at filing time from the one open milestone and the assignee from whichever teammate takes the issue, and a PR body has no frontmatter at all.
 
