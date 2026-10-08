@@ -44,7 +44,7 @@ A bare `tidemark` is found only in a shell running [`mise activate`](https://mis
 
 ### On Linux
 
-On Linux, WSL included, the Claude Code hooks read each payload through [`jq`](https://jqlang.org/), and [Claude Code's sandbox](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) runs every command through `bubblewrap` and `socat`. Ubuntu's WSL image carries none of the three, and its desktop image carries no `socat`. The repository's `.claude/settings.json` stops Claude Code at startup where the sandbox cannot start, so one line installs whichever of them a machine lacks:
+On Linux, WSL included, the Claude Code hooks read each payload through [`jq`](https://jqlang.org/), and [Claude Code's sandbox](https://code.claude.com/docs/en/sandboxing#set-up-linux-and-wsl2) runs every command through `bubblewrap` and `socat`. Ubuntu's WSL image carries no `jq` or `socat`, and its desktop image carries no `socat`. The repository's `.claude/settings.json` stops Claude Code at startup where the sandbox cannot start, so one line installs whichever of them a machine lacks:
 
 ```bash
 sudo apt install -y bubblewrap jq socat

@@ -74,7 +74,7 @@ Before the recipe runs, confirm on GitHub that the issue carries an assignee and
    gh issue develop --list 12 --repo nucapstone/tidemark
    ```
 
-3. Fetch through a plain `git fetch origin` as a call of its own, since a fetch runs outside the sandbox only with no `-C` ahead of it, then add the worktree through `-C`, which `excludedCommands` never covers, so its relative path resolves from the bare clone whichever directory the session sits in:
+3. Fetch through a plain `git fetch origin` as a call of its own, since a fetch runs outside the sandbox only with no `-C` ahead of it, then add the worktree through `-C`, so its relative path resolves from the bare clone rather than from the session's directory:
 
    ```bash
    git fetch origin

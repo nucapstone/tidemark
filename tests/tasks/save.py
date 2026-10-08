@@ -33,7 +33,10 @@ def test_the_task_saves_what_gh_prints_to_the_file_named_first(
     placed('echo "$*"\nexit "$STATUS"\n', "gh")
     monkeypatch.setenv("STATUS", str(status))
     saved = tmp_path / "body.md"
-    saved.write_text("an earlier read\n", encoding="utf-8")
+    saved.write_text(
+        "an earlier read, longer than the one replacing it\n",
+        encoding = "utf-8"
+    )
 
     completed = run(
         [ROOT / ".mise/tasks/gha/save", saved, "issue", "view", "12", "--jq", ".body"],
