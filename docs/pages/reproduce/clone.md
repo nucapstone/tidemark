@@ -62,7 +62,7 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 | **Check** | **What It Confirms** | **When It Fails** |
 |---|---|---|
 | `activated` | *`mise` is activated in the shell, which is what puts `.mise/bin` on the path* | On macOS, run `curl -fsSL https://mise.run/zsh \| sh`, and on Linux, WSL included, run `curl -fsSL https://mise.run/bash \| sh`, then open a new terminal, since activation reaches only a shell started after it. Where `mise` came from elsewhere, such as Homebrew, run `echo 'eval "$(mise activate zsh)"' >> ~/.zshrc`, or the bash form with `~/.bashrc`, in place of the installer |
-| `aviso` | *An AVISO+ login, where one is saved, opens a SWOT Level 3 file on AVISO's THREDDS server, and a clone saving none passes while the login is optional* | Once the `venv` check passes, run `mise run data:login:aviso` to save the login again, or check that the account at https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html has been granted the SWOT Level 3 products |
+| `aviso` | *An AVISO+ login, where one is saved, opens a SWOT Level 3 file on AVISO's THREDDS server, and a clone saving none passes while the login is optional* | Once the `venv` check passes, run `mise run data:login:aviso` to save the login again, or check that the account lists the SWOT Level 3 products under My products on https://www.aviso.altimetry.fr/en/my-aviso-plus.html |
 | `clone` | *The clone carries its full history rather than a shallow copy of it* | Run `git fetch --unshallow origin` to download the rest of the history |
 | `coops` | *The NOAA CO-OPS Data API answers, so a catalog rebuild can read each NOAA station's metadata* | Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning `mise run data:catalog` |
 | `earthdata` | *A NASA Earthdata login is available and has not expired* | Once the `urs` and `venv` checks pass, run `mise run data:login:earthdata` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well |
@@ -123,7 +123,7 @@ Every way the login can fail ends on one line naming what went wrong, the task t
 
 ## Save the AVISO+ Login
 
-AVISO publishes the SWOT Level 3 products through its [THREDDS server](https://tds-odatis.aviso.altimetry.fr/thredds/catalog/dataset-l3-swot-karin-nadir-validated/l3_lr_ssh/v3_0/catalog.html), whose catalog lists every file without a login, whereas each download and each OPeNDAP request takes the username and password of a free [AVISO+ account](https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html) through HTTP Basic authentication. No step of the analysis reads a Level 3 file yet, so the login matters to a clone comparing the two products, the comparison #69 makes, and it stays optional while that comparison runs, leaving a clone without it able to reproduce every result the Level 2 data supports. Each teammate who takes part registers an account of their own, as for Earthdata, and asks for the SWOT Level 3 products on the form AVISO shows after registration, then logs in once:
+AVISO publishes the SWOT Level 3 products through its [THREDDS server](https://tds-odatis.aviso.altimetry.fr/thredds/catalog/dataset-l3-swot-karin-nadir-validated/l3_lr_ssh/v3_0/catalog.html), whose catalog lists every file without a login, whereas each download and each OPeNDAP request takes the username and password of a free [AVISO+ account](https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html) through HTTP Basic authentication. No step of the analysis reads a Level 3 file yet, so the login matters to a clone comparing the two products, the comparison #69 makes, and it stays optional while that comparison runs, leaving a clone without it able to reproduce every result the Level 2 data supports. Each teammate who takes part registers an account of their own, as for Earthdata, adding the SWOT Level 3 products on the **My products** page of [MY AVISO+](https://www.aviso.altimetry.fr/en/my-aviso-plus.html) if an older account lacks them, since a new account holds every product from the start. They then log in once AVISO's emails with the login details arrive, where the username is the account's email address:
 
 ```bash
 mise run data:login:aviso
@@ -134,10 +134,10 @@ The task prompts for a username and password, offering the username the `tds-oda
 | **What Happened** | **What the Task Does** |
 |---|---|
 | AVISO answers the request with a 401 | *Reports the rejection and leaves `~/.netrc` as it was* |
-| AVISO answers with another error | *Names the status and says to check that the account has been granted the SWOT products* |
+| AVISO answers with another client error | *Names the status and says to check that the account lists the SWOT Level 3 products under **My products*** |
 | The typed password holds a space or a backslash | *Restores `~/.netrc`, since no entry can carry either one, and says to change the password* |
 | `~/.netrc` holds a line the standard library cannot read | *Names the file and the line it broke on, before asking for anything* |
-| AVISO cannot be reached at all | *Names the kind of failure and points at AVISO's site* |
+| AVISO cannot be reached, or answers with a server error | *Names the kind of failure and points at AVISO's site, since a server error usually means maintenance rather than an account problem* |
 
 ## The Data Directory
 

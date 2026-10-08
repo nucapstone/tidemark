@@ -152,7 +152,7 @@
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
-                    "Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all. A clone with no entry saved passes, since the login is optional while the Level 3 products are assessed. The `aviso` check in `mise doctor project` runs this mode.",
+                    "Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional while the Level 3 products are assessed. The `aviso` check in `mise doctor project` runs this mode.",
                 "left"       : "Off",
                 "name"       : "--check",
                 "positional" : false,

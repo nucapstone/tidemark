@@ -846,21 +846,22 @@ def aviso(*, check: bool = False) -> int | str:
     Prints the account it logged in as, and exits 1 when:
 
     - AVISO rejects the login
-    - AVISO answers the request for the file with another error, as an
-      account not yet granted the SWOT products may meet
+    - AVISO answers the request for the file with another client error,
+      as an account missing the SWOT products under My products may meet
     - The password typed cannot be written as a `~/.netrc` line
     - `~/.netrc` holds a line the standard library cannot read
     - Nothing answers the prompt
-    - AVISO cannot be reached at all
+    - AVISO cannot be reached at all, or answers with a server error
 
     Args:
         check: Reads the `tds-odatis.aviso.altimetry.fr` entry without
                prompting and without writing `~/.netrc`, asks for the same
                file with it, and exits 1 when AVISO rejects the one saved or
                answers with another error, or when AVISO cannot be reached
-               at all. A clone with no entry saved passes, since the login
-               is optional while the Level 3 products are assessed. The
-               `aviso` check in `mise doctor project` runs this mode.
+               at all or answers with a server error. A clone with no entry
+               saved passes, since the login is optional while the Level
+               3 products are assessed. The `aviso` check in `mise doctor
+               project` runs this mode.
 
     Examples:
         Save an AVISO+ username and password to `~/.netrc` once, so every
@@ -895,9 +896,13 @@ def aviso(*, check: bool = False) -> int | str:
                 + ("." if check else ", so nothing was written.")
             )
 
+        if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
+            return AvisoCredential.unreachable(error)
+
         return AvisoCredential.refuse(
             problem = f"AVISO answered the request for a Level 3 file with {answered}, "
-            "so check that the account has been granted the SWOT products."
+            "so check that the account lists the SWOT Level 3 products under My "
+            "products on MY AVISO+."
         )
     except NetrcParseError as error:
         return AvisoCredential.unreadable(error)

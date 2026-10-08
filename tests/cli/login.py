@@ -1119,13 +1119,20 @@ def test_each_login_leaves_the_other_service_entry_alone(
         param(
             Answered(reason="Forbidden", status_code=403),
             "AVISO answered the request for a Level 3 file with 403 Forbidden, so "
-            "check that the account has been granted the SWOT products.",
+            "check that the account lists the SWOT Level 3 products under My "
+            "products on MY AVISO+.",
             id = "forbidden"
         ),
         param(
+            Answered(reason="Service Unavailable", status_code=503),
+            "AVISO+ could not be reached (HTTPError), so check "
+            "https://www.aviso.altimetry.fr before trying again.",
+            id = "maintenance"
+        ),
+        param(
             Answered(reason="Unknown Error", status_code=520),
-            "AVISO answered the request for a Level 3 file with 520 Unknown Error, so "
-            "check that the account has been granted the SWOT products.",
+            "AVISO+ could not be reached (HTTPError), so check "
+            "https://www.aviso.altimetry.fr before trying again.",
             id = "nonstandard"
         ),
         param(

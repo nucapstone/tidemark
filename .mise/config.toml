@@ -8,7 +8,7 @@ timeout     = "5s"
 
 [doctor.checks.aviso]
 description = "An AVISO+ login, where one is saved, opens a SWOT Level 3 file on AVISO's THREDDS server, and a clone saving none passes while the login is optional"
-hint        = "Once the `venv` check passes, run `mise run data:login:aviso` to save the login again, or check that the account at https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html has been granted the SWOT Level 3 products."
+hint        = "Once the `venv` check passes, run `mise run data:login:aviso` to save the login again, or check that the account lists the SWOT Level 3 products under My products on https://www.aviso.altimetry.fr/en/my-aviso-plus.html."
 run         = "test -d .venv && uv run --no-sync tidemark login aviso --check"
 timeout     = "30s"
 
