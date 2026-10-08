@@ -140,12 +140,36 @@
             "task": {"forwards": true, "name": "data:fetch:swot"}
         },
         {
-            "name": "tidemark login",
+            "name": "tidemark login aviso",
+
+            "summary":
+                "Logs in to AVISO+, or confirms that the saved login opens a SWOT Level 3 file.",
+
+            "usage": "tidemark login aviso [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "No value",
+                "default"    : null,
+                "flag"       : true,
+                "help"       :
+                    "Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional while the Level 3 products are assessed. The `aviso` check in `mise doctor project` runs this mode.",
+                "left"       : "Off",
+                "name"       : "--check",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": false, "name": "data:login:aviso"}
+        },
+        {
+            "name": "tidemark login earthdata",
 
             "summary":
                 "Logs in to NASA Earthdata, or names the source that already supplies a login.",
 
-            "usage": "tidemark login [OPTIONS]",
+            "usage": "tidemark login earthdata [OPTIONS]",
 
             "options": [{
                 "accepts"    : "No value",
@@ -161,7 +185,7 @@
                 "readings"   : {}
             }],
 
-            "task": {"forwards": false, "name": "data:login"}
+            "task": {"forwards": false, "name": "data:login:earthdata"}
         },
         {
             "name": "tidemark run",

@@ -135,7 +135,7 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 
 | **Source** | **Arrives Through** | **Credential** | **Lands Under** |
 |---|---|---|---|
-| SWOT granules | `earthaccess`, with `mise run data:login` checking a typed credential against Earthdata and then writing the `urs.earthdata.nasa.gov` entry itself at the path `earthaccess.auth.netrc_path()` returns, so later fetches skip the prompt | *A free NASA Earthdata account, read from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc` in that order, never entering the repository, the `[env]` block, or a task file* | `data/` through a fetch task |
+| SWOT granules | `earthaccess`, with `mise run data:login:earthdata` checking a typed credential against Earthdata and then writing the `urs.earthdata.nasa.gov` entry itself at the path `earthaccess.auth.netrc_path()` returns, so later fetches skip the prompt | *A free NASA Earthdata account, read from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc` in that order, never entering the repository, the `[env]` block, or a task file* | `data/` through a fetch task |
 | The gauge series | The NERACOOS ERDDAP through `erddapy` where a station publishes there, or the stakeholder's files placed by hand at the path the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page names | *None, or the stakeholder's handoff* | `data/`, never committed, with that page saying how to obtain a provided file and where to place it |
 | The NOAA station metadata | The CO-OPS Data API, read by `mise run data:catalog` into the station catalog | *None* | `src/tidemark/gauges/` |
 

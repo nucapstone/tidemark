@@ -1,6 +1,6 @@
 # From a Fresh Clone
 
-Reproducing ***Tidemark*** starts from an empty directory and two things the repository cannot supply, which are [`mise`](https://mise.jdx.dev), the tool that installs everything else, and a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) account for the satellite data. This page covers the path from a clone to a machine ready to fetch, in the order a new reader takes it.
+Reproducing ***Tidemark*** starts from an empty directory and what the repository cannot supply, meaning [`mise`](https://mise.jdx.dev), the tool that installs everything else, and a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) account for the satellite data, beside an optional [AVISO+](https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html) account for the Level 3 products. This page covers the path from a clone to a machine ready to fetch, in the order a new reader takes it.
 
 ## Install the Toolchain
 
@@ -55,16 +55,17 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 
 ## Check the Machine
 
-`mise doctor project` runs one check for each thing a clone needs beyond the tools and prints whether each passed. The checks only read the machine, so on a fresh clone, the `venv` check fails until the first `tidemark` has built `.venv`, a `.venv` built on another interpreter fails it until the hint's two commands rebuild it, and the `earthdata` check fails until the login below is saved. A failing check prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
+`mise doctor project` runs one check for each thing a clone needs beyond the tools and prints whether each passed. The checks only read the machine, so on a fresh clone, the `venv` check fails until the first `tidemark` has built `.venv`, a `.venv` built on another interpreter fails it until the hint's two commands rebuild it, and the `earthdata` check fails until the login below is saved, whereas the `aviso` check passes until an AVISO+ login is saved and fails only where AVISO turns that saved login down. A failing check prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
 
 <!-- tidemark-checks -->
 
 | **Check** | **What It Confirms** | **When It Fails** |
 |---|---|---|
 | `activated` | *`mise` is activated in the shell, which is what puts `.mise/bin` on the path* | On macOS, run `curl -fsSL https://mise.run/zsh \| sh`, and on Linux, WSL included, run `curl -fsSL https://mise.run/bash \| sh`, then open a new terminal, since activation reaches only a shell started after it. Where `mise` came from elsewhere, such as Homebrew, run `echo 'eval "$(mise activate zsh)"' >> ~/.zshrc`, or the bash form with `~/.bashrc`, in place of the installer |
+| `aviso` | *An AVISO+ login, where one is saved, opens a SWOT Level 3 file on AVISO's THREDDS server, and a clone saving none passes while the login is optional* | Once the `venv` check passes, run `mise run data:login:aviso` to save the login again, or check that the account lists the SWOT Level 3 products under My products on https://www.aviso.altimetry.fr/en/my-aviso-plus.html |
 | `clone` | *The clone carries its full history rather than a shallow copy of it* | Run `git fetch --unshallow origin` to download the rest of the history |
 | `coops` | *The NOAA CO-OPS Data API answers, so a catalog rebuild can read each NOAA station's metadata* | Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning `mise run data:catalog` |
-| `earthdata` | *A NASA Earthdata login is available and has not expired* | Once the `urs` and `venv` checks pass, run `mise run data:login` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well |
+| `earthdata` | *A NASA Earthdata login is available and has not expired* | Once the `urs` and `venv` checks pass, run `mise run data:login:earthdata` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well |
 | `erddap` | *The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauges' series* | Check https://data.neracoos.org/erddap/status.html for an outage before rerunning the fetch |
 | `hohonu` | *The Hohonu dashboard answers, so a catalog rebuild can read each gauge's sensor type and position* | Check https://dashboard.hohonu.io/ for an outage before rerunning `mise run data:catalog` |
 | `jq` | *`jq` is installed, which `.claude/hooks/hook.sh` reads each hook payload's `cwd` through* | On Ubuntu, WSL included, run `sudo apt install -y jq`, and elsewhere install it through the system's package manager |
@@ -96,7 +97,7 @@ Any of the three reaches the data, where a login from the `urs.earthdata.nasa.go
 After creating the account, log in once:
 
 ```bash
-mise run data:login
+mise run data:login:earthdata
 ```
 
 When none of the three is set, the task prompts for a username and password. The prompt:
@@ -119,6 +120,24 @@ Every way the login can fail ends on one line naming what went wrong, the task t
 | The token in `EARTHDATA_TOKEN` has expired, does not decode, or carries no readable expiry | *Names the reason, and offers a new token or unsetting the variable to fall back on `~/.netrc`* |
 | No terminal answers the prompt | *Names the two variables that carry a login without one* |
 | Earthdata cannot be reached at all | *Names the kind of failure and points at the status page* |
+
+## Save the AVISO+ Login
+
+AVISO publishes the SWOT Level 3 products through its [THREDDS server](https://tds-odatis.aviso.altimetry.fr/thredds/catalog/dataset-l3-swot-karin-nadir-validated/l3_lr_ssh/v3_0/catalog.html), whose catalog lists every file without a login, whereas each download and each OPeNDAP request takes the username and password of a free [AVISO+ account](https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html) through HTTP Basic authentication. No step of the analysis reads a Level 3 file yet, so the login matters to a clone comparing the two products, the comparison #69 makes, and it stays optional while that comparison runs, leaving a clone without it able to reproduce every result the Level 2 data supports. Each teammate who takes part registers an account of their own, as for Earthdata, adding the SWOT Level 3 products on the **My products** page of [MY AVISO+](https://www.aviso.altimetry.fr/en/my-aviso-plus.html) if an older account lacks them, since a new account holds every product from the start. They then log in once AVISO's emails with the login details arrive, where the username is the account's email address:
+
+```bash
+mise run data:login:aviso
+```
+
+The task prompts for a username and password, offering the username the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` already holds. It asks the server for the first file of the reprocessed Level 3 Expert product with them before writing that entry beside the Earthdata entry, leaving every other entry in the file as it was. It then reads the entry back through the lookup [`requests`](https://requests.readthedocs.io/) runs on every request that names no login of its own, so a later request reaches each Level 3 file without a prompt. `tidemark login aviso --check` asks for the same file with the saved entry and passes a clone saving none, which is what the `aviso` check in `mise doctor project` runs.
+
+| **What Happened** | **What the Task Does** |
+|---|---|
+| AVISO answers the request with a 401 | *Reports the rejection and leaves `~/.netrc` as it was* |
+| AVISO answers with another client error | *Names the status and says to check that the account lists the SWOT Level 3 products under **My products*** |
+| The typed password holds a space or a backslash | *Restores `~/.netrc`, since no entry can carry either one, and says to change the password* |
+| `~/.netrc` holds a line the standard library cannot read | *Names the file and the line it broke on, before asking for anything* |
+| AVISO cannot be reached, or answers with a server error | *Names the kind of failure and points at AVISO's site, since a server error usually means maintenance rather than an account problem* |
 
 ## The Data Directory
 

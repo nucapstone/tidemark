@@ -388,12 +388,12 @@ Each worktree is the repository:
 │   │                             task /cleanup runs
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · swot) ·
-│                                 login · schedule), docs/ (render), gha/ (cut · lint · prune ·
-│                                 reuse · summarize · sync/ (labels · rulesets), beside task_io.py,
-│                                 holding the input and output the GitHub tasks share), lock/ (check ·
-│                                 lift · sync), py/ (collect · cover · format · lint · test), repo/
-│                                 (audit · bump · tally · verify), site/ (build · cover · draw ·
-│                                 install · linkcheck · lint · proof · scour · serve · test ·
+│                                 login/ (aviso · earthdata) · schedule), docs/ (render), gha/ (cut ·
+│                                 lint · prune · reuse · summarize · sync/ (labels · rulesets), beside
+│                                 task_io.py, holding the input and output the GitHub tasks share),
+│                                 lock/ (check · lift · sync), py/ (collect · cover · format · lint ·
+│                                 test), repo/ (audit · bump · tally · verify), site/ (build · cover ·
+│                                 draw · install · linkcheck · lint · proof · scour · serve · test ·
 │                                 typecheck), workspace/ (link)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
@@ -528,7 +528,8 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:fetch:gauges` | `tidemark fetch gauges`, which fetches what each gauge's water level series lacks from the NERACOOS ERDDAP into `data/gauges/`, from its first reading to now, one directory per gauge holding a file per range fetched, where naming gauges after `--` fetches those alone and `-- --refresh` fetches each whole series again |
 | | `data:fetch:swot` | `tidemark fetch swot`, which lists every SWOT pass within reach of a gauge from the first the collection holds to the newest, requests every variable on the run of lines crossing the box around every gauge's reach of each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, many at once, downloads whole from PO.DAAC's archive and cuts each pass the service does not serve, and writes the table of their samples beside them |
-| | `data:login` | `tidemark login`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
+| | `data:login:aviso` | `tidemark login aviso`, the one-time AVISO+ login for the SWOT Level 3 products, which checks the username and password typed at its prompt against AVISO's THREDDS server and saves them to `~/.netrc` beside the Earthdata entry |
+| | `data:login:earthdata` | `tidemark login earthdata`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | | `data:schedule` | `tidemark schedule`, which rebuilds the pass schedule under `src/tidemark/swot/`, one Parquet file for each table the schedule's steps compute from the passes `data/swot/` holds, and under `-- --check` reports each table a rebuild would read differently without writing |
 | `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also rewrites the footnote definitions of every tracked Markdown file that cites a study in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which builds `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |

@@ -19,8 +19,8 @@ surface heights against the water levels Maine's tide gauges record.
 │              git.                                                            │
 │ fetch        Fetches what each source publishes into its directory under     │
 │              data/.                                                          │
-│ login        Logs in to NASA Earthdata, or names the source that already     │
-│              supplies a login.                                               │
+│ login        Logs in to a service a fetch reads from, saving the login to    │
+│              ~/.netrc.                                                       │
 │ run          Computes every analysis step, or only the steps named on the    │
 │              command line, and records the settings and the revision of the  │
 │              code that computed them under data/runs/, which mise run        │

@@ -51,8 +51,8 @@ export const GLOSSARY: Record<string, Entry> = {
   Earthdata: {
     aliases    : ['NASA Earthdata'],
     definition : 'The NASA service that holds the mission archives and the account a download is '
-               + 'authorized against. A free account plus one login is all the access this project '
-               + 'needs.',
+               + 'authorized against. A free account plus one login is all the access the Level 2 '
+               + 'data needs.',
     href       : pageRoute('reproduce', 'clone'),
     source     : { said: 'Search Earthdata', url: 'https://search.earthdata.nasa.gov/' }
   },

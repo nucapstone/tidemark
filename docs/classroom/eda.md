@@ -67,6 +67,6 @@ mise draw
 That writes `docs/pages/figures/network_map.svg` beside the site's other drawings and needs no login. To rebuild those tables from their sources first:
 
 1. Rebuild the station catalog with `mise run data:catalog`.
-2. Save a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login with `mise run data:login`.
+2. Save a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login with `mise run data:login:earthdata`.
 3. Fetch the passes near each gauge with `mise run data:fetch:swot`.
 4. Rebuild the schedule with `mise run data:schedule`, then run `mise render` and `mise draw` again.

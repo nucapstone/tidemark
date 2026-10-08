@@ -18,7 +18,7 @@ from tidemark.cli.catalog  import catalog
 from tidemark.cli.cite     import cite
 from tidemark.cli.clean    import clean
 from tidemark.cli.fetch    import gauges, swot
-from tidemark.cli.login    import login
+from tidemark.cli.login    import aviso, earthdata
 from tidemark.cli.run      import run
 from tidemark.cli.schedule import schedule
 
@@ -35,6 +35,13 @@ fetch = App(
 )
 fetch.command(gauges)
 fetch.command(swot)
+
+login = App(
+    help = "Logs in to a service a fetch reads from, saving the login to `~/.netrc`.",
+    name = "login"
+)
+login.command(aviso)
+login.command(earthdata)
 
 app.command(cache)
 app.command(catalog)
