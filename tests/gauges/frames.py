@@ -18,6 +18,7 @@ from pytest           import mark, param, raises
 from tidemark.gauges         import frames
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import QartodFlag, SeriesSchema, TableSchema
+from tidemark.geodesy.datums import Datum
 from tidemark.swot           import frames as swot_frames
 
 
@@ -79,19 +80,47 @@ def test_a_series_holds_each_instant_to_the_microsecond_in_utc():
 
 @mark.parametrize(
     "stray",
-    [{"qartod_qc_rollup": [1, 5]}, {"navd88_feet": [0.85, 0.67]}],
-    ids = ["unknown-flag", "undeclared-column"]
+    [
+        param({"qartod_qc_rollup": [1, 5]}, id="unknown-flag"),
+        param({"coops_flat_tolerance": [0, 2]}, id="unknown-noaa-flag"),
+        param({"coops_outliers_or_inferred": [0, -1]}, id="negative-noaa-count"),
+        param({"navd88_feet": [0.85, 0.67]}, id="undeclared-column")
+    ]
 )
 def test_a_series_refuses_a_code_or_a_column_it_does_not_declare(
     stray: dict[str, list[object]]
 ):
     """
-    Asserts that a flag code outside the ones QARTOD sets and a column the
-    schema never declared both fail, so a server that starts writing either
-    raises rather than handing a later step a value it cannot read.
+    Asserts that a flag code outside the ones QARTOD or NOAA sets, a
+    negative count of outlying samples, and a column the schema never
+    declared each fail, so a server that starts writing any of them raises
+    rather than handing a later step a value it cannot read.
     """
     with raises(SchemaError):
         SeriesSchema.validate(readings(**stray))
+
+
+def test_a_series_leads_on_the_station_the_instant_and_each_elevation():
+    """
+    Asserts that a series' columns open on the station, the instant, the
+    elevation above NAVD 88, and the one above mean lower low water, ahead
+    of every flag and the rest.
+    """
+    assert SeriesSchema.columns()[:4] == [
+        "station", "time", "navd88_meters", "mllw_meters"
+    ]
+
+
+def test_each_elevation_column_names_the_datum_it_sits_on():
+    """
+    Asserts that the metadata of each elevation column names the datum its
+    heights sit above, which is how a NOAA station's month finds the column
+    its heights land in.
+    """
+    assert SeriesSchema.elevations() == {
+        Datum.MLLW : "mllw_meters",
+        Datum.NAVD : "navd88_meters"
+    }
 
 
 @mark.parametrize(
@@ -99,6 +128,7 @@ def test_a_series_refuses_a_code_or_a_column_it_does_not_declare(
     [
         ("anchor",    "no"),
         ("coops_id",  "84X8150"),
+        ("datum",     "NAVD88"),
         ("latitude",  12.0),
         ("longitude", 12.0),
         ("sensor",    "laser"),

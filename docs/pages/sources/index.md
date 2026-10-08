@@ -6,7 +6,7 @@ Every comparison ***Tidemark*** makes rests on data another organization publish
 
 [Gauges and Gaps](coverage.md) sets out which gauges reach the table, what each one is there to do, how the catalog reads what measures the water at it, and the one column no service can fill.
 
-[The Gauge Series](series.md) follows each gauge's water level from the ERDDAP into one table, covering what a reading holds, how the series are fetched, and where a series the stakeholder provides goes.
+[The Gauge Series](series.md) follows each gauge's water level from the ERDDAP, or a NOAA station's from NOAA's CO-OPS Data API, into one table, covering what a reading holds, how the series are fetched, and where a series the stakeholder provides goes.
 
 [The Satellite Passes](swot.md) follows each SWOT pass near a gauge from PO.DAAC into one table of samples, covering which passes are kept, what each one keeps, how they are fetched, and how a sample differs from the Level 3 height AVISO builds from the same pass.
 

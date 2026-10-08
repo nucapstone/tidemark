@@ -52,7 +52,6 @@ class Source(StrEnum):
     other member holding what a fetch wrote.
     """
 
-    COOPS    = auto()
     GAUGES   = auto()
     PROVIDED = auto()
     SWOT     = auto()

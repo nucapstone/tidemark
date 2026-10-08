@@ -16,9 +16,8 @@ const valued = (found: readonly readings.Reading[], value: string): readings.Rea
 describe('the gauges', () => {
   const found = readings.listed('GAUGES')
 
-  it('offer every gauge the ERDDAP serves and no other, in the order of their names', () => {
-    expect(found.map(reading => reading.value))
-      .toStrictEqual(gauges.STATIONS.filter(station => station.erddap).map(station => station.station))
+  it('offer every gauge the station catalog lists, in the order of their names', () => {
+    expect(found.map(reading => reading.value)).toStrictEqual(gauges.STATIONS.map(station => station.station))
   })
 
   it.each([
@@ -41,13 +40,22 @@ describe('the gauges', () => {
     ])
   })
 
-  it('read an agency’s gauge with its established reference, naming no one beside the agency '
-   + 'that runs it', () => {
-    expect(valued(found, 'USGS_tide_Gardiner_ME').readings).toStrictEqual([
-      `Kennebec River at Gardiner, a USGS gauge. ${gauges.STANDING.anchor}`,
-      'Kennebec River at Gardiner, a USGS gauge.',
-      'Kennebec River at Gardiner.'
-    ])
+  it.each([
+    {
+      readings: [
+        `Kennebec River at Gardiner, a USGS gauge. ${gauges.STANDING.anchor}`,
+        'Kennebec River at Gardiner, a USGS gauge.',
+        'Kennebec River at Gardiner.'
+      ],
+      station: 'USGS_tide_Gardiner_ME'
+    },
+    {
+      readings : [`Portland, a NOAA CO-OPS gauge. ${gauges.STANDING.anchor}`, 'Portland, a NOAA CO-OPS gauge.', 'Portland.'],
+      station  : 'NWLON_8418150'
+    }
+  ])('read $station, an agency’s gauge, with its established reference, naming no one beside '
+   + 'the agency that runs it', ({ readings: said, station }) => {
+    expect(valued(found, station).readings).toStrictEqual(said)
   })
 })
 

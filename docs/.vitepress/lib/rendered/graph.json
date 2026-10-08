@@ -11,6 +11,7 @@
             "sentences" : [
                 "No two rows share a `station`",
                 "`coops_id`, where filled, holds digits alone",
+                "`datum`, where filled, is `mhhw`, `mhw`, `mllw`, `mlw`, `msl`, `mtl`, `navd`, or `stnd`",
                 "`latitude` lies between 43 and 47.5",
                 "`longitude` lies between −71.1 and −66.9",
                 "`sensor`, where filled, is `radar` or `ultrasonic`",
@@ -151,6 +152,7 @@
             "sentences" : [
                 "No two rows share a `station`",
                 "`coops_id`, where filled, holds digits alone",
+                "`datum`, where filled, is `mhhw`, `mhw`, `mllw`, `mlw`, `msl`, `mtl`, `navd`, or `stnd`",
                 "`latitude` lies between 43 and 47.5",
                 "`longitude` lies between −71.1 and −66.9",
                 "`sensor`, where filled, is `radar` or `ultrasonic`",
@@ -175,6 +177,7 @@
             "sentences" : [
                 "No two rows share a `station`",
                 "`coops_id`, where filled, holds digits alone",
+                "`datum`, where filled, is `mhhw`, `mhw`, `mllw`, `mlw`, `msl`, `mtl`, `navd`, or `stnd`",
                 "`latitude` lies between 43 and 47.5",
                 "`longitude` lies between −71.1 and −66.9",
                 "`sensor`, where filled, is `radar` or `ultrasonic`",

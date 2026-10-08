@@ -275,7 +275,8 @@ class PipelineConfig(
 
     reference: Reference = Reference.NAVD88
     """
-    A height reference, NAVD 88 by default, the datum the gauge series use.
+    A height reference, NAVD 88 by default, the datum every gauge series uses
+    but Bar Harbor's, which sits on mean lower low water.
     """
 
     @classmethod

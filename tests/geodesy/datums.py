@@ -1,11 +1,32 @@
 """
 Pins `Datum`, covering the spelling each member hands the CO-OPS Data API
-and the spelling the metadata API gives NAVD 88, which names no member.
+and the spelling the metadata API gives NAVD 88, which names no member but
+reads as one through `Datum.from_listed`.
 """
 
 from pytest import mark, raises
 
 from tidemark.geodesy.datums import Datum
+
+
+@mark.parametrize("datum", Datum)
+def test_each_datum_reads_back_from_the_name_the_services_list_it_under(datum: Datum):
+    """
+    Asserts that each member reads back from its `listed` spelling, which is
+    `NAVD88` for NAVD 88 and the member's own name for every other datum.
+    """
+    assert datum.listed == ("NAVD88" if datum is Datum.NAVD else datum.name)
+    assert Datum.from_listed(datum.listed) is datum
+
+
+@mark.parametrize("name", ["DTL", "NAVD", "navd", None])
+def test_a_name_no_datum_is_listed_under_reads_as_none(name: str | None):
+    """
+    Asserts that a name the services list for no member, such as the
+    metadata API's `DTL`, the Data API's own `NAVD`, a member's value, and
+    no name at all, each read as no datum.
+    """
+    assert Datum.from_listed(name) is None
 
 
 @mark.parametrize("datum", Datum)

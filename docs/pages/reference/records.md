@@ -2,12 +2,12 @@
 
 Every request ***Tidemark*** sends to a public service is answered in that service's own shape, and the package reads each answer through a typed record, a [Pydantic](https://docs.pydantic.dev/) model that names the fields it expects and refuses a response that lacks one. A service that renames a field therefore stops a rebuild with an error naming the field, rather than writing an empty column into the [station table](../sources/stations.md).
 
-Each service that answers the catalog reads through a record of its own, and [Inside the Station Catalog](../sources/stations.md#the-services) says what each one is for.
+Each service that answers the catalog or the gauge fetch reads through a record of its own, and [Inside the Station Catalog](../sources/stations.md#the-services) and [The Gauge Series](../sources/series.md#a-noaa-station-s-months) say what each one is for.
 
 | **Service** | **Records** | **Documented At** |
 |---|---|---|
 | The NERACOOS ERDDAP | `ErddapCatalog`, `ErddapDataset`, `ErddapVariables` | The [ERDDAP documentation](https://data.neracoos.org/erddap/information.html) on its `allDatasets` table and its `info` responses |
-| NOAA CO-OPS | `CoopsRoster`, `CoopsEntry`, `CoopsStation` | The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/) |
+| NOAA CO-OPS | `CoopsRoster`, `CoopsEntry`, `CoopsStation`, `CoopsInventory`, `CoopsStretch` | The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), and the [CO-OPS web services](https://opendap.co-ops.nos.noaa.gov/axis/) listing the Water Level/Met Data Inventory the last two read |
 | The Hohonu dashboard | `HohonuStation`, `HohonuSensor` | No published interface, since the record reads the data a station's [dashboard page](https://dashboard.hohonu.io/) embeds |
 
 A record keeps only the fields the catalog reads and ignores the rest of a response, so a service that adds a field changes nothing here. Where a service spells a field differently from the name the package gives it, the meaning says so, because that spelling is what a reader will find in the raw response.
@@ -27,6 +27,14 @@ One station in the CO-OPS listing, which reports only the stations NOAA still op
 | `identifier` | text | *The station id NOAA files this gauge under, which the listing spells `id`* |
 | `state` | text or empty | *The two-letter state code the listing carries, which is absent where the listing files none* |
 
+### `CoopsInventory`
+
+Every stretch of readings one NOAA station holds, as the CO-OPS Water Level/Met Data Inventory lists them, naming the first and the last reading of each unbroken stretch.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `stretches` | list of `CoopsStretch` | *Every stretch the inventory lists, one for each `parameter` element* |
+
 ### `CoopsRoster`
 
 The CO-OPS listing of every water level station NOAA still operates.
@@ -37,15 +45,26 @@ The CO-OPS listing of every water level station NOAA still operates.
 
 ### `CoopsStation`
 
-One NOAA station, read out of the `stations` list that wraps it and the details block that `expand` folds into the same response.
+One NOAA station, read out of the `stations` list that wraps it and the details and datums blocks that `expand` folds into the same response.
 
 | **Field** | **Holds** | **Meaning** |
 |---|---|---|
 | `latitude` | number | *Where the station sits in degrees north, which the response spells `lat`* |
 | `longitude` | number | *Where the station sits in degrees east, which the response spells `lng`* |
+| `datums` | list of text | *The name of every datum the station's datum table lists, such as `MLLW` or `NAVD88`, read from the `datums` list inside the response's `datums` block* |
 | `identifier` | text | *The station id NOAA files this gauge under, read from the first entry of the response's `stations` list* |
 | `name` | text | *The place the station sits, as NOAA names it* |
 | `retired` | date or empty | *The date NOAA removed the station, which stays empty while it operates* |
+
+### `CoopsStretch`
+
+One unbroken stretch of one kind of reading a NOAA station holds, as the CO-OPS data inventory lists it.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `first` | date-time | *The instant of the stretch's first reading, to the minute in UTC* |
+| `last` | date-time | *The instant of the stretch's last reading, to the minute in UTC* |
+| `name` | text | *What the stretch holds, such as `Verified 6-Minute Water Level`* |
 
 ### `ErddapCatalog`
 

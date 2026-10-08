@@ -12,6 +12,7 @@ from common.services     import (
     erddap_info,
     hohonu_page
 )
+from datetime            import date
 from importlib.resources import files
 from pathlib             import Path
 from polars              import DataFrame, col, read_parquet, when
@@ -28,6 +29,8 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuStation
 )
+from tidemark.gauges.series  import CoopsSeries, ErddapSeries
+from tidemark.geodesy.datums import Datum
 
 
 def cell(frame: DataFrame, key: str, name: str) -> object:
@@ -232,13 +235,15 @@ def test_assembled_reconciles_every_service_into_one_table(
     """
     Asserts that a rebuild reads all three services, carries each gauge's
     Hohonu station forward out of the shipped table, reads the sensor off
-    the dashboard, files the NOAA stations beside the low-cost gauges, and
-    notices only the gauge whose sensor type it could not read.
+    the dashboard, files the NOAA stations beside the low-cost gauges, each
+    on the datum its own table or attribute names, and notices only the
+    gauge whose sensor type it could not read.
     """
     answering(CoopsRoster, coops_listing(("8418150", "ME")))
     answering(
         CoopsStation,
         coops_station(
+            datums     = ("MHW", "MLLW"),
             identifier = "8418150",
             latitude   = 43.658,
             longitude  = -70.244,
@@ -270,6 +275,12 @@ def test_assembled_reconciles_every_service_into_one_table(
     assert cell(built.stations, "Hohonu_tide_Bath_ME", "sensor") == "ultrasonic"
     assert cell(built.stations, "Hohonu_tide_Bath_ME", "hohonu") == "hohonu-118"
     assert cell(built.stations, "8419317", "retired") == "2022-08-03"
+    assert built.stations.select(KEY, "datum").rows() == [
+        ("8419317", "navd"),
+        ("Greenstream_tide_ME_BKS", "navd"),
+        ("Hohonu_tide_Bath_ME", "navd"),
+        ("NWLON_8418150", "mllw")
+    ]
     assert built.notices == [
         "Greenstream_tide_ME_BKS maps to no Hohonu station, so its sensor stays unread"
     ]
@@ -364,25 +375,37 @@ def test_drift_names_the_committed_side_first():
     ]
 
 
-def test_the_positions_flag_each_gauge_the_erddap_publishes():
+@mark.parametrize(
+    "station, datum",
+    [
+        ("Hohonu_tide_Bath_ME", "NAVD88"),
+        ("NWLON_8413320", "MLLW"),
+        ("NWLON_8418150", "NAVD88")
+    ]
+)
+def test_the_positions_name_each_datum_as_the_services_list_it(
+    datum   : str,
+    station : str
+):
     """
-    Asserts that `positions` flags exactly the gauges `erddap` narrows the
-    shipped table to, which are the ones `tidemark fetch gauges` reads.
+    Asserts that the positions the site's map reads name each gauge's datum
+    as the ERDDAP and the CO-OPS metadata API list it rather than as the
+    catalog spells it, Bar Harbor's on mean lower low water among them.
     """
-    catalog = Catalog.shipped()
+    [gauge] = [
+        gauge for gauge in Catalog.shipped().positions if gauge["station"] == station
+    ]
 
-    assert {gauge["station"] for gauge in catalog.positions if gauge["erddap"]} == set(
-        catalog.erddap[KEY]
-    )
+    assert gauge["datum"] == datum
 
 
-def test_the_positions_read_an_empty_or_blank_text_cell_as_null():
+def test_the_positions_read_a_blank_removal_date_and_no_datum_as_null():
     """
-    Asserts that a datum left empty and a removal date holding only spaces
-    are each read as null in the positions the site's map reads. The shipped
-    table holds no such cell, so the case builds its own.
+    Asserts that a removal date holding only spaces and a datum the row
+    leaves empty are each read as null in the positions the site's map
+    reads. The shipped table holds no such cell, so the case builds its own.
     """
-    [gauge] = Catalog(stations=one_station("x", datum="", retired="  ")).positions
+    [gauge] = Catalog(stations=one_station("x", retired="  ")).positions
 
     assert (gauge["datum"], gauge["retired"]) == (None, None)
 
@@ -408,6 +431,35 @@ def test_the_positions_set_out_every_gauge_by_name_with_no_empty_text():
     } <= positions[0].keys()
 
 
+def test_the_series_of_each_gauge_reads_from_the_service_its_row_names():
+    """
+    Asserts that a NOAA station's series reads from the CO-OPS Data API on
+    the datum and with the removal date its row names, every other gauge's
+    from the NERACOOS ERDDAP, each named once in the order first given, and
+    that naming none builds the series of every gauge the table carries.
+    """
+    catalog = Catalog.shipped()
+
+    assert catalog.series(
+        "8419317",
+        "Hohonu_tide_Bath_ME",
+        "8419317",
+        "NWLON_8413320"
+    ) == [
+        CoopsSeries(
+            coops_id = "8419317",
+            datum    = Datum.NAVD,
+            retired  = date(2022, 8, 3),
+            station  = "8419317"
+        ),
+        ErddapSeries(station="Hohonu_tide_Bath_ME"),
+        CoopsSeries(coops_id="8413320", datum=Datum.MLLW, station="NWLON_8413320")
+    ]
+    assert [series.station for series in catalog.series()] == list(
+        catalog.stations[KEY]
+    )
+
+
 def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines():
     """
     Asserts that the committed table's header matches the column order a
@@ -417,16 +469,17 @@ def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines():
     assert Catalog.shipped().stations.columns == StationSchema.columns()
 
 
-def test_the_shipped_table_names_the_gauges_the_erddap_publishes_a_series_for():
+def test_the_shipped_table_narrows_to_the_stations_noaa_numbers():
     """
-    Asserts that the gauges whose series the NERACOOS ERDDAP publishes
-    include every low-cost gauge and the USGS gauges at Augusta and Saco.
+    Asserts that the stations CO-OPS supplied are exactly the rows carrying
+    a NOAA station id, every one of them an anchor.
     """
     catalog = Catalog.shipped()
-    served  = set(catalog.erddap[KEY])
 
-    assert set(catalog.low_cost[KEY]) < served
-    assert {"USGS_tide_Augusta_ME", "USGS_tide_Saco_ME"} < served
+    assert_frame_equal(
+        catalog.coops,
+        catalog.stations.filter(col("coops_id").is_not_null() & col("anchor"))
+    )
 
 
 @mark.network
@@ -448,6 +501,22 @@ def test_the_shipped_table_separates_the_anchors_from_the_targets():
 
     assert not catalog.low_cost.is_empty()
     assert not catalog.anchors.is_empty()
+
+
+def test_unlisted_names_each_gauge_the_table_does_not_carry():
+    """
+    Asserts that every name the table carries, a NOAA station's among them,
+    passes, and that each name it does not carry takes a line of its own
+    ahead of the one naming every gauge the table lists.
+    """
+    catalog = Catalog.shipped()
+
+    assert catalog.unlisted("Hohonu_tide_Bath_ME", "NWLON_8418150") == []
+    assert catalog.unlisted("Hohonu_tide_Bath_ME", "Nowhere", "Elsewhere") == [
+        "Nowhere is not in the station catalog",
+        "Elsewhere is not in the station catalog",
+        f"The station catalog lists {', '.join(catalog.stations[KEY])}"
+    ]
 
 
 def test_unsurveyed_filters_the_gauges_that_carry_an_elevation():

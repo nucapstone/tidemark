@@ -1,7 +1,8 @@
 """
-Holds the responses the station catalog's services and Earthdata's token
-request answer with, so a test exercises the real request path offline and a
-malformed answer is as easy to pose as a well-formed one.
+Holds the responses the station catalog's services, the gauge fetch's
+services, and Earthdata's token request answer with, so a test exercises
+the real request path offline and a malformed answer is as easy to pose as a
+well-formed one.
 
 Each builder returns what `requests` would hand back, meaning an object
 carrying `content`, `ok`, `status_code`, `text`, `json`, `url`, and
@@ -20,7 +21,14 @@ from typing          import Self
 
 from tidemark.gauges.schemas import ErddapDataset
 
-type Answering = Callable[..., Recorded]
+type Answering    = Callable[..., Recorded]
+type CoopsReading = tuple[str, float | None, str]
+
+# `HOURLY`, `PRELIMINARY`, and `VERIFIED` name three kinds of stretch the
+# CO-OPS data inventory lists, the last two holding six-minute water levels.
+HOURLY      = "Verified Hourly Height Water Level"
+PRELIMINARY = "Preliminary 6-Minute Water Level"
+VERIFIED    = "Verified 6-Minute Water Level"
 
 
 @dataclass
@@ -58,6 +66,28 @@ class Answered:
         """
         if self.status_code >= 400:
             raise HTTPError(f"{self.status_code} for {self.url}", response=self)
+
+
+@dataclass
+class Admissions:
+    """
+    Stands in for the limiter every request to NOAA's CO-OPS Data API waits
+    on, admitting each request at once and recording the name each one
+    waited under.
+    """
+
+    acquired: list[str] = field(default_factory=list)
+
+    def try_acquire(self, name: str) -> bool:
+        """
+        Records the request in place of making it wait.
+
+        Returns:
+            Whether the request was admitted, which it always is.
+        """
+        self.acquired.append(name)
+
+        return True
 
 
 @dataclass
@@ -145,6 +175,68 @@ def erddap_readings(
     ).with_columns(col("^.*qartod.*$").cast(Int32), col("time").dt.cast_time_unit("ms"))
 
 
+def coops_inventory(*stretches: tuple[str, str, str]) -> Answered:
+    """
+    Builds the SOAP envelope the CO-OPS data inventory answers with.
+
+    Returns:
+        That envelope as bytes, carrying one `parameter` element for each
+        `(name, first, last)` triple in the inventory's own namespace, with
+        each instant written to the minute.
+    """
+    parameters = "".join(
+        f'<parameter first="{first}" last="{last}" name="{name}"/>'
+        for name, first, last in stretches
+    )
+    envelope = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">'
+        "<soapenv:Body><DataInventory xmlns="
+        '"https://opendap.co-ops.nos.noaa.gov/axis/webservices/datainventory/wsdl">'
+        f'<station ID="8418150" name="Portland">{parameters}</station>'
+        "</DataInventory></soapenv:Body></soapenv:Envelope>"
+    )
+
+    return Answered(content=envelope.encode())
+
+
+def coops_levels(*readings: CoopsReading, flags: str = "0,0,0,0") -> Answered:
+    """
+    Builds the CSV the CO-OPS Data API answers a six-minute water level
+    query with, one row for each `(time, level, quality)` triple, its sigma
+    as a quiet reading carries it, its four flags as `flags` writes them,
+    unset unless a caller names others, and its level left blank where it is
+    `None`, as the Data API leaves a missing one.
+
+    Returns:
+        That answer, or the line the Data API answers with where no reading
+        matches, where `readings` holds none.
+    """
+    if not readings:
+        return Answered(
+            text = (
+                "Error: No data was found. This product may not be offered at this "
+                "station at the requested time.\n"
+            )
+        )
+
+    return Answered(
+        text = "\n".join(
+            [
+                (
+                    "Date Time, Water Level, Sigma, O or I (for verified), F, R, L, "
+                    "Quality "
+                ),
+                *(
+                    f"{time},{'' if level is None else level},0.004,{flags},{quality}"
+                    for time, level, quality in readings
+                ),
+                ""
+            ]
+        )
+    )
+
+
 def coops_listing(*stations: tuple[str, str]) -> Answered:
     """
     Builds the station listing CO-OPS answers with.
@@ -158,19 +250,21 @@ def coops_listing(*stations: tuple[str, str]) -> Answered:
 
 
 def coops_station(
-    details    : bool  = True,
-    identifier : str   = "8419317",
-    latitude   : float = 43.32,
-    longitude  : float = -70.5633,
-    name       : str   = "Wells",
-    removed    : str   = ""
+    datums     : Sequence[str] = ("MLLW", "NAVD88"),
+    details    : bool          = True,
+    identifier : str           = "8419317",
+    latitude   : float         = 43.32,
+    longitude  : float         = -70.5633,
+    name       : str           = "Wells",
+    removed    : str           = ""
 ) -> Answered:
     """
-    Builds the single-station response CO-OPS answers with.
+    Builds the single-station response CO-OPS answers with, carrying the
+    datum table `expand` folds in, which lists `datums`.
 
     Returns:
-        That response, omitting the details block `expand` folds in
-        where `details` is false.
+        That response, omitting the details and datums blocks `expand`
+        folds in where `details` is false.
     """
     station = {
         "id"   : identifier,
@@ -178,12 +272,13 @@ def coops_station(
         "lng"  : longitude,
         "name" : name
     }
+    expanded = {
+        "datums"  : {"datums": [{"name": each, "value": 1.0} for each in datums]},
+        "details" : {"removed": removed}
+    }
 
     return Answered(
-        body = {
-            "stations":
-                [station | ({"details": {"removed": removed}} if details else {})]
-        }
+        body = {"stations": [station | (expanded if details else {})]}
     )
 
 

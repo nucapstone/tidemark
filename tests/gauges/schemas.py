@@ -7,8 +7,14 @@ read, beside the codes each flag column pairs with a name.
 
 from collections.abc     import Callable
 from common.services     import (
+    Admissions,
     Answered,
     Answering,
+    HOURLY,
+    PRELIMINARY,
+    VERIFIED,
+    coops_inventory,
+    coops_levels,
     coops_listing,
     coops_station,
     erddap_dataset,
@@ -16,8 +22,10 @@ from common.services     import (
     hohonu_page
 )
 from concurrent.futures import ThreadPoolExecutor
+from datetime           import UTC, datetime
 from inspect            import getmembers, isclass
 from pydantic           import BaseModel, ValidationError
+from pyrate_limiter     import Duration, Rate
 from pytest             import mark, param, raises
 from requests           import HTTPError
 
@@ -26,8 +34,11 @@ from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY, QartodFlag
 from tidemark.gauges.schemas import (
     CoopsEntry,
+    CoopsInventory,
+    CoopsLevels,
     CoopsRoster,
     CoopsStation,
+    CoopsStretch,
     ErddapCatalog,
     ErddapDataset,
     ErddapRecord,
@@ -35,20 +46,122 @@ from tidemark.gauges.schemas import (
     HohonuStation,
     Positioned
 )
+from tidemark.geodesy.datums import Datum
 
 
-def test_a_coops_station_without_its_details_block_refuses_to_validate(
-    answering: Answering
+@mark.parametrize("block", ["datums", "details"])
+def test_a_coops_station_without_its_expanded_blocks_refuses_to_validate(
+    answering : Answering,
+    block     : str
 ):
     """
-    Asserts that a response fetched without `expand=details` raises rather
-    than reading a station NOAA has removed as one it still operates, which
-    would file Wells under a dataset the ERDDAP does not carry.
+    Asserts that a response fetched without `expand=details,datums` raises
+    rather than reading a station NOAA has removed as one it still operates,
+    which would file Wells under a dataset the ERDDAP does not carry, or a
+    station's datum table as listing no datum.
     """
     answering(CoopsStation, coops_station(details=False))
 
-    with raises(ValidationError, match="stations.0.details.removed"):
+    with raises(ValidationError, match=f"stations.0.{block}"):
         CoopsStation.from_identifier("8419317")
+
+
+@mark.parametrize(
+    "datums, datum",
+    [(("MLLW", "NAVD88", "STND"), Datum.NAVD), (("MHW", "MLLW", "STND"), Datum.MLLW)],
+    ids = ["tied to navd 88", "untied"]
+)
+def test_a_coops_station_is_fetched_on_navd_88_wherever_its_datum_table_lists_it(
+    answering : Answering,
+    datum     : Datum,
+    datums    : tuple[str, ...]
+):
+    """
+    Asserts that a station whose datum table lists `NAVD88` takes NAVD
+    88 for its series and its row, and one whose table lists none, as Bar
+    Harbor's does, takes mean lower low water.
+    """
+    answering(CoopsStation, coops_station(datums=datums))
+    station = CoopsStation.from_identifier("8413320")
+
+    assert station.datum is datum
+    assert station.row["datum"] is datum
+    assert station.datums == list(datums)
+
+
+def test_a_coops_inventory_reads_every_stretch_its_envelope_lists(answering: Answering):
+    """
+    Asserts that the inventory reads each `parameter` element of its SOAP
+    envelope as a stretch whose instants sit in UTC, telling the six-minute
+    water levels apart from every other kind of reading.
+    """
+    answering(
+        CoopsInventory,
+        coops_inventory(
+            (PRELIMINARY, "2001-01-01 00:00", "2026-10-08 12:24"),
+            (HOURLY, "1910-03-04 05:00", "1946-01-01 15:00")
+        )
+    )
+    preliminary, hourly = CoopsInventory.from_station("8418150").stretches
+
+    assert (preliminary.first, preliminary.last) == (
+        datetime(2001, 1, 1, tzinfo=UTC),
+        datetime(2026, 10, 8, 12, 24, tzinfo=UTC)
+    )
+    assert (preliminary.six_minute, hourly.six_minute) == (True, False)
+
+
+@mark.parametrize(
+    "after, months",
+    [
+        param(None, [(2025, 12), (2026, 1), (2026, 2)], id="every month"),
+        param(datetime(2026, 1, 15, tzinfo=UTC), [(2026, 1), (2026, 2)], id="after"),
+        param(datetime(2026, 2, 10, 6, tzinfo=UTC), [], id="after the last")
+    ]
+)
+def test_a_coops_inventory_lists_each_month_its_six_minute_stretches_reach(
+    after  : datetime | None,
+    months : list[tuple[int, int]]
+):
+    """
+    Asserts that the months listed are every calendar month a stretch of
+    six-minute water levels reaches into, each listed once where a verified
+    and a preliminary stretch overlap, counting only what each stretch holds
+    after `after` where it is given, and none where every stretch ends by
+    then.
+    """
+    inventory = CoopsInventory(
+        stretches = [
+            CoopsStretch(
+                first = datetime(2025, 12, 20),
+                last  = datetime(2026, 2, 10, 6),
+                name  = VERIFIED
+            ),
+            CoopsStretch(
+                first = datetime(2026, 1, 3),
+                last  = datetime(2026, 2, 10, 6),
+                name  = PRELIMINARY
+            )
+        ]
+    )
+
+    assert inventory.months(after) == [
+        datetime(year, number, 1, tzinfo=UTC) for year, number in months
+    ]
+
+
+def test_a_data_api_request_waits_on_the_limiter_before_it_is_sent(
+    answering : Answering,
+    paced     : Admissions
+):
+    """
+    Asserts that every request to the Data API waits its turn on the limiter
+    `paced` builds before the session sends it.
+    """
+    session = answering(CoopsLevels, coops_levels())
+    CoopsLevels.answered(CoopsLevels.service, station="8418150")
+
+    assert (paced.acquired, len(session.calls)) == (["CoopsLevels"], 1)
 
 
 def test_a_dataset_groups_its_attributes_by_variable(answering: Answering):
@@ -62,22 +175,6 @@ def test_a_dataset_groups_its_attributes_by_variable(answering: Answering):
 
     assert list(grouped) == ["NC_GLOBAL", "time", "navd88_meters", "qartod_qc_rollup"]
     assert grouped["NC_GLOBAL"]["institution"] == "Gulf of Maine Research Institute"
-
-
-@mark.parametrize("status", [404, 500], ids=["missing", "broken"])
-def test_a_refused_request_raises_before_any_field_is_read(
-    answering : Answering,
-    status    : int
-):
-    """
-    Asserts that a service answering with an error status raises there,
-    naming the status, rather than handing an error page to the record to
-    read.
-    """
-    answering(HohonuStation, Answered(status_code=status, text="<html>error</html>"))
-
-    with raises(HTTPError, match=str(status)):
-        HohonuStation.from_station("hohonu-246")
 
 
 def test_a_dataset_measures_how_far_another_position_sits_from_its_own():
@@ -104,6 +201,42 @@ def test_a_dataset_measures_how_far_another_position_sits_from_its_own():
     assert dataset.apart_from(dataset) == 0
 
 
+@mark.parametrize("status", [404, 500], ids=["missing", "broken"])
+def test_a_refused_request_raises_before_any_field_is_read(
+    answering : Answering,
+    status    : int
+):
+    """
+    Asserts that a service answering with an error status raises there,
+    naming the status, rather than handing an error page to the record to
+    read.
+    """
+    answering(HohonuStation, Answered(status_code=status, text="<html>error</html>"))
+
+    with raises(HTTPError, match=str(status)):
+        HohonuStation.from_station("hohonu-246")
+
+
+def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
+    """
+    Asserts that a dataset whose information table names no water level is
+    still asked for the time and the elevation, so the server refuses the
+    request.
+    """
+    variables = ErddapVariables.model_validate(
+        {
+            "table": {
+                "columnNames": [
+                    "Row Type", "Variable Name", "Attribute Name", "Data Type", "Value"
+                ],
+                "rows": [["attribute", "NC_GLOBAL", "institution", "String", "GMRI"]]
+            }
+        }
+    )
+
+    assert variables.series == ["navd88_meters", "time"]
+
+
 @mark.parametrize(
     "record, expected",
     [
@@ -119,6 +252,7 @@ def test_a_dataset_measures_how_far_another_position_sits_from_its_own():
                         "lat"     : 43.658054,
                         "lng"     : -70.24416,
                         "name"    : "Portland",
+                        "datums"  : {"datums": []},
                         "details" : {"removed": ""}
                     }]
                 }
@@ -167,24 +301,15 @@ def test_a_place_drops_whichever_maker_the_title_names(expected: str, title: str
     assert erddap_dataset(f"{vendor}_tide_ME_X", title).place == expected
 
 
-def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
+def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Answering):
     """
-    Asserts that a dataset whose information table names no water level is
-    still asked for the time and the elevation, so the server refuses the
-    request.
+    Asserts that a page carrying no `__NEXT_DATA__` element raises an error
+    naming the address, rather than failing later on an empty body.
     """
-    variables = ErddapVariables.model_validate(
-        {
-            "table": {
-                "columnNames": [
-                    "Row Type", "Variable Name", "Attribute Name", "Data Type", "Value"
-                ],
-                "rows": [["attribute", "NC_GLOBAL", "institution", "String", "GMRI"]]
-            }
-        }
-    )
+    answering(HohonuStation, hohonu_page(embedded=False))
 
-    assert variables.series == ["navd88_meters", "time"]
+    with raises(ValueError, match="service.test/asked carries no __NEXT_DATA__"):
+        HohonuStation.from_station("hohonu-246")
 
 
 @mark.parametrize(
@@ -268,17 +393,6 @@ def test_hohonu_station_reads_the_sensor_its_page_lists(
     assert HohonuStation.from_station("hohonu-246").sensed == expected
 
 
-def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Answering):
-    """
-    Asserts that a page carrying no `__NEXT_DATA__` element raises an error
-    naming the address, rather than failing later on an empty body.
-    """
-    answering(HohonuStation, hohonu_page(embedded=False))
-
-    with raises(ValueError, match="service.test/asked carries no __NEXT_DATA__"):
-        HohonuStation.from_station("hohonu-246")
-
-
 def test_coops_roster_keeps_the_maine_stations(answering: Answering):
     """
     Asserts that the roster reports the identifier of every Maine station in
@@ -315,7 +429,7 @@ def test_each_record_asks_the_address_and_query_its_service_documents(
         "url": "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json",
         "params": {"type": "waterlevels"}
     }]
-    assert station.calls[0]["params"] == {"expand": "details"}
+    assert station.calls[0]["params"] == {"expand": "details,datums"}
     assert station.calls[0]["url"].endswith("/stations/8419317.json")
     assert gauge.calls[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
 
@@ -328,6 +442,19 @@ def test_hohonu_position_reads_longitude_first(answering: Answering):
     answering(HohonuStation, hohonu_page(latitude=44.154, longitude=-68.6629))
 
     assert HohonuStation.from_station("hohonu-246").position == (-68.6629, 44.154)
+
+
+def test_the_data_api_limiter_admits_one_request_a_second_across_every_thread():
+    """
+    Asserts that every request to the Data API waits on one limiter, built
+    once, which admits a single request in any second.
+    """
+    limiter = CoopsLevels.paced()
+
+    assert limiter is CoopsLevels.paced()
+    assert [str(rate) for rate in limiter.buckets()[0].rates] == [
+        str(Rate(1, Duration.SECOND))
+    ]
 
 
 @mark.parametrize(

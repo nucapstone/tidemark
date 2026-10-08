@@ -6,14 +6,39 @@ source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, and the
 
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from cyclopts           import Parameter
+from more_itertools     import partition
 from pyarrow            import ArrowInvalid
 from requests           import RequestException
+from rich.console       import Console
 from rich.progress      import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeRemainingColumn
 from typing             import Annotated
 
 from tidemark.cli.login      import Strategy, cli
 from tidemark.gauges.catalog import Catalog
+from tidemark.gauges.series  import CoopsSeries
 from tidemark.swot.schemas   import Listing, Subset, Tally
+
+
+def bars(console: Console, *, shown: bool) -> Progress:
+    """
+    Builds the bars a fetch counts its requests on, each naming what it
+    counts, how many of them are done, and the time left, which leave the
+    console once the fetch ends.
+
+    Args:
+        console : The console the bars draw on.
+        shown   : Whether to draw them, which a fetch sets only at a
+                  terminal.
+    """
+    return Progress(
+        TextColumn("{task.description}"),
+        BarColumn(),
+        MofNCompleteColumn(),
+        TimeRemainingColumn(),
+        console   = console,
+        disable   = not shown,
+        transient = True
+    )
 
 
 def gauges(
@@ -22,7 +47,7 @@ def gauges(
         Parameter(
             help = (
                 "The catalog keys of the gauges to fetch, or none for every gauge "
-                "whose series the NERACOOS ERDDAP publishes."
+                "the station catalog lists."
             )
         )
     ],
@@ -37,20 +62,29 @@ def gauges(
     ] = False
 ) -> int | None:
     """
-    Fetches each gauge's water level series from the NERACOOS ERDDAP into
-    `data/gauges/`, from its first reading to now, two gauges at a time.
+    Fetches each gauge's water level series into `data/gauges/`, from its
+    first reading to now, every NOAA station's from NOAA's CO-OPS Data API
+    and every other gauge's from the NERACOOS ERDDAP two at a time.
 
     For a gauge already holding part of its series, it compares the ERDDAP's
     tally of each month, and then of each day of a month that differs, with
     the readings it holds, fetches only the days that differ, and joins the
     files those fetches leave into one once they span 30 days or number 30.
 
+    Each NOAA station is fetched a calendar month at a time, every station
+    at once, with the requests to the Data API paced at one a second across
+    them all. A first fetch asks for each month the CO-OPS data inventory
+    lists six-minute water levels in, and a rerun for each month past the
+    newest reading held and, at a station NOAA still operates, for each
+    month holding a reading NOAA has not yet verified. A terminal shows a
+    bar for each NOAA station counting its months.
+
     Prints one line for each gauge as its series lands, naming how many
     readings it fetched and the days its series now spans, and one line
     for each gauge the server refused or answered with a file that is not
     Parquet, then exits 1 once every other gauge is fetched. Prints one line
-    for each name the station catalog lists no ERDDAP series under, beside a
-    line naming the gauges it does, and exits 1 without fetching anything.
+    for each name the station catalog does not list, beside a line naming
+    the gauges it does, and exits 1 without fetching anything.
 
     Examples:
         Fetch what each gauge's series lacks, from its first reading to now:
@@ -62,7 +96,7 @@ def gauges(
         Name gauges after `--` to fetch those alone:
 
         ```bash
-        mise run data:fetch:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
+        mise run data:fetch:gauges -- Hohonu_tide_Bath_ME NWLON_8418150
         ```
 
         Fetch each gauge's whole series again, replacing every range it holds:
@@ -73,25 +107,44 @@ def gauges(
     """
     catalog = Catalog.shipped()
 
-    if unpublished := catalog.unpublished(*gauges):
-        print("\n".join(unpublished))
+    if unlisted := catalog.unlisted(*gauges):
+        print("\n".join(unlisted))
         return 1
 
+    console           = cli().console
     failed: list[str] = []
 
-    # The NERACOOS ERDDAP processes two requests at once from one address by default.
-    with ThreadPoolExecutor(2) as workers:
-        fetches = {
-            series.station: workers.submit(series.fetch, refresh=refresh)
-            for series in catalog.series(*gauges)
-        }
+    with bars(console, shown=console.is_terminal) as progress:
+        def paced(series: CoopsSeries) -> str:
+            """
+            Fetches each month `CoopsSeries.months` names for one NOAA
+            station, counting them on a bar of its own.
+            """
+            return series.save(
+                progress.track(
+                    series.months(refresh=refresh),
+                    description = f"Fetching {series.station}"
+                )
+            )
 
-        for station, fetched in fetches.items():
-            try:
-                print(fetched.result())
-            except (ArrowInvalid, RequestException) as error:
-                cli().error_console.print(f"{station} failed to fetch: {error}")
-                failed.append(station)
+        others, stations = partition(
+            lambda series: isinstance(series, CoopsSeries),
+            catalog.series(*gauges)
+        )
+
+        # The ERDDAP processes two requests at once from one address by default.
+        with ThreadPoolExecutor(2) as erddap, ThreadPoolExecutor() as noaa:
+            fetches = {
+                series.station: erddap.submit(series.fetch, refresh=refresh)
+                for series in others
+            } | {series.station: noaa.submit(paced, series) for series in stations}
+
+            for station, fetched in fetches.items():
+                try:
+                    print(fetched.result())
+                except (ArrowInvalid, RequestException) as error:
+                    cli().error_console.print(f"{station} failed to fetch: {error}")
+                    failed.append(station)
 
     return 1 if failed else None
 
@@ -156,15 +209,7 @@ def swot(*, threads: int = 64) -> int | str:
     console = cli().console
 
     with ProcessPoolExecutor() as cores:
-        with Progress(
-            TextColumn("{task.description}"),
-            BarColumn(),
-            MofNCompleteColumn(),
-            TimeRemainingColumn(),
-            console   = console,
-            disable   = not (absent and console.is_terminal),
-            transient = True
-        ) as progress:
+        with bars(console, shown=bool(absent) and console.is_terminal) as progress:
             failed = [
                 granule
                 for granule, error in progress.track(

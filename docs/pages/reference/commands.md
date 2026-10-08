@@ -114,11 +114,13 @@ mise run data:clean
 
 ### `tidemark fetch gauges`
 
-Fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, from its first reading to now, two gauges at a time.
+Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP two at a time.
 
 For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day of a month that differs, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
 
-Prints one line for each gauge as its series lands, naming how many readings it fetched and the days its series now spans, and one line for each gauge the server refused or answered with a file that is not Parquet, then exits 1 once every other gauge is fetched. Prints one line for each name the station catalog lists no ERDDAP series under, beside a line naming the gauges it does, and exits 1 without fetching anything.
+Each NOAA station is fetched a calendar month at a time, every station at once, with the requests to the Data API paced at one a second across them all. A first fetch asks for each month the CO-OPS data inventory lists six-minute water levels in, and a rerun for each month past the newest reading held and, at a station NOAA still operates, for each month holding a reading NOAA has not yet verified. A terminal shows a bar for each NOAA station counting its months.
+
+Prints one line for each gauge as its series lands, naming how many readings it fetched and the days its series now spans, and one line for each gauge the server refused or answered with a file that is not Parquet, then exits 1 once every other gauge is fetched. Prints one line for each name the station catalog does not list, beside a line naming the gauges it does, and exits 1 without fetching anything.
 
 ```console
 tidemark fetch gauges [OPTIONS] [ARGS...]
@@ -126,7 +128,7 @@ tidemark fetch gauges [OPTIONS] [ARGS...]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `GAUGES` | Text, any number of times | Optional | *The catalog keys of the gauges to fetch, or none for every gauge whose series the NERACOOS ERDDAP publishes* |
+| `GAUGES` | Text, any number of times | Optional | *The catalog keys of the gauges to fetch, or none for every gauge the station catalog lists* |
 | `--refresh` | No value | Off | *Fetch each gauge's whole series again, replacing every range it holds* |
 
 Fetch what each gauge's series lacks, from its first reading to now:
@@ -138,7 +140,7 @@ mise run data:fetch:gauges
 Name gauges after `--` to fetch those alone:
 
 ```bash
-mise run data:fetch:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
+mise run data:fetch:gauges -- Hohonu_tide_Bath_ME NWLON_8418150
 ```
 
 Fetch each gauge's whole series again, replacing every range it holds:
@@ -242,7 +244,7 @@ tidemark run [OPTIONS] [ARGS...]
 | `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | Default `good` | *A quality band of a SWOT sample's height, `good` by default, which the handbook names as the band a reader would normally use* |
 | `--radius-m` | A whole number | Default `5000` | *A search radius in meters around a gauge, 5,000 meters by default* |
 | `--reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps a SWOT sample, which bounds `radius_m`. The default of 50,000 meters is the radius Vega-Gimenez and colleagues settled on after testing radii out to 100 km, since the smallest differences from the gauges fell between 40 and 60 km* |
-| `--reference` | One of `ellipsoid`, `navd88` | Default `navd88` | *A height reference, NAVD 88 by default, the datum the gauge series use* |
+| `--reference` | One of `ellipsoid`, `navd88` | Default `navd88` | *A height reference, NAVD 88 by default, the datum every gauge series uses but Bar Harbor's, which sits on mean lower low water* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Compute every step the analysis graph declares:

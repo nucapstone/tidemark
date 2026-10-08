@@ -14,7 +14,7 @@ from polars              import col, from_dicts, read_parquet, struct, when
 from pydantic            import BaseModel
 from typing              import Self
 
-from tidemark.gauges.frames import KEY, NERACOOS, StationFrame, StationSchema
+from tidemark.gauges.frames import COOPS, KEY, StationFrame, StationSchema
 from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
@@ -23,7 +23,8 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuStation
 )
-from tidemark.gauges.series  import Series
+from tidemark.gauges.series  import CoopsSeries, ErddapSeries
+from tidemark.geodesy.datums import Datum
 
 LIVE = "_live"
 
@@ -53,16 +54,14 @@ class Catalog(BaseModel, extra="forbid"):
         return self.stations.filter(StationSchema.anchored())
 
     @property
-    def erddap(self) -> StationFrame:
+    def coops(self) -> StationFrame:
         """
-        Narrows the table to the gauges whose water level series the
-        NERACOOS ERDDAP publishes under the gauge's own dataset id.
+        Narrows the table to the stations NOAA's CO-OPS supplied.
 
         Returns:
-            The low-cost gauges and the USGS gauges, leaving out the NOAA
-            stations, whose series arrive from CO-OPS.
+            The NOAA stations, whose series arrive from the CO-OPS Data API.
         """
-        return self.stations.filter(col("source") == NERACOOS)
+        return self.stations.filter(col("source") == COOPS)
 
     @property
     def low_cost(self) -> StationFrame:
@@ -78,19 +77,18 @@ class Catalog(BaseModel, extra="forbid"):
     @property
     def positions(self) -> list[dict[str, object]]:
         """
-        Lists every gauge the way the site reads it, naming what each
-        one is, where it sits, who runs it, whether an agency has already
-        established its vertical reference, and whether the NERACOOS ERDDAP
-        publishes its series, which is what `tidemark fetch gauges` reads.
-        Every position keeps its full precision, and an empty or blank
-        `datum` or `retired` becomes null.
+        Lists every gauge the way the site reads it, naming what each one
+        is, where it sits, who runs it, the datum its series is fetched
+        on as the services list it, and whether an agency has already
+        established its vertical reference. Every position keeps its full
+        precision, and an empty or blank `retired` becomes null.
 
         Returns:
             One entry per gauge, in the order of their names.
         """
         return self.stations.sort("name").select(
             "anchor",
-            (col("source") == NERACOOS).alias("erddap"),
+            col("datum").replace({datum.value: datum.listed for datum in Datum}),
             "latitude",
             "longitude",
             "name",
@@ -98,9 +96,7 @@ class Catalog(BaseModel, extra="forbid"):
             "station",
             "sensor",
             "vendor",
-            when(col("datum", "retired").str.strip_chars() != "").then(
-                col("datum", "retired")
-            )
+            when(col("retired").str.strip_chars() != "").then(col("retired"))
         ).to_dicts()
 
     @property
@@ -130,12 +126,15 @@ class Catalog(BaseModel, extra="forbid"):
         Reads every service the catalog draws on and assembles the table
         they describe between them.
 
-        A notice names one of:
+        Each NOAA station takes the datum its datum table puts its series
+        on, as `CoopsStation.datum` picks it, and each gauge the ERDDAP
+        publishes takes the one its water level names. A notice names
+        one of:
 
         - A column the shipped table no longer carries, which every gauge
           then reads as empty
-        - A gauge naming a datum other than NAVD 88 for its water level,
-          or naming none at all
+        - A gauge the ERDDAP publishes naming a datum other than NAVD 88 for
+          its water level, or naming none at all
         - A gauge the shipped table maps to no Hohonu station, so its
           sensor type stays unread
         - A gauge whose Hohonu page lists no sensor at all
@@ -220,7 +219,7 @@ class Catalog(BaseModel, extra="forbid"):
         variables = ErddapVariables.from_dataset(dataset.identifier)
         datum     = variables.datum
 
-        row["datum"] = datum
+        row["datum"] = Datum.from_listed(datum)
         mapped       = row["hohonu"]
         notices      = [] if variables.on_navd88 else [
             f"{dataset.identifier} names {repr(datum) if datum else 'no datum'} "
@@ -251,18 +250,25 @@ class Catalog(BaseModel, extra="forbid"):
 
         return row, notices
 
-    def series(self, *stations: str) -> list[Series]:
+    def series(self, *stations: str) -> list[CoopsSeries | ErddapSeries]:
         """
         Builds the series of each gauge `stations` names, or of every gauge
-        whose series the NERACOOS ERDDAP publishes where it names none.
+        the table carries where it names none, a NOAA station's from the
+        CO-OPS Data API on the datum its row names and every other gauge's
+        from the NERACOOS ERDDAP.
 
         Returns:
             One series per gauge, however often `stations` names it, in the
             order the names were first given or in the table's own order.
         """
+        noaa = {
+            row[KEY]: CoopsSeries.model_validate(row)
+            for row in self.coops.select(*CoopsSeries.model_fields).to_dicts()
+        }
+
         return [
-            Series(station=station)
-            for station in dict.fromkeys(stations) or self.erddap[KEY]
+            noaa.get(station) or ErddapSeries(station=station)
+            for station in dict.fromkeys(stations) or self.stations[KEY]
         ]
 
     @classmethod
@@ -291,27 +297,25 @@ class Catalog(BaseModel, extra="forbid"):
             stations = table
         )
 
-    def unpublished(self, *stations: str) -> list[str]:
+    def unlisted(self, *stations: str) -> list[str]:
         """
-        Names each of `stations` that the table files no ERDDAP series
-        under, which covers a NOAA station and a name the table never
-        carried.
+        Names each of `stations` that the table carries no gauge under.
 
         Returns:
             The lines `tidemark fetch gauges` prints, the last naming every
-            gauge the ERDDAP does publish, and an empty list where the table
-            files a series under every name.
+            gauge the table does carry, and an empty list where the table
+            carries a gauge under every name.
         """
-        published = self.erddap[KEY].to_list()
-        missing   = [
-            f"{name} has no series on the ERDDAP"
+        listed  = self.stations[KEY].to_list()
+        missing = [
+            f"{name} is not in the station catalog"
             for name in stations
-            if name not in published
+            if name not in listed
         ]
 
         return [
             *missing,
-            f"The ERDDAP publishes {', '.join(published)}"
+            f"The station catalog lists {', '.join(listed)}"
         ] if missing else []
 
     def write(self):

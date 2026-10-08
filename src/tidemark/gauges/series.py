@@ -1,16 +1,16 @@
 """
 Loads each gauge's water level series into one frame, reading every range
-the NERACOOS ERDDAP answered with beside any file the stakeholder provides
-for the same gauge. `tidemark fetch gauges`, which the `data:fetch:gauges`
-task runs, fetches what each gauge's series lacks, and `load_series` reads
-it.
+the NERACOOS ERDDAP or NOAA's CO-OPS Data API answered with beside any file
+the stakeholder provides for the same gauge. `tidemark fetch gauges`, which
+the `data:fetch:gauges` task runs, fetches what each gauge's series lacks,
+and `load_series` reads it.
 """
 
-from collections.abc import Sequence
-from datetime        import UTC, datetime, timedelta
+from collections.abc import Iterable, Sequence
+from datetime        import UTC, date, datetime, timedelta
 from enum            import StrEnum
 from functools       import cached_property
-from io              import BytesIO
+from io              import BytesIO, StringIO
 from itertools       import takewhile
 from operator        import attrgetter
 from pathlib         import Path
@@ -23,9 +23,103 @@ from typing          import ClassVar, Self
 from urllib.parse    import quote
 
 from tidemark.gauges.frames   import Instant, KEY, SeriesFrame, SeriesSchema
-from tidemark.gauges.schemas  import ErddapRecord, ErddapVariables
+from tidemark.gauges.schemas  import CoopsInventory, CoopsLevels, ErddapRecord, ErddapVariables
+from tidemark.geodesy.datums  import Datum
 from tidemark.pipeline.config import Days, Identifier, Names
 from tidemark.storage.store   import Request, Source, Store
+
+
+class CoopsRequest(Request):
+    """
+    The NOAA station a series is read from and the datum NOAA's CO-OPS Data
+    API is asked to give its heights above, which `Store.prepare` records as
+    the `manifest.json` of the station's directory.
+
+    Every query asks for the six-minute `water_level` product in meters and
+    in GMT, as CSV, whose header the Data API writes as `Date Time, Water
+    Level, Sigma, O or I (for verified), F, R, L, Quality`.
+    """
+
+    # The Data API answers a query no reading matches with a 200 holding this line.
+    nothing: ClassVar[str] = "No data was found"
+
+    datum   : Datum
+    station : Identifier
+
+    @property
+    def columns(self) -> list[str]:
+        """
+        Names the columns of the Data API's CSV in its own order, as
+        the series names them, with the elevation in the column holding
+        heights above `datum` and the quality level, which reads `p` on a
+        preliminary reading and `v` on a verified one, in `verified`.
+        """
+        return [
+            "time",
+            SeriesSchema.elevations()[self.datum],
+            "sigma_meters", "coops_outliers_or_inferred", "coops_flat_tolerance",
+            "coops_rate_of_change", "coops_height_limit", "verified"
+        ]
+
+    def query(self, covered: Range) -> dict[str, str]:
+        """
+        Writes the query asking the Data API for every reading taken inside
+        `covered`, naming this project in the `application` parameter the
+        Data API documents for the caller's name.
+
+        Returns:
+            The query's parameters, each as the Data API spells it.
+        """
+        return {
+            "application" : "tidemark",
+            "begin_date"  : f"{covered.start:%Y%m%d %H:%M}",
+            "datum"       : self.datum.name,
+            # The Data API reads `end_date` as the last minute it answers for.
+            "end_date"  : f"{covered.end - timedelta(microseconds=1):%Y%m%d %H:%M}",
+            "format"    : "csv",
+            "product"   : "water_level",
+            "station"   : self.station,
+            "time_zone" : "gmt",
+            "units"     : "metric"
+        }
+
+    def save(self, covered: Range, path: Path):
+        """
+        Asks the Data API for every reading taken inside `covered` and
+        writes them to `path` as Parquet, each reading's quality level read
+        as whether NOAA has verified it, writing an empty series carrying
+        the same columns where no reading matches.
+
+        Raises:
+            HTTPError  : When the Data API refuses the query, or answers
+                         with a line other than its header or the one saying
+                         it found no reading.
+            RetryError : When the Data API still answers a status the
+                         session retries once its last retry has run.
+        """
+        answer = CoopsLevels.answered(CoopsLevels.service, **self.query(covered))
+        empty  = SeriesSchema.empty().select(self.columns)
+
+        if answer.text.startswith("Date Time"):
+            readings = read_csv(
+                StringIO(answer.text),
+                schema = empty.schema | {"time": String, "verified": String}
+            ).with_columns(
+                (
+                    col("time").str.to_datetime("%Y-%m-%d %H:%M", time_zone="UTC")
+                               .cast(Instant)
+                ),
+                col("verified") == "v"
+            )
+        elif self.nothing in answer.text:
+            readings = empty
+        else:
+            raise HTTPError(
+                f"{answer.url} answered {answer.text.strip()}",
+                response = answer
+            )
+
+        readings.write_parquet(path)
 
 
 class ErddapRequest(Request):
@@ -356,6 +450,36 @@ class Range(BaseModel, extra="forbid", frozen=True):
             return None
 
     @classmethod
+    def monthly(cls, starts: Iterable[datetime], *, now: datetime) -> list[Self]:
+        """
+        Covers each calendar month opening at one of `starts`, from its
+        first instant up to the next month's, or up to `now` for the month
+        still running, leaving out a month that opens at or after `now`.
+
+        Returns:
+            One range for each month, in order.
+        """
+        return [
+            cls(**month)
+            for month in (
+                DataFrame({"start": sorted(starts)}, schema={"start": Instant})
+                .filter(col("start") < now)
+                .with_columns(
+                    end = col("start").dt.offset_by("1mo").clip(upper_bound=now)
+                )
+                .iter_rows(named=True)
+            )
+        ]
+
+    @staticmethod
+    def now() -> datetime:
+        """
+        Reads the current instant in UTC to the second, the precision a
+        range's name records it to.
+        """
+        return datetime.now(UTC).replace(microsecond=0)
+
+    @classmethod
     def over(cls, span: Days) -> Self:
         """
         Covers every instant of `span`, from the start of its first day to
@@ -405,7 +529,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     """
     The ranges of one gauge's series its directory under `data/gauges/`
     holds, one file for each range beside the `manifest.json` naming the
-    columns every range carries.
+    request every range answers.
     """
 
     directory: Path
@@ -462,6 +586,28 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
                 if (covered := Range.from_path(path)) is not None
             ),
             key = attrgetter("end", "start")
+        )
+
+    @property
+    def preliminary(self) -> list[datetime]:
+        """
+        Finds the calendar months holding a reading its agency has not
+        yet verified, reading each instant from the range `scanned` keeps
+        it from.
+
+        Returns:
+            The first instant of each such month in UTC, in order, and none
+            where every reading is verified or carries no such status.
+        """
+        return (
+            self.scanned(self.held)
+                .filter(~col("verified"))
+                .select(col("time").dt.truncate("1mo"))
+                .unique()
+                .sort("time")
+                .collect()
+                .to_series()
+                .to_list()
         )
 
     def changed(self, now: datetime, request: ErddapRequest) -> list[Range]:
@@ -600,9 +746,13 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
 
         return fresh.height
 
-    def save(self, asked: Range, request: ErddapRequest) -> Extent | None:
+    def save(
+        self,
+        asked   : Range,
+        request : CoopsRequest | ErddapRequest
+    ) -> Extent | None:
         """
-        Saves the ERDDAP's answer to `asked`, which `request` asks for, as
+        Saves the source's answer to `asked`, which `request` asks for, as
         a range the directory holds, and removes each range that a range
         fetched after it covers entirely, since `scanned` keeps none of
         its readings.
@@ -623,7 +773,8 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         Raises:
             ArrowInvalid : When the answer is not Parquet.
             HTTPError    : When the server refuses the query, as
-                           `ErddapRequest.save` sets out.
+                           `ErddapRequest.save` and `CoopsRequest.save`
+                           set out.
             RetryError   : When the server still answers a status the
                            session retries once its last retry has run.
         """
@@ -714,9 +865,10 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
 
 class Series(BaseModel, extra="forbid", frozen=True):
     """
-    One gauge's water level series, meaning the ranges the NERACOOS ERDDAP
-    answered with, the file the stakeholder may provide for it, and the
-    frame the two make together over a span.
+    One gauge's water level series, meaning the ranges its source answered
+    with, the file the stakeholder may provide for it, and the frame the
+    two make together over a span, which reads the same whichever source the
+    ranges came from.
     """
 
     station: Identifier
@@ -760,127 +912,29 @@ class Series(BaseModel, extra="forbid", frozen=True):
         """
         return Store()
 
-    def answered(self, asked: Range, request: ErddapRequest) -> str:
+    @property
+    def unchanged(self) -> str:
         """
-        Saves the ERDDAP's answer to `asked`, which `request` asks for,
-        among the gauge's ranges, as `Ranges.save` sets out.
-
-        Returns:
-            The line `tidemark fetch gauges` prints for this gauge, naming
-            how many readings the answer holds and the days the gauge's
-            ranges now hold readings over.
+        Writes the line `tidemark fetch gauges` prints for a gauge whose
+        fetch found nothing to ask for, naming the days its ranges hold
+        readings over.
         """
-        if (answer := self.ranges.save(asked, request)) is None:
-            return (
-                f"Kept the readings of {self.station} in place, since the ERDDAP "
-                f"answered with none from {asked.start:%Y-%m-%d %H:%M} UTC on, "
-                f"holding {self.ranges.extent.holding}"
-            )
-
         return (
-            f"Fetched {answer.rows:,} {'reading' if answer.rows == 1 else 'readings'} "
-            f"of {self.station}, holding {self.ranges.extent.holding}"
+            f"Found nothing new for {self.station}, "
+            f"holding {self.ranges.extent.holding}"
         )
 
-    def caught(
-        self,
-        last    : datetime,
-        now     : datetime,
-        request : ErddapRequest,
-        runs    : list[Range]
-    ) -> str:
+    def counted(self, fetched: int) -> str:
         """
-        Fetches each run of days that differs, the run reaching past
-        `last`, the newest reading held, up to `now` as a range of its
-        own, and every earlier run into the files already holding it, as
-        `Ranges.patch` sets out.
-
-        Returns:
-            The line `tidemark fetch gauges` prints for this gauge, naming
-            how many readings the answers hold and the days the gauge's
-            ranges now hold readings over.
+        Writes the line `tidemark fetch gauges` prints for a gauge once
+        its fetch has saved `fetched` readings, naming that count in the
+        singular or the plural and the days its ranges now hold readings
+        over.
         """
-        if not runs:
-            return (
-                f"Found nothing new for {self.station}, "
-                f"holding {self.ranges.extent.holding}"
-            )
-
-        fetched = 0
-
-        for run in runs:
-            if run.end > last:
-                answer   = self.ranges.save(Range(end=now, start=run.start), request)
-                fetched += answer.rows if answer else 0
-            else:
-                fetched += self.ranges.patch(request, run)
-
-        if not fetched:
-            return (
-                f"Kept the readings of {self.station} in place, since the ERDDAP "
-                f"answered with none from {runs[0].start:%Y-%m-%d %H:%M} UTC on, "
-                f"holding {self.ranges.extent.holding}"
-            )
-
         return (
             f"Fetched {fetched:,} {'reading' if fetched == 1 else 'readings'} "
             f"of {self.station}, holding {self.ranges.extent.holding}"
         )
-
-    def fetch(self, *, refresh: bool = False) -> str:
-        """
-        Fetches the readings the gauge lacks from the NERACOOS ERDDAP into
-        its directory, saving the answer as a file of its own.
-
-        A gauge holding no reading or no readable `manifest.json`, and
-        any gauge under `refresh`, is fetched whole, with the columns
-        the dataset's information table names. Any other gauge first has
-        the range `Ranges.due` names joined on disk, and then asks only
-        for the days `Ranges.changed` finds differing, with the columns
-        `manifest.json` records. A run of days reaching past the newest
-        reading held is asked for up to now and saved as a range of its own,
-        whereas an earlier one is written into the files already holding
-        it. A join and a refused query each ask the information table which
-        columns the dataset publishes, and where it names other columns than
-        `manifest.json` records, the fetch empties the directory and asks
-        for the whole series with those in their place.
-
-        Args:
-            refresh: Whether to fetch the whole series again, replacing
-                     every range the gauge holds.
-
-        Returns:
-            The line `tidemark fetch gauges` prints for this gauge, as
-            `answered` writes it.
-
-        Raises:
-            HTTPError: When the server refuses a query the columns the
-                       information table names do not explain.
-        """
-        now      = datetime.now(UTC).replace(microsecond=0)
-        recorded = ErddapRequest.recorded(self.directory)
-        last     = self.ranges.extent.last
-
-        if refresh or recorded is None or last is None:
-            return self.answered(
-                Range.whole(now),
-                ErddapRequest.from_dataset(self.station)
-            )
-
-        if (due := self.ranges.due) is not None:
-            if (request := ErddapRequest.from_dataset(self.station)) != recorded:
-                return self.answered(Range.whole(now), request)
-
-            self.ranges.join(due, recorded)
-
-        try:
-            return self.caught(last, now, recorded, self.ranges.changed(now, recorded))
-        except HTTPError:
-            # A dataset that stops publishing a column refuses every query naming it.
-            if (request := ErddapRequest.from_dataset(self.station)) == recorded:
-                raise
-
-            return self.answered(Range.whole(now), request)
 
     def frame(self, span: Days) -> SeriesFrame:
         """
@@ -891,7 +945,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
         is kept only where no range fetched after its own covers its
         instant, so a reading the server revised or removed between two
         fetches reads as the later fetch answered. The provided file's
-        readings then replace the ERDDAP's across each stretch of them, as
+        readings then replace the source's across each stretch of them, as
         `Provided.replace` sets out.
 
         Returns:
@@ -936,6 +990,214 @@ class Series(BaseModel, extra="forbid", frozen=True):
         ).select(SeriesSchema.columns())
 
 
+class CoopsSeries(Series):
+    """
+    One NOAA station's water level series, which NOAA's CO-OPS Data API
+    answers one calendar month at a time on the datum the station catalog
+    names for the station, each month saved as a range of its own.
+    """
+
+    coops_id : Identifier
+    datum    : Datum
+    retired  : date | None = None
+
+    @property
+    def operating(self) -> bool:
+        """
+        Reads whether NOAA still operates the station, which it does until
+        the catalog names the date NOAA removed it.
+        """
+        return self.retired is None
+
+    @cached_property
+    def request(self) -> CoopsRequest:
+        """
+        Builds the request every month of the series is asked with.
+        """
+        return CoopsRequest(datum=self.datum, station=self.coops_id)
+
+    def months(self, *, refresh: bool = False) -> list[Range]:
+        """
+        Decides which calendar months of the series to ask the Data API for.
+
+        A station holding no reading, one whose `manifest.json` records
+        another request, and any station under `refresh` ask for every month
+        the CO-OPS data inventory lists six-minute water levels in. Any
+        other station asks for each month the inventory lists a reading in
+        past the newest reading it holds, and a station NOAA still operates
+        also asks again for each month holding a reading NOAA has not yet
+        verified, which CO-OPS replaces once it verifies the month.
+
+        Args:
+            refresh: Whether to ask for every month the inventory lists,
+                     whatever the station holds.
+
+        Returns:
+            One range for each month, from its first instant up to the next
+            month's, or up to now for the month still running, in order.
+        """
+        whole  = refresh or self.request != CoopsRequest.recorded(self.directory)
+        months = set(
+            CoopsInventory.from_station(self.coops_id).months(
+                None if whole else self.ranges.extent.last
+            )
+        )
+
+        if not whole and self.operating:
+            months.update(self.ranges.preliminary)
+
+        return Range.monthly(months, now=Range.now())
+
+    def save(self, months: Iterable[Range]) -> str:
+        """
+        Asks the Data API for each of `months` in turn, oldest first, and
+        saves each answer as a range the station's directory holds, as
+        `Ranges.save` sets out, so a fetch that stops partway leaves every
+        month before the one it stopped on in place.
+
+        Returns:
+            The line `tidemark fetch gauges` prints for this station, naming
+            how many readings the answers hold and the days its ranges now
+            hold readings over, or that it found nothing new where `months`
+            holds none.
+
+        Raises:
+            HTTPError: When the Data API refuses a month, as
+                       `CoopsRequest.save` sets out.
+        """
+        answers = [self.ranges.save(month, self.request) for month in months]
+
+        if not answers:
+            return self.unchanged
+
+        return self.counted(sum(answer.rows for answer in answers if answer))
+
+
+class ErddapSeries(Series):
+    """
+    One gauge's water level series as the NERACOOS ERDDAP publishes it under
+    the gauge's own dataset id, fetched whole the first time and through the
+    tallies of each month and day afterward.
+    """
+
+    def answered(self, asked: Range, request: ErddapRequest) -> str:
+        """
+        Saves the ERDDAP's answer to `asked`, which `request` asks for,
+        among the gauge's ranges, as `Ranges.save` sets out.
+
+        Returns:
+            The line `tidemark fetch gauges` prints for this gauge, naming
+            how many readings the answer holds and the days the gauge's
+            ranges now hold readings over.
+        """
+        if (answer := self.ranges.save(asked, request)) is None:
+            return self.kept(asked.start)
+
+        return self.counted(answer.rows)
+
+    def caught(
+        self,
+        last    : datetime,
+        now     : datetime,
+        request : ErddapRequest,
+        runs    : list[Range]
+    ) -> str:
+        """
+        Fetches each run of days that differs, the run reaching past
+        `last`, the newest reading held, up to `now` as a range of its
+        own, and every earlier run into the files already holding it, as
+        `Ranges.patch` sets out.
+
+        Returns:
+            The line `tidemark fetch gauges` prints for this gauge, naming
+            how many readings the answers hold and the days the gauge's
+            ranges now hold readings over.
+        """
+        if not runs:
+            return self.unchanged
+
+        fetched = 0
+
+        for run in runs:
+            if run.end > last:
+                answer   = self.ranges.save(Range(end=now, start=run.start), request)
+                fetched += answer.rows if answer else 0
+            else:
+                fetched += self.ranges.patch(request, run)
+
+        if not fetched:
+            return self.kept(runs[0].start)
+
+        return self.counted(fetched)
+
+    def fetch(self, *, refresh: bool = False) -> str:
+        """
+        Fetches the readings the gauge lacks from the NERACOOS ERDDAP into
+        its directory, saving the answer as a file of its own.
+
+        A gauge holding no reading or no readable `manifest.json`, and
+        any gauge under `refresh`, is fetched whole, with the columns
+        the dataset's information table names. Any other gauge first has
+        the range `Ranges.due` names joined on disk, and then asks only
+        for the days `Ranges.changed` finds differing, with the columns
+        `manifest.json` records. A run of days reaching past the newest
+        reading held is asked for up to now and saved as a range of its own,
+        whereas an earlier one is written into the files already holding
+        it. A join and a refused query each ask the information table which
+        columns the dataset publishes, and where it names other columns than
+        `manifest.json` records, the fetch empties the directory and asks
+        for the whole series with those in their place.
+
+        Args:
+            refresh: Whether to fetch the whole series again, replacing
+                     every range the gauge holds.
+
+        Returns:
+            The line `tidemark fetch gauges` prints for this gauge, as
+            `answered` writes it.
+
+        Raises:
+            HTTPError: When the server refuses a query the columns the
+                       information table names do not explain.
+        """
+        now      = Range.now()
+        recorded = ErddapRequest.recorded(self.directory)
+        last     = self.ranges.extent.last
+
+        if refresh or recorded is None or last is None:
+            return self.answered(
+                Range.whole(now),
+                ErddapRequest.from_dataset(self.station)
+            )
+
+        if (due := self.ranges.due) is not None:
+            if (request := ErddapRequest.from_dataset(self.station)) != recorded:
+                return self.answered(Range.whole(now), request)
+
+            self.ranges.join(due, recorded)
+
+        try:
+            return self.caught(last, now, recorded, self.ranges.changed(now, recorded))
+        except HTTPError:
+            # A dataset that stops publishing a column refuses every query naming it.
+            if (request := ErddapRequest.from_dataset(self.station)) == recorded:
+                raise
+
+            return self.answered(Range.whole(now), request)
+
+    def kept(self, since: datetime) -> str:
+        """
+        Writes the line `tidemark fetch gauges` prints for a gauge whose
+        ERDDAP answered with no reading from `since` on, naming the days its
+        ranges hold readings over, which stay in place.
+        """
+        return (
+            f"Kept the readings of {self.station} in place, since the ERDDAP "
+            f"answered with none from {since:%Y-%m-%d %H:%M} UTC on, "
+            f"holding {self.ranges.extent.holding}"
+        )
+
+
 class Tally(StrEnum):
     """
     The stretch of time a tally counts readings over, each named as the
@@ -972,12 +1234,14 @@ def load_series(*, span: Days, station: str) -> SeriesFrame:
     Args:
         span    : The first and the last day the series covers, both in UTC.
         station : The key the station catalog files the gauge under, which
-                  is the gauge's NERACOOS ERDDAP dataset id.
+                  is the gauge's NERACOOS ERDDAP dataset id, or for a NOAA
+                  station, the key the catalog builds from its station id.
 
     Returns:
         The series, one row per reading, carrying the station, the UTC
-        instant, the water surface elevation the network publishes in meters
-        above NAVD 88, and each QARTOD flag, which stays empty where the
-        gauge's dataset publishes none.
+        instant, the water surface elevation in meters above NAVD 88, or
+        above mean lower low water at a NOAA station without a NAVD 88 tie,
+        each QARTOD flag, and each column NOAA's Data API adds, every column
+        staying empty where the gauge's source publishes none.
     """
     return Series(station=station).frame(span)

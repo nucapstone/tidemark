@@ -7,8 +7,8 @@ schema validated, and `tidemark catalog` writes one, whereas `load_series`
 returns a series.
 
 `QartodFlag` names the codes the QARTOD tests write beside the water surface
-elevation of each low-cost gauge that runs them, which every flag column of
-a series accepts.
+elevation of each low-cost gauge that runs them, which every QARTOD column
+of a series accepts.
 """
 
 from enum           import IntEnum
@@ -16,6 +16,8 @@ from pandera.polars import DataFrameModel, Field, PolarsData, dataframe_check
 from pandera.typing.polars import DataFrame
 from polars                import Datetime, Expr, LazyFrame, col
 from typing                import Any
+
+from tidemark.geodesy.datums import Datum
 
 # `Instant` is the type every table holds an instant in, to the microsecond in
 # UTC. `LATITUDE` and `LONGITUDE` hold Maine's extent in decimal degrees, which
@@ -56,6 +58,19 @@ def catalog_key() -> Any:
     carries.
     """
     return Field(description="The key the station catalog files the gauge under")
+
+
+def exceeded(limit: str) -> Any:
+    """
+    Declares a column holding one of the flags NOAA's CO-OPS Data API sets
+    on a NOAA station's reading, 1 where the reading exceeded `limit` and 0
+    otherwise, as the API's response help page defines the flag, which stays
+    empty on every other gauge.
+    """
+    return optional(
+        description = f"The NOAA flag set to 1 where the reading exceeded the {limit}",
+        isin        = [0, 1]
+    )
 
 
 def flagged(test: str) -> Any:
@@ -131,19 +146,44 @@ class SeriesSchema(TableSchema):
     """
     One gauge's water level series, one row per reading, with the water
     surface elevation and each QARTOD flag named as the NERACOOS ERDDAP
-    names them on the gauge's own dataset.
+    names them on the gauge's own dataset, beside the columns NOAA's CO-OPS
+    Data API adds for a NOAA station.
 
-    A flag column stays empty for a gauge whose dataset publishes no such
-    column, which is every USGS gauge and the Hohonu gauge at Scarborough,
-    so every series carries the same columns whatever its source. The
-    elevation stays empty where the server wrote its fill value in place of
-    a reading, and each flag stays as the code the test set.
+    A column stays empty for a gauge whose source publishes no such column,
+    so every series carries the same columns whatever its source. A QARTOD
+    column stays empty on every USGS gauge, the Hohonu gauge at Scarborough,
+    and every NOAA station, and a NOAA column stays empty on every gauge
+    fetched from the ERDDAP. The elevation stays empty where the ERDDAP
+    wrote its fill value in place of a reading, and at Bar Harbor, whose
+    heights sit above mean lower low water instead, and each flag stays as
+    the code its source set.
     """
 
+    coops_flat_tolerance : int = exceeded("flat tolerance limit")
+    coops_height_limit   : int = exceeded(
+        limit = "maximum or the minimum water level height expected at the station"
+    )
+    coops_outliers_or_inferred: int = optional(
+        description = (
+            "How many of the one-second samples behind a preliminary NOAA reading "
+            "fall outside three standard deviations of their mean, or on a verified "
+            "one, 1 where NOAA inferred the value"
+        ),
+        ge = 0
+    )
+    coops_rate_of_change : int   = exceeded("rate of change tolerance limit")
+    mllw_meters          : float = optional(
+        description = (
+            "The water surface elevation a NOAA station without a NAVD 88 tie "
+            "publishes, in meters above mean lower low water"
+        ),
+        metadata = {"datum": Datum.MLLW}
+    )
     navd88_meters: float = Field(
         description =
             "The water surface elevation the network publishes, in meters above "
             "NAVD 88",
+        metadata = {"datum": Datum.NAVD},
         nullable = True
     )
     navd88_meters_qartod_flat_line_test      : int = flagged("flat line")
@@ -157,10 +197,22 @@ class SeriesSchema(TableSchema):
         ),
         isin = list(QartodFlag)
     )
+    sigma_meters: float = optional(
+        description = (
+            "The standard deviation of the one-second samples behind a NOAA "
+            "reading, in meters"
+        )
+    )
     station : str     = catalog_key()
     time    : Instant = Field(
         coerce      = True,
         description = "The instant the reading was taken, in UTC"
+    )
+    verified: bool = optional(
+        description = (
+            "Whether the agency has verified the reading, which stays empty where "
+            "the gauge's source publishes no such status"
+        )
     )
 
     class Config:
@@ -174,14 +226,28 @@ class SeriesSchema(TableSchema):
     @classmethod
     def columns(cls, *leading: str) -> list[str]:
         """
-        Orders the columns a series carries, the `station` key and the
-        instant leading the elevation and the flags read at that instant.
+        Orders the columns a series carries, the `station` key, the instant,
+        and the elevation above each datum leading the flags and the rest
+        read at that instant.
 
         Returns:
-            Those columns, the elevation and the flags in the order the schema
-            declares them.
+            Those columns, the elevation above NAVD 88 before the one above
+            mean lower low water and the rest in the order the schema declares
+            them.
         """
-        return super().columns("time", *leading)
+        return super().columns("time", "navd88_meters", "mllw_meters", *leading)
+
+    @classmethod
+    def elevations(cls) -> dict[Datum, str]:
+        """
+        Pairs each datum a column holds the water surface elevation above
+        with that column, as the column's metadata names it.
+        """
+        return {
+            column.metadata["datum"]: name
+            for name, column in cls.to_schema().columns.items()
+            if column.metadata and "datum" in column.metadata
+        }
 
 
 class StationSchema(TableSchema):
@@ -217,7 +283,8 @@ class StationSchema(TableSchema):
             "The vertical datum this gauge's water levels are measured from, meaning "
             "the surface that counts as zero height"
         ),
-        metadata = {"source": "The ERDDAP"}
+        isin     = list(Datum),
+        metadata = LISTED
     )
     hohonu: str = optional(
         description = (
