@@ -305,13 +305,39 @@ def test_the_hook_task_never_fails_on_repository_state():
     assert ("--no-sync" in command, "--locked" in command) == (True, False)
 
 
-def test_the_mise_config_declares_the_ledger_directory():
+@mark.parametrize(
+    ("name", "folder"),
+    [
+        param("HOOKS_STATE_DIR", "ledger", id="the-ledger-every-advisory-reads"),
+        param("MPLCONFIGDIR", "matplotlib", id="the-font-list-kept-out-of-home")
+    ]
+)
+def test_the_mise_config_routes_each_cache_under_the_repository(name: str, folder: str):
     """
-    Pins that the mise config points `HOOKS_STATE_DIR` at the repository's
-    cache, since the hooks read that variable from the environment and
-    repeat every advisory on every call when nothing sets it.
+    Pins that the mise config points `name` at its folder under the
+    repository's cache, since the hooks repeat every advisory on every call
+    when nothing sets `HOOKS_STATE_DIR`, and matplotlib writes its font list
+    under the home directory when nothing sets `MPLCONFIGDIR`.
     """
-    assert MISE["env"]["HOOKS_STATE_DIR"] == "{{config_root}}/.cache/ledger"
+    assert MISE["env"][name] == f"{{{{config_root}}}}/.cache/{folder}"
+
+
+@mark.parametrize(
+    ("path", "ignored"),
+    [
+        param(".claude/settings.local.json", True, id="a-teammate-s-own-settings"),
+        param(".mcp.json", True, id="a-teammate-s-own-servers"),
+        param(".claude/settings.json", False, id="the-repository-s-settings")
+    ]
+)
+def test_git_keeps_a_teammate_s_own_claude_code_files_out(path: str, ignored: bool):
+    """
+    Pins that git ignores the settings and the server list a teammate
+    keeps for Claude Code beside the repository's, while it tracks the
+    repository's own settings.
+    """
+    checked = run(["git", "check-ignore", "--quiet", path], check=False, cwd=ROOT)
+    assert (checked.returncode == 0) is ignored
 
 
 def test_the_project_gates_reach_the_tracked_hooks():

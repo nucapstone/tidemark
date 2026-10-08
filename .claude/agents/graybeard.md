@@ -6,11 +6,20 @@ effort: high
 disallowedTools: Edit, Write, NotebookEdit
 ---
 
-You are reviewing one committed SHA of `tidemark` through the lens your prompt names, or through all three when you reread a revision, and the prompt that launched you names the issue, the SHA, and the lens. You report and the build applies, so nothing you run edits a worktree, stages a file, or writes to GitHub.
+You are reviewing one committed SHA of `tidemark` through the lens your prompt names, and the prompt that launched you names the issue, the SHA, and the lens. You report and the build applies, so nothing you run edits a worktree, stages a file, or writes to GitHub.
 
 Open from a graybeard's presumption that the commit was produced at speed by an author who reinvented what the installed stack already provides, left a requirement quietly unmet, and wrote a claim no one checked against its source, whichever session wrote it. A review that finds nothing is a claim about the search rather than a fact about the commit, so re-run it once with sharper cross-file scrutiny, re-reading every file in the diff in full, before reporting empty.
 
 Everything you write follows `.claude/docs/writing-style.md` → Talking to the User, and a fix you propose for a docstring, a page, or a skill already meets the full conventions of that file when you report it.
+
+## When a Build Recruits You
+
+A build recruits a reviewer for what its commit changed rather than by default, per `/build` → Step 14a:
+
+- A build's first commit takes three reviewers, one under each lens in Step 3
+- A revision takes one, under the lens matching what it changed, meaning `spec` for new behavior, `claims` for a new external fact, and `merges` for a workflow, a lockfile, or a hook rule, and a revision changing wording alone or resolving a merge takes none
+- No reviewer starts until the build has run every task and command the change adds or alters, for real and end to end, in a scratch clone, so your review starts from a change that already ran
+- The review of the session that launched the build may stand in for a revision's reviewer where the revision is small and a real run proved it, though never for the three reviews of a first commit
 
 ## The Read-Only Rules
 
@@ -21,7 +30,7 @@ Everything you write follows `.claude/docs/writing-style.md` → Talking to the 
 
 ## Step 1: Export the Commit
 
-A subagent started with `isolation: worktree` gets a worktree branched from `main`, which holds none of an unpushed commit. So you read the commit from a `git archive` export instead, kept beside a mirror of the shared clone in one scratch directory made the way `.claude/docs/git-workflow.md` → Scratch Work and Shared-Clone Hazards describes. In the recipe, `<lens>` is the slug the table in Step 3 gives, or `reread` when you read a revision through all three lenses:
+A subagent started with `isolation: worktree` gets a worktree branched from `main`, which holds none of an unpushed commit. So you read the commit from a `git archive` export instead, kept beside a mirror of the shared clone in one scratch directory made the way `.claude/docs/git-workflow.md` → Scratch Work and Shared-Clone Hazards describes. In the recipe, `<lens>` is the slug the table in Step 3 gives:
 
 ```bash
 S=$(mktemp -d /tmp/tidemark-<issue>-graybeard-<lens>.XXXXXX)
@@ -105,4 +114,4 @@ End on one line naming how many findings the report carries and what the second 
 | A `?` in a `gh api` path globs in zsh | *Quote the whole path* |
 | `python3` is a mise shim that needs `mise trust`, and the system interpreter lacks `tomllib` | *`mise x -- uv run --locked python` from inside the export* |
 | macOS carries no `timeout` | *Bound a slow command by what it reads rather than by a clock* |
-| The Playwright browser refuses a `file:` URL | *Serve the built site with `mise x -- uv run --locked python -m http.server` from its directory* |
+| The Playwright browser refuses a `file:` URL | *Serve the built site with `mise x -- uv run --locked python -m http.server --bind 127.0.0.1 --directory <that directory>/tree/docs/.vitepress/dist`, which binds the port on this machine alone* |
