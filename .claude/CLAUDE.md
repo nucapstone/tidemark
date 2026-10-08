@@ -479,7 +479,7 @@ Each worktree is the repository:
 │                                 tasks/, hooks/ holding one module per hook, and each package's own
 │                                 fixtures/ beside it
 └── .cache/                       Every tool's cache, gitignored: pytest, coverage for both suites,
-                                  prose, pycache, the hooks' advisory ledger, bun,
+                                  prose, pycache, matplotlib, the hooks' advisory ledger, bun,
                                   vitepress, and vitest
 ```
 
@@ -536,7 +536,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `site:cover` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, and writing the HTML report and the JSON summary under `.cache/coverage/site` whether or not a test failed |
 | `mise draw` | `site:draw` | Writes each drawing a page embeds to `docs/pages/figures/` from the module that draws it, which the site's suite pins so a hand edit fails |
 | | `site:install` | `bun install --frozen-lockfile --ignore-scripts` followed by `bun prune`, which removes from `docs/node_modules` a package `docs/bun.lock` no longer names, the pair every other `site` task depends on |
-| `mise linkcheck` | `site:linkcheck` | lychee over the built site with no network, checking every link, asset, and heading fragment against the files the build wrote, which covers what `site:build`'s own check leaves out |
+| `mise linkcheck` | `site:linkcheck` | lychee over the built site with no network, checking every link, asset, and heading fragment against the files the build wrote, which covers what `site:build`'s own check leaves out, and under `--online` every external address as well |
 | | `site:lint` | Oxlint over the site's TypeScript, with its correctness, pedantic, performance, and suspicious categories all denied, as annotations on the changed line under GitHub Actions |
 | `mise proof` | `site:proof` | Reads the built site and holds every drawing in it to the sheet the build serves beside it, failing where a mark reaches a page the sheet never paints |
 | `mise scour` | `site:scour` | knip over the site, reporting an unused file, export, or dependency and an import cycle, where `docs/.vitepress/knip.ts` names the tools a site task runs from `node_modules/.bin` that no file imports |

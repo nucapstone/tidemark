@@ -91,7 +91,7 @@ gh issue edit <N> --repo nucapstone/tidemark --body-file <scratch>/body.md
 
 ## Step 4: Wire the Blockers
 
-Add a blocking edge for each `depends` entry the issue does not already carry, through `addBlockedBy` per `.claude/docs/issue-deps.md` → Confirming the Mutation and Adding a Blocker. For an issue number, also remove each edge whose entry the draft dropped, through `removeBlockedBy` per Removing a Blocker in the same file.
+Add a blocking edge for each `depends` entry the issue does not already carry, through `gh issue edit <N> --repo nucapstone/tidemark --add-blocked-by <M>` per `.claude/docs/issue-deps.md` → Adding a Blocker, one call per edge. For an issue number, also remove each edge whose entry the draft dropped, through `--remove-blocked-by` per Removing a Blocker in the same file.
 
 ## Step 5: Read the Issue Back
 
