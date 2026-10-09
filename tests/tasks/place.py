@@ -17,14 +17,22 @@ from syrupy.assertion import SnapshotAssertion
 
 
 @mark.parametrize(
-    "words, milestones, status",
+    "words, milestones, items, status",
     [
-        param([], 'echo "5 0.5"', 0, id="placed"),
-        param(["--dry-run"], 'echo "5 0.5"', 0, id="dry-run"),
-        param([], 'echo "not one open milestone" >&2; exit 1', 1, id="not-one-open")
+        param([], 'echo "5 0.5"', "99 64", 0, id="placed"),
+        param(["--dry-run"], 'echo "5 0.5"', "99 64", 0, id="dry-run"),
+        param([], 'echo "5 0.5"', "", 0, id="none-to-place"),
+        param(
+            [],
+            'echo "not one open milestone" >&2; exit 1',
+            "99 64",
+            1,
+            id = "not-one-open"
+        )
     ]
 )
 def test_the_task_places_each_item_without_a_milestone_in_the_open_one(
+    items       : str,
     milestones  : str,
     monkeypatch : MonkeyPatch,
     placed      : Placer,
@@ -37,8 +45,8 @@ def test_the_task_places_each_item_without_a_milestone_in_the_open_one(
     Asserts that the task reads the one open milestone and every open issue
     and pull request without a milestone, then prints and sends a write
     placing each in the open milestone by number, which a dry run prints
-    without sending and a read naming no single open milestone stops before
-    any write.
+    without sending, a run with nothing to place says so, and a read naming
+    no single open milestone stops before any write.
     """
     calls = tmp_path / "calls"
     monkeypatch.setenv("CALLS", str(calls))
@@ -46,7 +54,7 @@ def test_the_task_places_each_item_without_a_milestone_in_the_open_one(
         'echo "gh $*" >> "$CALLS"\n'
         'case "$*" in\n'
         f"  *milestones) {milestones} ;;\n"
-        "  *state=open) printf '99\\n64\\n' ;;\n"
+        f"  *state=open) printf '%s\\n' {items} ;;\n"
         "esac\n",
         "gh"
     )
