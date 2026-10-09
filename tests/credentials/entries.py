@@ -98,11 +98,6 @@ def test_an_entry_offers_the_username_it_holds(before: str | None, offered: str)
             id = "user"
         ),
         param(
-            "machine github.com login",
-            "machine github.com login\n{entry}\n",
-            id = "valueless"
-        ),
-        param(
             "machine example.org login first password one\n"
             "machine example.org login second password two\n",
             "machine example.org login first password one\n{entry}\n",
@@ -147,6 +142,37 @@ def test_an_entry_offers_the_username_it_holds(before: str | None, offered: str)
             "{entry}\r\n#note password other\r\n"
             "machine github.com login someone password elsewhere\r\n",
             id = "crlf-comment"
+        ),
+        param(
+            "# machine example.org login old password stale\n",
+            "# machine example.org login old password stale\n{entry}\n",
+            id = "commented"
+        ),
+        param(
+            "#note machine example.org login old password stale\n",
+            "#note {entry}\n",
+            id = "hash-word"
+        ),
+        param(
+            "machine example\\.org login old password stale\n",
+            "{entry}\n",
+            id = "escaped"
+        ),
+        param(
+            'machine example.org login old password "q"\n#note login other\n',
+            "{entry}\n",
+            id = "quoted-then-comment"
+        ),
+        param(
+            "macdef init\nmachine example.org login old password stale\n\n",
+            "macdef init\nmachine example.org login old password stale\n\n{entry}\n",
+            id = "macro-body"
+        ),
+        param(
+            'machine github.com login a password ""\n'
+            "#note machine example.org login old password stale\n",
+            'machine github.com login a password ""\n#note {entry}\n',
+            id = "empty-quoted"
         )
     ]
 )
@@ -183,3 +209,30 @@ def test_saving_into_a_file_netrc_cannot_read_leaves_what_it_holds():
         NetrcFile().save("example.org", "jybbs", "secret")
 
     assert netrc_path().read_text(encoding="utf-8") == "machine\n"
+
+
+@mark.parametrize(
+    "before",
+    [
+        param(
+            b'machine example.org login old password "q"\n'
+            b"#w machine github.com login a password b\n",
+            id = "rereads-another"
+        ),
+        param(b"machine github.com login", id="valueless")
+    ]
+)
+def test_saving_over_a_line_another_entry_reads_puts_the_file_back(before: bytes):
+    """
+    Asserts that a save raises `Unsaved` and leaves the file holding the
+    bytes it held where the written entry changes how `netrc` reads another
+    one, as a comment whose words read as an entry do after a quoted value,
+    or leaves the file unreadable, as an entry after a `login` holding no
+    value does.
+    """
+    netrc_path().write_bytes(before)
+
+    with raises(Unsaved):
+        NetrcFile().save("example.org", "jybbs", "secret")
+
+    assert held() == before

@@ -7,7 +7,7 @@ the file as it was.
 from collections.abc  import Iterator
 from contextlib       import contextmanager
 from earthaccess.auth import netrc_path
-from netrc            import netrc
+from netrc            import NetrcParseError, netrc
 from pathlib          import Path
 from pydantic         import BaseModel, Field
 from re               import DOTALL, compile, sub
@@ -91,7 +91,7 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             yield
         except Unsaved:
             if before is None:
-                self.path.unlink()
+                self.path.unlink(missing_ok=True)
             else:
                 self.path.write_bytes(before)
 
@@ -123,25 +123,41 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         line otherwise.
 
         Raises:
-            NetrcParseError: When the file holds a line `netrc` cannot read,
-                             which leaves what it holds as it was.
+            NetrcParseError : When the file holds a line `netrc` cannot
+                              read, which leaves what it holds as it was.
+            Unsaved         : When the file as written no longer parses, or
+                              reads any other entry or macro differently,
+                              as a comment whose words `netrc` reads as
+                              keywords after the saved entry can, which puts
+                              the file back as it was.
         """
-        self.path.touch(mode=0o600)
-        self.path.chmod(0o600)  # `touch` sets the mode on creation alone.
-        netrc(self.path)
+        with self.kept():
+            self.path.touch(mode=0o600)
+            self.path.chmod(0o600)  # `touch` sets the mode on creation alone.
 
-        text  = self.path.read_text(encoding="utf-8", newline="")
-        entry = f"machine {host}\n\tlogin {login}\n\tpassword {password}"
-        spans = dict(self.entries(text))
+            held  = netrc(self.path)
+            text  = self.path.read_text(encoding="utf-8", newline="")
+            entry = f"machine {host}\n\tlogin {login}\n\tpassword {password}"
+            spans = dict(self.entries(text))
 
-        if host in spans:
-            text = text[: spans[host].start] + entry + text[spans[host].stop :]
-        else:
-            at        = spans["default"].start if "default" in spans else len(text)
-            separator = "\n" if at and text[at - 1] != "\n" else ""
-            text      = f"{text[:at]}{separator}{entry}\n{text[at:]}"
+            if host in spans:
+                text = text[: spans[host].start] + entry + text[spans[host].stop :]
+            else:
+                at        = spans["default"].start if "default" in spans else len(text)
+                separator = "\n" if at and text[at - 1] != "\n" else ""
+                text      = f"{text[:at]}{separator}{entry}\n{text[at:]}"
 
-        self.path.write_text(text, encoding="utf-8", newline="")
+            self.path.write_text(text, encoding="utf-8", newline="")
+
+            try:
+                saved = netrc(self.path)
+            except NetrcParseError as error:
+                raise Unsaved from error
+
+            if saved.macros != held.macros or saved.hosts | {host: None} != (
+                held.hosts | {host: None}
+            ):
+                raise Unsaved
 
 
 class NetrcToken(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -192,7 +208,7 @@ class NetrcToken(BaseModel, extra="forbid", frozen=True, use_attribute_docstring
         quoted, bare = found.groups()
 
         return cls(
-            after = found.end() if quoted else (
+            after = found.end() if quoted is not None else (
                 compile(r"\r\n|[\t\n\r ]?")
                 .match(contents, found.end())
                 .end()

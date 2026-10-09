@@ -333,16 +333,9 @@ class AvisoLogin(Login):
 
         Raises:
             Unsaved: When the entry reads back as anything other than
-                     `credential`, as a password holding a backslash does,
-                     or the file no longer parses, as one holding a space
-                     leaves it.
+                     `credential`, as a password holding a backslash does.
         """
-        try:
-            saved = self.saved()
-        except NetrcParseError as error:
-            raise Unsaved from error
-
-        if saved != credential.pair:
+        if (saved := self.saved()) != credential.pair:
             raise Unsaved
 
         return saved
