@@ -35,7 +35,7 @@ The Quickstart in `.github/README.md` covers installing mise, the pinned interpr
 
 Filing a new one in the browser starts from a template, where `Issue spec` opens on the problem and the change it needs, and `Bug` arrives already carrying the bug label.
 
-1. Take an issue from the open milestone and assign yourself. One milestone is open at a time, named for the minor line the week's release opens (*`0.2` for the `0.2.0` release*), and due on the Thursday that release ships.
+1. Take an issue from the open milestone, named as Releasing Every Week below sets out, and assign yourself.
 2. Confirm the issue carries at least one label from the registry below, since the release notes sort by them.
 3. Cut a branch from an up-to-date `main` named `N/two-or-three-terms` (*`12/gauge-catalog`, `31/swot-pass-finder`*).
 4. Build and commit on that branch, and open the pull request when `mise verify` is green.
@@ -200,18 +200,19 @@ A release ships once a week ahead of the Thursday class and carries whatever mer
 
 1. Take the bump issue from the open milestone, titled for the version it moves to, and create its branch the same way as for any other issue (*`63/version-bump`*).
 2. Run `mise bump`, then `mise verify`. `mise bump` moves `[project].version` in `pyproject.toml` to the next minor release and writes the same version into `uv.lock`.
-3. Commit the bump as `chore(build): bump version to <version>`, open the pull request under the issue's title with the `⛵ tooling` label, and squash-merge it ahead of every other pull request that week. Every merge to `main` then fires the `🌊 Draft` workflow, which creates or refreshes the week's draft as `.claude/docs/ci.md` → The Draft on Every Merge sets out.
-4. On release day, the draft is published as the `🌊 Draft` workflow left it and `mise run gha:roll` rolls the milestones over, each a write to GitHub made through the steps `.claude/docs/release.md` → Shipping the Release sets out.
+3. Commit the bump as `chore(build): bump version to <version>`, open the pull request under the issue's title with the `⛵ tooling` label and the fixed body at `.claude/skills/deliver/bump.md`, and squash-merge it ahead of every other pull request that week. Every merge to `main` then fires the `🌊 Draft` workflow, which creates or refreshes the week's draft as `.claude/docs/ci.md` → The Draft on Every Merge sets out.
+4. On release day, `mise run gha:roll` publishes the draft and rolls the milestones over, a write to GitHub made through the steps `.claude/docs/release.md` → Shipping the Release sets out.
 
 A fix merged mid-week ships in that week's release, because the version on `main` already names that release from the moment the bump merges.
 
 | **Item** | **Convention** |
 |---|---|
 | Bump | `mise bump`, merged ahead of every other pull request that week |
-| Version | Bare semver in `[project].version`, with no `v` prefix and no pre-release suffix |
+| Version | Bare semver in `[project].version`, with no `v` prefix and no pre-release suffix, so the `uv` and PEP 440 spellings coincide |
 | Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
 | Tag | Landed by publishing the draft, never pushed by hand, and kept by the tag ruleset from moving or being deleted |
 | Milestone | Named for the minor line (*`0.2`*), one open at a time, due on the Thursday its release ships |
+| Release | Titled with the bare version and published as the draft stands, its notes the generated list alone, with no file attached, since a reader reproduces the work from a clone |
 
 ---
 

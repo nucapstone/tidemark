@@ -13,9 +13,9 @@ published.
 """
 
 from dataclasses import dataclass
-from functools   import cached_property, partial
+from functools   import cached_property
 from sys         import stderr
-from task_io     import Cut, EnvironmentFile, GhCall, Manifest, picked
+from task_io     import Cut, EnvironmentFile, GhCall, ListedRelease, Manifest, picked
 from typing      import ClassVar, Self
 
 
@@ -43,11 +43,7 @@ class Draft:
             Every release carrying it, in the order the listing returns
             them.
         """
-        return [
-            release
-            for release in ListedRelease.listed()
-            if release.tag_name == self.version
-        ]
+        return ListedRelease.tagged(self.version)
 
     def create(self) -> str:
         """
@@ -108,7 +104,7 @@ class Draft:
             )
         elif self.releases:
             state = Cut.REFRESHED
-            url   = self.refresh(self.releases[0].context)
+            url   = self.refresh()
         else:
             state = Cut.CREATED
             url   = self.create()
@@ -116,11 +112,10 @@ class Draft:
         self.emit(state=state, url=url)
         return state.status
 
-    def refresh(self, context: str) -> str:
+    def refresh(self) -> str:
         """
-        Writes the notes GitHub generates now onto the draft beneath the
-        `context` written above them, and records `main` as the place the
-        tag will be written.
+        Writes the notes GitHub generates now onto the draft as its whole
+        body, and records `main` as the place the tag will be written.
 
         Returns:
             The draft's URL as it stands after the write.
@@ -130,7 +125,7 @@ class Draft:
             "edit",
             self.version,
             "--notes",
-            context + GeneratedNotes.generated(self.version, self.target).body,
+            GeneratedNotes.generated(self.version, self.target).body,
             "--target",
             self.target
         ).output()
@@ -161,48 +156,6 @@ class GeneratedNotes:
                 f"target_commitish={target}"
             ).read()
         )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ListedRelease:
-    """
-    One release the repository's release listing returns, holding the fields
-    the cut reads under the names GitHub gives them.
-    """
-
-    body     : str | None
-    draft    : bool
-    html_url : str
-    tag_name : str
-
-    marker: ClassVar[str] = "<!-- Release notes generated using configuration in "
-    """
-    The opening of the comment GitHub marks its generated notes with.
-    """
-
-    @property
-    def context(self) -> str:
-        """
-        Reads whatever sits above the comment GitHub marks its generated
-        notes with, which a refresh keeps. A null body, which GitHub reports
-        for a release carrying no notes, reads as none.
-        """
-        return (self.body or "").partition(self.marker)[0]
-
-    @property
-    def published(self) -> bool:
-        """
-        Tells whether the release is published rather than a draft.
-        """
-        return not self.draft
-
-    @classmethod
-    def listed(cls) -> list[Self]:
-        """
-        Reads every release on every page of the repository's release
-        listing, in the order GitHub returns them.
-        """
-        return GhCall.listing("releases").entries(partial(picked, cls))
 
 
 if __name__ == "__main__":

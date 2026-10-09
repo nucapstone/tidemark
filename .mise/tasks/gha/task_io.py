@@ -2,21 +2,23 @@
 Holds the input and output the GitHub tasks run beyond their own
 logic, meaning `GhCall`, one command for the `gh` the machine carries,
 `EnvironmentFile`, the files the runner names for a workflow step to append
-its outputs and its summary to, `Manifest`, the checkout's `pyproject.toml`,
-`Summary`, the template a gate job fills in, and `picked`, which reads a
-payload into a record, beside `Cut` and `Result`, the closed sets a task
-emits and a template compares against. It runs on the standard library
-alone, since `gha:cut` and `gha:prune` import it on the runner's own
-`python3`, and it carries no execute bit, so mise lists no task for it.
-A task beside it imports it from its own directory, and a task or the
-audit elsewhere reaches it through the project's editable install, whose
-`dev-mode-dirs` put this directory on the environment's path.
+its outputs and its summary to, `ListedRelease`, one release the repository
+lists, `Manifest`, the checkout's `pyproject.toml`, `Summary`, the template
+a gate job fills in, and `picked`, which reads a payload into a record,
+beside `Cut` and `Result`, the closed sets a task emits and a template
+compares against. It runs on the standard library alone, since `gha:cut`
+and `gha:prune` import it on the runner's own `python3`, and it carries no
+execute bit, so mise lists no task for it. A task beside it imports it from
+its own directory, and a task or the audit elsewhere reaches it through the
+project's editable install, whose `dev-mode-dirs` put this directory on the
+environment's path.
 """
 
 from collections.abc import Callable, Iterable, Mapping
 from contextlib      import AbstractContextManager, nullcontext
 from dataclasses     import dataclass, fields
 from enum            import StrEnum, auto
+from functools       import partial
 from itertools       import chain
 from json            import dumps, loads
 from os              import environ
@@ -194,6 +196,37 @@ class GhCall:
         Runs the command and parses its stdout as JSON.
         """
         return loads(self.output())
+
+
+@dataclass(frozen=True, kw_only=True)
+class ListedRelease:
+    """
+    One release the repository's release listing returns, holding the fields
+    the GitHub tasks read under the names GitHub gives them.
+    """
+
+    draft    : bool
+    html_url : str
+    tag_name : str
+
+    @property
+    def published(self) -> bool:
+        """
+        Tells whether the release is published rather than a draft.
+        """
+        return not self.draft
+
+    @classmethod
+    def tagged(cls, tag: str) -> list[Self]:
+        """
+        Reads every release carrying `tag` on every page of the repository's
+        release listing, in the order GitHub returns them.
+        """
+        return [
+            release
+            for release in GhCall.listing("releases").entries(partial(picked, cls))
+            if release.tag_name == tag
+        ]
 
 
 @dataclass(frozen=True)

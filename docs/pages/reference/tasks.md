@@ -43,7 +43,7 @@ The `docs:` group rewrites every region a page takes from a declaration the repo
 
 ### GitHub Actions
 
-The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on a pull request and in `mise verify` alike, whereas `gha:sync:labels` and `gha:sync:rulesets` apply a registry to the repository and `gha:roll` rolls the milestones over on release day, each run by hand once a maintainer has approved the change.
+The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on a pull request and in `mise verify` alike, whereas `gha:sync:labels` and `gha:sync:rulesets` apply a registry to the repository, `gha:roll` publishes the release and rolls the milestones over on release day, and `gha:place` places each open issue and pull request without a milestone in the open one, each run by hand once a maintainer has approved the change.
 
 <!-- tidemark-tasks-gha -->
 
@@ -51,9 +51,10 @@ The `gha:` group holds the GitHub-side plumbing and the lint over the workflows,
 |---|---|---|
 | `mise run gha:cut` | `gha:cut` | *Create, refresh, or deny the draft for the manifest's version* |
 | `mise run gha:lint` | `gha:lint` | *Lint the workflows and the composite action with `zizmor`, as annotations under GitHub Actions* |
+| `mise run gha:place` | `gha:place` | *Place each open issue and pull request without a milestone in the open one* |
 | `mise run gha:prune` | `gha:prune` | *Delete the Actions cache entries newer workflow runs replaced* |
 | `mise run gha:reuse` | `gha:reuse` | *Unpack each coverage report a run of the deployed tree attached* |
-| `mise run gha:roll` | `gha:roll` | *Roll the open work over from the released milestone to the next* |
+| `mise run gha:roll` | `gha:roll` | *Publish the release and roll the open work to the next milestone* |
 | `mise run gha:summarize` | `gha:summarize` | *Write a workflow step summary and exit with its gate verdict* |
 | `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/labels.toml`* |
 | `mise run gha:sync:rulesets` | `gha:sync:rulesets` | *Apply the rulesets and the settings at `.github/settings.toml`* |

@@ -1,26 +1,28 @@
 #!/usr/bin/env -S uv run --exact --locked
-# MISE confirm     = "Move the open work to a new milestone and close the released one?"
-# MISE description = "Roll the open work over from the released milestone to the next"
+# MISE confirm     = "Publish the release and roll the open work to the next milestone?"
+# MISE description = "Publish the release and roll the open work to the next milestone"
 """
-Rolls the milestones over on release day, as the `gha:roll` task, on the
-repository `gh` resolves. `Rollover` reads the open `Milestone` named for
-the minor line of the latest published release, every open issue and pull
-request, and a `Description` for each milestone it changes, then opens the
-next minor release's milestone, moves every open issue and pull request into
-it, and closes the released one.
+Publishes the week's release and rolls the milestones over on release day,
+as the `gha:roll` task, on the repository `gh` resolves. `Rollover` reads
+the open `Milestone` of the lowest version as the released one, the release
+carrying its version through `ListedRelease`, the next milestone where an
+earlier run already opened it, every open `Item` outside that milestone, and
+a `Description` for each milestone it changes. It then publishes the draft,
+opens the next minor release's milestone, moves every open issue and pull
+request into it, and closes the released one, skipping each step an earlier
+run already took.
 """
 
 from cyclopts import App, Parameter
 from datetime import date, datetime, timedelta
-from operator import itemgetter
+from operator import attrgetter
 from pathlib  import Path
 from pydantic import BaseModel
 from sys      import stderr
-from task_io  import GhCall
+from task_io  import GhCall, ListedRelease
 from typing   import Annotated, Self
 
-from drafts.lint              import Body
-from tidemark.repo.registries import Published
+from drafts.lint import Body
 
 app = App(
     default_parameter = Parameter(negative=()),
@@ -63,95 +65,143 @@ class Description(BaseModel, extra="forbid", frozen=True):
 
         return cls(path=path, text=text)
 
+    @staticmethod
+    def seed(milestone: Milestone, *paths: Path):
+        """
+        Writes `milestone`'s description into each of `paths` that does not
+        exist yet.
+
+        Raises:
+            SystemExit: Where it wrote any file, before anything is sent.
+        """
+        if seeded := [path for path in paths if not path.exists()]:
+            for path in seeded:
+                path.write_text(milestone.description or "", encoding="utf-8")
+            raise SystemExit(
+                f"Wrote milestone {milestone.title}'s description into "
+                f"{' and '.join(map(str, seeded))}, so mise run gha:roll sent nothing. "
+                "Rewrite each and run it again."
+            )
+
 
 class Milestone(BaseModel, extra="ignore", frozen=True):
     """
     One milestone as GitHub's REST API describes it.
     """
 
-    due_on : datetime | None
-    number : int
-    title  : str
+    description : str | None
+    due_on      : datetime | None
+    number      : int
+    title       : str
 
     @property
-    def due(self) -> date:
+    def due(self) -> date | None:
         """
         Reads the calendar date of `due_on`, the one part of it GitHub
         keeps.
         """
-        return self.due_on.date()
+        return self.due_on and self.due_on.date()
+
+    @property
+    def following(self) -> date | None:
+        """
+        Dates the day a week after the milestone's due date, where it has
+        one.
+        """
+        return self.due and self.due + timedelta(weeks=1)
+
+    @property
+    def line(self) -> tuple[int, int]:
+        """
+        Reads the major and the minor version the title names as two
+        numbers, which order the milestones, so `0.10` follows `0.9`.
+        """
+        major, minor = self.title.split(".")
+        return int(major), int(minor)
+
+    @property
+    def successor(self) -> str:
+        """
+        Names the next minor release's milestone, such as `0.5` after `0.4`.
+        """
+        return f"{self.line[0]}.{self.line[1] + 1}"
+
+    @property
+    def version(self) -> str:
+        """
+        Names the release the milestone ships, such as `0.4.0` for `0.4`.
+        """
+        return f"{self.title}.0"
+
+
+class Item(BaseModel, extra="ignore", frozen=True):
+    """
+    One open issue or pull request as GitHub's REST API lists it.
+    """
+
+    milestone : Milestone | None
+    number    : int
+
+    def within(self, milestone: Milestone | None) -> bool:
+        """
+        Tells whether the item already sits in `milestone`, which an item
+        never does where no such milestone is open.
+        """
+        return (
+            self.milestone            is not None
+            and milestone             is not None
+            and self.milestone.number     == milestone.number
+        )
 
 
 class Rollover(BaseModel, extra="forbid", frozen=True):
     """
-    The open milestone of the latest published release, every open issue and
-    pull request on the repository, and the description the milestone that
-    opens and the one that closes each take.
+    The released milestone, whether its release is still a draft, the next
+    milestone where an earlier run opened it, the date that milestone takes,
+    every open issue and pull request outside it, and the description the
+    milestone that opens and the one that closes each take.
     """
 
     closing  : Description
+    draft    : bool
+    due      : date
     items    : list[int]
+    opened   : Milestone | None
     opening  : Description
     released : Milestone
 
     @property
-    def due(self) -> date:
-        """
-        Dates the next milestone a week after the released one.
-        """
-        return self.released.due + timedelta(weeks=1)
-
-    @property
     def plan(self) -> str:
         """
-        Writes each change the rollover sends, one per line.
+        Writes each change the rollover sends, one per line, naming each
+        step an earlier run already took.
         """
+        version = self.released.version
+        title   = self.released.successor
         return "\n".join(
             [
-                f"open {self.title}, due {self.due}, with {self.opening.path}",
+                f"publish {version}" if self.draft else f"{version} is published",
+                (
+                    f"{title} is open as milestone {self.opened.number}, due {self.due}"
+                    if self.opened
+                    else f"open {title}, due {self.due}, with {self.opening.path}"
+                ),
                 f"move {len(self.items)} open issues and pull requests into "
-                f"{self.title}: {', '.join(f'#{number}' for number in self.items)}",
+                f"{title}: {', '.join(f'#{number}' for number in self.items)}",
                 f"close {self.released.title} with {self.closing.path}"
             ]
         )
 
-    @property
-    def title(self) -> str:
-        """
-        Names the next minor release's milestone, such as `0.5` after `0.4`.
-        """
-        major, minor = self.released.title.split(".")
-        return f"{major}.{int(minor) + 1}"
-
     def apply(self):
         """
-        Opens the next milestone due at noon UTC on its date, moves every
-        open issue and pull request into it by number, and closes the
-        released milestone.
-
-        Raises:
-            SystemExit: Where GitHub reads the new milestone's due date as
-                        another day, before anything moves.
+        Publishes the draft, opens the next milestone where no earlier run
+        did, moves every open issue and pull request outside it into it by
+        number, and closes the released milestone.
         """
-        opened = Milestone.model_validate(
-            GhCall.api(
-                "milestones",
-                body = {
-                    "description" : self.opening.text,
-                    "due_on"      : f"{self.due}T12:00:00Z",
-                    "title"       : self.title
-                },
-                method = "POST"
-            ).read()
-        )
-        if opened.due != self.due:
-            raise SystemExit(
-                f"GitHub reads the due date of {self.title} as {opened.due} rather "
-                f"than {self.due}, so mise run gha:roll left milestone "
-                f"{opened.number} open beside {self.released.title} and moved nothing."
-            )
+        if self.draft:
+            GhCall.of("release", "edit", self.released.version, "--draft=false").call()
 
-        print(f"opened {self.title} as milestone {opened.number}, due {opened.due}")
+        opened = self.opened or self.open()
         for number in self.items:
             GhCall.api(
                 f"issues/{number}",
@@ -167,40 +217,86 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             method = "PATCH"
         ).call()
 
-    @classmethod
-    def read(cls, closing: Description, opening: Description) -> Self:
+    def open(self) -> Milestone:
         """
-        Reads the open milestone named for the minor line of the latest
-        published release, such as `0.4` for `0.4.0`, and every open issue
-        and pull request on the repository, beside the two descriptions.
+        Opens the next milestone due at noon UTC on its date.
 
         Raises:
-            SystemExit: Where no open milestone of that name has a due
-                        date, as once the rollover has run, before anything
-                        is sent.
+            SystemExit: Where GitHub reads the new milestone's due date as
+                        another day, before anything moves.
         """
-        line     = Published.latest().tag.rpartition(".")[0]
-        released = next(
-            (
-                milestone
-                for milestone in GhCall.listing("milestones").entries(
-                    Milestone.model_validate
-                )
-                if milestone.title == line and milestone.due_on
-            ),
-            None
+        opened = Milestone.model_validate(
+            GhCall.api(
+                "milestones",
+                body = {
+                    "description" : self.opening.text,
+                    "due_on"      : f"{self.due}T12:00:00Z",
+                    "title"       : self.released.successor
+                },
+                method = "POST"
+            ).read()
         )
-        if released is None:
+        if opened.due != self.due:
             raise SystemExit(
-                f"No open milestone named {line} has a due date, so mise run gha:roll "
-                "sent nothing."
+                f"GitHub reads the due date of {opened.title} as {opened.due} rather "
+                f"than {self.due}, so mise run gha:roll left milestone "
+                f"{opened.number} open beside {self.released.title} and moved nothing."
             )
 
-        items = GhCall.listing("issues?state=open").entries(itemgetter("number"))
+        print(f"opened {opened.title} as milestone {opened.number}, due {opened.due}")
+        return opened
+
+    @classmethod
+    def read(cls, *, closing: Path, due: date | None, opening: Path) -> Self:
+        """
+        Reads the open milestone of the lowest version as the released one,
+        the releases carrying its version, the next milestone where it is
+        open, and every open issue and pull request outside that milestone,
+        beside the two descriptions, seeding each file that does not exist
+        yet from the released milestone's own description.
+
+        Raises:
+            SystemExit: Where no milestone is open, no release carries the
+                        released milestone's version, the next milestone
+                        has no date or an open one is due on another, or
+                        either description file was written, before anything
+                        is sent.
+        """
+        milestones = GhCall.listing("milestones").entries(Milestone.model_validate)
+        if not milestones:
+            raise SystemExit("No milestone is open, so mise run gha:roll sent nothing.")
+
+        released = min(milestones, key=attrgetter("line"))
+        if not (releases := ListedRelease.tagged(released.version)):
+            raise SystemExit(
+                f"No release carries {released.version}, so mise run gha:roll sent "
+                "nothing."
+            )
+
+        opened = {milestone.title: milestone for milestone in milestones}.get(
+            released.successor
+        )
+        if not (due := due or released.following):
+            raise SystemExit(
+                f"Milestone {released.title} has no due date and no --due names one, "
+                "so mise run gha:roll sent nothing."
+            )
+        if opened is not None and opened.due != due:
+            raise SystemExit(
+                f"Milestone {opened.title} is open due {opened.due} rather than {due}, "
+                "so mise run gha:roll sent nothing."
+            )
+
+        Description.seed(released, closing, opening)
+
+        items = GhCall.listing("issues?state=open").entries(Item.model_validate)
         return cls(
-            closing  = closing,
-            items    = items,
-            opening  = opening,
+            closing  = Description.read(closing),
+            draft    = not any(release.published for release in releases),
+            due      = due,
+            items    = [item.number for item in items if not item.within(opened)],
+            opened   = opened,
+            opening  = Description.read(opening),
             released = released
         )
 
@@ -211,25 +307,35 @@ def main(
     closing : Annotated[
         Path,
         Parameter(
-            help = "The file holding the released milestone's closing description."
+            help = "The file holding the released milestone's closing description, "
+            "written from its live description where the file does not exist."
         )
     ],
     opening : Annotated[
         Path,
         Parameter(
-            help = "The file holding the next milestone's opening description."
+            help = "The file holding the next milestone's opening description, "
+            "written from the released milestone's live description where the file "
+            "does not exist."
         )
     ],
     dry_run : Annotated[
         bool,
         Parameter(help="Print the changes the rollover sends, and send none of them.")
-    ] = False
+    ] = False,
+    due     : Annotated[
+        date | None,
+        Parameter(
+            help = "The date the next milestone is due, for a week with no release, "
+            "in place of a week after the released one's."
+        )
+    ] = None
 ):
     """
     Prints each change the rollover sends, then sends them unless
     `--dry-run` is given.
     """
-    rollover = Rollover.read(Description.read(closing), Description.read(opening))
+    rollover = Rollover.read(closing=closing, due=due, opening=opening)
     print(rollover.plan)
     if not dry_run:
         rollover.apply()

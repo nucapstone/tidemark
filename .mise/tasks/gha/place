@@ -1,0 +1,28 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE confirm     = "Place every open issue and pull request without a milestone in the open one?"
+#MISE description = "Place each open issue and pull request without a milestone in the open one"
+#USAGE flag "--dry-run" help="Print each item it would place, and place none of them"
+
+read -r number title < <(
+  gh api \
+    --jq '
+      if length == 1 then .[0] | "\(.number) \(.title)"
+      else error("not one open milestone") end
+    ' \
+    'repos/{owner}/{repo}/milestones'
+)
+items=$(
+  gh api \
+    --jq '.[].number' \
+    --paginate \
+    'repos/{owner}/{repo}/issues?milestone=none&state=open'
+)
+
+for item in $items; do
+  echo "place #$item in $title"
+  [[ "${usage_dry_run:-}" == true ]] || gh api \
+    -F "milestone=$number" \
+    --method PATCH \
+    --silent \
+    "repos/{owner}/{repo}/issues/$item"
+done

@@ -627,16 +627,32 @@ def test_the_rules_report_a_mark_before_a_word():
     ]
 
 
-def test_the_weekly_bump_body_passes_every_check_once_its_version_is_filled():
+@mark.parametrize(
+    "path",
+    [
+        param(".claude/skills/file/bump.md", id="issue"),
+        param(".claude/skills/deliver/bump.md", id="pull-request")
+    ]
+)
+def test_each_weekly_bump_body_passes_every_check_once_its_version_is_filled(
+    path     : str,
+    tmp_path : Path
+):
     """
-    Pins that the fixed body `/file` fills each week, with every `<version>`
-    it holds set to one version, files as a spec that passes every check.
+    Pins that each fixed body the bump takes, the issue `/file` files and
+    the pull request `/deliver` opens, with every `<version>` it holds set
+    to one version, passes every check the lint holds it to, the issue as a
+    spec and the pull request as a body.
     """
-    body = (ROOT / ".claude/skills/file/bump.md").read_text(encoding="utf-8")
+    body   = (ROOT / path).read_text(encoding="utf-8")
+    filled = tmp_path / "bump.md"
+    filled.write_text(body.replace("<version>", "0.5.0"), encoding="utf-8")
 
     assert (
         "<version>" in body,
-        Spec(text=body.replace("<version>", "0.5.0")).failing
+        [violation for violation in Body.checked(
+            str(filled)
+        ) if not violation.candidate]
     ) == (
         True,
         []

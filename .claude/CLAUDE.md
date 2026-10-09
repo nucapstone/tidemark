@@ -258,11 +258,11 @@ PR titles and the squashed commits they collapse into stay free of the 🌊 mark
 The rules below supersede the autonomy granted by auto mode, and both are absolute:
 
 1. **Never commit locally without approval.** Agents must never run `git commit` for the `tidemark` project without the user's explicit go-ahead. Draft the commit message, prepare the plan, and then wait. Staging files with `git add` is itself overreach, so do not stage until told. The one exception is a run the user starts as `/build --no-user`. There, `/commit` stages and commits locally without its modal once every round the build runs before the commit is complete, and again for each revision the `graybeard` reviews produce, while a push and every other write to GitHub still wait for the approval rule 2 names.
-2. **Nothing reaches GitHub without approval.** Agents must never push or modify any GitHub resource (*issues, pull requests, review comments, releases, labels, rulesets, milestones, branches, or any other server-side object*) without explicit approval. This covers `git push`, `gh issue create/edit/close/comment`, `gh pr create/edit/close/comment`, `gh release create`, `gh label create`, and any `gh api` call that modifies server-side state, so `mise run gha:roll`, `mise run gha:sync:labels`, and `mise run gha:sync:rulesets` wait for the same approval as any other mutation.
+2. **Nothing reaches GitHub without approval.** Agents must never push or modify any GitHub resource (*issues, pull requests, review comments, releases, labels, rulesets, milestones, branches, or any other server-side object*) without explicit approval. This covers `git push`, `gh issue create/edit/close/comment`, `gh pr create/edit/close/comment`, `gh release create`, `gh label create`, and any `gh api` call that modifies server-side state, so `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, and `mise run gha:sync:rulesets` wait for the same approval as any other mutation.
 
 | **Operation** | **Waits for Approval** |
 |---|---|
-| `git commit`, `git add`, `git push`, `gh pr create`, every `gh` mutation, `mise run gha:roll`, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
+| `git commit`, `git add`, `git push`, `gh pr create`, every `gh` mutation, `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
 | `gh pr merge` | No agent runs it, since the user merges every pull request unless they hand a specific one to an agent, per Hard Rules |
 | `reset --hard`, `checkout .`, `branch -D` against a shared branch | Yes |
 | `git add` and `git commit` inside a `/build --no-user` session, once every round is complete | No |
@@ -388,12 +388,12 @@ Each worktree is the repository:
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · swot) · login/
 │                                 (aviso · earthdata) · schedule), docs/ (render), gha/ (cut · lint ·
-│                                 prune · reuse · roll · summarize · sync/ (labels · rulesets), beside
-│                                 task_io.py, holding the input and output the GitHub tasks share),
-│                                 lock/ (check · lift · sync), py/ (collect · cover · format · lint ·
-│                                 test), repo/ (audit · bump · tally · verify), site/ (build · cover ·
-│                                 draw · install · linkcheck · lint · proof · scour · serve · test ·
-│                                 typecheck), workspace/ (link)
+│                                 place · prune · reuse · roll · summarize · sync/ (labels ·
+│                                 rulesets), beside task_io.py, holding the input and output the
+│                                 GitHub tasks share), lock/ (check · lift · sync), py/ (collect ·
+│                                 cover · format · lint · test), repo/ (audit · bump · tally ·
+│                                 verify), site/ (build · cover · draw · install · linkcheck · lint ·
+│                                 proof · scour · serve · test · typecheck), workspace/ (link)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -546,7 +546,8 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, each run by the runner's own `python3`, and the workflow step summary, written through `uv run --exact --locked --script` against `summarize.py.lock` from the templates under `.github/scripts/summaries/` |
 | | `gha:lint` | zizmor over the workflows and the composite action under `.github/`, failing on any finding, as annotations under GitHub Actions, and running its online audits wherever `GH_TOKEN`, `GITHUB_TOKEN`, or `ZIZMOR_GITHUB_TOKEN` holds a token, as the step running each `🌊 CI` row's command sets the last |
 | | `gha:reuse` | Unpacks each named coverage report a run of the deployed tree attached into a directory named for the report under `--into`, and emits each report's address as a workflow step output named for it. The runs it reads are the newest of each workflow on the head of the pull request that merged `COMMIT`, wherever that run succeeded on the same tree |
-| | `gha:roll` | Opens the next minor release's milestone, due a week after the released one, moves every open issue and pull request into it, and closes the latest published release's milestone, each with the description in the file `--opening` or `--closing` names once `drafts:lint` passes it, and under `-- --dry-run` prints those changes and sends none |
+| | `gha:place` | Places every open issue and pull request that carries no milestone in the one open milestone, and under `-- --dry-run` prints each one and places none |
+| | `gha:roll` | Publishes the draft of the open milestone of the lowest version, opens the next minor release's milestone due a week after it or on the date `-- --due` gives, moves every open issue and pull request into it, and closes the released milestone, each milestone taking the description in the file `--opening` or `--closing` names once `drafts:lint` passes it. A file not yet written is written from the released milestone's description and the run sends nothing, a run that stopped partway finishes on the next, and under `-- --dry-run` it prints those changes and sends none |
 | | `gha:sync:labels`, `gha:sync:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |
 | | `hooks:sweep` | Clears the scratch one issue's sessions left under `/tmp` whatever its age, keeping an entry still in use or one a spec under the parent-level `docs/unfiled/` names, declared inline in `.mise/config.toml` and run by `/cleanup` once the issue's pull request merges |
