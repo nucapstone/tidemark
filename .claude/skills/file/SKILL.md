@@ -27,10 +27,10 @@ Every step reads one draft, meaning a Markdown file opening on the frontmatter `
 | `bump` | *A scratch file holding `bump.md` beside this skill, the weekly bump issue's one fixed body, with each `<version>` it holds replaced by the version the one open milestone ships, such as `0.5.0` for `0.5`* |
 | An issue's number | *A scratch file holding the issue's title, labels, and blockers as frontmatter above its current body* |
 
-For `bump`, write the draft from the one open milestone, whose read fails unless exactly one milestone is open:
+For `bump`, write the draft from the one open milestone, which stops unless exactly one milestone is open and no release carries its version yet, so a bump filed between publishing and the rollover never names the version just released:
 
 ```bash
-scratch=$(mktemp -d /tmp/tidemark-file.XXXXXX) && version=$(gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq 'if length == 1 then .[0].title + ".0" else error("not one open milestone") end') && sed "s/<version>/$version/g" .claude/skills/file/bump.md > "$scratch/draft.md" && echo "$scratch $version"
+scratch=$(mktemp -d /tmp/tidemark-file.XXXXXX) && version=$(gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq 'if length == 1 then .[0].title + ".0" else error("not one open milestone") end') && ! gh release view "$version" --repo nucapstone/tidemark > /dev/null 2>&1 && sed "s/<version>/$version/g" .claude/skills/file/bump.md > "$scratch/draft.md" && echo "$scratch $version"
 ```
 
 For a number, confirm the issue's author against Hard Rule 2 and read its state, since Step 1 treats a closed issue's title differently:
@@ -64,10 +64,10 @@ Run each check below over the draft and fix what it finds in the draft itself, t
 
 ## Step 2: Present the Draft
 
-For a spec not yet filed, read the one open milestone, and stop where the query prints none or several, since filing takes the open milestone:
+For a spec not yet filed, read the one open milestone, which the read refuses unless exactly one is open, since filing takes the open milestone:
 
 ```bash
-gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq '.[].title'
+gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq 'if length == 1 then .[0].title else error("not one open milestone") end'
 ```
 
 Render the body exactly as it will file, then the title, each label, the open milestone for a new issue, and each blocker, as the turn's final text. For an issue number, render the difference between the current body and the draft in place of the milestone. Then raise the approval modal per `/build` → The Approval Modal, leading with **File the issue** or **Replace the body** and carrying **Stop here**. A reply that reshapes the draft sends it back through Step 1 and presents it again.

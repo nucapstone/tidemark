@@ -289,14 +289,16 @@ def test_each_finding_a_description_fails_on_is_printed(
     the test, so the `stderr` it imports is the stream `capsys` reads.
     """
     descriptions["closing"].write_text(
-        "The release \N{EM DASH} that shipped.\n",
+        "The release \N{EM DASH} that shipped.\nThe week \N{EM DASH} that closed.\n",
         encoding = "utf-8"
     )
 
     with raises(SystemExit):
         load_task(".mise/tasks/gha/roll.py").main(**descriptions)
 
-    assert f"{descriptions['closing']}:1:" in capsys.readouterr().err
+    printed = capsys.readouterr().err
+
+    assert all(f"{descriptions['closing']}:{line}:" in printed for line in (1, 2))
 
 
 def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():

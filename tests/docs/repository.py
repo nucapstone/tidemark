@@ -138,7 +138,9 @@ def test_a_python_task_whose_docstring_names_a_subcommand_runs_none(
 
     tree = declaring({"a:python": {"file": python}, "a:shell": {"file": shell}})
 
-    assert [one.task for one in Tasks(tree=tree).invocations(app)] == ["a:shell"]
+    assert Tasks(tree=tree).invocations(app) == [
+        Invocation(path=("catalog",), task="a:shell", words=())
+    ]
 
 
 @mark.usefixtures("rooted")

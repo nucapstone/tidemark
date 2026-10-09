@@ -7,7 +7,7 @@
 | **Kind** | **Pins** | **Tool** | **Status Here** |
 |---|---|---|---|
 | Unit | A pure function's contract on small inputs, such as an interpolation window or a datum shift | pytest | *The default shape of every test* |
-| Snapshot | A rendered surface a diff reviews, such as the CLI help text or a small result table | syrupy | *Running, on the help text, on the `gh` commands each draft path and the rollover run, and on the commands the bump runs* |
+| Snapshot | A rendered surface a diff reviews, such as the CLI help text or a small result table | syrupy | *Running, on the help text and on the commands or the output a task test pins* |
 | Smoke | That the package imports and the command returns its version | pytest | *Running, as `tidemark --version` through the app* |
 | Integration | Two or more steps over small committed fixtures, such as one clipped SWOT granule and one week of a gauge's series | pytest with `tests/<subpackage>/fixtures/` | *Lands with the first data issue* |
 | Regression | A committed number or figure that a rerun must reproduce | syrupy for a table, `pytest-mpl` for a figure | *Lands with the first figure, where `pytest-mpl` is chosen or declined then* |
