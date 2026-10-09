@@ -135,6 +135,12 @@ ADVISORIES = [
         id = "stash-pop-after-a-bare-cd-following-one-that-may-fail"
     ),
     param(
+        "cd /tmp/x && pushd && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-a-bare-pushd-to-home"
+    ),
+    param(
         'cd /tmp/x; cd "$HOME" && git stash pop',
         ROOT,
         (),
@@ -1074,7 +1080,7 @@ DENIALS = [
         "pushd /tmp/x; pushd /tmp/y; pushd && git stash pop",
         ROOT,
         "stash",
-        id = "stash-pop-after-a-bare-pushd-past-an-absolute-pushd"
+        id = "stash-pop-after-a-bare-pushd-keeping-the-mark-of-a-pushd-that-may-fail"
     ),
     param(
         "cd /tmp/x; ( git stash pop )",

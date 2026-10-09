@@ -123,11 +123,13 @@ def run(request: Request) -> Verdict:
     Decides the verdict for the command in a `Bash` payload, reading each
     `git` call's directory from its `-C` options and any `cd` before it,
     the way a shell reads each. A bare `cd` is read as moving to the home
-    directory, and `cd -`, a bare `pushd`, and `popd` as moving back to the
-    `Place` before it, which matches the shell for a `popd` while no other
-    `cd`, `pushd`, or `popd` falls between it and its `pushd`. A subshell,
-    a command substitution, and a process substitution each keep a scope of
-    their own that closes at its end.
+    directory, and so is a bare `pushd`, which keeps any unsure mark, since
+    a shell holding a directory stack swaps to the directory before it
+    instead. `cd -` and `popd` are read as moving back to the `Place` before
+    it, which matches the shell for a `popd` while no other `cd`, `pushd`,
+    or `popd` falls between it and its `pushd`. A subshell, a command
+    substitution, and a process substitution each keep a scope of their own
+    that closes at its end.
 
     A `cd` holds for each later command joined to the one before it by `&&`.
     The shell runs a command after a `;` or a newline whatever the command
@@ -161,8 +163,10 @@ def run(request: Request) -> Verdict:
             opened.append((scope[: len(opened) + 1], here, previous))
 
         match args, Git.from_argv(args):
-            case ("cd" | "pushd", "-", *_) | ("pushd",) | ("popd", *_), _:
+            case ("cd" | "pushd", "-", *_) | ("popd", *_), _:
                 here, previous = previous, here
+            case ("pushd",), _:
+                here, previous = replace(here, path=resolve(here.path, "~")), here
             case ("cd" | "pushd", *rest), _:
                 here, previous = here.entered(join, rest[0] if rest else "~"), here
             case _, Git(directory=directory) as call:
