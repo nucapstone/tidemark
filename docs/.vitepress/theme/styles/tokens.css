@@ -25,6 +25,10 @@
   /* The edge a frame draws. */
   --tm-hairline: 1px solid var(--vp-c-divider);
 
+  /* How much a gauge grows from its own center as a reader reaches it, which the gauge map's pins
+     and the network cycle's gauge the keyboard holds take alike. */
+  --tm-grown: 1.32;
+
   /* The shadow a surface raised over the page casts, a card, a menu, or the command line. */
   --tm-lift: 0 18px 38px -22px rgb(0 0 0 / 0.55);
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { CHART }    from '../../../../lib/shared/drawing/schemas.ts'
 import * as marks   from '../../../../lib/shared/front/cycle/marks.ts'
 import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
 import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
@@ -44,6 +45,17 @@ describe('a place’s dot', () => {
     const dot = only(marks.dot('target', [0, 0], 3, { 'class': 'ignored', 'data-station': 'here' }))
     expect([markup.attributeOf(dot, 'class'), markup.attributeOf(dot, 'data-station')])
       .toStrictEqual(['tr-gauge-target', 'here'])
+  })
+})
+
+describe('a place’s dot on its seat', () => {
+  it('stands the dot on a seat as much wider than it as the gauge map’s seat is than its mark', () => {
+    const seated = marks.seated([10, 20], marks.dot('anchor', [10, 20], 4), 4)
+    const drawn  = markup.elementsIn(seated)
+    const [seat] = markup.partsOf(drawn, 'tm-pin-seat')
+    expect([markup.attributeOf(seat!, 'r'), markup.partsOf(drawn, 'tr-gauge-anchor').length,
+      markup.nested(seated, 'tm-cycle-held', 'tr-gauge-anchor')])
+      .toStrictEqual([fixed(4 * CHART.pin.seat / CHART.pin.mark, 1), 1, true])
   })
 })
 

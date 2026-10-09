@@ -2,10 +2,10 @@
 import { describe, expect } from 'vitest'
 import { effectScope }      from 'vue'
 
-import { Course }               from '../../../../../lib/shared/gauges/lanes/course.ts'
-import { Route }                from '../../../../../lib/shared/gauges/lanes/route.ts'
-import { Run }                  from '../../../../../theme/components/gauges/lanes/run.ts'
-import { asking, frames, test } from '../../../../common/mounting.ts'
+import { Course }                        from '../../../../../lib/shared/gauges/lanes/course.ts'
+import { Route }                         from '../../../../../lib/shared/gauges/lanes/route.ts'
+import { Run }                           from '../../../../../theme/components/gauges/lanes/run.ts'
+import { asking, frames, holding, test } from '../../../../common/mounting.ts'
 
 const ROUTE = new Route([
   { seat: 'look', step: 'look' },
@@ -87,5 +87,27 @@ describe('the dot’s run as the course changes beneath it', () => {
     await asking('reduce')
     run.lay(COURSE)
     expect([run.travelled.value, run.playing.value]).toStrictEqual([1200, false])
+  })
+
+  test('lands at once while the site’s drawings hold', async () => {
+    const run = running()
+    await holding()
+    run.lay(COURSE)
+    expect([run.travelled.value, run.playing.value]).toStrictEqual([1200, false])
+  })
+
+  test('holds a run under way where it stands while the drawings hold, and plays '
+     + 'it on from there', async () => {
+    const run = running()
+    run.lay(COURSE)
+    frames(0.5)
+    await holding()
+    const held = run.travelled.value
+    frames(1)
+    const still = run.travelled.value
+    await holding(false)
+    frames(3)
+    expect([held, still === held, Math.sign(1200 - held), run.travelled.value])
+      .toStrictEqual([held, true, 1, 1200])
   })
 })
