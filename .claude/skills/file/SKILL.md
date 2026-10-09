@@ -1,10 +1,10 @@
 ---
 name: file
-description: File an unfiled tidemark spec as a GitHub issue, or replace the body of an issue already filed, which is the one route either change takes. Checks the draft through `drafts:lint` and the writing style, raises the approval modal, files or replaces the body, wires each `depends` entry as a blocking edge, and reads the issue back against the draft. Invoke when the user asks to file a spec, file a folder of specs, or edit an issue's body.
-argument-hint: <an unfiled spec's path such as docs/unfiled/landing-page.md, or an issue number such as 12>
+description: File an unfiled tidemark spec as a GitHub issue, or replace the body of an issue already filed, which is the one route either change takes. Checks the draft through `drafts:lint` and the writing style, raises the approval modal, files or replaces the body, wires each `depends` entry as a blocking edge, and reads the issue back against the draft. Invoke when the user asks to file a spec, file a folder of specs, file the weekly bump issue, or edit an issue's body.
+argument-hint: <an unfiled spec's path such as docs/unfiled/landing-page.md, the version a weekly bump moves to such as 0.5.0, or an issue number such as 12>
 ---
 
-You are filing an issue spec for `tidemark`, or replacing the body of an issue already filed. The argument is **$ARGUMENTS**, where a path names an unfiled spec under the parent-level `docs/unfiled/` and a number names an issue on `nucapstone/tidemark`.
+You are filing an issue spec for `tidemark`, or replacing the body of an issue already filed. The argument is **$ARGUMENTS**, where a path names an unfiled spec under the parent-level `docs/unfiled/`, a version names the weekly bump issue moving the package to it, and a number names an issue on `nucapstone/tidemark`.
 
 This skill is the one route by which an issue is filed or its body is edited. The Bash hook therefore denies a `gh issue create` or a `gh issue edit` whose body arrives inline, through the editor, through the browser, or through a `gh api` write, and one whose `--body-file` fails the checks `drafts:lint` holds a spec to. Several staged specs file through this skill one at a time, each spec's blockers before the spec that names them.
 
@@ -24,7 +24,14 @@ Every step reads one draft, meaning a Markdown file opening on the frontmatter `
 | **Argument** | **The Draft** |
 |---|---|
 | An unfiled spec's path | *The spec itself, under the parent-level `docs/unfiled/`* |
+| A version | *A scratch file holding `bump.md` beside this skill, the weekly bump issue's one fixed body, with each `<version>` it holds replaced by the version* |
 | An issue's number | *A scratch file holding the issue's title, labels, and blockers as frontmatter above its current body* |
+
+For a version, write the draft with the version in place of `0.5.0`:
+
+```bash
+scratch=$(mktemp -d /tmp/tidemark-file.XXXXXX) && sed 's/<version>/0.5.0/g' .claude/skills/file/bump.md > "$scratch/draft.md" && echo "$scratch"
+```
 
 For a number, confirm the issue's author against Hard Rule 2 and read its state, since Step 1 treats a closed issue's title differently:
 
@@ -111,7 +118,7 @@ Treat the issue as unfiled until each comparison below matches the draft, and fi
 
 3. Compare the blockers against the `depends` entries through the query at `.claude/docs/gh-retrieval.md` → Reading an Issue's Dependencies.
 
-Then clear the local copy per `.claude/docs/git-workflow.md` → Documentation Ceremony. For a spec not yet filed, replace its slug with the new number in the `depends` of every other spec under `docs/unfiled/`, so a slug there always names a spec still unfiled, then move the spec into the scratch directory with `mv`, leaving the filed issue as the only copy. Nothing reads the scratch directory after the read-back, so rename it as junk for the sweep that clears it:
+Then clear the local copy per `.claude/docs/git-workflow.md` → Documentation Ceremony. For a spec not yet filed, replace its slug with the new number in the `depends` of every other spec under `docs/unfiled/`, so a slug there always names a spec still unfiled, then move the spec into the scratch directory with `mv`, leaving the filed issue as the only copy. The bump issue's draft already sits there, and `bump.md` stays beside this skill for the next week. Nothing reads the scratch directory after the read-back, so rename it as junk for the sweep that clears it:
 
 ```bash
 mv <scratch> <scratch>.junk

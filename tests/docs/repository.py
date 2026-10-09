@@ -100,16 +100,23 @@ def test_each_task_hands_tidemark_the_line_its_file_runs():
     Asserts only the file of a task a shell runs is read, so a task running
     a subcommand hands on the words after that subcommand's name, a bash
     task that names a subcommand only inside a message it prints runs none,
-    and a Python task whose docstring names the command is never read.
+    and no Python task's file reads as one a shell runs, so a command its
+    docstring names is never read.
     """
-    invocations = Tasks().invocations(app)
+    tasks       = Tasks()
+    invocations = tasks.invocations(app)
 
     assert Invocation(
         path  = ("catalog",),
         task  = "data:catalog",
         words = ("$@",)
     ) in invocations
-    assert {"data:browse", "repo:bump"}.isdisjoint(one.task for one in invocations)
+    assert "data:browse" not in {one.task for one in invocations}
+    assert not any(
+        Tree().shell(task.file)
+        for task in tasks.declared
+        if task.file and task.file.suffix == ".py"
+    )
 
 
 @mark.usefixtures("rooted")

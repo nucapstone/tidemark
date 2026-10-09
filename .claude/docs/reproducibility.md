@@ -22,7 +22,7 @@ tidemark/
 │                       the tidemark script under bin/ with its prose and pytest copies,
 │                       and the task tree under tasks/, which holds workspace/link
 ├── .gitignore          The venv, .cache/, and everything under data/
-├── CITATION.cff        The citation, its version, authors, and license
+├── CITATION.cff        The citation, its authors, license, and repository address
 ├── LICENSE.md          The MIT License text
 ├── pyproject.toml      The manifest, the dev group, and the tool tables
 ├── uv.lock             The locked resolution a reader's uv sync installs

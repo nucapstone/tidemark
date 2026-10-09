@@ -199,15 +199,9 @@ The dev server reads the pages under `docs/pages/` directly, so a page shows its
 A release ships once a week ahead of the Thursday class and carries whatever merged since the last one. The version lives in `pyproject.toml`, and `mise bump` moves it to the next minor release (*`0.1.0`, then `0.2.0`*) at the start of each week. That change merges before any other, so the draft for the week's release exists before the first of the week's changes lands, and its notes list each pull request as it merges.
 
 1. Take the bump issue from the open milestone, titled for the version it moves to, and create its branch the same way as for any other issue (*`63/version-bump`*).
-2. Run `mise bump`, then `mise verify`. `mise bump` changes three files:
-   - `pyproject.toml`, where `[project].version` moves to the next minor release
-   - `uv.lock`, which records the same version
-   - `CITATION.cff`, which takes the same version and, as the date the release ships, the due date of the open milestone named for that release (*`0.3` for `0.3.0`*)
-
-   When no open milestone of that name has a due date, `mise bump` changes no file and names the milestone it looked for.
+2. Run `mise bump`, then `mise verify`. `mise bump` moves `[project].version` in `pyproject.toml` to the next minor release and writes the same version into `uv.lock`.
 3. Commit the bump as `chore(build): bump version to <version>`, open the pull request under the issue's title with the `⛵ tooling` label, and squash-merge it ahead of every other pull request that week. Every merge to `main` fires the `🌊 Draft` workflow, which creates the draft for the version in `pyproject.toml` when no release carries that version. When a draft already carries it, the workflow rewrites that draft's notes so the list covers every pull request merged since the last published release, and when the version is already published, it fails the run and names the version bump as the fix. The notes are grouped by the categories in `.github/release.yml`, and the draft records `main` as the place its tag will be written, so publishing writes the tag at whatever `main` holds at that moment.
-4. On release day, open the draft, write two or three sentences of context above the generated list naming what the week delivered, and publish it. Anything written above that list stays in place after a later merge, because the `🌊 Draft` run that merge fires replaces only the list beneath it. Publishing lands the bare-semver tag (*`0.2.0`*), which the tag ruleset then keeps from moving or being deleted.
-5. Open the next milestone, named for the next minor line and due on the following Thursday, with a description that opens on one line saying what the release is, and then carries a `### 🌊 Tidings` header over a few bullets naming the major changes a reader would notice, each opening on the deliverable and ending on what the rest of the project gets from it. Move each issue and pull request still open into it, trim the released milestone's tidings to what shipped while carrying each tiding whose issues moved, and then close the released milestone.
+4. On release day, the draft is published as the `🌊 Draft` workflow left it and `mise run gha:roll` rolls the milestones over, each a write to GitHub made through the steps `.claude/docs/release.md` → Shipping the Release sets out.
 
 A fix merged mid-week ships in that week's release, because the version on `main` already names that release from the moment the bump merges.
 
@@ -216,7 +210,7 @@ A fix merged mid-week ships in that week's release, because the version on `main
 | Bump | `mise bump`, merged ahead of every other pull request that week |
 | Version | Bare semver in `[project].version`, with no `v` prefix and no pre-release suffix |
 | Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
-| Tag | Landed by publishing the draft, never pushed by hand |
+| Tag | Landed by publishing the draft, never pushed by hand, and kept by the tag ruleset from moving or being deleted |
 | Milestone | Named for the minor line (*`0.2`*), one open at a time, due on the Thursday its release ships |
 
 ---

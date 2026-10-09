@@ -13,8 +13,8 @@ assignees: ""
      explaining it a second time.
 
      Pick at least one label in the sidebar, because the weekly release notes
-     sort by label. Leave the milestone alone, unless you already know which week
-     this belongs to. -->
+     sort by label. Set the milestone to the open one, since every issue files
+     into it and moves to the next if it is still open on release day. -->
 
 ### Requirements
 

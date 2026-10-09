@@ -8,9 +8,10 @@ the `drafts:lint` task makes for each path, because a finding that call
 drops is a sentence that reaches GitHub unchecked.
 """
 
-from io      import StringIO
-from pathlib import Path
-from pytest  import CaptureFixture, MonkeyPatch, mark, param
+from common.hooks import ROOT
+from io           import StringIO
+from pathlib      import Path
+from pytest       import CaptureFixture, MonkeyPatch, mark, param
 
 from drafts       import lint
 from drafts.lint  import Body, Spec, Violation, main
@@ -378,6 +379,19 @@ def test_every_banned_word_on_one_line_is_reported(tmp_path: Path):
     assert [found.token for found in Body.checked(draft)] == ["footgun", "namely"]
 
 
+def test_main_reads_a_draft_from_standard_input(
+    capfd       : CaptureFixture[str],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Pins that `-` reads the draft from standard input and labels it `stdin`.
+    """
+    monkeypatch.setattr(lint, "stdin", StringIO("A footgun.\n"))
+    assert (main(["-"]), capfd.readouterr().out.strip()) == (
+        1, "stdin:1: banned word ('footgun') -> A footgun."
+    )
+
+
 @mark.parametrize(
     ("first", "second", "flagged"),
     [
@@ -501,19 +515,6 @@ def test_main_prints_each_finding_or_clean_beside_its_exit_status(
     )
 
 
-def test_main_reads_a_draft_from_standard_input(
-    capfd       : CaptureFixture[str],
-    monkeypatch : MonkeyPatch
-):
-    """
-    Pins that `-` reads the draft from standard input and labels it `stdin`.
-    """
-    monkeypatch.setattr(lint, "stdin", StringIO("A footgun.\n"))
-    assert (main(["-"]), capfd.readouterr().out.strip()) == (
-        1, "stdin:1: banned word ('footgun') -> A footgun."
-    )
-
-
 def test_main_without_a_draft_prints_the_usage_and_returns_two(
     monkeypatch: MonkeyPatch
 ):
@@ -527,6 +528,14 @@ def test_main_without_a_draft_prints_the_usage_and_returns_two(
     assert (main([]), usage.getvalue()) == (
         2, "usage: lint.py <draft.md|-> [<draft.md> ...]\n"
     )
+
+
+def test_outside_code_drops_a_span_a_writer_never_closed():
+    """
+    Pins that an odd backtick leaves its tail out, since a span nobody
+    closed is not prose either.
+    """
+    assert Line(text="A word `and an open span").outside_code.text == "A word"
 
 
 @mark.parametrize(("frontmatter", "body", "kind", "token"), SPEC_FINDINGS)
@@ -582,14 +591,6 @@ def test_the_lead_holds_at_its_limit_and_fails_past_it(
     )
 
 
-def test_outside_code_drops_a_span_a_writer_never_closed():
-    """
-    Pins that an odd backtick leaves its tail out, since a span nobody
-    closed is not prose either.
-    """
-    assert Line(text="A word `and an open span").outside_code.text == "A word"
-
-
 def test_outside_links_keeps_the_words_around_a_link():
     """
     Pins that dropping a link leaves the sentence around it readable.
@@ -624,6 +625,22 @@ def test_the_rules_report_a_mark_before_a_word():
         ("semicolon connective", ";"),
         ("banned word", "footgun")
     ]
+
+
+def test_the_weekly_bump_body_passes_every_check_once_its_version_is_filled():
+    """
+    Pins that the fixed body `/file` fills each week, with every `<version>`
+    it holds set to one version, files as a spec that passes every check.
+    """
+    body = (ROOT / ".claude/skills/file/bump.md").read_text(encoding="utf-8")
+
+    assert (
+        "<version>" in body,
+        Spec(text=body.replace("<version>", "0.5.0")).failing
+    ) == (
+        True,
+        []
+    )
 
 
 @mark.parametrize(

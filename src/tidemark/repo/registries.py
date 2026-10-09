@@ -86,9 +86,10 @@ class Published(BaseModel, extra="ignore", frozen=True):
     tag       : str      = Field(validation_alias="tagName")
 
     @classmethod
-    def latest(cls, repository: str) -> Self:
+    def latest(cls, repository: str | None = None) -> Self:
         """
-        Reads the latest release of `repository`, named as `owner/name`.
+        Reads the latest release of `repository`, named as `owner/name`, or
+        of the repository `gh` resolves where none is named.
         """
         return cls.model_validate(
             GhCall.of(
@@ -96,8 +97,7 @@ class Published(BaseModel, extra="ignore", frozen=True):
                 "view",
                 "--json",
                 "publishedAt,tagName",
-                "--repo",
-                repository
+                *["--repo", repository] if repository else []
             ).read()
         )
 

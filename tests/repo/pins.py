@@ -311,16 +311,6 @@ from tidemark.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = "CITATION.cff",
-                pattern     = r"version         : \S+",
-                replacement = "version         : 0.0.0",
-                subject     = "version"
-            ),
-            id = "parity-citation-version"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
-                path        = "CITATION.cff",
                 pattern     = r"repository-code : \S+",
                 replacement = "repository-code : https://example.invalid/",
                 subject     = "repository address"

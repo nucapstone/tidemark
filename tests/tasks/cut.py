@@ -7,12 +7,11 @@ Each path's commands are compared against a plain snapshot under
 """
 
 from collections.abc   import Callable
-from common.tasks      import Lister, ManifestWriter, TaskLoader
+from common.tasks      import Lister, ManifestWriter, TaskLoader, transcribed
 from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
-from shlex             import join
 from subprocess        import CalledProcessError
 from syrupy.assertion  import SnapshotAssertion
 from task_io           import Cut
@@ -144,7 +143,7 @@ def test_each_path_runs_the_gh_commands_its_snapshot_holds(
     """
     cut(releases).maintain()
 
-    assert "".join(f"{join(command)}\n" for command in fp.calls) == snapshot
+    assert transcribed(fp.calls) == snapshot
 
 
 def test_a_denial_emits_the_published_release_s_url(

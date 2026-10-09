@@ -96,9 +96,3 @@ A requirement that fixes an analytical choice (*which SWOT product, which geoid 
 A claim resting on a published study cites it with a Markdown footnote named for the study's key in the repository's `docs/references.bib`, its definition at the foot of the spec holding the citation and its DOI in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. The issue, the PR that closes it, and the pages therefore cite one study under one key. A study the file does not yet hold takes a key in the same `<surname><year>` form, and the branch that first cites it from a page adds its entry.
 
 Every organization, dataset, service, and library a spec names is linked on its first mention to the canonical page that describes it (*the mission's site, the collection's PO.DAAC page, the ERDDAP, an API's documentation, a library's documentation*), so a reader of the issue reaches the source the work derives from without a search, and the README and the pages under `docs/` link their sources the same way.
-
-## Release-Notes Phrasing
-
-- When describing the prose that precedes the generated PR list in release notes, say *"context"* or describe the content directly, and avoid the *"human-curated body"* framing
-- That prose never spends its opening on the version, its ordinal, or its release line, because the release page already carries the tag above the body and repeats it in the changelog link beneath
-- The *"The second weekly release"* shape reads as a template rather than as a sentence, so the opener names what the release delivers and lets the tag carry the numbering
