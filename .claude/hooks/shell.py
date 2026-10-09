@@ -35,12 +35,12 @@ class Script:
     What one command line runs and writes, where `commands` holds each
     simple command as its argument vector with wrappers such as `sudo` and
     `uv run` removed, in source order within each script and the commands
-    of a nested script following every command of the line that runs
-    it. `depths` holds how many subshells enclose each command, a nested
-    script's commands sitting one level deeper than every command before
-    them, `joins` holds the operator `joined` reads for each command, and
-    `writes` holds the destination of each redirection and each file-writing
-    command as written on the command line.
+    of a nested script following every command of the line that runs it.
+    `depths` holds how many scopes `enclosing` counts around each command,
+    a nested script's commands sitting one level deeper than every command
+    before them, `joins` holds the operator `joined` reads for each
+    command, and `writes` holds the destination of each redirection and each
+    file-writing command as written on the command line.
     """
 
     commands : tuple[tuple[str, ...], ...]
@@ -501,12 +501,15 @@ def captures(command: str) -> dict[str, list[Node]]:
 
 def enclosing(node: Node) -> int:
     """
-    Counts the subshells a command sits inside, which is the depth of the
-    directory scope a `cd` in it belongs to.
+    Counts the subshells, command substitutions, and process substitutions
+    a command sits inside, each running in a shell of its own, which is the
+    depth of the directory scope a `cd` in it belongs to.
     """
     depth, parent = 0, node.parent
     while parent is not None:
-        depth += parent.type == "subshell"
+        depth += parent.type in {
+            "command_substitution", "process_substitution", "subshell"
+        }
         parent = parent.parent
 
     return depth

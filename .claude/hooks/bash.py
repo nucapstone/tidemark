@@ -49,10 +49,10 @@ class Place:
 
         The move clears `unsure` where `word` names a directory that
         resolves the same from anywhere, meaning an absolute path, a `~`, or
-        a variable expanding to one, and `join` is anything but `||`, since
-        each command joined after the `cd` by `&&` then runs only once the
-        shell stands there. Behind an `||`, that command also runs when the
-        shell skipped the `cd`.
+        a variable the hook's own environment expands to one, and `join` is
+        anything but `||`, since each command joined after the `cd` by `&&`
+        then runs only once the shell stands there. Behind an `||`, that
+        command also runs when the shell skipped the `cd`.
         """
         anywhere = Checkout.expanded(word).is_absolute()
 
@@ -122,9 +122,11 @@ def run(request: Request) -> Verdict:
     """
     Decides the verdict for the command in a `Bash` payload, reading each
     `git` call's directory from its `-C` options and any `cd` before it,
-    the way a shell reads each. A bare `cd` moves to the home directory, `cd
-    -`, a bare `pushd`, and `popd` move back to the `Place` before it, and a
-    subshell keeps its own scope that closes at its end.
+    the way a shell reads each. A bare `cd` is read as moving to the home
+    directory, and `cd -`, a bare `pushd`, and `popd` as moving back to
+    the `Place` before it, which matches the shell for `popd` while no `cd`
+    falls between it and its `pushd`. A subshell keeps its own scope that
+    closes at its end.
 
     A `cd` holds for each later command joined to the one before it by `&&`.
     The shell runs a command after a `;` or a newline whatever the command

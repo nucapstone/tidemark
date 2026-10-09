@@ -111,6 +111,12 @@ ADVISORIES = [
         id = "stash-pop-after-an-absolute-cd-chained-after-a-cd-that-may-fail"
     ),
     param(
+        "cd /tmp/x; cd /tmp/y && cd - && cd - && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-two-cds-back-returning-to-an-absolute-cd"
+    ),
+    param(
         "cd /tmp/x; pushd /tmp/y && git stash pop",
         ROOT,
         (),
@@ -1041,6 +1047,12 @@ DENIALS = [
         id = "stash-pop-after-a-cd-back-past-an-absolute-cd"
     ),
     param(
+        "cd /tmp/x; root=$(cd /tmp/y && pwd) && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-cd-inside-a-command-substitution"
+    ),
+    param(
         "pushd /tmp/x; pushd /tmp/y && popd && git stash pop",
         ROOT,
         "stash",
@@ -1251,10 +1263,18 @@ WORKSPACE_DENIALS = [
 
 
 @mark.parametrize(("command", "cwd", "deny"), DENIALS)
-def test_bash_denies_the_forbidden_forms(command: str, cwd: Path, deny: str):
+def test_bash_denies_the_forbidden_forms(
+    command     : str,
+    cwd         : Path,
+    deny        : str,
+    monkeypatch : MonkeyPatch
+):
     """
-    Pins the `[deny]` key each forbidden command form returns.
+    Pins the `[deny]` key each forbidden command form returns, with `S`
+    cleared, so the hook leaves the `$S` a case names unexpanded.
     """
+    monkeypatch.delenv("S", raising=False)
+
     assert Payload.bash(command, cwd).verdict() == Verdict(deny=deny)
 
 
