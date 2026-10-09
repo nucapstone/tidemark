@@ -7,12 +7,11 @@ Each path's commands are compared against a plain snapshot under
 """
 
 from collections.abc   import Callable
-from common.tasks      import Lister, ManifestWriter, TaskLoader
+from common.tasks      import Lister, ManifestWriter, TaskLoader, transcribed
 from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
-from shlex             import join
 from subprocess        import CalledProcessError
 from syrupy.assertion  import SnapshotAssertion
 from task_io           import Cut
@@ -52,11 +51,7 @@ def cut(
         Registers the stdout each `gh` command returns, then imports the
         task from the worktree root and builds the draft.
         """
-        defaults = {
-            "body"     : "",
-            "html_url" : "https://example.invalid/r",
-            "tag_name" : "0.2.0"
-        }
+        defaults = {"html_url": "https://example.invalid/r", "tag_name": "0.2.0"}
         listed(
             "releases",
             [defaults | release for release in releases],
@@ -113,18 +108,7 @@ def test_the_path_follows_the_release_carrying_the_version(
     "releases",
     [
         param([], id="created"),
-        param(
-            [
-                {
-                    "body": (
-                        "Two sentences of context.\n\n<!-- Release notes generated "
-                        "using configuration in x -->\n\n## Pull Requests\n* stale\n"
-                    ),
-                    "draft": True
-                }
-            ],
-            id = "refreshed"
-        ),
+        param([{"draft": True}], id="refreshed"),
         param([{"draft": False}], id="denied"),
         param([{"draft": True}, {"draft": False}], id="denied-beside-a-draft")
     ]
@@ -139,12 +123,12 @@ def test_each_path_runs_the_gh_commands_its_snapshot_holds(
     Asserts that each path runs exactly the `gh` commands its snapshot
     holds, one per line. The snapshots pin the paginated listing read, the
     notes GitHub generates and the `--target main` on a created draft, the
-    context a refreshed draft keeps above its freshly generated notes, and
+    freshly generated notes a refreshed draft takes as its whole body, and
     the absence of any write when a published release carries the version.
     """
     cut(releases).maintain()
 
-    assert "".join(f"{join(command)}\n" for command in fp.calls) == snapshot
+    assert transcribed(fp.calls) == snapshot
 
 
 def test_a_denial_emits_the_published_release_s_url(
@@ -181,21 +165,6 @@ def test_a_denial_names_the_version_bump_as_the_fix(
     assert "mise bump" in annotation
 
 
-def test_a_draft_carrying_no_notes_takes_the_generated_notes_alone(
-    cut : DraftLoader,
-    fp  : FakeProcess
-):
-    """
-    Asserts that a draft whose notes GitHub reports as a null body is
-    refreshed onto the freshly generated notes with nothing above them.
-    """
-    cut([{"body": None, "draft": True}]).maintain()
-
-    assert fp.calls[-1] == [
-        "gh", "release", "edit", "0.2.0", "--notes", GENERATED, "--target", "main"
-    ]
-
-
 def test_a_failed_listing_read_stops_the_run(cut: DraftLoader):
     """
     Asserts that a failed read of the release listing raises rather than
@@ -204,47 +173,6 @@ def test_a_failed_listing_read_stops_the_run(cut: DraftLoader):
     """
     with raises(CalledProcessError):
         cut([], returncode=1).maintain()
-
-
-def test_the_listing_reads_every_page_through_the_fields_a_release_declares(
-    listed    : Lister,
-    load_task : TaskLoader
-):
-    """
-    Asserts that the release listing reads the releases on every page it
-    returns, each as its tag, the context above its generated notes, its
-    address, and whether it is published rather than a draft, leaving out
-    every other field GitHub gives a release.
-    """
-    listed(
-        "releases",
-        [
-            {
-                "body"     : None,
-                "draft"    : True,
-                "html_url" : "https://example.invalid/0.2.0",
-                "id"       : 2,
-                "tag_name" : "0.2.0"
-            }
-        ],
-        [
-            {
-                "body"     : f"Context.\n\n{GENERATED}",
-                "draft"    : False,
-                "html_url" : "https://example.invalid/0.1.0",
-                "id"       : 1,
-                "tag_name" : "0.1.0"
-            }
-        ]
-    )
-
-    assert [
-        (release.tag_name, release.context, release.published, release.html_url)
-        for release in load_task(".mise/tasks/gha/cut.py").ListedRelease.listed()
-    ] == [
-        ("0.2.0", "", False, "https://example.invalid/0.2.0"),
-        ("0.1.0", "Context.\n\n", True, "https://example.invalid/0.1.0")
-    ]
 
 
 def test_the_outputs_land_in_the_file_the_runner_names(

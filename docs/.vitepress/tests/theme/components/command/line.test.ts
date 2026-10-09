@@ -46,7 +46,7 @@ function typed(shown: VueWrapper): string {
 describe('the tabs', () => {
   test('opens on the first tab, pressed, and paints the panel in its hue', async () => {
     const shown = await panel()
-    expect(shown.findAll('[aria-pressed="true"]').map(tab => tab.text())).toStrictEqual(['login'])
+    expect(shown.findAll('[aria-pressed="true"]').map(tab => tab.text())).toStrictEqual(['login earthdata'])
     expect((shown.element as HTMLElement).style.getPropertyValue('--tm-command-hue'))
       .toBe(swatch('seacaller'))
   })
@@ -93,7 +93,7 @@ describe('the sentence', () => {
     await turn(shown).trigger('click')
     expect(shown.find('.tm-stack-now .tm-command-says').text())
       .toBe('Check the login for NASA Earthdata, writing nothing.')
-    expect(typed(shown)).toBe('tidemark login --check')
+    expect(typed(shown)).toBe('tidemark login earthdata --check')
   })
 })
 
@@ -235,9 +235,9 @@ describe('the block', () => {
   test('says what a task handing nothing on cannot run, and drops it', async () => {
     const shown = await panel()
     await turn(shown).trigger('click')
-    expect(shown.find('.tm-command-task-note').text()).toBe('mise run data:login runs it without --check')
+    expect(shown.find('.tm-command-task-note').text()).toBe('mise run data:login:earthdata runs it without --check')
     await shown.find('.tm-command-use').trigger('click')
-    expect(typed(shown)).toBe('tidemark login')
+    expect(typed(shown)).toBe('tidemark login earthdata')
   })
 
   test('keeps the task row’s room, empty, where no task runs the subcommand', async () => {

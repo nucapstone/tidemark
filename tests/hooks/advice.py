@@ -19,7 +19,7 @@ from hooks.protocol import Advice
 
 ABOVE = {
     "class"   : "docs/class/cadence.md",
-    "unfiled" : "docs/unfiled/0.2/gauge-catalog.md"
+    "unfiled" : "docs/unfiled/gauge-catalog.md"
 }
 DENIALS = {
     "enter-worktree" : Payload.tool_call("EnterWorktree", {}),

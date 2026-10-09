@@ -22,7 +22,7 @@ tidemark/
 │                       the tidemark script under bin/ with its prose and pytest copies,
 │                       and the task tree under tasks/, which holds workspace/link
 ├── .gitignore          The venv, .cache/, and everything under data/
-├── CITATION.cff        The citation, its version, authors, and license
+├── CITATION.cff        The citation, its authors, license, and repository address
 ├── LICENSE.md          The MIT License text
 ├── pyproject.toml      The manifest, the dev group, and the tool tables
 ├── uv.lock             The locked resolution a reader's uv sync installs
@@ -135,7 +135,7 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 
 | **Source** | **Arrives Through** | **Credential** | **Lands Under** |
 |---|---|---|---|
-| SWOT granules | `earthaccess`, with `mise run data:login` checking a typed credential against Earthdata and then writing the `urs.earthdata.nasa.gov` entry itself at the path `earthaccess.auth.netrc_path()` returns, so later fetches skip the prompt | *A free NASA Earthdata account, read from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc` in that order, never entering the repository, the `[env]` block, or a task file* | `data/` through a fetch task |
+| SWOT granules | `earthaccess`, with `mise run data:login:earthdata` checking a typed credential against Earthdata and then writing the `urs.earthdata.nasa.gov` entry itself at the path `earthaccess.auth.netrc_path()` returns, so later fetches skip the prompt | *A free NASA Earthdata account, read from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc` in that order, never entering the repository, the `[env]` block, or a task file* | `data/` through a fetch task |
 | The gauge series | The NERACOOS ERDDAP through `erddapy` for every gauge but the NOAA stations, or the stakeholder's files placed by hand at the path the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page names | *None, or the stakeholder's handoff* | `data/`, never committed, with that page saying how to obtain a provided file and where to place it |
 | The NOAA station metadata | The CO-OPS metadata API, read by `mise run data:catalog` into the station catalog with each station's datum table | *None* | `src/tidemark/gauges/` |
 | The NOAA stations' series | The CO-OPS Data API, a month at a time at one request a second, over the months the CO-OPS data inventory lists, through `mise run data:fetch:gauges` | *None* | `data/gauges/` |

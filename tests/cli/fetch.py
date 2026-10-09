@@ -397,8 +397,8 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
 ):
     """
     Asserts that a fetch run at a terminal with no login saved opens the
-    prompt `tidemark login` opens, prints the line that command prints, and
-    goes on to download every pass.
+    prompt `tidemark login earthdata` opens, prints the line that command
+    prints, and goes on to download every pass.
     """
     authenticate.side_effect = unavailable()
     result = invoke("fetch", "swot")
@@ -418,8 +418,8 @@ def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     """
     Asserts that a fetch run at a terminal with no login saved exits 1,
     downloading nothing and adding no message to the one the prompt printed,
-    where the prompt `tidemark login` opens ends on a login Earthdata
-    rejects.
+    where the prompt `tidemark login earthdata` opens ends on a login
+    Earthdata rejects.
     """
     authenticate.side_effect = unavailable()
     result = invoke("fetch", "swot")
@@ -568,7 +568,7 @@ def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
     assert result.code == 1
     assert result.reported.startswith(
         "No NASA Earthdata login is saved, so nothing was downloaded. Run `mise run "
-        "data:login`"
+        "data:login:earthdata`"
     )
 
 

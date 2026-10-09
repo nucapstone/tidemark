@@ -46,7 +46,7 @@ export const SECTIONS = [
     asks  : 'How to get from an empty directory to a machine ready to fetch the data',
     label : 'Reproduce',
     slug  : 'reproduce',
-    today : 'Installs the toolchain, checks the machine, saves the one login the satellite data needs, and '
+    today : 'Installs the toolchain, checks the machine, saves the logins the satellite data needs, and '
           + 'says where each fetch writes.'
   }
 ] as const

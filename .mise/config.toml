@@ -6,6 +6,12 @@ hint        = '''On macOS, run `curl -fsSL https://mise.run/zsh | sh`, and on Li
 run         = "mise doctor --json | jq -e .activated"
 timeout     = "5s"
 
+[doctor.checks.aviso]
+description = "An AVISO+ login, where one is saved, opens a SWOT Level 3 file on AVISO's THREDDS server, and a clone saving none passes while the login is optional"
+hint        = "Once the `venv` check passes, run `mise run data:login:aviso` to save the login again, or check that the account lists the SWOT Level 3 products under My products on https://www.aviso.altimetry.fr/en/my-aviso-plus.html."
+run         = "test -d .venv && uv run --no-sync tidemark login aviso --check"
+timeout     = "30s"
+
 [doctor.checks.clone]
 description = "The clone carries its full history rather than a shallow copy of it"
 hint        = "Run `git fetch --unshallow origin` to download the rest of the history."
@@ -20,8 +26,8 @@ timeout     = "15s"
 
 [doctor.checks.earthdata]
 description = "A NASA Earthdata login is available and has not expired"
-hint        = "Once the `urs` and `venv` checks pass, run `mise run data:login` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well."
-run         = "test -d .venv && uv run --no-sync tidemark login --check"
+hint        = "Once the `urs` and `venv` checks pass, run `mise run data:login:earthdata` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well."
+run         = "test -d .venv && uv run --no-sync tidemark login earthdata --check"
 timeout     = "30s"
 
 [doctor.checks.erddap]

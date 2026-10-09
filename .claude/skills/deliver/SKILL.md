@@ -85,7 +85,9 @@ The one note that reliably earns its place here is a data-access constraint the 
 
 ## Step 5: Draft the PR
 
-Draft the PR body in this conversation following the template at `.claude/docs/pr-template.md` and the content rules at `.claude/docs/spec-writing.md`. The body is exactly what the scratch file behind `gh pr create --body-file` carries, so it opens on its first section while the title and labels are passed as their own flags:
+The weekly bump takes the one fixed body at `bump.md` beside this skill, written into the Step 6 scratch file with each `<version>` replaced by the version `mise bump` wrote (*`sed "s/<version>/0.5.0/g" .claude/skills/deliver/bump.md`*), so it drafts nothing and keeps no note. That body names no issue, because the branch `gh issue develop` created for the bump issue links the pull request to it, and the merge closes it.
+
+Every other PR body is drafted in this conversation following the template at `.claude/docs/pr-template.md` and the content rules at `.claude/docs/spec-writing.md`. The body is exactly what the scratch file behind `gh pr create --body-file` carries, so it opens on its first section while the title and labels are passed as their own flags:
 
 - Title mirrors the filed issue's title verbatim behind an `[N]` prefix. No 🌊 in the title, because the wave lives in the body's Quick Summary anchor instead
 - Labels mirror the filed issue's labels unless scope has genuinely changed, passing as one `--label` flag apiece
@@ -137,7 +139,7 @@ mktemp /tmp/tidemark-$ARGUMENTS-pr-body.XXXXXX
 mise run drafts:lint /tmp/tidemark-$ARGUMENTS-pr-body.<suffix>
 ```
 
-The same lint reads an unfiled spec (*`docs/unfiled/<milestone>/<slug>.md`*) as a spec and adds the checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes names, which `/file` runs before filing it, and `-` reads a draft from stdin where no file exists yet.
+The same lint reads an unfiled spec (*`docs/unfiled/<slug>.md`*) as a spec and adds the checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes names, which `/file` runs before filing it, and `-` reads a draft from stdin where no file exists yet.
 
 2. For each remaining backticked path in the body, confirm it is tracked from the issue's worktree, because a path that looks in-repo (*`src/tidemark/gauges/typo.py`*) yet is untracked clears the lint and must still not ship:
 
@@ -157,11 +159,11 @@ Lead with what the recipe itself does not carry:
 
 1. A one-sentence summary of spec versus implementation (*"All requirements met as written"* or *"N requirements met, M departed"*)
 2. The Step 3 result, naming the scratch clone and that `mise verify` and the named tasks reproduced every figure
-3. The assignee the PR mirrors from the issue, the milestone that gets appended after creation, and confirmation that the Step 6 lint printed `clean` and that every cited path returned from `git ls-files`
+3. The assignee and the milestone the PR mirrors from the issue, and confirmation that the Step 6 lint printed `clean` and that every cited path returned from `git ls-files`
 4. Any reversal from an earlier position in the conversation, such as a drafted note dropped once a Key Changes bullet absorbed what it carried
 5. Where the build ran under `--no-user`, every entry in its log as one numbered list, each decision beside the options the build weighed and the one it took, each contradiction with the findings behind it, and each merge note, so the user reverses any entry through `/commit` before choosing **Push and open the PR**
 
-Then show the recipe in three parts, the push, the create call reading the linted scratch file from Step 6, and the milestone PATCH:
+Then show the recipe in two parts, the push and the create call reading the linted scratch file from Step 6:
 
 ```bash
 cd ~/Documents/Projects/tidemark/worktrees/<NN>-<slug> && git push origin <NN>/<slug>
@@ -172,18 +174,15 @@ gh pr create --repo nucapstone/tidemark --base main \
   --title '[<N>] <Descriptive title>' \
   --label "<emoji> <label>" \
   --assignee <login> \
+  --milestone '<milestone>' \
   --body-file /tmp/tidemark-<N>-pr-body.<suffix>
 
 mv /tmp/tidemark-<N>-pr-body.<suffix> /tmp/tidemark-<N>-pr-body.<suffix>.junk
 ```
 
-```bash
-gh api repos/nucapstone/tidemark/issues/<PR_NUMBER> -X PATCH -F milestone=<MILESTONE_NUMBER>
-```
-
 The title is single-quoted, because it backticks its code tokens and a double-quoted shell string would read those backticks as command substitution and strip the token silently. The body is passed as the scratch file rather than inline, named by the path Step 6's `mktemp` printed. The `mv` renaming it runs the moment `gh` returns, so the sweep removes the file once the turn ends and the filed PR is the only copy. Multi-label PRs repeat `--label` per label, and the assignee is whichever teammate the issue carries.
 
-The `gh pr create` call never takes the milestone flag, because a milestone closes as soon as its weekly release ships, so by delivery time the one the issue carries can already be closed, and `--milestone` resolves only open ones and fails with `could not add to milestone '<version>': '<version>' not found`. Drop the flag, then PATCH the milestone on by number using the PR number the create call returned. Resolve that number with `gh api 'repos/nucapstone/tidemark/milestones?state=all' --jq '.[] | "\(.number): \(.title)"'`, since `state=all` is what surfaces a closed milestone at all. Never reopen a shipped milestone or mint a successor to work around this.
+The milestone passes by its title through `--milestone`, which resolves open milestones alone, and the one an open issue carries is always open, because `mise run gha:roll` moves every open issue and pull request into the next milestone before it closes the released one.
 
 Then raise the approval modal per `/build` → The Approval Modal, leading with **Push and open the PR** and carrying **Stop here**. A build running as a subagent ends its run on the message this step presents, the body, the log, and the recipe together, as its report in place of the modal. The session that launched it raises the modal, runs the recipe's commands itself on **Push and open the PR**, and sends the build the pull request's number, from which the build carries on with the verification and the clone below, per `/build` → Mode Selection → Unattended Mode. On **Push and open the PR**, run the recipe's commands in order, then verify with `gh pr view <N> --json milestone,labels,assignees`, report the returned PR URL, and re-run Step 3's clone against the pushed branch so the reproducibility claim rests on what GitHub holds. Once that clone reproduces, rename it and every other scratch directory this delivery made by the path its `mktemp` printed, as `mv /tmp/tidemark-<N>-repro.<suffix> /tmp/tidemark-<N>-repro.<suffix>.junk`, keeping only a path an open review cites, per `.claude/docs/git-workflow.md` → Clearing Scratch. If the push reports `Everything up-to-date` because the branch was already pushed, proceed straight to `gh pr create`.
 

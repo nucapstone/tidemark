@@ -31,10 +31,10 @@ def authenticate() -> Iterator[MagicMock]:
 def terminal(monkeypatch: MonkeyPatch, request: FixtureRequest):
     """
     Attaches a terminal to the standard input `tidemark.cli.login` reads,
-    and makes the prompt `tidemark login` opens there end on the value a
-    case names through an indirect parameter, the line a login prints or the
-    status 1 a rejected one exits with.
+    and makes the prompt `tidemark login earthdata` opens there end on
+    the value a case names through an indirect parameter, the line a login
+    prints or the status 1 a rejected one exits with.
     """
     module = import_module("tidemark.cli.login")
     monkeypatch.setattr(module, "stdin", SimpleNamespace(isatty=lambda: True))
-    monkeypatch.setattr(module, "login", lambda: request.param)
+    monkeypatch.setattr(module, "earthdata", lambda: request.param)

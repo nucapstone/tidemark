@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Log in to AVISO+ once, saving a login typed at the prompt to `~/.netrc` beside the Earthdata one"
+
+tidemark login aviso

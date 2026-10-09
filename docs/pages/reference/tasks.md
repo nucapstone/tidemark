@@ -23,7 +23,8 @@ The `data:` group reaches the services the project reads and clears what a fetch
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
 | `mise run data:fetch:gauges` | `data:fetch:gauges` | *Fetch what each gauge's water level series lacks from the NERACOOS ERDDAP or NOAA's CO-OPS Data API into `data/gauges/`, or only the gauges named after `--`* |
 | `mise run data:fetch:swot` | `data:fetch:swot` | *Fetch every SWOT pass within reach of a gauge through PO.DAAC's OPeNDAP service into `data/swot/`, beside the table of their samples* |
-| `mise run data:login` | `data:login` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
+| `mise run data:login:aviso` | `data:login:aviso` | *Log in to AVISO+ once, saving a login typed at the prompt to `~/.netrc` beside the Earthdata one* |
+| `mise run data:login:earthdata` | `data:login:earthdata` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
 | `mise run data:schedule` | `data:schedule` | *Rebuild the pass schedule the package ships from the passes under `data/swot/`* |
 
 <!-- /tidemark-tasks-data -->
@@ -42,7 +43,7 @@ The `docs:` group rewrites every region a page takes from a declaration the repo
 
 ### GitHub Actions
 
-The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on a pull request and in `mise verify` alike, whereas `gha:sync:labels` and `gha:sync:rulesets` apply a registry to the repository and run by hand once a maintainer has approved the change.
+The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on a pull request and in `mise verify` alike, whereas `gha:sync:labels` and `gha:sync:rulesets` apply a registry to the repository, `gha:roll` publishes the release and rolls the milestones over on release day, and `gha:place` places each open issue and pull request without a milestone in the open one, each run by hand once a maintainer has approved the change.
 
 <!-- tidemark-tasks-gha -->
 
@@ -50,8 +51,10 @@ The `gha:` group holds the GitHub-side plumbing and the lint over the workflows,
 |---|---|---|
 | `mise run gha:cut` | `gha:cut` | *Create, refresh, or deny the draft for the manifest's version* |
 | `mise run gha:lint` | `gha:lint` | *Lint the workflows and the composite action with `zizmor`, as annotations under GitHub Actions* |
+| `mise run gha:place` | `gha:place` | *Place each open issue and pull request without a milestone in the open one* |
 | `mise run gha:prune` | `gha:prune` | *Delete the Actions cache entries newer workflow runs replaced* |
 | `mise run gha:reuse` | `gha:reuse` | *Unpack each coverage report a run of the deployed tree attached* |
+| `mise run gha:roll` | `gha:roll` | *Publish the release and roll the open work to the next milestone* |
 | `mise run gha:summarize` | `gha:summarize` | *Write a workflow step summary and exit with its gate verdict* |
 | `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/labels.toml`* |
 | `mise run gha:sync:rulesets` | `gha:sync:rulesets` | *Apply the rulesets and the settings at `.github/settings.toml`* |
@@ -90,14 +93,14 @@ The `py:` group is the inner loop, covering the test suite, the list of test nam
 
 ### Repository
 
-The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release, where `repo:audit` checks the invariants no other gate covers and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml`, `uv.lock`, and `CITATION.cff`, and gives the citation the due date of that release's milestone on GitHub (*`0.3` for `0.3.0`*) as the day it ships, so it changes no file until that milestone has a due date.
+The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release, where `repo:audit` checks the invariants no other gate covers and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml` and `uv.lock` through `uv version --bump minor`.
 
 <!-- tidemark-tasks-repo -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise audit` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
-| `mise bump` | `repo:bump` | *Move the version to the next minor release wherever it is written* |
+| `mise bump` | `repo:bump` | *Move the version to the next minor release* |
 | `mise tally` | `repo:tally` | *Print the pooled coverage total the README badge reads* |
 | `mise verify` | `repo:verify` | *Run the full local CI sweep* |
 

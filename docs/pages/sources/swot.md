@@ -28,7 +28,7 @@ A pass is half an orbit, running from the far south of the satellite's track to 
 
 ## Fetching the Passes
 
-`mise run data:fetch:swot` lists the passes through [NASA Earthdata](https://search.earthdata.nasa.gov/), requests each pass the directory does not hold yet from the OPeNDAP service, 64 requests at once, checks or cuts each on a processor core of its own as it lands, and then writes the samples table beside them. It logs in with the login `mise run data:login` saved, or asks for one at a terminal where none is saved, as [From a Fresh Clone](../reproduce/clone.md) sets out, and each request carries that login's token through a session its thread holds, which keeps the cookies the service sets once it has checked the token.
+`mise run data:fetch:swot` lists the passes through [NASA Earthdata](https://search.earthdata.nasa.gov/), requests each pass the directory does not hold yet from the OPeNDAP service, 64 requests at once, checks or cuts each on a processor core of its own as it lands, and then writes the samples table beside them. It logs in with the login `mise run data:login:earthdata` saved, or asks for one at a terminal where none is saved, as [From a Fresh Clone](../reproduce/clone.md) sets out, and each request carries that login's token through a session its thread holds, which keeps the cookies the service sets once it has checked the token.
 
 - A rerun requests only the passes published since and any whose request failed, then writes the table again from every pass the directory holds.
 - A pass that fails leaves the others in place, and the fetch names how many failed and exits 1. A response cut short, or one holding another number of lines than the request named, fails its pass and leaves no part behind.

@@ -76,6 +76,7 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'Rebuild the catalog', subcommand: 'tidemark catalog' },
   { name: 'Empty the data', subcommand: 'tidemark clean' },
   { name: 'Cite a study', subcommand: 'tidemark cite' },
+  { name: 'Log in to AVISO+', subcommand: 'tidemark login aviso' },
   { name: 'Rebuild the schedule', subcommand: 'tidemark schedule' }
 ]
 export const ANYTIME_HUE: PaletteName = 'cashmere'
@@ -110,7 +111,7 @@ export const PRESETS: Readonly<Record<string, Scale>> = {
  * site.
  */
 export const TABS: readonly Tab[] = [
-  { hue: 'seacaller', subcommand: 'tidemark login' },
+  { hue: 'seacaller', subcommand: 'tidemark login earthdata' },
   { hue: 'celadon', subcommand: 'tidemark fetch gauges' },
   { hue: 'apricot', subcommand: 'tidemark fetch swot' },
   { hue: 'ube', subcommand: 'tidemark run' }
@@ -142,7 +143,11 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   'tidemark fetch swot': [
     { lead: 'Fetch every SWOT pass' }, ' within reach of a gauge, ', { blank: '--threads' }, ' requests at a time.'
   ],
-  'tidemark login': [
+  'tidemark login aviso': [
+    { flag: '--check', off: 'Log in to', on: 'Check the login for', turns: true },
+    { lead: ' AVISO+' }, { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
+  ],
+  'tidemark login earthdata': [
     { flag: '--check', off: 'Log in to', on: 'Check the login for', turns: true },
     { lead: ' NASA Earthdata' }, { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
   ],

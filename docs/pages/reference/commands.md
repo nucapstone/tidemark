@@ -153,7 +153,7 @@ mise run data:fetch:gauges -- --refresh
 
 Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.
 
-Requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for its lines that cross the box around the gauges and keeping the response as the pass's part, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. Every request goes through the login `tidemark login` saved, or through that command's prompt where none is saved. The collection, the file each pass is read from, and the reach are the ones the settings name.
+Requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for its lines that cross the box around the gauges and keeping the response as the pass's part, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. Every request goes through the login `tidemark login earthdata` saved, or through that command's prompt where none is saved. The collection, the file each pass is read from, and the reach are the ones the settings name.
 
 Prints how many passes it listed, fetched, and kept, and how many samples it wrote and where, and exits 1 when:
 
@@ -182,7 +182,42 @@ Pass `--threads` after `--` to change how many requests are in flight at once:
 mise run data:fetch:swot -- --threads 256
 ```
 
-### `tidemark login`
+### `tidemark login aviso`
+
+Logs in to AVISO+, or confirms that the saved login opens a SWOT Level 3 file.
+
+Prompts for an AVISO+ username and password, offering the username the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` already holds, and asks AVISO's THREDDS server for one Level 3 file with them before writing that entry, leaving every other entry in the file as it was.
+
+Prints the account it logged in as, and exits 1 when:
+
+- AVISO rejects the login
+- AVISO answers the request for the file with another client error, as an account missing the SWOT products under My products may meet
+- The password typed cannot be written as a `~/.netrc` line
+- `~/.netrc` holds a line the standard library cannot read
+- Nothing answers the prompt
+- AVISO cannot be reached at all, or answers with a server error
+
+```console
+tidemark login aviso [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--check` | No value | Off | *Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional while the Level 3 products are assessed. The `aviso` check in `mise doctor project` runs this mode* |
+
+Save an AVISO+ username and password to `~/.netrc` once, so every later request for a Level 3 file authenticates without a prompt:
+
+```bash
+mise run data:login:aviso
+```
+
+Confirm that the saved login opens a Level 3 file, without prompting and without writing anything:
+
+```bash
+tidemark login aviso --check
+```
+
+### `tidemark login earthdata`
 
 Logs in to NASA Earthdata, or names the source that already supplies a login.
 
@@ -192,7 +227,7 @@ Reads these sources in order:
 - The `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair
 - The `urs.earthdata.nasa.gov` entry in `~/.netrc`
 
-Prompts for a username and password when none of those is set, and when Earthdata rejects the `~/.netrc` entry, which the typed login then replaces. Checks what is typed against Earthdata before writing that entry itself.
+Prompts for a username and password when none of those is set, and when Earthdata rejects the `~/.netrc` entry, which the typed login then replaces. Checks what is typed against Earthdata before writing that entry itself, leaving every other entry in the file as it was.
 
 Prints the account it logged in as beside the day its token expires and how many days remain, and exits 1 when:
 
@@ -205,7 +240,7 @@ Prints the account it logged in as beside the day its token expires and how many
 - Earthdata cannot be reached at all
 
 ```console
-tidemark login [OPTIONS]
+tidemark login earthdata [OPTIONS]
 ```
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
@@ -215,13 +250,13 @@ tidemark login [OPTIONS]
 Save a NASA Earthdata username and password to `~/.netrc` once, so every later fetch authenticates without a prompt:
 
 ```bash
-mise run data:login
+mise run data:login:earthdata
 ```
 
 Ask which source already supplies the login, without prompting and without writing anything:
 
 ```bash
-tidemark login --check
+tidemark login earthdata --check
 ```
 
 ### `tidemark run`

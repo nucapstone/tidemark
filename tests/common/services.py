@@ -1,13 +1,13 @@
 """
 Holds the responses the station catalog's services, the gauge fetch's
-services, and Earthdata's token request answer with, so a test exercises
-the real request path offline and a malformed answer is as easy to pose as a
-well-formed one.
+services, Earthdata's token request, and AVISO's THREDDS server answer with,
+so a test exercises the real request path offline and a malformed answer is
+as easy to pose as a well-formed one.
 
 Each builder returns what `requests` would hand back, meaning an object
-carrying `content`, `ok`, `status_code`, `text`, `json`, `url`, and
-`raise_for_status`, so a test patches the session rather than the record and
-the code under test runs unchanged.
+carrying `content`, `ok`, `reason`, `status_code`, `text`, `json`, `url`,
+and `raise_for_status`, so a test patches the session rather than the record
+and the code under test runs unchanged.
 """
 
 from collections.abc import Callable, Iterator, Sequence
@@ -40,6 +40,7 @@ class Answered:
 
     body        : object = None
     content     : bytes  = b""
+    reason      : str    = "OK"
     status_code : int    = 200
     text        : str    = ""
     url         : str    = "https://service.test/asked"

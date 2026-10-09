@@ -78,6 +78,14 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     the file `earthaccess` reads a saved login from.
     """
 
+    prompts: tuple[str, ...] = ("CI", "MISE_YES")
+    """
+    The variables that answer yes to every confirmation prompt mise raises
+    before a task, meaning `MISE_YES`, which `jdx/mise-action` sets on the
+    runner, and `CI`, which every GitHub Actions runner sets and mise reads
+    the same way.
+    """
+
     workflow: tuple[str, ...] = (
         "COMMIT", "GITHUB_ACTIONS", "GITHUB_HEAD_REF",
         "GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY"

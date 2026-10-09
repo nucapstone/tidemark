@@ -35,7 +35,7 @@ The Quickstart in `.github/README.md` covers installing mise, the pinned interpr
 
 Filing a new one in the browser starts from a template, where `Issue spec` opens on the problem and the change it needs, and `Bug` arrives already carrying the bug label.
 
-1. Take an issue from the open milestone and assign yourself. One milestone is open at a time, named for the minor line the week's release opens (*`0.2` for the `0.2.0` release*), and due on the Thursday that release ships.
+1. Take an issue from the open milestone, named as Releasing Every Week below sets out, and assign yourself.
 2. Confirm the issue carries at least one label from the registry below, since the release notes sort by them.
 3. Cut a branch from an up-to-date `main` named `N/two-or-three-terms` (*`12/gauge-catalog`, `31/swot-pass-finder`*).
 4. Build and commit on that branch, and open the pull request when `mise verify` is green.
@@ -198,26 +198,21 @@ The dev server reads the pages under `docs/pages/` directly, so a page shows its
 
 A release ships once a week ahead of the Thursday class and carries whatever merged since the last one. The version lives in `pyproject.toml`, and `mise bump` moves it to the next minor release (*`0.1.0`, then `0.2.0`*) at the start of each week. That change merges before any other, so the draft for the week's release exists before the first of the week's changes lands, and its notes list each pull request as it merges.
 
-1. Take the bump issue from the open milestone, titled for the version it moves to, and create its branch the same way as for any other issue (*`63/version-bump`*).
-2. Run `mise bump`, then `mise verify`. `mise bump` changes three files:
-   - `pyproject.toml`, where `[project].version` moves to the next minor release
-   - `uv.lock`, which records the same version
-   - `CITATION.cff`, which takes the same version and, as the date the release ships, the due date of the open milestone named for that release (*`0.3` for `0.3.0`*)
-
-   When no open milestone of that name has a due date, `mise bump` changes no file and names the milestone it looked for.
-3. Commit the bump as `chore(build): bump version to <version>`, open the pull request under the issue's title with the `⛵ tooling` label, and squash-merge it ahead of every other pull request that week. Every merge to `main` fires the `🌊 Draft` workflow, which creates the draft for the version in `pyproject.toml` when no release carries that version. When a draft already carries it, the workflow rewrites that draft's notes so the list covers every pull request merged since the last published release, and when the version is already published, it fails the run and names the version bump as the fix. The notes are grouped by the categories in `.github/release.yml`, and the draft records `main` as the place its tag will be written, so publishing writes the tag at whatever `main` holds at that moment.
-4. On release day, open the draft, write two or three sentences of context above the generated list naming what the week delivered, and publish it. Anything written above that list stays in place after a later merge, because the `🌊 Draft` run that merge fires replaces only the list beneath it. Publishing lands the bare-semver tag (*`0.2.0`*), which the tag ruleset then keeps from moving or being deleted.
-5. Open the next milestone, named for the next minor line and due on the following Thursday, with a description that opens on one line saying what the release is, and then carries a `### 🌊 Tidings` header over a few bullets naming the major changes a reader would notice, each opening on the deliverable and ending on what the rest of the project gets from it. Move each issue and pull request still open into it, trim the released milestone's tidings to what shipped while carrying each tiding whose issues moved, and then close the released milestone.
+1. Take the bump issue from the open milestone, titled for the version it moves to, and create its branch from the issue's Development section or through `gh issue develop <N> --base main --name <N>/version-bump`, which links the pull request to the issue so its merge closes it (*`63/version-bump`*).
+2. Run `mise bump`, then `mise verify`. `mise bump` moves `[project].version` in `pyproject.toml` to the next minor release and writes the same version into `uv.lock`.
+3. Commit the bump as `chore(build): bump version to <version>`, open the pull request under the issue's title with the `⛵ tooling` label and the fixed body at `.claude/skills/deliver/bump.md`, and squash-merge it ahead of every other pull request that week. Every merge to `main` then fires the `🌊 Draft` workflow, which creates or refreshes the week's draft as `.claude/docs/ci.md` → The Draft on Every Merge sets out.
+4. On release day, `mise run gha:roll` publishes the draft and rolls the milestones over, a write to GitHub made through the steps `.claude/docs/release.md` → Shipping the Release sets out.
 
 A fix merged mid-week ships in that week's release, because the version on `main` already names that release from the moment the bump merges.
 
 | **Item** | **Convention** |
 |---|---|
 | Bump | `mise bump`, merged ahead of every other pull request that week |
-| Version | Bare semver in `[project].version`, with no `v` prefix and no pre-release suffix |
+| Version | Bare semver in `[project].version`, with no `v` prefix and no pre-release suffix, so the `uv` and PEP 440 spellings coincide |
 | Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
-| Tag | Landed by publishing the draft, never pushed by hand |
+| Tag | Landed by publishing the draft, never pushed by hand, and kept by the tag ruleset from moving or being deleted |
 | Milestone | Named for the minor line (*`0.2`*), one open at a time, due on the Thursday its release ships |
+| Release | Titled with the bare version and published as the draft stands, its notes the generated list alone, with no file attached, since a reader reproduces the work from a clone |
 
 ---
 
@@ -228,7 +223,7 @@ Tests live under `tests/` and run through `mise test`, with the suite under cove
 | **Kind** | **Tool** | **Where It Lives** |
 |---|---|---|
 | Unit | `pytest`, one test per behavior, with `pytest.mark.parametrize` carrying its cases, each with a readable id and drawn from the package's own declarations wherever one exists, in place of a loop inside the test so a failure names the case that broke | *`tests/<subpackage>/<module>.py`, mirroring `src/tidemark/` so each subpackage holds one module per module under test, with the task tests under `tests/tasks/`, the hook tests under `tests/hooks/`, and `tests/isolation.py` pinning that no test reads the developer's shell variables or home directory, or opens a connection outside the `network` mark* |
-| Snapshot | syrupy, reviewed as a diff when the output changes | *`tests/<subpackage>/fixtures/<module>/`, holding the CLI help text and the `gh` commands each `🌊 Draft` path runs as plain files* |
+| Snapshot | syrupy, reviewed as a diff when the output changes | *`tests/<subpackage>/fixtures/<module>/`, holding the CLI help text and the commands or the output a task test pins, as plain files* |
 | Network | `pytest` against NASA Earthdata, the NERACOOS ERDDAP, and the NOAA CO-OPS API | *Marked `network`, run alone with `mise test -- -m network` before a release, and deselected from every other run* |
 | End-to-end | The pipeline tasks from a fresh clone | *The tasks the README names, run before a release* |
 | Regression | Vitest's file snapshots | *Each drawing under `docs/pages/figures/`, which the site suite compares against what its module draws, and `mise draw` rewrites* |

@@ -10,10 +10,8 @@ authors:
     family-names : Parkington
     given-names  : James
 cff-version     : 1.2.0
-date-released   : "2026-10-08"
 license         : MIT
 message         : If you use this work, cite it as below.
 repository-code : https://github.com/nucapstone/tidemark
 title           : Tidemark
 type            : software
-version         : 0.3.0

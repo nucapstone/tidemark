@@ -38,17 +38,16 @@ GitHub holds every published artifact, so no local copy of one is kept, because 
 
 | **Artifact** | **Lives** | **Read Back With** | **Local Copy** |
 |---|---|---|---|
-| An unfiled spec | `docs/unfiled/<milestone>/<slug>.md`, the folder named for the milestone the spec is planned for and the file by a kebab-case subject slug rather than a number | The file itself | Moved out of `docs/unfiled/` by `/file` once the filed issue reads back against it, the filed body becoming the only copy |
+| An unfiled spec | `docs/unfiled/<slug>.md`, a draft staged in one flat folder for the user's review before `/file` files it, named by a kebab-case subject slug rather than a number | The file itself | Moved out of `docs/unfiled/` by `/file` once the filed issue reads back against it, the filed body becoming the only copy |
 | A filed issue's body, labels, milestone | GitHub | `.claude/docs/gh-retrieval.md` | None |
 | A PR body | A scratch file under `/tmp` while drafting, then GitHub | `.claude/docs/gh-retrieval.md` | Renamed to end in `.junk` once `gh` returns, for the sweep to remove, per Clearing Scratch below |
-| Release notes | Drafted in the conversation, then the GitHub Release body above the generated list | `.claude/docs/gh-retrieval.md` | None |
+| Release notes | GitHub, the list the `🌊 Draft` workflow generates, published as it stands | `.claude/docs/gh-retrieval.md` | None |
 | A milestone description, a comment | GitHub | `.claude/docs/gh-retrieval.md` | None |
 
 The rules governing every draft that passes through disk:
 
 - A spec is written against `.claude/docs/spec-writing.md`, above all its cap on lead length
 - A spec is filed, and a filed issue's body replaced, only through `/file` at `.claude/skills/file/`, which runs `drafts:lint` over the draft and reads it against `.claude/docs/spec-writing.md`, raises the approval modal, wires each `depends` entry as a blocking edge, and reads the issue back, while the Bash hook denies a `gh issue create` or `gh issue edit` whose body goes around it
-- Every version bump's PR sweeps `docs/unfiled/` before merge, filing the folder named for the milestone its release belongs to through `/file` one spec at a time, each spec's blockers before it, moving any spec that slipped into the following folder, and discarding what no longer applies, so each week starts without stale planning artifacts
 - A PR body is drafted in the conversation against `.claude/docs/pr-template.md`, linted through `mise run drafts:lint`, and reviewed by the user there before any of it reaches GitHub
 - A PR body publishes through a scratch file and `gh pr create --body-file` rather than an inline HEREDOC, because every body opens its sections with `###` anchors and the hard rule in `CLAUDE.md` forbids a `#`-prefixed line after a newline inside any tool parameter. The scratch file lives outside the worktree, so no stray draft can be committed
 - A body amended after follow-up commits takes the same path, drafted and presented in the conversation, linted, and only then pushed with `gh pr edit --body-file`, because the conversation is the only review surface a published body has
@@ -56,7 +55,7 @@ The rules governing every draft that passes through disk:
 
 ## Creating an Issue Worktree
 
-Before the recipe runs, confirm on GitHub that the issue carries an assignee and the open milestone, because the closing PR mirrors both, the assignee through `gh pr create` and the milestone through the PATCH under Opening the PR. The recipe below is the only way a worktree is created, so a session never calls the `EnterWorktree` tool. The session addresses the new worktree by absolute path, through `git -C` or a `cd` at the head of each command, since the shell's working directory can reset between calls.
+Before the recipe runs, confirm on GitHub that the issue carries an assignee and the open milestone, because the closing PR mirrors both through `gh pr create` under Opening the PR. The recipe below is the only way a worktree is created, so a session never calls the `EnterWorktree` tool. The session addresses the new worktree by absolute path, through `git -C` or a `cd` at the head of each command, since the shell's working directory can reset between calls.
 
 1. Link the branch to the issue from inside `.bare/`, since `gh issue develop` needs a git directory even with `--repo`, and the bare clone is one:
 
@@ -168,16 +167,15 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
      --title '[<N>] <Descriptive title>' \
      --label "<emoji> <label>" \
      --assignee <login> \
+     --milestone '<milestone>' \
      --body-file /tmp/tidemark-<N>-pr-body.<suffix>
 
    mv /tmp/tidemark-<N>-pr-body.<suffix> /tmp/tidemark-<N>-pr-body.<suffix>.junk
    ```
 
-6. Append the milestone by number, reading the PR number off the URL `gh pr create` returned, and confirm the result:
+6. Confirm the PR carries the issue's assignee, labels, and milestone, reading the PR number off the URL `gh pr create` returned:
 
    ```bash
-   gh api 'repos/nucapstone/tidemark/milestones?state=all' --jq '.[] | "\(.number): \(.title)"'
-   gh api repos/nucapstone/tidemark/issues/<PR_NUMBER> -X PATCH -F milestone=<MILESTONE_NUMBER>
    gh pr view <PR_NUMBER> --repo nucapstone/tidemark --json milestone,labels,assignees
    ```
 
@@ -185,7 +183,7 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
 |---|---|
 | The title is single-quoted | *It backticks its code tokens, which a double-quoted shell string reads as command substitution* |
 | The assignee is whichever teammate took the issue, and the labels pass as one `--label` flag apiece | *The PR mirrors whatever the issue already sets* |
-| The create call never takes `--milestone` | *That flag resolves open milestones only, and a milestone closes the moment its release ships, so a PR delivered after the week's release fails with `could not add to milestone`, whereas the PATCH appends it by number, per `.claude/docs/release.md` → Patches and Milestones* |
+| The create call takes the issue's milestone by its title | *`--milestone` resolves open milestones alone, and the one an open issue carries is always open, because `mise run gha:roll` moves every open issue and pull request into the next milestone before it closes the released one* |
 
 ## Scratch Work and Shared-Clone Hazards
 

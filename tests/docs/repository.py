@@ -4,6 +4,7 @@ table of the checks `mise doctor project` runs, the label table, the pin
 table, and the task reference beside the command line each task runs.
 """
 
+from collections.abc   import Callable
 from common.hooks      import MISE, ROOT
 from common.tables     import tabulated
 from pathlib           import Path
@@ -19,7 +20,42 @@ from tidemark.repo.schemas    import Task
 from tidemark.repo.tree       import Tree
 
 # `PAGE` is the task reference page at the repository root.
-PAGE = ROOT / Tasks().page
+PAGE          = ROOT / Tasks().page
+type Declarer = Callable[[dict[str, dict]], Tree]
+
+
+@fixture
+def declaring(monkeypatch: MonkeyPatch) -> Declarer:
+    """
+    Stands the tasks a case names in for the listing `Tree` reads from mise.
+
+    Returns:
+        A function taking each task's name beside the fields it sets apart
+        from a shown task `.mise/config.toml` declares inline, which returns
+        a `Tree` listing those tasks.
+    """
+
+    def declare(tasks: dict[str, dict]) -> Tree:
+        """
+        Lists `tasks` as the tasks every `Tree` reads.
+        """
+        listing = {
+            name: Task(
+                aliases     = [],
+                depends     = [],
+                description = "Runs.",
+                file        = None,
+                hide        = False,
+                name        = name,
+                run         = ["true"],
+                source      = Path(".mise/config.toml")
+            ).model_copy(update=fields)
+            for name, fields in tasks.items()
+        }
+        monkeypatch.setattr(Tree, "tasks", property(lambda self: listing))
+        return Tree()
+
+    return declare
 
 
 @fixture
@@ -66,41 +102,53 @@ def test_a_hidden_task_reaches_neither_the_list_nor_the_page():
 
 
 def test_a_listing_the_audit_already_read_is_tabled_without_listing_again(
-    fp          : FakeProcess,
-    monkeypatch : MonkeyPatch
+    declaring : Declarer,
+    fp        : FakeProcess
 ):
     """
     Asserts that `Tasks` handed the audit's own `Tree` reads the tasks that
     tree listed, leaving a hidden one out, and starts no `mise` process of
     its own.
     """
-    listing = {
-        name: Task(
-            aliases     = [],
-            depends     = [],
-            description = "Runs.",
-            file        = None,
-            hide        = hide,
-            name        = name,
-            run         = ["true"],
-            source      = Path(".mise/config.toml")
-        )
-        for name, hide in (("a:hidden", True), ("a:shown", False))
-    }
-    monkeypatch.setattr(Tree, "tasks", property(lambda self: listing))
-
-    tasks = Tasks(tree=Tree())
+    tasks = Tasks(tree=declaring({"a:hidden": {"hide": True}, "a:shown": {}}))
 
     assert ([task.name for task in tasks.declared], len(fp.calls)) == (["a:shown"], 0)
+
+
+def test_a_python_task_whose_docstring_names_a_subcommand_runs_none(
+    declaring : Declarer,
+    tmp_path  : Path
+):
+    """
+    Asserts that a Python task whose docstring backticks a subcommand hands
+    `tidemark` no line, while a bash task running that subcommand hands on
+    its words, so the backticks a shell would read as running the command
+    are never read from a Python file.
+    """
+    python = tmp_path / "python.py"
+    shell  = tmp_path / "shell"
+    python.write_text(
+        '#!/usr/bin/env -S uv run --exact\n"""\nRuns `tidemark catalog`.\n"""\n',
+        encoding = "utf-8"
+    )
+    shell.write_text(
+        "#!/usr/bin/env -S bash -euo pipefail\ntidemark catalog\n",
+        encoding = "utf-8"
+    )
+
+    tree = declaring({"a:python": {"file": python}, "a:shell": {"file": shell}})
+
+    assert Tasks(tree=tree).invocations(app) == [
+        Invocation(path=("catalog",), task="a:shell", words=())
+    ]
 
 
 @mark.usefixtures("rooted")
 def test_each_task_hands_tidemark_the_line_its_file_runs():
     """
     Asserts only the file of a task a shell runs is read, so a task running
-    a subcommand hands on the words after that subcommand's name, a bash
-    task that names a subcommand only inside a message it prints runs none,
-    and a Python task whose docstring names the command is never read.
+    a subcommand hands on the words after that subcommand's name, and a bash
+    task that names a subcommand only inside a message it prints runs none.
     """
     invocations = Tasks().invocations(app)
 
@@ -109,7 +157,7 @@ def test_each_task_hands_tidemark_the_line_its_file_runs():
         task  = "data:catalog",
         words = ("$@",)
     ) in invocations
-    assert {"data:browse", "repo:bump"}.isdisjoint(one.task for one in invocations)
+    assert "data:browse" not in {one.task for one in invocations}
 
 
 @mark.usefixtures("rooted")
