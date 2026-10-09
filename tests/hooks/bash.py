@@ -92,6 +92,54 @@ ADVISORIES = [
         (),
         id = "shallow-fetch-after-a-pipeline-joined-to-a-cd"
     ),
+    param(
+        "cd /tmp; cd /tmp/scratch && git fetch --depth 1 origin",
+        ROOT,
+        (),
+        id = "shallow-fetch-after-an-absolute-cd-following-one-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; cd /tmp/y && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-an-absolute-cd-following-one-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; ls && cd /tmp/y && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-an-absolute-cd-chained-after-a-cd-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; pushd /tmp/y && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-an-absolute-pushd-following-a-cd-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; cd ~ && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-a-cd-home-following-one-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; cd && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-a-bare-cd-following-one-that-may-fail"
+    ),
+    param(
+        'cd /tmp/x; cd "$HOME" && git stash pop',
+        ROOT,
+        (),
+        id = "stash-pop-after-a-cd-to-a-variable-the-hook-expands"
+    ),
+    param(
+        "cd /tmp/x; ( cd /tmp/y && git stash pop )",
+        ROOT,
+        (),
+        id = "stash-pop-in-a-subshell-after-an-absolute-cd-following-one-that-may-fail"
+    ),
     param("git checkout -b 12/x origin/main", ROOT, (), id="checkout-new-branch"),
     param("git checkout main", ROOT, (), id="checkout-switch"),
     param(
@@ -961,6 +1009,66 @@ DENIALS = [
         ROOT,
         "stash",
         id = "stash-after-a-pushd-and-popd"
+    ),
+    param(
+        "cd /tmp/x; cd y && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-relative-cd-following-one-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; true || cd /tmp/y && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-cd-the-shell-may-skip-following-one-that-may-fail"
+    ),
+    param(
+        'cd /tmp/x; cd "$S" && git stash pop',
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-cd-to-a-variable-the-hook-leaves-unexpanded"
+    ),
+    param(
+        "cd /tmp/x && cd /tmp/y; cd - && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-cd-back-following-a-cd-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; cd /tmp/y && cd - && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-cd-back-past-an-absolute-cd"
+    ),
+    param(
+        "pushd /tmp/x; pushd /tmp/y && popd && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-popd-past-an-absolute-pushd"
+    ),
+    param(
+        "pushd /tmp/x; pushd /tmp/y; pushd && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-bare-pushd-past-an-absolute-pushd"
+    ),
+    param(
+        "cd /tmp/x; ( git stash pop )",
+        ROOT,
+        "stash",
+        id = "stash-pop-in-a-subshell-after-a-cd-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; ( cd /tmp/y ) && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-once-a-subshell-holding-an-absolute-cd-closes"
+    ),
+    param(
+        "cd /tmp/x; git -C y stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-through-a-relative-C-after-a-cd-that-may-fail"
     ),
     param("git checkout .", ROOT, "pathspec", id="pathspec-checkout-of-dot"),
     param(

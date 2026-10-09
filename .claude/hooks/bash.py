@@ -10,9 +10,11 @@ advisory the path rules attach to each file the command writes.
 """
 
 from collections.abc import Iterator
+from dataclasses     import dataclass, replace
 from itertools       import takewhile
 from pathlib         import Path
 from shlex           import join
+from typing          import Self
 
 from hooks.gh       import Gh
 from hooks.git      import Git
@@ -20,6 +22,45 @@ from hooks.options  import program
 from hooks.paths    import Checkout
 from hooks.protocol import Request, Verdict
 from hooks.shell    import Script
+
+
+@dataclass(frozen=True)
+class Place:
+    """
+    A directory the shell moves to as a command line runs, held as `path`.
+    `unsure` holds once a `cd` on the way there may not have been taken, so
+    the shell may stand in another directory instead.
+    """
+
+    path   : Path
+    unsure : bool = False
+
+    @property
+    def doubted(self) -> Self:
+        """
+        Copies this directory with `unsure` set.
+        """
+        return replace(self, unsure=True)
+
+    def entered(self, join: str, word: str) -> Self:
+        """
+        Moves from this directory to the one `word` names, for a `cd` or a
+        `pushd` joined to the command before it by `join`.
+
+        The move clears `unsure` where `word` names a directory that
+        resolves the same from anywhere, meaning an absolute path, a `~`, or
+        a variable expanding to one, and `join` is anything but `||`, since
+        each command joined after the `cd` by `&&` then runs only once the
+        shell stands there. Behind an `||`, that command also runs when the
+        shell skipped the `cd`.
+        """
+        anywhere = Checkout.expanded(word).is_absolute()
+
+        return replace(
+            self,
+            path   = Checkout.resolve(self.path, word),
+            unsure = self.unsure and (join == "||" or not anywhere)
+        )
 
 
 def executed(args: tuple[str, ...]) -> Iterator[tuple[str, ...]]:
@@ -80,17 +121,19 @@ def removes(args: tuple[str, ...]) -> bool:
 def run(request: Request) -> Verdict:
     """
     Decides the verdict for the command in a `Bash` payload, reading each
-    `git` call's directory from its `-C` options and any `cd` before it, the
-    way a shell reads each. A bare `cd` moves to the home directory, `cd -`
-    and `popd` move back to the directory before it, and a subshell keeps
-    its own scope that closes at its end.
+    `git` call's directory from its `-C` options and any `cd` before it,
+    the way a shell reads each. A bare `cd` moves to the home directory, `cd
+    -`, a bare `pushd`, and `popd` move back to the `Place` before it, and a
+    subshell keeps its own scope that closes at its end.
 
     A `cd` holds for each later command joined to the one before it by `&&`.
     The shell runs a command after a `;` or a newline whatever the command
     before it returned, and one after an `||` only once that command has
     failed, so once such a command follows a `cd` away from the payload's
-    directory, every `git` call from it on in that scope is read as running
-    in the checkout.
+    directory, the current and the previous `Place` are both marked unsure,
+    and a `git` call from an unsure `Place` is read as running in the
+    checkout. The mark holds until a later `cd` names a directory that
+    resolves the same from anywhere, which `Place.entered` checks.
 
     The payload's own directory is resolved before anything compares against
     it, since a session under a symlinked path would otherwise report a
@@ -101,31 +144,28 @@ def run(request: Request) -> Verdict:
     script   = Script.parsed(request.arguments.command)
     start    = request.cwd.resolve()
     calls    = []
-    here     = start
+    here     = Place(start)
     issues   = []
-    previous = start
+    previous = here
     scopes   = []
-    unsure   = False
 
     for args, depth, join in zip(script.commands, script.depths, script.joins):
         while len(scopes) > depth:
-            here, previous, unsure = scopes.pop()
-        unsure |= here != start and join != "&&"
+            here, previous = scopes.pop()
+        if here.path != start and join != "&&":
+            here, previous = here.doubted, previous.doubted
         while len(scopes) < depth:
-            scopes.append((here, previous, unsure))
+            scopes.append((here, previous))
 
         match args, Git.from_argv(args):
+            case ("cd" | "pushd", "-", *_) | ("pushd",) | ("popd", *_), _:
+                here, previous = previous, here
             case ("cd" | "pushd", *rest), _:
-                destination    = rest[0] if rest else "~"
-                here, previous = (
-                    previous if destination == "-" else resolve(here, destination),
-                    here
-                )
-            case ("popd", *_), _: here, previous = previous, here
+                here, previous = here.entered(join, rest[0] if rest else "~"), here
             case _, Git(directory=directory) as call:
-                ran = checkout.root if unsure else here
+                ran = checkout.root if here.unsure else here.path
                 calls.append((call, resolve(ran, directory) if directory else ran))
-            case _, None if issue := Gh.from_argv(args, here): issues.append(issue)
+            case _, None if issue := Gh.from_argv(args, here.path): issues.append(issue)
 
     commits = any(call.subcommand == "commit" for call, _ in calls)
     drafts  = any(
@@ -144,5 +184,5 @@ def run(request: Request) -> Verdict:
         Verdict(advice=("commit",)) if commits else Verdict(),
         Verdict(advice=("merge",)) if merges(calls) else Verdict(),
         Verdict(advice=("pr",)) if drafts else Verdict(),
-        *(checkout.rule(resolve(here, path)) for path in script.writes)
+        *(checkout.rule(resolve(here.path, path)) for path in script.writes)
     )
