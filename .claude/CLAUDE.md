@@ -276,7 +276,6 @@ Every gate that waits on the user, covering a staged commit plan, a publish reci
 
 - The message carrying the plan or the findings goes out first as a turn's final text, and the modal opens alone in the turn after, because the harness drops any text emitted in the same turn that raises a modal
 - The lead option is the approval itself (*Approve all, Run the commit, Push and open the PR*), a genuine fork earns its own option, and **Stop here** or **Apply none** fills the two-option minimum
-- A visual decision's pick arrives as the user's written feedback on the published board, never through a modal, whereas every non-visual gate keeps its single-question modal
 - A partial or redirecting reply (*"All but #3", "More bullets than that"*) arrives through the modal's auto *"Other"* option
 - A typed reply that arrives instead of a selection is honored as the selection it names, whereas after a reply that only comments on the message's shape, the message is redrafted and presented again
 - Under `/build --no-user` the message still goes out first, and the build then takes the lead option itself with no modal, recording in its log each choice it made between two options, per `/build` → Mode Selection → Unattended Mode, whereas the publish recipe of `/deliver` keeps its modal and a visual decision's board still stops the build for the user's written pick, per `/build` → Step 5, and a build running as a subagent leaves both to the session that launched it, along with the recipe's commands

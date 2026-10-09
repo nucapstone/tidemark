@@ -1053,6 +1053,18 @@ DENIALS = [
         id = "stash-pop-after-a-cd-inside-a-command-substitution"
     ),
     param(
+        "cd /tmp/x; cat <(cd /tmp/y && ls) && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-cd-inside-a-process-substitution"
+    ),
+    param(
+        "cd /tmp/x; ( cd /tmp/y ) && ( git stash pop )",
+        ROOT,
+        "stash",
+        id = "stash-pop-in-a-subshell-after-a-sibling-subshell-holding-a-cd"
+    ),
+    param(
         "pushd /tmp/x; pushd /tmp/y && popd && git stash pop",
         ROOT,
         "stash",

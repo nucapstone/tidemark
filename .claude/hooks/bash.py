@@ -123,10 +123,11 @@ def run(request: Request) -> Verdict:
     Decides the verdict for the command in a `Bash` payload, reading each
     `git` call's directory from its `-C` options and any `cd` before it,
     the way a shell reads each. A bare `cd` is read as moving to the home
-    directory, and `cd -`, a bare `pushd`, and `popd` as moving back to
-    the `Place` before it, which matches the shell for `popd` while no `cd`
-    falls between it and its `pushd`. A subshell keeps its own scope that
-    closes at its end.
+    directory, and `cd -`, a bare `pushd`, and `popd` as moving back to the
+    `Place` before it, which matches the shell for a `popd` while no other
+    `cd`, `pushd`, or `popd` falls between it and its `pushd`. A subshell,
+    a command substitution, and a process substitution each keep a scope of
+    their own that closes at its end.
 
     A `cd` holds for each later command joined to the one before it by `&&`.
     The shell runs a command after a `;` or a newline whatever the command
@@ -148,16 +149,16 @@ def run(request: Request) -> Verdict:
     calls    = []
     here     = Place(start)
     issues   = []
+    opened   = []
     previous = here
-    scopes   = []
 
-    for args, depth, join in zip(script.commands, script.depths, script.joins):
-        while len(scopes) > depth:
-            here, previous = scopes.pop()
+    for args, scope, join in zip(script.commands, script.scopes, script.joins):
+        while opened and opened[-1][0] != scope[: len(opened)]:
+            _, here, previous = opened.pop()
         if here.path != start and join != "&&":
             here, previous = here.doubted, previous.doubted
-        while len(scopes) < depth:
-            scopes.append((here, previous))
+        while len(opened) < len(scope):
+            opened.append((scope[: len(opened) + 1], here, previous))
 
         match args, Git.from_argv(args):
             case ("cd" | "pushd", "-", *_) | ("pushd",) | ("popd", *_), _:
