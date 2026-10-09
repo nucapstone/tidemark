@@ -1,12 +1,13 @@
 """
 Pins the input and output the GitHub tasks share: the command `GhCall`
-spells and how each of its runs treats the body and the answer, the
-file `EnvironmentFile` opens, what `Manifest` reads, the record `picked`
-builds from a payload, the words `Cut` and `Result` hold, and the template
-`Summary` names. It also pins that the module carries no execute bit and
-that it, `gha:cut`, and `gha:prune` import the standard library alone, since
-the runner's own `python3` runs them. Every `gh` command is answered by
-`pytest-subprocess`, so no test reaches GitHub.
+spells and how each of its runs treats the body and the answer, the file
+`EnvironmentFile` opens, the releases `ListedRelease` reads, what `Manifest`
+reads, the record `picked` builds from a payload, the words `Cut` and
+`Result` hold, and the template `Summary` names. It also pins that the
+module carries no execute bit and that it, `gha:cut`, and `gha:prune` import
+the standard library alone, since the runner's own `python3` runs them.
+Every `gh` command is answered by `pytest-subprocess`, so no test reaches
+GitHub.
 """
 
 from ast               import Import, ImportFrom, parse, walk
@@ -22,7 +23,9 @@ from pytest            import CaptureFixture, Config, MonkeyPatch, mark, param, 
 from pytest_subprocess import FakeProcess
 from subprocess        import CalledProcessError
 from sys               import stdlib_module_names
-from task_io           import Cut, EnvironmentFile, GhCall, Manifest, Result, Summary, picked
+from task_io           import (
+    Cut, EnvironmentFile, GhCall, ListedRelease, Manifest, Result, Summary, picked
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -89,13 +92,44 @@ def test_a_call_spells_its_command(argv: list[str], call: GhCall):
     assert call.argv == argv
 
 
-def test_a_template_names_each_word_through_its_set():
+def test_a_tag_reads_every_release_carrying_it_on_every_page(listed: Lister):
     """
-    Asserts that the words a template reads are each closed set's members
-    under the set's own name, keyed by member name, so `Cut.CREATED` reads
-    as `created`.
+    Asserts that the release listing keeps each release carrying the tag
+    on every page it returns, in order, each as its tag, its address, and
+    whether it is published rather than a draft, leaving out every other
+    release and every other field GitHub gives one.
     """
-    assert Summary.words() == {"Cut": Cut.__members__, "Result": Result.__members__}
+    listed(
+        "releases",
+        [
+            {
+                "body"     : None,
+                "draft"    : True,
+                "html_url" : "d",
+                "id"       : 3,
+                "tag_name" : "0.2.0"
+            },
+            {
+                "body"     : "",
+                "draft"    : False,
+                "html_url" : "o",
+                "id"       : 2,
+                "tag_name" : "0.1.0"
+            }
+        ],
+        [{
+            "body"     : "",
+            "draft"    : False,
+            "html_url" : "p",
+            "id"       : 1,
+            "tag_name" : "0.2.0"
+        }]
+    )
+
+    assert ListedRelease.tagged("0.2.0") == [
+        ListedRelease(draft=True, html_url="d", tag_name="0.2.0"),
+        ListedRelease(draft=False, html_url="p", tag_name="0.2.0")
+    ]
 
 
 @mark.parametrize(
@@ -120,14 +154,13 @@ def test_an_environment_file_stands_in_for_stdout_without_a_path(
     assert capsys.readouterr().out == "state=created\n"
 
 
-def test_an_empty_body_is_still_sent():
+def test_a_template_names_each_word_through_its_set():
     """
-    Asserts that an empty body is sent as `{}`, with `--input -` closing the
-    command line, rather than dropped as though the call carried none.
+    Asserts that the words a template reads are each closed set's members
+    under the set's own name, keyed by member name, so `Cut.CREATED` reads
+    as `created`.
     """
-    call = GhCall.api("x", body={}, method="PUT")
-
-    assert (call.argv[-2:], call.stdin) == (["--input", "-"], "{}")
+    assert Summary.words() == {"Cut": Cut.__members__, "Result": Result.__members__}
 
 
 @mark.parametrize("run", ["attempt", "call", "output"])
@@ -146,6 +179,16 @@ def test_every_run_sends_the_body_on_stdin(fp: FakeProcess, run: str):
     getattr(GhCall.api("pages", body={"build_type": "workflow"}), run)()
 
     assert [loads(each) for each in sent] == [{"build_type": "workflow"}]
+
+
+def test_an_empty_body_is_still_sent():
+    """
+    Asserts that an empty body is sent as `{}`, with `--input -` closing the
+    command line, rather than dropped as though the call carried none.
+    """
+    call = GhCall.api("x", body={}, method="PUT")
+
+    assert (call.argv[-2:], call.stdin) == (["--input", "-"], "{}")
 
 
 def test_an_environment_file_appends_to_the_file_its_variable_names(

@@ -258,11 +258,11 @@ PR titles and the squashed commits they collapse into stay free of the 🌊 mark
 The rules below supersede the autonomy granted by auto mode, and both are absolute:
 
 1. **Never commit locally without approval.** Agents must never run `git commit` for the `tidemark` project without the user's explicit go-ahead. Draft the commit message, prepare the plan, and then wait. Staging files with `git add` is itself overreach, so do not stage until told. The one exception is a run the user starts as `/build --no-user`. There, `/commit` stages and commits locally without its modal once every round the build runs before the commit is complete, and again for each revision the `graybeard` reviews produce, while a push and every other write to GitHub still wait for the approval rule 2 names.
-2. **Nothing reaches GitHub without approval.** Agents must never push or modify any GitHub resource (*issues, pull requests, review comments, releases, labels, rulesets, milestones, branches, or any other server-side object*) without explicit approval. This covers `git push`, `gh issue create/edit/close/comment`, `gh pr create/edit/close/comment`, `gh release create`, `gh label create`, and any `gh api` call that modifies server-side state, so `mise run gha:sync:labels` and `mise run gha:sync:rulesets` wait for the same approval as any other mutation.
+2. **Nothing reaches GitHub without approval.** Agents must never push or modify any GitHub resource (*issues, pull requests, review comments, releases, labels, rulesets, milestones, branches, or any other server-side object*) without explicit approval. This covers `git push`, `gh issue create/edit/close/comment`, `gh pr create/edit/close/comment`, `gh release create`, `gh label create`, and any `gh api` call that modifies server-side state, so `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, and `mise run gha:sync:rulesets` wait for the same approval as any other mutation.
 
 | **Operation** | **Waits for Approval** |
 |---|---|
-| `git commit`, `git add`, `git push`, `gh pr create`, every `gh` mutation, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
+| `git commit`, `git add`, `git push`, `gh pr create`, every `gh` mutation, `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
 | `gh pr merge` | No agent runs it, since the user merges every pull request unless they hand a specific one to an agent, per Hard Rules |
 | `reset --hard`, `checkout .`, `branch -D` against a shared branch | Yes |
 | `git add` and `git commit` inside a `/build --no-user` session, once every round is complete | No |
@@ -293,8 +293,7 @@ tidemark/
 ├── .claude/                      agents, hooks, settings.json, and skills, each a link into
 │                                 the worktree workspace:link last ran in
 ├── docs/
-│   ├── unfiled/                  Issue specs awaiting one last review, one folder per milestone
-│   │   └── <milestone>/          0.1/, 0.2/, and so on, named for the milestone each spec is planned for
+│   ├── unfiled/                  Issue specs staged for the user's review before /file files them
 │   ├── papers/                   The PDF of each study in the bibliography, named for its BibTeX key
 │   ├── identity/                 The monogram source, the Young Serif file, and the script that renders the marks
 │   ├── boards/                   The source of the board a session publishes for each visual decision
@@ -350,8 +349,8 @@ Each worktree is the repository:
 │                                 dependencies, the dev group, the sdist file list, and the
 │                                 [tool.coverage], [tool.prose], and [tool.pytest] tables
 ├── uv.lock                       Locked resolution of every dependency
-├── CITATION.cff                  The citation, its version, authors, and license audited against
-│                                 the manifest's
+├── CITATION.cff                  The citation, its authors, license, and repository address audited
+│                                 against the manifest's
 ├── LICENSE.md                    The MIT License text, which the citation names as MIT and the
 │                                 manifest's license expression names ahead of the OFL-1.1 the
 │                                 shipped faces carry
@@ -387,14 +386,14 @@ Each worktree is the repository:
 │   │                             that a hook.sh from another checkout calls and the hooks:sweep
 │   │                             task /cleanup runs
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
-│   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · swot) ·
-│                                 login/ (aviso · earthdata) · schedule), docs/ (render), gha/ (cut ·
-│                                 lint · prune · reuse · summarize · sync/ (labels · rulesets), beside
-│                                 task_io.py, holding the input and output the GitHub tasks share),
-│                                 lock/ (check · lift · sync), py/ (collect · cover · format · lint ·
-│                                 test), repo/ (audit · bump · tally · verify), site/ (build · cover ·
-│                                 draw · install · linkcheck · lint · proof · scour · serve · test ·
-│                                 typecheck), workspace/ (link)
+│   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · swot) · login/
+│                                 (aviso · earthdata) · schedule), docs/ (render), gha/ (cut · lint ·
+│                                 place · prune · reuse · roll · summarize · sync/ (labels ·
+│                                 rulesets), beside task_io.py, holding the input and output the
+│                                 GitHub tasks share), lock/ (check · lift · sync), py/ (collect ·
+│                                 cover · format · lint · test), repo/ (audit · bump · tally ·
+│                                 verify), site/ (build · cover · draw · install · linkcheck · lint ·
+│                                 proof · scour · serve · test · typecheck), workspace/ (link)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -495,7 +494,7 @@ Each worktree is the repository:
 |---|---|---|
 | `aqua:lycheeverse/lychee` | `0.24.2` | The link checker `site:linkcheck` runs over the built site, one checksummed binary installed through mise's aqua backend |
 | `bun` | `1.4.2` | The site's package manager and script runner, which `bunfig.toml` pins to exact installs that run no package's install script |
-| `gh` | `2.102.0` | The GitHub CLI the `gha` tasks and `repo:bump` call from a laptop |
+| `gh` | `2.102.0` | The GitHub CLI the `gha` tasks and `lock:lift` call from a laptop |
 | `node` | `26.10.0` | The runtime VitePress, Vitest, and the site's other tools start on, pinned because each launcher under `docs/node_modules/.bin` names `node` and Vitest needs 22.12 or newer |
 | `python` | `3.14.8` | The one interpreter, which uv uses because `[tool.uv]` in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never` |
 | `uv` | `0.12.23` | Environment, lockfile, and script runner, which `required-version` in `[tool.uv]` holds every machine to |
@@ -512,7 +511,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | **Alias** | **Task** | **What It Does** |
 |---|---|---|
 | `mise audit` | `repo:audit` | Pin parity, the label registry and its colors, the marks' fills, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task or a script under `.mise/bin/` invokes, locked against `uv.lock` or read from a script's inline metadata |
-| `mise bump` | `repo:bump` | Moves `[project].version` to the next minor release and writes the same version into `uv.lock` and `CITATION.cff`, giving the citation the due date of the open milestone named for that release (*`0.3` for `0.3.0`*) as the date it ships, and changes no file where that milestone is missing or has no due date |
+| `mise bump` | `repo:bump` | Moves `[project].version` to the next minor release through `uv version --bump minor`, which writes the same version into `uv.lock` and reinstalls the package |
 | `mise collect` | `py:collect` | Prints the name of every test the suite collects in sorted order, a list the build records before each round and compares against afterward, forwarding any further arguments to `pytest` |
 | `mise cover` | `py:cover` | The suite under coverage, failing below the 95% `fail_under` threshold, writing the HTML report and the JSON summary under `.cache/coverage/py`, and forwarding any further arguments |
 | `mise format` | `py:format` | `prose format` over the paths `py:lint` reads, forwarding flags such as `--diff` |
@@ -547,6 +546,8 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, each run by the runner's own `python3`, and the workflow step summary, written through `uv run --exact --locked --script` against `summarize.py.lock` from the templates under `.github/scripts/summaries/` |
 | | `gha:lint` | zizmor over the workflows and the composite action under `.github/`, failing on any finding, as annotations under GitHub Actions, and running its online audits wherever `GH_TOKEN`, `GITHUB_TOKEN`, or `ZIZMOR_GITHUB_TOKEN` holds a token, as the step running each `🌊 CI` row's command sets the last |
 | | `gha:reuse` | Unpacks each named coverage report a run of the deployed tree attached into a directory named for the report under `--into`, and emits each report's address as a workflow step output named for it. The runs it reads are the newest of each workflow on the head of the pull request that merged `COMMIT`, wherever that run succeeded on the same tree |
+| | `gha:place` | Places every open issue and pull request that carries no milestone in the one open milestone, and under `-- --dry-run` prints each one and places none |
+| | `gha:roll` | Publishes the draft of the open milestone of the lowest version, opens the next minor release's milestone due a week after it or on the date `-- --due` gives, moves every open issue and pull request into it, and closes the released milestone, each milestone taking the description in the file `--opening` or `--closing` names once `drafts:lint` passes it. A file not yet written is written from the released milestone's description and the run sends nothing, a run that stopped partway finishes on the next, and under `-- --dry-run` it prints those changes and sends none |
 | | `gha:sync:labels`, `gha:sync:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |
 | | `hooks:sweep` | Clears the scratch one issue's sessions left under `/tmp` whatever its age, keeping an entry still in use or one a spec under the parent-level `docs/unfiled/` names, declared inline in `.mise/config.toml` and run by `/cleanup` once the issue's pull request merges |
@@ -565,7 +566,7 @@ Tests live under `tests/` and run through `pytest`, with the strategy, the fixtu
 | `[tool.pytest]` | `pyproject.toml` | `strict`, which pytest 9 expands to `strict_config`, `strict_markers`, `strict_xfail`, and `strict_parametrization_ids`, an empty parametrization failing collection, then `-ra`, warnings promoted to errors, the suite spread across the machine's cores through pytest-xdist, the socket closed through `--disable-socket`, the registered `network` and `slow` marks with `network` deselected by default, syrupy's snapshot directory set to `fixtures`, `pythonpath` naming `.claude` so `hooks` imports without being installed, and the cache under `.cache/pytest` |
 | `conftest.py` | `tests/` and a test folder | At `tests/`, the `Withheld` record of the shell variables the autouse `isolated` and `environment` fixtures clear, the `audited`, `data`, `environment`, `isolated`, and `manifest` fixtures beside the others two or more folders read, the collection hook that hands pytest-socket's `enable_socket` mark to every `network` test, the pytest-xdist hook that runs a call naming its paths in one process, and the `snapshot` extension, and in a folder, the fixtures that folder's tests alone request, such as `load_task` and `placed` in `tests/tasks/`, each detailed at `.claude/docs/testing.md` |
 | `parametrize` | Every test module | Carries a test's cases as data in place of a loop inside the test, each case with a readable id and drawn from the package's own declarations wherever one exists, so a failure names the input that broke |
-| `syrupy` | `<package>/fixtures/<module>/` | Snapshots the CLI help text, the `gh` commands each draft path runs, and the commands the bump runs as plain files, so a change to the interface or to what a task sends GitHub is reviewed as a diff |
+| `syrupy` | `<package>/fixtures/<module>/` | Snapshots the CLI help text and the commands or the output a task test pins as plain files, so a change to the interface or to what a task sends GitHub is reviewed as a diff |
 | `pytest-randomly` | Every run | Shuffles the order and seeds the generators in every worker from the one seed the run prints, so an order-dependent test fails early |
 | `pytest-xdist` | Every run | Runs the suite on one worker per core, each module sent whole to one worker, while `mise collect` stays in one process, a run naming the paths it tests runs in one process unless `-n` names a count, and `-n 0` runs the whole suite in one process where a run needs that, such as a snapshot update |
 | `time-machine` | `tests/gauges/series.py` | Holds the clock a gauge fetch reads at one instant through its `time_machine` fixture, so the ranges a fetch asks for land the same on every run |

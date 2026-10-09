@@ -94,6 +94,7 @@ def test_the_suite_loads_its_conftest_once():
         param("console", "a console prints color", id="console"),
         param("directories", "XDG convention", id="directories"),
         param("login", "NASA Earthdata login", id="login"),
+        param("prompts", "confirmation prompt mise raises", id="prompts"),
         param("workflow", "GitHub Actions workflow run", id="workflow")
     ]
 )

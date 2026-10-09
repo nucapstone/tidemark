@@ -1,0 +1,7 @@
+place #99 in 0.5
+place #64 in 0.5
+gh api --jq 
+      if length == 1 then .[0] | "\(.number) \(.title)"
+      else error("not one open milestone") end
+     repos/{owner}/{repo}/milestones
+gh api --jq .[].number --paginate repos/{owner}/{repo}/issues?milestone=none&state=open

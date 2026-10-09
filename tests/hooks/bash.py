@@ -1117,7 +1117,7 @@ DENIALS = [
 ]
 WORKSPACE = [
     param(
-        "cat > docs/unfiled/0.2/x.md <<'EOF'\nx\nEOF",
+        "cat > docs/unfiled/x.md <<'EOF'\nx\nEOF",
         ("unfiled",),
         id = "unfiled-spec-written"
     ),

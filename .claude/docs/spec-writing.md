@@ -1,6 +1,6 @@
 # Spec and PR Writing
 
-The issue spec that becomes a filed issue's body and the PR body that reaches GitHub through `gh pr create` share the content conventions below, and both are published prose taking the full conventions at `.claude/docs/writing-style.md`. A spec waits for one last review in the folder under `docs/unfiled/` named for the milestone it is planned for (*`docs/unfiled/0.1/`, `docs/unfiled/0.2/`, and so on*), so a teammate sees at a glance what each week carries. A session files a spec, and replaces a filed issue's body, only through the `/file` skill at `.claude/skills/file/`, which holds the draft to the checks below and reads it against this file, and the Bash hook denies a bare `gh issue create` or `gh issue edit` that goes around it. Filing that way bypasses GitHub's own templates, so `.github/ISSUE_TEMPLATE/spec.md` carries this shape for a teammate filing in the browser instead, with `bug.md` beside it pre-labeled for a defect. The release sweep that files each folder and the removal of every local copy once published are set out at `.claude/docs/git-workflow.md` → Documentation Ceremony, the literal PR body structure at `.claude/docs/pr-template.md`, and the retrieval recipes at `.claude/docs/gh-retrieval.md`.
+The issue spec that becomes a filed issue's body and the PR body that reaches GitHub through `gh pr create` share the content conventions below, and both are published prose taking the full conventions at `.claude/docs/writing-style.md`. A spec waits in `docs/unfiled/`, one flat folder of drafts staged for the user's review, and then files into the open milestone, whatever release it was drafted for. The Issues list is therefore the backlog teammates take work from. A session files a spec, and replaces a filed issue's body, only through the `/file` skill at `.claude/skills/file/`, which holds the draft to the checks below and reads it against this file, and the Bash hook denies a bare `gh issue create` or `gh issue edit` that goes around it. Filing that way bypasses GitHub's own templates, so `.github/ISSUE_TEMPLATE/spec.md` carries this shape for a teammate filing in the browser instead, with `bug.md` beside it pre-labeled for a defect. The removal of every local copy once published is set out at `.claude/docs/git-workflow.md` → Documentation Ceremony, the literal PR body structure at `.claude/docs/pr-template.md`, and the retrieval recipes at `.claude/docs/gh-retrieval.md`.
 
 ## Spec Frontmatter
 
@@ -20,7 +20,7 @@ Every comparison starts from where a gauge is and what its readings are measured
 |---|---|---|
 | `title` | `--title` | Sentence case, every code token backticked, and within the title limit under The Checks a Spec Takes |
 | `labels` | One `--label` flag apiece | Names from `.github/labels.toml` verbatim, one per domain the work touches, so a spec often carries two (*a catalog of gauges and their datums takes both `🛟 gauges` and `🌐 geodesy`*). A spec whose work fixes a defect or ends in a finding takes `🦞 bug` or `✨ discovery` beside its domain labels |
-| `depends` | One blocking edge apiece, wired through `gh issue edit --add-blocked-by` per `.claude/docs/issue-deps.md` | Issue numbers, or the slug of a spec not yet filed, which filing maps to the number `gh issue create` returns, and these entries rather than the milestone folders record what a spec waits on |
+| `depends` | One blocking edge apiece, wired through `gh issue edit --add-blocked-by` per `.claude/docs/issue-deps.md` | Issue numbers, or the slug of a spec not yet filed, which filing maps to the number `gh issue create` returns, and these entries record what a spec waits on |
 
 The colons align across the block, and these fields are the whole set. A spec carries no `status`, `owner`, `milestone`, or `reviewer`, because the milestone is set at filing time from the one open milestone and the assignee from whichever teammate takes the issue, and a PR body has no frontmatter at all.
 
@@ -66,7 +66,7 @@ A `### Requirements` header and its numbered scaffold earn their place only when
 
 - Tests are standard work on every spec, so they never count toward the threshold and never stand as a numbered requirement
 - A ticket carries one coherent deliverable of three or more steps rather than one step apiece, so a loader's fetch slice, its caching slice, and its catalog slice are requirements inside the loader ticket rather than tickets of their own, whereas a docs-only or figure-only ticket earns its place only as a substantial self-contained deliverable
-- A bump spec names, in one sentence, the version it moves to and the release draft the new version keeps current (*"Bump the package to `0.2.0` so each merge refreshes the release draft"*), and leaves the lockfile and the citation out, since `mise bump` updates both along with the manifest
+- The weekly bump issue takes the one fixed body at `.claude/skills/file/bump.md`, which `/file bump` fills with the version the open milestone ships
 - The opening verb varies across the numbered requirements, and the section closes on its last one, adding no summary, recap, or test-pinning line beneath
 
 ## The Checks a Spec Takes
@@ -96,9 +96,3 @@ A requirement that fixes an analytical choice (*which SWOT product, which geoid 
 A claim resting on a published study cites it with a Markdown footnote named for the study's key in the repository's `docs/references.bib`, its definition at the foot of the spec holding the citation and its DOI in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. The issue, the PR that closes it, and the pages therefore cite one study under one key. A study the file does not yet hold takes a key in the same `<surname><year>` form, and the branch that first cites it from a page adds its entry.
 
 Every organization, dataset, service, and library a spec names is linked on its first mention to the canonical page that describes it (*the mission's site, the collection's PO.DAAC page, the ERDDAP, an API's documentation, a library's documentation*), so a reader of the issue reaches the source the work derives from without a search, and the README and the pages under `docs/` link their sources the same way.
-
-## Release-Notes Phrasing
-
-- When describing the prose that precedes the generated PR list in release notes, say *"context"* or describe the content directly, and avoid the *"human-curated body"* framing
-- That prose never spends its opening on the version, its ordinal, or its release line, because the release page already carries the tag above the body and repeats it in the changelog link beneath
-- The *"The second weekly release"* shape reads as a template rather than as a sentence, so the opener names what the release delivers and lets the tag carry the numbering

@@ -281,12 +281,6 @@ class ParityCheck(Check):
                 subject = "license"
             ),
             Parity(
-                label   = "CITATION.cff version ↔ pyproject.toml version",
-                left    = citation.version,
-                right   = project["version"],
-                subject = "version"
-            ),
-            Parity(
                 label   = "CITATION.cff repository-code ↔ pyproject.toml Repository",
                 left    = citation.repository,
                 right   = project["urls"]["Repository"],

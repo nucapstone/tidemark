@@ -55,7 +55,7 @@ Each check is a class under `tidemark.repo` that extends `Check`, and its `scan`
 
 - A README badge's pill takes a color other than Toronto as `Palette.shipped()` declares it
 - The README's Python badge, the formatter's `target-version`, the `requires-python` the summary task declares, or the minor of the `python` mise pins diverges from the manifest's `requires-python`
-- The `CITATION.cff` version, authors, license, or repository address diverges from the manifest's
+- The `CITATION.cff` authors, license, or repository address diverge from the manifest's
 - The owners `.github/CODEOWNERS` assigns every path to diverge from the GitHub logins `CITATION.cff` gives the authors as their aliases
 - The title or copyright holders of `LICENSE.md` diverge from the manifest's license or authors
 - The hatchling build requirement is not an exact pin
@@ -207,9 +207,9 @@ The About box on the repository's page shows Releases in its sidebar and hides P
 
 ## The Draft on Every Merge
 
-`draft.yml` runs on every push to `main`, and `gha:cut` reads the repository's releases for the version `pyproject.toml` carries, taking one of the paths below from what it finds. It creates a draft with `--generate-notes` when no release carries that version, rewrites the notes onto an existing draft through GitHub's release-notes endpoint so the list covers every pull request merged since the last published release, and fails the workflow run naming the version bump as the fix when a published release carries it. A read that fails for any reason other than the release being absent fails the workflow run as well, because a draft reserves no tag and a second create would leave two drafts for one version.
+`draft.yml` runs on every push to `main`, and `gha:cut` reads the repository's releases for the version `pyproject.toml` carries, taking one of the paths below from what it finds. It creates a draft with `--generate-notes` when no release carries that version, rewrites an existing draft's whole body as the notes GitHub's release-notes endpoint generates, so the list covers every pull request merged since the last published release, and fails the workflow run naming the version bump as the fix when a published release carries it. A read that fails for any reason other than the release being absent fails the workflow run as well, because a draft reserves no tag and a second create would leave two drafts for one version.
 
-The created draft and the refreshed one both record `main` as the place the tag will be written, so publishing writes the tag at whatever `main` holds at that moment rather than at the commit the draft was made from. The rewrite keeps whatever sits above the comment GitHub marks its generated notes with, leaving context written onto the draft before a later merge in place. The script runs on the runner's own `python3` and the `gh` it carries, so the job provisions nothing. The full procedure lives at `.claude/docs/release.md`.
+The created draft and the refreshed one both record `main` as the place the tag will be written, so publishing writes the tag at whatever `main` holds at that moment rather than at the commit the draft was made from. The script runs on the runner's own `python3` and the `gh` it carries, so the job provisions nothing. The full procedure lives at `.claude/docs/release.md`.
 
 ## Coverage Is Published, Not Committed
 

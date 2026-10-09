@@ -1,3 +1,0 @@
-uv version --bump minor --dry-run --output-format json
-gh api 'repos/{owner}/{repo}/milestones' --jq '.[] | select(.title == "0.3") | .due_on // empty'
-uv version 0.3.0 --no-locked

@@ -54,15 +54,15 @@ def test_a_pair_that_differs_names_its_label_and_both_values():
     values, so the audit names the files a reader has to reconcile.
     """
     pair = Parity(
-        label   = "CITATION.cff version ↔ pyproject.toml version",
-        left    = "0.1.0",
-        right   = "0.2.0",
-        subject = "version"
+        label   = "CITATION.cff license ↔ pyproject.toml license, its first term",
+        left    = "MIT",
+        right   = "Apache-2.0",
+        subject = "license"
     )
 
     assert [finding.message for finding in pair.findings] == [
-        "parity mismatch in CITATION.cff version ↔ pyproject.toml version: "
-        "'0.1.0' vs '0.2.0'"
+        "parity mismatch in CITATION.cff license ↔ pyproject.toml license, its "
+        "first term: 'MIT' vs 'Apache-2.0'"
     ]
 
 

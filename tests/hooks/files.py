@@ -94,7 +94,7 @@ def test_files_adds_the_advisory_for_the_path(
 @mark.parametrize(
     ("relative", "advice"),
     [
-        param("docs/unfiled/0.2/gauge-catalog.md", ("unfiled",), id="unfiled-spec"),
+        param("docs/unfiled/gauge-catalog.md", ("unfiled",), id="unfiled-spec"),
         param("docs/class/cadence.md", ("class",), id="class-file"),
         param("docs/papers/watson2011.pdf", (), id="paper")
     ]

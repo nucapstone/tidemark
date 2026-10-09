@@ -220,9 +220,8 @@ class Task(BaseModel, extra="ignore", frozen=True):
 
 class Citation(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
     """
-    The citation `CITATION.cff` declares, meaning the authors it names,
-    the license the code is under, the version it cites, and the repository
-    holding the code.
+    The citation `CITATION.cff` declares, meaning the authors it names, the
+    license the code is under, and the repository holding the code.
     """
 
     file: ClassVar[Path] = Path("CITATION.cff")
@@ -235,11 +234,6 @@ class Citation(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
     license: str
     """
     The SPDX identifier of the license the code is under.
-    """
-
-    version: str
-    """
-    The release the citation cites.
     """
 
     repository: str = Field(alias="repository-code")

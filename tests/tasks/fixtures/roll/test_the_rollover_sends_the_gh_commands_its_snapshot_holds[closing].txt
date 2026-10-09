@@ -1,0 +1,5 @@
+gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
+gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
+gh api 'repos/{owner}/{repo}/issues?state=open' --paginate --slurp
+gh api 'repos/{owner}/{repo}/milestones/4' --method PATCH --silent --input -
+  {"description": "The release that shipped.\n", "state": "closed"}
