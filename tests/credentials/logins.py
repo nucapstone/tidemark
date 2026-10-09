@@ -132,6 +132,13 @@ def test_a_rejected_credential_leaves_no_password_behind(
             id = "rejected"
         ),
         param(
+            [unavailable(), rejection()],
+            True,
+            "NASA Earthdata rejected the saved login (rejected), so nothing was "
+            "downloaded.",
+            id = "rejected-entry"
+        ),
+        param(
             [unavailable(), unavailable()],
             False,
             "No NASA Earthdata login is saved, so nothing was downloaded.",

@@ -383,8 +383,9 @@ class AvisoLogin(Login):
         request that names no login of its own.
 
         Returns:
-            The username and the password the entry holds, or `None` where
-            no entry is saved.
+            The username and the password the entry holds, or the `default`
+            entry's where none names the host, or `None` where neither is
+            saved.
         """
         return get_netrc_auth(self.probe, raise_errors=True)
 
@@ -616,7 +617,7 @@ class EarthdataLogin(Login):
                      expiry no date can be read from.
         """
         try:
-            return EarthdataExpiry.sourced(auth).stated
+            return EarthdataExpiry.sourced(auth, self.registration).stated
         except InvalidTokenError as error:
             raise self.refused(
                 f"The token in EARTHDATA_TOKEN is unusable ({error}), so replace it "

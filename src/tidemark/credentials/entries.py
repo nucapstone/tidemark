@@ -10,7 +10,8 @@ from earthaccess.auth import netrc_path
 from netrc            import netrc
 from pathlib          import Path
 from pydantic         import BaseModel, Field
-from re               import DOTALL, compile
+from re               import DOTALL, compile, sub
+from typing           import Self
 
 from tidemark.credentials.exceptions import Unsaved
 
@@ -43,40 +44,37 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         comment or a blank line beside the entry outside it.
 
         A `default`, a `machine`, or a `macdef` closes the entry open before
-        it, a macro runs to the first empty line after its name, and a `#`
-        where a keyword belongs runs to the end of its line, as does any
-        other word there.
-
-        A token is a quoted value running to its closing quote or a bare one
-        running to whitespace, each taking the character after a backslash
-        as it stands, as `netrc` reads one.
+        it, and a macro runs to the first empty line after its name. A token
+        opening on `#` where a keyword belongs is passed over, along with
+        the rest of its line where it sits on the line `netrc` last read
+        from, inside an entry or as a bare `#` outside one.
         """
-        token = compile(r'"(?:\\.|[^"\\])*"?|(?:\\.|[^\t\n\r \\])+', DOTALL)
-        name  = None
-        position = start = end = 0
+        name, start, end, after = None, 0, 0, 0
 
-        while found := token.search(text, position):
-            word, position = found[0], found.end()
+        while token := NetrcToken.read(text, after):
+            alone, after = "\n" in text[after : token.start], token.after
 
-            if word in {"default", "macdef", "machine"} and name is not None:
+            if token.word in {"default", "macdef", "machine"} and name is not None:
                 yield name, slice(start, end)
                 name = None
 
-            match word:
-                case "default": name, start, end = word, found.start(), position
-                case "macdef":
-                    position = text.index(
-                        "\n\n",
-                        token.search(text, position).end()
-                    ) + 2
+            match token.word:
+                case "default": name, start, end = token.word, token.start, token.stop
+                case "macdef" if macro := NetrcToken.read(text, after):
+                    after = (
+                        compile(r"(?:[^\n]*\n)*?\r?\n")
+                        .match(text, macro.after)
+                        .end()
+                    )
                 case "machine" | "login" | "user" | "account" | "password" if (
-                    value := token.search(text, position)
+                    value := NetrcToken.read(text, after)
                 ):
-                    position = end = value.end()
+                    after, end = value.after, value.stop
 
-                    if word == "machine":
-                        name, start = value[0], found.start()
-                case _: position = text.find("\n", position) + 1 or len(text)
+                    if token.word == "machine":
+                        name, start = value.word, token.start
+                case _ if not alone and (name is not None or token.word == "#"):
+                    after = text.find("\n", token.stop) + 1 or len(text)
 
         if name is not None:
             yield name, slice(start, end)
@@ -132,7 +130,7 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
         self.path.chmod(0o600)  # `touch` sets the mode on creation alone.
         netrc(self.path)
 
-        text  = self.path.read_text(encoding="utf-8")
+        text  = self.path.read_text(encoding="utf-8", newline="")
         entry = f"machine {host}\n\tlogin {login}\n\tpassword {password}"
         spans = dict(self.entries(text))
 
@@ -143,4 +141,68 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             separator = "\n" if at and text[at - 1] != "\n" else ""
             text      = f"{text[:at]}{separator}{entry}\n{text[at:]}"
 
-        self.path.write_text(text, encoding="utf-8")
+        self.path.write_text(text, encoding="utf-8", newline="")
+
+
+class NetrcToken(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One token of a netrc file as the standard library's `netrc` reads
+    it, meaning a quoted value running to its closing quote or a bare one
+    running to whitespace, each taking the character after a backslash as
+    it stands.
+    """
+
+    after: int
+    """
+    Where `netrc` stands once it has read the token, past the whitespace
+    that ends a bare one, a CRLF line ending counting as the one newline
+    `netrc` reads it as.
+    """
+
+    start: int
+    """
+    Where the token opens in the text.
+    """
+
+    stop: int
+    """
+    Where the token closes in the text.
+    """
+
+    word: str
+    """
+    The token as `netrc` reads it, without the quotes around a quoted one
+    and with each escaped character as it stands.
+    """
+
+    @classmethod
+    def read(cls, contents: str, position: int) -> Self | None:
+        """
+        Reads the first token at or after `position` in `contents`.
+
+        Returns:
+            That token, or `None` where only whitespace follows `position`.
+        """
+        if not (found := compile(
+            r'"((?:\\.|[^"\\])*)"?|((?:\\.|[^\t\n\r \\])+)',
+            DOTALL
+        ).search(contents, position)):
+            return None
+
+        quoted, bare = found.groups()
+
+        return cls(
+            after = found.end() if quoted else (
+                compile(r"\r\n|[\t\n\r ]?")
+                .match(contents, found.end())
+                .end()
+            ),
+            start = found.start(),
+            stop  = found.end(),
+            word  = sub(
+                r"\\(.)",
+                r"\1",
+                bare if quoted is None else quoted,
+                flags = DOTALL
+            )
+        )

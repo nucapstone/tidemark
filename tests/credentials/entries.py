@@ -107,6 +107,46 @@ def test_an_entry_offers_the_username_it_holds(before: str | None, offered: str)
             "machine example.org login second password two\n",
             "machine example.org login first password one\n{entry}\n",
             id = "twice"
+        ),
+        param(
+            "machine example.org login old password #stale\n# machine example.org was "
+            'moved above\nmachine github.com password "two words"\n',
+            "{entry}\n# machine example.org was moved above\n"
+            'machine github.com password "two words"\n',
+            id = "keywords-kept"
+        ),
+        param(
+            'machine example.org login old password "two words"\n'
+            "default login anonymous password me\n",
+            "{entry}\ndefault login anonymous password me\n",
+            id = "replaced-before-default"
+        ),
+        param(
+            "machine example.org login old password stale \n#note password other\n"
+            "machine github.com login someone password elsewhere\n",
+            "{entry}\nmachine github.com login someone password elsewhere\n",
+            id = "spaced"
+        ),
+        param(
+            "machine example.org login first password one\n"
+            'machine "example.org" login second password two\n',
+            "machine example.org login first password one\n{entry}\n",
+            id = "quoted"
+        ),
+        param(
+            "# Logins\r\nmacdef init\r\ncd /pub\r\n\r\n"
+            "machine example.org login old password stale\r\n"
+            "default login anonymous password me\r\n",
+            "# Logins\r\nmacdef init\r\ncd /pub\r\n\r\n{entry}\r\n"
+            "default login anonymous password me\r\n",
+            id = "crlf"
+        ),
+        param(
+            "machine example.org login old password #stale\r\n#note password other\r\n"
+            "machine github.com login someone password elsewhere\r\n",
+            "{entry}\r\n#note password other\r\n"
+            "machine github.com login someone password elsewhere\r\n",
+            id = "crlf-comment"
         )
     ]
 )
@@ -118,17 +158,17 @@ def test_saving_an_entry_leaves_every_other_line_as_it_was(
     Asserts that a save replaces the last entry naming the machine, which
     is the one `netrc` reads, or writes one ahead of the `default` entry or
     after the last line where none names it, keeping every comment, quoted
-    value, macro, and `default` entry byte for byte, in a file readable by
-    its owner alone.
+    value, macro, `default` entry, and CRLF line ending byte for byte, in a
+    file readable by its owner alone.
     """
     if before is not None:
-        netrc_path().write_text(before, encoding="utf-8")
+        netrc_path().write_bytes(before.encode())
 
     NetrcFile().save("example.org", "jybbs", "secret")
 
-    assert netrc_path().read_text(encoding="utf-8") == after.format(
+    assert held() == after.format(
         entry = "machine example.org\n\tlogin jybbs\n\tpassword secret"
-    )
+    ).encode()
     assert netrc_path().stat().st_mode & 0o777 == 0o600
 
 

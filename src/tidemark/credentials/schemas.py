@@ -133,9 +133,10 @@ class EarthdataExpiry(
         )
 
     @classmethod
-    def claimed(cls, token: str) -> Self:
+    def claimed(cls, page: str, token: str) -> Self:
         """
-        Reads the expiry the `exp` claim in `token` carries.
+        Reads the expiry the `exp` claim in `token` carries, whose renewal
+        names `page`, where Earthdata issues a new token.
 
         Skips the signature check, which Earthdata runs when a request
         carries the token, and sets `verify_exp` back on, since PyJWT turns
@@ -166,14 +167,11 @@ class EarthdataExpiry(
 
         return cls(
             day     = day,
-            renewal = (
-                "so generate a new one at https://urs.earthdata.nasa.gov and set "
-                "EARTHDATA_TOKEN to it"
-            )
+            renewal = f"so generate a new one at {page} and set EARTHDATA_TOKEN to it"
         )
 
     @classmethod
-    def sourced(cls, auth: EarthdataAuth) -> Self:
+    def sourced(cls, auth: EarthdataAuth, page: str) -> Self:
         """
         Reads the expiry for `auth` from the answer Earthdata returned
         beside a token it issued where the login names an account, and from
@@ -181,7 +179,8 @@ class EarthdataExpiry(
         it alone.
 
         Args:
-            auth: The login `earthaccess` returned.
+            auth : The login `earthaccess` returned.
+            page : Where Earthdata issues a new token.
 
         Raises:
             InvalidTokenError: When a token from `EARTHDATA_TOKEN` has
@@ -192,4 +191,4 @@ class EarthdataExpiry(
         if auth.username:
             return cls.answered(auth.token["expiration_date"])
 
-        return cls.claimed(auth.token["access_token"])
+        return cls.claimed(page, auth.token["access_token"])
