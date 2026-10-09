@@ -55,7 +55,7 @@ The rules governing every draft that passes through disk:
 
 ## Creating an Issue Worktree
 
-Before the recipe runs, confirm on GitHub that the issue carries an assignee and the open milestone, because the closing PR mirrors both, the assignee through `gh pr create` and the milestone through the PATCH under Opening the PR. The recipe below is the only way a worktree is created, so a session never calls the `EnterWorktree` tool. The session addresses the new worktree by absolute path, through `git -C` or a `cd` at the head of each command, since the shell's working directory can reset between calls.
+Before the recipe runs, confirm on GitHub that the issue carries an assignee and the open milestone, because the closing PR mirrors both through `gh pr create` under Opening the PR. The recipe below is the only way a worktree is created, so a session never calls the `EnterWorktree` tool. The session addresses the new worktree by absolute path, through `git -C` or a `cd` at the head of each command, since the shell's working directory can reset between calls.
 
 1. Link the branch to the issue from inside `.bare/`, since `gh issue develop` needs a git directory even with `--repo`, and the bare clone is one:
 
@@ -167,16 +167,15 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
      --title '[<N>] <Descriptive title>' \
      --label "<emoji> <label>" \
      --assignee <login> \
+     --milestone '<milestone>' \
      --body-file /tmp/tidemark-<N>-pr-body.<suffix>
 
    mv /tmp/tidemark-<N>-pr-body.<suffix> /tmp/tidemark-<N>-pr-body.<suffix>.junk
    ```
 
-6. Append the milestone by number, reading the PR number off the URL `gh pr create` returned, and confirm the result:
+6. Confirm the PR carries the issue's assignee, labels, and milestone, reading the PR number off the URL `gh pr create` returned:
 
    ```bash
-   gh api 'repos/nucapstone/tidemark/milestones?state=all' --jq '.[] | "\(.number): \(.title)"'
-   gh api repos/nucapstone/tidemark/issues/<PR_NUMBER> -X PATCH -F milestone=<MILESTONE_NUMBER>
    gh pr view <PR_NUMBER> --repo nucapstone/tidemark --json milestone,labels,assignees
    ```
 
@@ -184,7 +183,7 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
 |---|---|
 | The title is single-quoted | *It backticks its code tokens, which a double-quoted shell string reads as command substitution* |
 | The assignee is whichever teammate took the issue, and the labels pass as one `--label` flag apiece | *The PR mirrors whatever the issue already sets* |
-| The create call never takes `--milestone` | *That flag resolves open milestones only, and a milestone closes the moment its release ships, so a PR delivered after the week's release fails with `could not add to milestone`, whereas the PATCH appends it by number, per `.claude/docs/release.md` → Patches and Milestones* |
+| The create call takes the issue's milestone by its title | *`--milestone` resolves open milestones alone, and the one an open issue carries is always open, because `mise run gha:roll` moves every open issue and pull request into the next milestone before it closes the released one* |
 
 ## Scratch Work and Shared-Clone Hazards
 
