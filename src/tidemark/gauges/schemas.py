@@ -23,7 +23,7 @@ from requests           import HTTPError, Response, Session
 from requests.adapters  import HTTPAdapter, Retry
 from threading          import get_ident
 from typing             import Annotated, ClassVar, Self
-from xml.etree.ElementTree import fromstring
+from xml.etree.ElementTree import ParseError, fromstring
 
 from tidemark.gauges.frames  import COOPS, Instant, KEY, NERACOOS, SeriesSchema
 from tidemark.geodesy.datums import Datum
@@ -599,13 +599,18 @@ class CoopsInventory(CoopsPaced):
             Those attributes as the `stretches` field reads them.
 
         Raises:
-            HTTPError: When the envelope lists no stretch of any kind,
-                       naming the address it answered.
+            HTTPError: When the answer is not XML, or lists no stretch of
+                       any kind, naming the address that answered.
         """
-        stretches = [
-            element.attrib
-            for element in fromstring(response.content).iterfind(".//{*}parameter")
-        ]
+        try:
+            envelope = fromstring(response.content)
+        except ParseError as unreadable:
+            raise HTTPError(
+                f"{response.url} answered no XML: {unreadable}",
+                response = response
+            ) from unreadable
+
+        stretches = [element.attrib for element in envelope.iterfind(".//{*}parameter")]
 
         if not stretches:
             raise HTTPError(

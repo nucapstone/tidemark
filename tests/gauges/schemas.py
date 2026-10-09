@@ -180,18 +180,33 @@ def test_a_co_ops_request_waits_on_the_limiter_before_it_is_sent(
     assert (paced.acquired, len(session.calls)) == ([record.__name__], 1)
 
 
+@mark.parametrize(
+    "answer, refusal",
+    [
+        param(coops_inventory(), "lists no stretch of readings", id="no stretch"),
+        param(
+            Answered(content=b'<html><meta charset="utf-8"><body>busy</body></html>'),
+            "answered no XML: mismatched tag",
+            id = "no xml"
+        )
+    ]
+)
 @mark.usefixtures("paced")
-def test_a_coops_inventory_listing_no_stretch_raises_naming_its_address(
-    answering: Answering
+def test_an_unreadable_or_empty_coops_inventory_raises_naming_its_address(
+    answer    : Answered,
+    answering : Answering,
+    refusal   : str
 ):
     """
-    Asserts that an inventory answer whose envelope lists no stretch of any
-    kind raises an error naming the address, so the station fails with a
-    line of its own rather than reading as one holding nothing to fetch.
+    Asserts that an inventory answer that is not XML, and one whose envelope
+    lists no stretch of any kind, each raise an error naming the address,
+    so the station fails with a line of its own rather than reading as one
+    holding nothing to fetch or ending the command before the lines of every
+    other station.
     """
-    answering(CoopsInventory, coops_inventory())
+    answering(CoopsInventory, answer)
 
-    with raises(HTTPError, match="service.test/asked lists no stretch of readings"):
+    with raises(HTTPError, match=f"service.test/asked {refusal}"):
         CoopsInventory.from_station("8419317")
 
 

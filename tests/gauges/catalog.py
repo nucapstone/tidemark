@@ -104,8 +104,8 @@ def rostered(answering: Answering):
 
 
 @mark.parametrize(
-    "datum, named",
-    [("MLLW", "'MLLW'"), (None, "no datum")],
+    "datum, named, spelled",
+    [("MLLW", "'MLLW'", Datum.MLLW), (None, "no datum", None)],
     ids = ["another", "absent"]
 )
 @mark.usefixtures("rostered", "shipped")
@@ -113,13 +113,15 @@ def test_assembled_notices_a_gauge_not_on_navd88(
     answering  : Answering,
     datum      : str | None,
     named      : str,
-    publishing : Callable
+    publishing : Callable,
+    spelled    : Datum | None
 ):
     """
     Asserts that a gauge whose water level sits on some datum other than
     NAVD 88, and a gauge naming none at all, each report it, since every
     height the comparison reads has to share one reference before a
-    satellite pass can be matched against a gauge.
+    satellite pass can be matched against a gauge, and that the row records
+    the datum in the spelling `Datum` declares, or none.
     """
     answering(
         HohonuStation,
@@ -131,10 +133,12 @@ def test_assembled_notices_a_gauge_not_on_navd88(
     )
     answering(ErddapVariables, erddap_info(datum=datum))
     publishing(erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"))
+    built = Catalog.assembled()
 
-    assert Catalog.assembled().notices == [
+    assert built.notices == [
         f"Hohonu_tide_Bath_ME names {named} for its water level rather than NAVD 88"
     ]
+    assert cell(built.stations, "Hohonu_tide_Bath_ME", "datum") == spelled
 
 
 @mark.usefixtures("rostered", "shipped")
@@ -384,6 +388,7 @@ def test_drift_names_the_committed_side_first():
     ]
 )
 def test_the_positions_name_each_datum_as_the_services_list_it(
+    catalog : Catalog,
     datum   : str,
     station : str
 ):
@@ -392,9 +397,7 @@ def test_the_positions_name_each_datum_as_the_services_list_it(
     as the ERDDAP and the CO-OPS metadata API list it rather than as the
     catalog spells it, Bar Harbor's on mean lower low water among them.
     """
-    [gauge] = [
-        gauge for gauge in Catalog.shipped().positions if gauge["station"] == station
-    ]
+    [gauge] = [gauge for gauge in catalog.positions if gauge["station"] == station]
 
     assert gauge["datum"] == datum
 
@@ -431,15 +434,15 @@ def test_the_positions_set_out_every_gauge_by_name_with_no_empty_text():
     } <= positions[0].keys()
 
 
-def test_the_series_of_each_gauge_reads_from_the_service_its_row_names():
+def test_the_series_of_each_gauge_reads_from_the_service_its_row_names(
+    catalog: Catalog
+):
     """
     Asserts that a NOAA station's series reads from the CO-OPS Data API on
     the datum and with the removal date its row names, every other gauge's
     from the NERACOOS ERDDAP, each named once in the order first given, and
     that naming none builds the series of every gauge the table carries.
     """
-    catalog = Catalog.shipped()
-
     assert catalog.series(
         "8419317",
         "Hohonu_tide_Bath_ME",
@@ -469,13 +472,11 @@ def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines():
     assert Catalog.shipped().stations.columns == StationSchema.columns()
 
 
-def test_the_shipped_table_narrows_to_the_stations_noaa_numbers():
+def test_the_shipped_table_narrows_to_the_stations_noaa_numbers(catalog: Catalog):
     """
     Asserts that the stations CO-OPS supplied are exactly the rows carrying
     a NOAA station id, every one of them an anchor.
     """
-    catalog = Catalog.shipped()
-
     assert_frame_equal(
         catalog.coops,
         catalog.stations.filter(col("coops_id").is_not_null() & col("anchor"))
@@ -503,14 +504,12 @@ def test_the_shipped_table_separates_the_anchors_from_the_targets():
     assert not catalog.anchors.is_empty()
 
 
-def test_unlisted_names_each_gauge_the_table_does_not_carry():
+def test_unlisted_names_each_gauge_the_table_does_not_carry(catalog: Catalog):
     """
     Asserts that every name the table carries, a NOAA station's among them,
     passes, and that each name it does not carry takes a line of its own
     ahead of the one naming every gauge the table lists.
     """
-    catalog = Catalog.shipped()
-
     assert catalog.unlisted("Hohonu_tide_Bath_ME", "NWLON_8418150") == []
     assert catalog.unlisted("Hohonu_tide_Bath_ME", "Nowhere", "Elsewhere") == [
         "Nowhere is not in the station catalog",

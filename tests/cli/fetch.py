@@ -15,6 +15,7 @@ from importlib          import import_module
 from pyarrow            import ArrowInvalid
 from pytest             import CaptureFixture, MonkeyPatch, fixture, mark
 from requests           import HTTPError
+from rich.console       import Console
 from rich.progress      import Progress, TaskID
 from threading          import Barrier
 from unittest.mock      import MagicMock
@@ -177,6 +178,33 @@ def test_fetch_counts_each_noaa_stations_months_on_a_bar_of_its_own(
     assert totals == [("Fetching NWLON_8418150", 1)]
 
 
+@mark.parametrize("attached", [True, False], ids=["terminal", "piped"])
+@mark.usefixtures("fetching")
+def test_fetch_draws_its_bars_only_at_a_terminal(
+    attached    : bool,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a gauge fetch draws the bars counting each NOAA station's
+    months where its console is a terminal, and hides them elsewhere.
+    """
+    hidden: list[bool] = []
+    starting           = Progress.start
+
+    def start(self: Progress):
+        """
+        Records whether the bars are hidden before starting them.
+        """
+        hidden.append(self.disable)
+        starting(self)
+
+    monkeypatch.setattr(Console, "is_terminal", property(lambda self: attached))
+    monkeypatch.setattr(Progress, "start", start)
+    invoke("fetch", "gauges", "NWLON_8418150")
+
+    assert hidden == [not attached]
+
+
 def test_fetch_fetches_each_named_gauge_and_prints_its_line_in_turn(
     capsys   : CaptureFixture,
     fetching : list[Asked]
@@ -258,7 +286,7 @@ def test_fetch_names_a_gauge_that_failed_and_fetches_every_other(
     assert capsys.readouterr().out.splitlines() == ["Fetched Hohonu_tide_Bath_ME"]
 
 
-def test_fetch_fetches_two_gauges_at_a_time(monkeypatch: MonkeyPatch):
+def test_fetch_fetches_two_gauges_at_a_time(catalog: Catalog, monkeypatch: MonkeyPatch):
     """
     Asserts that the gauges fetched from the ERDDAP go through a pool of
     two workers beside a pool of the default size for the NOAA stations, and
@@ -290,7 +318,7 @@ def test_fetch_fetches_two_gauges_at_a_time(monkeypatch: MonkeyPatch):
     monkeypatch.setattr(import_module("tidemark.cli.fetch"), "ThreadPoolExecutor", Pool)
     monkeypatch.setattr(ErddapSeries, "fetch", fetch)
 
-    assert invoke("fetch", "gauges", *Catalog.shipped().low_cost[KEY][:4]).code == 0
+    assert invoke("fetch", "gauges", *catalog.low_cost[KEY][:4]).code == 0
     assert sizes == [2, None]
 
 
@@ -419,7 +447,8 @@ def test_fetching_counts_a_pass_holding_no_sample_within_reach(
 
 
 def test_fetch_without_a_name_fetches_every_gauge_the_catalog_lists(
-    fetching: list[Asked]
+    catalog  : Catalog,
+    fetching : list[Asked]
 ):
     """
     Asserts that naming no gauge fetches every gauge the station catalog
@@ -428,7 +457,7 @@ def test_fetch_without_a_name_fetches_every_gauge_the_catalog_lists(
     invoke("fetch", "gauges")
 
     assert sorted(fetching) == [
-        (station, False) for station in sorted(Catalog.shipped().stations[KEY])
+        (station, False) for station in sorted(catalog.stations[KEY])
     ]
 
 
