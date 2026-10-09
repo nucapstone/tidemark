@@ -1,0 +1,145 @@
+"""
+Pins `NetrcFile`, covering the one entry a save writes and every other line
+of `~/.netrc` it leaves as it was, the username an entry offers the prompt,
+and the file it puts back where an entry does not read back.
+"""
+
+from common.credentials import held
+from earthaccess.auth   import netrc_path
+from netrc              import NetrcParseError
+from pytest             import mark, param, raises
+
+from tidemark.credentials.entries    import NetrcFile
+from tidemark.credentials.exceptions import Unsaved
+
+
+@mark.parametrize(
+    "before",
+    [None, b"machine github.com login someone password elsewhere\n"],
+    ids = ["absent", "held"]
+)
+def test_a_block_raising_unsaved_puts_the_file_back(before: bytes | None):
+    """
+    Asserts that a block raising `Unsaved` leaves the file holding the bytes
+    it held before the block wrote to it, or leaves no file where none was
+    there.
+    """
+    if before is not None:
+        netrc_path().write_bytes(before)
+
+    with raises(Unsaved), NetrcFile().kept():
+        netrc_path().write_text("machine example.org", encoding="utf-8")
+
+        raise Unsaved
+
+    assert held() == before
+
+
+@mark.parametrize(
+    "before, offered",
+    [
+        param(None, "", id="absent"),
+        param("machine github.com login someone password elsewhere\n", "", id="other"),
+        param("default login anonymous password me\n", "", id="default"),
+        param("machine example.org login jybbs password secret\n", "jybbs", id="held")
+    ]
+)
+def test_an_entry_offers_the_username_it_holds(before: str | None, offered: str):
+    """
+    Asserts that the username an entry for the machine holds is the one the
+    prompt offers, and that no file, an entry for another machine, and a
+    `default` entry each offer none.
+    """
+    if before is not None:
+        netrc_path().write_text(before, encoding="utf-8")
+
+    assert NetrcFile().remembered("example.org") == offered
+
+
+@mark.parametrize(
+    "before, after",
+    [
+        param(None, "{entry}\n", id="absent"),
+        param("", "{entry}\n", id="empty"),
+        param(
+            "machine github.com login someone password elsewhere",
+            "machine github.com login someone password elsewhere\n{entry}\n",
+            id = "unterminated"
+        ),
+        param(
+            '# Logins\nmachine github.com login someone password "two words"\n\n'
+            "macdef init\ncd /pub\nuser anonymous\n\n",
+            '# Logins\nmachine github.com login someone password "two words"\n\n'
+            "macdef init\ncd /pub\nuser anonymous\n\n{entry}\n",
+            id = "appended"
+        ),
+        param(
+            "machine github.com login someone password #hash\n"
+            "default login anonymous password me\n",
+            "machine github.com login someone password #hash\n{entry}\n"
+            "default login anonymous password me\n",
+            id = "default"
+        ),
+        param(
+            "# Logins\nmachine example.org\n  login old\n  account held\n"
+            '  password stale\n# GitHub\nmachine github.com password "a b"\n',
+            '# Logins\n{entry}\n# GitHub\nmachine github.com password "a b"\n',
+            id = "replaced"
+        ),
+        param(
+            "machine a.org login x password y machine example.org login old password "
+            "stale machine b.org login z password w",
+            "machine a.org login x password y {entry} machine b.org login z password w",
+            id = "one-line"
+        ),
+        param(
+            "machine example.org user old password stale\n# kept\n",
+            "{entry}\n# kept\n",
+            id = "user"
+        ),
+        param(
+            "machine github.com login",
+            "machine github.com login\n{entry}\n",
+            id = "valueless"
+        ),
+        param(
+            "machine example.org login first password one\n"
+            "machine example.org login second password two\n",
+            "machine example.org login first password one\n{entry}\n",
+            id = "twice"
+        )
+    ]
+)
+def test_saving_an_entry_leaves_every_other_line_as_it_was(
+    after  : str,
+    before : str | None
+):
+    """
+    Asserts that a save replaces the last entry naming the machine, which
+    is the one `netrc` reads, or writes one ahead of the `default` entry or
+    after the last line where none names it, keeping every comment, quoted
+    value, macro, and `default` entry byte for byte, in a file readable by
+    its owner alone.
+    """
+    if before is not None:
+        netrc_path().write_text(before, encoding="utf-8")
+
+    NetrcFile().save("example.org", "jybbs", "secret")
+
+    assert netrc_path().read_text(encoding="utf-8") == after.format(
+        entry = "machine example.org\n\tlogin jybbs\n\tpassword secret"
+    )
+    assert netrc_path().stat().st_mode & 0o777 == 0o600
+
+
+def test_saving_into_a_file_netrc_cannot_read_leaves_what_it_holds():
+    """
+    Asserts that a file the standard library cannot read stops the save
+    before anything is written to it.
+    """
+    netrc_path().write_text("machine\n", encoding="utf-8")
+
+    with raises(NetrcParseError):
+        NetrcFile().save("example.org", "jybbs", "secret")
+
+    assert netrc_path().read_text(encoding="utf-8") == "machine\n"

@@ -31,8 +31,9 @@ from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Quality
 from tidemark.storage.store   import Store
 from tidemark.swot            import schemas
+from tidemark.swot.exceptions import Unserved
 from tidemark.swot.frames     import Orbit, SampleSchema, TrackSchema
-from tidemark.swot.schemas    import Granule, Listing, OpendapPass, Reach, Subset, Tally, Unserved
+from tidemark.swot.schemas    import Granule, Listing, OpendapPass, Reach, Subset, Tally
 
 
 class Stalled(Executor):

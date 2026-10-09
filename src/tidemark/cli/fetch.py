@@ -11,9 +11,10 @@ from requests           import RequestException
 from rich.progress      import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeRemainingColumn
 from typing             import Annotated
 
-from tidemark.cli.login      import Strategy, cli
-from tidemark.gauges.catalog import Catalog
-from tidemark.swot.schemas   import Listing, Subset, Tally
+from tidemark.cli.login          import cli, logging_in
+from tidemark.credentials.logins import EarthdataLogin
+from tidemark.gauges.catalog     import Catalog
+from tidemark.swot.schemas       import Listing, Subset, Tally
 
 
 def gauges(
@@ -149,12 +150,13 @@ def swot(*, threads: int = 64) -> int | str:
         return 1
 
     subset.prepare()
-    absent = subset.absent(listing)
-
-    if absent and (refused := Strategy.obtained()) is not None:
-        return refused
-
+    absent  = subset.absent(listing)
     console = cli().console
+
+    if absent:
+        with logging_in(EarthdataLogin) as login:
+            if line := login.obtained():
+                console.print(line)
 
     with ProcessPoolExecutor() as cores:
         with Progress(

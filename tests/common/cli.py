@@ -1,19 +1,13 @@
 """
-Holds the runner the command's tests share and the record it returns,
-beside `account`, which poses the login `earthaccess.login` returns, and the
-rejection and the missing login it raises in place of one.
+Holds the runner the command's tests share and the record it returns.
 """
 
-from datetime               import date
-from earthaccess            import Auth
-from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
-from functools              import partial
-from pydantic               import BaseModel
-from pytest                 import raises
-from rich.console           import Console
+from functools    import partial
+from pydantic     import BaseModel
+from pytest       import raises
+from rich.console import Console
 
-from tidemark.cli       import app
-from tidemark.cli.login import Login
+from tidemark.cli import app
 
 
 class CliRun(BaseModel, extra="forbid", frozen=True):
@@ -46,49 +40,6 @@ class CliRun(BaseModel, extra="forbid", frozen=True):
             whatever width the console wrapped it to.
         """
         return " ".join(self.output.split())
-
-
-def account(
-    expires  : date | None = None,
-    token    : str | None  = None,
-    username : str | None  = None
-) -> Login:
-    """
-    Poses the login `earthaccess.login` returns.
-
-    Returns:
-        The `Auth` that call returns, carrying the account `username`, the
-        access token `token`, and `expires` written the way Earthdata's
-        token response writes it.
-    """
-    login       = Auth()
-    login.token = {
-        "access_token"    : token,
-        "expiration_date" : expires and f"{expires:%m/%d/%Y}"
-    }
-    login.username = username
-
-    return login
-
-
-def rejection(answered: str = "rejected") -> LoginAttemptFailure:
-    """
-    Builds the rejection `earthaccess` raises when Earthdata turns a login
-    down, carrying `answered` beneath the framing line the library writes
-    above whatever Earthdata answered.
-    """
-    return LoginAttemptFailure(
-        f"Authentication with Earthdata Login failed with:\n{answered}"
-    )
-
-
-def unavailable() -> LoginStrategyUnavailable:
-    """
-    Builds what `earthaccess` raises when a strategy has no login to
-    read, which an unset variable pair and a missing `~/.netrc` entry both
-    produce.
-    """
-    return LoginStrategyUnavailable("unset")
 
 
 def invoke(*argv: str) -> CliRun:
