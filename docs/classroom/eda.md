@@ -28,7 +28,7 @@ The map shows every gauge in the station catalog under the strips of water that 
 | *Every low-cost gauge but Scarborough publishes QARTOD quality flags, and the USGS gauges publish none* | **[A Reading and Its Flags](https://tidemark.fyi/sources/series#a-reading-and-its-flags)** |
 | *The USGS gauges read every six minutes, the Greenstream gauges every six or fifteen, and a Hohonu gauge anywhere from every half minute to every twelve minutes, and the interval can change partway through a series* | **[A Reading and Its Flags](https://tidemark.fyi/sources/series#a-reading-and-its-flags)** |
 | *Each Hohonu gauge's flood thresholds are given both above NAVD 88 and as a distance to the water, and each pair adds up to the sensor elevation the network uses* | **[Reading the Sensor Type](https://tidemark.fyi/sources/coverage#reading-the-sensor-type)** |
-| *In October 2024, the elevations the network used for the two Machias sensors sat 12.5 cm above and 5.2 cm below today's, so each changed partway through its record* | [The Hohonu dashboard](https://dashboard.hohonu.io/) |
+| *Between 2024-09-27 and 2024-10-02, the sensor elevation the network uses rose from 4.121 m to 5.160 m for the Machias ultrasonic, where it has stayed, and from 4.212 m to 5.261 m for the radar, whose elevation has been 5.087 m since a new sensor replaced the old one on 2025-10-20* | The history of each sensor's elevation that the [Hohonu dashboard](https://dashboard.hohonu.io/)'s own backend serves, rather than the [API](https://hohonu.readme.io/reference/viewwaterlevel) Hohonu documents |
 | *The Fore River sensor has no water beneath it at a spring low tide* | [Its dashboard page](https://dashboard.hohonu.io/station/hohonu-191) |
 
 ## The Anchors
