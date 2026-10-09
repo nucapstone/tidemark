@@ -27,9 +27,19 @@ The map shows every gauge in the station catalog under the strips of water that 
 | *Every gauge publishes a water surface elevation above NAVD 88, not its distance down to the water* | **[A Reading and Its Flags](https://tidemark.fyi/sources/series#a-reading-and-its-flags)** |
 | *Every low-cost gauge but Scarborough publishes QARTOD quality flags, and the USGS gauges publish none* | **[A Reading and Its Flags](https://tidemark.fyi/sources/series#a-reading-and-its-flags)** |
 | *The USGS gauges read every six minutes, the Greenstream gauges every six or fifteen, and a Hohonu gauge anywhere from every half minute to every twelve minutes, and the interval can change partway through a series* | **[A Reading and Its Flags](https://tidemark.fyi/sources/series#a-reading-and-its-flags)** |
-| *Each Hohonu gauge's flood thresholds are given both above NAVD 88 and as a distance to the water, and each pair adds up to within 0.01 ft of the sensor elevation the network uses at the eight other gauges whose current elevation the dashboard's backend gives, whereas both Machias pairs sum 0.16 ft (4.9 cm) above it* | **[The Surveyed Elevation](https://tidemark.fyi/sources/coverage#the-surveyed-elevation)** |
-| *Between 2024-09-27 and 2024-10-02 both Machias sensors were raised about a meter, the sensor elevation the network uses rising from 13.52 ft (4.121 m) to 16.93 ft (5.160 m) for the ultrasonic, where it has stayed, and from 13.82 ft (4.212 m) to 17.26 ft (5.261 m) for the radar, whose replacement sensor has read from 16.69 ft (5.087 m) since 2025-10-20. The published levels show no step at either change* | The installation history the [Hohonu dashboard](https://dashboard.hohonu.io/)'s own backend serves for each sensor, rather than the [API](https://hohonu.readme.io/reference/viewwaterlevel) Hohonu documents, which the readings at zero distance in the [NERACOOS ERDDAP](https://data.neracoos.org/erddap/) match within 3 mm |
+| *Each Hohonu gauge's flood thresholds are given both above NAVD 88 and as a distance to the water, and each pair adds up to within 0.01 ft of the sensor elevation the network uses wherever the dashboard's installation history gives that elevation, except at Machias, where the pair at each sensor adds up to 0.16 ft (4.9 cm) more* | **[The Surveyed Elevation](https://tidemark.fyi/sources/coverage#the-surveyed-elevation)** |
 | *The Fore River sensor has no water beneath it at a spring low tide* | [Its dashboard page](https://dashboard.hohonu.io/station/hohonu-191) |
+
+## The Machias Sensors
+
+Both sensors at Machias, which **[The Machias Pair](https://tidemark.fyi/sources/coverage#the-machias-pair)** describes, were raised about a meter between 2024-09-27 and 2024-10-02, and a new sensor took over the radar's record from 2025-10-20. The installation history behind the dashboard pages of the [radar](https://dashboard.hohonu.io/station/hohonu-149) and the [ultrasonic](https://dashboard.hohonu.io/station/hohonu-148) gives the sensor elevation the network used in each period, above NAVD 88.
+
+| **Sensor** | **Until 2024-09-27** | **From 2024-10-02** | **From 2025-10-20** |
+|---|---|---|---|
+| Radar | 4.212 m | 5.261 m | 5.087 m, under a new sensor |
+| Ultrasonic | 4.121 m | 5.160 m | *Unchanged* |
+
+We found that the water surface elevations the [NERACOOS ERDDAP](https://data.neracoos.org/erddap/) publishes for both sensors move no more than a few centimeters against NOAA's gauge at [Cutler](https://tidesandcurrents.noaa.gov/stationhome.html?id=8411060) at either change, where an elevation left unchanged would have shown a step of about a meter.
 
 ## The Anchors
 
