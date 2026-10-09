@@ -34,6 +34,8 @@ RELEASED = {
     "number"      : 4,
     "title"       : "0.4"
 }
+
+HELD    = {64: RELEASED, 99: None}
 RESUMED = {"milestones": (RELEASED, NEXT), "moved": (99,), "releases": (False,)}
 
 
@@ -41,8 +43,9 @@ RESUMED = {"milestones": (RELEASED, NEXT), "moved": (99,), "releases": (False,)}
 def answered(fp: FakeProcess, listed: Lister) -> Answerer:
     """
     Answers every command the rollover sends through `fp`, where the open
-    issues and pull requests are `ITEMS` and the milestone the rollover
-    opens is number 5.
+    issues and pull requests are `ITEMS`, each in the milestone `HELD` gives
+    it until an earlier run moved it, and the milestone the rollover opens
+    is number 5.
 
     Returns:
         A function that registers those answers beside the open milestones,
@@ -75,7 +78,10 @@ def answered(fp: FakeProcess, listed: Lister) -> Answerer:
         listed(
             "issues?state=open",
             [
-                {"milestone": NEXT if number in moved else None, "number": number}
+                {
+                    "milestone" : NEXT if number in moved else HELD[number],
+                    "number"    : number
+                }
                 for number in ITEMS
             ]
         )
