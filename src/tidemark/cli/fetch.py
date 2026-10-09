@@ -75,10 +75,13 @@ def gauges(
     at once, with every request to the Data API and to the CO-OPS data
     inventory paced at one a second across them all. A first fetch asks
     for each month the CO-OPS data inventory lists six-minute water levels
-    in, and a rerun for each month past the newest reading held and, at a
-    station NOAA still operates, for each month holding a reading NOAA has
-    not yet verified. A terminal shows a bar for each NOAA station counting
-    its months.
+    in, and a rerun for each month past the newest reading held and, at
+    a station NOAA still operates, for each month holding a reading NOAA
+    has not yet verified. A terminal shows a bar for each NOAA station
+    counting its months. A NOAA station's elevation lands on NAVD 88,
+    or in `mllw_meters` above mean lower low water at Bar Harbor, beside
+    `sigma_meters`, the four `coops_` flags, and `verified`, which every
+    other gauge leaves empty.
 
     Prints one line for each gauge as its series lands, naming how many
     readings it fetched and the days its series now spans, and one line
