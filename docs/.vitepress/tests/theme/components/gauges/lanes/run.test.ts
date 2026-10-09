@@ -125,4 +125,18 @@ describe('the dot’s run while the site’s drawings hold', () => {
     frames(3)
     expect([still === held, held === to, run.travelled.value]).toStrictEqual([true, false, to])
   })
+
+  test.each([
+    { after: 'pauses it', settle: (run: Run) => { frames(0.5); run.toggle() } },
+    { after: 'drags it',  settle: (run: Run) => { frames(3); run.seek(0.5, false) } }
+  ])('keeps the dot where a reader $after once the drawings hold and play again', async ({ settle }) => {
+    const run = running()
+    run.lay(COURSE)
+    settle(run)
+    const stood = run.travelled.value
+    await holding()
+    await holding(false)
+    frames(3)
+    expect([run.travelled.value, run.playing.value]).toStrictEqual([stood, false])
+  })
 })
