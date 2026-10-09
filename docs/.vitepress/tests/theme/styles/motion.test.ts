@@ -48,8 +48,7 @@ const HELD = SHEETS.rules.filter(rule => rule.attributes.some(({ name }) => name
 /**
  * Every rule of the theme's sheets that runs an animation for good.
  */
-const LOOPING = SHEETS.rules.filter(rule =>
-  rule.declared.some(one => one.name === 'animation' && one.values.includes('infinite')))
+const LOOPING = SHEETS.rules.filter(rule => rule.declared.some(one => one.loops))
 
 describe('the switch in the bar beside the scheme switch', () => {
   it('stands as far from what comes before it as the default theme keeps on either side '
@@ -75,5 +74,14 @@ describe('the switch in the bar beside the scheme switch', () => {
 describe('the site’s pause across the sheets', () => {
   it('holds every animation that loops for good under the attribute the pause sets on the root', () => {
     expect([classesOf(HELD), LOOPING.length > 0]).toStrictEqual([classesOf(LOOPING), true])
+  })
+
+  it('reads a loop wherever a sheet writes one, as a shorthand or an iteration count, past '
+   + 'a custom property', () => {
+    const read = Sheet.read('.a { animation-iteration-count: infinite } '
+                          + '.b { animation: x 1s linear infinite } '
+                          + '.c { animation: x var(--t) linear infinite } .d { animation: x 1s }')
+    expect(read.rules.map(rule => rule.declared.some(one => one.loops)))
+      .toStrictEqual([true, true, true, false])
   })
 })

@@ -38,10 +38,11 @@ export class Playing {
 
   /**
    * Holds the place the keyboard's focus stands on, as pointing at it does, or
-   * lets it go once the focus leaves the plate.
+   * lets it go once the focus leaves the plate, where the focus is what holds
+   * it.
    */
   readonly focus = (place?: Place): void => {
-    this.#hold(place, true)
+    if (place || this.focused.value) this.#hold(place, true)
   }
 
   /**

@@ -41,7 +41,7 @@ export class Run {
     this.#run = run
     watch(this.#paused, held => {
       if (held) this.#clock.stop()
-      else if (this.playing.value) this.#clock.start()
+      else if (this.#move) this.#clock.start()
     })
   }
 
@@ -135,6 +135,7 @@ export class Run {
 
   #halt(): void {
     this.#clock.stop()
+    this.#move         = undefined
     this.playing.value = false
   }
 }

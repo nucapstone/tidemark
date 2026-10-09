@@ -8,6 +8,7 @@ import { frames, test } from '../../../../common/mounting.ts'
 
 const NETWORK = new Network()
 const PLACE   = NETWORK.most[0]!
+const OTHER   = NETWORK.places.find(place => place !== PLACE)!
 
 /**
  * How many frames the clock has asked the browser for.
@@ -64,6 +65,26 @@ describe('the keyboard’s focus on a place', () => {
     playing.focus(PLACE)
     playing.point(PLACE)
     expect([playing.moment.focused, playing.moment.pointed]).toStrictEqual([false, PLACE])
+  })
+
+  test('keeps a pointer’s hold on another place once the focus leaves the plate', () => {
+    const playing = new Playing(NETWORK)
+    playing.focus(PLACE)
+    playing.point(OTHER)
+    playing.focus()
+    expect([playing.moment.focused, playing.moment.pointed]).toStrictEqual([false, OTHER])
+  })
+
+  test('leaves the cycle running on once the focus leaves after a pointer has let its place go', () => {
+    const playing = new Playing(NETWORK)
+    const ran     = new Cycle(NETWORK, 3)
+    playing.start()
+    playing.focus(PLACE)
+    playing.point(OTHER)
+    playing.point()
+    playing.cycle.value = ran
+    playing.focus()
+    expect(playing.moment.cycle).toBe(ran)
   })
 
   test.each([

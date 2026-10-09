@@ -62,6 +62,13 @@ const literalTimes = (value: unknown): string[] =>
       : undefined)
 
 /**
+ * Whether a parsed value runs an animation for good at any depth, as the
+ * iteration count the parser reads it into or as a token it leaves in a run.
+ */
+const loopsIn = (value: unknown): boolean => picked(value, ({ type, value: held }) =>
+  type === 'infinite' || type === 'ident' && held === 'infinite' ? true : undefined).length > 0
+
+/**
  * The name the parser files a declaration under, meaning a custom property's
  * own name, the property whose value it leaves as a token run, or the property
  * it parses.
@@ -131,13 +138,14 @@ export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, typ
  * One declaration a rule makes, read once, as the name the parser files it
  * under beside what its value holds, meaning the custom properties it reads,
  * its literal times, its lengths, keywords, and numeric font weights, its
- * colors, the bare numbers it holds at any depth, a percentage it sets, and the
- * bare number it sets.
+ * colors, the bare numbers it holds at any depth, a percentage it sets, the
+ * bare number it sets, and whether it runs an animation for good.
  */
 export class Declared {
   readonly amount  : number | undefined
   readonly colors  : string[]
   readonly keyword : string | undefined
+  readonly loops   : boolean
   readonly name    : string
   readonly numbers : number[]
   readonly percent : number | undefined
@@ -153,6 +161,7 @@ export class Declared {
     this.amount  = amountOf(setting)
     this.colors  = colorsIn(setting.value)
     this.keyword = keywordOf(setting)
+    this.loops   = loopsIn(setting.value)
     this.name    = nameOf(setting)
     this.numbers = numbersIn(setting.value)
     this.percent = shown?.type === 'percentage' ? Math.round(shown.value * 10_000) / 100 : undefined

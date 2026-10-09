@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
-import { nextTick }               from 'vue'
+import { h, nextTick }            from 'vue'
+import { renderToString }         from 'vue/server-renderer'
 
-import { MotionSwitch } from '../../../theme/components/motion.ts'
-import { MOTION_KEY }   from '../../../theme/motion.ts'
-import { asking, test } from '../../common/mounting.ts'
+import { MotionSwitch }          from '../../../theme/components/motion.ts'
+import { MOTION_KEY }            from '../../../theme/motion.ts'
+import { asking, holding, test } from '../../common/mounting.ts'
 
 /**
  * What a reader meets on the switch, as its state, its name, its hint, and
@@ -40,5 +41,11 @@ describe('the switch that holds and plays the drawings', () => {
     const switched = mount(MotionSwitch)
     await nextTick()
     expect(read(switched)[0]).toBe('false')
+  })
+
+  test('renders on for the server whatever the reader chose, so the page hydrates as it was '
+     + 'rendered', async () => {
+    await holding()
+    expect(await renderToString(h(MotionSwitch))).toContain('aria-checked="true"')
   })
 })
