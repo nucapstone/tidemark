@@ -1,13 +1,13 @@
 """
-Holds the records the `lock:lift` task reads out of what each manager and
-each audit reports, meaning `Published`, the latest release `gh release
-view` names for a GitHub repository, `Tags`, the commit each of its tags
-names as `git ls-remote` lists them, `Remote`, one version `mise ls-remote`
-lists for a tool, `Pylock`, the lockfile `uv pip compile` writes in the
-format PEP 751 sets out, `Vulnerability`, one advisory `uv audit` reports,
-and `Advisory`, one advisory `bun audit` reports, beside `audit`, which
-reads either audit's report. `Published` reads through `GhCall` from
-`task_io`, which the editable install puts on the path, so the module
+Holds the records the `lock:lift` and `gha:roll` tasks read out of what
+each manager and each audit reports, meaning `Published`, the latest release
+`gh release view` names for a GitHub repository, `Tags`, the commit each of
+its tags names as `git ls-remote` lists them, `Remote`, one version `mise
+ls-remote` lists for a tool, `Pylock`, the lockfile `uv pip compile` writes
+in the format PEP 751 sets out, `Vulnerability`, one advisory `uv audit`
+reports, and `Advisory`, one advisory `bun audit` reports, beside `audit`,
+which reads either audit's report. `Published` reads through `GhCall`
+from `task_io`, which the editable install puts on the path, so the module
 imports only inside a checkout.
 """
 

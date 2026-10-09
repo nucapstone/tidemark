@@ -278,6 +278,27 @@ def test_a_milestone_github_refuses_to_open_moves_nothing(
     assert not any("PATCH" in command for command in fp.calls)
 
 
+def test_each_finding_a_description_fails_on_is_printed(
+    capsys       : CaptureFixture[str],
+    descriptions : dict[str, Path],
+    load_task    : TaskLoader
+):
+    """
+    Asserts that a description the lint fails names each finding on standard
+    error, so the refusal says which line to rewrite. The task loads inside
+    the test, so the `stderr` it imports is the stream `capsys` reads.
+    """
+    descriptions["closing"].write_text(
+        "The release \N{EM DASH} that shipped.\n",
+        encoding = "utf-8"
+    )
+
+    with raises(SystemExit):
+        load_task(".mise/tasks/gha/roll.py").main(**descriptions)
+
+    assert f"{descriptions['closing']}:1:" in capsys.readouterr().err
+
+
 def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
     """
     Asserts that `mise run gha:roll` asks for confirmation before the task

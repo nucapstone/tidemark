@@ -66,7 +66,7 @@ A `### Requirements` header and its numbered scaffold earn their place only when
 
 - Tests are standard work on every spec, so they never count toward the threshold and never stand as a numbered requirement
 - A ticket carries one coherent deliverable of three or more steps rather than one step apiece, so a loader's fetch slice, its caching slice, and its catalog slice are requirements inside the loader ticket rather than tickets of their own, whereas a docs-only or figure-only ticket earns its place only as a substantial self-contained deliverable
-- A bump spec names, in one sentence, the version it moves to and the release draft the new version keeps current (*"Bump the package to `0.2.0` so each merge refreshes the release draft"*), and leaves the lockfile and the citation out, since `mise bump` updates both along with the manifest
+- The weekly bump issue takes the one fixed body at `.claude/skills/file/bump.md`, which `/file bump` fills with the version the open milestone ships
 - The opening verb varies across the numbered requirements, and the section closes on its last one, adding no summary, recap, or test-pinning line beneath
 
 ## The Checks a Spec Takes

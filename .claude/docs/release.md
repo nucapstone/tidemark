@@ -6,7 +6,7 @@ The tag and the manifest version are both plain numeric semver (*`0.2.0`*) with 
 
 ## Opening the Week
 
-1. File the bump issue through `/file` with the next minor release (*`/file 0.5.0`*), which fills the one fixed body at `.claude/skills/file/bump.md` with that version and files it into the milestone the last rollover opened, then create its worktree per `.claude/docs/git-workflow.md` → Creating an Issue Worktree.
+1. File the bump issue through `/file bump`, which fills the one fixed body at `.claude/skills/file/bump.md` with the version the milestone the last rollover opened ships (*`0.5.0` for `0.5`*) and files it into that milestone, then create its worktree per `.claude/docs/git-workflow.md` → Creating an Issue Worktree.
 
 2. Take the bump from its branch to its pull request per `.github/CONTRIBUTING.md` → Releasing Every Week, and confirm the version the package reports once `mise bump` has run:
 
@@ -14,7 +14,7 @@ The tag and the manifest version are both plain numeric semver (*`0.2.0`*) with 
    mise x -- tidemark --version
    ```
 
-   The user squash-merges it ahead of every other pull request that week, per `CLAUDE.md` → Hard Rules, because `gha:cut` fails every push to `main` from the moment a release is published until the version moves, and the draft that lists the week's merges exists only once the bump has merged. Remove the worktree with `/cleanup <N>` once it merges.
+   Remove the worktree with `/cleanup <N>` once the user merges it, per `CLAUDE.md` → Hard Rules.
 
 3. Open the draft from the Releases page once the merge fires `.github/workflows/draft.yml`, whose paths `.claude/docs/ci.md` → The Draft on Every Merge sets out, and recover a deleted draft either by letting the next merge land or through `workflow_dispatch` under Actions → 🌊 Draft → Run workflow.
 
@@ -32,7 +32,7 @@ The tag and the manifest version are both plain numeric semver (*`0.2.0`*) with 
 
    The task refuses a description that fails `drafts:lint` or holds no text, because a description sent from a file never written blanks the milestone's. It reads the open milestone named for the minor line of the latest published release (*`0.4` for `0.4.0`*), and refuses where no such milestone has a due date, which holds once the rollover has run.
 
-4. Once the user approves, run the same command without `--dry-run`. The task opens the next minor release's milestone (*`0.5` after `0.4`*), due a week after the released one, moves every open issue and pull request into it by number, and then closes the released milestone, which does not close on its own even at 100% completion. It sends the due date at noon UTC, because GitHub keeps only the calendar date of `due_on` and a midnight UTC timestamp reads back as the day before, and it stops before moving anything where GitHub reads the date back as another day.
+4. Once the user approves, run the same command without `--dry-run`. The task opens the next minor release's milestone (*`0.5` after `0.4`*), due a week after the released one, moves every open issue and pull request into it by number, and then closes the released milestone, which does not close on its own even at 100% completion. It sends the due date at noon UTC, because GitHub keeps only a calendar date for `due_on`, read in a time zone behind UTC, so a midnight UTC timestamp reads back as the day before, and it stops before moving anything where GitHub reads the date back as another day.
 
 ## GitHub's Draft Semantics
 

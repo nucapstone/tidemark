@@ -53,7 +53,7 @@ Emma Morse is the team lead. Each of us leads the area our background suits best
 
 ## Milestones
 
-Each milestone ships as a release before the Thursday class, and its issues carry the [milestone](https://github.com/nucapstone/tidemark/milestones) of the same name.
+Each milestone ships as a release before the Thursday class, and every open issue sits in the one open [milestone](https://github.com/nucapstone/tidemark/milestones), moving to the next on each release day until a release ships it.
 
 | **Release** | **Date** | **Scope** | **Leads** | **Issues** |
 |---|---|---|---|---|

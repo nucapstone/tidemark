@@ -1,10 +1,10 @@
 ---
 name: file
 description: File an unfiled tidemark spec as a GitHub issue, or replace the body of an issue already filed, which is the one route either change takes. Checks the draft through `drafts:lint` and the writing style, raises the approval modal, files or replaces the body, wires each `depends` entry as a blocking edge, and reads the issue back against the draft. Invoke when the user asks to file a spec, file a folder of specs, file the weekly bump issue, or edit an issue's body.
-argument-hint: <an unfiled spec's path such as docs/unfiled/landing-page.md, the version a weekly bump moves to such as 0.5.0, or an issue number such as 12>
+argument-hint: <an unfiled spec's path such as docs/unfiled/landing-page.md, bump for the weekly bump issue, or an issue number such as 12>
 ---
 
-You are filing an issue spec for `tidemark`, or replacing the body of an issue already filed. The argument is **$ARGUMENTS**, where a path names an unfiled spec under the parent-level `docs/unfiled/`, a version names the weekly bump issue moving the package to it, and a number names an issue on `nucapstone/tidemark`.
+You are filing an issue spec for `tidemark`, or replacing the body of an issue already filed. The argument is **$ARGUMENTS**, where a path names an unfiled spec under the parent-level `docs/unfiled/`, `bump` names the weekly bump issue, and a number names an issue on `nucapstone/tidemark`.
 
 This skill is the one route by which an issue is filed or its body is edited. The Bash hook therefore denies a `gh issue create` or a `gh issue edit` whose body arrives inline, through the editor, through the browser, or through a `gh api` write, and one whose `--body-file` fails the checks `drafts:lint` holds a spec to. Several staged specs file through this skill one at a time, each spec's blockers before the spec that names them.
 
@@ -24,13 +24,13 @@ Every step reads one draft, meaning a Markdown file opening on the frontmatter `
 | **Argument** | **The Draft** |
 |---|---|
 | An unfiled spec's path | *The spec itself, under the parent-level `docs/unfiled/`* |
-| A version | *A scratch file holding `bump.md` beside this skill, the weekly bump issue's one fixed body, with each `<version>` it holds replaced by the version* |
+| `bump` | *A scratch file holding `bump.md` beside this skill, the weekly bump issue's one fixed body, with each `<version>` it holds replaced by the version the one open milestone ships, such as `0.5.0` for `0.5`* |
 | An issue's number | *A scratch file holding the issue's title, labels, and blockers as frontmatter above its current body* |
 
-For a version, write the draft with the version in place of `0.5.0`:
+For `bump`, write the draft from the one open milestone, whose read fails unless exactly one milestone is open:
 
 ```bash
-scratch=$(mktemp -d /tmp/tidemark-file.XXXXXX) && sed 's/<version>/0.5.0/g' .claude/skills/file/bump.md > "$scratch/draft.md" && echo "$scratch"
+scratch=$(mktemp -d /tmp/tidemark-file.XXXXXX) && version=$(gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq 'if length == 1 then .[0].title + ".0" else error("not one open milestone") end') && sed "s/<version>/$version/g" .claude/skills/file/bump.md > "$scratch/draft.md" && echo "$scratch $version"
 ```
 
 For a number, confirm the issue's author against Hard Rule 2 and read its state, since Step 1 treats a closed issue's title differently:
