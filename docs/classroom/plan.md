@@ -85,7 +85,7 @@ In the second half, we update the estimates each week as new passes come in and 
 
 | **Risk** | **Plan** |
 |---|---|
-| The gauges publish water levels, not the distance *d* | *Compare SWOT's height with each gauge's published level, $z - d$, as the lab proposed on [#74](https://github.com/nucapstone/tidemark/issues/74). Since $h - (z - d) = (h + d) - z$, the comparison needs no $d$, and it gives the estimate minus the survey wherever the network computed the level from the surveyed elevation* |
+| The gauges publish water levels, not the distance *d* | *Compare SWOT's height with each gauge's published water level, as the lab proposed on [#74](https://github.com/nucapstone/tidemark/issues/74). Each published level is already the sensor's elevation minus its distance to the water, so the comparison needs no distance readings, as the Approach describes* |
 | The sensor elevation the network uses changed partway through a record | *Read each record whole, since the lab says the levels NERACOOS, NOAA, and USGS publish account for each time a sensor was moved, replaced, or re-leveled. Check each known change of elevation for a jump in SWOT's height minus the level, the kind of jump satellite altimetry has found where a sensor was reinstalled or replaced[^ray2023], as at [Machias](#the-machias-sensors)* |
 | Few anchors can set the overall level | *NOAA removed Wells before SWOT's 21-day orbit began, Bar Harbor has no NAVD 88 tie, and no pass covers the three USGS gauges on the Kennebec. That leaves Eastport, Cutler, Portland, Seavey Island, and Camp Ellis, each with an uncertainty of its own* |
 | The surveys arrive late | *Run the anchor check first, since the anchors' datums are public, and run the survey check once the surveys arrive* |
