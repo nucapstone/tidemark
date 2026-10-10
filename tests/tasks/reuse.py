@@ -54,7 +54,7 @@ def attached() -> dict[str, str]:
 
 def build() -> dict:
     """
-    Reads the `🌊 Build` job of the `🌊 Pages` workflow as its file declares
+    Reads the `🪸 Build` job of the `🌊 Pages` workflow as its file declares
     it.
     """
     return Tree().workflows[Path(".github/workflows/pages.yml")]["build"]
@@ -298,7 +298,7 @@ def test_a_failed_read_of_the_merged_pull_request_stops_the_task(
 
 def test_the_build_job_holds_the_reads_the_reuse_task_makes():
     """
-    Asserts the `🌊 Build` job holds the read permissions the reuse task
+    Asserts the `🪸 Build` job holds the read permissions the reuse task
     reads the merged pull request and its runs through, and that the reuse
     step alone hands `gh` the job's token, since a read GitHub answers with
     an empty listing rather than a refusal would leave every suite running
@@ -322,7 +322,7 @@ def test_the_build_reuses_every_report_a_pull_request_row_attaches(
     load_task: TaskLoader
 ):
     """
-    Asserts the names the `🌊 Build` job passes the reuse task, the report
+    Asserts the names the `🪸 Build` job passes the reuse task, the report
     each pull-request row attaches, and the artifact each summary the tally
     reads are one set, since a report renamed in one of them would be reused
     nowhere and both suites would run on every deploy unnoticed.
@@ -344,7 +344,7 @@ def test_the_build_runs_and_attaches_only_the_suites_whose_report_was_not_reused
     report  : str
 ):
     """
-    Asserts each `🌊 Build` step that runs a suite or attaches its report is
+    Asserts each `🪸 Build` step that runs a suite or attaches its report is
     skipped wherever the reuse task emitted that report, and that the job's
     output for the report names the reused address ahead of the one its own
     upload attached, so a reused suite never runs again, and the summary
@@ -390,7 +390,7 @@ def test_the_outputs_reach_stdout_without_a_runner(
 
 def test_the_tally_reads_the_directory_the_reuse_task_unpacks_into():
     """
-    Asserts the `🌊 Build` step totaling both suites reads each reused
+    Asserts the `🪸 Build` step totaling both suites reads each reused
     report from the directory the reuse step unpacked it into.
     """
     steps = {step.get("id"): split(step.get("run", "")) for step in build()["steps"]}
