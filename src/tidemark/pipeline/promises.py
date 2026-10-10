@@ -15,6 +15,8 @@ from pandera.polars     import Column, DataFrameModel, DataFrameSchema
 from pydantic           import BaseModel
 from typing             import Any, Self, get_args
 
+from tidemark.pipeline.exceptions import Unphrased
+
 
 class Phrase(BaseModel, extra="forbid", frozen=True):
     """
@@ -212,13 +214,6 @@ class Promises(BaseModel, extra="forbid", frozen=True):
             return cls.of(annotation)
 
         return next(filter(None, map(cls.promised, get_args(annotation))), None)
-
-
-class Unphrased(ValueError):
-    """
-    Raised for a check, a flag, or a column no phrase states, naming the
-    schema and what in it went unstated.
-    """
 
 
 # The phrase for each kind of built-in check a column carries, keyed by the
