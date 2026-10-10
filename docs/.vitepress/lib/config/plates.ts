@@ -28,7 +28,7 @@ function plateOf(
   srcDir  : string
 ): plateSchemas.SectionPlate {
   const read = routes.pagesOf(sidebar, slug)
-    .map(({ link, title }) => ({ link, parsed: ParsedPage.read(md, srcDir, `${link.slice(1)}.md`), title }))
+    .map(({ link, title }) => ({ link, parsed: ParsedPage.read(md, srcDir, routes.fileOf(link)), title }))
   const named = ({ link, parsed, title }: (typeof read)[number]): plateSchemas.SectionPage =>
     ({ link, minutes: parsed.minutes(reading), title })
   const plated              = plateSchemas.PLATES[slug]

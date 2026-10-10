@@ -6,12 +6,11 @@ its lines, markers, axes, and figure carry the chrome the site's drawings
 set.
 """
 
-from copy                import copy
-from importlib           import import_module
-from importlib.resources import files
-from matplotlib          import rcParamsDefault, rc_context
-from matplotlib.axes     import Axes
-from matplotlib.colors   import is_color_like, to_rgba
+from copy              import copy
+from importlib         import import_module
+from matplotlib        import rcParamsDefault, rc_context
+from matplotlib.axes   import Axes
+from matplotlib.colors import is_color_like, to_rgba
 from matplotlib.font_manager  import FontProperties, findfont, fontManager, ttfFontProperty
 from matplotlib.ft2font       import FT2Font
 from matplotlib.layout_engine import ConstrainedLayoutEngine
@@ -150,7 +149,7 @@ def test_a_shipped_face_wins_over_a_copy_the_machine_has_installed(
     matplotlib's list of fonts so the one every other test reads is left
     alone.
     """
-    shipped         = files("tidemark.figures") / "fonts/literata/Literata-Regular.ttf"
+    shipped         = Faces().text.file
     installed       = shipped.copy(tmp_path / shipped.name)
     manager         = copy(fontManager)
     manager.ttflist = [ttfFontProperty(FT2Font(str(installed))), *fontManager.ttflist]
@@ -258,6 +257,17 @@ def test_each_face_takes_the_family_its_package_serves(css: str, kind: str):
     Fontsource names with `Variable` after it, and a static face its own.
     """
     assert getattr(Faces(), kind).css == css
+
+
+@mark.parametrize("kind", Faces().order)
+def test_each_face_names_the_file_carrying_its_family(kind: str):
+    """
+    Asserts the file each face names under `fonts/` carries that face's own
+    family, so a chart and the site's preview cards set the face they name.
+    """
+    face = getattr(Faces(), kind)
+
+    assert FontProperties(fname=face.file).get_name() == face.family
 
 
 def test_the_theme_registers_each_face_the_package_ships():

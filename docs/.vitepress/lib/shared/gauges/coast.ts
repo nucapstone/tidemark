@@ -8,11 +8,12 @@ import { CHART, type Chart } from '../drawing/schemas.ts'
 import * as gauges           from './stations.ts'
 import * as svg              from '../svg.ts'
 
-type Located = Pick<gauges.Station, 'latitude' | 'longitude'>
+export type Located = Pick<gauges.Station, 'latitude' | 'longitude'>
 
 export interface Mapping {
-  place : (station: Located) => svg.Point
-  trace : (shape: GeoPermissibleObjects) => string
+  locate : (point: svg.Point) => [number, number]
+  place  : (station: Located) => svg.Point
+  trace  : (shape: GeoPermissibleObjects) => string
 }
 
 interface Placed {
@@ -259,18 +260,26 @@ export const lonLat = ({ latitude, longitude }: Located): [number, number] => [l
 /**
  * Places a gauge on the plate, and traces a shape through the same conformal
  * projection, so every bearing between two gauges is the bearing on the coast
- * and scale varies by about two parts in a hundred across it.
+ * and scale varies by about two parts in a hundred across it, beside the
+ * longitude and latitude a point on the plate stands for.
  *
  * Args:
  *   given : The gauges the map is drawn around, which set its bounds.
  *   spec  : The plate they are drawn on.
  */
-export function mapping(given: readonly gauges.Station[] = gauges.STATIONS, spec: Chart = CHART): Mapping {
+export function mapping(
+  given : readonly gauges.Station[]                  = gauges.STATIONS,
+  spec  : Pick<Chart, 'height' | 'margin' | 'width'> = CHART
+): Mapping {
   const fitted = geoMercator().fitExtent(
     [[spec.margin, spec.margin], [spec.width - spec.margin, spec.height - spec.margin]],
     spread(given)
   )
   const traced = geoPath(fitted).digits(2)
 
-  return { place: station => fitted(lonLat(station))! as svg.Point, trace: shape => traced(shape) ?? '' }
+  return {
+    locate : point => fitted.invert!([...point])!,
+    place  : station => fitted(lonLat(station))! as svg.Point,
+    trace  : shape => traced(shape) ?? ''
+  }
 }

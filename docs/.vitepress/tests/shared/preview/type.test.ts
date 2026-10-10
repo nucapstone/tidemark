@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+
+import { FACES }    from '../../../lib/shared/identity/faces.ts'
+import { PREVIEW }  from '../../../lib/shared/preview/schemas.ts'
+import { SECTIONS } from '../../../lib/shared/site/registries.ts'
+import * as routes  from '../../../lib/shared/site/routes.ts'
+import { SIDEBAR }  from '../../common/pages.ts'
+import { KIT }      from '../../common/preview.ts'
+
+const { numerals, text, title } = KIT.faces
+const FITTING                   = PREVIEW.halo.title
+/**
+ * Every title a section card sets, meaning each section's own name and the
+ * title of every page its sidebar lists.
+ */
+const TITLES = [
+  ...SECTIONS.map(({ label }) => label),
+  ...SECTIONS.flatMap(({ slug }) => routes.pagesOf(SIDEBAR, slug)).map(page => page.title)
+]
+
+describe('a typeface', () => {
+  it.each(Object.entries(FACES))('reads the %s face from the file the package ships it as', (kind, face) => {
+    expect(KIT.faces[kind as keyof typeof FACES].loaded)
+      .toMatchObject({ name: face.family, style: 'normal', weight: 400 })
+  })
+
+  it('measures every letter of the mono face at one advance', () => {
+    expect(numerals.width('MMMM', 20)).toBeCloseTo(numerals.width('iiii', 20), 6)
+  })
+
+  it('measures a run in proportion to its size', () => {
+    expect(text.width('Satellite altimetry', 62)).toBeCloseTo(text.width('Satellite altimetry', 31) * 2, 6)
+  })
+
+  it('adds the space between letters after every letter but the last, as satori does', () => {
+    expect(numerals.width('ABCD', 20, 3) - numerals.width('ABCD', 20)).toBeCloseTo(9, 6)
+  })
+
+  it('stands the baseline of a line one size tall between its top and its foot', () => {
+    expect(numerals.baseline(20) / 20).toBeCloseTo(0.86, 2)
+  })
+
+  it('stands its capitals at the height the face declares', () => {
+    expect(numerals.capitals(100)).toBeCloseTo(73, 0)
+  })
+})
+
+describe('setting a title', () => {
+  it.each(TITLES)('sets “%s” with no line running past its room', named => {
+    const { lines, size } = title.setting(named, FITTING)
+    expect(lines.join(' ')).toBe(named)
+    expect(lines.length).toBeLessThanOrEqual(FITTING.most)
+    expect(Math.max(...lines.map(line => title.width(line, size)))).toBeLessThanOrEqual(FITTING.width)
+    expect(size).toBeGreaterThanOrEqual(FITTING.min)
+  })
+
+  it('takes one line wherever the whole title fits at the largest size', () => {
+    expect(title.setting('Methods', FITTING)).toStrictEqual({ lines: ['Methods'], size: FITTING.max })
+  })
+
+  it('breaks a title over another line before setting it smaller', () => {
+    const { lines, size } = title.setting('The Analysis Graph', FITTING)
+    expect(lines).toStrictEqual(['The Analysis', 'Graph'])
+    expect(size).toBeGreaterThan(FITTING.width / title.width('The Analysis Graph', 1))
+  })
+
+  it('leaves no short word alone on a line', () => {
+    expect(title.setting('Inside the Station Catalog', { ...FITTING, width: 420 }).lines)
+      .toStrictEqual(['Inside the', 'Station Catalog'])
+  })
+
+  it('scales a title no size fits down until its widest line fits, rather than letting it run past', () => {
+    const named           = 'Studies Behind the Comparison of Every Gauge Along the Coast'
+    const { lines, size } = title.setting(named, FITTING)
+    expect(size).toBeLessThan(FITTING.min)
+    expect(Math.max(...lines.map(line => title.width(line, size)))).toBeLessThanOrEqual(FITTING.width)
+  })
+})

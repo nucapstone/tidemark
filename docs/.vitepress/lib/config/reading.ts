@@ -1,12 +1,15 @@
 import fs   from 'node:fs'
 import path from 'node:path'
 
-import type { MarkdownRenderer } from 'vitepress'
+import type { DefaultTheme, MarkdownRenderer } from 'vitepress'
 
 import { drawingOf }     from '../markdown/embedding.ts'
 import { TERM }          from '../markdown/glossary.ts'
 import * as plateSchemas from '../shared/front/plate/schemas.ts'
+import { SECTIONS }      from '../shared/site/registries.ts'
+import * as routes       from '../shared/site/routes.ts'
 import { FIGURE }        from './placements.ts'
+import { rendering }     from './rendering.ts'
 
 type Token = ReturnType<MarkdownRenderer['parse']>[number]
 
@@ -82,6 +85,21 @@ export class ParsedPage {
    */
   get fences(): Token[] {
     return [...this.#opened()].map(([, token]) => token).filter(token => FENCED.has(token.type))
+  }
+
+  /**
+   * The words of the page's first paragraph as plain text, holding no link, no
+   * citation mark, and no emphasis, which leaves out a paragraph holding
+   * nothing but an image.
+   *
+   * Raises:
+   *   Error: Where the page holds no paragraph.
+   */
+  get opening(): string {
+    const [, , inline] = [...this.#opened()].find(([, token, after]) =>
+      token.type === 'paragraph_open' && !imaged(after)) ?? []
+    if (!inline) throw new Error(`${this.#env.relativePath} holds no paragraph to open on`)
+    return inline.children!.filter(piece => WORDED.has(piece.type)).map(piece => piece.content).join('')
   }
 
   /**
@@ -229,3 +247,18 @@ export class ParsedPage {
     return this.#md.renderer.renderInline(kept, this.#md.options, this.#env).trim()
   }
 }
+
+/**
+ * Reads the opening paragraph of every page a section lists, under the file
+ * each page is built from, through a renderer `rendering` releases after.
+ *
+ * Args:
+ *   sidebar : The sidebar the configuration builds from each page's heading.
+ *   srcDir  : The folder the site's pages sit in.
+ */
+export const sectionOpenings = (
+  sidebar : DefaultTheme.SidebarMulti,
+  srcDir  : string
+): Promise<ReadonlyMap<string, string>> => rendering(srcDir, md => new Map(SECTIONS
+  .flatMap(({ slug }) => routes.pagesOf(sidebar, slug).map(({ link }) => routes.fileOf(link)))
+  .map((file): [string, string] => [file, ParsedPage.read(md, srcDir, file).opening])))

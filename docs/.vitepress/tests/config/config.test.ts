@@ -1,13 +1,13 @@
 import path from 'node:path'
 
-import type { PageData, TransformPageContext } from 'vitepress'
-import { describe, expect, it }                from 'vitest'
+import type { PageData, SiteData, TransformContext, TransformPageContext } from 'vitepress'
+import { describe, expect, it }                                          from 'vitest'
 
-import config           from '../../config.ts'
-import { buildNav }     from '../../lib/config/navigation.ts'
-import { PAGES_DIR }    from '../../lib/shared/site/constants.ts'
-import { projectFacts } from '../../lib/shared/site/manifest.ts'
-import { docsDir }      from '../../lib/shared/site/paths.ts'
+import config                    from '../../config.ts'
+import { buildNav }              from '../../lib/config/navigation.ts'
+import { PAGES_DIR, SITE_TITLE } from '../../lib/shared/site/constants.ts'
+import { projectFacts }          from '../../lib/shared/site/manifest.ts'
+import { docsDir }               from '../../lib/shared/site/paths.ts'
 
 const { base, description, homepage } = projectFacts(import.meta.url)
 
@@ -32,6 +32,15 @@ describe('the site configuration', () => {
   it('serves the generated stylesheets and each section’s plate as modules no file stands behind', () => {
     expect(config.vite?.plugins?.map(plugin => (plugin as { name: string }).name))
       .toStrictEqual(['tidemark-stylesheets', 'tidemark-plates'])
+  })
+
+  it('writes a page’s preview tags into its head beside the faces it preloads', async () => {
+    const head = await config.transformHead?.({
+      assets   : [],
+      pageData : { relativePath: 'index.md', title: SITE_TITLE } as PageData,
+      siteData : { lang: 'en-US', title: SITE_TITLE } as SiteData
+    } as unknown as TransformContext)
+    expect(head).toContainEqual(['meta', { content: SITE_TITLE, property: 'og:site_name' }])
   })
 
   it('links every registered section from the navigation bar', () => {

@@ -18,9 +18,8 @@ import { rendering }              from './rendering.ts'
  *   setup   : The setup page's first code block, as `setupBlock` renders it.
  */
 export function frontPage(metaUrl: string, setup: string): PageData['frontmatter'] {
-  const { homepage } = projectFacts(metaUrl)
   const front: Front = {
-    address : new URL(homepage).host,
+    address : projectFacts(metaUrl).host,
     setup   : setup
   }
 

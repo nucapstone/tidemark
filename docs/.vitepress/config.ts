@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitepress'
 
-import { fontPreloads, siteHead }    from './lib/config/head.ts'
+import * as head                     from './lib/config/head.ts'
 import { buildNav, buildSidebar }    from './lib/config/navigation.ts'
 import { pageData }                  from './lib/config/page-data.ts'
 import { buildPlates, plateModules } from './lib/config/plates.ts'
@@ -14,18 +14,20 @@ const { base, description, homepage } = projectFacts(import.meta.url)
 const pages                           = paths.pagesDir(import.meta.url)
 const sidebar                         = await buildSidebar(pages)
 const plates                          = await buildPlates(sidebar, pages)
+const previews                        = await head.Previews.read(import.meta.url, sidebar)
 
 export default defineConfig({
   base              : base,
+  buildEnd          : ({ outDir }) => previews.write(outDir),
   cacheDir          : paths.cacheDir(import.meta.url, 'vitepress'),
   cleanUrls         : true,
   description       : description,
-  head              : siteHead(base),
+  head              : head.siteHead(base),
   markdown          : { config: markdownRules },
   sitemap           : { hostname: homepage },
   srcDir            : PAGES_DIR,
   title             : SITE_TITLE,
-  transformHead     : ({ assets }) => fontPreloads(assets),
+  transformHead     : context => [...head.fontPreloads(context.assets), ...previews.head(context)],
   transformPageData : await pageData(import.meta.url),
 
   themeConfig: {
