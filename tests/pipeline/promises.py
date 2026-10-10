@@ -15,8 +15,9 @@ from pandera.typing.polars import DataFrame as Checked
 from polars                import DataFrame, LazyFrame, col
 from pytest                import mark, param, raises
 
-from tidemark.pipeline.promises import PHRASES, Promises, Unphrased
-from tidemark.pipeline.schemas  import DeclaredStep
+from tidemark.pipeline.exceptions import Unphrased
+from tidemark.pipeline.promises   import PHRASES, Promises
+from tidemark.pipeline.schemas    import DeclaredStep
 
 
 class Cast(DataFrameModel):
