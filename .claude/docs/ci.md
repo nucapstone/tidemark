@@ -100,7 +100,7 @@ A pull request that touches only the site's pages or its `docs/.vitepress/` fold
 | **Piece** | **What It Does** |
 |---|---|
 | `ci.yml`'s filter | Takes `'**'` and excludes the directories only the site reads, so a change anywhere else fires it |
-| `site.yml`'s filter | Names `docs/**`, the site's own tasks and workflow, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
+| `site.yml`'s filter | Names `docs/**`, the faces under `src/tidemark/figures/fonts/` the preview cards are set in, the site's own tasks and workflow, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
 | The shared gate name | Both workflows end on a job named `⚓ All Clear`, so the ruleset requires one check and whichever workflow ran reports it |
 
 - The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, `docs/package.json`, the marks and badge glyphs under `docs/assets/` and `docs/public/`, and the identity page, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason

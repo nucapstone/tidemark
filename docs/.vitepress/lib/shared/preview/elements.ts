@@ -25,8 +25,8 @@ export const at = (x: number, y: number, style: CSSProperties = {}): CSSProperti
   ({ left: x, position: 'absolute', top: y, ...style })
 
 /**
- * An element laid out as a flexible box, which satori requires of every
- * element holding more than one child.
+ * An element laid out as a flexible box, which every card aligns and centers
+ * its parts by.
  */
 export const box = (style: CSSProperties, ...children: JSXNode[]): JSXElement =>
   jsx('div', { children, style: { display: 'flex', ...style } })

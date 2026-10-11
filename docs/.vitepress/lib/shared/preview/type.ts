@@ -75,13 +75,13 @@ export class Typeface {
   }
 
   /**
-   * How far below the top of a line `size` pixels tall its baseline falls, as
-   * satori sets a line at a line height of one, which centers the face's
-   * ascender and descender on the line.
+   * How far below the top of a line `size` pixels tall its baseline falls, to
+   * the whole pixel, as satori sets a line at a line height of one, which
+   * centers the face's ascender and descender on the line.
    */
   baseline(size: number): number {
     const { ascender, descender } = this.#font.hExtents()
-    return size * (1 + (ascender + descender) / this.#upem) / 2
+    return Math.round(size * (1 + (ascender + descender) / this.#upem) / 2)
   }
 
   /**
@@ -127,7 +127,8 @@ export class Typeface {
 
   /**
    * How far `content` runs across at `size` pixels, `spacing` pixels added
-   * between each letter and the next, as satori adds it.
+   * between each letter and the next, as the halo spaces the letters it sets
+   * one by one.
    */
   width(content: string, size: number, spacing = 0): number {
     const run = new Run()

@@ -1,8 +1,9 @@
-import fs   from 'node:fs'
-import path from 'node:path'
+import { createHash } from 'node:crypto'
+import fs             from 'node:fs'
+import path           from 'node:path'
 
-import { ls, put }              from 'cacache'
-import { describe, expect, vi } from 'vitest'
+import { ls, put }                          from 'cacache'
+import { beforeEach, describe, expect, vi } from 'vitest'
 
 import { Cards, TOUCH_ICON } from '../../../lib/shared/preview/cards.ts'
 import * as preview          from '../../../lib/shared/preview/preview.ts'
@@ -17,6 +18,11 @@ const SHOWN = new Map([
 ])
 
 describe('the cards a build writes', () => {
+  beforeEach(() => {
+    vi.mocked(preview.rasterized)
+      .mockImplementation(svg => Promise.resolve(createHash('sha256').update(svg).digest()))
+  })
+
   test('draws every card beside the page naming it, and the touch icon at the root', async ({ checkout }) => {
     const { root } = checkout()
     await new Cards(path.join(root, 'cache'), KIT).write(path.join(root, 'dist'), SHOWN)
@@ -35,6 +41,14 @@ describe('the cards a build writes', () => {
       expect(fs.readFileSync(path.join(root, 'second', 'index.png')))
         .toStrictEqual(fs.readFileSync(path.join(root, 'first', 'index.png')))
     })
+
+  test('draws every card again once a renderer moves to another release', async ({ checkout }) => {
+    const { root } = checkout()
+    const cache    = path.join(root, 'cache')
+    await new Cards(cache, KIT).write(path.join(root, 'first'), SHOWN)
+    await new Cards(cache, KIT, 'satori@0.0.0').write(path.join(root, 'second'), SHOWN)
+    expect(vi.mocked(preview.rasterized)).toHaveBeenCalledTimes(SHOWN.size * 2)
+  })
 
   test('drops every card the build did not write from the cache', async ({ checkout }) => {
     const { root } = checkout()

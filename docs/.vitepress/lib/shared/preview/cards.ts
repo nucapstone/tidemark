@@ -28,12 +28,14 @@ export const TOUCH_ICON = 'apple-touch-icon.png'
  * that drew it.
  */
 export class Cards {
-  readonly kit    : Kit
-  readonly #cache : string
+  readonly kit        : Kit
+  readonly #cache     : string
+  readonly #renderers : string
 
-  constructor(cache: string, kit: Kit) {
-    this.#cache = cache
-    this.kit    = kit
+  constructor(cache: string, kit: Kit, renderers = RENDERERS) {
+    this.#cache     = cache
+    this.kit        = kit
+    this.#renderers = renderers
   }
 
   /**
@@ -67,7 +69,7 @@ export class Cards {
   async write(outDir: string, cards: ReadonlyMap<string, preview.Previewed>): Promise<void> {
     const kept = new Set(await Promise.all([...cards].map(async ([card, shown]) => {
       const svg  = await shown.drawn(this.kit)
-      const key  = createHash('sha256').update(svg).update(RENDERERS).digest('hex')
+      const key  = createHash('sha256').update(svg).update(this.#renderers).digest('hex')
       const held = await get.info(this.#cache, key)
       const png  = held ? (await get(this.#cache, key)).data : await preview.rasterized(svg)
       const file = path.join(outDir, card)

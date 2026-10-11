@@ -32,12 +32,12 @@ describe('a typeface', () => {
     expect(text.width('Satellite altimetry', 62)).toBeCloseTo(text.width('Satellite altimetry', 31) * 2, 6)
   })
 
-  it('adds the space between letters after every letter but the last, as satori does', () => {
+  it('adds the space between letters after every letter but the last', () => {
     expect(numerals.width('ABCD', 20, 3) - numerals.width('ABCD', 20)).toBeCloseTo(9, 6)
   })
 
   it('stands the baseline of a line one size tall between its top and its foot', () => {
-    expect(numerals.baseline(20) / 20).toBeCloseTo(0.86, 2)
+    expect(numerals.baseline(20)).toBe(17)
   })
 
   it('stands its capitals at the height the face declares', () => {
@@ -64,7 +64,15 @@ describe('setting a title', () => {
     expect(size).toBeGreaterThan(FITTING.width / title.width('The Analysis Graph', 1))
   })
 
-  it('leaves no short word alone on a line', () => {
+  it('leaves no short word alone on a line, setting the title smaller instead', () => {
+    expect(title.setting('The Unsurveyed', FITTING).lines).toStrictEqual(['The Unsurveyed'])
+  })
+
+  it('takes the most even of the breaks that fit at a size', () => {
+    expect(title.setting('Where a Gauge Sits', FITTING).lines).toStrictEqual(['Where a', 'Gauge Sits'])
+  })
+
+  it('takes the break setting a title narrowest where no size fits', () => {
     expect(title.setting('Inside the Station Catalog', { ...FITTING, width: 420 }).lines)
       .toStrictEqual(['Inside the', 'Station Catalog'])
   })

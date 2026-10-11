@@ -24,6 +24,7 @@ describe('a preview card', () => {
   it('rasterizes a card to a PNG the size of its SVG', async () => {
     const png = await preview.rasterized(await SECTION.drawn(KIT))
     expect(sized(png)).toStrictEqual([PREVIEW.width, PREVIEW.height])
+    expect(sized(png)).toStrictEqual([1200, 630])
   })
 
   it.each([
@@ -39,7 +40,8 @@ describe('a preview card', () => {
 })
 
 describe('the touch icon', () => {
-  it('is a square the size the preview sets', async () => {
+  it('is a square the size the preview sets, at least the 108 pixels a side TN3156 sets', async () => {
     expect(sized(await preview.touchIcon(KIT))).toStrictEqual([PREVIEW.icon, PREVIEW.icon])
+    expect(PREVIEW.icon).toBeGreaterThanOrEqual(108)
   })
 })

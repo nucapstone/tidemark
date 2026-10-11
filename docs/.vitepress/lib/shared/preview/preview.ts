@@ -42,7 +42,7 @@ export class Previewed {
       ? `${title}, a page of the ${section.label} section of ${SITE_TITLE}, section ${section.place} of `
       + `${section.total}, over its monogram lit on a night horizon inside a halo lettered ${edition}`
       : `The ${SITE_TITLE} wordmark and tagline across a chart of the Maine coast marking every tide gauge `
-      + `it compares, beside a cartouche naming ${edition}`
+      + `the catalog carries, beside a cartouche naming ${edition}`
   }
 
   /**
