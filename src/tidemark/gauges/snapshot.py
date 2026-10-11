@@ -93,15 +93,17 @@ class GithubLogin(BaseModel, extra="forbid", frozen=True):
 
 class Unseeded(Exception):
     """
-    Raised where a fetch can read no snapshot to seed from, carrying the
-    line saying why.
+    Raised where a fetch seeds no station from a snapshot, since none can be
+    read or the one read holds none of the empty stations, carrying the line
+    saying why.
     """
 
     def fallback(self, months: int) -> str:
         """
         Writes the line `tidemark fetch gauges` prints before fetching
-        `months` months from NOAA instead, naming why no snapshot was read
-        and about how long those months take at the pace CO-OPS accepts.
+        `months` months from NOAA instead, naming why no snapshot seeded
+        a station and about how long those months take at the pace CO-OPS
+        accepts.
         """
         minutes = ceil(CoopsPaced.lasting(months) / timedelta(minutes=1))
 

@@ -177,6 +177,10 @@ def test_publish_refuses_a_snapshot_losing_what_the_newest_one_holds(
 
     Snapshot.packed(older.parent, stations).path.rename(older)
     shelf.shelve(older)
+    shelf.shelve(
+        Snapshot.packed(tmp_path / "oldest", []).path,
+        name = "gauges-2025-06-01.tar"
+    )
 
     for series in stations:
         move(series.directory, tmp_path / series.station)

@@ -241,9 +241,18 @@ def test_a_seed_matching_no_station_raises_naming_the_snapshot(
     assert not any(series.directory.exists() for series in stations)
 
 
+@mark.parametrize(
+    "other, named",
+    [
+        param((), "NWLON_8413320, NWLON_8418150", id="every station"),
+        param((1,), "NWLON_8413320", id="one asking another request")
+    ]
+)
 def test_a_seed_names_each_station_it_seeded_and_the_snapshot(
     held        : Held,
     monkeypatch : MonkeyPatch,
+    named       : str,
+    other       : tuple[int, ...],
     shelf       : Shelf,
     tmp_path    : Path
 ):
@@ -251,7 +260,8 @@ def test_a_seed_names_each_station_it_seeded_and_the_snapshot(
     Asserts that a seed downloads the newest snapshot into
     `data/snapshots/`, unpacks it into a staging directory under
     `data/gauges/`, the file system each station's directory is renamed
-    onto, seeds each station it is handed, and names them and the snapshot.
+    onto, seeds each station it is handed whose request the snapshot
+    records, and names those stations and the snapshot.
     """
     stations           = held(3)
     staged: list[Path] = []
@@ -264,6 +274,13 @@ def test_a_seed_names_each_station_it_seeded_and_the_snapshot(
         return TemporaryDirectory(**given)
 
     monkeypatch.setenv("GH_TOKEN", "variable")
+
+    for index in other:
+        Store().prepare(
+            stations[index].directory,
+            CoopsRequest(datum=Datum.NAVD, station=stations[index].coops_id)
+        )
+
     shelf.shelve(Snapshot.packed(tmp_path, stations).path)
 
     for series in stations:
@@ -272,8 +289,7 @@ def test_a_seed_names_each_station_it_seeded_and_the_snapshot(
     monkeypatch.setattr(snapshot, "TemporaryDirectory", staging)
 
     assert Snapshot.seeding(stations, offered=False) == (
-        "Seeded NWLON_8413320, NWLON_8418150 from gauges-2025-06-10.tar on the data "
-        "release"
+        f"Seeded {named} from gauges-2025-06-10.tar on the data release"
     )
     assert (Store().snapshots / "gauges-2025-06-10.tar").is_file()
     assert staged == [Store().directory(Source.GAUGES)]
