@@ -35,11 +35,6 @@ describe('naming a page’s card', () => {
       .toStrictEqual(new Previewed('T', SOURCES))
   })
 
-  it('asks a section’s question on its overview alone', () => {
-    expect([namedAt('sources/index.md').question, namedAt('sources/stations.md').question])
-      .toStrictEqual([`${SECTIONS[1].asks}?`, undefined])
-  })
-
   it.each(SECTIONS.map(({ slug }, index) => ({ place: index + 1, slug })))(
     'counts $slug as section $place, in the order the site registers the sections', ({ place, slug }) => {
       expect(namedAt(`${slug}/a-page.md`).preview.section).toMatchObject({ place, total: SECTIONS.length })

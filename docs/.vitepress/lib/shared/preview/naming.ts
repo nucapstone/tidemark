@@ -8,15 +8,13 @@ import { addressOf }       from '../site/routes.ts'
 import { Previewed }       from './preview.ts'
 
 /**
- * The card a page names, as its path under the built site, beside what the
- * card shows, the address the page is served at beneath the site's base, and,
- * on a section's overview, the question the section answers.
+ * The card a page names, as its path under the built site, beside what the card
+ * shows and the address the page is served at beneath the site's base.
  */
 export interface Named {
-  card      : string
-  preview   : Previewed
-  address  ?: string
-  question ?: string
+  card     : string
+  preview  : Previewed
+  address ?: string
 }
 
 /**
@@ -48,7 +46,6 @@ export function named(page: Pick<PageData, 'isNotFound' | 'relativePath' | 'titl
   return {
     address,
     card    : cardOf(relativePath),
-    preview : new Previewed(title, { hue, label: section.label, place, total: SECTIONS.length }),
-    ...relativePath === `${section.slug}/${FRONT_PAGE}` ? { question: `${section.asks}?` } : {}
+    preview : new Previewed(title, { hue, label: section.label, place, total: SECTIONS.length })
   }
 }

@@ -14,7 +14,7 @@ const { base, description, homepage } = projectFacts(import.meta.url)
 const pages                           = paths.pagesDir(import.meta.url)
 const sidebar                         = await buildSidebar(pages)
 const plates                          = await buildPlates(sidebar, pages)
-const previews                        = await head.Previews.read(import.meta.url, sidebar)
+const previews                        = head.Previews.under(import.meta.url)
 
 export default defineConfig({
   base              : base,
@@ -28,7 +28,7 @@ export default defineConfig({
   srcDir            : PAGES_DIR,
   title             : SITE_TITLE,
   transformHead     : context => [...head.fontPreloads(context.assets), ...previews.head(context)],
-  transformPageData : await pageData(import.meta.url),
+  transformPageData : await pageData(import.meta.url, sidebar),
 
   themeConfig: {
     nav       : buildNav(),

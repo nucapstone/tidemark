@@ -1,61 +1,109 @@
-import type { DefaultTheme, HeadConfig, TransformContext } from 'vitepress'
+import type { HeadConfig, TransformContext } from 'vitepress'
 
 import { preloaded }         from '../shared/identity/faces.ts'
 import { PALETTE }           from '../shared/palette.ts'
 import { Cards, TOUCH_ICON } from '../shared/preview/cards.ts'
 import { type Named, named } from '../shared/preview/naming.ts'
 import { PREVIEW }           from '../shared/preview/schemas.ts'
-import { pagesDir }          from '../shared/site/paths.ts'
-import { sectionOpenings }   from './reading.ts'
-
-const PRELOADED = preloaded()
+import { FRONT_PAGE }        from '../shared/site/constants.ts'
 
 /**
- * Every page's preview card, which names a page's card and writes its tags
- * into the page's head as the site renders the page, then writes every card
- * the pages named into the built site once they are all rendered.
+ * A page other than the front page as schema.org's `Article`, under its title,
+ * its description, its card, and its address, as a part of the site.
+ */
+interface Article {
+  '@type'     : 'Article'
+  description : string
+  headline    : string
+  image       : string
+  isPartOf    : WebSite
+  url         : string
+}
+
+/**
+ * The structured data a page served at its own address carries in its head, the
+ * site itself on the front page and an article of the site on every other page.
+ */
+type Linked = { '@context': typeof SCHEMA } & (Article | WebSite & { description: string })
+
+/**
+ * What the head's transform reads of the page VitePress is rendering, where the
+ * description is the one VitePress writes into the page's meta description, the
+ * page's own or else the site's.
+ */
+type Rendered = Pick<TransformContext, 'description' | 'pageData' | 'siteData'>
+
+/**
+ * The site as schema.org's `WebSite`, under its name and the address its front
+ * page is served at.
+ */
+interface WebSite {
+  '@type' : 'WebSite'
+  name    : string
+  url     : string
+}
+
+const PRELOADED = preloaded()
+/**
+ * The vocabulary every page's structured data is written in.
+ */
+const SCHEMA = 'https://schema.org'
+
+/**
+ * A meta tag for each entry of `contents`, naming the entry's key under
+ * `attribute` beside its content.
+ */
+function metaTags(attribute: 'name' | 'property', contents: Readonly<Record<string, string>>): HeadConfig[] {
+  return Object.entries(contents).map(([key, content]): HeadConfig => ['meta', { content, [attribute]: key }])
+}
+
+/**
+ * Every page's preview card and the tags that describe the page to a link
+ * preview and a search engine, which names a page's card and writes its tags
+ * into the page's head as the site renders the page, then writes every card the
+ * pages named into the built site once they are all rendered.
  */
 export class Previews {
-  readonly #cards    : Cards
-  readonly #named    = new Map<string, Named>()
-  readonly #openings : ReadonlyMap<string, string>
+  readonly #cards : Cards
+  readonly #named = new Map<string, Named>()
 
-  constructor(openings: ReadonlyMap<string, string>, cards: Cards) {
-    this.#cards    = cards
-    this.#openings = openings
+  constructor(cards: Cards) {
+    this.#cards = cards
   }
 
   /**
-   * Reads the opening paragraph of every page a section lists, which that
-   * page's description takes, beside the cards the repository's kit draws.
+   * The previews whose cards are drawn from the kit the repository holds.
    *
    * Args:
-   *   metaUrl : Where the configuration sits.
-   *   sidebar : The sidebar the configuration builds from each page's heading.
+   *   metaUrl: Where the configuration sits.
    */
-  static async read(metaUrl: string, sidebar: DefaultTheme.SidebarMulti): Promise<Previews> {
-    return new Previews(await sectionOpenings(sidebar, pagesDir(metaUrl)), Cards.under(metaUrl))
+  static under(metaUrl: string): Previews {
+    return new Previews(Cards.under(metaUrl))
   }
 
   /**
-   * Names the card of the page VitePress is rendering and writes the Open
-   * Graph and card tags into its head, where the page's title stands alone
-   * beside the site's name, and its description is its section's question on a
-   * section's overview, its opening paragraph on any other page in a section,
-   * and the manifest's elsewhere.
+   * Names the card of the page VitePress is rendering and writes the Open Graph
+   * and card tags into its head, where the page's title stands alone beside the
+   * site's name and its description is the one VitePress writes into its meta
+   * description. A page served at its own address also carries a canonical link
+   * to that address and its structured data, typed as the site itself on the
+   * front page and as an article of the site on every other page, whereas the
+   * page met at a missing address carries neither.
    *
    * Args:
    *   context: The page as VitePress hands it to the head's transform.
    */
-  head({ pageData, siteData }: Pick<TransformContext, 'pageData' | 'siteData'>): HeadConfig[] {
-    const { description, homepage } = this.#cards.kit.facts
-    const page                      = named(pageData)
-    const image                     = new URL(page.card, homepage).href
-    const alt                       = page.preview.described(this.#cards.kit)
+  head({ description, pageData, siteData }: Rendered): HeadConfig[] {
+    const { homepage } = this.#cards.kit.facts
+    const page         = named(pageData)
+    const image        = new URL(page.card, homepage).href
+    const alt          = page.preview.described(this.#cards.kit)
+    const url          = page.address === undefined ? undefined : new URL(page.address, homepage).href
+    const article      = url !== undefined && pageData.relativePath !== FRONT_PAGE
     this.#named.set(pageData.relativePath, page)
 
     const properties = {
-      'og:description'  : page.question ?? this.#openings.get(pageData.relativePath) ?? description,
+      'og:description'  : description,
       'og:image'        : image,
       'og:image:alt'    : alt,
       'og:image:height' : String(PREVIEW.height),
@@ -64,18 +112,34 @@ export class Previews {
       'og:locale'       : siteData.lang.replace('-', '_'),
       'og:site_name'    : siteData.title,
       'og:title'        : pageData.title,
-      'og:type'         : 'website',
-      ...page.address === undefined ? {} : { 'og:url': new URL(page.address, homepage).href }
+      'og:type'         : article ? 'article' : 'website',
+      ...url === undefined ? {} : { 'og:url': url }
     }
     const names = {
       'twitter:card'      : 'summary_large_image',
       'twitter:image'     : image,
       'twitter:image:alt' : alt
     }
+    const tags = [...metaTags('property', properties), ...metaTags('name', names)]
+    if (url === undefined) return tags
+
+    const site           = { '@type': 'WebSite', name: siteData.title } as const
+    const linked: Linked = article
+      ? {
+          '@context'  : SCHEMA,
+          '@type'     : 'Article',
+          description : description,
+          headline    : pageData.title,
+          image       : image,
+          isPartOf    : { ...site, url: homepage },
+          url         : url
+        }
+      : { '@context': SCHEMA, ...site, description, url }
 
     return [
-      ...Object.entries(properties).map(([property, content]): HeadConfig => ['meta', { content, property }]),
-      ...Object.entries(names).map(([name, content]): HeadConfig => ['meta', { content, name }])
+      ...tags,
+      ['link', { href: url, rel: 'canonical' }],
+      ['script', { type: 'application/ld+json' }, JSON.stringify(linked)]
     ]
   }
 

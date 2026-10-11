@@ -205,7 +205,7 @@ A value that tunes an operation lives inside a record the function receives as a
 
 ## Facts the Project Already Owns
 
-A fact the repository states somewhere else is read rather than restated, so the site cannot drift from the package. The address the site publishes at, the description it puts in its head, and the version it names all come out of `pyproject.toml` through `lib/shared/site/manifest.ts`, which parses the manifest and fails by name where a field it needs is missing. A second copy in TypeScript would need a `repo:audit` pin to hold it in step, and reading the one source needs no pin at all.
+A fact the repository states somewhere else is read rather than restated, so the site cannot drift from the package. The address the site publishes at, the description the front page takes in its head, and the version it names all come out of `pyproject.toml` through `lib/shared/site/manifest.ts`, which parses the manifest and fails by name where a field it needs is missing. A second copy in TypeScript would need a `repo:audit` pin to hold it in step, and reading the one source needs no pin at all.
 
 The format a shared fact takes follows which surfaces have to read it, and three do here, meaning the Python package and its tasks, the TypeScript the site builds from, and the workflows and mise tasks that orchestrate both.
 

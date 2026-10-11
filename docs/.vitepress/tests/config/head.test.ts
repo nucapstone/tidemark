@@ -1,4 +1,5 @@
 import type { HeadConfig, PageData, SiteData } from 'vitepress'
+import { notFoundPageData }                    from 'vitepress/dist/client/shared.js'
 import { describe, expect, it, vi }            from 'vitest'
 
 import { Previews, fontPreloads, siteHead } from '../../lib/config/head.ts'
@@ -10,30 +11,67 @@ import { SECTIONS }                         from '../../lib/shared/site/registri
 import { KIT }                              from '../common/preview.ts'
 
 const { description, homepage } = KIT.facts
-const OPENINGS                  = new Map([['sources/stations.md', 'The catalog’s opening words.']])
-const SITE                      = { lang: 'en-US', title: SITE_TITLE } as SiteData
-const PAGES                     = {
-  front    : { relativePath: 'index.md', title: SITE_TITLE },
-  missing  : { isNotFound: true, relativePath: '404.md', title: '404' },
-  overview : { relativePath: 'sources/index.md', title: 'Sources' },
-  page     : { relativePath: 'sources/stations.md', title: 'Inside the Station Catalog' }
+const OPENING                   = 'The catalog’s opening words.'
+/**
+ * Each kind of page as VitePress hands it to the head's transform, after the
+ * configuration's page data, where a page outside every section carries no
+ * description of its own and the page met at a missing address is the one
+ * VitePress builds.
+ */
+const PAGES = {
+  front    : { description: '', relativePath: 'index.md', title: SITE_TITLE },
+  missing  : notFoundPageData,
+  overview : { description: `${SECTIONS[1].asks}?`, relativePath: 'sources/index.md', title: 'Sources' },
+  page     : {
+    description  : OPENING,
+    relativePath : 'sources/stations.md',
+    title        : 'Inside the Station Catalog'
+  }
 } as const
+const SITE = { description, lang: 'en-US', title: SITE_TITLE } as SiteData
+/**
+ * The site as the structured data of every page but the front page names it.
+ */
+const WEBSITE = { '@type': 'WebSite', name: SITE_TITLE, url: homepage }
 
 type Page = (typeof PAGES)[keyof typeof PAGES]
+
+/**
+ * The address of the canonical link in a page's head, where it carries one.
+ */
+const canonicalOf = (page: Page): string | undefined => headOf(page)
+  .find(([tag, attributes]) => tag === 'link' && attributes['rel'] === 'canonical')?.[1]['href']
+
+/**
+ * What `previews` writes into a page's head, handed the description VitePress
+ * writes into the page's meta description, the page's own or else the site's.
+ */
+const headOf = (page: Page, previews = previewed()): HeadConfig[] => previews.head({
+  description : page.description || description,
+  pageData    : page as PageData,
+  siteData    : SITE
+})
+
+/**
+ * Every block of structured data in a page's head, each parsed back.
+ */
+const linkedOf = (page: Page): unknown[] => headOf(page)
+  .filter(([tag, attributes]) => tag === 'script' && attributes['type'] === 'application/ld+json')
+  .map(([, , content]) => JSON.parse(String(content)))
 
 /**
  * The previews of the site's pages, whose cards are drawn from the
  * repository's kit and kept nowhere a test reads.
  */
-const previewed = (): Previews => new Previews(OPENINGS, new Cards('', KIT))
+const previewed = (): Previews => new Previews(new Cards('', KIT))
 
 /**
- * The tags `previews` writes into a page's head, as the value each names.
+ * The tags in a page's head, as the value each names.
  */
-const tagsOf = (page: Page, previews = previewed()): Record<string, string> =>
-  Object.fromEntries(previews.head({ pageData: page as PageData, siteData: SITE })
-    .map(([, attributes]: HeadConfig) =>
-      [String(attributes!['property'] ?? attributes!['name']), String(attributes!['content'])]))
+const tagsOf = (page: Page): Record<string, string> => Object.fromEntries(headOf(page)
+  .filter(([tag]) => tag === 'meta')
+  .map(([, attributes]) =>
+    [String(attributes['property'] ?? attributes['name']), String(attributes['content'])]))
 
 describe('siteHead', () => {
   it.each(['/', '/tidemark/'])('resolves the favicon beneath the base %s', base => {
@@ -81,31 +119,27 @@ describe('the preview tags in a page’s head', () => {
         'og:locale'       : 'en_US',
         'og:site_name'    : SITE_TITLE,
         'og:title'        : page.title,
-        'og:type'         : 'website',
         'twitter:card'    : 'summary_large_image',
         'twitter:image'   : image
       })
     })
 
   it.each([
-    { described: description,                         page: PAGES.front    },
-    { described: `${SECTIONS[1].asks}?`,              page: PAGES.overview },
-    { described: OPENINGS.get('sources/stations.md'), page: PAGES.page     },
-    { described: description,                         page: PAGES.missing  }
-  ])('describe $page.relativePath by the words it takes', ({ described, page }) => {
+    { described: description,                  page: PAGES.front    },
+    { described: `${SECTIONS[1].asks}?`,       page: PAGES.overview },
+    { described: OPENING,                      page: PAGES.page     },
+    { described: notFoundPageData.description, page: PAGES.missing  }
+  ])('describe $page.relativePath by the words its meta description holds', ({ described, page }) => {
     expect(tagsOf(page)['og:description']).toBe(described)
   })
 
   it.each([
-    { address: homepage,                                   page: PAGES.front    },
-    { address: new URL('sources/', homepage).href,         page: PAGES.overview },
-    { address: new URL('sources/stations', homepage).href, page: PAGES.page     }
-  ])('give $page.relativePath its clean address under the homepage', ({ address, page }) => {
-    expect(tagsOf(page)['og:url']).toBe(address)
-  })
-
-  it('give the page met at a missing address no address of its own', () => {
-    expect(tagsOf(PAGES.missing)).not.toHaveProperty('og:url')
+    { page: PAGES.front,    type: 'website' },
+    { page: PAGES.overview, type: 'article' },
+    { page: PAGES.page,     type: 'article' },
+    { page: PAGES.missing,  type: 'website' }
+  ])('type $page.relativePath as a $type', ({ page, type }) => {
+    expect(tagsOf(page)['og:type']).toBe(type)
   })
 
   it('describe the card in the same alternative text to every reader of a card', () => {
@@ -115,12 +149,48 @@ describe('the preview tags in a page’s head', () => {
   })
 })
 
+describe('the address and the structured data in a page’s head', () => {
+  it.each([
+    { address: homepage,                                   page: PAGES.front    },
+    { address: new URL('sources/', homepage).href,         page: PAGES.overview },
+    { address: new URL('sources/stations', homepage).href, page: PAGES.page     },
+    { address: undefined,                                  page: PAGES.missing  }
+  ])('give $page.relativePath the address $address as its og:url and its canonical link alike',
+    ({ address, page }) => {
+      expect([tagsOf(page)['og:url'], canonicalOf(page)]).toStrictEqual([address, address])
+    })
+
+  it.each([
+    { address: 'sources/',         card: 'sources/index.png',    page: PAGES.overview },
+    { address: 'sources/stations', card: 'sources/stations.png', page: PAGES.page     }
+  ])('describe $page.relativePath to a search engine as an article of the site',
+    ({ address, card, page }) => {
+      expect(linkedOf(page)).toStrictEqual([{
+        '@context'  : 'https://schema.org',
+        '@type'     : 'Article',
+        description : page.description,
+        headline    : page.title,
+        image       : new URL(card, homepage).href,
+        isPartOf    : WEBSITE,
+        url         : new URL(address, homepage).href
+      }])
+    })
+
+  it.each([
+    { linked: [{ '@context': 'https://schema.org', ...WEBSITE, description }], page: PAGES.front   },
+    { linked: [],                                                              page: PAGES.missing }
+  ])('describe $page.relativePath to a search engine as the site itself, or not at all',
+    ({ linked, page }) => {
+      expect(linkedOf(page)).toStrictEqual(linked)
+    })
+})
+
 describe('writing the cards the pages named', () => {
   it('hands the cards each card once, however many pages name it', async () => {
     const previews = previewed()
     const write    = vi.spyOn(Cards.prototype, 'write').mockResolvedValue()
     vi.spyOn(Cards.prototype, 'wrote').mockReturnValue(true)
-    for (const page of Object.values(PAGES)) previews.head({ pageData: page as PageData, siteData: SITE })
+    for (const page of Object.values(PAGES)) headOf(page, previews)
     await previews.write('dist')
     expect([...write.mock.calls[0]![1].keys()].toSorted())
       .toStrictEqual(['index.png', 'sources/index.png', 'sources/stations.png'])
@@ -129,7 +199,7 @@ describe('writing the cards the pages named', () => {
   it('stops the build where a page names a card the build did not write', async () => {
     const previews = previewed()
     vi.spyOn(Cards.prototype, 'write').mockResolvedValue()
-    previews.head({ pageData: PAGES.page as PageData, siteData: SITE })
+    headOf(PAGES.page, previews)
     await expect(previews.write('dist')).rejects.toThrow('sources/stations.md')
   })
 })
