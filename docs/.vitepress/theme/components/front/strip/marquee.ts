@@ -99,6 +99,7 @@ export const Marquee = defineComponent({
       h(Plate, { class: 'tm-strip-plate', innerHTML: strip }),
       h('figcaption', {
         onClick        : lighting.reach,
+        onFocusin      : lighting.reach,
         onPointerleave : lighting.leave,
         onPointerover  : lighting.point,
         ref            : lighting.key

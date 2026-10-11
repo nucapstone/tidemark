@@ -73,14 +73,15 @@ export const spelled = (letter: paint.Length, ...classes: string[]): VNode =>
 
 /**
  * One entry as a tile of the key, its swatch drawn large in a well beside the
- * letter a length goes by, above its name and what it records. A tile's ring
- * and wash take the paint its marks are drawn in, the water's for the pass's
- * two.
+ * letter a length goes by, above its name and what it records, which the
+ * keyboard's focus stops at in turn. A tile's ring and wash take the paint its
+ * marks are drawn in, the water's for the pass's two.
  */
 const tile = ({ mark, name, says }: Reading, lit?: KeyEntry): VNode => h('li', {
-  class        : ['tm-bubble', 'tm-key-tile', { 'tm-key-lit': mark === lit }],
+  'class'      : ['tm-bubble', 'tm-key-tile', { 'tm-key-lit': mark === lit }],
   'data-entry' : mark,
-  style        : { '--tm-key-hue': paint.token(paintOf(mark)) }
+  'style'      : { '--tm-key-hue': paint.token(paintOf(mark)) },
+  'tabindex'   : 0
 }, [
   h('div', { class: 'tm-card-well tm-key-well' }, [
     h('span', { class: 'tm-key-drawn', innerHTML: marks.key(mark) }),

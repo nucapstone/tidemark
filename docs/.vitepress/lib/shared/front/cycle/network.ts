@@ -12,15 +12,21 @@ type Place = schedule.Place
 export const CYCLE_SAID = 'Every gauge on the Maine coast, ringed once for each pass whose swath covers it'
 
 /**
- * Every place the catalog names on the Maine coast, the plate they are drawn
- * on, every pass whose swath covers one, in the order a cycle flies them, and
- * how many days a cycle runs, as the front page's network section reads them.
+ * Every place the catalog names on the Maine coast, also from west to east,
+ * the plate they are drawn on, every pass whose swath covers one, in the order
+ * a cycle flies them, and how many days a cycle runs, as the front page's
+ * network section reads them.
  */
 export class Network {
-  readonly flights : readonly Flight[]
-  readonly length  : number
-  readonly places  : readonly Place[]
-  readonly plate   : Plate
+  /**
+   * Every place from west to east across the plate, the order a keyboard
+   * reaches them in.
+   */
+  readonly eastward : readonly Place[]
+  readonly flights  : readonly Flight[]
+  readonly length   : number
+  readonly places   : readonly Place[]
+  readonly plate    : Plate
   /**
    * How many places a strip lists at most, as a pass covers them or as they
    * share a pass with one place.
@@ -34,6 +40,7 @@ export class Network {
     const numbers = new Set(places.flatMap(place => place.numbers))
     this.places   = places
     this.plate    = new Plate(places)
+    this.eastward = places.toSorted((one, other) => this.plate.at(one)[0] - this.plate.at(other)[0])
     this.flights  = [...numbers]
       .map(number => new Flight(schedule.PASSES.get(number)!, places, this.plate))
       .toSorted((one, other) => one.day - other.day)

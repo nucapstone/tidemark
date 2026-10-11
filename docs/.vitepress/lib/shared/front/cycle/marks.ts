@@ -1,4 +1,5 @@
 import { of }                              from '../../drawing/paint.ts'
+import { CHART, type Chart }               from '../../drawing/schemas.ts'
 import * as gauges                         from '../../gauges/stations.ts'
 import * as svg                            from '../../svg.ts'
 import type { Flight }                     from './flight.ts'
@@ -75,6 +76,23 @@ export function ringsGlyph(kind: gauges.Mark, count: number, fresh = false): str
   }))
   return svg.root([0, 0, 26, 26], { 'aria-hidden': 'true' }, [dot(kind, [13, 13], 2.6), ...rings])
 }
+
+/**
+ * A place's dot standing on the seat the gauge map gives a pin a reader
+ * reaches, the seat as much wider than the dot as the map's seat is than its
+ * mark, both of which the sheet grows and paints in the gauges' hue.
+ *
+ * Args:
+ *   at     : Where the dot stands.
+ *   mark   : The dot as the plate draws it.
+ *   radius : How far across the dot stands from its middle.
+ *   pin    : The gauge map's pin, whose seat and mark set the seat's width.
+ */
+export const seated = (at: svg.Point, mark: string, radius: number, pin: Chart['pin'] = CHART.pin): string =>
+  svg.el('g', { class: 'tm-cycle-held' }, [
+    svg.circle(at, radius * pin.seat / pin.mark, { class: 'tm-pin-seat' }),
+    mark
+  ])
 
 /**
  * A strip of places in `slots` slots, each place's cell filled where it is lit

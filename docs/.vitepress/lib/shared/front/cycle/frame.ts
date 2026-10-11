@@ -1,20 +1,22 @@
-import type { Place }              from '../../schedule/schedule.ts'
-import * as svg                    from '../../svg.ts'
-import { easeOut, smoothstep }     from '../../timing.ts'
-import { Cycle, type Ring }        from './cycle.ts'
-import type { Layout }             from './layout.ts'
-import { dot, gapAt, ringAt }      from './marks.ts'
-import type { Network }            from './network.ts'
-import type { Ruler }              from './ruler.ts'
-import { Said }                    from './said.ts'
-import { type Settling, SETTLING } from './schemas.ts'
+import type { Place }                 from '../../schedule/schedule.ts'
+import * as svg                       from '../../svg.ts'
+import { easeOut, smoothstep }        from '../../timing.ts'
+import { Cycle, type Ring }           from './cycle.ts'
+import type { Layout }                from './layout.ts'
+import { dot, gapAt, ringAt, seated } from './marks.ts'
+import type { Network }               from './network.ts'
+import type { Ruler }                 from './ruler.ts'
+import { Said }                       from './said.ts'
+import { type Settling, SETTLING }    from './schemas.ts'
 
 /**
- * What the widget shows: the place a reader points at, the cycle running, or,
+ * What the widget shows: the place a reader points at, and whether the
+ * keyboard's focus rather than a pointer holds it, the cycle running, or,
  * where it holds neither, every ring settled while nothing moves.
  */
 export interface Moment {
   cycle?   : Cycle
+  focused? : boolean
   pointed? : Place
 }
 
@@ -22,20 +24,28 @@ export interface Moment {
  * One frame of the network's cycle, laid out as `layout` measures the widget,
  * with every mark it draws over the plate, the fan's lines, the ruler's
  * marks, and what the card says. A place a reader points at keeps its ink
- * while every other takes `dim` of it.
+ * while every other takes `dim` of it, and a place the keyboard's focus holds
+ * also stands on the gauge map's seat.
  */
 export class Frame {
   readonly layout  : Layout
   readonly network : Network
 
   readonly #cycle   : Cycle
+  readonly #held    : Place | undefined
   readonly #pointed : Place | undefined
   readonly #running : Cycle | undefined
   readonly #spec    : Settling
 
-  constructor(network: Network, layout: Layout, { cycle, pointed }: Moment = {}, spec: Settling = SETTLING) {
+  constructor(
+    network                     : Network,
+    layout                      : Layout,
+    { cycle, focused, pointed } : Moment   = {},
+    spec                        : Settling = SETTLING
+  ) {
     this.layout   = layout
     this.network  = network
+    this.#held    = focused ? pointed : undefined
     this.#pointed = pointed
     this.#running = pointed ? undefined : cycle
     this.#cycle   = this.#running ?? new Cycle(network, 0, 0, spec)
@@ -43,13 +53,15 @@ export class Frame {
   }
 
   /**
-   * Every place's dot.
+   * Every place's dot, the one the keyboard's focus holds on its seat.
    */
   get dots(): string {
     const { places, plate } = this.network
-    return places
-      .map(place => dot(place.kind, plate.at(place), this.layout.dot, this.#marked(place), this.#spec.marks))
-      .join('')
+    return places.map(place => {
+      const at   = plate.at(place)
+      const mark = dot(place.kind, at, this.layout.dot, this.#marked(place), this.#spec.marks)
+      return place === this.#held ? seated(at, mark, this.layout.dot) : mark
+    }).join('')
   }
 
   /**
