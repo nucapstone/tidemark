@@ -37,7 +37,7 @@ describe('a typeface', () => {
   })
 
   it('stands the baseline of a line one size tall between its top and its foot', () => {
-    expect(numerals.baseline(20)).toBe(17)
+    expect([numerals.baseline(20), numerals.baseline(23)]).toStrictEqual([17, 20])
   })
 
   it('stands its capitals at the height the face declares', () => {

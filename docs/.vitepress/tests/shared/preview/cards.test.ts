@@ -5,6 +5,7 @@ import path           from 'node:path'
 import { ls, put }                          from 'cacache'
 import { beforeEach, describe, expect, vi } from 'vitest'
 
+import manifest              from '../../../../package.json' with { type: 'json' }
 import { Cards, TOUCH_ICON } from '../../../lib/shared/preview/cards.ts'
 import * as preview          from '../../../lib/shared/preview/preview.ts'
 import { test }              from '../../common/checkout.ts'
@@ -17,12 +18,12 @@ const SHOWN = new Map([
   ['sources/stations.png', new preview.Previewed('Inside the Station Catalog', SOURCES)]
 ])
 
-describe('the cards a build writes', () => {
-  beforeEach(() => {
-    vi.mocked(preview.rasterized)
-      .mockImplementation(svg => Promise.resolve(createHash('sha256').update(svg).digest()))
-  })
+beforeEach(() => {
+  vi.mocked(preview.rasterized)
+    .mockImplementation(svg => Promise.resolve(createHash('sha256').update(svg).digest()))
+})
 
+describe('the cards a build writes', () => {
   test('draws every card beside the page naming it, and the touch icon at the root', async ({ checkout }) => {
     const { root } = checkout()
     await new Cards(path.join(root, 'cache'), KIT).write(path.join(root, 'dist'), SHOWN)
@@ -30,6 +31,23 @@ describe('the cards a build writes', () => {
       .toStrictEqual([TOUCH_ICON, 'index.png', 'sources/stations.png'])
   })
 
+  test('writes each card as the PNG drawn from its own SVG', async ({ checkout }) => {
+    const { root } = checkout()
+    await new Cards(path.join(root, 'cache'), KIT).write(path.join(root, 'dist'), SHOWN)
+    const drawn = await Promise.all([...SHOWN.values()].map(async shown =>
+      preview.rasterized(await shown.drawn(KIT))))
+    expect([...SHOWN.keys()].map(card => fs.readFileSync(path.join(root, 'dist', card)))).toStrictEqual(drawn)
+  })
+
+  test('says whether a card stands in the built site', ({ checkout }) => {
+    const { root } = checkout({ 'dist/index.png': '' })
+    const cards    = new Cards(path.join(root, 'cache'), KIT)
+    const dist     = path.join(root, 'dist')
+    expect([cards.wrote(dist, 'index.png'), cards.wrote(dist, 'gone.png')]).toStrictEqual([true, false])
+  })
+})
+
+describe('the cache a build keeps', () => {
   test('draws again only the card whose page changed, taking every other one from the cache',
     async ({ checkout }) => {
       const { root } = checkout()
@@ -50,18 +68,24 @@ describe('the cards a build writes', () => {
     expect(vi.mocked(preview.rasterized)).toHaveBeenCalledTimes(SHOWN.size * 2)
   })
 
+  test('keys every card by its SVG beside each renderer at the release the manifest pins',
+    async ({ checkout }) => {
+      const { root } = checkout()
+      const cache    = path.join(root, 'cache')
+      const pinned   = (['satori', '@resvg/resvg-js'] as const)
+        .map(name => `${name}@${manifest.devDependencies[name]}`)
+        .join(' ')
+      await new Cards(cache, KIT).write(path.join(root, 'dist'), SHOWN)
+      const keys = await Promise.all([...SHOWN.values()].map(async shown =>
+        createHash('sha256').update(await shown.drawn(KIT)).update(pinned).digest('hex')))
+      expect(Object.keys(await ls(cache)).toSorted()).toStrictEqual(keys.toSorted())
+    })
+
   test('drops every card the build did not write from the cache', async ({ checkout }) => {
     const { root } = checkout()
     const cache    = path.join(root, 'cache')
     await put(cache, 'a card no page names', Buffer.from('stale'))
     await new Cards(cache, KIT).write(path.join(root, 'dist'), SHOWN)
     expect(Object.keys(await ls(cache))).not.toContain('a card no page names')
-  })
-
-  test('says whether a card stands in the built site', ({ checkout }) => {
-    const { root } = checkout({ 'dist/index.png': '' })
-    const cards    = new Cards(path.join(root, 'cache'), KIT)
-    const dist     = path.join(root, 'dist')
-    expect([cards.wrote(dist, 'index.png'), cards.wrote(dist, 'gone.png')]).toStrictEqual([true, false])
   })
 })
