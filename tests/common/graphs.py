@@ -10,9 +10,10 @@ from tidemark.pipeline.graph import Graph
 
 
 @cache
-def built(*modules: str) -> Graph:
+def built(*modules: str, recorded: bool = False) -> Graph:
     """
     Builds the graph over the steps `modules` define, or over the steps the
-    package ships where none is named, on the default settings.
+    package ships where none is named, on the default settings, recording
+    its run where `recorded` is set.
     """
-    return Graph.over(None, *modules)
+    return Graph.over(None, *modules, recorded=recorded)

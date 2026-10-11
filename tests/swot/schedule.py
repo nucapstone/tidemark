@@ -5,8 +5,7 @@ site's schedule page reads, and the half swaths of the passes that cover
 a gauge.
 """
 
-from common.granules import STARTED, whole
-from datetime        import timedelta
+from common.granules import revisit
 from math            import pi, radians
 from numpy           import array
 from polars          import col, concat
@@ -20,7 +19,7 @@ from tidemark.pipeline.graph import Graph
 from tidemark.storage.store  import Store
 from tidemark.swot.frames    import Half
 from tidemark.swot.schedule  import Schedule
-from tidemark.swot.schemas   import Reach, Subset
+from tidemark.swot.schemas   import Reach
 
 
 def cells(name: str, table: str) -> list[str]:
@@ -45,22 +44,10 @@ def revisited(tmp_path_factory: TempPathFactory) -> Schedule:
     is computed.
     """
     root = tmp_path_factory.mktemp("repository")
-    (root / "data").mkdir()
 
     with MonkeyPatch.context() as patch:
         patch.setattr(Store, "repository", classmethod(lambda cls: root))
-        subset = Subset.over()
-        subset.directory.mkdir(parents=True)
-
-        for cycle_number, started in (
-            (29, STARTED),
-            (30, STARTED + timedelta(days=21))
-        ):
-            whole(
-                subset.directory / f"cycle-{cycle_number}.nc",
-                cycle_number = cycle_number,
-                started      = started
-            )
+        revisit()
 
         return Schedule.computed()
 

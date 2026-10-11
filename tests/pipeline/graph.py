@@ -16,7 +16,7 @@ from hamilton.data_quality.base import DataValidationError
 from importlib      import import_module, reload
 from loguru         import logger
 from pathlib        import Path
-from polars         import DataFrame, read_parquet
+from polars         import DataFrame, Int64, List, lit, read_parquet
 from polars.testing import assert_frame_equal
 from pytest         import MonkeyPatch, fixture, mark, raises
 from sqlite3        import ProgrammingError
@@ -151,15 +151,27 @@ def test_a_recorded_run_writes_each_table_it_derives_into_its_directory(
 ):
     """
     Asserts that a recorded run writes each table it computed from another
-    table into its own directory as Parquet, reading back as the step
-    returned it, and writes no table read straight out of the catalog.
+    table into its own directory as Parquet, and no table read straight out
+    of the catalog. The saved table reads back as the step returned it with
+    each column but a number as text, while the step's own frame keeps each
+    gauge's pass numbers as a list.
+
+    With no pass fetched, every gauge's list of pass numbers is empty and no
+    gauge is covered by one pass number alone.
     """
     graph     = Graph.over(config, recorded=True)
     results   = graph.compute("counts", "stations")
     directory = Path(graph.recorder.run_directory)
 
     assert [path.name for path in directory.glob("*.parquet")] == ["counts.parquet"]
-    assert_frame_equal(read_parquet(directory / "counts.parquet"), results["counts"])
+    assert results["counts"].schema["pass_numbers"] == List(Int64)
+    assert_frame_equal(
+        read_parquet(directory / "counts.parquet"),
+        results["counts"].with_columns(
+            pass_numbers       = lit(""),
+            single_pass_number = lit("false")
+        )
+    )
 
 
 def test_a_rerun_recomputes_only_what_the_disabled_fetch_forces(config: PipelineConfig):

@@ -7,15 +7,18 @@ A run's record holds the settings every step read and the revision of the
 code that computed them. Hamilton's tracker records its own hash of every
 step's source beside it, which its viewer numbers as the graph's version,
 and the revision names what that hash leaves out, meaning the code the steps
-call and the libraries they run on.
+call and the libraries they run on. `Legible` writes each table the run
+saves in a form that viewer reads.
 """
 
 from functools        import partial
 from hamilton.plugins import h_experiments
-from hashlib          import sha256
-from pydantic         import BaseModel, StringConstraints
-from subprocess       import check_output
-from typing           import Annotated, ClassVar, Self
+from hamilton.plugins.polars_post_1_0_0_extensions import PolarsParquetWriter
+from hashlib    import sha256
+from polars     import DataFrame, List, String, selectors
+from pydantic   import BaseModel, StringConstraints
+from subprocess import check_output
+from typing     import Annotated, Any, ClassVar, Self
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.storage.store   import Store
@@ -23,6 +26,42 @@ from tidemark.storage.store   import Store
 type Hexadecimal = Annotated[
     str, StringConstraints(pattern=r"^[0-9a-f]+$", strip_whitespace=True)
 ]
+
+
+class Legible(PolarsParquetWriter):
+    """
+    The Parquet writer Hamilton's polars plugin ships, writing each table a
+    recorded run saves in a form Hamilton's viewer reads, while the step's
+    own frame keeps every column as it is.
+
+    The viewer in apache-hamilton 1.90.0 reads a saved table through pandas
+    and builds the model of its rows from the types of the first row's
+    values, which it passes to a function `functools.cache` wraps, so the
+    viewer reads a column only where every row holds one hashable type
+    pydantic validates. Pandas reads a list as a numpy array, an instant as
+    its own `Timestamp`, a gap in a column of text as a missing float, and
+    a gap in a column of truth values as `None`. This writer therefore keeps
+    each column of numbers and writes every other column as text, a list as
+    its items joined by commas and a gap as empty text.
+    """
+
+    def save_data(self, data: DataFrame) -> dict[str, Any]:
+        """
+        Writes `data` with each column but a number as text.
+
+        Returns:
+            What Hamilton records of the file and the table written.
+        """
+        return super().save_data(
+            data.with_columns(
+                (
+                    selectors.list()
+                             .cast(List(String))
+                             .list.join(", ")
+                ),
+                (~(selectors.list() | selectors.numeric())).cast(String)
+            ).fill_null("")
+        )
 
 
 class Revision(BaseModel, extra="forbid", frozen=True):

@@ -10,6 +10,7 @@ worker hook runs a call naming the paths it tests in one process.
 
 from collections.abc    import Iterator
 from common.audit       import Copy
+from common.clones      import cloned
 from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
@@ -21,7 +22,6 @@ from netrc              import netrc
 from pathlib            import Path
 from pydantic           import BaseModel
 from pytest             import Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, fixture, mark
-from subprocess         import run
 from syrupy.assertion   import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
@@ -180,28 +180,14 @@ def authenticate() -> Iterator[MagicMock]:
 @fixture
 def clone(data: Store, pytestconfig: Config) -> Store:
     """
-    Makes the directory above `data` a git clone holding one commit of a
-    `uv.lock` beside the repository's own `.gitignore`, so a recorded run
-    reads its revision from a clone of its own, whose `.gitignore` covers
-    what the run writes exactly as the repository's does.
+    Makes the directory above `data` a git clone through `cloned`, beside
+    the repository's own `.gitignore`, so a recorded run reads its revision
+    from a clone of its own.
 
     Returns:
         `data`, whose repository is now that clone.
     """
-    root = data.root.parent
-    git  = partial(run, capture_output=True, check=True, cwd=root)
-
-    (root / "uv.lock").write_text("version = 1\n", encoding="utf-8")
-    (pytestconfig.rootpath / ".gitignore").copy(root / ".gitignore")
-
-    git(["git", "init"])
-    git(["git", "add", ".gitignore", "uv.lock"])
-    git(
-        [
-            "git", "-c", "commit.gpgsign=false", "-c", "user.email=tests@tidemark.fyi",
-            "-c", "user.name=Tidemark", "commit", "--message", "Clone a revision"
-        ]
-    )
+    cloned(data.root.parent, pytestconfig.rootpath / ".gitignore")
 
     return data
 
