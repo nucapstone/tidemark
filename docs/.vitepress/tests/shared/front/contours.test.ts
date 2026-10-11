@@ -191,3 +191,17 @@ describe('driving the backdrop', () => {
     expect(view.cancel).toHaveBeenCalled()
   })
 })
+
+describe('the water’s roll', () => {
+  it('rolls on from where it stood once the backdrop is stopped and started again', () => {
+    const rolls: number[] = []
+    const view            = viewing((_, roll) => rolls.push(roll))
+    const tick            = (now: number): void => { view.frames.at(-1)!(now) }
+    view.drive.start()
+    for (const now of [1000, 1040]) tick(now)
+    view.drive.stop()
+    view.drive.start()
+    for (const now of [600_000, 600_040]) tick(now)
+    expect(rolls.map(roll => Math.round(roll * DEPTHS.period))).toStrictEqual([0, 40, 40, 80])
+  })
+})

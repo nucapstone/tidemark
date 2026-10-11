@@ -8,6 +8,7 @@ import { frames, test } from '../../../../common/mounting.ts'
 
 const NETWORK = new Network()
 const PLACE   = NETWORK.most[0]!
+const OTHER   = NETWORK.places.find(place => place !== PLACE)!
 
 /**
  * How many frames the clock has asked the browser for.
@@ -18,7 +19,8 @@ describe('playing the cycle', () => {
   test('starts from the cycle’s close where it has not run, and holds where it stood once stopped', () => {
     const playing = new Playing(NETWORK)
     playing.start()
-    expect(playing.moment).toStrictEqual({ cycle: Cycle.closing(NETWORK), pointed: undefined })
+    expect(playing.moment)
+      .toStrictEqual({ cycle: Cycle.closing(NETWORK), focused: false, pointed: undefined })
     const held = new Cycle(NETWORK, 3)
     playing.cycle.value = held
     playing.stop()
@@ -30,14 +32,14 @@ describe('playing the cycle', () => {
     const playing = new Playing(NETWORK)
     playing.point(PLACE)
     playing.start()
-    expect([playing.moment, asked()]).toStrictEqual([{ cycle: undefined, pointed: PLACE }, 0])
+    expect([playing.moment, asked()]).toStrictEqual([{ cycle: undefined, focused: false, pointed: PLACE }, 0])
   })
 
   test('starts the cycle again from its close once the place is let go, only where the page lets it run', () => {
     const still = new Playing(NETWORK)
     still.point(PLACE)
     still.point()
-    expect(still.moment).toStrictEqual({ cycle: undefined, pointed: undefined })
+    expect(still.moment).toStrictEqual({ cycle: undefined, focused: false, pointed: undefined })
     const running = new Playing(NETWORK)
     running.start()
     running.cycle.value = new Cycle(NETWORK, 3)
@@ -45,6 +47,56 @@ describe('playing the cycle', () => {
     running.point(PLACE)
     running.point()
     expect(running.moment.cycle).toStrictEqual(Cycle.closing(NETWORK))
+  })
+})
+
+describe('the keyboard’s focus on a place', () => {
+  test('holds the place it stands on as pointing does, and marks that the focus holds it', () => {
+    const playing = new Playing(NETWORK)
+    playing.start()
+    const before = asked()
+    playing.focus(PLACE)
+    frames(1 / 60)
+    expect([playing.moment.focused, playing.moment.pointed, asked()]).toStrictEqual([true, PLACE, before])
+  })
+
+  test('hands the place to a pointer that reaches it, which holds it as pointing alone does', () => {
+    const playing = new Playing(NETWORK)
+    playing.focus(PLACE)
+    playing.point(PLACE)
+    expect([playing.moment.focused, playing.moment.pointed]).toStrictEqual([false, PLACE])
+  })
+
+  test('keeps a pointer’s hold on another place once the focus leaves the plate', () => {
+    const playing = new Playing(NETWORK)
+    playing.focus(PLACE)
+    playing.point(OTHER)
+    playing.focus()
+    expect([playing.moment.focused, playing.moment.pointed]).toStrictEqual([false, OTHER])
+  })
+
+  test('leaves the cycle running on once the focus leaves after a pointer has let its place go', () => {
+    const playing = new Playing(NETWORK)
+    const ran     = new Cycle(NETWORK, 3)
+    playing.start()
+    playing.focus(PLACE)
+    playing.point(OTHER)
+    playing.point()
+    playing.cycle.value = ran
+    playing.focus()
+    expect(playing.moment.cycle).toBe(ran)
+  })
+
+  test.each([
+    { cycle: undefined,              ready: (): void => {},                     where: 'holds it still' },
+    { cycle: Cycle.closing(NETWORK), ready: (playing: Playing) => playing.start(), where: 'lets it run'    }
+  ])('lets the place go once the focus leaves, starting the cycle again '
+   + 'where the page $where', ({ cycle, ready }) => {
+    const playing = new Playing(NETWORK)
+    ready(playing)
+    playing.focus(PLACE)
+    playing.focus()
+    expect([playing.moment.cycle, playing.moment.focused]).toStrictEqual([cycle, false])
   })
 })
 

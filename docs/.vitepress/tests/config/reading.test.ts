@@ -1,10 +1,12 @@
 import type { MarkdownRenderer }           from 'vitepress'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { ParsedPage }    from '../../lib/config/reading.ts'
-import { markdownRules } from '../../lib/markdown/rules.ts'
-import { READING }       from '../../lib/shared/front/plate/schemas.ts'
-import { renderer }      from '../common/renderer.ts'
+import { ParsedPage, sectionOpenings } from '../../lib/config/reading.ts'
+import { markdownRules }               from '../../lib/markdown/rules.ts'
+import { READING }                     from '../../lib/shared/front/plate/schemas.ts'
+import { pagesDir }                    from '../../lib/shared/site/paths.ts'
+import { PAGES, SIDEBAR }              from '../common/pages.ts'
+import { renderer }                    from '../common/renderer.ts'
 
 /**
  * A page holding every kind of block the locator draws, read as the methods
@@ -100,6 +102,29 @@ describe('a parsed page', () => {
     expect(parsed(text, 'reproduce/clone.md').fences.map(token => token.content))
       .toStrictEqual(['fenced\n', 'indented\n'])
   })
+})
+
+describe('a parsed page’s opening', () => {
+  it.each([
+    { opening: 'Opening words that cite a study and link a page.', text: PAGE },
+    { opening: 'Tidemark asks for one height.', text: '# T\n\n***Tidemark*** asks for *one* `height`.' },
+    { opening: 'Words after.', text: '# T\n\n![A drawing](../figures/error_sources.svg)\n\nWords after.' }
+  ])('opens on its first paragraph’s words, with no link, citation mark, or emphasis: $opening',
+    ({ opening, text }) => {
+      expect(parsed(text, 'sources/stations.md').opening).toBe(opening)
+    })
+
+  it('stops where it holds no paragraph to open on', () => {
+    expect(() => parsed('# T\n\n- a list', 'sources/stations.md').opening).toThrow('holds no paragraph')
+  })
+
+  it('reads the opening of every page in a section but its overview, under the file each is built from',
+    async () => {
+      const read  = await sectionOpenings(SIDEBAR, pagesDir(import.meta.url))
+      const pages = PAGES.filter(page => /^[^/]+\/(?!index\.md$)/u.test(page))
+      expect([...read.keys()].toSorted()).toStrictEqual(pages.toSorted())
+      expect([...read.values()]).not.toContain('')
+    })
 })
 
 describe('where the plate’s drawing stands on a parsed page', () => {

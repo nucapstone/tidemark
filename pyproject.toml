@@ -30,7 +30,6 @@ dependencies    = [
     "pyyaml",
     "requests",
     "rich",
-    "tinynetrc",
     "xarray"
 ]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against the water levels Maine's tide gauges record."

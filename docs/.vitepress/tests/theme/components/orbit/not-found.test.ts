@@ -5,11 +5,11 @@ import { nextTick }             from 'vue'
 
 import { FLIGHT }                    from '../../../../lib/shared/orbit/schemas.ts'
 import { SECTIONS }                  from '../../../../lib/shared/site/registries.ts'
-import { sectionPage, sectionRoute } from '../../../../lib/shared/site/routes.ts'
+import * as routes                   from '../../../../lib/shared/site/routes.ts'
 import { NotFound }                  from '../../../../theme/components/orbit/not-found.ts'
 import { OrbitPlate }                from '../../../../theme/components/orbit/orbit.ts'
 import { asking, frames, test }      from '../../../common/mounting.ts'
-import { PAGES, pageFile }           from '../../../common/pages.ts'
+import { PAGES }                     from '../../../common/pages.ts'
 
 /**
  * A section the registry might gain later, which no page answers to.
@@ -65,7 +65,7 @@ describe('the page a reader meets at an address the site carries no page for', (
       expect(card().get('.tm-not-found-mark').text()).toBe(`${index + 1}`)
       expect(card().get('a').text()).toBe(`${label} →`)
       expect(card().get('p').text()).toBe(asks)
-      expect(card().get('a').attributes('href')).toBe(`${BASE}${sectionRoute(slug)}`)
+      expect(card().get('a').attributes('href')).toBe(`${BASE}${routes.sectionRoute(slug)}`)
     })
 
   test('says the pass never reads this address once a lap ends on it', async () => {
@@ -131,13 +131,13 @@ describe('the links the page carries', () => {
 
   // The build checks Markdown links alone, and `404.html` ships an empty app root, so neither link
   // check reads these.
-  test.for(SECTIONS.map(({ slug }) => sectionRoute(slug)))('links %s to a page that exists', route => {
+  test.for(SECTIONS.map(({ slug }) => routes.sectionRoute(slug)))('links %s to a page that exists', route => {
     expect(route).toLeadToAPage()
   })
 
   test('links each section to its own overview', () => {
-    expect(SECTIONS.map(({ slug }) => pageFile(sectionRoute(slug))))
-      .toStrictEqual(SECTIONS.map(({ slug }) => sectionPage(slug, 'index')))
+    expect(SECTIONS.map(({ slug }) => routes.fileOf(routes.sectionRoute(slug))))
+      .toStrictEqual(SECTIONS.map(({ slug }) => routes.sectionPage(slug, 'index')))
   })
 
   test('holds its links to a check that refuses an address the site carries no page for', () => {
@@ -161,6 +161,6 @@ describe('the sections the page stands on the orbit', () => {
     const { shown } = await page()
     expect(shown.text())
       .toContain('Every page on the site but the front page sits in one of the sections on the orbit')
-    expect(PAGES.filter(file => !sectioned(file))).toStrictEqual([pageFile('/')])
+    expect(PAGES.filter(file => !sectioned(file))).toStrictEqual([routes.fileOf('/')])
   })
 })

@@ -118,6 +118,16 @@
 
 .tm-key-lit::before { opacity: 1; }
 
+/* A tile the keyboard's focus stands on rings in the full paint of its own marks. */
+.tm-key-tile:focus-visible {
+  outline: none;
+
+  &::before {
+    opacity    : 1;
+    box-shadow : inset 0 0 0 2px var(--tm-key-hue);
+  }
+}
+
 /* The rest of the key dims its tiles' contents rather than the tiles, so each bubble keeps the water
    out from beneath its words. */
 .tm-key-lighting .tm-key-tile:not(.tm-key-lit) > * { opacity: 0.45; }

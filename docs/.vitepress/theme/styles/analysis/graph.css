@@ -72,6 +72,9 @@
     @media (prefers-reduced-motion: no-preference) {
       animation: tm-dag-travel var(--tm-time-travel) linear infinite;
     }
+
+    /* The dashes hold where they stand while the site's drawings hold, and travel on from there. */
+    :root[data-paused] & { animation-play-state: paused; }
   }
 }
 

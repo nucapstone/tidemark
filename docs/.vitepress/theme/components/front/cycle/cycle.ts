@@ -1,4 +1,4 @@
-import { useResizeObserver } from '@vueuse/core'
+import { useFocusWithin, useResizeObserver, whenever }                       from '@vueuse/core'
 import { type Ref, type VNode, defineComponent, h, ref, shallowRef, useId } from 'vue'
 
 import { Frame }     from '../../../../lib/shared/front/cycle/frame.ts'
@@ -37,22 +37,26 @@ const foot = (frame: Frame, ruler: Ruler, ruled: Ref<SVGSVGElement | undefined>)
  * it, which the page draws settled and then plays one cycle at a time: a ring
  * drifts in and settles on each place as its pass comes over, a pen line fans
  * from the pass's pin on the ruler beneath to each place it reaches, and the
- * card beside the plate says what the cycle is doing. Pointing at a place, or
- * tapping it, holds the cycle on what the card says of that place, and a
- * reader who prefers reduced motion keeps the settled frame.
+ * card beside the plate says what the cycle is doing. Pointing at a place,
+ * tapping it, or stepping onto it with the keyboard holds the cycle on what the
+ * card says of that place, the focus letting the place go once it leaves the
+ * plate, and the cycle holds wherever the site's drawings hold, as they do from
+ * the start for a reader who prefers reduced motion.
  */
 export const NetworkCycle = defineComponent({
   name: 'NetworkCycle',
 
   setup() {
-    const names   = { clip: useId(), edge: useId(), fade: useId(), shore: useId() }
-    const box     = ref<HTMLElement>()
-    const drawing = ref<SVGSVGElement>()
-    const ruled   = ref<SVGSVGElement>()
-    const layout  = shallowRef(new Layout(NETWORK.plate))
-    const ruler   = shallowRef(new Ruler(NETWORK, NETWORK.plate.width))
-    const playing = new Playing(NETWORK)
+    const names       = { clip: useId(), edge: useId(), fade: useId(), shore: useId() }
+    const box         = ref<HTMLElement>()
+    const drawing     = ref<SVGSVGElement>()
+    const ruled       = ref<SVGSVGElement>()
+    const layout      = shallowRef(new Layout(NETWORK.plate))
+    const ruler       = shallowRef(new Ruler(NETWORK, NETWORK.plate.width))
+    const playing     = new Playing(NETWORK)
+    const { focused } = useFocusWithin(drawing)
     useDriven(() => playing, box)
+    whenever(() => !focused.value, () => { playing.focus() })
     useResizeObserver(box, () => {
       ruler.value  = new Ruler(NETWORK, ruled.value!.getBoundingClientRect().width)
       layout.value = Layout.measured(NETWORK.plate, ruler.value, {
@@ -65,7 +69,7 @@ export const NetworkCycle = defineComponent({
     return (): VNode => {
       const frame = new Frame(NETWORK, layout.value, playing.moment)
       return h('div', { class: 'tr tm-bubble tm-cycle', ref: box }, [
-        plate(frame, names, drawing, playing.point),
+        plate(frame, names, drawing, playing),
         side(frame.said),
         foot(frame, ruler.value, ruled),
         h('svg', {

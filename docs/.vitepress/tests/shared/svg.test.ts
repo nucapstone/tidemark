@@ -140,6 +140,7 @@ describe('drawnIn', () => {
   it('reads the file’s box and what it draws, leaving the sheet that colors it behind', () => {
     expect(svg.drawnIn(file)).toStrictEqual({
       across  : 260,
+      box     : [0, 0, 260, 144],
       down    : 144,
       inked   : '<path class="m" d="M0 0h1"/>',
       viewBox : '0 0 260 144'

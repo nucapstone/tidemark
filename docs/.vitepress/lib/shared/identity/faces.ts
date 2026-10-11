@@ -9,6 +9,7 @@ export interface Face {
   entries   : readonly string[]
   fallback  : 'mono' | 'serif'
   family    : string
+  font      : string
   listing   : string
   package   : string
   preloaded : boolean

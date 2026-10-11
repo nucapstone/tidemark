@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 
-import { PAGES, pageFile } from './pages.ts'
+import { fileOf } from '../../lib/shared/site/routes.ts'
+import { PAGES }  from './pages.ts'
 
 const SPLICED = /—|[a-z]; [a-z]/u
 
@@ -13,7 +14,7 @@ declare module 'vitest' {
     toBeHouseSentence: () => R
     /**
      * Holds a route to a page the site builds, reading the route to its file
-     * through `pageFile`.
+     * through `fileOf`.
      */
     toLeadToAPage: () => R
   }
@@ -30,7 +31,7 @@ expect.extend({
   toLeadToAPage(received: string) {
     return {
       message : () => `expected ${received} ${this.isNot ? 'not ' : ''}to lead to a page the site builds`,
-      pass    : PAGES.includes(pageFile(received))
+      pass    : PAGES.includes(fileOf(received))
     }
   }
 })

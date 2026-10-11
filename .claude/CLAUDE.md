@@ -212,7 +212,7 @@ type(scope): concise description
 | **Part** | **Rule** |
 |---|---|
 | Type | `feat`, `fix`, `refactor`, `chore`, `docs`, or `test` |
-| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `citations`, `identity`, `pipeline`, `repo`, `storage`*) |
+| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `citations`, `credentials`, `identity`, `pipeline`, `repo`, `storage`*) |
 | Title | Lowercase after the prefix, encompassing and descriptive |
 | Body | A hyphenated list of thematic changes, each opening on a verb and capped near **15 words** counting a backticked token as one |
 | Bullet casing | Capitalized, unless the bullet opens with a backticked identifier (*`gh issue develop`*) or another lowercase-required token |
@@ -459,18 +459,19 @@ Each worktree is the repository:
 │                                 coverage-history.json, each copied verbatim to the root of the
 │                                 deployment
 ├── src/tidemark/                 A namespace package holding nothing at its root, one subpackage
-│                                 per subject (citations, cli, docs, gauges, geodesy, figures,
-│                                 identity, matchup, pipeline, repo, storage, swot), each landing
-│                                 with its first module and splitting by role inside, so schemas.py
-│                                 holds that subject's typed records and frames.py the pandera
-│                                 schema for each table it writes. Within it, identity/ holds the
-│                                 palette, the one declaration of every color and of the role each
-│                                 takes under each scheme, which docs:render writes out for the
-│                                 site, citations/ holds the footnote definition each study in
-│                                 docs/references.bib takes, docs/ holds the kinds of file
-│                                 docs:render writes and the tables it builds from the repository's
-│                                 declarations, repo/ holds the checks repo:audit runs, and figures/
-│                                 holds the chart theme beside the fonts/ it ships
+│                                 per subject (citations, cli, credentials, docs, gauges, geodesy,
+│                                 figures, identity, matchup, pipeline, repo, storage, swot), each
+│                                 landing with its first module and splitting by role inside, so
+│                                 schemas.py holds that subject's typed records, frames.py the
+│                                 pandera schema for each table it writes, and exceptions.py each
+│                                 exception it raises. Within it, identity/ holds the palette, the
+│                                 one declaration of every color and of the role each takes under
+│                                 each scheme, which docs:render writes out for the site, citations/
+│                                 holds the footnote definition each study in docs/references.bib
+│                                 takes, docs/ holds the kinds of file docs:render writes and the
+│                                 tables it builds from the repository's declarations, repo/ holds
+│                                 the checks repo:audit runs, and figures/ holds the chart theme
+│                                 beside the fonts/ it ships
 ├── tests/                        A mirror of src/tidemark/, so cli/, gauges/, and storage/ each
 │                                 hold one module per module under test, with conftest.py, the
 │                                 shared helpers under common/, isolation.py, the task tests under

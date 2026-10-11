@@ -1,4 +1,4 @@
-import { usePreferredReducedMotion, useResizeObserver, useTimeoutFn }         from '@vueuse/core'
+import { useResizeObserver, useTimeoutFn }                                    from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, onMounted, shallowRef, watch } from 'vue'
 
 import { ticking }   from '../../../../lib/shared/front/frames.ts'
@@ -95,11 +95,12 @@ function useResting(reach: (index: number) => void): Pick<Rising, 'leave' | 'res
 /**
  * Raises the water behind the staff to the top edge of whichever section `at`
  * names, on the browser's clock for as long as the staff is on the screen, and
- * straight to it for a reader who prefers reduced motion. Every moment the
- * water is drawn it is handed on through `following`, once more as the page
- * shows a newly reached rung and before it paints, and the staff hands back its
- * ruling as the page has laid it out, and what a rung calls as a reader reaches
- * for it, at once from a keyboard and after a rest from a pointer.
+ * straight to it while that clock stands still, as it does while the site's
+ * drawings hold or the staff is off the screen. Every moment the water is drawn
+ * it is handed on through `following`, once more as the page shows a newly
+ * reached rung and before it paints, and the staff hands back its ruling as the
+ * page has laid it out, and what a rung calls as a reader reaches for it, at
+ * once from a keyboard and after a rest from a pointer.
  *
  * Args:
  *   staff     : The element the rungs and the datum stand in.
@@ -115,7 +116,6 @@ export function useRising(
   following : (level: tide.Level, goal: number) => void
 ): Rising {
   const laid            = shallowRef<tide.Laid>()
-  const motion          = usePreferredReducedMotion()
   let clock             = 0
   let level: tide.Level = { a: 0, v: 0, y: 0 }
 
@@ -149,7 +149,7 @@ export function useRising(
 
   const reach = (index: number): void => {
     at.value = index
-    if (motion.value === 'reduce') settle()
+    if (!clocked.active.value) settle()
   }
   return {
     graduations : computed(() => laid.value ? tide.graduations(laid.value) : []),

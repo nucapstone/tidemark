@@ -1,34 +1,29 @@
 """
-Pins `tidemark login earthdata`, covering the calls it makes into
-`earthaccess`, the line it prints, the tokens it refuses, the source
-`--check` names, and how much of a token's life each line reports.
+Pins `tidemark login earthdata` and `tidemark login aviso`, covering the
+calls each makes into its service's client, the line each prints, the
+failures each reports with the task and the page that fix them, the tokens
+the Earthdata login refuses, the source `--check` names, and how much of a
+token's life each line reports.
 """
 
-from collections.abc        import Callable, Iterator
-from common.cli             import account, invoke, rejection, unavailable
-from common.hooks           import ROOT
-from common.services        import Answered
-from datetime               import UTC, date, datetime, timedelta
-from earthaccess            import Auth
-from earthaccess.auth       import netrc_path
-from earthaccess.exceptions import LoginAttemptFailure
-from earthaccess.system     import PROD
-from importlib              import import_module
-from jwt           import encode
-from logging       import getLogger
-from os            import environ
-from pathlib       import Path
-from pytest        import CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
-from requests      import ConnectionError as Unreachable
-from rich.prompt   import InvalidResponse
-from tinynetrc     import Netrc
-from types         import SimpleNamespace
-from unittest.mock import MagicMock, call, patch
+from collections.abc    import Iterator
+from common.cli         import invoke
+from common.credentials import Machine, account, rejection, stored, unavailable, upcoming
+from common.services    import Answered
+from datetime           import UTC, datetime, timedelta
+from earthaccess        import Auth
+from earthaccess.auth   import netrc_path
+from jwt                import encode
+from logging            import getLogger
+from netrc              import netrc
+from pathlib            import Path
+from pytest             import CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param
+from requests           import ConnectionError as Unreachable
+from unittest.mock      import MagicMock, call, patch
 
-from tidemark.cli.login import AvisoCredential, Credential, EarthdataCredential, Entered, Expiry, Login, Strategy
-from tidemark.cli.login import Unsaved, reason
-
-type Machine = Callable[[], dict[str, str]]
+from tidemark.credentials         import logins
+from tidemark.credentials.logins  import AvisoLogin, EarthdataLogin, Login
+from tidemark.credentials.schemas import EarthdataAuth
 
 
 def issued(days: int) -> str:
@@ -39,87 +34,6 @@ def issued(days: int) -> str:
     return unsigned(
         claims = {"exp": int((datetime.now(UTC) + timedelta(days=days)).timestamp())}
     )
-
-
-@fixture
-def machine() -> Machine:
-    """
-    Writes an entry for another service into `~/.netrc` and returns a reader
-    for it, so a test asserts that Earthdata's own login left it alone.
-    """
-    stored("github.com", "someone", "elsewhere")
-
-    return lambda: Netrc(netrc_path())["github.com"]
-
-
-@fixture
-def prompted(authenticate: MagicMock, reads: MagicMock, typed: MagicMock) -> MagicMock:
-    """
-    Answers the environment and the `~/.netrc` strategies with nothing and
-    accepts the credential typed at the prompt, which is the path every test
-    of the prompt runs, and returns the `authenticate` mock so a test reads
-    the strategies it asked for.
-    """
-    authenticate.side_effect = [
-        unavailable(),
-        unavailable(),
-        account(expires=upcoming(60), username="jybbs")
-    ]
-    return authenticate
-
-
-@fixture
-def reads() -> Iterator[MagicMock]:
-    """
-    Replaces the `Auth` that `tidemark.cli.login` reads a written entry
-    back through, and yields the mock, so a test reads the strategy that
-    read-back asked for.
-    """
-    with patch.object(import_module("tidemark.cli.login"), "Auth") as auth:
-        auth.return_value.login.return_value = account(
-            expires  = upcoming(60),
-            username = "jybbs"
-        )
-        yield auth
-
-
-@fixture
-def typed(request: FixtureRequest) -> Iterator[MagicMock]:
-    """
-    Replaces the prompt with a mock answering a username then a password, or
-    with what a case names through an indirect parameter, and yields it, so
-    a test reads how many fields were asked for.
-    """
-    with patch.object(
-        Entered,
-        "ask",
-        side_effect = getattr(request, "param", ["jybbs", "secret"])
-    ) as ask:
-        yield ask
-
-
-@mark.parametrize(
-    "terminal, obtained",
-    [
-        param("Logged in to NASA Earthdata as someone", None, id="logged-in"),
-        param(1, 1, id="rejected")
-    ],
-    indirect = ["terminal"]
-)
-@mark.usefixtures("terminal")
-def test_a_command_at_a_terminal_opens_the_login_prompt_where_none_is_saved(
-    authenticate : MagicMock,
-    obtained     : int | None
-):
-    """
-    Asserts that `Strategy.obtained`, finding no login saved at a terminal,
-    runs the prompt `tidemark login earthdata` opens and goes on once it
-    logs in, whereas a prompt ending on a login Earthdata rejects stops
-    the command.
-    """
-    authenticate.side_effect = unavailable()
-
-    assert Strategy.obtained() == obtained
 
 
 def unsigned(claims: dict[str, object]) -> str:
@@ -194,17 +108,6 @@ def test_login_check_names_the_source_of_an_available_login(
     assert result.unwrapped == line.format(day=f"{upcoming(days):%Y-%m-%d}")
 
 
-def stored(host: str, login: str = "mira", password: str = "secret"):
-    """
-    Writes an entry for `host` into `~/.netrc`, readable by its owner alone,
-    which is what an earlier login or another service leaves behind.
-    """
-    netrc_path().touch(mode=0o600)
-
-    with Netrc(netrc_path()) as entry:
-        entry[host] = {"login": login, "password": password}
-
-
 @mark.parametrize(
     "found, line",
     [
@@ -239,33 +142,6 @@ def test_login_check_reports_a_rejected_login(
     assert result.reported.startswith(line)
 
 
-def test_a_command_goes_on_once_a_source_supplies_a_login(authenticate: MagicMock):
-    """
-    Asserts that `Strategy.obtained` returns nothing, and prompts for
-    nothing, once a source already supplies a login.
-    """
-    authenticate.return_value = account(username="someone")
-
-    assert Strategy.obtained() is None
-
-
-def test_a_command_stops_on_a_saved_login_earthdata_rejects(
-    authenticate : MagicMock,
-    capsys       : CaptureFixture
-):
-    """
-    Asserts that `Strategy.obtained` exits 1 naming what Earthdata answered
-    where the saved login is rejected.
-    """
-    authenticate.side_effect = rejection()
-
-    assert Strategy.obtained() == 1
-    assert (
-        "NASA Earthdata rejected the saved login (rejected), so nothing was downloaded."
-        in " ".join(capsys.readouterr().err.split())
-    )
-
-
 @mark.usefixtures("prompted")
 def test_a_login_leaves_another_machine_alone(machine: Machine):
     """
@@ -275,62 +151,8 @@ def test_a_login_leaves_another_machine_alone(machine: Machine):
     """
     assert invoke("login", "earthdata").code == 0
 
-    kept = machine()
-
-    assert kept["login"]    == "someone"
-    assert kept["password"] == "elsewhere"
+    assert machine() == ("someone", "", "elsewhere")
     assert netrc_path().stat().st_mode & 0o777 == 0o600
-
-
-def test_a_command_stops_without_a_login_where_no_terminal_can_answer(
-    authenticate : MagicMock,
-    capsys       : CaptureFixture,
-    monkeypatch  : MonkeyPatch
-):
-    """
-    Asserts that `Strategy.obtained` exits 1 naming the missing login where
-    no source supplies one and no terminal is attached to type one at.
-    """
-    authenticate.side_effect = unavailable()
-    monkeypatch.setattr(
-        import_module("tidemark.cli.login"),
-        "stdin",
-        SimpleNamespace(isatty=lambda: False)
-    )
-
-    assert Strategy.obtained() == 1
-    assert "No NASA Earthdata login is saved, so nothing was downloaded." in " ".join(
-        capsys.readouterr().err.split()
-    )
-
-
-@mark.usefixtures("authenticate")
-def test_a_password_the_file_cannot_carry_leaves_it_as_it_was(machine: Machine):
-    """
-    Asserts that a password no `~/.netrc` line can carry leaves the file
-    holding exactly what it held before, since the entry written for it
-    stops every machine in that file from being read, not just Earthdata's.
-    """
-    with raises(Unsaved):
-        EarthdataCredential(password="two words", username="jybbs").accepted()
-
-    kept = machine()
-
-    assert kept["login"]    == "someone"
-    assert kept["password"] == "elsewhere"
-    assert Netrc(netrc_path())[PROD.edl_hostname]["login"] is None
-
-
-@mark.usefixtures("authenticate")
-def test_a_password_the_file_cannot_carry_leaves_no_file_behind():
-    """
-    Asserts that the same password leaves no `~/.netrc` at all where none
-    was there to restore, rather than one the library cannot read.
-    """
-    with raises(Unsaved):
-        EarthdataCredential(password="two words", username="jybbs").accepted()
-
-    assert not netrc_path().exists()
 
 
 @mark.parametrize(
@@ -373,23 +195,6 @@ def test_login_names_the_account_or_the_token_expiry(
 
     assert result.code == 0
     assert result.unwrapped == line.format(day=f"{upcoming(days):%Y-%m-%d}")
-
-
-@mark.usefixtures("authenticate")
-def test_a_read_back_earthdata_rejects_leaves_the_file_as_it_was(reads: MagicMock):
-    """
-    Asserts that a credential Earthdata accepts at the check and then turns
-    down on the read-back raises `Unsaved` and restores the file, which is
-    the arm of the guard a missing `~/.netrc` entry does not reach.
-    """
-    stored("github.com", "someone", "elsewhere")
-
-    reads.return_value.login.side_effect = rejection()
-
-    with raises(Unsaved):
-        EarthdataCredential(password="secret", username="jybbs").accepted()
-
-    assert Netrc(netrc_path())["github.com"]["password"] == "elsewhere"
 
 
 @mark.parametrize("flags", [(), ("--check",)], ids=["login", "check"])
@@ -443,65 +248,6 @@ def test_a_malformed_netrc_ends_the_login_before_the_prompt(
     )
 
 
-def test_a_rejected_credential_leaves_no_password_behind(authenticate: MagicMock):
-    """
-    Asserts that the environment is put back even where Earthdata rejects
-    the credential, so a password never outlives the check that a later
-    process could read it from.
-    """
-    authenticate.side_effect = rejection()
-
-    with raises(LoginAttemptFailure):
-        EarthdataCredential(password="secret", username="jybbs").check()
-
-    assert "EARTHDATA_PASSWORD" not in environ
-    assert "EARTHDATA_USERNAME" not in environ
-
-
-@mark.parametrize(
-    "days, closing",
-    [
-        (60, "in 60 days"),
-        (8,  "in 8 days"),
-        (7,  "in 7 days, so do something about it"),
-        (1,  "in 1 day, so do something about it"),
-        (0,  "in 0 days, so do something about it")
-    ],
-    ids = ["fresh", "outside", "inside", "last", "today"]
-)
-def test_the_expiry_phrase_names_the_day_and_what_is_left(closing: str, days: int):
-    """
-    Asserts that the phrase names the day a token stops working beside the
-    whole days left, reads one day as a day rather than as days, and closes
-    on the task that saves a new login once a week or less remains.
-
-    Poses the day it measures against rather than reading the clock, so a
-    run straddling UTC midnight reads the same as any other.
-    """
-    anchor = date(2026, 9, 20)
-    ending = anchor + timedelta(days=days)
-
-    assert Expiry(
-        day     = ending,
-        renewal = "so do something about it",
-        today   = anchor
-    ).stated == f"expires on {ending:%Y-%m-%d}, {closing}"
-
-
-def test_a_rejected_credential_never_reaches_the_file(authenticate: MagicMock):
-    """
-    Asserts that a credential Earthdata rejects leaves no
-    `urs.earthdata.nasa.gov` entry behind, since `accepted` checks the
-    credential before it writes anything.
-    """
-    authenticate.side_effect = rejection()
-
-    with raises(LoginAttemptFailure):
-        EarthdataCredential(password="secret", username="jybbs").accepted()
-
-    assert not netrc_path().exists()
-
-
 def test_aviso_check_passes_a_clone_with_no_entry(thredds: MagicMock, typed: MagicMock):
     """
     Asserts that `tidemark login aviso --check` exits zero naming the
@@ -552,17 +298,6 @@ def test_login_check_reports_no_available_login(authenticate: MagicMock):
         "EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair, or in the "
         "urs.earthdata.nasa.gov entry in ~/.netrc."
     )
-
-
-@mark.parametrize("entry", ["", "   "], ids=["empty", "spaces"])
-def test_the_prompt_refuses_an_entry_holding_only_whitespace(entry: str):
-    """
-    Asserts that the prompt raises the response `PromptBase.__call__`
-    catches to ask again, rather than accepting a field Earthdata would
-    reject.
-    """
-    with raises(InvalidResponse):
-        Entered("Username").process_response(entry)
 
 
 def test_login_ends_on_a_rejected_variable_pair(
@@ -621,9 +356,10 @@ def test_login_keeps_the_library_log_off_standard_error(
 ):
     """
     Asserts that a log line `earthaccess` writes while the command runs
-    reaches the handler `tidemark.cli.login` attached to the library's
-    logger rather than Python's handler of last resort, which writes the
-    line to standard error along with a bare `NoneType: None` line.
+    reaches the handler `tidemark.credentials.logins` attached to the
+    library's logger rather than Python's handler of last resort, which
+    writes the line to standard error along with a bare `NoneType: None`
+    line.
 
     Empties the root logger's handlers first, because pytest keeps its own
     there and `Logger.callHandlers` reaches the handler of last resort only
@@ -715,34 +451,6 @@ def test_login_reports_a_password_the_entry_cannot_carry(authenticate: MagicMock
     assert "so set EARTHDATA_TOKEN to a token instead" in result.reported
 
 
-@mark.parametrize(
-    "held, offered",
-    [
-        ({}, ""),
-        ({"github.com": {"login": "someone", "password": "elsewhere"}}, ""),
-        ({PROD.edl_hostname: {"login": "jybbs", "password": "secret"}}, "jybbs")
-    ],
-    ids = ["absent", "other-machine", "held"]
-)
-def test_the_prompt_offers_the_username_the_entry_already_holds(
-    held    : dict[str, dict[str, str]],
-    offered : str
-):
-    """
-    Asserts that the credential reads back the username the
-    `urs.earthdata.nasa.gov` entry holds, which the prompt offers as its
-    default, and reports an empty string where no file, and where no entry
-    of its own, is there to read.
-    """
-    if held:
-        netrc_path().touch()
-
-        with Netrc(netrc_path()) as entry:
-            entry.update(held)
-
-    assert EarthdataCredential.remembered() == offered
-
-
 @mark.usefixtures("typed")
 def test_login_reports_a_typed_credential_earthdata_rejects(authenticate: MagicMock):
     """
@@ -832,29 +540,6 @@ def test_login_prompts_after_a_rejected_netrc_entry(
     assert "so the login typed below replaces it" in result.reported
 
 
-@mark.usefixtures("authenticate")
-def test_the_library_reads_back_the_entry_the_command_wrote(monkeypatch: MonkeyPatch):
-    """
-    Asserts that `earthaccess` parses the `urs.earthdata.nasa.gov` entry
-    the command wrote and logs in from it, against a real `Auth` rather than
-    a stand-in.
-
-    Answers the token request alone, so the netrc parse, the field lookup,
-    and the login all run as the library wrote them.
-    """
-    answered = Answered(
-        body = {
-            "access_token"    : "issued",
-            "expiration_date" : f"{upcoming(60):%m/%d/%Y}"
-        }
-    )
-    monkeypatch.setattr(Auth, "_find_or_create_token", lambda self: answered)
-    read = EarthdataCredential(password="secret", username="jybbs").accepted()
-
-    assert read.username == "jybbs"
-    assert read.password == "secret"
-
-
 def test_login_saves_a_prompted_login(prompted: MagicMock, reads: MagicMock):
     """
     Asserts that `tidemark login earthdata` checks a typed credential
@@ -868,44 +553,10 @@ def test_login_saves_a_prompted_login(prompted: MagicMock, reads: MagicMock):
     assert prompted.call_args_list[-1] == call(strategy="environment")
     assert reads.return_value.login.call_args == call(strategy="netrc")
 
-    saved = Netrc(netrc_path())[PROD.edl_hostname]
-
-    assert saved["login"]    == "jybbs"
-    assert saved["password"] == "secret"
+    assert netrc(netrc_path()).hosts[EarthdataLogin.host] == ("jybbs", "", "secret")
     assert netrc_path().stat().st_mode & 0o777 == 0o600
     assert (Path.home() / ".dodsrc").is_file()
     assert (Path.home() / ".urs_cookies").is_file()
-
-
-@mark.parametrize(
-    "raised, read",
-    [
-        (rejection("401 Unauthorized"), "401 Unauthorized"),
-        (
-            rejection('{\n  "error": "invalid_grant"\n}'),
-            '{ "error": "invalid_grant" }'
-        ),
-        (rejection(""),                   "no reason given"),
-        (rejection("   "),                "no reason given"),
-        (LoginAttemptFailure("rejected"), "rejected"),
-        (LoginAttemptFailure("denied\nretry later"), "denied retry later"),
-        (LoginAttemptFailure(""),         "no reason given")
-    ],
-    ids = [
-        "one-line", "several-lines", "empty", "blank",
-        "unframed", "unframed-several-lines", "nothing"
-    ]
-)
-def test_reason_reads_what_earthdata_answered_as_one_line(
-    raised : LoginAttemptFailure,
-    read   : str
-):
-    """
-    Asserts that `reason` returns what Earthdata answered with every run of
-    whitespace collapsed, so a response body spanning several lines reaches
-    the message as one line.
-    """
-    assert reason(raised) == read
 
 
 @mark.parametrize(
@@ -922,7 +573,7 @@ def test_reason_reads_what_earthdata_answered_as_one_line(
 def test_every_login_failure_names_the_task_and_the_account_page(
     authenticate : MagicMock,
     flags        : tuple[str, ...],
-    found        : list[Login | Exception]
+    found        : list[EarthdataAuth | Exception]
 ):
     """
     Asserts that each failure `tidemark login earthdata` reports exits 1 and
@@ -937,27 +588,6 @@ def test_every_login_failure_names_the_task_and_the_account_page(
         "Run `mise run data:login:earthdata` to save a new login, or register a free "
         "account at https://urs.earthdata.nasa.gov."
     )
-
-
-@mark.parametrize(
-    "carried, satisfies",
-    [
-        (Auth(), True),
-        (SimpleNamespace(username="jybbs"), False),
-        (SimpleNamespace(token={}), False)
-    ],
-    ids = ["earthaccess", "no-token", "no-username"]
-)
-def test_the_login_contract_names_what_the_command_reads(
-    carried   : object,
-    satisfies : bool
-):
-    """
-    Asserts that the object `earthaccess.login` returns satisfies `Login`,
-    and that an object carrying only one of the two attributes does not. The
-    check reads whether each attribute is present and never what it holds.
-    """
-    assert isinstance(carried, Login) is satisfies
 
 
 @mark.usefixtures("prompted")
@@ -978,80 +608,20 @@ def test_the_prompt_keeps_the_password_off_the_screen(typed: MagicMock):
     assert password.kwargs["password"] is True
 
 
-def test_the_check_hides_a_token_and_puts_the_environment_back(
-    authenticate : MagicMock,
-    monkeypatch  : MonkeyPatch
-):
-    """
-    Asserts that checking a typed credential clears `EARTHDATA_TOKEN` for
-    the length of the call, since `earthaccess` reads a token ahead of a
-    username and password and would otherwise check the token, and that it
-    leaves the environment as it found it afterwards.
-    """
-    def record(**_: object) -> Login:
-        """
-        Records the environment the check ran under and answers with an
-        accepted login.
-        """
-        seen.update(environ)
-
-        return account(expires=upcoming(60), username="jybbs")
-
-    seen = {}
-
-    monkeypatch.setenv("EARTHDATA_TOKEN", "held")
-    authenticate.side_effect = record
-
-    EarthdataCredential(password="secret", username="jybbs").check()
-
-    assert "EARTHDATA_TOKEN" not in seen
-    assert seen["EARTHDATA_PASSWORD"]  == "secret"
-    assert seen["EARTHDATA_USERNAME"]  == "jybbs"
-    assert environ["EARTHDATA_TOKEN"]  == "held"
-    assert "EARTHDATA_PASSWORD" not in environ
-    assert "EARTHDATA_USERNAME" not in environ
-
-
-def test_the_prompt_keeps_an_entry_typed_with_spaces_around_it():
-    """
-    Asserts that the prompt returns what was typed without the whitespace
-    around it, so a username pasted with a space after it still reaches
-    Earthdata as the account name.
-    """
-    assert Entered("Username").process_response("  jybbs  ") == "jybbs"
-
-
 @fixture
 def thredds(request: FixtureRequest) -> Iterator[MagicMock]:
     """
-    Replaces the `head` request `tidemark.cli.login` sends AVISO's THREDDS
-    server with a mock answering 200, or the response or the error a case
-    names through an indirect parameter, and yields it, so a test reads the
-    login each request carried.
+    Replaces the `head` request `tidemark.credentials.logins` sends AVISO's
+    THREDDS server with a mock answering 200, or the response or the error a
+    case names through an indirect parameter, and yields it, so a test reads
+    the login each request carried.
     """
     with patch.object(
-        import_module("tidemark.cli.login"),
+        logins,
         "head",
         side_effect = [getattr(request, "param", Answered())]
     ) as mock:
         yield mock
-
-
-def test_the_sources_are_read_in_order_until_one_supplies_a_login(
-    authenticate: MagicMock
-):
-    """
-    Asserts that `Strategy.supplied` tries the variable pair before
-    `~/.netrc` and returns the login the first source holding one supplies.
-    """
-    supplied                 = account(username="someone")
-    authenticate.side_effect = [unavailable(), supplied]
-
-    assert Strategy.supplied() is supplied
-    assert authenticate.call_args_list == [
-        call(strategy=Strategy.ENVIRONMENT),
-        call(strategy=Strategy.NETRC)
-    ]
 
 
 @mark.usefixtures("typed")
@@ -1067,23 +637,21 @@ def test_aviso_saves_a_login_the_server_accepts(thredds: MagicMock):
     assert result.code == 0
     assert result.unwrapped.endswith("Logged in to AVISO+ as jybbs")
     assert thredds.call_args == call(
-        AvisoCredential.probe,
+        AvisoLogin.probe,
         allow_redirects = True,
         auth            = ("jybbs", "secret"),
         timeout         = 30
     )
 
-    saved = Netrc(netrc_path())[AvisoCredential.host]
-
-    assert (saved["login"], saved["password"]) == ("jybbs", "secret")
+    assert netrc(netrc_path()).hosts[AvisoLogin.host] == ("jybbs", "", "secret")
     assert netrc_path().stat().st_mode & 0o777 == 0o600
 
 
 @mark.parametrize(
     "command, kept, written",
     [
-        param(("aviso",), PROD.edl_hostname, AvisoCredential.host, id="aviso"),
-        param(("earthdata",), AvisoCredential.host, PROD.edl_hostname, id="earthdata")
+        param(("aviso",), EarthdataLogin.host, AvisoLogin.host, id="aviso"),
+        param(("earthdata",), AvisoLogin.host, EarthdataLogin.host, id="earthdata")
     ]
 )
 @mark.usefixtures("prompted", "thredds")
@@ -1101,10 +669,10 @@ def test_each_login_leaves_the_other_service_entry_alone(
 
     assert invoke("login", *command).code == 0
 
-    held = Netrc(netrc_path())
+    held = netrc(netrc_path()).hosts
 
-    assert (held[kept]["login"], held[kept]["password"]) == ("someone", "elsewhere")
-    assert held[written]["login"] == "jybbs"
+    assert held[kept]        == ("someone", "", "elsewhere")
+    assert held[written] == ("jybbs", "", "secret")
 
 
 @mark.parametrize(
@@ -1178,8 +746,8 @@ def test_aviso_restores_the_file_when_the_entry_does_not_read_back(machine: Mach
         "The login typed at the prompt did not read back from the ~/.netrc entry "
         "written for it"
     )
-    assert machine()["password"] == "elsewhere"
-    assert Netrc(netrc_path())[AvisoCredential.host]["login"] is None
+    assert machine() == ("someone", "", "elsewhere")
+    assert AvisoLogin.host not in netrc(netrc_path()).hosts
 
 
 @mark.parametrize(
@@ -1217,7 +785,7 @@ def test_aviso_check_asks_for_the_file_with_the_saved_entry(
     the entry where the server rejects it, and never prompts or rewrites
     the entry.
     """
-    stored(AvisoCredential.host)
+    stored(AvisoLogin.host)
     result = invoke("login", "aviso", "--check")
 
     assert result.code == code
@@ -1225,17 +793,7 @@ def test_aviso_check_asks_for_the_file_with_the_saved_entry(
     assert thredds.call_args.kwargs["auth"] == ("mira", "secret")
     typed.assert_not_called()
 
-    kept = Netrc(netrc_path())[AvisoCredential.host]
-
-    assert (kept["login"], kept["password"]) == ("mira", "secret")
-
-
-def upcoming(days: int) -> date:
-    """
-    Returns the date `days` from now in UTC, which is how far off a token's
-    expiry sits for a test reading the phrase naming what remains of it.
-    """
-    return datetime.now(UTC).date() + timedelta(days=days)
+    assert netrc(netrc_path()).hosts[AvisoLogin.host] == ("mira", "", "secret")
 
 
 @mark.parametrize(
@@ -1265,19 +823,19 @@ def test_every_aviso_failure_names_the_task_and_the_account_page(
     assert result.code == 1
     assert result.reported.endswith(
         "Run `mise run data:login:aviso` to save a new login, or register a free "
-        f"account at {AvisoCredential.registration}."
+        f"account at {AvisoLogin.registration}."
     )
 
 
 @mark.parametrize(
     "command, credential",
-    [("aviso", AvisoCredential), ("earthdata", EarthdataCredential)],
+    [("aviso", AvisoLogin), ("earthdata", EarthdataLogin)],
     ids = ["aviso", "earthdata"]
 )
 @mark.usefixtures("prompted", "thredds")
 def test_the_prompt_offers_the_remembered_username_and_where_to_register(
     command    : str,
-    credential : type[Credential],
+    credential : type[Login],
     typed      : MagicMock
 ):
     """
@@ -1322,7 +880,7 @@ def test_aviso_check_reports_a_file_or_a_server_it_cannot_read(
     if malformed:
         netrc_path().write_text("machine\n", encoding="utf-8")
     else:
-        stored(AvisoCredential.host)
+        stored(AvisoLogin.host)
 
     result = invoke("login", "aviso", "--check")
 
@@ -1330,21 +888,3 @@ def test_aviso_check_reports_a_file_or_a_server_it_cannot_read(
     assert line in result.reported
 
 
-@mark.parametrize(
-    "command, credential",
-    [("aviso", AvisoCredential), ("earthdata", EarthdataCredential)],
-    ids = ["aviso", "earthdata"]
-)
-def test_each_credential_names_the_task_that_runs_its_command(
-    command    : str,
-    credential : type[Credential]
-):
-    """
-    Asserts that the task each failure tells a reader to run exists under
-    `.mise/tasks/` and runs that service's own `tidemark login` command.
-    """
-    script = ROOT / ".mise" / "tasks" / Path(*credential.task.split(":"))
-
-    assert script.read_text(encoding="utf-8").rstrip().endswith(
-        f"tidemark login {command}"
-    )

@@ -2,10 +2,11 @@ import DefaultTheme                 from 'vitepress/theme-without-fonts'
 import { describe, expect, it, vi } from 'vitest'
 import { type VNode, isVNode }      from 'vue'
 
-import { Contours } from '../../theme/components/front/contours.ts'
-import { Marquee }  from '../../theme/components/front/strip/marquee.ts'
-import { NotFound } from '../../theme/components/orbit/not-found.ts'
-import { Layout }   from '../../theme/layout.ts'
+import { Contours }     from '../../theme/components/front/contours.ts'
+import { Marquee }      from '../../theme/components/front/strip/marquee.ts'
+import { MotionSwitch } from '../../theme/components/motion.ts'
+import { NotFound }     from '../../theme/components/orbit/not-found.ts'
+import { Layout }       from '../../theme/layout.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
@@ -48,6 +49,11 @@ describe('the layout', () => {
 
   it('lays the water behind the hero, which is what the splash opens on', () => {
     expect(slots()['home-hero-before']!().type).toBe(Contours)
+  })
+
+  it('sets the switch that holds and plays the drawings at the bar’s end, after '
+   + 'the default theme’s own', () => {
+    expect(slots()['nav-bar-content-after']!().type).toBe(MotionSwitch)
   })
 
   it('fills the page a missing address reaches with the site’s own, in place of the default theme’s', () => {
