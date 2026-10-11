@@ -73,6 +73,13 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     The family a chart and a page name the face by.
     """
 
+    font: str
+    """
+    The file the package ships the face as, under `fonts/` in a directory
+    of the family's own beside its license, which a chart registers and the
+    site's preview cards set their words in.
+    """
+
     package: str
     """
     The Fontsource package the site loads the face from.
@@ -93,6 +100,13 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     """
     The page that shows the face whole.
     """
+
+    @property
+    def file(self) -> Path:
+        """
+        Finds the file `font` names under the package's `fonts/`.
+        """
+        return files("tidemark.figures") / "fonts" / self.font
 
     @property
     def variable(self) -> bool:
@@ -135,6 +149,7 @@ class Faces(BaseModel, extra="forbid", frozen=True):
         entries   = ["wght.css"],
         fallback  = "mono",
         family    = "JetBrains Mono",
+        font      = "jetbrainsmono/JetBrainsMono-Regular.ttf",
         package   = "@fontsource-variable/jetbrains-mono",
         preloaded = False,
         sets      = "Code, and a chart's tick values",
@@ -145,6 +160,7 @@ class Faces(BaseModel, extra="forbid", frozen=True):
         entries   = ["opsz.css", "opsz-italic.css"],
         fallback  = "serif",
         family    = "Literata",
+        font      = "literata/Literata-Regular.ttf",
         package   = "@fontsource-variable/literata",
         preloaded = True,
         sets      = "Body text, and a chart's axis labels and legend",
@@ -155,6 +171,7 @@ class Faces(BaseModel, extra="forbid", frozen=True):
         entries   = ["400.css"],
         fallback  = "serif",
         family    = "Young Serif",
+        font      = "youngserif/YoungSerif-Regular.ttf",
         package   = "@fontsource/young-serif",
         preloaded = True,
         sets      = "Display text, titles, and the wordmark",
@@ -171,13 +188,13 @@ class Faces(BaseModel, extra="forbid", frozen=True):
     @staticmethod
     def fonts() -> list[Path]:
         """
-        Lists each face the package ships under `fonts/`, one directory per
-        family beside that family's license.
+        Lists the file of each face the package ships under `fonts/`, as
+        each face names it.
 
         Returns:
             The file of each face, sorted by path.
         """
-        return sorted((files("tidemark.figures") / "fonts").glob("*/*.ttf"))
+        return sorted(face.file for face in Faces().ordered)
 
     @computed_field
     @property

@@ -25,6 +25,20 @@ interface Listed {
 export const OVERVIEW = { link: '/', text: 'Overview' } as const satisfies DefaultTheme.SidebarItem
 
 /**
+ * The address a page is served at beneath the site's base, from the file it is
+ * built from, where an index takes its folder's address and every other page
+ * drops its extension, as the site serves clean addresses.
+ */
+export const addressOf = (relativePath: string): string =>
+  relativePath.replace(/(^|\/)index\.md$/u, '$1').replace(/\.md$/u, '')
+
+/**
+ * The file a page is built from, relative to the pages folder, from the route
+ * a link to it writes, where a folder's route reaches its index.
+ */
+export const fileOf = (route: string): string => `${route.replace(/\/$/u, '/index').slice(1)}.md`
+
+/**
  * The page a section opens on, which is the first its sidebar lists after the
  * overview.
  *

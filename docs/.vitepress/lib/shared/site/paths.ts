@@ -12,6 +12,14 @@ export function docsDir(metaUrl: string): string {
   return path.join(repoRoot(metaUrl), 'docs')
 }
 
+/**
+ * The folder the package ships its faces in, one directory per family, which
+ * the preview cards set their words from.
+ */
+export function fontsDir(metaUrl: string): string {
+  return path.join(repoRoot(metaUrl), 'src', 'tidemark', 'figures', 'fonts')
+}
+
 export function pagesDir(metaUrl: string): string {
   return path.join(docsDir(metaUrl), PAGES_DIR)
 }

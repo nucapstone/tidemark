@@ -8,7 +8,7 @@ import { PLATES, READING }           from '../../lib/shared/front/plate/schemas.
 import { pagesDir }                  from '../../lib/shared/site/paths.ts'
 import { SECTIONS }                  from '../../lib/shared/site/registries.ts'
 import * as routes                   from '../../lib/shared/site/routes.ts'
-import { pageFile, parsedOf }        from '../common/pages.ts'
+import { parsedOf }                  from '../common/pages.ts'
 
 const PAGES               = pagesDir(import.meta.url)
 const SIDEBAR             = await buildSidebar(PAGES)
@@ -21,7 +21,7 @@ const { load, resolveId } = plateModules(BUILT)
  * site adds, as a case a table of tests runs over.
  */
 const CASES = await rendering(PAGES, md => SECTIONS.map(({ slug }) => ({
-  lines : parsedOf(md, pageFile(routes.openerOf(SIDEBAR, slug).link)).lines(),
+  lines : parsedOf(md, routes.fileOf(routes.openerOf(SIDEBAR, slug).link)).lines(),
   plate : BUILT[slug],
   slug  : slug
 })), { config: markdownRules })

@@ -9,7 +9,8 @@ import { test }         from '../../common/checkout.ts'
 const COVERAGE    = { html: { extra_css: 'lib/coverage.css' }, report: { fail_under: 95 } }
 const DESCRIPTION = 'Compares satellite altimetry against tide gauges.'
 const HOMEPAGE    = 'https://example.org/tidemark/'
-const WHOLE       = { description: DESCRIPTION, urls: { Homepage: HOMEPAGE } }
+const VERSION     = '0.4.0'
+const WHOLE       = { description: DESCRIPTION, urls: { Homepage: HOMEPAGE }, version: VERSION }
 
 const lacking = (field: keyof typeof WHOLE): string =>
   manifest(Object.fromEntries(Object.entries(WHOLE).filter(([key]) => key !== field)))
@@ -18,7 +19,7 @@ const manifest = (project: object, coverage: object = COVERAGE): string =>
   stringify({ project, tool: { coverage } })
 
 describe('projectFacts', () => {
-  test('reads the description, the homepage, the base path, and the coverage out of the manifest',
+  test('reads the description, the homepage, its path and host, the version, and the coverage out of the manifest',
     ({ checkout }) => {
       const { metaUrl, root } = checkout({ 'pyproject.toml': manifest(WHOLE) })
       expect(projectFacts(metaUrl)).toStrictEqual({
@@ -26,13 +27,16 @@ describe('projectFacts', () => {
         description : DESCRIPTION,
         gate        : 95,
         homepage    : HOMEPAGE,
-        sheet       : path.join(root, 'lib/coverage.css')
+        host        : 'example.org',
+        sheet       : path.join(root, 'lib/coverage.css'),
+        version     : VERSION
       })
     })
 
   test.for([
     { field: 'project.description',   written: lacking('description') },
     { field: 'project.urls.Homepage', written: lacking('urls')        },
+    { field: 'project.version',       written: lacking('version')     },
     { field: 'tool.coverage.html.extra_css',   written: manifest(WHOLE, { report: COVERAGE.report }) },
     { field: 'tool.coverage.report.fail_under', written: manifest(WHOLE, { html: COVERAGE.html }) }
   ])('names $field when the manifest lacks it', ({ field, written }, { checkout }) => {

@@ -9,11 +9,11 @@ import * as svg    from '../../../lib/shared/svg.ts'
 import * as markup from '../../common/markup.ts'
 import { spread }  from '../../common/measure.ts'
 
-const { place, trace } = coast.mapping()
-const drawing          = coast.coastChart()
-const DRAWN            = markup.elementsIn(drawing)
-const EARTH            = 6371
-const PINS             = DRAWN.filter(one => markup.attributeOf(one.node, 'data-station'))
+const { locate, place, trace } = coast.mapping()
+const drawing                  = coast.coastChart()
+const DRAWN                    = markup.elementsIn(drawing)
+const EARTH                    = 6371
+const PINS                     = DRAWN.filter(one => markup.attributeOf(one.node, 'data-station'))
 
 const apart = (one: gauges.Station, other: gauges.Station): number =>
   EARTH * geoDistance(coast.lonLat(one), coast.lonLat(other))
@@ -109,6 +109,11 @@ describe('projecting the coast', () => {
     )
     const plate = Math.atan2(place(other)[0] - place(one)[0], place(one)[1] - place(other)[1])
     expect(Math.abs(ground - plate)).toBeLessThan(0.01)
+  })
+
+  it.each(gauges.STATIONS.slice(0, 4))('reads $name back off the plate where it was placed from', station => {
+    expect(locate(place(station)))
+      .toStrictEqual([expect.closeTo(station.longitude, 6), expect.closeTo(station.latitude, 6)])
   })
 })
 
