@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
-import { defineComponent, h }   from 'vue'
+import { mount }                        from '@vue/test-utils'
+import { describe, expect, vi }         from 'vitest'
+import { defineComponent, h, nextTick } from 'vue'
 
-import { useDriven }    from '../../theme/motion.ts'
-import { asking, test } from '../common/mounting.ts'
+import { MOTION_KEY, PAUSED, useDriven, useMotion } from '../../theme/motion.ts'
+import { asking, holding, test }                    from '../common/mounting.ts'
 
 type Drive = Record<'start' | 'stop', () => void>
 
@@ -45,5 +45,38 @@ describe('a drawing on the browser’s clock', () => {
 
   test('mounts quietly where there is no drawing to drive', () => {
     expect(() => driven().unmount()).not.toThrow()
+  })
+
+  test('holds where it stands once the site’s drawings are paused, and plays on '
+     + 'once they play again', async () => {
+    const clock = drive()
+    driven(clock)
+    await holding()
+    expect(clock.stop).toHaveBeenCalledOnce()
+    await holding(false)
+    expect(clock.start).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('whether the site’s drawings move', () => {
+  test.each([
+    { paused: false, wanted: 'no-preference' },
+    { paused: true,  wanted: 'reduce' }
+  ] as const)('follows the reader’s setting until they choose ($wanted)', async ({ paused, wanted }) => {
+    await asking(wanted)
+    expect([useMotion().paused.value, document.documentElement.hasAttribute(PAUSED)])
+      .toStrictEqual([paused, paused])
+  })
+
+  test.each([
+    { held: true,  kept: 'paused',  wanted: 'no-preference' },
+    { held: false, kept: 'playing', wanted: 'reduce'        }
+  ] as const)('lets the reader’s choice outrank the setting ($wanted)', async ({ held, kept, wanted }) => {
+    await asking(wanted)
+    const { paused, toggle } = useMotion()
+    toggle()
+    await nextTick()
+    expect([paused.value, document.documentElement.hasAttribute(PAUSED), localStorage.getItem(MOTION_KEY)])
+      .toStrictEqual([held, held, kept])
   })
 })

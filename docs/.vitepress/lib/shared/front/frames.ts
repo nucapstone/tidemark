@@ -27,17 +27,20 @@ export function driving(
 
 /**
  * Runs `step` on each of the browser's frames with the seconds since the frame
- * before, where a stall, such as a tab left in the background, counts as
- * `stall` at most, so nothing a drawing moves jumps when the tab returns, and
- * says whether it is running.
+ * before, or on at most `fps` frames a second where a rate is given. A stall,
+ * such as a tab left in the background, counts as `stall` at most, so nothing a
+ * drawing moves jumps when the tab returns. It says whether it is running, and
+ * the first frame after a start counts no time, so a drawing stopped and
+ * started again plays on from where it stood.
  */
 export function ticking(
   step      : (seconds: number) => void,
   view?     : Window,
-  { stall } : stripSchemas.Timing = stripSchemas.TIMING
+  { stall } : stripSchemas.Timing = stripSchemas.TIMING,
+  fps?      : number
 ): { active: Pausable['isActive'], start: () => void, stop: () => void } {
   const frame = useRafFn(({ delta }) => {
     step(Math.min(stall, delta / 1000))
-  }, { immediate: false, window: view })
+  }, { fpsLimit: fps, immediate: false, window: view })
   return { active: frame.isActive, start: frame.resume, stop: frame.pause }
 }

@@ -35,6 +35,12 @@ const ink = (layer: string): (string | undefined)[][] => markup.elementsIn(layer
   .map(({ node }) => [markup.attributeOf(node, 'data-station'), markup.attributeOf(node, 'opacity')])
 
 /**
+ * The ink of each mark in a layer that names the place it stands for.
+ */
+const stationed = (layer: string): (string | undefined)[][] =>
+  ink(layer).filter(([station]) => station !== undefined)
+
+/**
  * The parts of a widget laid out with the plate drawn at `scale` pixels to a
  * unit, which a layout reads, since no page lays the widget out here.
  */
@@ -114,6 +120,19 @@ describe('the frame for a place pointed at', () => {
     const frame = framed({ cycle: new Cycle(NETWORK, FIRST.day), pointed: POINTED })
     expect(markup.elementsIn(frame.rings)).toHaveLength(NETWORK.ringed.length)
     expect([frame.said.words.band, frame.fan(RULER), frame.tallies]).toStrictEqual(['Pointed at', '', ''])
+  })
+})
+
+describe('the frame for a place the keyboard’s focus holds', () => {
+  it('seats that place’s dot alone, and sets every other back as pointing does', () => {
+    const { dots } = framed({ focused: true, pointed: POINTED })
+    const seated   = markup.marked(markup.elementsIn(dots), 'tm-cycle-held')
+    expect([seated.length, markup.nested(dots, 'tm-cycle-held', 'tm-pin-seat')]).toStrictEqual([1, true])
+    expect(stationed(dots)).toStrictEqual(stationed(framed({ pointed: POINTED }).dots))
+  })
+
+  it('seats nothing where a pointer, not the focus, holds the place', () => {
+    expect(framed({ pointed: POINTED }).dots).not.toContain('tm-cycle-held')
   })
 })
 

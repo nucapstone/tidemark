@@ -79,6 +79,7 @@ The code is a namespace package under `src/tidemark/`, installed into the enviro
 src/tidemark/
 ├── citations/      The studies in docs/references.bib and the footnote each one takes
 ├── cli/            The cyclopts App and one module per subcommand
+├── credentials/    The login to each service a fetch reads from and the ~/.netrc entry it saves
 ├── docs/           The kinds of file docs:render writes and the tables it builds from the repository's declarations
 ├── figures/        The chart theme and the figure builders
 ├── gauges/         Station catalog, gauge series, NOAA stations
@@ -95,6 +96,7 @@ src/tidemark/
 - **`schemas.py` holds the typed records a subpackage reads or writes.** Those are the field declarations, the validators, the properties that derive one value from another, and the `from_*` constructor that fetches one, with anything carrying analysis state living in a module beside it
 - **A class that does the subject's work sits in a module named for its role.** A check, a rendered output, and the list of what a task writes each live beside `schemas.py` under a name for what they do (*`checks.py` and `workflows.py` in `tidemark.repo`, `outputs.py` and `inventory.py` in `tidemark.docs`*), so `schemas.py` keeps the records the others read and report
 - **A file holds one language.** CSS, HTML, JSON, and prose longer than a message a command prints ship as files of their own type beside the module that reads them, reached through `importlib.resources` where the package ships them (*`identity/reports.css`, which `Report.stylesheet` reads*). A script longer than one command likewise lives in a task file under `.mise/tasks/` rather than as a string in `.mise/config.toml`, so each file is read, linted, and diffed in its own language
+- **`exceptions.py` holds each exception a subpackage raises.** It sits beside the code that raises it, one module per subpackage that raises a custom exception, and no exception there derives from another subpackage's, so `Refused` and `Unsaved` live in `tidemark.credentials.exceptions`, `Unserved` in `tidemark.swot.exceptions`, and `Unphrased` in `tidemark.pipeline.exceptions`
 - **`frames.py` holds the pandera schema for each table the subpackage writes.** It sits beside `schemas.py` rather than inside it, since a frame schema carries no `from_*` constructor and owns a nested `Config`, and keeping them apart also stops pandera's `Field` and `DataFrame` colliding with Pydantic's and polars's
 - No empty directory, so each subpackage above lands with its first module
 - No `__init__.py`, because Python 3.14 resolves `tidemark` and each subpackage as a namespace package, the one exception being a package that must itself be an object at import time, which is why `cli/__init__.py` exists to hold the `App` the entry point names

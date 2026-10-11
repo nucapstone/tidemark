@@ -1,6 +1,8 @@
 import { useEventListener, useRafFn } from '@vueuse/core'
 
+import { ticking }       from './frames.ts'
 import * as frontSchemas from './schemas.ts'
+import { TIMING }        from './strip/schemas.ts'
 import type { Along }    from '../drawing/schemas.ts'
 import * as svg          from '../svg.ts'
 
@@ -60,7 +62,9 @@ export const contoursAt = (
 /**
  * Drives the backdrop from a clock for the water's roll and from the scroll for
  * how far the surface has been carried, handing both to `write` whenever either
- * moves and reading a scroll at most once a frame.
+ * moves and reading a scroll at most once a frame. The roll adds up the time
+ * each frame of the clock covers, so the water stopped and started again rolls
+ * on from where it stood.
  */
 export function driving(
   view  : Window,
@@ -76,22 +80,22 @@ export function driving(
     write(travel, roll)
   }
   const follow = useRafFn(read, { immediate: false, once: true, window: view })
-  const clock  = useRafFn(({ timestamp }) => {
-    roll = timestamp / spec.period
+  const clock  = ticking(seconds => {
+    roll += seconds * 1000 / spec.period
     write(travel, roll)
-  }, { fpsLimit: spec.fps, immediate: false, window: view })
+  }, view, TIMING, spec.fps)
 
   return {
     start: () => {
       read()
       unlisten = useEventListener(view, 'scroll', follow.resume, { passive: true })
-      clock.resume()
+      clock.start()
     },
 
     stop: () => {
       unlisten?.()
       follow.pause()
-      clock.pause()
+      clock.stop()
     }
   }
 }

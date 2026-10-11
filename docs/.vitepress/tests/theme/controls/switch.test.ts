@@ -23,4 +23,15 @@ describe('a switch', () => {
     await button.trigger('click')
     expect(on.value).toBe(false)
   })
+
+  test('sets whatever its thumb slot draws on the thumb, which a screen reader passes '
+     + 'over with the track', () => {
+    const toggled = mount({
+      render: () => h(Switch, { on: true }, { thumb: () => h('i', { class: 'drawn' }) })
+    })
+    expect([
+      toggled.find('.tm-switch-thumb .drawn').exists(),
+      toggled.get('.tm-switch-track').attributes('aria-hidden')
+    ]).toStrictEqual([true, 'true'])
+  })
 })

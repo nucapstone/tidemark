@@ -2,10 +2,10 @@
 import { describe, expect } from 'vitest'
 import { effectScope }      from 'vue'
 
-import { Course }               from '../../../../../lib/shared/gauges/lanes/course.ts'
-import { Route }                from '../../../../../lib/shared/gauges/lanes/route.ts'
-import { Run }                  from '../../../../../theme/components/gauges/lanes/run.ts'
-import { asking, frames, test } from '../../../../common/mounting.ts'
+import { Course }                        from '../../../../../lib/shared/gauges/lanes/course.ts'
+import { Route }                         from '../../../../../lib/shared/gauges/lanes/route.ts'
+import { Run }                           from '../../../../../theme/components/gauges/lanes/run.ts'
+import { asking, frames, holding, test } from '../../../../common/mounting.ts'
 
 const ROUTE = new Route([
   { seat: 'look', step: 'look' },
@@ -87,5 +87,56 @@ describe('the dot’s run as the course changes beneath it', () => {
     await asking('reduce')
     run.lay(COURSE)
     expect([run.travelled.value, run.playing.value]).toStrictEqual([1200, false])
+  })
+})
+
+describe('the dot’s run while the site’s drawings hold', () => {
+  test('lands at once while the site’s drawings hold', async () => {
+    const run = running()
+    await holding()
+    run.lay(COURSE)
+    expect([run.travelled.value, run.playing.value]).toStrictEqual([1200, false])
+  })
+
+  test.each([
+    {
+      begun : 0.5,
+      move  : 'a run',
+      start : (run: Run) => { run.lay(COURSE) },
+      to    : COURSE.total
+    },
+    {
+      begun : 0.05,
+      move  : 'an ease to a step a reader pressed',
+      start : (run: Run) => { run.seek(1, true) },
+      to    : COURSE.lengthAt(1)
+    }
+  ])('holds $move under way where it stands while the drawings hold, and plays it on from '
+   + 'there', async ({ begun, start, to }) => {
+    const run = running()
+    run.rest(COURSE)
+    start(run)
+    frames(begun)
+    await holding()
+    const held = run.travelled.value
+    frames(1)
+    const still = run.travelled.value
+    await holding(false)
+    frames(3)
+    expect([still === held, held === to, run.travelled.value]).toStrictEqual([true, false, to])
+  })
+
+  test.each([
+    { after: 'pauses it', settle: (run: Run) => { frames(0.5); run.toggle() } },
+    { after: 'drags it',  settle: (run: Run) => { frames(3); run.seek(0.5, false) } }
+  ])('keeps the dot where a reader $after once the drawings hold and play again', async ({ settle }) => {
+    const run = running()
+    run.lay(COURSE)
+    settle(run)
+    const stood = run.travelled.value
+    await holding()
+    await holding(false)
+    frames(3)
+    expect([run.travelled.value, run.playing.value]).toStrictEqual([stood, false])
   })
 })

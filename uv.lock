@@ -1851,7 +1851,6 @@ dependencies = [
     { name = "pyyaml" },
     { name = "requests" },
     { name = "rich" },
-    { name = "tinynetrc" },
     { name = "xarray" },
 ]
 
@@ -1897,7 +1896,6 @@ requires-dist = [
     { name = "pyyaml" },
     { name = "requests" },
     { name = "rich" },
-    { name = "tinynetrc" },
     { name = "xarray" },
 ]
 

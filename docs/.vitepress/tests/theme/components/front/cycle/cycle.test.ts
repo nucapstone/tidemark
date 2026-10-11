@@ -3,12 +3,12 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
-import { CYCLE_SAID, Network }             from '../../../../../lib/shared/front/cycle/network.ts'
-import { SETTLING }                        from '../../../../../lib/shared/front/cycle/schemas.ts'
-import * as schedule                       from '../../../../../lib/shared/schedule/schedule.ts'
-import { SCHEDULE }                        from '../../../../../lib/shared/schedule/schemas.ts'
-import { NetworkCycle }                    from '../../../../../theme/components/front/cycle/cycle.ts'
-import { asking, clicked, resizing, test } from '../../../../common/mounting.ts'
+import { CYCLE_SAID, Network } from '../../../../../lib/shared/front/cycle/network.ts'
+import { SETTLING }            from '../../../../../lib/shared/front/cycle/schemas.ts'
+import * as schedule           from '../../../../../lib/shared/schedule/schedule.ts'
+import { SCHEDULE }            from '../../../../../lib/shared/schedule/schemas.ts'
+import { NetworkCycle }        from '../../../../../theme/components/front/cycle/cycle.ts'
+import { asking, clicked, focusing, holding, resizing, test } from '../../../../common/mounting.ts'
 
 const NETWORK = new Network()
 const BAR     = schedule.placeOf('NWLON_8413320')
@@ -59,15 +59,16 @@ describe('the widget as the page draws it', () => {
   })
 
   test.each([
-    { drawing: 'tm-cycle-plate', named: CYCLE_SAID },
+    { drawing: 'tm-cycle-plate', named: CYCLE_SAID, role: 'group' },
     {
       drawing : 'tm-cycle-ruler',
       named   : `The ${NETWORK.days}-day cycle, each pass on the day it flies, `
-              + 'north above the line and south below'
+              + 'north above the line and south below',
+      role    : 'img'
     }
-  ])('reads $drawing to a screen reader as one image named for what it shows', ({ drawing, named }) => {
+  ])('reads $drawing to a screen reader as a $role named for what it shows', ({ drawing, named, role }) => {
     const shown = mount(NetworkCycle).get(`.${drawing}`)
-    expect([shown.attributes('role'), shown.attributes('aria-label')]).toStrictEqual(['img', named])
+    expect([shown.attributes('role'), shown.attributes('aria-label')]).toStrictEqual([role, named])
   })
 
   test('sets the key in the plate’s corner, a row for each mark in the hue its name takes', () => {
@@ -163,7 +164,75 @@ describe('pointing at a place', () => {
   })
 })
 
+/**
+ * The mark the keyboard's focus stops at over the place `station` names.
+ */
+const stop = (station: string): string => `.tm-cycle-target[data-station="${station}"]`
+
+describe('the keyboard’s focus on the plate', () => {
+  test('stops at every place from west to east, each named for a screen reader as a '
+     + 'pointer would find it', () => {
+    const stops = mount(NetworkCycle).findAll('.tm-cycle-target')
+    expect(stops.map(one => ['data-station', 'aria-label', 'tabindex'].map(name => one.attributes(name))))
+      .toStrictEqual(NETWORK.eastward.map(place => [place.station, place.name, '0']))
+  })
+
+  test('holds the cycle on the place it stands at, seated, and lets it go once '
+     + 'it leaves the plate', async () => {
+    const { run, widget } = cycled()
+    await run(0.2)
+    await focusing(stop(BAR.station))
+    expect([band(widget), widget.get('.tm-cycle-title').text(),
+      widget.get('.tm-cycle-held [data-station]').attributes('data-station')])
+      .toStrictEqual(['Pointed at', BAR.title, BAR.station])
+    await focusing()
+    await run(0.2)
+    expect([band(widget), widget.find('.tm-cycle-held').exists()]).toStrictEqual(['The cycle closes', false])
+  })
+
+  test('moves the hold from place to place as it steps through them, never letting '
+     + 'the cycle run between', async () => {
+    const { widget } = cycled()
+    const [one, two] = NETWORK.eastward
+    await focusing(stop(one!.station))
+    await focusing(stop(two!.station))
+    expect([band(widget), widget.get('.tm-cycle-held [data-station]').attributes('data-station')])
+      .toStrictEqual(['Pointed at', two!.station])
+  })
+
+  test('holds nothing where the browser shows no focus, as after a click', async () => {
+    const { widget } = cycled()
+    vi.spyOn(document.querySelector(stop(BAR.station))!, 'matches').mockReturnValue(false)
+    await focusing(stop(BAR.station))
+    expect([band(widget) === 'Pointed at', widget.find('.tm-cycle-held').exists()])
+      .toStrictEqual([false, false])
+  })
+})
+
+describe('the site’s pause and the keyboard’s focus', () => {
+  test('keeps the site’s pause as what holds the cycle still once the focus has '
+     + 'let a place go', async () => {
+    const { run, widget } = cycled()
+    await run(0.2)
+    await holding()
+    await focusing(stop(BAR.station))
+    await focusing()
+    const held = widget.get('.tm-cycle-band').text()
+    await run(1)
+    expect(widget.get('.tm-cycle-band').text()).toBe(held)
+  })
+})
+
 describe('laying the widget out', () => {
+  test('keeps the focus and the hold on a place as the widget lays itself out again', async () => {
+    const lay        = resizing()
+    const { widget } = cycled()
+    await focusing(stop(BAR.station))
+    await lay(640)
+    expect([(document.activeElement as HTMLElement | null)?.dataset.station,
+      widget.get('.tm-cycle-title').text()]).toStrictEqual([BAR.station, BAR.title])
+  })
+
   test.each([
     { across: 800, drawn: 800 },
     { across: 120, drawn: SETTLING.ruler.least }

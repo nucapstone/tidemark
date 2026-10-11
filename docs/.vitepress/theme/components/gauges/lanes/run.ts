@@ -1,17 +1,19 @@
-import { usePreferredReducedMotion }  from '@vueuse/core'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 
 import { ticking }           from '../../../../lib/shared/front/frames.ts'
 import { Course }            from '../../../../lib/shared/gauges/lanes/course.ts'
 import { Ramp }              from '../../../../lib/shared/gauges/lanes/ramp.ts'
 import { LANES, type Lanes } from '../../../../lib/shared/gauges/lanes/schemas.ts'
+import { useMotion }         from '../../../motion.ts'
 
 /**
- * The dot's run down the route, which plays from any place along the course
- * to its end at the lanes' pace, eases to a step a reader presses or keys to,
- * and follows a drag at once, each move on the site's own clock through
- * `ticking`. A reader who prefers reduced motion takes each move whole, the
- * dot landing where it was sent.
+ * The dot's run down the route, which plays from any place along the course to
+ * its end at the lanes' pace, eases to a step a reader presses or keys to, and
+ * follows a drag at once, each move on the site's own clock through `ticking`.
+ * While the site's drawings hold, as they do for a reader who prefers reduced
+ * motion until they press play, each move lands whole where it was sent, and a
+ * move under way when they hold waits where it stands and plays on from there
+ * once they play again.
  *
  * Args:
  *   run: The pace the dot keeps and how long it takes to reach it.
@@ -31,12 +33,16 @@ export class Run {
 
   readonly #clock  = ticking(seconds => { this.#advance(seconds) })
   #elapsed         = 0
-  readonly #motion = usePreferredReducedMotion()
   #move            : Ramp | undefined
+  readonly #paused = useMotion().paused
   readonly #run    : Lanes['run']
 
   constructor(run: Lanes['run'] = LANES.run) {
     this.#run = run
+    watch(this.#paused, held => {
+      if (held) this.#clock.stop()
+      else if (this.#move) this.#clock.start()
+    })
   }
 
   /**
@@ -116,7 +122,7 @@ export class Run {
 
   #go(from: number, to: number, playing: boolean): void {
     this.#halt()
-    if (this.#motion.value === 'reduce') {
+    if (this.#paused.value) {
       this.travelled.value = to
       return
     }
@@ -129,6 +135,7 @@ export class Run {
 
   #halt(): void {
     this.#clock.stop()
+    this.#move         = undefined
     this.playing.value = false
   }
 }

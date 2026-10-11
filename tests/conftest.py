@@ -8,29 +8,36 @@ open a network connection only when it carries the `network` mark, and the
 worker hook runs a call naming the paths it tests in one process.
 """
 
-from collections.abc  import Iterator
-from common.audit     import Copy
-from common.docs      import StaleRegion
-from common.granules  import Archive, Service
-from common.services  import Answered, Answering, Recorded
-from common.tasks     import ManifestWriter
-from functools        import partial
-from pathlib          import Path
-from pydantic         import BaseModel
-from pytest           import Config, Item, MonkeyPatch, TempPathFactory, fixture, mark
-from subprocess       import run
-from syrupy.assertion import SnapshotAssertion
+from collections.abc    import Iterator
+from common.audit       import Copy
+from common.credentials import Machine, account, stored, unavailable, upcoming
+from common.docs        import StaleRegion
+from common.granules    import Archive, Service
+from common.services    import Answered, Answering, Recorded
+from common.tasks       import ManifestWriter
+from earthaccess.auth   import netrc_path
+from functools          import partial
+from netrc              import netrc
+from pathlib            import Path
+from pydantic           import BaseModel
+from pytest             import Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, fixture, mark
+from subprocess         import run
+from syrupy.assertion   import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
-from tempfile import mkdtemp
+from tempfile      import mkdtemp
+from types         import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.docs.inventory    import Outputs
-from tidemark.docs.outputs      import Output, Region
-from tidemark.gauges.catalog    import Catalog
-from tidemark.storage.store     import Store
-from tidemark.swot              import schemas
-from tidemark.swot.schedule     import Schedule
-from tidemark.swot.schemas      import OpendapPass
+from tidemark.citations.schemas   import Bibliography
+from tidemark.credentials         import logins
+from tidemark.credentials.prompts import Entered
+from tidemark.docs.inventory      import Outputs
+from tidemark.docs.outputs        import Output, Region
+from tidemark.gauges.catalog      import Catalog
+from tidemark.storage.store       import Store
+from tidemark.swot                import schemas
+from tidemark.swot.schedule       import Schedule
+from tidemark.swot.schemas        import OpendapPass
 
 
 class PlainFile(SingleFileSnapshotExtension):
@@ -159,6 +166,18 @@ def audited(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> C
 
 
 @fixture
+def authenticate() -> Iterator[MagicMock]:
+    """
+    Replaces the `authenticate` function `tidemark.credentials.logins`
+    imports from `earthaccess` with a mock built from its signature, and
+    yields the mock, whose return values a test sets and whose calls a test
+    reads.
+    """
+    with patch.object(logins, "authenticate", autospec=True) as mock:
+        yield mock
+
+
+@fixture
 def clone(data: Store, pytestconfig: Config) -> Store:
     """
     Makes the directory above `data` a git clone holding one commit of a
@@ -243,6 +262,17 @@ def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
 
 
 @fixture
+def machine() -> Machine:
+    """
+    Writes an entry for another service into `~/.netrc` and returns a reader
+    for it, so a test asserts that a login left that entry alone.
+    """
+    stored("github.com", "someone", "elsewhere")
+
+    return lambda: netrc(netrc_path()).hosts["github.com"]
+
+
+@fixture
 def manifest(monkeypatch: MonkeyPatch, tmp_path: Path) -> ManifestWriter:
     """
     Enters `tmp_path` as the working directory, so a case reads a manifest
@@ -264,6 +294,23 @@ def outputs() -> tuple[Output, ...]:
     them, once for every case that only reads the listing.
     """
     return tuple(Outputs.shipped())
+
+
+@fixture
+def prompted(authenticate: MagicMock, reads: MagicMock, typed: MagicMock) -> MagicMock:
+    """
+    Answers the environment and the `~/.netrc` strategies with nothing and
+    accepts the credential typed at the prompt, which is the path every test
+    of the prompt runs, and returns the `authenticate` mock so a test reads
+    the strategies it asked for.
+    """
+    authenticate.side_effect = [
+        unavailable(),
+        unavailable(),
+        account(expires=upcoming(60), username="jybbs")
+    ]
+
+    return authenticate
 
 
 def pytest_collection_modifyitems(items: list[Item]):
@@ -290,6 +337,22 @@ def pytest_xdist_auto_num_workers(config: Config) -> int | None:
         implementation of the hook.
     """
     return 0 if config.args_source is Config.ArgsSource.ARGS else None
+
+
+@fixture
+def reads() -> Iterator[MagicMock]:
+    """
+    Replaces the `Auth` that `tidemark.credentials.logins` reads a written
+    entry back through, and yields the mock, so a test reads the strategy
+    that read-back asked for.
+    """
+    with patch.object(logins, "Auth") as auth:
+        auth.return_value.login.return_value = account(
+            expires  = upcoming(60),
+            username = "jybbs"
+        )
+
+        yield auth
 
 
 @fixture(scope="session")
@@ -377,6 +440,35 @@ def scheduled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     )
 
     return tmp_path
+
+
+@fixture
+def terminal(monkeypatch: MonkeyPatch, request: FixtureRequest):
+    """
+    Attaches a terminal to the standard input `tidemark.credentials.logins`
+    reads, or a stream no terminal sits behind where a case names `False`
+    through an indirect parameter.
+    """
+    monkeypatch.setattr(
+        logins,
+        "stdin",
+        SimpleNamespace(isatty=lambda: getattr(request, "param", True))
+    )
+
+
+@fixture
+def typed(request: FixtureRequest) -> Iterator[MagicMock]:
+    """
+    Replaces the prompt with a mock answering a username then a password, or
+    with what a case names through an indirect parameter, and yields it, so
+    a test reads how many fields were asked for.
+    """
+    with patch.object(
+        Entered,
+        "ask",
+        side_effect = getattr(request, "param", ["jybbs", "secret"])
+    ) as ask:
+        yield ask
 
 
 def withhold(patch: MonkeyPatch, root: Path):

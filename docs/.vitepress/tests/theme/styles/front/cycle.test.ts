@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { Sheet }   from '../../../common/sheet/sheet.ts'
 import { WRITTEN } from '../../../common/sheet/written.ts'
 
-const CYCLE = Sheet.read(WRITTEN.find(sheet => sheet.name === 'front/cycle.css')!.css)
-const LINES = '--tm-cycle-lines'
+const CYCLE  = Sheet.read(WRITTEN.find(sheet => sheet.name === 'front/cycle.css')!.css)
+const LINES  = '--tm-cycle-lines'
+const SHEETS = Sheet.read(WRITTEN.map(sheet => sheet.css).join('\n'))
 /**
  * The slots a place's name fills, the title above the card and the name in it,
  * beside the readout and the row that hold them.
@@ -53,5 +54,14 @@ describe('the side column', () => {
   it('stands over the fan beneath its words, positioned on a layer of its own', () => {
     const side = CYCLE.declaredFor('tm-cycle-side')
     expect([side.position?.keyword, side['z-index']?.amount]).toStrictEqual(['relative', 1])
+  })
+})
+
+describe('the gauge the keyboard’s focus holds', () => {
+  it('stands it on the gauge map’s seat in the gauges’ celadon, grown as a reached pin is', () => {
+    const held = SHEETS.declaredFor('tm-cycle-held')
+    expect([held['--tm-stand']?.reads, held.transform?.reads,
+      SHEETS.declaredFor('tm-cycle-held', 'tm-pin-seat').stroke?.reads])
+      .toStrictEqual([['--tm-celadon-shown'], ['--tm-grown'], ['--tm-stand']])
   })
 })

@@ -54,9 +54,11 @@ describe('the key', () => {
     expect(drawn).not.toContain('url(#')
   })
 
-  test('states every entry at rest, without a control to open one', () => {
+  test('states every entry at rest, each tile a stop for the keyboard’s focus rather than '
+     + 'a control to open', () => {
     const key = rack()
-    expect(key.findAll('button, [tabindex]')).toHaveLength(0)
+    expect([key.findAll('button'), key.findAll('.tm-key-tile').map(tile => tile.attributes('tabindex'))])
+      .toStrictEqual([[], READINGS.map(() => '0')])
     for (const reading of READINGS) expect(key.text()).toContain(reading.name)
   })
 

@@ -18,22 +18,34 @@ function strip(): {
   tick   : (now: number) => void
 } {
   const frames: Frame[] = []
-  let next: FrameRequestCallback | undefined
-  let handle = 0
-
-  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => {
-    next = run
-    handle += 1
-    return handle
-  })
-  const drive = driving(window, frame => { frames.push(frame) })
+  const tick            = stepping()
+  const drive           = driving(window, frame => { frames.push(frame) })
 
   return {
     cancel : vi.spyOn(window, 'cancelAnimationFrame'),
     frames : frames,
     start  : drive.start,
     stop   : drive.stop,
-    tick   : now => { const run = next!; next = undefined; run(now) }
+    tick   : tick
+  }
+}
+
+/**
+ * Holds back each frame the page asks for, and hands back what runs the one
+ * asked for last at a moment the test names.
+ */
+function stepping(): (now: number) => void {
+  let next: FrameRequestCallback | undefined
+  let handle = 0
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => {
+    next = run
+    handle += 1
+    return handle
+  })
+  return now => {
+    const run = next!
+    next      = undefined
+    run(now)
   }
 }
 
@@ -77,17 +89,25 @@ describe('driving the strip', () => {
 })
 
 describe('ticking', () => {
-  it('hands each frame the seconds since the one before, a stall counting as the strip’s at most', () => {
-    let next: FrameRequestCallback | undefined
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => {
-      next = run
-      return 1
-    })
-    const seconds: number[] = []
-    const clock             = ticking(step => { seconds.push(step) }, window)
+  it.each([
+    {
+      fps     : undefined,
+      nows    : [16, 32, 600_032],
+      seconds : [0, 0.016, TIMING.stall],
+      steps   : 'every frame, a stall counting as the strip’s at most'
+    },
+    {
+      fps     : 25,
+      nows    : [16, 32, 56, 72, 96],
+      seconds : [0.04, 0.04],
+      steps   : 'at most as many frames a second as a rate it is given'
+    }
+  ])('hands the seconds since the frame before to $steps', ({ fps, nows, seconds }) => {
+    const tick              = stepping()
+    const stepped: number[] = []
+    const clock             = ticking(step => { stepped.push(step) }, window, TIMING, fps)
     clock.start()
-    for (const now of [16, 32, 600_032]) next!(now)
-    expect(seconds).toStrictEqual([0, 0.016, TIMING.stall])
-    expect(clock.active.value).toBe(true)
+    for (const now of nows) tick(now)
+    expect([stepped, clock.active.value]).toStrictEqual([seconds, true])
   })
 })
