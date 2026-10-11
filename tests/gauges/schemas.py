@@ -190,6 +190,11 @@ def test_a_coops_inventory_reads_every_stretch_its_envelope_lists(answering: Ans
     [
         param(None, [(2025, 12), (2026, 1), (2026, 2)], id="every month"),
         param(datetime(2026, 1, 15, tzinfo=UTC), [(2026, 1), (2026, 2)], id="after"),
+        param(
+            datetime(2026, 1, 31, 23, 54, tzinfo=UTC),
+            [(2026, 2)],
+            id = "after a month's last reading"
+        ),
         param(datetime(2026, 2, 10, 6, tzinfo=UTC), [], id="after the last")
     ]
 )

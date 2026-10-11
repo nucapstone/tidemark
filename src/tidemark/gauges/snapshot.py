@@ -293,9 +293,9 @@ class DataRelease:
 
 class Snapshot(BaseModel, extra="forbid", frozen=True):
     """
-    One snapshot, a plain tar of the directory each NOAA station keeps
-    under `data/gauges/`, its manifest and every month it holds, named
-    `gauges-YYYY-MM-DD.tar` for the day it was packed.
+    One snapshot, a plain tar of the directory each NOAA station keeps under
+    `data/gauges/`, its manifest, its recorded monthly means, and every
+    month it holds, named `gauges-YYYY-MM-DD.tar` for the day it was packed.
     """
 
     # The date a snapshot's name carries.
@@ -486,8 +486,9 @@ class Snapshot(BaseModel, extra="forbid", frozen=True):
         Raises:
             Unseeded: When no login reads the repository, it has no `data`
                       release or the release holds no snapshot, the file
-                      downloaded differs from its digest, or GitHub answers
-                      a request with an error.
+                      downloaded differs from its digest, GitHub answers a
+                      request with an error, or the snapshot holds none of
+                      `stations` with the request each is asked with now.
         """
         try:
             release  = DataRelease.reached(offered=offered)
@@ -495,9 +496,13 @@ class Snapshot(BaseModel, extra="forbid", frozen=True):
         except (GithubException, RequestException) as error:
             raise Unseeded(f"GitHub answered {error}") from error
 
-        seeded = [series.station for series in snapshot.seed(stations)]
+        if not (seeded := [series.station for series in snapshot.seed(stations)]):
+            raise Unseeded(
+                f"{snapshot.path.name} holds none of the empty stations with the "
+                "request each is asked with now"
+            )
 
         return (
-            f"Seeded {', '.join(seeded) or 'no station'} from {snapshot.path.name} on "
-            f"the {DataRelease.tag} release"
+            f"Seeded {', '.join(seeded)} from {snapshot.path.name} on the "
+            f"{DataRelease.tag} release"
         )

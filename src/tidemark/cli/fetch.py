@@ -95,18 +95,18 @@ def gauges(
     snapshot on the project's `data` release, read with `GH_TOKEN`,
     `GITHUB_TOKEN`, or a `gh` login, and at a terminal it offers once to
     sign in through `gh auth login --web` where none reads the private
-    repository. Where no snapshot can be read, it prints why and about
-    how long fetching every month from NOAA takes. Each NOAA station is
-    then fetched a calendar month at a time, every station at once, at no
-    more than 60 requests a minute across the Data API and the CO-OPS data
-    inventory, asking for each month the inventory lists that the station
-    lacks, past its newest reading, NOAA has verified or revised since, or,
-    at a station NOAA still operates, still preliminary. A terminal shows a
-    bar for each NOAA station counting its months. A NOAA station's months
-    hold its elevation above its station datum as `stnd_meters`, which the
-    series reads on NAVD 88 or, at Bar Harbor, above mean lower low water,
-    beside `sigma_meters`, the four `coops_` flags, and `verified`, which
-    every other gauge leaves empty.
+    repository. Where no snapshot can be read, or the one read seeds no
+    station, it prints why and about how long fetching every month from
+    NOAA takes. Each NOAA station is then fetched a calendar month at a
+    time, every station at once, at no more than 60 requests a minute across
+    the Data API and the CO-OPS data inventory, asking for each month the
+    inventory lists that the station lacks, past its newest reading, NOAA
+    has verified or revised since, or, at a station NOAA still operates,
+    still preliminary. A terminal shows a bar for each NOAA station counting
+    its months. A NOAA station's months hold its elevation above its station
+    datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar
+    Harbor, above mean lower low water, beside `sigma_meters`, the four
+    `coops_` flags, and `verified`, which every other gauge leaves empty.
 
     Prints one line for each gauge as its series lands, naming how many
     readings it fetched and the days its series now spans, and one line

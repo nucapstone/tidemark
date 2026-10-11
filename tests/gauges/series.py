@@ -1708,6 +1708,39 @@ def test_a_noaa_station_reads_the_mean_sea_level_of_each_verified_month(
             id = "nothing new"
         ),
         param(
+            {3: VERIFIED_EDGES, 4: [("2025-04-01 00:00", 1.0, "p")]},
+            [
+                (VERIFIED, "2025-03-01 00:00", "2025-03-31 23:54"),
+                (PRELIMINARY, "2025-04-01 00:00", "2025-04-30 23:54")
+            ],
+            [(2025, 3, 1.0)],
+            [(2025, 3, 1.0)],
+            date(2025, 6, 5),
+            [4],
+            id = "a month held in part at a retired station"
+        ),
+        param(
+            {3: VERIFIED_EDGES, 4: PRELIMINARY_EDGES},
+            [(VERIFIED, "2025-03-01 00:00", "2025-04-30 23:54")],
+            None,
+            [(2025, 3, 1.0), (2025, 4, 1.0)],
+            None,
+            [4],
+            id = "a month noaa verified since with no means recorded"
+        ),
+        param(
+            {
+                3 : VERIFIED_EDGES,
+                4 : [("2025-04-01 00:00", 1.0, "v"), ("2025-04-30 23:54", 1.0, "v")]
+            },
+            [(VERIFIED, "2025-03-01 00:00", "2025-04-30 23:54")],
+            [(2025, 3, 1.0)],
+            [(2025, 3, 1.0), (2025, 4, 1.0)],
+            None,
+            [4],
+            id = "a verified mean the recorded means lack"
+        ),
+        param(
             {3: VERIFIED_EDGES},
             [
                 (VERIFIED, "2025-03-01 00:00", "2025-03-31 23:54"),

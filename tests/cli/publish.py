@@ -8,12 +8,16 @@ from common.cli      import invoke
 from common.releases import Shelf
 from common.series   import Held
 from common.services import Answered, Answering, HOURLY, VERIFIED, coops_inventory
+from pathlib         import Path
 from pytest          import MonkeyPatch, mark, param
+from shutil          import move
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY
 from tidemark.gauges.schemas  import CoopsInventory
+from tidemark.gauges.series   import CoopsRequest
 from tidemark.gauges.snapshot import Snapshot
+from tidemark.geodesy.datums  import Datum
 from tidemark.storage.store   import Store
 
 
@@ -117,6 +121,73 @@ def test_publish_refuses_a_snapshot_a_station_lacks_a_month_of(
 
     assert (result.code, result.reported) == (1, reported)
     assert [sent[0] for sent in shelf.sent] == ["repository"]
+
+
+@mark.parametrize(
+    "previous, datum, reported",
+    [
+        param(
+            (3, 4),
+            Datum.STND,
+            (
+                "Station 8413320 no longer holds 2025-04, which gauges-2025-06-03.tar "
+                "holds Station 8418150 no longer holds 2025-04, which "
+                "gauges-2025-06-03.tar holds"
+            ),
+            id = "a month lost"
+        ),
+        param(
+            (3,),
+            Datum.NAVD,
+            (
+                "Station 8413320 is fetched with another request than "
+                "gauges-2025-06-03.tar records Station 8418150 is fetched with "
+                "another request than gauges-2025-06-03.tar records"
+            ),
+            id = "another request"
+        )
+    ]
+)
+def test_publish_refuses_a_snapshot_losing_what_the_newest_one_holds(
+    answering   : Answering,
+    catalog     : Catalog,
+    datum       : Datum,
+    held        : Held,
+    monkeypatch : MonkeyPatch,
+    previous    : tuple[int, ...],
+    reported    : str,
+    shelf       : Shelf,
+    tmp_path    : Path
+):
+    """
+    Asserts that a store no longer holding a month the newest snapshot on
+    the release holds, or fetched with another request than that snapshot
+    records, stops the command with a line for each station after reading
+    the snapshot and before anything is uploaded, exiting 1.
+    """
+    older    = Store().snapshots / "gauges-2025-06-03.tar"
+    stations = held(*previous)
+    monkeypatch.setenv("GH_TOKEN", "variable")
+
+    for series in stations:
+        Store().prepare(
+            series.directory,
+            CoopsRequest(datum=datum, station=series.coops_id)
+        )
+
+    Snapshot.packed(older.parent, stations).path.rename(older)
+    shelf.shelve(older)
+
+    for series in stations:
+        move(series.directory, tmp_path / series.station)
+
+    held(3)
+    answering(CoopsInventory, *inventories(catalog, "NWLON_8413320", "NWLON_8418150"))
+    shelf.sent.clear()
+    result = invoke("publish", "gauges")
+
+    assert (result.code, result.reported) == (1, reported)
+    assert [sent[0] for sent in shelf.sent] == ["repository", "download"]
 
 
 @mark.usefixtures("held")

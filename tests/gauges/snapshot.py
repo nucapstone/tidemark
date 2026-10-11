@@ -18,6 +18,8 @@ from pytest            import MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from shutil            import move
 from tarfile           import open as opened
+from tempfile          import TemporaryDirectory
+from typing            import Any
 
 from tidemark.gauges          import snapshot
 from tidemark.gauges.series   import CoopsRequest, Range
@@ -204,6 +206,41 @@ def test_a_snapshot_names_each_month_the_previous_one_holds_that_it_lacks(
     assert Snapshot.packed(tmp_path / "newer", held(3)).lost(older) == lost
 
 
+def test_a_seed_matching_no_station_raises_naming_the_snapshot(
+    held        : Held,
+    monkeypatch : MonkeyPatch,
+    shelf       : Shelf,
+    tmp_path    : Path
+):
+    """
+    Asserts that a seed whose snapshot holds none of the stations it is
+    handed with the request each is asked with now raises `Unseeded` naming
+    the snapshot, seeding nothing, so the fetch names why and about how long
+    NOAA takes.
+    """
+    stations = held(3)
+    monkeypatch.setenv("GH_TOKEN", "variable")
+
+    for series in stations:
+        Store().prepare(
+            series.directory,
+            CoopsRequest(datum=Datum.NAVD, station=series.coops_id)
+        )
+
+    shelf.shelve(Snapshot.packed(tmp_path, stations).path)
+
+    for series in stations:
+        move(series.directory, tmp_path / series.station)
+
+    with raises(
+        Unseeded,
+        match = "gauges-2025-06-10.tar holds none of the empty stations"
+    ):
+        Snapshot.seeding(stations, offered=False)
+
+    assert not any(series.directory.exists() for series in stations)
+
+
 def test_a_seed_names_each_station_it_seeded_and_the_snapshot(
     held        : Held,
     monkeypatch : MonkeyPatch,
@@ -212,21 +249,34 @@ def test_a_seed_names_each_station_it_seeded_and_the_snapshot(
 ):
     """
     Asserts that a seed downloads the newest snapshot into
-    `data/snapshots/`, seeds each station it is handed, and names them and
-    the snapshot.
+    `data/snapshots/`, unpacks it into a staging directory under
+    `data/gauges/`, the file system each station's directory is renamed
+    onto, seeds each station it is handed, and names them and the snapshot.
     """
-    stations = held(3)
+    stations           = held(3)
+    staged: list[Path] = []
+
+    def staging(**given: Any) -> TemporaryDirectory[str]:
+        """
+        Records the directory each staging directory is made under.
+        """
+        staged.append(given["dir"])
+        return TemporaryDirectory(**given)
+
     monkeypatch.setenv("GH_TOKEN", "variable")
     shelf.shelve(Snapshot.packed(tmp_path, stations).path)
 
     for series in stations:
         move(series.directory, tmp_path / series.station)
 
+    monkeypatch.setattr(snapshot, "TemporaryDirectory", staging)
+
     assert Snapshot.seeding(stations, offered=False) == (
         "Seeded NWLON_8413320, NWLON_8418150 from gauges-2025-06-10.tar on the data "
         "release"
     )
     assert (Store().snapshots / "gauges-2025-06-10.tar").is_file()
+    assert staged == [Store().directory(Source.GAUGES)]
 
 
 def test_a_seed_reads_no_gh_account_where_gh_is_not_installed(monkeypatch: MonkeyPatch):
