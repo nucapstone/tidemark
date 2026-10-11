@@ -26,11 +26,13 @@ dependencies    = [
     "pyarrow",
     "pydantic",
     "pydantic-settings",
+    "pygithub",
     "pyjwt",
     "pyrate-limiter",
     "pyyaml",
     "requests",
     "rich",
+    "tenacity",
     "tinynetrc",
     "xarray"
 ]

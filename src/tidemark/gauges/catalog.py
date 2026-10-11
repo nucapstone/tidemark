@@ -4,7 +4,8 @@ table the package ships as `stations.parquet`, carrying the low-cost gauges
 the NERACOOS ERDDAP publishes beside the NOAA stations and the USGS gauges
 whose datums are already established. `Catalog.shipped` reads that table
 and `Catalog.assembled` builds it again from the services, which is what
-`tidemark catalog` and the `data:catalog` task run.
+`tidemark catalog` and the `data:catalog` task run, and `load_series` reads
+one gauge's series through the row the table carries for it.
 """
 
 from importlib.resources import files
@@ -14,7 +15,7 @@ from polars              import col, from_dicts, read_parquet, struct, when
 from pydantic            import BaseModel
 from typing              import Self
 
-from tidemark.gauges.frames import COOPS, KEY, StationFrame, StationSchema
+from tidemark.gauges.frames import COOPS, KEY, SeriesFrame, StationFrame, StationSchema
 from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
@@ -23,8 +24,9 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuStation
 )
-from tidemark.gauges.series  import CoopsSeries, ErddapSeries
-from tidemark.geodesy.datums import Datum
+from tidemark.gauges.series   import CoopsSeries, ErddapSeries
+from tidemark.geodesy.datums  import Datum
+from tidemark.pipeline.config import Days
 
 LIVE = "_live"
 
@@ -78,10 +80,10 @@ class Catalog(BaseModel, extra="forbid"):
     def positions(self) -> list[dict[str, object]]:
         """
         Lists every gauge the way the site reads it, naming what each one
-        is, where it sits, who runs it, the datum its series is fetched
-        on as the services list it, and whether an agency has already
-        established its vertical reference. Every position keeps its full
-        precision, and an empty or blank `retired` becomes null.
+        is, where it sits, who runs it, the datum its series is read on as
+        the services list it, and whether an agency has already established
+        its vertical reference. Every position keeps its full precision, and
+        an empty or blank `retired` becomes null.
 
         Returns:
             One entry per gauge, in the order of their names.
@@ -254,8 +256,9 @@ class Catalog(BaseModel, extra="forbid"):
         """
         Builds the series of each gauge `stations` names, or of every gauge
         the table carries where it names none, a NOAA station's from the
-        CO-OPS Data API on the datum its row names and every other gauge's
-        from the NERACOOS ERDDAP.
+        CO-OPS Data API, read on the datum its row names through the datum
+        heights the row keeps, and every other gauge's from the NERACOOS
+        ERDDAP.
 
         Returns:
             One series per gauge, however often `stations` names it, in the
@@ -403,3 +406,25 @@ class Drift(BaseModel, extra="forbid"):
                 for station, column, mine, theirs in self.changed
             )
         ]
+
+
+def load_series(*, span: Days, station: str) -> SeriesFrame:
+    """
+    Loads one gauge's water level series over `span`, as `tidemark fetch
+    gauges` fetched it and with any file the stakeholder provides for the
+    gauge preferred across each stretch of the readings that file carries.
+
+    Args:
+        span    : The first and the last day the series covers, both in UTC.
+        station : The key the station catalog files the gauge under, which
+                  is the gauge's NERACOOS ERDDAP dataset id, or for a NOAA
+                  station, the key the catalog builds from its station id.
+
+    Returns:
+        The series, one row per reading, carrying the station, the UTC
+        instant, the water surface elevation in meters above NAVD 88, or
+        above mean lower low water at a NOAA station without a NAVD 88 tie,
+        each QARTOD flag, and each column NOAA's Data API adds, every column
+        staying empty where the gauge's source publishes none.
+    """
+    return Catalog.shipped().series(station)[0].frame(span)

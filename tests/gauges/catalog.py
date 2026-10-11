@@ -3,24 +3,26 @@ Pins the station catalog itself, covering the table the package ships, the
 rebuild that reads every service, and the lines a drift comparison reports.
 """
 
-from collections.abc     import Callable
+from collections.abc import Callable
+from common.series   import saved, saved_levels
 from common.services     import (
     Answering,
     coops_listing,
     coops_station,
     erddap_dataset,
     erddap_info,
+    erddap_readings,
     hohonu_page
 )
-from datetime            import date
+from datetime            import UTC, date, datetime
 from importlib.resources import files
 from pathlib             import Path
 from polars              import DataFrame, col, read_parquet, when
 from polars.testing      import assert_frame_equal
 from pytest              import MonkeyPatch, fixture, mark
 
-from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import KEY, StationSchema
+from tidemark.gauges.catalog import Catalog, load_series
+from tidemark.gauges.frames  import KEY, SeriesSchema, StationSchema
 from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
@@ -29,8 +31,9 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuStation
 )
-from tidemark.gauges.series  import CoopsSeries, ErddapSeries
-from tidemark.geodesy.datums import Datum
+from tidemark.gauges.series   import ErddapSeries, Range
+from tidemark.geodesy.datums  import Datum
+from tidemark.pipeline.config import Span
 
 
 def cell(frame: DataFrame, key: str, name: str) -> object:
@@ -247,7 +250,7 @@ def test_assembled_reconciles_every_service_into_one_table(
     answering(
         CoopsStation,
         coops_station(
-            datums     = ("MHW", "MLLW"),
+            datums     = {"MHW": 5.493, "MLLW": 2.607},
             identifier = "8418150",
             latitude   = 43.658,
             longitude  = -70.244,
@@ -361,6 +364,36 @@ def test_every_row_key_is_a_column_the_catalog_writes(
     assert set(row()) <= set(StationSchema.columns())
 
 
+@mark.parametrize(
+    "column, committed, live",
+    [
+        ("navd88_stnd_m", 4.208, 4.21),
+        ("mllw_stnd_m", 2.607, 2.61),
+        ("datum_epoch", "1983-2001", "2002-2020"),
+        ("datum_accepted", "2003-04-17", "2029-01-01")
+    ]
+)
+def test_drift_names_a_revision_of_a_noaa_stations_datums(
+    column    : str,
+    committed : float | str,
+    live      : float | str
+):
+    """
+    Asserts that a revision of the height of NAVD 88 or of mean lower low
+    water above a NOAA station's station datum, of its epoch, or of the
+    date CO-OPS accepted its datums reads as drift, which is what `tidemark
+    catalog --check` reports.
+    """
+    committed_table = Catalog(
+        stations = one_station("NWLON_8418150", **{column: committed})
+    )
+    live_table = Catalog(stations=one_station("NWLON_8418150", **{column: live}))
+
+    assert committed_table.drift(live_table) == [
+        f"NWLON_8418150 carries {column} as {committed!r} and reads {live!r}"
+    ]
+
+
 def test_drift_names_the_committed_side_first():
     """
     Asserts that a changed cell reports the station, the column, the value
@@ -443,21 +476,22 @@ def test_the_series_of_each_gauge_reads_from_the_service_its_row_names(
     from the NERACOOS ERDDAP, each named once in the order first given, and
     that naming none builds the series of every gauge the table carries.
     """
-    assert catalog.series(
+    wells, bath, bar_harbor = catalog.series(
         "8419317",
         "Hohonu_tide_Bath_ME",
         "8419317",
         "NWLON_8413320"
-    ) == [
-        CoopsSeries(
-            coops_id = "8419317",
-            datum    = Datum.NAVD,
-            retired  = date(2022, 8, 3),
-            station  = "8419317"
-        ),
-        ErddapSeries(station="Hohonu_tide_Bath_ME"),
-        CoopsSeries(coops_id="8413320", datum=Datum.MLLW, station="NWLON_8413320")
-    ]
+    )
+
+    assert bath == ErddapSeries(station="Hohonu_tide_Bath_ME")
+    assert (wells.coops_id, wells.datum, wells.retired) == (
+        "8419317", Datum.NAVD,
+        date(2022, 8, 3)
+    )
+    assert (bar_harbor.datum, bar_harbor.navd88_stnd_m, bar_harbor.mllw_stnd_m) == (
+        Datum.MLLW, None,
+        cell(catalog.stations, "NWLON_8413320", "mllw_stnd_m")
+    )
     assert [series.station for series in catalog.series()] == list(
         catalog.stations[KEY]
     )
@@ -569,3 +603,52 @@ def test_written_puts_the_columns_in_the_order_the_schema_declares():
     reordered = stations.select(sorted(stations.columns, reverse=True))
 
     assert Catalog(stations=reordered).written.columns == StationSchema.columns()
+
+
+@mark.usefixtures("data")
+def test_load_series_reads_the_series_a_fetch_saved_from_the_erddap():
+    """
+    Asserts that `load_series` returns the frame the series reads for an
+    ERDDAP gauge and the span it names.
+    """
+    bath = ErddapSeries(station="Hohonu_tide_Bath_ME")
+    june = Span(date(2025, 6, 1), date(2025, 6, 2))
+    saved(series=bath, readings=erddap_readings([0.259], [0]))
+
+    assert load_series(span=june, station=bath.station).equals(bath.frame(june))
+
+
+@mark.parametrize(
+    "station, height",
+    [("NWLON_8413320", "mllw_stnd_m"), ("NWLON_8418150", "navd88_stnd_m")]
+)
+@mark.usefixtures("clone", "paced")
+def test_load_series_reads_a_noaa_station_on_the_datum_its_row_names(
+    answering : Answering,
+    catalog   : Catalog,
+    height    : str,
+    station   : str
+):
+    """
+    Asserts that `load_series` reads a NOAA station's heights on the datum
+    its row names, NAVD 88 at Portland and mean lower low water at Bar
+    Harbor, as each height above the station datum less that datum's height
+    the row keeps.
+    """
+    series = catalog.series(station)[0]
+    saved_levels(
+        answering,
+        Range(
+            end   = datetime(2025, 7, 1, tzinfo=UTC),
+            start = datetime(2025, 6, 1, tzinfo=UTC)
+        ),
+        series,
+        ("2025-06-01 00:00", 5.0, "v")
+    )
+
+    assert load_series(
+        span    = Span(date(2025, 6, 1), date(2025, 6, 1)),
+        station = station
+    )[SeriesSchema.elevations()[series.datum]].to_list() == [
+        5.0 - cell(catalog.stations, station, height)
+    ]

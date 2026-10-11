@@ -40,8 +40,9 @@ class Attribute(BaseModel, extra="forbid", frozen=True):
     def kind(self) -> str:
         """
         Names the type the field holds in plain words, reading a reference
-        as the record it names, a union as its alternatives, and an array as
-        a list of whatever it holds.
+        as the record it names, a union as its alternatives, an array as
+        a list of whatever it holds, and an object as a map from text to
+        whatever each of its values holds.
         """
         named = {
             "boolean" : "true or false",
@@ -58,6 +59,10 @@ class Attribute(BaseModel, extra="forbid", frozen=True):
             )
         if self.declared.get("type") == "array":
             return f"list of {Attribute(declared=self.declared['items']).kind}"
+        if self.declared.get("type") == "object":
+            values = Attribute(declared=self.declared["additionalProperties"]).kind
+
+            return f"map from text to {values}"
         return self.declared.get("format") or named[self.declared["type"]]
 
 

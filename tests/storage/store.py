@@ -174,6 +174,37 @@ def test_prepare_empties_a_directory_without_a_manifest(data: Store, tmp_path: P
     assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
 
 
+@mark.parametrize(
+    "written",
+    [
+        '{\n  "station": "8418150"\n}\n', '{"station":"8418150"}',
+        '{\n    "station"   :   "8418150"\n}'
+    ],
+    ids = ["trailing newline", "compact", "spaced"]
+)
+def test_prepare_keeps_files_under_a_manifest_recording_the_request_in_other_text(
+    data     : Store,
+    tmp_path : Path,
+    written  : str
+):
+    """
+    Asserts that `prepare` reads a manifest recording the same request in
+    other text as matching it, keeping every file an earlier fetch wrote,
+    and rewrites the manifest as the text it writes itself.
+    """
+    data.prepare(tmp_path, Gauge(station="8418150"))
+    canonical = (tmp_path / "manifest.json").read_text(encoding="utf-8")
+    (tmp_path / "manifest.json").write_text(written, encoding="utf-8")
+    (tmp_path / "month.parquet").touch()
+
+    assert Store.matches(tmp_path, Gauge(station="8418150"))
+
+    data.prepare(tmp_path, Gauge(station="8418150"))
+
+    assert (tmp_path / "month.parquet").exists()
+    assert (tmp_path / "manifest.json").read_text(encoding="utf-8") == canonical
+
+
 def test_prepare_keeps_files_for_a_reordered_request(data: Store, tmp_path: Path):
     """
     Asserts that `prepare` treats a request whose mapping holds its keys in
@@ -340,5 +371,6 @@ def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):
     Asserts that a store names the stakeholder's directory and the record of
     each run as the directories `clean` leaves behind.
     """
-    assert data.provided == data.root / "provided"
-    assert data.runs     == data.root / "runs"
+    assert data.provided  == data.root / "provided"
+    assert data.runs      == data.root / "runs"
+    assert data.snapshots == data.root / "snapshots"

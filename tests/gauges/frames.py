@@ -103,23 +103,24 @@ def test_a_series_refuses_a_code_or_a_column_it_does_not_declare(
 def test_a_series_leads_on_the_station_the_instant_and_each_elevation():
     """
     Asserts that a series' columns open on the station, the instant, the
-    elevation above NAVD 88, and the one above mean lower low water, ahead
-    of every flag and the rest.
+    elevation above NAVD 88, the one above mean lower low water, and the one
+    above the station datum, ahead of every flag and the rest.
     """
-    assert SeriesSchema.columns()[:4] == [
-        "station", "time", "navd88_meters", "mllw_meters"
+    assert SeriesSchema.columns()[:5] == [
+        "station", "time", "navd88_meters", "mllw_meters", "stnd_meters"
     ]
 
 
 def test_each_elevation_column_names_the_datum_it_sits_on():
     """
     Asserts that the metadata of each elevation column names the datum its
-    heights sit above, which is how a NOAA station's month finds the column
-    its heights land in.
+    heights sit above, which is how a NOAA station's series finds the column
+    its heights on the catalog's datum land in.
     """
     assert SeriesSchema.elevations() == {
         Datum.MLLW : "mllw_meters",
-        Datum.NAVD : "navd88_meters"
+        Datum.NAVD : "navd88_meters",
+        Datum.STND : "stnd_meters"
     }
 
 

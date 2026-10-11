@@ -258,11 +258,11 @@ PR titles and the squashed commits they collapse into stay free of the 🌊 mark
 The rules below supersede the autonomy granted by auto mode, and both are absolute:
 
 1. **Never commit locally without approval.** Agents must never run `git commit` for the `tidemark` project without the user's explicit go-ahead. Draft the commit message, prepare the plan, and then wait. Staging files with `git add` is itself overreach, so do not stage until told. The one exception is a run the user starts as `/build --no-user`. There, `/commit` stages and commits locally without its modal once every round the build runs before the commit is complete, and again for each revision the `graybeard` reviews produce, while a push and every other write to GitHub still wait for the approval rule 2 names.
-2. **Nothing reaches GitHub without approval.** Agents must never push or modify any GitHub resource (*issues, pull requests, review comments, releases, labels, rulesets, milestones, branches, or any other server-side object*) without explicit approval. This covers `git push`, `gh issue create/edit/close/comment`, `gh pr create/edit/close/comment`, `gh release create`, `gh label create`, and any `gh api` call that modifies server-side state, so `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, and `mise run gha:sync:rulesets` wait for the same approval as any other mutation.
+2. **Nothing reaches GitHub without approval.** Agents must never push or modify any GitHub resource (*issues, pull requests, review comments, releases, labels, rulesets, milestones, branches, or any other server-side object*) without explicit approval. This covers `git push`, `gh issue create/edit/close/comment`, `gh pr create/edit/close/comment`, `gh release create`, `gh label create`, and any `gh api` call that modifies server-side state, so `mise run data:publish:gauges`, `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, and `mise run gha:sync:rulesets` wait for the same approval as any other mutation.
 
 | **Operation** | **Waits for Approval** |
 |---|---|
-| `git commit`, `git add`, `git push`, `gh pr create`, every `gh` mutation, `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
+| `git commit`, `git add`, `git push`, `gh pr create`, every `gh` mutation, `mise run data:publish:gauges`, `mise run gha:place`, `mise run gha:roll`, `mise run gha:sync:labels`, `mise run gha:sync:rulesets` | Yes |
 | `gh pr merge` | No agent runs it, since the user merges every pull request unless they hand a specific one to an agent, per Hard Rules |
 | `reset --hard`, `checkout .`, `branch -D` against a shared branch | Yes |
 | `git add` and `git commit` inside a `/build --no-user` session, once every round is complete | No |
@@ -387,13 +387,14 @@ Each worktree is the repository:
 │   │                             task /cleanup runs
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · swot) · login/
-│                                 (aviso · earthdata) · schedule), docs/ (render), gha/ (cut · lint ·
-│                                 place · prune · reuse · roll · summarize · sync/ (labels ·
-│                                 rulesets), beside task_io.py, holding the input and output the
-│                                 GitHub tasks share), lock/ (check · lift · sync), py/ (collect ·
-│                                 cover · format · lint · test), repo/ (audit · bump · tally ·
-│                                 verify), site/ (build · cover · draw · install · linkcheck · lint ·
-│                                 proof · scour · serve · test · typecheck), workspace/ (link)
+│                                 (aviso · earthdata) · publish/ (gauges) · schedule), docs/
+│                                 (render), gha/ (cut · lint · place · prune · reuse · roll ·
+│                                 summarize · sync/ (labels · rulesets), beside task_io.py, holding
+│                                 the input and output the GitHub tasks share), lock/ (check · lift ·
+│                                 sync), py/ (collect · cover · format · lint · test), repo/ (audit ·
+│                                 bump · tally · verify), site/ (build · cover · draw · install ·
+│                                 linkcheck · lint · proof · scour · serve · test · typecheck),
+│                                 workspace/ (link)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -525,7 +526,8 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:browse` | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, with the settings and the revision of the code that computed each run, forwarding flags such as `--port` and stopping with a message when no run is recorded yet |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
-| | `data:fetch:gauges` | `tidemark fetch gauges`, which fetches what each gauge's water level series lacks into `data/gauges/`, from its first reading to now, a NOAA station's from NOAA's CO-OPS Data API a month at a time at one request a second and every other gauge's from the NERACOOS ERDDAP, in one directory per gauge holding a file per range fetched, where naming gauges after `--` fetches those alone and `-- --refresh` fetches each whole series again |
+| | `data:fetch:gauges` | `tidemark fetch gauges`, which fetches what each gauge's water level series lacks into `data/gauges/`, from its first reading to now, a NOAA station's from NOAA's CO-OPS Data API a month at a time on its station datum at no more than 60 requests a minute, seeded first from the snapshot on the `data` release where the station holds nothing, and every other gauge's from the NERACOOS ERDDAP, in one directory per gauge holding a file per range fetched, where naming gauges after `--` fetches those alone and `-- --refresh` fetches each whole series again |
+| | `data:publish:gauges` | `tidemark publish gauges`, which packs every NOAA station's directory under `data/gauges/` into a snapshot under `data/snapshots/` and publishes it on the `data` release, refusing a station that lacks a month its inventory lists or a snapshot that loses a month or changes a request against the newest one there, uploading before it deletes the older one, and under `-- --dry-run` packing and checking and sending nothing |
 | | `data:fetch:swot` | `tidemark fetch swot`, which lists every SWOT pass within reach of a gauge from the first the collection holds to the newest, requests every variable on the run of lines crossing the box around every gauge's reach of each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, many at once, downloads whole from PO.DAAC's archive and cuts each pass the service does not serve, and writes the table of their samples beside them |
 | | `data:login:aviso` | `tidemark login aviso`, the one-time AVISO+ login for the SWOT Level 3 products, which checks the username and password typed at its prompt against AVISO's THREDDS server and saves them to `~/.netrc` beside the Earthdata entry |
 | | `data:login:earthdata` | `tidemark login earthdata`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |

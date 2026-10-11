@@ -1,0 +1,21 @@
+Usage: tidemark publish gauges [OPTIONS]
+
+Packs every NOAA station's series under data/gauges/ into a snapshot at         
+data/snapshots/gauges-YYYY-MM-DD.tar, a plain tar of each station's manifest,   
+recorded monthly means, and months with every entry's time, owner, and group    
+cleared, and publishes it on the project's data release, read with GH_TOKEN,    
+GITHUB_TOKEN, or a gh login.                                                    
+
+Before sending anything it refuses the snapshot where a station lacks a month   
+the CO-OPS data inventory lists, where a station is fetched with another request
+than the newest snapshot on the release records, or where a month that snapshot 
+holds is missing, printing one line for each and exiting 1. It then uploads the 
+snapshot, creating the release as a prerelease never marked latest where the    
+repository has none, and deletes every older snapshot the release holds once the
+upload lands. It also exits 1 where no login reads the repository or GitHub     
+answers a request with an error.
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --dry-run  Pack and check the snapshot and print what would be sent, sending │
+│            nothing. [default: False]                                         │
+╰──────────────────────────────────────────────────────────────────────────────╯

@@ -1,0 +1,5 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE confirm     = "Publish the NOAA snapshot on the data release and delete the older ones?"
+#MISE description = "Pack every NOAA station's series in `data/gauges/` into a snapshot and publish it on the `data` release, or only pack and check it under `-- --dry-run`"
+
+tidemark publish gauges "$@"

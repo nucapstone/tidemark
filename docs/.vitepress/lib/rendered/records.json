@@ -4,12 +4,15 @@
     "CoopsRoster"    : {"stations": "list of `CoopsEntry`"},
 
     "CoopsStation": {
-        "datums"     : "list of text",
+        "accepted"   : "date or empty",
+        "datums"     : "map from text to number or empty",
+        "epoch"      : "text",
         "identifier" : "text",
         "latitude"   : "number",
         "longitude"  : "number",
         "name"       : "text",
-        "retired"    : "date or empty"
+        "retired"    : "date or empty",
+        "units"      : "text"
     },
 
     "CoopsStretch"  : {"first": "date-time", "last": "date-time", "name": "text"},

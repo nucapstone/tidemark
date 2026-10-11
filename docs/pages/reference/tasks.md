@@ -12,7 +12,7 @@ Whatever follows the task name reaches the tool the task wraps wherever the task
 
 ### Data
 
-The `data:` group reaches the services the project reads and clears what a fetch left behind. A fetch writes under [`data/`](../reproduce/clone.md#the-data-directory), which git ignores, whereas the catalog rebuild writes the station table the package ships, which [Inside the Station Catalog](../sources/stations.md) describes in full.
+The `data:` group reaches the services the project reads, publishes the NOAA snapshot on the repository's `data` release, and clears what a fetch left behind. A fetch writes under [`data/`](../reproduce/clone.md#the-data-directory), which git ignores, whereas the catalog rebuild writes the station table the package ships, which [Inside the Station Catalog](../sources/stations.md) describes in full.
 
 <!-- tidemark-tasks-data -->
 
@@ -25,6 +25,7 @@ The `data:` group reaches the services the project reads and clears what a fetch
 | `mise run data:fetch:swot` | `data:fetch:swot` | *Fetch every SWOT pass within reach of a gauge through PO.DAAC's OPeNDAP service into `data/swot/`, beside the table of their samples* |
 | `mise run data:login:aviso` | `data:login:aviso` | *Log in to AVISO+ once, saving a login typed at the prompt to `~/.netrc` beside the Earthdata one* |
 | `mise run data:login:earthdata` | `data:login:earthdata` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
+| `mise run data:publish:gauges` | `data:publish:gauges` | *Pack every NOAA station's series in `data/gauges/` into a snapshot and publish it on the `data` release, or only pack and check it under `-- --dry-run`* |
 | `mise run data:schedule` | `data:schedule` | *Rebuild the pass schedule the package ships from the passes under `data/swot/`* |
 
 <!-- /tidemark-tasks-data -->

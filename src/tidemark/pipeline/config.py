@@ -175,7 +175,9 @@ class Reference(StrEnum):
                     "The WGS 84 ellipsoid, which the SWOT product reports its own "
                     "heights above."
                 )
-            case Reference.NAVD88: return "NAVD 88, the datum the gauge series use."
+            case Reference.NAVD88: return (
+                "NAVD 88, the datum every gauge series uses but Bar Harbor's."
+            )
 
 
 class Variant(StrEnum):

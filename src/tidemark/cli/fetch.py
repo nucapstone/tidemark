@@ -4,19 +4,21 @@ source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, and the
 `data:fetch:swot` task runs `tidemark fetch swot`.
 """
 
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
 from cyclopts           import Parameter
 from more_itertools     import partition
 from pyarrow            import ArrowInvalid
 from requests           import RequestException
 from rich.console       import Console
 from rich.progress      import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeRemainingColumn
+from sys                import stdin
 from typing             import Annotated
 
-from tidemark.cli.login      import Strategy, cli
-from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.series  import CoopsSeries
-from tidemark.swot.schemas   import Listing, Subset, Tally
+from tidemark.cli.login       import Strategy, cli
+from tidemark.gauges.catalog  import Catalog
+from tidemark.gauges.series   import CoopsSeries
+from tidemark.gauges.snapshot import Snapshot, Unseeded
+from tidemark.swot.schemas    import Listing, Subset, Tally
 
 
 def bars(console: Console, *, shown: bool) -> Progress:
@@ -39,6 +41,24 @@ def bars(console: Console, *, shown: bool) -> Progress:
         disable   = not shown,
         transient = True
     )
+
+
+def failing[T](fetched: Future[T], *, failed: list[str], station: str) -> T | None:
+    """
+    Reads what `fetched` returned for the gauge `station` names, printing
+    the line naming the gauge and the error where the server refused it
+    or answered with a file that is not Parquet, and adding the gauge to
+    `failed`.
+
+    Returns:
+        What `fetched` returned, or `None` where it raised.
+    """
+    try:
+        return fetched.result()
+    except (ArrowInvalid, RequestException) as error:
+        cli().error_console.print(f"{station} failed to fetch: {error}")
+        failed.append(station)
+        return None
 
 
 def gauges(
@@ -71,17 +91,22 @@ def gauges(
     the readings it holds, fetches only the days that differ, and joins the
     files those fetches leave into one once they span 30 days or number 30.
 
-    Each NOAA station is fetched a calendar month at a time, every station
-    at once, with every request to the Data API and to the CO-OPS data
-    inventory paced at one a second across them all. A first fetch asks
-    for each month the CO-OPS data inventory lists six-minute water levels
-    in, and a rerun for each month past the newest reading held and, at
-    a station NOAA still operates, for each month holding a reading NOAA
-    has not yet verified. A terminal shows a bar for each NOAA station
-    counting its months. A NOAA station's elevation lands on NAVD 88,
-    or in `mllw_meters` above mean lower low water at Bar Harbor, beside
-    `sigma_meters`, the four `coops_` flags, and `verified`, which every
-    other gauge leaves empty.
+    A NOAA station holding nothing yet is first seeded from the newest
+    snapshot on the project's `data` release, read with `GH_TOKEN`,
+    `GITHUB_TOKEN`, or a `gh` login, and at a terminal it offers once to
+    sign in through `gh auth login --web` where none reads the private
+    repository. Where no snapshot can be read, it prints why and about
+    how long fetching every month from NOAA takes. Each NOAA station is
+    then fetched a calendar month at a time, every station at once, at no
+    more than 60 requests a minute across the Data API and the CO-OPS data
+    inventory, asking for each month the inventory lists that the station
+    lacks, past its newest reading, NOAA has verified or revised since, or,
+    at a station NOAA still operates, still preliminary. A terminal shows a
+    bar for each NOAA station counting its months. A NOAA station's months
+    hold its elevation above its station datum as `stnd_meters`, which the
+    series reads on NAVD 88 or, at Bar Harbor, above mean lower low water,
+    beside `sigma_meters`, the four `coops_` flags, and `verified`, which
+    every other gauge leaves empty.
 
     Prints one line for each gauge as its series lands, naming how many
     readings it fetched and the days its series now spans, and one line
@@ -117,38 +142,56 @@ def gauges(
 
     console           = cli().console
     failed: list[str] = []
+    others, noaa      = partition(
+        lambda series: isinstance(series, CoopsSeries),
+        catalog.series(*gauges)
+    )
+    stations = list(noaa)
+    empty    = [series for series in stations if not series.ranges.held]
+    unseeded = None
+
+    if empty and not refresh:
+        try:
+            console.print(Snapshot.seeding(empty, offered=stdin.isatty()))
+        except Unseeded as why:
+            unseeded = why
 
     with bars(console, shown=console.is_terminal) as progress:
-        def paced(series: CoopsSeries) -> str:
-            """
-            Fetches each month `CoopsSeries.months` names for one NOAA
-            station, counting them on a bar of its own.
-            """
-            return series.save(
-                progress.track(
-                    series.months(refresh=refresh),
-                    description = f"Fetching {series.station}"
-                )
-            )
-
-        others, stations = partition(
-            lambda series: isinstance(series, CoopsSeries),
-            catalog.series(*gauges)
-        )
-
         # The ERDDAP processes two requests at once from one address by default.
-        with ThreadPoolExecutor(2) as erddap, ThreadPoolExecutor() as noaa:
+        with ThreadPoolExecutor(2) as erddap, ThreadPoolExecutor() as coops:
             fetches = {
                 series.station: erddap.submit(series.fetch, refresh=refresh)
                 for series in others
-            } | {series.station: noaa.submit(paced, series) for series in stations}
+            }
+            asked = {
+                series: coops.submit(series.months, refresh=refresh)
+                for series in stations
+            }
+            chosen = {
+                series: months
+                for series, future in asked.items()
+                if (months := failing(future, failed=failed, station=series.station))
+                is not None
+            }
+
+            if unseeded is not None:
+                console.print(unseeded.fallback(sum(map(len, chosen.values()))))
+
+            fetches |= {
+                series.station: coops.submit(
+                    series.save,
+                    progress.track(months, description=f"Fetching {series.station}")
+                )
+                for series, months in chosen.items()
+            }
 
             for station, fetched in fetches.items():
-                try:
-                    print(fetched.result())
-                except (ArrowInvalid, RequestException) as error:
-                    cli().error_console.print(f"{station} failed to fetch: {error}")
-                    failed.append(station)
+                if (line := failing(
+                    failed  = failed,
+                    fetched = fetched,
+                    station = station
+                )) is not None:
+                    print(line)
 
     return 1 if failed else None
 

@@ -10,7 +10,7 @@ Each service that answers the catalog or the gauge fetch reads through a record 
 | NOAA CO-OPS | `CoopsRoster`, `CoopsEntry`, `CoopsStation`, `CoopsInventory`, `CoopsStretch` | The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), and the [CO-OPS web services](https://opendap.co-ops.nos.noaa.gov/axis/) listing the Water Level/Met Data Inventory the last two read |
 | The Hohonu dashboard | `HohonuStation`, `HohonuSensor` | No published interface, since the record reads the data a station's [dashboard page](https://dashboard.hohonu.io/) embeds |
 
-A record keeps only the fields the catalog reads and ignores the rest of a response, so a service that adds a field changes nothing here. Where a service spells a field differently from the name the package gives it, the meaning says so, because that spelling is what a reader will find in the raw response.
+A record keeps only the fields the catalog or a fetch reads and ignores the rest of a response, so a service that adds a field changes nothing here. Where a service spells a field differently from the name the package gives it, the meaning says so, because that spelling is what a reader will find in the raw response.
 
 ## The Records
 
@@ -51,10 +51,13 @@ One NOAA station, read out of the `stations` list that wraps it and the details 
 |---|---|---|
 | `latitude` | number | *Where the station sits in degrees north, which the response spells `lat`* |
 | `longitude` | number | *Where the station sits in degrees east, which the response spells `lng`* |
-| `datums` | list of text | *The name of every datum the station's datum table lists, such as `MLLW` or `NAVD88`, read from the `datums` list inside the response's `datums` block* |
+| `accepted` | date or empty | *The date CO-OPS accepted the station's datum heights, which stays empty where the datums block names none* |
+| `datums` | map from text to number or empty | *The height of every datum the station's datum table lists above the station datum, keyed by its name, such as `MLLW` or `NAVD88`, read from the `datums` list inside the response's `datums` block* |
+| `epoch` | text | *The years the station's tidal datums average over, such as `1983-2001`* |
 | `identifier` | text | *The station id NOAA files this gauge under, read from the first entry of the response's `stations` list* |
 | `name` | text | *The place the station sits, as NOAA names it* |
 | `retired` | date or empty | *The date NOAA removed the station, which stays empty while it operates* |
+| `units` | text | *The unit the datums block gives every height in, which the request sets to meters* |
 
 ### `CoopsStretch`
 

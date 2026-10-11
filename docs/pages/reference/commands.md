@@ -118,7 +118,7 @@ Fetches each gauge's water level series into `data/gauges/`, from its first read
 
 For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day of a month that differs, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
 
-Each NOAA station is fetched a calendar month at a time, every station at once, with every request to the Data API and to the CO-OPS data inventory paced at one a second across them all. A first fetch asks for each month the CO-OPS data inventory lists six-minute water levels in, and a rerun for each month past the newest reading held and, at a station NOAA still operates, for each month holding a reading NOAA has not yet verified. A terminal shows a bar for each NOAA station counting its months. A NOAA station's elevation lands on NAVD 88, or in `mllw_meters` above mean lower low water at Bar Harbor, beside `sigma_meters`, the four `coops_` flags, and `verified`, which every other gauge leaves empty.
+A NOAA station holding nothing yet is first seeded from the newest snapshot on the project's `data` release, read with `GH_TOKEN`, `GITHUB_TOKEN`, or a `gh` login, and at a terminal it offers once to sign in through `gh auth login --web` where none reads the private repository. Where no snapshot can be read, it prints why and about how long fetching every month from NOAA takes. Each NOAA station is then fetched a calendar month at a time, every station at once, at no more than 60 requests a minute across the Data API and the CO-OPS data inventory, asking for each month the inventory lists that the station lacks, past its newest reading, NOAA has verified or revised since, or, at a station NOAA still operates, still preliminary. A terminal shows a bar for each NOAA station counting its months. A NOAA station's months hold its elevation above its station datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside `sigma_meters`, the four `coops_` flags, and `verified`, which every other gauge leaves empty.
 
 Prints one line for each gauge as its series lands, naming how many readings it fetched and the days its series now spans, and one line for each gauge the server refused or answered with a file that is not Parquet, then exits 1 once every other gauge is fetched. Prints one line for each name the station catalog does not list, beside a line naming the gauges it does, and exits 1 without fetching anything.
 
@@ -257,6 +257,32 @@ Ask which source already supplies the login, without prompting and without writi
 
 ```bash
 tidemark login earthdata --check
+```
+
+### `tidemark publish gauges`
+
+Packs every NOAA station's series under `data/gauges/` into a snapshot at `data/snapshots/gauges-YYYY-MM-DD.tar`, a plain tar of each station's manifest, recorded monthly means, and months with every entry's time, owner, and group cleared, and publishes it on the project's `data` release, read with `GH_TOKEN`, `GITHUB_TOKEN`, or a `gh` login.
+
+Before sending anything it refuses the snapshot where a station lacks a month the CO-OPS data inventory lists, where a station is fetched with another request than the newest snapshot on the release records, or where a month that snapshot holds is missing, printing one line for each and exiting 1. It then uploads the snapshot, creating the release as a prerelease never marked latest where the repository has none, and deletes every older snapshot the release holds once the upload lands. It also exits 1 where no login reads the repository or GitHub answers a request with an error.
+
+```console
+tidemark publish gauges [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--dry-run` | No value | Off | *Pack and check the snapshot and print what would be sent, sending nothing* |
+
+Pack the NOAA stations' series and publish the snapshot:
+
+```bash
+mise run data:publish:gauges
+```
+
+Pack and check the snapshot without sending anything:
+
+```bash
+mise run data:publish:gauges -- --dry-run
 ```
 
 ### `tidemark run`

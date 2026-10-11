@@ -6,7 +6,7 @@ Comparing a satellite pass against a tide gauge starts with knowing where the ga
 
 The gauges this project serves are the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, built from gauges by two makers, Hohonu and Greenstream. NERACOOS publishes one dataset per gauge on its [ERDDAP server](https://data.neracoos.org/erddap/), and that server carries gauges from other operators beside them, including four the USGS runs on the Kennebec and the Saco.
 
-The stations NOAA operates come from its Center for Operational Oceanographic Products and Services (CO-OPS), whose [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/) lists every water level station it operates and, for a station it has removed, the first and last dates of its series. The same answer carries each station's datum table, and a station takes NAVD 88 wherever that table lists `NAVD88` and mean lower low water otherwise, the datum its series is then fetched on.
+The stations NOAA operates come from its Center for Operational Oceanographic Products and Services (CO-OPS), whose [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/) lists every water level station it operates and, for a station it has removed, the first and last dates of its series. The same answer carries each station's datum table in meters, from which the catalog keeps the heights of NAVD 88 and of mean lower low water above the station datum, the epoch those datums average over, and the date CO-OPS accepted them, so `mise run data:catalog -- --check` reports a revision of any of them. A station takes NAVD 88 wherever that table lists `NAVD88` and mean lower low water otherwise, the datum its series is read on. Its series comes from the CO-OPS Data API on the station datum, seeded on a first fetch from the snapshot on the project's `data` release, and the series reads each height on the station's datum as that height less the datum's height above the station datum, beside `stnd_meters`, `sigma_meters`, the four `coops_` flags, and `verified`, as [A NOAA Station's Reading](series.md#a-noaa-station-s-reading) sets out.
 
 Neither service publishes whether a gauge measures the water by ultrasound or by radar, so the catalog reads that from the [Hohonu dashboard](https://dashboard.hohonu.io/), which renders a page per station naming the sensors installed there.
 
@@ -21,11 +21,15 @@ Every request a thread sends goes through that thread's one session, which names
 | `station` | *The key every step reads a gauge by* | The ERDDAP and CO-OPS |
 | `anchor` | *Whether an agency has already established this gauge's vertical reference* | The operator |
 | `coops_id` | *The NOAA station id, which stays empty on a gauge NOAA does not operate* | CO-OPS |
-| `datum` | *The vertical datum this gauge's water levels are measured from, meaning the surface that counts as zero height* | The ERDDAP and CO-OPS |
+| `datum` | *The vertical datum this gauge's water levels are read on, meaning the surface that counts as zero height* | The ERDDAP and CO-OPS |
+| `datum_accepted` | *The date CO-OPS accepted the NOAA station's datum heights, which stays empty on a gauge NOAA does not operate* | CO-OPS |
+| `datum_epoch` | *The years the NOAA station's tidal datums average over, which stays empty on a gauge NOAA does not operate* | CO-OPS |
 | `hohonu` | *The Hohonu dashboard station the sensor type is read from, which stays empty where a gauge has none* | The previous table |
 | `latitude` | *Where the gauge sits in degrees north, inside Maine's extent* | The ERDDAP and CO-OPS |
 | `longitude` | *Where the gauge sits in degrees east, inside Maine's extent* | The ERDDAP and CO-OPS |
+| `mllw_stnd_m` | *The height of mean lower low water in meters above the NOAA station's station datum* | CO-OPS |
 | `name` | *The place the gauge sits* | The ERDDAP and CO-OPS |
+| `navd88_stnd_m` | *The height of NAVD 88 in meters above the NOAA station's station datum, which stays empty where the station has no NAVD 88 tie* | CO-OPS |
 | `operator` | *Who runs the gauge* | The ERDDAP and CO-OPS |
 | `retired` | *The date NOAA removed the station, which stays empty while it operates* | CO-OPS |
 | `sensor` | *How the gauge measures the distance to the water, by ultrasound or by radar, which stays empty where the Hohonu dashboard names no sensor* | The Hohonu dashboard |

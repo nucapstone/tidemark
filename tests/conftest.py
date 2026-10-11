@@ -12,8 +12,11 @@ from collections.abc  import Iterator
 from common.audit     import Copy
 from common.docs      import StaleRegion
 from common.granules  import Archive, Service
-from common.services  import Answered, Answering, Recorded
+from common.releases  import Shelf
+from common.series    import Held, saved_levels
+from common.services  import Admissions, Answered, Answering, Recorded, coops_means
 from common.tasks     import ManifestWriter
+from datetime         import UTC, date, datetime
 from functools        import partial
 from pathlib          import Path
 from pydantic         import BaseModel
@@ -21,12 +24,17 @@ from pytest           import Config, Item, MonkeyPatch, TempPathFactory, fixture
 from subprocess       import run
 from syrupy.assertion import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
-from tempfile import mkdtemp
+from tempfile     import mkdtemp
+from time_machine import TimeMachineFixture
 
 from tidemark.citations.schemas import Bibliography
 from tidemark.docs.inventory    import Outputs
 from tidemark.docs.outputs      import Output, Region
+from tidemark.gauges            import snapshot as seeds
 from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.schemas    import CoopsLevels, CoopsPaced
+from tidemark.gauges.series     import CoopsSeries, Range
+from tidemark.pipeline.config   import Span
 from tidemark.storage.store     import Store
 from tidemark.swot              import schemas
 from tidemark.swot.schedule     import Schedule
@@ -68,6 +76,13 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
     The variables naming the directories where a tool keeps its
     configuration, data, and state, which the XDG convention defines.
+    """
+
+    github: tuple[str, ...] = ("GH_CONFIG_DIR", "GH_TOKEN", "GITHUB_TOKEN")
+    """
+    The variables holding a GitHub token, which the seed of a NOAA fetch
+    tries before the logins `gh` keeps, and `GH_CONFIG_DIR`, which names
+    the directory `gh` keeps them in.
     """
 
     login: tuple[str, ...] = (
@@ -221,6 +236,49 @@ def environment(isolated: Path, monkeypatch: MonkeyPatch):
     withhold(monkeypatch, isolated)
 
 
+@fixture
+def held(
+    answering    : Answering,
+    catalog      : Catalog,
+    clone        : Store,
+    paced        : Admissions,
+    time_machine : TimeMachineFixture
+) -> Held:
+    """
+    Saves one reading of each month `months` names, in 2025, for Bar Harbor
+    and for Portland, with the monthly means each save records, at 13:45 UTC
+    on 2025-06-10.
+
+    Returns:
+        A function saving those months and returning both stations.
+    """
+    time_machine.move_to(datetime(2025, 6, 10, 13, 45, tzinfo=UTC), tick=False)
+
+    def hold(*months: int) -> list[CoopsSeries]:
+        """
+        Saves the months `months` names at both stations.
+        """
+        stations = catalog.series("NWLON_8413320", "NWLON_8418150")
+
+        for series in stations:
+            for month in months:
+                saved_levels(
+                    answering,
+                    Range.over(Span(date(2025, month, 1), date(2025, month, 28))),
+                    series,
+                    (f"2025-{month:02}-01 00:00", 1.0, "v")
+                )
+            answering(
+                CoopsLevels,
+                coops_means(*((2025, month, 1.0) for month in months))
+            )
+            series.record()
+
+        return stations
+
+    return hold
+
+
 @fixture(autouse=True, scope="session")
 def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
     """
@@ -302,6 +360,22 @@ def pytest_xdist_auto_num_workers(config: Config) -> int | None:
     return 0 if config.args_source is Config.ArgsSource.ARGS else None
 
 
+@fixture
+def paced(monkeypatch: MonkeyPatch) -> Admissions:
+    """
+    Replaces the limiter every request to the Data API and to the data
+    inventory waits on with a stand-in admitting each request at once, so a
+    case fetching several months runs without waiting its turn.
+
+    Returns:
+        That stand-in, which records the name each request waited under.
+    """
+    admissions = Admissions()
+    monkeypatch.setattr(CoopsPaced, "paced", staticmethod(lambda: admissions))
+
+    return admissions
+
+
 @fixture(scope="session")
 def references() -> Bibliography:
     """
@@ -336,6 +410,19 @@ def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setattr(Catalog, "destination", classmethod(lambda cls: copy))
 
     return copy
+
+
+@fixture
+def shelf(monkeypatch: MonkeyPatch) -> Shelf:
+    """
+    Points every read of the project's repository at a stand-in holding a
+    `data` release with no snapshot, which a case fills, refuses a token at,
+    or leaves with no release.
+    """
+    stand_in = Shelf()
+    monkeypatch.setattr(seeds, "Github", stand_in.opened)
+
+    return stand_in
 
 
 @fixture

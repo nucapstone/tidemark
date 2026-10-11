@@ -10,7 +10,7 @@ task make those requests when they rebuild `stations.parquet`, and `tidemark
 fetch gauges` reads the inventory and the water levels.
 """
 
-from datetime           import UTC, date, datetime
+from datetime           import UTC, date, datetime, timedelta
 from erddapy            import ERDDAP
 from functools          import cache
 from importlib.metadata import metadata
@@ -21,14 +21,22 @@ from pydantic_core      import from_json
 from pyrate_limiter     import Duration, Limiter, Rate
 from requests           import HTTPError, Response, Session
 from requests.adapters  import HTTPAdapter, Retry
+from tenacity           import retry, retry_if_exception, retry_if_exception_type, stop_after_attempt, wait_fixed
 from threading          import get_ident
-from typing             import Annotated, ClassVar, Self
+from typing             import Annotated, ClassVar, Literal, Self
 from xml.etree.ElementTree import ParseError, fromstring
 
 from tidemark.gauges.frames  import COOPS, Instant, KEY, NERACOOS, SeriesSchema
 from tidemark.geodesy.datums import Datum
 
-# The CO-OPS metadata API writes an absent removal date as an empty string.
+# The CO-OPS metadata API writes an absent removal date as an empty string, and
+# the date it accepted a station's datums as `Apr 17 2003`.
+Accepted = Annotated[
+    date | None,
+    BeforeValidator(
+        lambda given: datetime.strptime(given, "%b %d %Y").date() if given else None
+    )
+]
 Retired = Annotated[date | None, BeforeValidator(lambda given: given or None)]
 
 
@@ -37,6 +45,13 @@ class Retrieved(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings
     The options every record read out of a service's response shares,
     passing over any field the service adds beyond the record's own and
     holding each value as the service gave it.
+    """
+
+
+class Unlisted(HTTPError):
+    """
+    Raised where the CO-OPS data inventory answers with an envelope listing
+    no stretch of readings for a station.
     """
 
 
@@ -64,6 +79,9 @@ class CoopsStretch(Retrieved):
     CO-OPS data inventory lists it.
     """
 
+    # The time between two six-minute readings.
+    step: ClassVar[timedelta] = timedelta(minutes=6)
+
     first: datetime
     """
     The instant of the stretch's first reading, to the minute in UTC.
@@ -87,6 +105,13 @@ class CoopsStretch(Retrieved):
         answers with.
         """
         return self.name.endswith("6-Minute Water Level")
+
+    @property
+    def verified(self) -> bool:
+        """
+        Reads whether NOAA has verified the readings the stretch holds.
+        """
+        return self.name.startswith("Verified")
 
     @field_validator("first", "last")
     @classmethod
@@ -125,6 +150,18 @@ class Fetched(Retrieved):
         total            = 3
     )
     service: ClassVar[str]
+
+    @staticmethod
+    @cache
+    def addresses() -> dict[str, str]:
+        """
+        Reads the addresses `[project.urls]` names, as the installed
+        package's metadata carries them, keyed by their labels, such as
+        `Repository`.
+        """
+        return dict(
+            url.split(", ") for url in metadata("tidemark").get_all("Project-URL")
+        )
 
     @classmethod
     def answered(cls, url: str, **params: str) -> Response:
@@ -183,9 +220,8 @@ class Fetched(Retrieved):
         every request that thread sends.
 
         Every request through it names this project in its `User-Agent` by
-        the `Repository` address the installed package's metadata carries
-        from `[project.urls]`, which the Hohonu dashboard needs, since it
-        refuses the one a bare Python client sends, and every request is
+        its `Repository` address, which the Hohonu dashboard needs, since
+        it refuses the one a bare Python client sends, and every request is
         retried as `retries` declares.
 
         Args:
@@ -197,7 +233,7 @@ class Fetched(Retrieved):
         """
         session = Session()
         session.headers["User-Agent"] = "tidemark (+{Repository})".format_map(
-            dict(url.split(", ") for url in metadata("tidemark").get_all("Project-URL"))
+            Fetched.addresses()
         )
 
         for protocol in ("http://", "https://"):
@@ -277,9 +313,23 @@ class CoopsPaced(Fetched):
     A record a CO-OPS service answers a NOAA station's fetch with, every
     request to which waits its turn on the one limiter `paced` builds,
     whichever service and whichever thread sends it.
+
+    CO-OPS refuses a caller sending too many requests with a 403 whose
+    `x-amzn-ErrorType` header reads `ForbiddenException` and which carries
+    no `Retry-After`, a block that lifts within a minute, so a request it
+    refuses that way waits 45 s and is sent again, twice at most.
     """
 
+    # A burst of 15 goes at once, and no minute holds more than 60.
+    rate: ClassVar[Rate] = Rate(15, Duration.SECOND * 15)
+
     @classmethod
+    @retry(
+        reraise = True,
+        retry   = retry_if_exception(lambda error: CoopsPaced.throttled(error)),
+        stop    = stop_after_attempt(3),
+        wait    = wait_fixed(45)
+    )
     def answered(cls, url: str, **params: str) -> Response:
         """
         Requests `url` as every record does, once the limiter admits the
@@ -292,15 +342,36 @@ class CoopsPaced(Fetched):
 
         return super().answered(url, **params)
 
+    @classmethod
+    def lasting(cls, requests: int) -> timedelta:
+        """
+        Measures how long the limiter takes to admit `requests` at the pace
+        `rate` sets.
+        """
+        return timedelta(milliseconds=requests * cls.rate.interval / cls.rate.limit)
+
     @staticmethod
     @cache
     def paced() -> Limiter:
         """
         Builds, on the first request, the one limiter every thread's request
-        to the Data API and to the data inventory waits on, which admits one
-        request a second across both.
+        to the Data API and to the data inventory waits on, which admits
+        requests across both at the pace `rate` sets.
         """
-        return Limiter(Rate(1, Duration.SECOND))
+        return Limiter(CoopsPaced.rate)
+
+    @staticmethod
+    def throttled(error: BaseException) -> bool:
+        """
+        Reads whether `error` is the 403 CO-OPS answers a caller sending too
+        many requests with.
+        """
+        return (
+            isinstance(error, HTTPError)
+            and error.response             is not None
+            and error.response.status_code     == 403
+            and error.response.headers.get("x-amzn-ErrorType") == "ForbiddenException"
+        )
 
 
 class CoopsRecord(Fetched):
@@ -548,13 +619,41 @@ class CoopsInventory(CoopsPaced):
     Every stretch the inventory lists, one for each `parameter` element.
     """
 
+    @property
+    def newest(self) -> datetime | None:
+        """
+        Finds the instant of the newest verified six-minute reading the
+        inventory lists, or `None` where it lists none.
+        """
+        return max(
+            (
+                stretch.last
+                for stretch in self.stretches
+                if stretch.six_minute and stretch.verified
+            ),
+            default = None
+        )
+
     @classmethod
+    @retry(
+        reraise = True,
+        retry   = retry_if_exception_type(Unlisted),
+        stop    = stop_after_attempt(3),
+        wait    = wait_fixed(5)
+    )
     def from_station(cls, identifier: str) -> Self:
         """
-        Asks the inventory for the station NOAA files under `identifier`.
+        Asks the inventory for the station NOAA files under `identifier`,
+        asking again 5 s later, twice at most, where it answers with an
+        envelope listing no stretch, which the inventory sometimes does for
+        a station holding many.
 
         Returns:
             The record its XML answer holds.
+
+        Raises:
+            HTTPError: When the answer is not XML, or its envelope still
+                       lists no stretch, as `payload` sets out.
         """
         return cls.fetched("/response.jsp", format="xml", stationId=identifier)
 
@@ -567,26 +666,30 @@ class CoopsInventory(CoopsPaced):
         Returns:
             The first instant of each such month in UTC, in order.
         """
-        reaching = [
-            {"first": stretch.first, "last": stretch.last}
-            for stretch in self.stretches
-            if stretch.six_minute and (after is None or stretch.last > after)
-        ]
-
         return (
-            DataFrame(reaching, schema={"first": Instant, "last": Instant})
-                .select(
-                    datetime_ranges(
-                        col("first").clip(after).dt.truncate("1mo"),
-                        "last",
-                        "1mo"
-                    )
+            DataFrame(
+                [
+                    {"first": stretch.first, "last": stretch.last}
+                    for stretch in self.stretches
+                    if stretch.six_minute and (after is None or stretch.last > after)
+                ],
+                schema = {"first": Instant, "last": Instant}
+            )
+            .select(
+                datetime_ranges(
+                    (
+                        col("first").clip(after and after + CoopsStretch.step)
+                                    .dt.truncate("1mo")
+                    ),
+                    "last",
+                    "1mo"
                 )
-                .explode("first", empty_as_null=False)
-                .unique()
-                .sort("first")
-                .to_series()
-                .to_list()
+            )
+            .explode("first", empty_as_null=False)
+            .to_series()
+            .unique()
+            .sort()
+            .to_list()
         )
 
     @classmethod
@@ -613,7 +716,7 @@ class CoopsInventory(CoopsPaced):
         stretches = [element.attrib for element in envelope.iterfind(".//{*}parameter")]
 
         if not stretches:
-            raise HTTPError(
+            raise Unlisted(
                 f"{response.url} lists no stretch of readings",
                 response = response
             )
@@ -623,10 +726,42 @@ class CoopsInventory(CoopsPaced):
 
 class CoopsLevels(CoopsPaced):
     """
-    The six-minute water levels NOAA's CO-OPS Data API answers with.
+    The water levels NOAA's CO-OPS Data API answers with, as the CSV each of
+    its products writes.
     """
 
+    # The Data API answers a query no reading matches with a 200 holding its CSV
+    # header and then a line saying this.
+    nothing: ClassVar[str] = "No data was found"
     service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter"
+
+    @classmethod
+    def table(cls, header: str, **params: str) -> StringIO | None:
+        """
+        Asks the Data API for the CSV table `params` describe, whose first
+        line opens on `header`.
+
+        Returns:
+            The table, or `None` where no reading matches.
+
+        Raises:
+            HTTPError  : When the Data API refuses the query, or answers
+                         with a line other than the table or the one saying
+                         it found no reading.
+            RetryError : When the Data API still answers a status the
+                         session retries once its last retry has run.
+        """
+        answer = cls.answered(cls.service, **params)
+
+        if cls.nothing in answer.text:
+            return None
+        if not answer.text.startswith(header):
+            raise HTTPError(
+                f"{answer.url} answered {answer.text.strip()}",
+                response = answer
+            )
+
+        return StringIO(answer.text)
 
 
 class CoopsRoster(CoopsRecord):
@@ -673,13 +808,26 @@ class CoopsStation(CoopsRecord, Positioned):
     removed as one it still operates or a station's datums as none.
     """
 
-    datums: list[str] = Field(
+    accepted: Accepted = Field(
+        validation_alias = AliasPath("stations", 0, "datums", "accepted")
+    )
+    """
+    The date CO-OPS accepted the station's datum heights, which stays empty
+    where the datums block names none.
+    """
+
+    datums: dict[str, float | None] = Field(
         validation_alias = AliasPath("stations", 0, "datums", "datums")
     )
     """
-    The name of every datum the station's datum table lists, such as `MLLW`
-    or `NAVD88`, read from the `datums` list inside the response's `datums`
-    block.
+    The height of every datum the station's datum table lists above the
+    station datum, keyed by its name, such as `MLLW` or `NAVD88`, read from
+    the `datums` list inside the response's `datums` block.
+    """
+
+    epoch: str = Field(validation_alias=AliasPath("stations", 0, "datums", "epoch"))
+    """
+    The years the station's tidal datums average over, such as `1983-2001`.
     """
 
     identifier: str = Field(validation_alias=AliasPath("stations", 0, "id"))
@@ -710,11 +858,19 @@ class CoopsStation(CoopsRecord, Positioned):
     The date NOAA removed the station, which stays empty while it operates.
     """
 
+    units: Literal["meters"] = Field(
+        validation_alias = AliasPath("stations", 0, "datums", "units")
+    )
+    """
+    The unit the datums block gives every height in, which the request sets
+    to meters.
+    """
+
     @property
     def datum(self) -> Datum:
         """
-        Picks the datum the station's series is fetched on, which is NAVD
-        88 wherever the datum table lists it and mean lower low water, the
+        Picks the datum the station's series is read on, which is NAVD 88
+        wherever the datum table lists it and mean lower low water, the
         nautical chart datum, otherwise.
         """
         return Datum.NAVD if Datum.NAVD.listed in self.datums else Datum.MLLW
@@ -743,37 +899,47 @@ class CoopsStation(CoopsRecord, Positioned):
             That row, with the removal date written as a plain date.
         """
         return {
-            "anchor"    : True,
-            "coops_id"  : self.identifier,
-            "datum"     : self.datum,
-            "latitude"  : self.latitude,
-            "longitude" : self.longitude,
-            "name"      : self.name,
-            "operator"  : "NOAA CO-OPS",
-            "retired"   : self.retired.isoformat() if self.retired else None,
-            "source"    : COOPS,
-            "station"   : self.key
+            "anchor"         : True,
+            "coops_id"       : self.identifier,
+            "datum"          : self.datum,
+            "datum_accepted" : self.accepted.isoformat() if self.accepted else None,
+            "datum_epoch"    : self.epoch or None,
+            "latitude"       : self.latitude,
+            "longitude"      : self.longitude,
+            "mllw_stnd_m"    : self.datums.get(Datum.MLLW.listed),
+            "name"           : self.name,
+            "navd88_stnd_m"  : self.datums.get(Datum.NAVD.listed),
+            "operator"       : "NOAA CO-OPS",
+            "retired"        : self.retired.isoformat() if self.retired else None,
+            "source"         : COOPS,
+            "station"        : self.key
         }
 
     @classmethod
     def from_identifier(cls, identifier: str) -> Self:
         """
         Asks CO-OPS for one station, requesting the dates that bracket its
-        series and its datum table in the same response.
+        series and its datum table in the same response, with every height
+        in meters.
 
         Returns:
             The station NOAA publishes under `identifier`.
         """
-        return cls.fetched(f"/stations/{identifier}.json", expand="details,datums")
+        return cls.fetched(
+            f"/stations/{identifier}.json",
+            expand = "details,datums",
+            units  = "metric"
+        )
 
     @field_validator("datums", mode="before")
     @classmethod
-    def named(cls, table: list[dict[str, object]]) -> list[object]:
+    def heights(cls, table: list[dict[str, object]]) -> dict[object, object]:
         """
-        Reads each datum the table lists by its name, which every entry of
-        the table carries beside the datum's description and its height.
+        Pairs each datum the table lists with its height, which every entry
+        of the table carries as `value` beside the datum's name and its
+        description.
         """
-        return [datum["name"] for datum in table]
+        return {datum["name"]: datum["value"] for datum in table}
 
 
 class ErddapCatalog(ErddapRecord):

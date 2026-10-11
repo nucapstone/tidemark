@@ -9,11 +9,13 @@ each refuses.
 from collections.abc    import Callable, Iterable
 from common.cli         import account, invoke, rejection, unavailable
 from common.granules    import Archive, listed
+from common.series      import saved_levels
+from common.services    import Answering
 from concurrent.futures import ThreadPoolExecutor
 from datetime           import date
 from importlib          import import_module
 from pyarrow            import ArrowInvalid
-from pytest             import CaptureFixture, MonkeyPatch, fixture, mark
+from pytest             import CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param
 from requests           import HTTPError
 from rich.console       import Console
 from rich.progress      import Progress, TaskID
@@ -23,12 +25,14 @@ from unittest.mock      import MagicMock
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY
 from tidemark.gauges.series   import CoopsSeries, ErddapSeries, Range
+from tidemark.gauges.snapshot import Snapshot, Unseeded
 from tidemark.pipeline.config import Span
 from tidemark.storage.store   import Store
 from tidemark.swot.schemas    import Granule, Listing
 
 type Asked     = tuple[str, bool]
 type Searching = Callable[..., None]
+type Seeded    = tuple[list[str], bool]
 
 
 @fixture
@@ -44,7 +48,7 @@ def archive(archive: Archive, authenticate: MagicMock, data: Store) -> Archive:
 
 
 @fixture
-def fetching(monkeypatch: MonkeyPatch) -> list[Asked]:
+def fetching(monkeypatch: MonkeyPatch, seeding: list[Seeded]) -> list[Asked]:
     """
     Stands in for each gauge's fetch from the ERDDAP and for the months a
     NOAA station asks for and saves, so the command runs without a request
@@ -83,6 +87,42 @@ def fetching(monkeypatch: MonkeyPatch) -> list[Asked]:
     monkeypatch.setattr(ErddapSeries, "fetch", fetch)
 
     return asked
+
+
+@fixture
+def seeding(
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    request     : FixtureRequest
+) -> list[Seeded]:
+    """
+    Stands in for the seed a fetch reads first for the NOAA stations holding
+    nothing, with every fetch landing under the test's own data root, which
+    seeds each station it is handed from the snapshot a case names through
+    an indirect parameter and otherwise finds the repository holding no
+    `data` release.
+
+    Returns:
+        The stations each seed was handed beside whether it offered to sign
+        in, in the order the seeds ran.
+    """
+    handed   : list[Seeded] = []
+    snapshot : str | None   = getattr(request, "param", None)
+
+    def seed(cls: type[Snapshot], stations: list[CoopsSeries], *, offered: bool) -> str:
+        """
+        Records what the seed was handed and seeds every station it names.
+        """
+        handed.append(([series.station for series in stations], offered))
+
+        if snapshot is None:
+            raise Unseeded("nucapstone/tidemark has no data release yet")
+
+        return f"Seeded {', '.join(handed[-1][0])} from {snapshot} on the data release"
+
+    monkeypatch.setattr(Snapshot, "seeding", classmethod(seed))
+
+    return handed
 
 
 @fixture
@@ -284,6 +324,74 @@ def test_fetch_names_a_gauge_that_failed_and_fetches_every_other(
     assert result.code == 1
     assert result.reported == f"{station} failed to fetch: {failure}"
     assert capsys.readouterr().out.splitlines() == ["Fetched Hohonu_tide_Bath_ME"]
+
+
+@mark.parametrize(
+    "seeding, line",
+    [
+        param(
+            "gauges-2026-10-10.tar",
+            (
+                "Seeded NWLON_8418150, 8419317 from gauges-2026-10-10.tar on the data "
+                "release"
+            ),
+            id = "seeded"
+        ),
+        param(
+            None,
+            (
+                "Fetching every month from NOAA's CO-OPS Data API, since "
+                "nucapstone/tidemark has no data release yet, which takes about 1 "
+                "minute for 2 months"
+            ),
+            id = "unseeded"
+        )
+    ],
+    indirect = ["seeding"]
+)
+@mark.usefixtures("fetching")
+def test_fetch_seeds_each_noaa_station_holding_nothing_before_asking_noaa(
+    line    : str,
+    seeding : list[Seeded]
+):
+    """
+    Asserts that a fetch first seeds every NOAA station holding nothing from
+    the snapshot, offering to sign in only at a terminal, and prints the
+    line naming the stations seeded, or else the line naming why no snapshot
+    was read and about how long the months it then asks NOAA for take.
+    """
+    result = invoke(
+        "fetch",
+        "gauges",
+        "NWLON_8418150",
+        "8419317",
+        "Hohonu_tide_Bath_ME"
+    )
+
+    assert seeding == [(["NWLON_8418150", "8419317"], False)]
+    assert result.unwrapped == line
+
+
+@mark.usefixtures("clone", "fetching")
+def test_fetch_seeds_neither_under_refresh_nor_a_station_holding_months(
+    answering : Answering,
+    catalog   : Catalog,
+    seeding   : list[Seeded]
+):
+    """
+    Asserts that a fetch under `--refresh` seeds nothing, and that a fetch
+    of a NOAA station already holding a month seeds nothing for it.
+    """
+    invoke("fetch", "gauges", "--refresh", "NWLON_8418150")
+    saved_levels(
+        answering,
+        Range.over(Span(date(2025, 6, 1), date(2025, 6, 30))),
+        catalog.series("NWLON_8418150")[0],
+        ("2025-06-01 00:00", 1.0, "v")
+    )
+    invoke("fetch", "gauges", "NWLON_8418150")
+
+    assert seeding == []
 
 
 def test_fetch_fetches_two_gauges_at_a_time(catalog: Catalog, monkeypatch: MonkeyPatch):

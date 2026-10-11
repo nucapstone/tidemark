@@ -4,7 +4,9 @@ docstrings render, the version its metadata carries, and the consoles it
 writes through.
 """
 
+from collections.abc    import Iterator
 from common.cli         import invoke
+from cyclopts           import App
 from importlib.metadata import version
 from pytest             import mark
 from rich.console       import Console
@@ -13,25 +15,24 @@ from syrupy.assertion   import SnapshotAssertion
 from tidemark.cli import app
 
 
+def commands(command: App, *words: str) -> Iterator[tuple[str, ...]]:
+    """
+    Walks every subcommand beneath `command`, each before the ones beneath
+    it, in the order the app lists them.
+
+    Returns:
+        The words that invoke each subcommand after `tidemark`.
+    """
+    for name in command:
+        if not name.startswith("-"):
+            yield (*words, name)
+            yield from commands(command[name], *words, name)
+
+
 @mark.parametrize(
     "argv",
-    [
-        (),
-        ("cache", "--help"),
-        ("catalog", "--help"),
-        ("cite", "--help"),
-        ("fetch", "--help"),
-        ("fetch", "gauges", "--help"),
-        ("fetch", "swot", "--help"),
-        ("login", "--help"),
-        ("login", "aviso", "--help"),
-        ("login", "earthdata", "--help"),
-        ("run", "--help")
-    ],
-    ids = [
-        "tidemark", "cache", "catalog", "cite", "fetch", "fetch-gauges",
-        "fetch-swot", "login", "login-aviso", "login-earthdata", "run"
-    ]
+    [(), *((*words, "--help") for words in commands(app))],
+    ids = ["tidemark", *("-".join(words) for words in commands(app))]
 )
 def test_help_text(argv: tuple[str, ...], snapshot: SnapshotAssertion):
     """

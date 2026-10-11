@@ -10,13 +10,14 @@ and `raise_for_status`, so a test patches the session rather than the record
 and the code under test runs unchanged.
 """
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses     import dataclass, field
 from datetime        import UTC, datetime, timedelta
 from io              import BytesIO
 from json            import dumps
 from polars          import DataFrame, Float64, Int32, col
 from requests        import HTTPError
+from types           import MappingProxyType
 from typing          import Self
 
 from tidemark.gauges.schemas import ErddapDataset
@@ -38,12 +39,13 @@ class Answered:
     hands back.
     """
 
-    body        : object = None
-    content     : bytes  = b""
-    reason      : str    = "OK"
-    status_code : int    = 200
-    text        : str    = ""
-    url         : str    = "https://service.test/asked"
+    body        : object         = None
+    content     : bytes          = b""
+    headers     : dict[str, str] = field(default_factory=dict)
+    reason      : str            = "OK"
+    status_code : int            = 200
+    text        : str            = ""
+    url         : str            = "https://service.test/asked"
 
     @property
     def ok(self) -> bool:
@@ -213,25 +215,15 @@ def coops_levels(*readings: CoopsReading, flags: str = "0,0,0,0") -> Answered:
         That answer, which beneath its header carries the line the Data API
         writes where no reading matches, where `readings` holds none.
     """
-    rows = [
-        f"{time},{'' if level is None else level},0.004,{flags},{quality}"
-        for time, level, quality in readings
-    ] or [
-        "Error: No data was found. This product may not be offered at this "
-        "station at the requested time."
-    ]
-
-    return Answered(
-        text = "\n".join(
-            [
-                (
-                    "Date Time, Water Level, Sigma, O or I (for verified), F, R, L, "
-                    "Quality "
-                ),
-                *rows,
-                ""
-            ]
-        )
+    return coops_table(
+        header = (
+            "Date Time, Water Level, Sigma, O or I (for verified), F, R, L, "
+            "Quality "
+        ),
+        rows = [
+            f"{time},{'' if level is None else level},0.004,{flags},{quality}"
+            for time, level, quality in readings
+        ]
     )
 
 
@@ -247,18 +239,47 @@ def coops_listing(*stations: tuple[str, str]) -> Answered:
     )
 
 
+def coops_means(*months: tuple[int, int, float]) -> Answered:
+    """
+    Builds the CSV the CO-OPS Data API answers a `monthly_mean` query with,
+    one row for each `(year, month, msl)` triple, every other column as a
+    month CO-OPS has verified carries one.
+
+    Returns:
+        That answer, which beneath its header carries the line the Data API
+        writes where no month matches, where `months` holds none.
+    """
+    return coops_table(
+        header = (
+            "Year, Month,  Highest, MHHW, MHW, MSL, MTL, MLW, MLLW, DTL, GT, MN, DHQ, "
+            "DLQ, HWI, LWI, Lowest, Inferred "
+        ),
+        rows = [
+            f"{year},{month},6.1,5.6,5.5,{msl},4.1,2.7,2.6,4.1,3.0,2.8,0.1,0.1,3.5,"
+            "9.7,2.2,0"
+            for year, month, msl in months
+        ]
+    )
+
+
 def coops_station(
-    datums     : Sequence[str] = ("MLLW", "NAVD88"),
-    details    : bool          = True,
-    identifier : str           = "8419317",
-    latitude   : float         = 43.32,
-    longitude  : float         = -70.5633,
-    name       : str           = "Wells",
-    removed    : str           = ""
+    accepted   : str                 = "Sep 14 2017",
+    datums     : Mapping[str, float] = MappingProxyType(
+        {"MLLW": 4.502, "NAVD88": 6.068}
+    ),
+    details    : bool  = True,
+    identifier : str   = "8419317",
+    latitude   : float = 43.32,
+    longitude  : float = -70.5633,
+    name       : str   = "Wells",
+    removed    : str   = "",
+    units      : str   = "meters"
 ) -> Answered:
     """
     Builds the single-station response CO-OPS answers with, carrying the
-    datum table `expand` folds in, which lists `datums`.
+    datum table `expand` folds in, which lists each datum `datums` names at
+    its height above the station datum in `units`, beside the date CO-OPS
+    accepted them and their epoch.
 
     Returns:
         That response, omitting the details and datums blocks `expand`
@@ -271,12 +292,55 @@ def coops_station(
         "name" : name
     }
     expanded = {
-        "datums"  : {"datums": [{"name": each, "value": 1.0} for each in datums]},
+        "datums"  : {
+            "accepted" : accepted,
+            "datums"   : [
+                {"name": "STND", "value": 0.0},
+                *({"name": each, "value": height} for each, height in datums.items())
+            ],
+            "epoch"    : "1983-2001",
+            "units"    : units
+        },
         "details" : {"removed": removed}
     }
 
     return Answered(
         body = {"stations": [station | (expanded if details else {})]}
+    )
+
+
+def coops_table(header: str, rows: Sequence[str]) -> Answered:
+    """
+    Builds the CSV the CO-OPS Data API answers a query with, `header` and
+    then `rows`, or beneath the header the line the Data API writes where
+    nothing matches, where `rows` holds none.
+    """
+    return Answered(
+        text = "\n".join(
+            [
+                header,
+                *(
+                    rows or [
+                        "Error: No data was found. This product may not be offered "
+                        "at this station at the requested time."
+                    ]
+                ),
+                ""
+            ]
+        )
+    )
+
+
+def coops_throttled() -> Answered:
+    """
+    Builds the 403 CO-OPS refuses a caller sending too many requests with,
+    which names the refusal in its `x-amzn-ErrorType` header and carries
+    no `Retry-After`.
+    """
+    return Answered(
+        headers     = {"x-amzn-ErrorType": "ForbiddenException"},
+        status_code = 403,
+        text        = '{"message":"Forbidden"}'
     )
 
 
