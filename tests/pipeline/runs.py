@@ -2,8 +2,8 @@
 Pins what each run records, covering the revision read from a clone, what
 marks that revision dirty, the output a revision refuses, where the recorder
 files a run, how the record it stores reads back as the run it holds, which
-saved tables the record names, and how Hamilton's viewer reads each table
-the run saves.
+saved tables the record names, which columns of a saved table stay numbers,
+and how Hamilton's viewer reads each table the run saves.
 """
 
 from collections.abc import Callable
@@ -17,8 +17,8 @@ from hashlib    import sha256
 from importlib  import import_module
 from math       import nan
 from pathlib    import Path
-from polars     import Array, DataFrame, DataType, Enum, Expr, Extension, Int64, List, Object, Series, Struct, Unknown
-from polars     import col, concat_list, read_parquet, read_parquet_schema, selectors, struct
+from polars     import Array, DataFrame, DataType, Enum, Expr, Extension, Int128, Int64, List, Object, Series, String
+from polars     import Struct, UInt128, Unknown, col, concat_list, read_parquet, read_parquet_schema, selectors, struct
 from pydantic   import ValidationError
 from pytest     import MonkeyPatch, approx, fixture, mark, param, raises
 from subprocess import CalledProcessError, check_output
@@ -356,6 +356,29 @@ def test_the_viewer_shows_every_kind_of_column_polars_declares_as_its_file_holds
             .to_list()
         ),
         nan_ok = True
+    )
+
+
+@mark.parametrize("kind, value", kinds())
+def test_a_run_saves_only_floats_and_integers_no_wider_than_64_bits_as_numbers(
+    kind     : DataType,
+    tmp_path : Path,
+    value    : object
+):
+    """
+    Asserts that `Legible` keeps the kind of each column of floats or of
+    integers no wider than 64 bits in the table it saves, and writes every
+    other kind as text.
+    """
+    saved = tmp_path / "saved.parquet"
+    Legible(file=saved).save_data(
+        DataFrame({"column": Series([None, value], dtype=kind)})
+    )
+
+    assert read_parquet_schema(saved)["column"] == (
+        kind
+        if kind.is_float() or (kind.is_integer() and kind not in {Int128, UInt128})
+        else String
     )
 
 
