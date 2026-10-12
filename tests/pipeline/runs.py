@@ -24,6 +24,7 @@ from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import Graph
 from tidemark.pipeline.runs   import Legible, Recorder, Revision, Run
 from tidemark.storage.store   import Store
+from tidemark.swot.frames     import Half
 
 
 @fixture(scope="module")
@@ -35,7 +36,7 @@ def viewer(pytestconfig: Config, tmp_path_factory: TempPathFactory) -> ModuleTyp
 
     The server reads every run recorded under the directory
     `HAMILTON_EXPERIMENTS_PATH` names as it is imported, so the variable
-    names this run's directory until then.
+    names the clone's `data/runs/` until then.
     """
     root = tmp_path_factory.mktemp("repository")
     cloned(root, pytestconfig.rootpath / ".gitignore")
@@ -163,6 +164,7 @@ def test_the_recorder_files_each_run_in_the_tidemark_experiment(clone: Store):
     [
         param([[214, 242], []],  ["214, 242", ""],  id="a list"),
         param(["left", None],    ["left", ""],      id="text with a gap"),
+        param([None, Half.LEFT], ["", "left"],      id="a category with a gap"),
         param(
             [True, False, None],
             ["true", "false", ""],

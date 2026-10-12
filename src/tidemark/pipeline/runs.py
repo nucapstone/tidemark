@@ -30,19 +30,21 @@ type Hexadecimal = Annotated[
 
 class Legible(PolarsParquetWriter):
     """
-    The Parquet writer Hamilton's polars plugin ships, writing each table a
-    recorded run saves in a form Hamilton's viewer reads, while the step's
-    own frame keeps every column as it is.
+    The Parquet writer Hamilton's polars plugin ships, extended to write
+    each table a recorded run saves in a form Hamilton's viewer reads, while
+    the step's own frame keeps every column as it is.
 
     The viewer in apache-hamilton 1.90.0 reads a saved table through pandas
-    and builds the model of its rows from the types of the first row's
-    values, which it passes to a function `functools.cache` wraps, so the
-    viewer reads a column only where every row holds one hashable type
-    pydantic validates. Pandas reads a list as a numpy array, an instant as
-    its own `Timestamp`, a gap in a column of text as a missing float, and
-    a gap in a column of truth values as `None`. This writer therefore keeps
-    each column of numbers and writes every other column as text, a list as
-    its items joined by commas and a gap as empty text.
+    and passes the first row's values to a function `functools.cache` wraps,
+    which builds the model of every row from their types. Its artifacts tab
+    then answers a 500 wherever a first value is unhashable or of a type
+    pydantic builds no schema for, or wherever a later row holds a value
+    pydantic does not validate as that type. Pandas reads a list as a numpy
+    array, an instant as its own `Timestamp`, a gap in a column of text as
+    a missing float, and a gap in a column of truth values as `None`. This
+    writer therefore keeps each column of numbers and writes every other
+    column as text, a list as its items joined by commas and a gap as empty
+    text.
     """
 
     def save_data(self, data: DataFrame) -> dict[str, Any]:
