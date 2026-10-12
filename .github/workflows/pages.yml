@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    name            : 🌊 Build
+    name            : 🪸 Build
     permissions     : { actions: read, contents: read, pull-requests: read }
     runs-on         : &ubuntu ubuntu-26.04
     timeout-minutes : &timeout 15
@@ -72,7 +72,7 @@ jobs:
         with : { path: docs/.vitepress/dist }
 
   deploy:
-    name            : 🌊 Pages
+    name            : 🚢 Pages
     environment     : { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
     needs           : build
     permissions     : { id-token: write, pages: write }
