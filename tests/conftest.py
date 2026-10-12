@@ -10,7 +10,7 @@ worker hook runs a call naming the paths it tests in one process.
 
 from collections.abc    import Iterator
 from common.audit       import Copy
-from common.clones      import cloned
+from common.clones      import RecordedRun, cloned
 from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
@@ -339,6 +339,23 @@ def reads() -> Iterator[MagicMock]:
         )
 
         yield auth
+
+
+@fixture(scope="session")
+def recorded_run(
+    pytestconfig     : Config,
+    tmp_path_factory : TempPathFactory
+) -> RecordedRun:
+    """
+    Records one run of the steps the package ships in a clone of its own,
+    holding one pass over the Bar Harbor gauge in two cycles a repeat period
+    apart, once for the session, for every case that reads what the run
+    returned or the record it left.
+    """
+    return RecordedRun.revisiting(
+        pytestconfig.rootpath / ".gitignore",
+        tmp_path_factory.mktemp("repository")
+    )
 
 
 @fixture(scope="session")

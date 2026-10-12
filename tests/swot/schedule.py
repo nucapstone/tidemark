@@ -5,18 +5,17 @@ site's schedule page reads, and the half swaths of the passes that cover
 a gauge.
 """
 
-from common.granules import revisit
-from math            import pi, radians
-from numpy           import array
-from polars          import col, concat
-from pydantic        import ValidationError
-from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, raises
+from common.clones import RecordedRun
+from math          import pi, radians
+from numpy         import array
+from polars        import col, concat
+from pydantic      import ValidationError
+from pytest        import approx, fixture, mark, raises
 
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY
 from tidemark.geodesy.sphere import Position
 from tidemark.pipeline.graph import Graph
-from tidemark.storage.store  import Store
 from tidemark.swot.frames    import Half
 from tidemark.swot.schedule  import Schedule
 from tidemark.swot.schemas   import Reach
@@ -36,20 +35,15 @@ def cells(name: str, table: str) -> list[str]:
 
 
 @fixture(scope="module")
-def revisited(tmp_path_factory: TempPathFactory) -> Schedule:
+def revisited(recorded_run: RecordedRun) -> Schedule:
     """
-    Computes the schedule once for the module, from a fetch that kept one
-    pass over the Bar Harbor gauge in two cycles a repeat period apart,
-    with the data root pointed at a directory of its own until the schedule
-    is computed.
+    Builds the schedule once for the module from the tables `recorded_run`
+    computed, over a fetch that kept one pass over the Bar Harbor gauge in
+    two cycles a repeat period apart.
     """
-    root = tmp_path_factory.mktemp("repository")
-
-    with MonkeyPatch.context() as patch:
-        patch.setattr(Store, "repository", classmethod(lambda cls: root))
-        revisit()
-
-        return Schedule.computed()
+    return Schedule(
+        **{table: recorded_run.results[table] for table in Schedule.model_fields}
+    )
 
 
 def test_a_half_swath_of_a_pass_lies_abeam_its_track_on_either_side():

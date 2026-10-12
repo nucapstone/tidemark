@@ -12,13 +12,16 @@ saves in a form that viewer reads.
 """
 
 from functools        import partial
+from hamilton.io      import utils
 from hamilton.plugins import h_experiments
 from hamilton.plugins.polars_post_1_0_0_extensions import PolarsParquetWriter
-from hashlib    import sha256
-from polars     import DataFrame, List, String, selectors
-from pydantic   import BaseModel, StringConstraints
-from subprocess import check_output
-from typing     import Annotated, Any, ClassVar, Self
+from hashlib          import sha256
+from polars           import Array, Binary, DataFrame, DataType, Expr, Int128, List, String, Struct, UInt128, col
+from polars           import element, selectors, when
+from polars.datatypes import TemporalType
+from pydantic         import BaseModel, StringConstraints
+from subprocess       import check_output
+from typing           import Annotated, Any, ClassVar, Self
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.storage.store   import Store
@@ -36,34 +39,71 @@ class Legible(PolarsParquetWriter):
 
     The viewer in apache-hamilton 1.90.0 reads a saved table through pandas
     and passes the first row's values to a function `functools.cache` wraps,
-    which builds the model of every row from their types. Its artifacts tab
-    then answers a 500 wherever a first value is unhashable or of a type
-    pydantic builds no schema for, or wherever a later row holds a value
-    pydantic does not validate as that type. Pandas reads a list as a numpy
-    array, an instant as its own `Timestamp`, a gap in a column of text as
-    a missing float, and a gap in a column of truth values as `None`. This
-    writer therefore keeps each column of numbers and writes every other
-    column as text, a list as its items joined by commas and a gap as empty
-    text.
+    which builds the model of every row from their types. Its artifacts
+    tab then answers a 500 wherever a first value is unhashable or of a
+    type pydantic builds no schema for, or wherever a later row holds a
+    value pydantic does not validate as that type. Pandas reads a column
+    of floats, or of integers no wider than 64 bits, as numbers and a gap
+    among them as a missing float, so this writer keeps each such column and
+    writes every other column as text through `text`.
     """
 
     def save_data(self, data: DataFrame) -> dict[str, Any]:
         """
-        Writes `data` with each column but a number as text.
+        Writes `data` with each column but one of floats or of integers no
+        wider than 64 bits as text.
 
         Returns:
             What Hamilton records of the file and the table written.
         """
+        # pyarrow reads no integer wider than 64 bits, so `Int128` and
+        # `UInt128` are written as text.
+        numbers = selectors.float() | (
+            selectors.integer() - selectors.by_dtype(Int128, UInt128)
+        )
+
         return super().save_data(
             data.with_columns(
-                (
-                    selectors.list()
-                             .cast(List(String))
-                             .list.join(", ")
-                ),
-                (~(selectors.list() | selectors.numeric())).cast(String)
-            ).fill_null("")
+                self.text(col(name), kind)
+                for name, kind in data.select(~numbers).schema.items()
+            )
         )
+
+    @classmethod
+    def text(cls, column: Expr, kind: DataType) -> Expr:
+        """
+        Writes `column`, whose values are of `kind`, as text, each gap as
+        empty text and each value in the form its kind takes:
+
+        - A list or an array as the text of its items joined by commas
+        - A struct as JSON naming each field beside the text of its value
+        - A date, an instant, a time of day, or a duration in ISO 8601
+        - Bytes as hexadecimal digits
+        - Every other kind as polars casts it to text
+        """
+        match kind:
+            case Array(inner=inner) | List(inner=inner):
+                written = column.cast(List(inner)).list.eval(
+                    cls.text(element(), inner)
+                ).list.join(", ")
+
+            case Binary(): written = column.bin.encode("hex")
+
+            # `json_encode` writes a missing struct as the text `null`, so `when`
+            # leaves it a gap.
+            case Struct(fields=fields):
+                written = when(column.is_not_null()).then(
+                    column.struct.with_fields(
+                        cls.text(column.struct.field(entry.name), entry.dtype)
+                        for entry in fields
+                    ).struct.json_encode()
+                )
+
+            case TemporalType() : written = column.dt.to_string("iso:strict")
+
+            case _              : written = column.cast(String)
+
+        return written.fill_null("")
 
 
 class Revision(BaseModel, extra="forbid", frozen=True):
@@ -131,7 +171,8 @@ class Run(BaseModel, extra="forbid", frozen=True):
 class Recorder(h_experiments.ExperimentTracker):
     """
     The experiment tracker Hamilton ships, recording one `Run` as that run's
-    configuration under `data/runs/`, in the experiment `experiment` names.
+    configuration under `data/runs/`, in the experiment `experiment` names,
+    and leaving out of the record each saved table holding no row.
 
     Hamilton's tracker records the configuration the driver was built with,
     and the graph is built with none, so the hook that would store it stores
@@ -157,3 +198,23 @@ class Recorder(h_experiments.ExperimentTracker):
         leaving out each setting derived from the others.
         """
         self.config = self.run.model_dump(exclude_computed_fields=True, mode="json")
+
+    def run_after_node_execution(
+        self,
+        *,
+        node_tags : dict[str, Any],
+        result    : Any,
+        **rest    : Any
+    ):
+        """
+        Records each table a saver writes, as Hamilton's tracker does, then
+        leaves out of the record each table Hamilton reports holding no
+        row, whose file stays in the run's directory beside the others. The
+        viewer builds a table's columns from its first row, so its tab for a
+        table holding none answers a 500.
+        """
+        super().run_after_node_execution(node_tags=node_tags, result=result, **rest)
+
+        match node_tags, result:
+            case {"hamilton.data_saver": True}, {utils.DATAFRAME_METADATA: {"rows": 0}}:
+                self.materializers.pop()

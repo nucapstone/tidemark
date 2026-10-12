@@ -161,7 +161,7 @@ def test_a_recorded_run_writes_each_table_it_derives_into_its_directory(
     """
     graph     = Graph.over(config, recorded=True)
     results   = graph.compute("counts", "stations")
-    directory = Path(graph.recorder.run_directory)
+    directory = graph.recorder.run_directory
 
     assert [path.name for path in directory.glob("*.parquet")] == ["counts.parquet"]
     assert results["counts"].schema["pass_numbers"] == List(Int64)
