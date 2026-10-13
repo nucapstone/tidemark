@@ -12,7 +12,7 @@ from pydantic_core import from_json
 from pytest        import fixture, mark, param
 from subprocess    import check_output
 
-from tidemark.docs.outputs     import Document, Footnotes, Layout, Output, Table
+from tidemark.docs.outputs     import Document, Footnotes, Layout, Output, Region, Table
 from tidemark.docs.records     import Identity
 from tidemark.docs.repository  import Pins
 from tidemark.identity.schemas import Palette
@@ -211,12 +211,18 @@ def test_the_pin_region_writes_the_tooling_table_from_the_notes_it_holds(
     )
 
 
-def test_the_vendors_region_sits_beside_the_catalog_columns(pages: dict[str, Path]):
+def test_the_vendors_region_sits_beside_the_catalog_columns(
+    outputs: tuple[Output, ...]
+):
     """
     Asserts the table of the catalog's vendors and the table of its columns
     are the regions written onto one page, so each vendor `Vendor.known`
     declares reaches the stations page through `docs:render`.
     """
-    assert {name for name, page in pages.items() if page == pages["stations"]} == {
-        "stations", "vendors"
-    }
+    page = named("stations", outputs).page
+
+    assert {
+        output.name
+        for output in outputs
+        if isinstance(output, Region) and output.page == page
+    } == {"stations", "vendors"}

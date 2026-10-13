@@ -156,8 +156,8 @@ class SeriesSchema(TableSchema):
     navd88_meters_qartod_spike_test          : int = flagged("spike")
     qartod_qc_rollup: int = optional(
         description = (
-            "The aggregate QARTOD flag, which summarizes the four tests' flags on "
-            "the reading"
+            "The aggregate QARTOD flag, which summarizes the flags the tests set "
+            "on the reading"
         ),
         isin = list(QartodFlag)
     )
