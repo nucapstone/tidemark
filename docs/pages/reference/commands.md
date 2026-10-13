@@ -118,7 +118,7 @@ Fetches each gauge's water level series into `data/gauges/`, from its first read
 
 For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day from the first month that differs on, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
 
-Except under `--refresh`, a NOAA station holding no month yet is first seeded from the newest snapshot on the project's `data` release, read with `GH_TOKEN`, `GITHUB_TOKEN`, or a `gh` login, and at a terminal it offers once to sign in through `gh auth login --web` where none reads the private repository. Where no snapshot can be read, or the one read seeds no station, it prints why and about how long fetching every month from NOAA takes. Each NOAA station is then fetched a calendar month at a time, every station at once, each request sent again after a growing wait wherever the CO-OPS throttle refuses it, asking for each month the inventory lists that the station lacks, that falls past its newest reading, that NOAA has verified or revised since it was fetched, or, at a station NOAA still operates, that is still preliminary. A terminal shows a bar for each NOAA station counting its months. A NOAA station's months hold its elevation above its station datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside `sigma_meters`, the four `coops_` flags, and `verified`, which every other gauge leaves empty.
+Where a NOAA station holds no month yet, or under `--refresh`, it first prints how many months it fetches from NOAA and about how long they take. Each NOAA station is fetched a calendar month at a time, every station at once, each request sent again after a growing wait wherever the CO-OPS throttle refuses it, asking for each month the inventory lists that the station lacks, that falls past its newest reading, that NOAA has verified or revised since it was fetched, or, at a station NOAA still operates, that is still preliminary. A terminal shows a bar for each NOAA station counting its months. A NOAA station's months hold its elevation above its station datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside `sigma_meters`, the four `coops_` flags, and `verified`, which every other gauge leaves empty.
 
 Prints one line for each gauge, every gauge fetched from the ERDDAP ahead of every NOAA station, each in the order the gauges were named or the catalog lists them, naming how many readings it fetched and the days its series now spans, and one line for each gauge the server refused or answered with something other than the Parquet file or the CSV table asked for, then exits 1 once every other gauge is fetched. Prints one line for each name the station catalog does not list, beside a line naming the gauges it does, and exits 1 without fetching anything.
 
@@ -257,32 +257,6 @@ Ask which source already supplies the login, without prompting and without writi
 
 ```bash
 tidemark login earthdata --check
-```
-
-### `tidemark publish gauges`
-
-Packs every NOAA station's series under `data/gauges/` into a snapshot at `data/snapshots/gauges-YYYY-MM-DD.tar`, a plain tar of each station's manifest, recorded monthly means, and months with every entry's time, owner, and group cleared, and publishes it on the project's `data` release, read with `GH_TOKEN`, `GITHUB_TOKEN`, or a `gh` login.
-
-Before sending anything it refuses the snapshot where a station lacks a month the CO-OPS data inventory lists, where a station is fetched with another request than the newest snapshot on the release records, where a month that snapshot holds is missing, or where the release already holds a snapshot of its name, printing one line for each and exiting 1, a dry run as much as a publish. It then uploads the snapshot, creating the release as a prerelease never marked latest where the repository has none, and deletes every older snapshot the release holds once the upload lands. It prints one line naming the snapshot, its size, how many months of how many stations it holds, and each older snapshot it deleted, or under `--dry-run` each snapshot it would replace. It also exits 1 where no login reads the repository, the newest snapshot downloaded differs from the digest GitHub lists, or GitHub or the CO-OPS data inventory answers a request with an error.
-
-```console
-tidemark publish gauges [OPTIONS]
-```
-
-| **Option** | **Accepts** | **Left Out** | **Meaning** |
-|---|---|---|---|
-| `--dry-run` | No value | Off | *Pack and check the snapshot and print what would be sent, sending nothing* |
-
-Pack the NOAA stations' series and publish the snapshot:
-
-```bash
-mise run data:publish:gauges
-```
-
-Pack and check the snapshot without sending anything:
-
-```bash
-mise run data:publish:gauges -- --dry-run
 ```
 
 ### `tidemark run`

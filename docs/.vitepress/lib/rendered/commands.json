@@ -188,30 +188,6 @@
             "task": {"forwards": false, "name": "data:login:earthdata"}
         },
         {
-            "name": "tidemark publish gauges",
-
-            "summary":
-                "Packs every NOAA station's series under `data/gauges/` into a snapshot at `data/snapshots/gauges-YYYY-MM-DD.tar`, a plain tar of each station's manifest, recorded monthly means, and months with every entry's time, owner, and group cleared, and publishes it on the project's `data` release, read with `GH_TOKEN`, `GITHUB_TOKEN`, or a `gh` login.",
-
-            "usage": "tidemark publish gauges [OPTIONS]",
-
-            "options": [{
-                "accepts"    : "No value",
-                "default"    : null,
-                "flag"       : true,
-                "help"       :
-                    "Pack and check the snapshot and print what would be sent, sending nothing.",
-                "left"       : "Off",
-                "name"       : "--dry-run",
-                "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
-            }],
-
-            "task": {"forwards": true, "name": "data:publish:gauges"}
-        },
-        {
             "name": "tidemark run",
 
             "summary":

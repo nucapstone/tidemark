@@ -21,8 +21,6 @@ surface heights against the water levels Maine's tide gauges record.
 │              data/.                                                          │
 │ login        Logs in to a service a fetch reads from, saving the login to    │
 │              ~/.netrc.                                                       │
-│ publish      Publishes what a fetch gathered for a teammate's clone to start │
-│              from.                                                           │
 │ run          Computes every analysis step, or only the steps named on the    │
 │              command line, and records the settings and the revision of the  │
 │              code that computed them under data/runs/, which mise run        │

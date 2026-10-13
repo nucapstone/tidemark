@@ -19,7 +19,7 @@ run         = '''test "$(git rev-parse --is-shallow-repository)" = false'''
 timeout     = "5s"
 
 [doctor.checks.coops]
-description = "The host serving NOAA's CO-OPS Data API and metadata API answers, so a fetch can read each NOAA station's water levels past the snapshot on the data release and a catalog rebuild its metadata"
+description = "The host serving NOAA's CO-OPS Data API and metadata API answers, so a fetch can read each NOAA station's water levels and a catalog rebuild its metadata"
 hint        = "Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning `mise run data:fetch:gauges` or `mise run data:catalog`."
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://api.tidesandcurrents.noaa.gov/api/prod/"
 timeout     = "15s"

@@ -536,23 +536,6 @@ class CoopsSeries(Series):
             )
         ]
 
-    @property
-    def gap(self) -> str | None:
-        """
-        Writes the line `tidemark publish gauges` prints for a station
-        missing a month the CO-OPS data inventory lists, naming each month
-        `lacking` reads.
-
-        Returns:
-            That line, or `None` where the station holds every month the
-            inventory lists.
-        """
-        return (
-            f"{self.station} lacks {', '.join(f'{month:%Y-%m}' for month in lacking)}"
-            if (lacking := self.lacking) else
-            None
-        )
-
     @cached_property
     def inventory(self) -> CoopsInventory:
         """
@@ -560,18 +543,6 @@ class CoopsSeries(Series):
         the station holds, as `CoopsInventory.from_station` reads them.
         """
         return CoopsInventory.from_station(self.coops_id)
-
-    @property
-    def kept(self) -> list[Path]:
-        """
-        Locates every file the station's directory keeps for its series, its
-        `manifest.json`, `means_file` where a fetch has recorded it, and the
-        file of each range it holds.
-        """
-        return [
-            *filter(Path.is_file, (Store.manifest(self.directory), self.means_file)),
-            *self.ranges.files
-        ]
 
     @property
     def lacking(self) -> list[datetime]:

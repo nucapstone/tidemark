@@ -1,12 +1,9 @@
 """
 Holds `Login`, the login to one service a fetch reads from, beside
 `AvisoLogin` and `EarthdataLogin`, which each declare their service's facts
-once, `GithubLogin`, a token that may read the project's private repository,
-and `EarthdataSource`, each place `earthaccess` reads a NASA Earthdata
+once, and `EarthdataSource`, each place `earthaccess` reads a NASA Earthdata
 login from without prompting. The `tidemark login` commands log in through
-`AvisoLogin` and `EarthdataLogin`, as `tidemark fetch swot` does through
-`EarthdataLogin`, and the gauge snapshot reads the `data` release through
-`GithubLogin`.
+them, as `tidemark fetch swot` does through `EarthdataLogin`.
 
 `earthaccess` reports a rejected login through `logger.exception` with no
 handler of its own attached, which Python's handler of last resort writes to
@@ -23,20 +20,17 @@ from earthaccess.auth import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from earthaccess.system     import PROD
 from enum           import StrEnum, auto
-from github.Auth    import Token
 from http           import HTTPStatus
 from jwt            import InvalidTokenError
 from logging        import NullHandler, getLogger
 from netrc          import NetrcParseError
 from os             import environ
 from pathlib        import Path
-from pydantic_core  import from_json
 from requests       import HTTPError, RequestException, head
 from requests.utils import get_netrc_auth
 from rich.console   import Console
-from subprocess     import CalledProcessError, check_output
 from sys            import stdin
-from typing         import ClassVar, Self
+from typing         import ClassVar
 from unittest.mock  import patch
 
 from tidemark.credentials.entries    import NetrcFile
@@ -224,50 +218,169 @@ class Login(ABC):
         NetrcFile().save(self.host, *credential.pair)
 
 
-class GithubLogin(Token):
+class AvisoLogin(Login):
     """
-    One token that may read the project's private repository, held as
-    PyGithub's `Auth.Token` holds it, which prints no token.
+    A login to AVISO+, whose THREDDS server reads it through HTTP Basic
+    authentication on every download and every OPeNDAP request, so a client
+    sending the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` reaches
+    each SWOT Level 3 file without a prompt.
+
+    The check requests the head of `probe`, the first pass of version 3.0 of
+    the reprocessed Level 3 Expert product, where the server answers 401 to
+    a login it rejects.
     """
 
-    @classmethod
-    def candidates(cls) -> Iterator[Self]:
-        """
-        Finds every token in the order a fetch tries them, `GH_TOKEN` and
-        then `GITHUB_TOKEN` where either is set, then the token of each
-        account `gh auth status` lists for github.com.
-        """
-        for variable in ("GH_TOKEN", "GITHUB_TOKEN"):
-            if token := environ.get(variable):
-                yield cls(token)
+    article      : ClassVar[str] = "an"
+    host         : ClassVar[str] = "tds-odatis.aviso.altimetry.fr"
+    name         : ClassVar[str] = "AVISO+"
+    registration : ClassVar[str] = (
+        "https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html"
+    )
+    status     : ClassVar[str] = "https://www.aviso.altimetry.fr"
+    task       : ClassVar[str] = "data:login:aviso"
+    unanswered : ClassVar[str] = "run the command at a terminal"
+    unsaved    : ClassVar[str] = "change the password to one holding neither"
 
-        yield from cls.signed_in()
+    probe: ClassVar[str] = (
+        f"https://{host}/thredds/fileServer/"
+        "dataset-l3-swot-karin-nadir-validated/l3_lr_ssh/v3_0/Expert/reproc/cycle_001/"
+        "SWOT_L3_LR_SSH_Expert_001_149_20230726T122756_20230726T131923_v3.0.nc"
+    )
 
-    @classmethod
-    def signed_in(cls) -> Iterator[Self]:
+    def check(self, credential: Credential):
         """
-        Reads the token of each account `gh auth status` lists for
-        github.com through `gh auth token --user`, one account at a time as
-        a caller reaches it, leaving out an account whose token `gh` cannot
-        read.
+        Asks the THREDDS server for the head of `probe` with `credential`.
+
+        Raises:
+            HTTPError : When the server answers with a server error.
+            Refused   : When the server rejects the credential or answers
+                        with another client error.
+        """
+        self.opens(
+            credential.pair,
+            closing = ", so nothing was written",
+            whose   = "the login typed at the prompt"
+        )
+
+    def logged_in(self) -> str:
+        """
+        Asks for a credential at the prompt and saves it once the server
+        opens `probe` with it.
 
         Returns:
-            Those tokens, or none where `gh` is not installed.
+            The line naming the account it logged in as.
+
+        Raises:
+            Refused: When the server rejects the credential, answers with
+                     another error, or cannot be reached, when the entry
+                     cannot be written or read, or when nothing answers
+                     the prompt.
+        """
+        with self.refusing():
+            credential = self.entered()
+            self.accepted(credential)
+
+        return f"Logged in to {self.name} as {credential.username}"
+
+    def opens(self, login: tuple[str, str], whose: str, closing: str = ""):
+        """
+        Asks the THREDDS server for the head of `probe` with `login`,
+        following any redirect the server answers with.
+
+        Args:
+            login   : The username and the password sent.
+            whose   : What the line a reader sees calls `login`.
+            closing : What that line closes on where the server rejects it.
+
+        Raises:
+            HTTPError : When the server answers with a server error.
+            Refused   : When the server rejects `login`, answering 401, or
+                        answers with another client error.
         """
         try:
-            hosts = from_json(check_output(["gh", "auth", "status", "--json", "hosts"]))
-        except (CalledProcessError, FileNotFoundError):
-            return
+            head(
+                self.probe,
+                allow_redirects = True,
+                auth            = login,
+                timeout         = 30
+            ).raise_for_status()
+        except HTTPError as error:
+            status   = error.response.status_code
+            answered = f"{status} {error.response.reason}"
 
-        for account in hosts["hosts"].get("github.com", []):
-            try:
-                token = check_output(
-                    ["gh", "auth", "token", "--user", account["login"]],
-                    text = True
-                ).strip()
-            except CalledProcessError:
-                continue
-            yield cls(token)
+            if status == HTTPStatus.UNAUTHORIZED:
+                raise self.refused(
+                    f"AVISO rejected {whose} ({answered}){closing}."
+                ) from error
+
+            if status < HTTPStatus.INTERNAL_SERVER_ERROR:
+                raise self.refused(
+                    f"AVISO answered the request for a Level 3 file with {answered}, "
+                    "so check that the account lists the SWOT Level 3 products under "
+                    "My products on MY AVISO+."
+                ) from error
+
+            raise
+
+    def recalled(self, credential: Credential) -> tuple[str, str]:
+        """
+        Reads the entry back through `requests.utils.get_netrc_auth`, the
+        lookup `requests` runs on every request that names no login of its
+        own.
+
+        Returns:
+            The username and the password the entry holds.
+
+        Raises:
+            Unsaved: When the entry reads back as anything other than
+                     `credential`, as a password holding a backslash does.
+        """
+        if (saved := self.saved()) != credential.pair:
+            raise Unsaved
+
+        return saved
+
+    def reported(self) -> str:
+        """
+        Asks the server for `probe` with the saved entry, without prompting
+        and without writing `~/.netrc`.
+
+        Returns:
+            The line naming the account the entry holds, or the line saying
+            that no entry is saved, since only a comparison with the Level 3
+            products reads one.
+
+        Raises:
+            Refused: When the server rejects the entry, answers with another
+                     error, or cannot be reached, or when `~/.netrc` cannot
+                     be read.
+        """
+        with self.refusing():
+            if (saved := self.saved()) is None:
+                return (
+                    f"No {self.name} login is saved in {self.entry()}, which only a "
+                    "comparison with the SWOT Level 3 products needs"
+                )
+
+            self.opens(saved, whose=self.entry())
+
+        return (
+            f"A login to {self.name} as {saved[0]} comes from {self.entry()} and opens "
+            "a Level 3 file"
+        )
+
+    def saved(self) -> tuple[str, str] | None:
+        """
+        Reads the `tds-odatis.aviso.altimetry.fr` entry through
+        `requests.utils.get_netrc_auth`, the lookup `requests` runs on every
+        request that names no login of its own.
+
+        Returns:
+            The username and the password the entry holds, or the `default`
+            entry's where none names the host, or `None` where neither is
+            saved.
+        """
+        return get_netrc_auth(self.probe, raise_errors=True)
 
 
 class EarthdataLogin(Login):
@@ -569,171 +682,6 @@ class EarthdataSource(StrEnum):
             f"{EarthdataLogin.name} rejected the login {self.supplier} supplies "
             f"({reason(error)})"
         )
-
-
-class AvisoLogin(Login):
-    """
-    A login to AVISO+, whose THREDDS server reads it through HTTP Basic
-    authentication on every download and every OPeNDAP request, so a client
-    sending the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` reaches
-    each SWOT Level 3 file without a prompt.
-
-    The check requests the head of `probe`, the first pass of version 3.0 of
-    the reprocessed Level 3 Expert product, where the server answers 401 to
-    a login it rejects.
-    """
-
-    article      : ClassVar[str] = "an"
-    host         : ClassVar[str] = "tds-odatis.aviso.altimetry.fr"
-    name         : ClassVar[str] = "AVISO+"
-    registration : ClassVar[str] = (
-        "https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html"
-    )
-    status     : ClassVar[str] = "https://www.aviso.altimetry.fr"
-    task       : ClassVar[str] = "data:login:aviso"
-    unanswered : ClassVar[str] = "run the command at a terminal"
-    unsaved    : ClassVar[str] = "change the password to one holding neither"
-
-    probe: ClassVar[str] = (
-        f"https://{host}/thredds/fileServer/"
-        "dataset-l3-swot-karin-nadir-validated/l3_lr_ssh/v3_0/Expert/reproc/cycle_001/"
-        "SWOT_L3_LR_SSH_Expert_001_149_20230726T122756_20230726T131923_v3.0.nc"
-    )
-
-    def check(self, credential: Credential):
-        """
-        Asks the THREDDS server for the head of `probe` with `credential`.
-
-        Raises:
-            HTTPError : When the server answers with a server error.
-            Refused   : When the server rejects the credential or answers
-                        with another client error.
-        """
-        self.opens(
-            credential.pair,
-            closing = ", so nothing was written",
-            whose   = "the login typed at the prompt"
-        )
-
-    def logged_in(self) -> str:
-        """
-        Asks for a credential at the prompt and saves it once the server
-        opens `probe` with it.
-
-        Returns:
-            The line naming the account it logged in as.
-
-        Raises:
-            Refused: When the server rejects the credential, answers with
-                     another error, or cannot be reached, when the entry
-                     cannot be written or read, or when nothing answers
-                     the prompt.
-        """
-        with self.refusing():
-            credential = self.entered()
-            self.accepted(credential)
-
-        return f"Logged in to {self.name} as {credential.username}"
-
-    def opens(self, login: tuple[str, str], whose: str, closing: str = ""):
-        """
-        Asks the THREDDS server for the head of `probe` with `login`,
-        following any redirect the server answers with.
-
-        Args:
-            login   : The username and the password sent.
-            whose   : What the line a reader sees calls `login`.
-            closing : What that line closes on where the server rejects it.
-
-        Raises:
-            HTTPError : When the server answers with a server error.
-            Refused   : When the server rejects `login`, answering 401, or
-                        answers with another client error.
-        """
-        try:
-            head(
-                self.probe,
-                allow_redirects = True,
-                auth            = login,
-                timeout         = 30
-            ).raise_for_status()
-        except HTTPError as error:
-            status   = error.response.status_code
-            answered = f"{status} {error.response.reason}"
-
-            if status == HTTPStatus.UNAUTHORIZED:
-                raise self.refused(
-                    f"AVISO rejected {whose} ({answered}){closing}."
-                ) from error
-
-            if status < HTTPStatus.INTERNAL_SERVER_ERROR:
-                raise self.refused(
-                    f"AVISO answered the request for a Level 3 file with {answered}, "
-                    "so check that the account lists the SWOT Level 3 products under "
-                    "My products on MY AVISO+."
-                ) from error
-
-            raise
-
-    def recalled(self, credential: Credential) -> tuple[str, str]:
-        """
-        Reads the entry back through `requests.utils.get_netrc_auth`, the
-        lookup `requests` runs on every request that names no login of its
-        own.
-
-        Returns:
-            The username and the password the entry holds.
-
-        Raises:
-            Unsaved: When the entry reads back as anything other than
-                     `credential`, as a password holding a backslash does.
-        """
-        if (saved := self.saved()) != credential.pair:
-            raise Unsaved
-
-        return saved
-
-    def reported(self) -> str:
-        """
-        Asks the server for `probe` with the saved entry, without prompting
-        and without writing `~/.netrc`.
-
-        Returns:
-            The line naming the account the entry holds, or the line saying
-            that no entry is saved, since only a comparison with the Level 3
-            products reads one.
-
-        Raises:
-            Refused: When the server rejects the entry, answers with another
-                     error, or cannot be reached, or when `~/.netrc` cannot
-                     be read.
-        """
-        with self.refusing():
-            if (saved := self.saved()) is None:
-                return (
-                    f"No {self.name} login is saved in {self.entry()}, which only a "
-                    "comparison with the SWOT Level 3 products needs"
-                )
-
-            self.opens(saved, whose=self.entry())
-
-        return (
-            f"A login to {self.name} as {saved[0]} comes from {self.entry()} and opens "
-            "a Level 3 file"
-        )
-
-    def saved(self) -> tuple[str, str] | None:
-        """
-        Reads the `tds-odatis.aviso.altimetry.fr` entry through
-        `requests.utils.get_netrc_auth`, the lookup `requests` runs on every
-        request that names no login of its own.
-
-        Returns:
-            The username and the password the entry holds, or the `default`
-            entry's where none names the host, or `None` where neither is
-            saved.
-        """
-        return get_netrc_auth(self.probe, raise_errors=True)
 
 
 def reason(error: LoginAttemptFailure) -> str:

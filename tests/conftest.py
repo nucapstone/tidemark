@@ -11,12 +11,11 @@ worker hook runs a call naming the paths it tests in one process.
 from collections.abc    import Iterator
 from common.audit       import Copy
 from common.clones      import RecordedRun, cloned
-from common.credentials import Machine, Signing, account, stored, unavailable, upcoming
+from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
-from common.releases    import Shelf
-from common.series      import Held, saved_levels, utc, whole_month
-from common.services    import Answered, Answering, Recorded, coops_means
+from common.series      import utc
+from common.services    import Answered, Answering, Recorded
 from common.tasks       import ManifestWriter
 from datetime           import datetime
 from earthaccess.auth   import netrc_path
@@ -24,9 +23,7 @@ from functools          import partial
 from netrc              import netrc
 from pathlib            import Path
 from pydantic           import BaseModel
-from pydantic_core      import to_json
 from pytest             import Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, fixture, mark
-from pytest_subprocess  import FakeProcess
 from syrupy.assertion   import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
@@ -39,10 +36,7 @@ from tidemark.credentials         import logins
 from tidemark.credentials.prompts import Entered
 from tidemark.docs.inventory      import Outputs
 from tidemark.docs.outputs        import Output, Region
-from tidemark.gauges              import snapshot as seeds
 from tidemark.gauges.catalog      import Catalog
-from tidemark.gauges.schemas      import CoopsLevels
-from tidemark.gauges.series       import CoopsSeries
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas
 from tidemark.swot.schedule       import Schedule
@@ -86,13 +80,6 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     configuration, data, and state, which the XDG convention defines.
     """
 
-    github: tuple[str, ...] = ("GH_CONFIG_DIR", "GH_TOKEN", "GITHUB_TOKEN")
-    """
-    The variables holding a GitHub token, which a seed or a publish tries
-    before the logins `gh` keeps, and `GH_CONFIG_DIR`, which names
-    the directory `gh` keeps them in.
-    """
-
     login: tuple[str, ...] = (
         "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "NETRC"
     )
@@ -128,38 +115,6 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         Lists every variable the groups hold.
         """
         return [name for _, held in self for name in held]
-
-
-@fixture
-def accounts(fp: FakeProcess) -> Signing:
-    """
-    Answers `gh auth status` with the github.com accounts a case names and
-    `gh auth token --user` with the token named beside each, refusing the
-    read of an account whose token is `None`.
-
-    Returns:
-        A function registering those answers, as often as a case calls it.
-    """
-    def sign(**tokens: str | None):
-        """
-        Registers the listing of every account `tokens` names and the read
-        of each one's token.
-        """
-        fp.register(
-            ["gh", "auth", "status", "--json", "hosts"],
-            stdout = to_json(
-                {"hosts": {"github.com": [{"login": login} for login in tokens]}}
-            )
-        )
-
-        for login, token in tokens.items():
-            fp.register(
-                ["gh", "auth", "token", "--user", login],
-                returncode = int(token is None),
-                stdout     = f"{token}\n"
-            )
-
-    return sign
 
 
 @fixture
@@ -285,46 +240,6 @@ def frozen(time_machine: TimeMachineFixture) -> datetime:
     time_machine.move_to(instant, tick=False)
 
     return instant
-
-
-@fixture
-def held(
-    answering : Answering,
-    catalog   : Catalog,
-    clone     : Store,
-    frozen    : datetime
-) -> Held:
-    """
-    Saves one reading of each month `months` names, in 2025, for Bar Harbor
-    and for Portland, with the monthly means each save records, at the
-    instant `frozen` pins.
-
-    Returns:
-        A function saving those months and returning both stations.
-    """
-    def hold(*months: int) -> list[CoopsSeries]:
-        """
-        Saves the months `months` names at both stations.
-        """
-        stations = catalog.series("NWLON_8413320", "NWLON_8418150")
-
-        for series in stations:
-            for month in months:
-                saved_levels(
-                    answering,
-                    whole_month(2025, month),
-                    series,
-                    (f"2025-{month:02}-01 00:00", 1.0, "v")
-                )
-            answering(
-                CoopsLevels,
-                coops_means(*((2025, month, 1.0) for month in months))
-            )
-            series.record()
-
-        return stations
-
-    return hold
 
 
 @fixture(autouse=True, scope="session")
@@ -504,36 +419,6 @@ def shipped(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setattr(Catalog, "destination", classmethod(lambda cls: copy))
 
     return copy
-
-
-@fixture
-def shelf(monkeypatch: MonkeyPatch) -> Shelf:
-    """
-    Points every read of the project's repository at a stand-in holding a
-    `data` release with no snapshot, which a case fills, refuses a token at,
-    or leaves with no release, and sets `GH_TOKEN` to `variable`, the token
-    a seed or a publish reads the repository with first.
-    """
-    stand_in = Shelf()
-    monkeypatch.setattr(seeds, "Github", stand_in.opened)
-    monkeypatch.setenv("GH_TOKEN", "variable")
-
-    return stand_in
-
-
-@fixture
-def tarred(tmp_path: Path) -> Path:
-    """
-    Writes a snapshot file dated 2026-10-10 into `tmp_path`, holding a few
-    bytes in place of a station's months.
-
-    Returns:
-        The path of that file.
-    """
-    tar = tmp_path / "gauges-2026-10-10.tar"
-    tar.write_bytes(b"months")
-
-    return tar
 
 
 @fixture

@@ -134,7 +134,7 @@ def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
     """
     for name in [
         ".gitkeep", "provided/survey.csv", "runs/json_cache",
-        "snapshots/gauges-2025-06-03.tar", "stray.txt", "swot/pass.nc"
+        "stray.txt", "swot/pass.nc"
     ]:
         (data.root / name).parent.mkdir(exist_ok=True, parents=True)
         (data.root / name).touch()
@@ -369,12 +369,10 @@ def test_a_request_reads_no_manifest_it_cannot_read(
     assert not Store.matches(tmp_path, Named(variables=["navd88_meters"]))
 
 
-def test_the_named_directories_sit_under_the_data_root(data: Store):
+def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):
     """
-    Asserts that a store names the stakeholder's directory, the record of
-    each run, and the directory of the snapshots `tidemark publish gauges`
-    packs, each under the data root.
+    Asserts that a store names the stakeholder's directory and the record of
+    each run as the directories `clean` leaves behind.
     """
-    assert data.provided  == data.root / "provided"
-    assert data.runs      == data.root / "runs"
-    assert data.snapshots == data.root / "snapshots"
+    assert data.provided == data.root / "provided"
+    assert data.runs     == data.root / "runs"

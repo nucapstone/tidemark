@@ -19,7 +19,6 @@ from tidemark.cli.cite     import cite
 from tidemark.cli.clean    import clean
 from tidemark.cli.fetch    import gauges, swot
 from tidemark.cli.login    import aviso, earthdata
-from tidemark.cli.publish  import gauges as published
 from tidemark.cli.run      import run
 from tidemark.cli.schedule import schedule
 
@@ -44,18 +43,11 @@ login = App(
 login.command(aviso)
 login.command(earthdata)
 
-publish = App(
-    help = "Publishes what a fetch gathered for a teammate's clone to start from.",
-    name = "publish"
-)
-publish.command(published, name="gauges")
-
 app.command(cache)
 app.command(catalog)
 app.command(cite)
 app.command(clean)
 app.command(fetch)
 app.command(login)
-app.command(publish)
 app.command(run)
 app.command(schedule)

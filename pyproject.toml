@@ -26,7 +26,6 @@ dependencies    = [
     "pyarrow",
     "pydantic",
     "pydantic-settings",
-    "pygithub",
     "pyjwt",
     "pyyaml",
     "requests",

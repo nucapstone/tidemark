@@ -103,18 +103,6 @@ class Store(BaseModel, extra="forbid"):
         """
         return self.root / "runs"
 
-    @property
-    def snapshots(self) -> Path:
-        """
-        Locates the directory holding each snapshot `tidemark fetch gauges`
-        downloads and `tidemark publish gauges` packs.
-
-        Returns:
-            `data/snapshots/`, which `clean` removes with every other fetched
-            or packed directory.
-        """
-        return self.root / "snapshots"
-
     def clean(self):
         """
         Removes every entry under `data/` except `data/provided/`, which

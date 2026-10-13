@@ -2,9 +2,8 @@
 Holds the stand-ins a login's tests share, meaning `account`, which poses
 the login `earthaccess.login` returns, beside `rejection` and `unavailable`,
 what it raises in place of one, `stored`, which leaves an entry in
-`~/.netrc` the way an earlier login does, `held`, what that file holds,
-`upcoming`, a day a token's expiry sits at, and `Machine` and `Signing`, the
-types of the functions the `machine` and `accounts` fixtures return.
+`~/.netrc` the way an earlier login does, `held`, what that file holds, and
+`upcoming`, a day a token's expiry sits at.
 """
 
 from collections.abc        import Callable
@@ -16,7 +15,6 @@ from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
 from tidemark.credentials.schemas import EarthdataAuth
 
 type Machine = Callable[[], tuple[str, str, str]]
-type Signing = Callable[..., None]
 
 
 def account(

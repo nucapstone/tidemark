@@ -730,8 +730,7 @@ def test_a_noaa_fetch_saves_each_month_it_asks_for(
     Asserts that a fetch asks the Data API for each month in turn, saves
     each answer as a range of its own, an empty month among them, counts
     every reading it fetched, and then records the verified monthly means
-    the Data API gives, which the station's directory keeps beside its
-    manifest and its months.
+    the Data API gives.
     """
     session = answering(
         CoopsLevels,
@@ -754,11 +753,6 @@ def test_a_noaa_fetch_saves_each_month_it_asks_for(
     ]
     assert len(session.calls) == 4
     assert read_parquet(portland.means_file).rows() == [(0.225, utc(2025, 3, 1))]
-    assert portland.kept == [
-        portland.directory / "manifest.json",
-        portland.means_file,
-        *portland.ranges.files
-    ]
 
 
 def test_a_noaa_month_asked_for_again_replaces_the_one_held(
@@ -871,20 +865,14 @@ def test_a_provided_file_reads_each_time_as_utc(
 
 
 @mark.parametrize(
-    "last, lacking, gap",
+    "last, lacking",
     [
-        param(
-            "2025-06-30 23:54",
-            [4, 6],
-            "NWLON_8418150 lacks 2025-04, 2025-06",
-            id = "two months"
-        ),
-        param("2025-03-31 23:54", [], None, id="none")
+        param("2025-06-30 23:54", [4, 6], id="two months"),
+        param("2025-03-31 23:54", [], id="none")
     ]
 )
 def test_a_noaa_station_lacks_each_month_its_inventory_lists_that_it_holds_no_range_of(
     answering : Answering,
-    gap       : str | None,
     lacking   : list[int],
     last      : str,
     portland  : CoopsSeries
@@ -892,18 +880,14 @@ def test_a_noaa_station_lacks_each_month_its_inventory_lists_that_it_holds_no_ra
     """
     Asserts that the months a station lacks are every month the inventory
     lists six-minute water levels in that the station's directory holds no
-    range of, an empty month held as much as a full one, and that the line
-    a publish prints names each of them, or that none is printed where the
-    station lacks nothing.
+    range of, an empty month held as much as a full one, and none where the
+    station holds every month the inventory lists.
     """
     saved_levels(answering, whole_month(2025, 3), portland, *VERIFIED_EDGES)
     saved_levels(answering, whole_month(2025, 5), portland)
     answering(CoopsInventory, coops_inventory((VERIFIED, "2025-03-01 00:00", last)))
 
-    assert (portland.lacking, portland.gap) == (
-        [utc(2025, month, 1) for month in lacking],
-        gap
-    )
+    assert portland.lacking == [utc(2025, month, 1) for month in lacking]
 
 
 @mark.usefixtures("frozen")

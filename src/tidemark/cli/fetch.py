@@ -6,21 +6,20 @@ source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, and the
 
 from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
 from cyclopts           import Parameter
+from datetime           import timedelta
+from math               import ceil
 from more_itertools     import partition
 from pyarrow            import ArrowInvalid
 from requests           import RequestException
 from rich.console       import Console
 from rich.progress      import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeRemainingColumn
-from sys                import stdin
 from typing             import Annotated
 
 from tidemark.cli.consoles       import cli
 from tidemark.cli.login          import logging_in
 from tidemark.credentials.logins import EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
-from tidemark.gauges.exceptions  import Unseeded
 from tidemark.gauges.series      import CoopsSeries
-from tidemark.gauges.snapshot    import Snapshot
 from tidemark.swot.schemas       import Listing, Subset, Tally
 
 
@@ -64,6 +63,22 @@ def bars(console: Console, *, shown: bool) -> Progress:
     )
 
 
+def estimated(months: int) -> str:
+    """
+    Writes the line `gauges` prints before fetching `months` months from
+    NOAA's CO-OPS Data API, naming about how long they take against the
+    CO-OPS throttle.
+    """
+    # A whole fetch of every NOAA station takes about 980 s for its 1,561 months.
+    minutes = ceil(months * timedelta(seconds=980) / 1561 / timedelta(minutes=1))
+
+    return (
+        f"Fetching {months:,} {'month' if months == 1 else 'months'} from NOAA's "
+        f"CO-OPS Data API, which takes about {minutes} "
+        f"{'minute' if minutes == 1 else 'minutes'}"
+    )
+
+
 def gauges(
     *gauges : Annotated[
         str,
@@ -95,23 +110,19 @@ def gauges(
     differ, and joins the files those fetches leave into one once they span
     30 days or number 30.
 
-    Except under `--refresh`, a NOAA station holding no month yet is first
-    seeded from the newest snapshot on the project's `data` release, read
-    with `GH_TOKEN`, `GITHUB_TOKEN`, or a `gh` login, and at a terminal it
-    offers once to sign in through `gh auth login --web` where none reads
-    the private repository. Where no snapshot can be read, or the one read
-    seeds no station, it prints why and about how long fetching every month
-    from NOAA takes. Each NOAA station is then fetched a calendar month at
-    a time, every station at once, each request sent again after a growing
-    wait wherever the CO-OPS throttle refuses it, asking for each month
-    the inventory lists that the station lacks, that falls past its newest
-    reading, that NOAA has verified or revised since it was fetched, or,
-    at a station NOAA still operates, that is still preliminary. A terminal
-    shows a bar for each NOAA station counting its months. A NOAA station's
-    months hold its elevation above its station datum as `stnd_meters`,
-    which the series reads on NAVD 88 or, at Bar Harbor, above mean
-    lower low water, beside `sigma_meters`, the four `coops_` flags, and
-    `verified`, which every other gauge leaves empty.
+    Where a NOAA station holds no month yet, or under `--refresh`, it first
+    prints how many months it fetches from NOAA and about how long they
+    take. Each NOAA station is fetched a calendar month at a time, every
+    station at once, each request sent again after a growing wait wherever
+    the CO-OPS throttle refuses it, asking for each month the inventory
+    lists that the station lacks, that falls past its newest reading, that
+    NOAA has verified or revised since it was fetched, or, at a station NOAA
+    still operates, that is still preliminary. A terminal shows a bar for
+    each NOAA station counting its months. A NOAA station's months hold its
+    elevation above its station datum as `stnd_meters`, which the series
+    reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside
+    `sigma_meters`, the four `coops_` flags, and `verified`, which every
+    other gauge leaves empty.
 
     Prints one line for each gauge, every gauge fetched from the ERDDAP
     ahead of every NOAA station, each in the order the gauges were named or
@@ -154,14 +165,6 @@ def gauges(
         catalog.series(*gauges)
     )
     stations = list(noaa)
-    empty    = [series for series in stations if not series.ranges.held]
-    unseeded = None
-
-    if empty and not refresh:
-        try:
-            console.print(Snapshot.seeding(empty, offered=stdin.isatty()))
-        except Unseeded as why:
-            unseeded = why
 
     with bars(console, shown=console.is_terminal) as progress:
         # The ERDDAP processes two requests at once from one address by default.
@@ -181,8 +184,10 @@ def gauges(
                 is not None
             }
 
-            if unseeded is not None:
-                console.print(unseeded.fallback(sum(map(len, chosen.values()))))
+            if (refresh or not all(series.ranges.held for series in chosen)) and (
+                total := sum(map(len, chosen.values()))
+            ):
+                console.print(estimated(total))
 
             fetches |= {
                 series.station: coops.submit(

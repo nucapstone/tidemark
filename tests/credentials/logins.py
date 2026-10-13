@@ -2,12 +2,11 @@
 Pins the logins `tidemark.credentials.logins` declares, covering the check
 each runs before anything reaches disk, the read-back that puts `~/.netrc`
 back where an entry does not read back, the order the NASA Earthdata sources
-are read in, the tokens the GitHub login tries in turn, and what a fetch
-does with the login it finds.
+are read in, and what a fetch does with the login it finds.
 """
 
 from ast                import ImportFrom, parse, walk
-from common.credentials import Signing, account, held, rejection, unavailable, upcoming
+from common.credentials import account, held, rejection, unavailable, upcoming
 from common.hooks       import ROOT
 from common.services    import Answered
 from earthaccess        import Auth
@@ -21,7 +20,7 @@ from unittest.mock import MagicMock, call
 
 from tidemark import credentials
 from tidemark.credentials.exceptions import Refused, Unsaved
-from tidemark.credentials.logins     import AvisoLogin, EarthdataLogin, EarthdataSource, GithubLogin, Login, reason
+from tidemark.credentials.logins     import AvisoLogin, EarthdataLogin, EarthdataSource, Login, reason
 from tidemark.credentials.schemas    import Credential, EarthdataAuth
 
 
@@ -285,53 +284,6 @@ def test_reason_reads_what_earthdata_answered_as_one_line(
     assert reason(raised) == read
 
 
-def test_a_seed_leaves_out_a_gh_account_whose_token_gh_cannot_read(accounts: Signing):
-    """
-    Asserts that an account whose token `gh auth token` refuses is left out
-    while the rest are read.
-    """
-    accounts(Jybbs="Jybbs-token", gone=None)
-
-    assert [login.token for login in GithubLogin.signed_in()] == ["Jybbs-token"]
-
-
-@mark.usefixtures("authenticate")
-def test_the_library_reads_back_the_entry_the_command_wrote(
-    credential  : Credential,
-    earthdata   : EarthdataLogin,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Asserts that `earthaccess` parses the `urs.earthdata.nasa.gov` entry
-    the login wrote and logs in from it, against a real `Auth` rather than
-    a stand-in.
-
-    Answers the token request alone, so the netrc parse, the field lookup,
-    and the login all run as the library wrote them.
-    """
-    answered = Answered(
-        body = {
-            "access_token"    : "issued",
-            "expiration_date" : f"{upcoming(60):%m/%d/%Y}"
-        }
-    )
-    monkeypatch.setattr(Auth, "_find_or_create_token", lambda self: answered)
-    read = earthdata.accepted(credential)
-
-    assert read.username == "jybbs"
-    assert read.password == "secret"
-
-
-def test_a_seed_reads_no_gh_account_where_gh_is_not_installed(monkeypatch: MonkeyPatch):
-    """
-    Asserts that a machine with no `gh` on its path offers no `gh` account
-    rather than ending the fetch.
-    """
-    monkeypatch.setenv("PATH", "")
-
-    assert list(GithubLogin.signed_in()) == []
-
-
 def test_the_check_hides_a_token_and_puts_the_environment_back(
     authenticate : MagicMock,
     credential   : Credential,
@@ -368,6 +320,33 @@ def test_the_check_hides_a_token_and_puts_the_environment_back(
     assert "EARTHDATA_USERNAME" not in environ
 
 
+@mark.usefixtures("authenticate")
+def test_the_library_reads_back_the_entry_the_command_wrote(
+    credential  : Credential,
+    earthdata   : EarthdataLogin,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `earthaccess` parses the `urs.earthdata.nasa.gov` entry
+    the login wrote and logs in from it, against a real `Auth` rather than
+    a stand-in.
+
+    Answers the token request alone, so the netrc parse, the field lookup,
+    and the login all run as the library wrote them.
+    """
+    answered = Answered(
+        body = {
+            "access_token"    : "issued",
+            "expiration_date" : f"{upcoming(60):%m/%d/%Y}"
+        }
+    )
+    monkeypatch.setattr(Auth, "_find_or_create_token", lambda self: answered)
+    read = earthdata.accepted(credential)
+
+    assert read.username == "jybbs"
+    assert read.password == "secret"
+
+
 def test_the_sources_are_read_in_order_until_one_supplies_a_login(
     authenticate : MagicMock,
     earthdata    : EarthdataLogin
@@ -383,41 +362,3 @@ def test_the_sources_are_read_in_order_until_one_supplies_a_login(
     assert authenticate.call_args_list == [
         call(strategy=source) for source in EarthdataSource
     ]
-
-
-@mark.parametrize(
-    "variables, logins, tokens",
-    [
-        param({}, [], [], id="none"),
-        param(
-            {"GH_TOKEN": "variable", "GITHUB_TOKEN": "runner"},
-            ["Jybbs", "kaylee"],
-            ["variable", "runner", "Jybbs-token", "kaylee-token"],
-            id = "every source"
-        ),
-        param(
-            {"GITHUB_TOKEN": "runner"},
-            ["Jybbs"],
-            ["runner", "Jybbs-token"],
-            id = "one variable"
-        )
-    ]
-)
-def test_a_seed_tries_each_token_variable_and_then_each_gh_account_in_turn(
-    accounts    : Signing,
-    logins      : list[str],
-    monkeypatch : MonkeyPatch,
-    tokens      : list[str],
-    variables   : dict[str, str]
-):
-    """
-    Asserts that the tokens a seed tries come from `GH_TOKEN`, then
-    `GITHUB_TOKEN`, then each account `gh auth status` lists for github.com,
-    in that order, each `gh` token read through `gh auth token --user`.
-    """
-    for name, value in variables.items():
-        monkeypatch.setenv(name, value)
-
-    accounts(**{login: f"{login}-token" for login in logins})
-
-    assert [login.token for login in GithubLogin.candidates()] == tokens
