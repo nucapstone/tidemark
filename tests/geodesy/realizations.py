@@ -1,8 +1,8 @@
 """
 Pins `FrameChange` and `decimal_year`, covering the EPSG route PROJ takes
 from ITRF2014 to NAD83(2011), the columns the change adds, how the change
-depends on the instant a height was measured, and the epoch each instant
-reads as.
+depends on the instant a height was measured, the heights NGS's HTDP gives
+at two NOAA stations, and the epoch each instant reads as.
 """
 
 from datetime       import UTC, datetime
@@ -99,3 +99,67 @@ def test_each_instant_reads_as_its_decimal_year(epoch: float, instant: datetime)
     assert DataFrame({"time": [instant]}).select(
         decimal_year(col("time"))
     ).item() == approx(epoch)
+
+
+@mark.parametrize(
+    ("latitude", "longitude", "instant", "transformed"),
+    [
+        param(
+            43.658054,
+            -70.24416,
+            datetime(2023, 7, 2, tzinfo=UTC),
+            1.165,
+            id = "portland-2023"
+        ),
+        param(
+            43.658054,
+            -70.24416,
+            datetime(2025, 7, 2, tzinfo=UTC),
+            1.163,
+            id = "portland-2025"
+        ),
+        param(
+            44.90461,
+            -66.98289,
+            datetime(2023, 7, 2, tzinfo=UTC),
+            1.134,
+            id = "eastport-2023"
+        ),
+        param(
+            44.90461,
+            -66.98289,
+            datetime(2025, 7, 2, tzinfo=UTC),
+            1.132,
+            id = "eastport-2025"
+        )
+    ]
+)
+def test_the_change_matches_htdp_at_the_noaa_stations(
+    instant     : datetime,
+    latitude    : float,
+    longitude   : float,
+    transformed : float
+):
+    """
+    Asserts that a height of zero above the ITRF2014 ellipsoid at the NOAA
+    stations in Portland, 8418150, and Eastport, 8410140, moves to the
+    height NGS's HTDP 3.6.0 gives in NAD83(2011), within the millimeter
+    HTDP rounds to. Each value is HTDP's answer to its web form's
+    option to transform individual points between reference frames, at
+    https://geodesy.noaa.gov/TOOLS/Htdp/Htdp_transform.shtml, with the input
+    and output dates both set to the instant, so HTDP's velocity model moves
+    nothing between them.
+    """
+    point = DataFrame(
+        {
+            "height_itrf2014" : [0.0],
+            "latitude"        : [latitude],
+            "longitude"       : [longitude],
+            "time"            : [instant]
+        }
+    )
+
+    assert FrameChange().to_nad83(point)["height_nad83"].item() == approx(
+        transformed,
+        abs = 0.001
+    )
