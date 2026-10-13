@@ -68,25 +68,18 @@ class Bar(Progress):
 
     def make_tasks_table(self, tasks: Iterable[Task]) -> Table:
         """
-        Sets each step's columns in a row. Where a row is wider than the
-        terminal, each column holding a slot open gives up the cells the row
-        lacks, down to what it holds, so the status word, the count, and the
-        time stay whole while the wave gives up the cells still lacking. The
-        row's width is the table's own measure, which `Console.measure` caps
-        at the terminal's width.
+        Sets each step's columns in a row `fitted` to the terminal's width,
+        so the status word, the count, and the time stay whole while the
+        wave gives up the cells a narrow terminal leaves the row short. A
+        display holding no step yet sets its empty table as it stands.
         """
         table = super().make_tasks_table(tasks)
 
-        if table.row_count:
-            console = self.console
-            whole   = table.__rich_measure__(console, console.options).maximum
-            lacking = whole - console.width
-
-            for column in table.columns:
-                if column.min_width and lacking > 0:
-                    column.min_width = max(0, column.min_width - lacking)
-
-        return table
+        return fitted(
+            console = self.console,
+            options = self.console.options,
+            table   = table
+        ) if table.row_count else table
 
 
 class Choices(BaseModel, extra="forbid", frozen=True):
@@ -612,11 +605,16 @@ class Closing(BaseModel, extra="forbid", frozen=True):
     where : Path
     word  : str
 
-    def __rich__(self) -> Group:
+    def __rich_console__(
+        self,
+        console : Console,
+        options : ConsoleOptions
+    ) -> RenderResult:
         """
         Sets `word` in the gutter beside the folder, the time taken at the
-        right edge of the slot a step's bar timed itself in, then the ledger
-        and the guide.
+        right edge of the slot a step's bar timed itself in, the heading
+        `fitted` to the width the line leaves it the way the bar's row is,
+        then the ledger and the guide.
         """
         heading = gutter(
             Column(min_width=Water.CELLS + 1 + Count.CELLS, overflow="fold"),
@@ -628,7 +626,9 @@ class Closing(BaseModel, extra="forbid", frozen=True):
             self.taken
         )
 
-        return Group(heading, indented(self.sheet), self.guide)
+        yield fitted(console, options, heading)
+        yield indented(self.sheet)
+        yield self.guide
 
 
 @dataclass(frozen=True)
@@ -688,6 +688,14 @@ class Screen:
     verbose  : bool     = False
 
     @property
+    def colored(self) -> bool:
+        """
+        Tells whether the error console writes the escape codes of colors,
+        which Rich decides from its stream, `TERM`, and `NO_COLOR`.
+        """
+        return self.errors.color_system is not None and not self.errors.no_color
+
+    @property
     def settings(self) -> dict[str, object]:
         """
         Gathers what every bar is drawn with, beyond its columns.
@@ -717,7 +725,7 @@ class Screen:
         drawn = Bar(*self.columns(unit), **self.settings)
 
         if not drawn.disable:
-            self.listen(drawn.hold, colorize=True)
+            self.listen(drawn.hold)
 
         try:
             with drawn:
@@ -795,25 +803,20 @@ class Screen:
 
         return 1 if differences else 0
 
-    def listen(
-        self,
-        sink     : Callable[[str], None] | None = None,
-        *,
-        colorize : bool | None = None
-    ):
+    def listen(self, sink: Callable[[str], None] | None = None):
         """
-        Sends each log line the screen shows to `sink`, or to standard error
-        as it stands when none is given, writing the escape codes of its
-        colors where `colorize` is set or, where it is not, where the stream
-        is a terminal. A `verbose` screen shows the lines the analysis steps
-        write and every warning, and any other shows every warning alone.
+        Sends each log line the screen shows to `sink` in the escape codes
+        of its colors, or to standard error as it stands when none is given,
+        in those codes only where the screen is `colored`. A `verbose`
+        screen shows the lines the analysis steps write and every warning,
+        and any other shows every warning alone.
         """
         from sys import stderr
 
         logger.remove()
         logger.add(
             sink or stderr,
-            colorize = colorize,
+            colorize = self.colored or sink is not None,
             level    = "DEBUG" if self.verbose else "WARNING"
         )
 
@@ -873,6 +876,23 @@ def documented(page: str) -> str:
         url.split(", ") for url in metadata("tidemark").get_all("Project-URL")
     )
     return addresses["Documentation"] + page
+
+
+def fitted(console: Console, options: ConsoleOptions, table: Table) -> Table:
+    """
+    Narrows `table` to the width `options` leaves its rows on `console`.
+    Where a row is wider, each column holding a slot open gives up the cells
+    the row lacks, down to what it holds, so a word, a count, and a time
+    stay whole while a column that folds, or the wave, gives up the cells
+    still lacking. The row's width is the table's own measure.
+    """
+    lacking = table.__rich_measure__(console, options).maximum - options.max_width
+
+    for column in table.columns:
+        if column.min_width and lacking > 0:
+            column.min_width = max(0, column.min_width - lacking)
+
+    return table
 
 
 def gutter(*columns: Column) -> Table:

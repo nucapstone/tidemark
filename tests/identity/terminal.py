@@ -419,16 +419,19 @@ def test_each_line_opens_on_its_word_right_aligned_in_the_gutter(
     assert "\n".join(text.rstrip() for text in drawn(shown).splitlines()) == line
 
 
+@mark.parametrize("width", [80, 60])
 def test_a_closing_sets_the_time_taken_where_the_bar_timed_itself(
     drawn       : Drawn,
     monkeypatch : MonkeyPatch,
-    tmp_path    : Path
+    tmp_path    : Path,
+    width       : int
 ):
     """
     Asserts that a closing heading names the folder written relative to the
     working directory and sets the time the command took at the right edge
-    of the slot a step's bar timed itself in, column 71, above the ledger
-    and the page that explains it.
+    of the slot a step's bar timed itself in, column 71, or at the right
+    edge of a narrower terminal, where the bar's row narrows to the same
+    edge, above the ledger and the page that explains it.
     """
     monkeypatch.chdir(tmp_path)
     (tmp_path / "data").mkdir()
@@ -440,8 +443,8 @@ def test_a_closing_sets_the_time_taken_where_the_bar_timed_itself(
         word  = "Fetched"
     )
 
-    assert [line.rstrip() for line in drawn(closing).splitlines()] == [
-        f"  Fetched   data/{' ' * 47}0:01:37",
+    assert [line.rstrip() for line in drawn(closing, width=width).splitlines()] == [
+        f"  Fetched   data/{' ' * (min(width, 71) - 24)}0:01:37",
         "                     count",
         f"{' ' * 12}{'─' * 14}",
         "            listed       2", "     Read   tidemark.fyi/sources/swot"
@@ -781,6 +784,36 @@ def test_a_screen_shows_the_steps_lines_where_verbose_and_every_warning_regardle
     assert [
         line.rpartition(" - ")[2] for line in capsys.readouterr().err.splitlines()
     ] == shown
+
+
+@mark.parametrize(
+    "terminal, no_color, escaped",
+    [
+        param(True, "", True, id="terminal"),
+        param(True, "1", False, id="NO_COLOR"),
+        param(False, "", False, id="no color system")
+    ]
+)
+@mark.usefixtures("logged")
+def test_a_screen_colors_its_log_lines_where_its_error_console_writes_colors(
+    capsys      : CaptureFixture,
+    escaped     : bool,
+    monkeypatch : MonkeyPatch,
+    no_color    : str,
+    screened    : Callable[..., Screen],
+    terminal    : bool
+):
+    """
+    Asserts that the log lines a screen sends to standard error carry the
+    escape codes of their colors where its error console writes colors, and
+    none where `NO_COLOR` is set or the console finds no color system, as on
+    a pipe or under `TERM=dumb`, whatever the stream itself is.
+    """
+    monkeypatch.setenv("NO_COLOR", no_color)
+    screened(terminal=terminal).listen()
+    logger.warning("a warning")
+
+    assert ("\x1b[" in capsys.readouterr().err) == escaped
 
 
 @mark.parametrize("interactive", [True, False], ids=["terminal", "pipe"])
