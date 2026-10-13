@@ -1,10 +1,11 @@
 """
-Builds the stand-ins the SWOT tests read, meaning `result`, a granule as
-`earthaccess.search_data` returns it, `whole`, a pass written as NetCDF the
-way PO.DAAC's archive serves one, and `Archive`, `Search`, and `Service`,
-which stand in for `earthaccess.download`, `earthaccess.search_data`, and a
-session on PO.DAAC's OPeNDAP service, so a test exercises the real listing,
-requesting, cutting, and reading paths offline.
+Builds the stand-ins the SWOT tests read, meaning `result`, a granule
+as `earthaccess.search_data` returns it, `whole`, a pass written as
+NetCDF the way PO.DAAC's archive serves one, `revisit`, one pass kept
+in two cycles, and `Archive`, `Search`, and `Service`, which stand in
+for `earthaccess.download`, `earthaccess.search_data`, and a session on
+PO.DAAC's OPeNDAP service, so a test exercises the real listing, requesting,
+cutting, and reading paths offline.
 """
 from common.services import Answered
 from datetime        import datetime, timedelta
@@ -343,6 +344,23 @@ def result(
             }
         }
     }
+
+
+def revisit():
+    """
+    Keeps the pass over the Bar Harbor gauge in two cycles a repeat period
+    apart, in the directory a fetch on the default settings fills under
+    whichever data root the store points at.
+    """
+    subset = Subset.over()
+    subset.directory.mkdir(parents=True)
+
+    for cycle_number, started in ((29, STARTED), (30, STARTED + timedelta(days=21))):
+        whole(
+            cycle_number = cycle_number,
+            path         = subset.directory / f"cycle-{cycle_number}.nc",
+            started      = started
+        )
 
 
 @cache

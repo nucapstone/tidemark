@@ -35,17 +35,18 @@ class Script:
     What one command line runs and writes, where `commands` holds each
     simple command as its argument vector with wrappers such as `sudo` and
     `uv run` removed, in source order within each script and the commands
-    of a nested script following every command of the line that runs
-    it. `depths` holds how many subshells enclose each command, a nested
-    script's commands sitting one level deeper than every command before
-    them, `joins` holds the operator `joined` reads for each command, and
-    `writes` holds the destination of each redirection and each file-writing
-    command as written on the command line.
+    of a nested script following every command of the line that runs it.
+    `joins` holds the operator `joined` reads for each command, `scopes`
+    holds where each scope `enclosing` lists around a command starts,
+    a nested script's commands sitting in a scope of their own inside
+    the scope of the command that hands it over, and `writes` holds the
+    destination of each redirection and each file-writing command as written
+    on the command line.
     """
 
     commands : tuple[tuple[str, ...], ...]
-    depths   : tuple[int, ...]
     joins    : tuple[str, ...]
+    scopes   : tuple[tuple[int, ...], ...]
     writes   : tuple[str, ...]
 
     @staticmethod
@@ -70,8 +71,8 @@ class Script:
         """
         nodes    = captures(command)
         commands = []
-        depths   = []
         joins    = []
+        scopes   = []
         writes   = list(map(word, nodes["redirect"]))
         bodies   = list(map(word, nodes["body"]))
         scripts  = []
@@ -81,31 +82,35 @@ class Script:
                 continue
 
             commands.append(args)
-            depths.append(enclosing(node))
             joins.append(joined(node))
+            scopes.append(scope := enclosing(node))
             writes += edits(args)
 
             match program(args[0]), Interpreter.from_head(args[0]):
-                case "eval", _: scripts.append(" ".join(args[1:]))
+                case "eval", _: scripts.append((scope, " ".join(args[1:])))
                 case _, Interpreter(shell=True) as shell:
-                    scripts += shell.handed(args, bodies)
+                    scripts += [(scope, script) for script in shell.handed(
+                        args,
+                        bodies
+                    )]
                 case _, Interpreter() as python:
                     writes += chain.from_iterable(
                         map(python_writes, python.handed(args, bodies))
                     )
 
-        for script in scripts if nesting < 3 else []:
-            inner     = cls.parsed(script, nesting + 1)
-            deepest   = max(depths, default=0) + 1
+        for scope, script in scripts if nesting < 3 else []:
+            inner = cls.parsed(script, nesting + 1)
+            # A negative count marks the nested script's shell apart from byte offsets.
+            around    = (*scope, -len(scopes))
             commands += inner.commands
-            depths   += [deepest + nested for nested in inner.depths]
             joins    += inner.joins
+            scopes   += [(*around, *nested) for nested in inner.scopes]
             writes   += inner.writes
 
         return cls(
             commands = tuple(commands),
-            depths   = tuple(depths),
             joins    = tuple(joins),
+            scopes   = tuple(scopes),
             writes   = tuple(writes)
         )
 
@@ -499,17 +504,20 @@ def captures(command: str) -> dict[str, list[Node]]:
     }
 
 
-def enclosing(node: Node) -> int:
+def enclosing(node: Node) -> tuple[int, ...]:
     """
-    Counts the subshells a command sits inside, which is the depth of the
-    directory scope a `cd` in it belongs to.
+    Lists where each subshell, command substitution, and process
+    substitution around a command starts, outermost first, each running in
+    a shell of its own, so two commands share the directory scope a `cd`
+    belongs to only as far as the two lists agree.
     """
-    depth, parent = 0, node.parent
+    starts, parent = [], node.parent
     while parent is not None:
-        depth += parent.type == "subshell"
+        if parent.type in {"command_substitution", "process_substitution", "subshell"}:
+            starts.append(parent.start_byte)
         parent = parent.parent
 
-    return depth
+    return tuple(reversed(starts))
 
 
 def joined(node: Node) -> str:

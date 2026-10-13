@@ -2040,7 +2040,6 @@ dependencies = [
     { name = "requests" },
     { name = "rich" },
     { name = "tenacity" },
-    { name = "tinynetrc" },
     { name = "xarray" },
 ]
 
@@ -2088,7 +2087,6 @@ requires-dist = [
     { name = "requests" },
     { name = "rich" },
     { name = "tenacity" },
-    { name = "tinynetrc" },
     { name = "xarray" },
 ]
 

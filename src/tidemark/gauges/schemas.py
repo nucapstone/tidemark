@@ -28,8 +28,9 @@ from threading          import get_ident
 from typing             import Annotated, ClassVar, Literal, Self
 from xml.etree.ElementTree import ParseError, fromstring
 
-from tidemark.gauges.frames  import COOPS, Instant, KEY, NERACOOS, SeriesSchema
-from tidemark.geodesy.datums import Datum
+from tidemark.gauges.exceptions import Unlisted
+from tidemark.gauges.frames     import COOPS, Instant, KEY, NERACOOS, SeriesSchema
+from tidemark.geodesy.datums    import Datum
 
 # `Accepted` reads the date CO-OPS accepted a station's datums, which the metadata
 # API writes as `Apr 17 2003`, and `Retired` reads the empty string it writes for
@@ -48,13 +49,6 @@ class Retrieved(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings
     The options every record read out of a service's response shares,
     passing over any field the service adds beyond the record's own and
     holding each value as the service gave it.
-    """
-
-
-class Unlisted(HTTPError):
-    """
-    Raised where the CO-OPS data inventory answers with an envelope listing
-    no stretch of readings for a station.
     """
 
 

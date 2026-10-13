@@ -10,6 +10,7 @@ interface Manifest {
   project?: {
     description? : unknown
     urls?        : Record<string, unknown>
+    version?     : unknown
   }
   tool?: {
     coverage?: {
@@ -24,7 +25,9 @@ export interface ProjectFacts {
   description : string
   gate        : number
   homepage    : string
+  host        : string
   sheet       : string
+  version     : string
 }
 
 /**
@@ -45,23 +48,27 @@ function requireHomepage(value: unknown, file: string): string {
 
 /**
  * Reads what the site states about the project out of `pyproject.toml`, where
- * the base path the site is served under is the homepage's own path, beside
- * the coverage gate and the stylesheet both suites' reports take.
+ * the base path the site is served under is the homepage's own path and the
+ * host it is served from is the homepage's own host, beside the version the
+ * package declares, the coverage gate, and the stylesheet both suites' reports
+ * take.
  */
 export function projectFacts(metaUrl: string): ProjectFacts {
-  const root        = repoRoot(metaUrl)
-  const file        = path.join(root, 'pyproject.toml')
-  const manifest    = parse(fs.readFileSync(file, 'utf8')) as Manifest
-  const coverage    = manifest.tool?.coverage
-  const description = requireString(manifest.project?.description, `no project.description in ${file}`)
-  const homepage    = requireHomepage(manifest.project?.urls?.Homepage, file)
-  const sheet       = requireString(coverage?.html?.extra_css, `no tool.coverage.html.extra_css in ${file}`)
+  const root               = repoRoot(metaUrl)
+  const file               = path.join(root, 'pyproject.toml')
+  const manifest           = parse(fs.readFileSync(file, 'utf8')) as Manifest
+  const coverage           = manifest.tool?.coverage
+  const homepage           = requireHomepage(manifest.project?.urls?.Homepage, file)
+  const { host, pathname } = new URL(homepage)
+  const sheet              = requireString(coverage?.html?.extra_css, `no tool.coverage.html.extra_css in ${file}`)
 
   return {
-    base  : new URL(homepage).pathname,
-    description,
-    gate  : requireGate(coverage?.report?.fail_under, file),
-    homepage,
-    sheet : path.join(root, sheet)
+    base        : pathname,
+    description : requireString(manifest.project?.description, `no project.description in ${file}`),
+    gate        : requireGate(coverage?.report?.fail_under, file),
+    homepage    : homepage,
+    host        : host,
+    sheet       : path.join(root, sheet),
+    version     : requireString(manifest.project?.version, `no project.version in ${file}`)
   }
 }

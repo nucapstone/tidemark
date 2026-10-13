@@ -10,6 +10,22 @@ it('reaches a page under its section, as a link on the site writes it', () => {
   expect(routes.pageRoute('sources', 'stations')).toBe('/sources/stations')
 })
 
+it.each([
+  { address: '',                 file: 'index.md'            },
+  { address: 'sources/',         file: 'sources/index.md'    },
+  { address: 'sources/stations', file: 'sources/stations.md' }
+])('serves $file at the clean address “$address” beneath the base', ({ address, file }) => {
+  expect(routes.addressOf(file)).toBe(address)
+})
+
+it.each([
+  { file: 'index.md',            route: '/'                 },
+  { file: 'sources/index.md',    route: '/sources/'         },
+  { file: 'sources/stations.md', route: '/sources/stations' }
+])('builds the page a link to $route reaches from $file', ({ file, route }) => {
+  expect(routes.fileOf(route)).toBe(file)
+})
+
 it('names a page’s file the way VitePress gives a page its relative path, with no leading slash', () => {
   expect(routes.sectionPage('sources', 'stations')).toBe('sources/stations.md')
 })

@@ -2,7 +2,7 @@
 # MISE description = "Unpack each coverage report a run of the deployed tree attached"
 """
 Unpacks each coverage report that a successful workflow run of the tree a
-push to `main` deploys still holds, as the `gha:reuse` task the `🌊 Build`
+push to `main` deploys still holds, as the `gha:reuse` task the `🪸 Build`
 job of the `🌊 Pages` workflow runs, so a suite already measured on that
 tree is not run again. `Merged` holds the newest run of each workflow on the
 head of the pull request that merged the commit, wherever that run succeeded

@@ -68,7 +68,8 @@
 .tm-pin-retired .tm-pin-seat { stroke-dasharray: 3 2.5; }
 
 .tm-pin:is(:hover, :focus-visible) .tm-pin-seat,
-.tm-coast-plate .tm-pin[data-open] .tm-pin-seat {
+.tm-coast-plate .tm-pin[data-open] .tm-pin-seat,
+.tm-cycle-held .tm-pin-seat {
   fill   : color-mix(in srgb, var(--tm-stand) 26%, var(--vp-c-bg));
   stroke : var(--tm-stand);
 }
@@ -86,7 +87,7 @@
     transition       : transform var(--tm-time-move) var(--tm-glide);
   }
 
-  &:is(:hover, :focus-visible, [data-open]) > :not(.tr-reach) { transform: scale(1.32); }
+  &:is(:hover, :focus-visible, [data-open]) > :not(.tr-reach) { transform: scale(var(--tm-grown)); }
 
   &[data-open] .tm-pin-seat { stroke-width: 1.6; }
 }

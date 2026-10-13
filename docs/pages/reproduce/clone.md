@@ -106,7 +106,7 @@ When none of the three is set, the task prompts for a username and password. The
 - Offers the username the `urs.earthdata.nasa.gov` entry already holds, so a changed password is the one field left to fill
 - Refuses an entry holding nothing but whitespace
 
-The task checks what was typed against Earthdata before anything reaches disk, then writes the `urs.earthdata.nasa.gov` entry and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt. It closes by printing the account it logged in as, the day that login's token expires, and how many days remain, adding what to do for the source the login came from, once a week or less is left, a threshold this project sets rather than Earthdata.
+The task checks what was typed against Earthdata before anything reaches disk, then writes the `urs.earthdata.nasa.gov` entry and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt. The write changes only the lines of that entry, leaving every comment, quoted value, and `default` entry elsewhere in `~/.netrc` as it was, and a new entry goes ahead of a `default` entry, which the file's format places after every `machine` entry. It closes by printing the account it logged in as, the day that login's token expires, and how many days remain, adding what to do for the source the login came from, once a week or less is left, a threshold this project sets rather than Earthdata.
 
 Every way the login can fail ends on one line naming what went wrong, the task that saves a new login, and the page a free account is registered on:
 
@@ -115,7 +115,7 @@ Every way the login can fail ends on one line naming what went wrong, the task t
 | Earthdata rejects the `urs.earthdata.nasa.gov` entry | *Reports it and prompts, and the typed login replaces that entry* |
 | Earthdata rejects the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair | *Names that source and stops, since every fetch reads those variables first and would never reach `~/.netrc`* |
 | Earthdata rejects the login typed at the prompt | *Says so and leaves every file as it was* |
-| The typed password holds a space or a backslash | *Restores `~/.netrc`, since no entry can carry either one, and says to set `EARTHDATA_TOKEN` instead* |
+| The typed password holds a space or a backslash | *Restores `~/.netrc`, since the entry is written unquoted, which carries neither, and says to set `EARTHDATA_TOKEN` instead* |
 | `~/.netrc` holds a line the standard library cannot read | *Names the file and the line it broke on, before asking for anything* |
 | The token in `EARTHDATA_TOKEN` has expired, does not decode, or carries no readable expiry | *Names the reason, and offers a new token or unsetting the variable to fall back on `~/.netrc`* |
 | No terminal answers the prompt | *Names the two variables that carry a login without one* |
@@ -129,13 +129,13 @@ AVISO publishes the SWOT Level 3 products through its [THREDDS server](https://t
 mise run data:login:aviso
 ```
 
-The task prompts for a username and password, offering the username the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` already holds. It asks the server for the first file of the reprocessed Level 3 Expert product with them before writing that entry beside the Earthdata entry, leaving every other entry in the file as it was. It then reads the entry back through the lookup [`requests`](https://requests.readthedocs.io/) runs on every request that names no login of its own, so a later request reaches each Level 3 file without a prompt. `tidemark login aviso --check` asks for the same file with the saved entry and passes a clone saving none, which is what the `aviso` check in `mise doctor project` runs.
+The task prompts for a username and password, offering the username the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` already holds. It asks the server for the first file of the reprocessed Level 3 Expert product with them before writing that entry beside the Earthdata entry, leaving every other line of the file as it was. It then reads the entry back through the lookup [`requests`](https://requests.readthedocs.io/) runs on every request that names no login of its own, so a later request reaches each Level 3 file without a prompt. `tidemark login aviso --check` asks for the same file with the saved entry and passes a clone saving none, which is what the `aviso` check in `mise doctor project` runs.
 
 | **What Happened** | **What the Task Does** |
 |---|---|
 | AVISO answers the request with a 401 | *Reports the rejection and leaves `~/.netrc` as it was* |
 | AVISO answers with another client error | *Names the status and says to check that the account lists the SWOT Level 3 products under **My products*** |
-| The typed password holds a space or a backslash | *Restores `~/.netrc`, since no entry can carry either one, and says to change the password* |
+| The typed password holds a space or a backslash | *Restores `~/.netrc`, since the entry is written unquoted, which carries neither, and says to change the password* |
 | `~/.netrc` holds a line the standard library cannot read | *Names the file and the line it broke on, before asking for anything* |
 | AVISO cannot be reached, or answers with a server error | *Names the kind of failure and points at AVISO's site, since a server error usually means maintenance rather than an account problem* |
 

@@ -44,6 +44,14 @@ describe('the network a cycle plays', () => {
 
 })
 
+describe('the order a keyboard reaches the places in', () => {
+  it('runs every place once from west to east across the plate', () => {
+    const across = NETWORK.eastward.map(place => NETWORK.plate.at(place)[0])
+    expect([new Set(NETWORK.eastward), across])
+      .toStrictEqual([new Set(NETWORK.places), across.toSorted((one, other) => one - other)])
+  })
+})
+
 describe('the passes over a place and the places sharing one', () => {
   it('keeps a slot in a strip for as many places as one pass covers or one place shares a pass with', () => {
     expect(NETWORK.slots).toBe(Math.max(

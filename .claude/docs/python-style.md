@@ -36,9 +36,9 @@ STATIONS = [  # prose: skip
 
 The list runs down the coast from Eastport to Wells, and the one-per-line layout is what shows the geography, which `reflow-collections` folds onto a single line without the marker.
 
-The marker attaches to the construct whose opening line it trails, so it sits after the `[`, the `(`, or the `def`, whereas a marker on its own line above the construct attaches to nothing and reports `space-statements` besides. It exempts that construct alone rather than the whole statement, in that a finding anchored on the name an assignment binds still fires beside a marker trailing the collection assigned to it. On Prose 0.9.1 the bracketed rule name is not read, so `# prose: skip[reflow-collections]` and a bare `# prose: skip` behave alike, leaving the bracketed form a note to the next reader naming the rule it holds out rather than a narrowing the tool applies.
+The marker attaches to the construct whose opening line it trails, so it sits after the `[`, the `(`, or the `def`, whereas a marker on its own line above the construct attaches to nothing and reports `space-statements` besides. It exempts that construct alone rather than the whole statement, in that a finding anchored on the name an assignment binds still fires beside a marker trailing the collection assigned to it. On Prose 0.10.1 a bare `# prose: skip` holds out every format rewrite on the construct, and `# prose: skip[<rule>]` holds out that one rule's rewrite, such as `# prose: skip[reflow-collections]` for the fold above, whereas a lint finding is held out only by `# prose: ignore[<rule>]`, since neither form of `skip` silences one.
 
-A rule anchored on a name no marker can trail is unreachable this way, which is why `inlinable-bindings` takes the restructuring above rather than a marker.
+A lint finding anchored on a name is reached by `# prose: ignore[<rule>]` trailing the line that binds the name.
 
 ---
 
@@ -47,9 +47,9 @@ A rule anchored on a name no marker can trail is unreachable this way, which is 
 | **Kind** | **Rules** | **Behavior** |
 |---|---|---|
 | Format | Alignment, blank lines, import grouping, call and signature layout, collection shape, docstring framing, alphabetization | *`prose format` rewrites the code, and the result is the house style by definition, with nothing exempt* |
-| Lint | `bare-imports`, `inlinable-bindings`, `line-overflow`, `restated-types`, `signature-annotations`, `step-narration`, `unsorted-positionals`, and the constant-casing rules | *`prose check` reports and never rewrites, and the `🪻 Prose` row gates on the report, so each finding is fixed in the source or held out with a skip marker wherever one reaches the rule* |
+| Lint | `bare-imports`, `inlinable-bindings`, `line-overflow`, `restated-types`, `signature-annotations`, `step-narration`, `unsorted-positionals`, and the constant-casing rules | *`prose check` reports and never rewrites, and the `🪻 Prose` row gates on the report, so each finding is fixed in the source or held out with a `# prose: ignore[<rule>]` naming the rule* |
 
-The most common lint finding is `inlinable-bindings`, which no skip marker reaches, so a binding whose name is doing the teaching (*the `tidal_range` before the threshold, the `offset` before the subtraction*) is kept by restructuring until nothing reads a value exactly once, whereas a genuinely scratch binding is inlined.
+The most common lint finding is `inlinable-bindings`, and a binding whose name is doing the teaching (*the `tidal_range` before the threshold, the `offset` before the subtraction*) is kept by restructuring until nothing reads a value exactly once, whereas a genuinely scratch binding is inlined.
 
 ### Code the Formatter Moves
 
@@ -79,6 +79,7 @@ The code is a namespace package under `src/tidemark/`, installed into the enviro
 src/tidemark/
 ├── citations/      The studies in docs/references.bib and the footnote each one takes
 ├── cli/            The cyclopts App and one module per subcommand
+├── credentials/    The login to each service a fetch reads from and the ~/.netrc entry it saves
 ├── docs/           The kinds of file docs:render writes and the tables it builds from the repository's declarations
 ├── figures/        The chart theme and the figure builders
 ├── gauges/         Station catalog, gauge series, NOAA stations
@@ -95,6 +96,7 @@ src/tidemark/
 - **`schemas.py` holds the typed records a subpackage reads or writes.** Those are the field declarations, the validators, the properties that derive one value from another, and the `from_*` constructor that fetches one, with anything carrying analysis state living in a module beside it
 - **A class that does the subject's work sits in a module named for its role.** A check, a rendered output, and the list of what a task writes each live beside `schemas.py` under a name for what they do (*`checks.py` and `workflows.py` in `tidemark.repo`, `outputs.py` and `inventory.py` in `tidemark.docs`*), so `schemas.py` keeps the records the others read and report
 - **A file holds one language.** CSS, HTML, JSON, and prose longer than a message a command prints ship as files of their own type beside the module that reads them, reached through `importlib.resources` where the package ships them (*`identity/reports.css`, which `Report.stylesheet` reads*). A script longer than one command likewise lives in a task file under `.mise/tasks/` rather than as a string in `.mise/config.toml`, so each file is read, linted, and diffed in its own language
+- **`exceptions.py` holds each exception a subpackage raises.** It sits beside the code that raises it, one module per subpackage that raises a custom exception, and no exception there derives from another subpackage's, so `Refused` and `Unsaved` live in `tidemark.credentials.exceptions`, `Unserved` in `tidemark.swot.exceptions`, and `Unphrased` in `tidemark.pipeline.exceptions`
 - **`frames.py` holds the pandera schema for each table the subpackage writes.** It sits beside `schemas.py` rather than inside it, since a frame schema carries no `from_*` constructor and owns a nested `Config`, and keeping them apart also stops pandera's `Field` and `DataFrame` colliding with Pydantic's and polars's
 - No empty directory, so each subpackage above lands with its first module
 - No `__init__.py`, because Python 3.14 resolves `tidemark` and each subpackage as a namespace package, the one exception being a package that must itself be an object at import time, which is why `cli/__init__.py` exists to hold the `App` the entry point names

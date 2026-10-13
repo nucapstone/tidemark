@@ -1,5 +1,13 @@
 [
     {
+        "authors" : "Bae & Ji",
+        "journal" : "Water",
+        "key"     : "bae2019",
+        "title"   :
+            "Outlier Detection and Smoothing Process for Water Level Data Measured by Ultrasonic Sensor in Stream Flows",
+        "year"    : "2019"
+    },
+    {
         "authors" : "Baranes et al.",
         "journal" : "Frontiers in Climate",
         "key"     : "baranes2026",
@@ -14,6 +22,13 @@
         "title"   :
             "Assessing SWOT Interferometric SAR Altimetry for Inland Water Monitoring: Insights From Lake Léman",
         "year"    : "2025"
+    },
+    {
+        "authors" : "Chen et al.",
+        "journal" : "IEEE Transactions on Geoscience and Remote Sensing",
+        "key"     : "chen2026",
+        "title"   : "Static Calibration of the KaRIn Radar for the SWOT Mission",
+        "year"    : "2026"
     },
     {
         "authors" : "Dibarboure et al.",
@@ -72,6 +87,14 @@
         "year"    : "2008"
     },
     {
+        "authors" : "Panagopoulos et al.",
+        "journal" : "Sensors",
+        "key"     : "panagopoulos2021",
+        "title"   :
+            "Assessment of an Ultrasonic Water Stage Monitoring Sensor Operating in an Urban Stream",
+        "year"    : "2021"
+    },
+    {
         "authors" : "Piecuch et al.",
         "journal" : "Journal of Geophysical Research: Oceans",
         "key"     : "piecuch2017",
@@ -94,6 +117,14 @@
         "title"   :
             "Evaluating SWOT in the Coastal Zone: Comparisons With Tide Gauge and Airborne LiDAR in the Bristol Channel and Severn Estuary, UK",
         "year"    : "2026"
+    },
+    {
+        "authors" : "Theodoro et al.",
+        "journal" : "Ciência e Agrotecnologia",
+        "key"     : "theodoro2023",
+        "title"   :
+            "Low-Cost Ultrasonic Sensors for In-Field Experimentation Data Collection",
+        "year"    : "2023"
     },
     {
         "authors" : "Ubelmann et al.",

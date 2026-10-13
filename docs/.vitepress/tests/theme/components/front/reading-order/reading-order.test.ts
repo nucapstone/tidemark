@@ -18,13 +18,13 @@ vi.mock('vitepress', async original => ({
   withBase : (path: string) => `/under${path}`
 }))
 
-import { SECTIONS }         from '../../../../../lib/shared/site/registries.ts'
-import { openerOf }         from '../../../../../lib/shared/site/routes.ts'
-import { RISE }             from '../../../../../lib/shared/front/schemas.ts'
-import { ReadingOrder }     from '../../../../../theme/components/front/reading-order/reading-order.ts'
-import { type Site, built } from '../../../../common/front.ts'
-import { asking, test }     from '../../../../common/mounting.ts'
-import { mapOf }            from '../../../../common/plates.ts'
+import { SECTIONS }              from '../../../../../lib/shared/site/registries.ts'
+import { openerOf }              from '../../../../../lib/shared/site/routes.ts'
+import { RISE }                  from '../../../../../lib/shared/front/schemas.ts'
+import { ReadingOrder }          from '../../../../../theme/components/front/reading-order/reading-order.ts'
+import { type Site, built }      from '../../../../common/front.ts'
+import { asking, holding, test } from '../../../../common/mounting.ts'
+import { mapOf }                 from '../../../../common/plates.ts'
 
 Object.assign(site, await built())
 
@@ -206,8 +206,11 @@ describe('the water behind the rungs', () => {
     expect(top()).toBe(rowTop(0) - RISE.head)
   })
 
-  test('jumps straight to a rung a reader reaches for while reduced motion is on', async () => {
-    await asking('reduce')
+  test.each([
+    { hold: () => asking('reduce'), still: 'reduced motion is on'     },
+    { hold: holding,                still: 'the site’s drawings hold' }
+  ])('jumps straight to a rung a reader reaches for while $still', async ({ hold }) => {
+    await hold()
     const { staff, top } = staffed()
     await staff.findAll('.tm-reading-rung')[4]!.trigger('focus')
     expect(top()).toBe(rowTop(4) - RISE.head)

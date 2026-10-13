@@ -1,5 +1,5 @@
-import { useEventListener, useTimeoutFn } from '@vueuse/core'
-import { shallowRef }                     from 'vue'
+import { useEventListener, useFocusWithin, useTimeoutFn, whenever } from '@vueuse/core'
+import { shallowRef }                                               from 'vue'
 
 import { ENTRIES, type KeyEntry } from '../../../../lib/shared/front/strip/strip.ts'
 import { PAUSES }                 from '../../../../lib/shared/timing.ts'
@@ -12,7 +12,9 @@ import { reaching, touching }     from '../../../reaching.ts'
  * a pointer crossing the gap onto the next tile never lights the whole drawing
  * between them. A finger lights a tile only with a tap, so a finger scrolling
  * the page through the key lights nothing, and the entry it lit stays lit until
- * the next press lands outside that tile.
+ * the next press lands outside that tile. The keyboard's focus lights each tile
+ * it stops at, as hovering over it does, and lets the entry go once it leaves
+ * the key.
  */
 export class Lighting {
   readonly key = shallowRef<HTMLElement>()
@@ -21,7 +23,9 @@ export class Lighting {
   readonly #settling = useTimeoutFn(() => { this.lit.value = undefined }, PAUSES.strip, { immediate: false })
 
   constructor() {
+    const { focused } = useFocusWithin(this.key)
     useEventListener('pointerdown', this.press, { passive: true })
+    whenever(() => !focused.value, () => { this.lit.value = undefined })
   }
 
   /**
@@ -48,10 +52,11 @@ export class Lighting {
   }
 
   /**
-   * Lights the tile a tap lands on or a hovering pointer reaches. Where a mouse
-   * or a pen that hovers reaches no tile, it lets the lit one go a beat later.
+   * Lights the tile a tap lands on, a hovering pointer reaches, or the
+   * keyboard's focus stops at. Where a mouse or a pen that hovers reaches no
+   * tile, it lets the lit one go a beat later.
    */
-  readonly reach = (event: MouseEvent): void => {
+  readonly reach = (event: Event): void => {
     const entry = this.#tileAt(event.target)
     if (!entry) {
       this.#settling.start()

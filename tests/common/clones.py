@@ -1,0 +1,64 @@
+"""
+Holds `cloned`, which makes a directory a git clone of its own, so a run
+recorded there reads its revision from that clone, and `RecordedRun`, one
+run of the steps the package ships recorded in such a clone.
+"""
+
+from common.granules import revisit
+from functools       import partial
+from pathlib         import Path
+from pydantic        import BaseModel
+from pytest          import MonkeyPatch
+from subprocess      import run
+from typing          import Self
+
+from tidemark.pipeline.graph import Graph
+from tidemark.storage.store  import Store
+
+
+class RecordedRun(BaseModel, extra="forbid", frozen=True):
+    """
+    One run of the steps the package ships, recorded in a clone of its own
+    that holds the pass over the Bar Harbor gauge `revisit` keeps in two
+    cycles, held as what the run returned under the name of each step beside
+    the clone's `data/runs/`, which holds the run's record.
+    """
+
+    results : dict[str, object]
+    runs    : Path
+
+    @classmethod
+    def revisiting(cls, gitignore: Path, root: Path) -> Self:
+        """
+        Records the run in `root`, made a clone through `cloned` beside a
+        copy of `gitignore`, with `Store.repository` pointed at `root` until
+        the run is computed.
+        """
+        cloned(root, gitignore)
+
+        with MonkeyPatch.context() as patch:
+            patch.setattr(Store, "repository", classmethod(lambda cls: root))
+            revisit()
+
+            return cls(results=Graph.over(recorded=True).compute(), runs=Store().runs)
+
+
+def cloned(directory: Path, gitignore: Path):
+    """
+    Makes `directory` a git clone holding one commit of a `uv.lock` beside
+    a copy of `gitignore`, so the clone ignores what a run writes exactly as
+    the repository does.
+    """
+    git = partial(run, capture_output=True, check=True, cwd=directory)
+
+    (directory / "uv.lock").write_text("version = 1\n", encoding="utf-8")
+    gitignore.copy(directory / ".gitignore")
+
+    git(["git", "init"])
+    git(["git", "add", ".gitignore", "uv.lock"])
+    git(
+        [
+            "git", "-c", "commit.gpgsign=false", "-c", "user.email=tests@tidemark.fyi",
+            "-c", "user.name=Tidemark", "commit", "--message", "Clone a revision"
+        ]
+    )

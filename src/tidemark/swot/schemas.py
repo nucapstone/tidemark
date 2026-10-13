@@ -34,6 +34,7 @@ from tidemark.gauges.schemas  import Fetched
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
 from tidemark.storage.store   import Request, Source, Store
+from tidemark.swot.exceptions import Unserved
 from tidemark.swot.frames     import Held, Orbit, PartSchema, SampleFrame, SampleSchema, TrackFrame, TrackSchema
 
 type Track = tuple[Orbit, int]
@@ -1338,11 +1339,3 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             samples = samples.height,
             table   = subset.table
         )
-
-
-class Unserved(Exception):
-    """
-    Raised where PO.DAAC's OPeNDAP service answers a request for a pass with
-    a 404, or serves none of the passes on a track, which sends the passes
-    it does not serve to the whole download.
-    """

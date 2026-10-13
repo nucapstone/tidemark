@@ -7,7 +7,8 @@ each refuses.
 """
 
 from collections.abc    import Callable, Iterable
-from common.cli         import account, invoke, rejection, unavailable
+from common.cli         import invoke
+from common.credentials import account, rejection, unavailable
 from common.granules    import Archive, listed
 from common.series      import saved_levels, whole_month
 from common.services    import Answering
@@ -22,12 +23,13 @@ from threading          import Barrier
 from types              import SimpleNamespace
 from unittest.mock      import MagicMock, Mock, call
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.frames   import KEY
-from tidemark.gauges.series   import CoopsSeries, ErddapSeries, Range
-from tidemark.gauges.snapshot import Snapshot, Unseeded
-from tidemark.storage.store   import Store
-from tidemark.swot.schemas    import Granule, Listing
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.exceptions import Unseeded
+from tidemark.gauges.frames     import KEY
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Range
+from tidemark.gauges.snapshot   import Snapshot
+from tidemark.storage.store     import Store
+from tidemark.swot.schemas      import Granule, Listing
 
 type Asked     = tuple[str, bool]
 type Searching = Callable[..., None]
@@ -496,46 +498,40 @@ def test_fetching_again_keeps_every_pass_without_logging_in(authenticate: MagicM
     ) in result.unwrapped
 
 
-@mark.parametrize(
-    "terminal",
-    [param("Logged in to NASA Earthdata as someone", id="logged-in")],
-    indirect = True
-)
-@mark.usefixtures("archive", "listing", "terminal", "threaded")
-def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
-    authenticate: MagicMock
-):
+@mark.usefixtures("archive", "listing", "prompted", "terminal", "threaded")
+def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved():
     """
     Asserts that a fetch run at a terminal with no login saved opens the
     prompt `tidemark login earthdata` opens, prints the line that command
     prints, and goes on to download every pass.
     """
-    authenticate.side_effect = unavailable()
     result = invoke("fetch", "swot")
 
     assert result.code == 0
-    assert result.unwrapped.startswith(
-        "Logged in to NASA Earthdata as someone Listed 2"
+    assert "Logged in to NASA Earthdata as jybbs, with a token that expires on" in (
+        result.unwrapped
     )
+    assert "Listed 2" in result.unwrapped
 
 
-@mark.parametrize("terminal", [param(1, id="rejected")], indirect=True)
-@mark.usefixtures("listing", "terminal")
+@mark.usefixtures("listing", "terminal", "typed")
 def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     archive      : Archive,
     authenticate : MagicMock
 ):
     """
     Asserts that a fetch run at a terminal with no login saved exits 1,
-    downloading nothing and adding no message to the one the prompt printed,
-    where the prompt `tidemark login earthdata` opens ends on a login
-    Earthdata rejects.
+    downloading nothing, where Earthdata rejects the login typed at the
+    prompt `tidemark login earthdata` opens.
     """
-    authenticate.side_effect = unavailable()
+    authenticate.side_effect = [unavailable(), unavailable(), rejection()]
     result = invoke("fetch", "swot")
 
     assert result.code == 1
-    assert result.reported == ""
+    assert result.reported.startswith(
+        "NASA Earthdata rejected the login typed at the prompt (rejected), so "
+        "nothing was written."
+    )
     assert archive.asked == []
 
 
@@ -664,7 +660,8 @@ def test_fetching_refuses_when_every_download_fails(
     assert not list(data.root.rglob("samples.parquet"))
 
 
-@mark.usefixtures("listing")
+@mark.parametrize("terminal", [False], ids=["detached"], indirect=True)
+@mark.usefixtures("listing", "terminal")
 def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
     authenticate: MagicMock
 ):

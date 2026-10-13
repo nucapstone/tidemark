@@ -19,11 +19,13 @@ from tarfile           import open as opened
 from tempfile          import TemporaryDirectory
 from unittest.mock     import Mock
 
-from tidemark.gauges          import snapshot
-from tidemark.gauges.series   import CoopsRequest
-from tidemark.gauges.snapshot import DataRelease, GithubLogin, Snapshot, Unseeded
-from tidemark.geodesy.datums  import Datum
-from tidemark.storage.store   import Source, Store
+from tidemark.credentials.logins import GithubLogin
+from tidemark.gauges             import snapshot
+from tidemark.gauges.exceptions  import Unseeded
+from tidemark.gauges.series      import CoopsRequest
+from tidemark.gauges.snapshot    import DataRelease, Snapshot
+from tidemark.geodesy.datums     import Datum
+from tidemark.storage.store      import Source, Store
 
 type Signing = Callable[..., None]
 

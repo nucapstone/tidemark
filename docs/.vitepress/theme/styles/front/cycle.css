@@ -57,6 +57,26 @@
   stroke-linecap : round;
 }
 
+/* A gauge the keyboard's focus holds stands on the seat the gauge map gives a pin a reader reaches,
+   in the gauges' own celadon, and grows from its own center as that pin does, while the mark the
+   focus stops at draws nothing and takes no pointer, which reaches the plate itself. */
+.tm-cycle-held {
+  --tm-stand: var(--tm-celadon-shown);
+
+  > * {
+    transform        : scale(var(--tm-grown));
+    transform-box    : fill-box;
+    transform-origin : center;
+  }
+}
+
+.tm-cycle-target {
+  fill           : none;
+  pointer-events : none;
+
+  &:focus-visible { outline: none; }
+}
+
 /* A count rising beside a gauge as each ring lands on it, sized by the drawing. */
 .tm-cycle-tally {
   font-family : var(--vp-font-family-mono);

@@ -22,7 +22,7 @@ We then check the result in two steps:
 1. **Against the anchors**: We compare SWOT's height with each anchor's water surface elevation at the time of each pass, to see whether the two agree well enough for the method to be worth pursuing, as published comparisons did along the US East and Gulf coasts and in the Severn Estuary[^fan2026][^lichtman2025].
 2. **Against surveys we set aside**: We set aside each surveyed gauge in turn, estimate its elevation from its own passes and every other gauge without using its survey, and compare the two. The spread of those differences is the accuracy a new gauge could expect, which we compare with the **five centimeters** the survey protocol is designed to hold[^baranes2026].
 
-The second step can start early. Wherever a gauge's published water level was computed from its surveyed elevation, SWOT's height minus that level equals the estimate minus the survey, so we can run the step on published levels before the distance readings arrive. On the same gauges, we also test two alternatives, a fit of each gauge on its own that gives outlying passes less weight, and a gradient-boosted model, a common machine-learning method, trained on each pass's conditions (*wave height, distance from the coast, and position across the swath*). Every estimate comes with an uncertainty, which we check against the surveys we set aside, because a model's own error bars can come out too narrow[^padmanabhan2008][^piecuch2017]. Every step runs from a fresh clone through one recorded analysis graph, as **[The Analysis Graph](https://tidemark.fyi/methods/graph)** describes.
+The second step can start early. Wherever a gauge's published water level was computed from its surveyed elevation, SWOT's height minus that level equals the estimate minus the survey, so we can run the step on published levels, with no distance readings. On the same gauges, we also test two alternatives, a fit of each gauge on its own that gives outlying passes less weight, and a gradient-boosted model, a common machine-learning method, trained on each pass's conditions (*wave height, distance from the coast, and position across the swath*). Every estimate comes with an uncertainty, which we check against the surveys we set aside, because a model's own error bars can come out too narrow[^padmanabhan2008][^piecuch2017]. Every step runs from a fresh clone through one recorded analysis graph, as **[The Analysis Graph](https://tidemark.fyi/methods/graph)** describes.
 
 ## Prior Work
 
@@ -85,8 +85,8 @@ In the second half, we update the estimates each week as new passes come in and 
 
 | **Risk** | **Plan** |
 |---|---|
-| The gauges publish water levels, not the distance *d* | *For each Hohonu gauge, recover d from the sensor elevation the network uses, which the flood thresholds on its dashboard page give, and ask the lab in [#74](https://github.com/nucapstone/tidemark/issues/74) for the raw readings and for the Greenstream gauges* |
-| The sensor elevation the network uses changed partway through a record | *Split the record at each change. Both Machias sensors changed after October 2024, when their elevations sat 12.5 cm above and 5.2 cm below today's, the kind of jump satellite altimetry has found at established gauges[^ray2023]* |
+| The gauges publish water levels, not the distance *d* | *Compare SWOT's height with each gauge's published water level, as the lab proposed on [#74](https://github.com/nucapstone/tidemark/issues/74). Each published level is already the sensor's elevation minus its distance to the water, so the comparison needs no distance readings, as the Approach describes* |
+| The sensor elevation the network uses changed partway through a record | *Read each record whole, since the lab says the levels NERACOOS, NOAA, and USGS publish account for each time a sensor was moved, replaced, or re-leveled. Check each known change of elevation for a jump in SWOT's height minus the level, the kind of jump satellite altimetry has found where a sensor was reinstalled or replaced[^ray2023], as at [Machias](#the-machias-sensors)* |
 | Few anchors can set the overall level | *NOAA removed Wells before SWOT's 21-day orbit began, Bar Harbor has no NAVD 88 tie, and no pass covers the three USGS gauges on the Kennebec. That leaves Eastport, Cutler, Portland, Seavey Island, and Camp Ellis, each with an uncertainty of its own* |
 | The surveys arrive late | *Run the anchor check first, since the anchors' datums are public, and run the survey check once the surveys arrive* |
 | The seven Kennebec gauges sit in the gap beneath the satellite | *Only Fort Popham and Back River Bridge, near the river's mouth, have SWOT heights within the default 5 km search radius, as **[Across the Network](https://tidemark.fyi/methods/schedule#across-the-network)** shows, and Camp Ellis, on the Saco, is the only USGS anchor a pass covers* |
@@ -95,10 +95,21 @@ In the second half, we update the estimates each week as new passes come in and 
 | Few good SWOT samples lie near a gauge | *Choose the SWOT product by how many usable samples it has near each gauge, in [#69](https://github.com/nucapstone/tidemark/issues/69), and revisit the 5 km radius when each pass is reduced to one height. Within 5 km, almost none of the product's standard heights are flagged good at any anchor, and in the Severn Estuary, quality flags removed most samples near the coast[^lichtman2025]* |
 | A gauge reads its dry bed at low tide | *Drop those readings from the tide fit and from the pairs, as at Fore River, whose [dashboard page](https://dashboard.hohonu.io/station/hohonu-191) notes the sensor has no water beneath it at a spring low tide* |
 
+### The Machias Sensors
+
+Both sensors at Machias were raised about a meter between 2024-09-27 and 2024-10-02, and a new sensor took over the radar's record from 2025-10-20. The installation history behind their [Hohonu dashboard](https://dashboard.hohonu.io/) pages gives the sensor elevation the network used in each period, above NAVD 88.
+
+| **Sensor** | **Until 2024-09-27** | **From 2024-10-02** | **From 2025-10-20** |
+|---|---|---|---|
+| Radar | 4.212 m | 5.261 m | 5.087 m, under a new sensor |
+| Ultrasonic | 4.121 m | 5.160 m | *Unchanged* |
+
+The published levels move no more than a few centimeters against NOAA's gauge at Cutler at either change, where an elevation left unchanged would have shown a step of about a meter. More than 3,000 readings at each sensor between 2024-09-27 and 2024-10-02 carry a good flag although they stopped following the tide, so we drop them from the tide fit and from the pairs.
+
 ## Stakeholder Involvement
 
 - Dr. Baranes reviews and approves `proposal.md`, and we record her review on [#72](https://github.com/nucapstone/tidemark/issues/72).
-- We are asking the Coastal Dynamics Lab in [#74](https://github.com/nucapstone/tidemark/issues/74) for what the public sources leave out: the gauges' distance readings, the sensor elevation each gauge uses and when it changed, and the survey records.
+- The Coastal Dynamics Lab replied to the questions in [#74](https://github.com/nucapstone/tidemark/issues/74), offering the survey records if the comparison needs them, a NERACOOS list of each gauge's install dates if it can find one, and help interpreting the errors at the low-cost gauges once we have results.
 - We set up each meeting, invite Professor Bogden to the first, and note in each check-in what changed in response to her feedback.
 - She approves the site at [tidemark.fyi](https://tidemark.fyi/) as it stands, and any page reporting results from her network waits for her approval before it merges, since every merge to `main` publishes the site.
 

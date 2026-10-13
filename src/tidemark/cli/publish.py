@@ -8,10 +8,11 @@ from github   import GithubException
 from requests import RequestException
 from tarfile  import TarError
 
-from tidemark.cli.login       import cli
-from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.snapshot import DataRelease, Snapshot, Unpublished, Unseeded
-from tidemark.storage.store   import Store
+from tidemark.cli.login         import cli
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.exceptions import Unpublished, Unseeded
+from tidemark.gauges.snapshot   import DataRelease, Snapshot
+from tidemark.storage.store     import Store
 
 
 def gauges(*, dry_run: bool = False) -> int | str:

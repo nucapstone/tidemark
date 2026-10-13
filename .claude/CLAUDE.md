@@ -212,7 +212,7 @@ type(scope): concise description
 | **Part** | **Rule** |
 |---|---|
 | Type | `feat`, `fix`, `refactor`, `chore`, `docs`, or `test` |
-| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `citations`, `identity`, `pipeline`, `repo`, `storage`*) |
+| Scope | `cli`, `docs`, `build`, `tests`, or the subpackage the change lives in (*`swot`, `gauges`, `geodesy`, `matchup`, `figures`, `citations`, `credentials`, `identity`, `pipeline`, `repo`, `storage`*) |
 | Title | Lowercase after the prefix, encompassing and descriptive |
 | Body | A hyphenated list of thematic changes, each opening on a verb and capped near **15 words** counting a backticked token as one |
 | Bullet casing | Capitalized, unless the bullet opens with a backticked identifier (*`gh issue develop`*) or another lowercase-required token |
@@ -272,14 +272,13 @@ Pushes batch, so approved work accumulates in local commits and reaches the bran
 
 ### The Approval Modal
 
-Every gate that waits on the user, covering a staged commit plan, a publish recipe, a findings list, a visual decision's board, and a **Proceed** handoff, raises its selection through a single-question, single-select `AskUserQuestion` modal rather than a wait for typed text, following the sequence at `/build` → The Approval Modal. A visual decision's board is the one exception to a single question, since its modal asks one question per decision still open on the board, up to four per modal.
+Every gate that waits on the user, covering a staged commit plan, a publish recipe, a findings list, and a **Proceed** handoff, raises its selection through a single-question, single-select `AskUserQuestion` modal rather than a wait for typed text, following the sequence at `/build` → The Approval Modal. A visual decision's board is the one gate that raises no modal, since the session publishes the board as an artifact, gives the user its link and the decisions still open on it in prose, and takes the user's written reply as the pick.
 
 - The message carrying the plan or the findings goes out first as a turn's final text, and the modal opens alone in the turn after, because the harness drops any text emitted in the same turn that raises a modal
 - The lead option is the approval itself (*Approve all, Run the commit, Push and open the PR*), a genuine fork earns its own option, and **Stop here** or **Apply none** fills the two-option minimum
-- A visual decision's board puts its address in each question and each open decision's lettered takes in that question's options, with no approval leading them, since a visual decision takes no default
 - A partial or redirecting reply (*"All but #3", "More bullets than that"*) arrives through the modal's auto *"Other"* option
 - A typed reply that arrives instead of a selection is honored as the selection it names, whereas after a reply that only comments on the message's shape, the message is redrafted and presented again
-- Under `/build --no-user` the message still goes out first, and the build then takes the lead option itself with no modal, recording in its log each choice it made between two options, per `/build` → Mode Selection → Unattended Mode, whereas a visual decision's board, per `/build` → Step 5, and the publish recipe of `/deliver` keep their modals, which a build running as a subagent leaves to the session that launched it, along with the recipe's commands
+- Under `/build --no-user` the message still goes out first, and the build then takes the lead option itself with no modal, recording in its log each choice it made between two options, per `/build` → Mode Selection → Unattended Mode, whereas the publish recipe of `/deliver` keeps its modal and a visual decision's board still stops the build for the user's written pick, per `/build` → Step 5, and a build running as a subagent leaves both to the session that launched it, along with the recipe's commands
 
 ---
 
@@ -461,18 +460,19 @@ Each worktree is the repository:
 │                                 coverage-history.json, each copied verbatim to the root of the
 │                                 deployment
 ├── src/tidemark/                 A namespace package holding nothing at its root, one subpackage
-│                                 per subject (citations, cli, docs, gauges, geodesy, figures,
-│                                 identity, matchup, pipeline, repo, storage, swot), each landing
-│                                 with its first module and splitting by role inside, so schemas.py
-│                                 holds that subject's typed records and frames.py the pandera
-│                                 schema for each table it writes. Within it, identity/ holds the
-│                                 palette, the one declaration of every color and of the role each
-│                                 takes under each scheme, which docs:render writes out for the
-│                                 site, citations/ holds the footnote definition each study in
-│                                 docs/references.bib takes, docs/ holds the kinds of file
-│                                 docs:render writes and the tables it builds from the repository's
-│                                 declarations, repo/ holds the checks repo:audit runs, and figures/
-│                                 holds the chart theme beside the fonts/ it ships
+│                                 per subject (citations, cli, credentials, docs, gauges, geodesy,
+│                                 figures, identity, matchup, pipeline, repo, storage, swot), each
+│                                 landing with its first module and splitting by role inside, so
+│                                 schemas.py holds that subject's typed records, frames.py the
+│                                 pandera schema for each table it writes, and exceptions.py each
+│                                 exception it raises. Within it, identity/ holds the palette, the
+│                                 one declaration of every color and of the role each takes under
+│                                 each scheme, which docs:render writes out for the site, citations/
+│                                 holds the footnote definition each study in docs/references.bib
+│                                 takes, docs/ holds the kinds of file docs:render writes and the
+│                                 tables it builds from the repository's declarations, repo/ holds
+│                                 the checks repo:audit runs, and figures/ holds the chart theme
+│                                 beside the fonts/ it ships
 ├── tests/                        A mirror of src/tidemark/, so cli/, gauges/, and storage/ each
 │                                 hold one module per module under test, with conftest.py, the
 │                                 shared helpers under common/, isolation.py, the task tests under

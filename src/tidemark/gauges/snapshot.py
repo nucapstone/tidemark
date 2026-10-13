@@ -6,111 +6,32 @@ on its `data` release, a plain tar of each station's directory under
 and publishes it, and `tidemark fetch gauges` seeds from it.
 """
 
-from collections.abc        import Iterable, Iterator, Sequence
+from collections.abc        import Iterable, Sequence
 from dataclasses            import dataclass
-from datetime               import datetime, timedelta
+from datetime               import datetime
 from functools              import cached_property
-from github                 import Auth, BadCredentialsException, Github, GithubException, UnknownObjectException
+from github                 import BadCredentialsException, Github, GithubException, UnknownObjectException
 from github.GitRelease      import GitRelease
 from github.GitReleaseAsset import GitReleaseAsset
 from github.Repository      import Repository
 from hashlib                import file_digest
-from math          import ceil
-from operator      import attrgetter
-from os            import environ
-from pathlib       import Path
-from pydantic      import BaseModel
-from pydantic_core import from_json
-from requests      import RequestException
-from rich.prompt   import Confirm
-from shutil        import rmtree
-from subprocess    import CalledProcessError, check_output, run
-from tarfile       import TarInfo, open as opened
-from tempfile      import TemporaryDirectory
-from typing        import ClassVar, Self
-from urllib.parse  import urlparse
+from operator               import attrgetter
+from pathlib                import Path
+from pydantic               import BaseModel
+from requests               import RequestException
+from rich.prompt            import Confirm
+from shutil                 import rmtree
+from subprocess             import run
+from tarfile                import TarInfo, open as opened
+from tempfile               import TemporaryDirectory
+from typing                 import ClassVar, Self
+from urllib.parse           import urlparse
 
-from tidemark.gauges.schemas import Fetched
-from tidemark.gauges.series  import CoopsRequest, CoopsSeries, Range
-from tidemark.storage.store  import Source, Store
-
-
-class GithubLogin(Auth.Token):
-    """
-    One token that may read the project's private repository, held as
-    PyGithub's `Auth.Token` holds it, which prints no token.
-    """
-
-    @classmethod
-    def candidates(cls) -> Iterator[Self]:
-        """
-        Finds every token in the order a fetch tries them, `GH_TOKEN` and
-        then `GITHUB_TOKEN` where either is set, then the token of each
-        account `gh auth status` lists for github.com.
-        """
-        for variable in ("GH_TOKEN", "GITHUB_TOKEN"):
-            if token := environ.get(variable):
-                yield cls(token)
-
-        yield from cls.signed_in()
-
-    @classmethod
-    def signed_in(cls) -> Iterator[Self]:
-        """
-        Reads the token of each account `gh auth status` lists for
-        github.com through `gh auth token --user`, one account at a time as
-        a caller reaches it, leaving out an account whose token `gh` cannot
-        read.
-
-        Returns:
-            Those tokens, or none where `gh` is not installed.
-        """
-        try:
-            hosts = from_json(check_output(["gh", "auth", "status", "--json", "hosts"]))
-        except (CalledProcessError, FileNotFoundError):
-            return
-
-        for account in hosts["hosts"].get("github.com", []):
-            try:
-                token = check_output(
-                    ["gh", "auth", "token", "--user", account["login"]],
-                    text = True
-                ).strip()
-            except CalledProcessError:
-                continue
-            yield cls(token)
-
-
-class Unseeded(Exception):
-    """
-    Raised where a fetch seeds no station from a snapshot, since none can
-    be read or the one read holds none of the stations holding no month, or
-    where a publish cannot read the release or the newest snapshot on it,
-    carrying the line saying why.
-    """
-
-    def fallback(self, months: int) -> str:
-        """
-        Writes the line `tidemark fetch gauges` prints before fetching
-        `months` months from NOAA instead, naming why no snapshot seeded
-        a station and about how long those months take against the CO-OPS
-        throttle.
-        """
-        # A whole fetch of every NOAA station takes about 980 s for its 1,561 months.
-        minutes = ceil(months * timedelta(seconds=980) / 1561 / timedelta(minutes=1))
-
-        return (
-            f"Fetching every month from NOAA's CO-OPS Data API, since {self}, which "
-            f"takes about {minutes} {'minute' if minutes == 1 else 'minutes'} for "
-            f"{months:,} {'month' if months == 1 else 'months'}"
-        )
-
-
-class Unpublished(Exception):
-    """
-    Raised where a snapshot fails a check its publish runs, carrying one
-    line for each failure.
-    """
+from tidemark.credentials.logins import GithubLogin
+from tidemark.gauges.exceptions  import Unseeded
+from tidemark.gauges.schemas     import Fetched
+from tidemark.gauges.series      import CoopsRequest, CoopsSeries, Range
+from tidemark.storage.store      import Source, Store
 
 
 @dataclass(frozen=True)
