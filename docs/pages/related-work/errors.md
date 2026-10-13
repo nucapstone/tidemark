@@ -10,7 +10,7 @@ Each row of the table links the page that takes its source in full.
 
 | **#** | **Error Source** | **How It Shows Up in the Data** | **How Studies Handle It** | **Studies** |
 |---|---|---|---|---|
-| 1 | [The gauge's own measurement](gauge.md) | *Scatter from one reading to the next, beside a shift with the conditions that averaging never removes* | Pair two instruments, solve for each series' random error, and budget for the gauge's noise | [^lichtman2025] [^hay2025] [^zhu2025] [^watson2011] |
+| 1 | [The gauge's own measurement](gauge.md) | *Scatter from one reading to the next, beside a shift with the conditions that averaging never removes* | Pair two instruments, solve for each series' random error, correct the speed of sound for the air temperature, and budget for the gauge's noise | [^lichtman2025] [^hay2025] [^zhu2025] [^watson2011] [^theodoro2023] [^panagopoulos2021] [^bae2019] |
 | 2 | [The satellite's measurement](satellite.md) | *A tilt and an offset across the swath that change from pass to pass* | Apply the crossover correction, use the reprocessed product, and model the water vapor near the coast | [^dibarboure2022] [^ubelmann2024] [^hay2025] [^gomezenri2026] [^rong2026] [^fan2026] |
 | 3 | [The sensor's installed height](height.md) | *A constant offset at one gauge, which averaging never removes* | Level again after a disturbance, look for a step from orbit, and carry the offset as an unknown | [^ray2023] [^watson2011] [^piecuch2017] [^fan2026] |
 | 4 | [Water moving between the readings](water.md) | *A difference that changes with the tide, the distance to the pixels, and the waves* | Read the gauge at the instant of the pass, take the median of nearby pixels, and keep one phase of the tide | [^lichtman2025] [^rong2026] [^vegagimenez2025] [^oelsmann2021] [^fan2026] |
@@ -37,7 +37,7 @@ The sources divide by whether more passes help, which is the division the Bass S
 
 The gauges whose elevations are already known, which [the station catalog](../sources/coverage.md#anchors-and-targets) holds as anchors, show what the comparison leaves over when the installation is not in doubt. An error that every gauge on a pass shares can also be solved for across a whole network at once, as one sky-wide fit did for every night's calibration and every star's brightness, with the caution that a fit built on differences cannot set the overall level without references of known value[^padmanabhan2008].
 
-None of the studies read here measures what temperature, humidity, or the waves beneath a gauge do to a low-cost ultrasonic or radar gauge's reading, estimates whether SWOT's heights drift over the years, or sets a gauge's level from orbit rather than checking it for a change from a number a survey already fixed. The Severn and East Coast teams did measure each gauge's constant offset from SWOT, the quantity *Tidemark* estimates, but read it as an error to explain, and at a single gauge it holds the survey's error and any fixed bias in the satellite together, which their comparisons left unseparated[^lichtman2025][^fan2026].
+Two field tests measure what the air temperature does to a low-cost ultrasonic water level sensor, and one of them tests the model Hohonu's ultrasonic gauges use, which still read 2 to 3 cm low on the hottest afternoons after its own correction[^theodoro2023][^panagopoulos2021]. Waves under an ultrasonic sensor have been measured only as about 2 cm of random scatter over a test channel[^bae2019]. None of the studies read here measures what humidity does to a low-cost ultrasonic gauge's reading, whether waves bias it, or what temperature or waves do to a radar gauge, estimates whether SWOT's heights drift over the years, or sets a gauge's level from orbit rather than checking it for a change from a number a survey already fixed. The Severn and East Coast teams did measure each gauge's constant offset from SWOT, the quantity *Tidemark* estimates, but read it as an error to explain, and at a single gauge it holds the survey's error and any fixed bias in the satellite together, which their comparisons left unseparated[^lichtman2025][^fan2026].
 
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 
@@ -46,6 +46,12 @@ None of the studies read here measures what temperature, humidity, or the waves 
 [^zhu2025]: Zhu et al. 2025. "Validation of Sea Level Anomalies From the SWOT Altimetry Mission Around the Coastal Regions of East Asia and the US West Coast." *Water* 17(21): 3066. <https://doi.org/10.3390/w17213066>
 
 [^watson2011]: Watson et al. 2011. "Absolute Calibration in Bass Strait, Australia: TOPEX, Jason-1 and OSTM/Jason-2." *Marine Geodesy* 34(3–4): 242–260. <https://doi.org/10.1080/01490419.2011.584834>
+
+[^theodoro2023]: Theodoro et al. 2023. "Low-Cost Ultrasonic Sensors for In-Field Experimentation Data Collection." *Ciência e Agrotecnologia* 47: e013422. <https://doi.org/10.1590/1413-7054202347013422>
+
+[^panagopoulos2021]: Panagopoulos et al. 2021. "Assessment of an Ultrasonic Water Stage Monitoring Sensor Operating in an Urban Stream." *Sensors* 21(14): 4689. <https://doi.org/10.3390/s21144689>
+
+[^bae2019]: Bae & Ji 2019. "Outlier Detection and Smoothing Process for Water Level Data Measured by Ultrasonic Sensor in Stream Flows." *Water* 11(5): 951. <https://doi.org/10.3390/w11050951>
 
 [^dibarboure2022]: Dibarboure et al. 2022. "Data-Driven Calibration Algorithm and Pre-Launch Performance Simulations for the SWOT Mission." *Remote Sensing* 14(23): 6070. <https://doi.org/10.3390/rs14236070>
 
