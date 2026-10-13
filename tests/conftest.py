@@ -11,7 +11,7 @@ worker hook runs a call naming the paths it tests in one process.
 from collections.abc    import Iterator
 from common.audit       import Copy
 from common.clones      import RecordedRun, cloned
-from common.credentials import Machine, account, stored, unavailable, upcoming
+from common.credentials import Machine, Signing, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
 from common.releases    import Shelf
@@ -24,7 +24,9 @@ from functools          import partial
 from netrc              import netrc
 from pathlib            import Path
 from pydantic           import BaseModel
+from pydantic_core      import to_json
 from pytest             import Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, fixture, mark
+from pytest_subprocess  import FakeProcess
 from syrupy.assertion   import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
@@ -126,6 +128,38 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         Lists every variable the groups hold.
         """
         return [name for _, held in self for name in held]
+
+
+@fixture
+def accounts(fp: FakeProcess) -> Signing:
+    """
+    Answers `gh auth status` with the github.com accounts a case names and
+    `gh auth token --user` with the token named beside each, refusing the
+    read of an account whose token is `None`.
+
+    Returns:
+        A function registering those answers, as often as a case calls it.
+    """
+    def sign(**tokens: str | None):
+        """
+        Registers the listing of every account `tokens` names and the read
+        of each one's token.
+        """
+        fp.register(
+            ["gh", "auth", "status", "--json", "hosts"],
+            stdout = to_json(
+                {"hosts": {"github.com": [{"login": login} for login in tokens]}}
+            )
+        )
+
+        for login, token in tokens.items():
+            fp.register(
+                ["gh", "auth", "token", "--user", login],
+                returncode = int(token is None),
+                stdout     = f"{token}\n"
+            )
+
+    return sign
 
 
 @fixture

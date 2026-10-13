@@ -2,9 +2,11 @@
 Holds `Login`, the login to one service a fetch reads from, beside
 `AvisoLogin` and `EarthdataLogin`, which each declare their service's facts
 once, `GithubLogin`, a token that may read the project's private repository,
-and `EarthdataSource`, each place `earthaccess` reads a NASA Earthdata login
-from without prompting. The `tidemark login` commands log in through them,
-as `tidemark fetch swot` does through `EarthdataLogin`.
+and `EarthdataSource`, each place `earthaccess` reads a NASA Earthdata
+login from without prompting. The `tidemark login` commands log in through
+`AvisoLogin` and `EarthdataLogin`, as `tidemark fetch swot` does through
+`EarthdataLogin`, and the gauge snapshot reads the `data` release through
+`GithubLogin`.
 
 `earthaccess` reports a rejected login through `logger.exception` with no
 handler of its own attached, which Python's handler of last resort writes to

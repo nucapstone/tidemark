@@ -1,75 +1,29 @@
 """
-Pins the snapshot of the NOAA stations' series, covering the tokens a
-seed tries in order and the repository each reads, the release it finds or
-creates, the digest a download is held to, the bytes a pack writes, what a
-seed moves into place, and the checks a publish runs first.
+Pins the snapshot of the NOAA stations' series, covering the token a seed
+reads the repository with, the release it finds or creates, the digest a
+download is held to, the bytes a pack writes, what a seed moves into place,
+and the checks a publish runs first.
 """
 
-from collections.abc   import Callable
-from common.releases   import Shelf
-from common.series     import Held, requested, saved_levels, utc, vacated, whole_month
-from common.services   import Answering
-from github            import GithubException
-from os                import utime
-from pathlib           import Path
-from pydantic_core     import to_json
-from pytest            import MonkeyPatch, fixture, mark, param, raises
-from pytest_subprocess import FakeProcess
-from tarfile           import open as opened
-from tempfile          import TemporaryDirectory
-from unittest.mock     import Mock
+from common.credentials import Signing
+from common.releases    import Shelf
+from common.series      import Held, requested, saved_levels, utc, vacated, whole_month
+from common.services    import Answering
+from github             import GithubException
+from os                 import utime
+from pathlib            import Path
+from pytest             import MonkeyPatch, mark, param, raises
+from pytest_subprocess  import FakeProcess
+from tarfile            import open as opened
+from tempfile           import TemporaryDirectory
+from unittest.mock      import Mock
 
-from tidemark.credentials.logins import GithubLogin
-from tidemark.gauges             import snapshot
-from tidemark.gauges.exceptions  import Unseeded
-from tidemark.gauges.series      import CoopsRequest
-from tidemark.gauges.snapshot    import DataRelease, Snapshot
-from tidemark.geodesy.datums     import Datum
-from tidemark.storage.store      import Source, Store
-
-type Signing = Callable[..., None]
-
-
-@fixture
-def accounts(fp: FakeProcess) -> Signing:
-    """
-    Answers `gh auth status` with the github.com accounts a case names and
-    `gh auth token --user` with the token named beside each, refusing the
-    read of an account whose token is `None`.
-
-    Returns:
-        A function registering those answers, as often as a case calls it.
-    """
-    def sign(**tokens: str | None):
-        """
-        Registers the listing of every account `tokens` names and the read
-        of each one's token.
-        """
-        fp.register(
-            ["gh", "auth", "status", "--json", "hosts"],
-            stdout = to_json(
-                {"hosts": {"github.com": [{"login": login} for login in tokens]}}
-            )
-        )
-
-        for login, token in tokens.items():
-            fp.register(
-                ["gh", "auth", "token", "--user", login],
-                returncode = int(token is None),
-                stdout     = f"{token}\n"
-            )
-
-    return sign
-
-
-def test_a_seed_leaves_out_a_gh_account_whose_token_gh_cannot_read(accounts: Signing):
-    """
-    Asserts that an account whose token `gh auth token` refuses is left out
-    while the rest are read.
-    """
-    accounts(Jybbs="Jybbs-token", gone=None)
-
-    assert [login.token for login in GithubLogin.signed_in()] == ["Jybbs-token"]
+from tidemark.gauges            import snapshot
+from tidemark.gauges.exceptions import Unseeded
+from tidemark.gauges.series     import CoopsRequest
+from tidemark.gauges.snapshot   import DataRelease, Snapshot
+from tidemark.geodesy.datums    import Datum
+from tidemark.storage.store     import Source, Store
 
 
 @mark.parametrize(
@@ -243,54 +197,6 @@ def test_a_seed_names_each_station_it_seeded_and_the_snapshot(
     assert [made.kwargs["dir"] for made in staging.call_args_list] == [
         Store().directory(Source.GAUGES)
     ]
-
-
-def test_a_seed_reads_no_gh_account_where_gh_is_not_installed(monkeypatch: MonkeyPatch):
-    """
-    Asserts that a machine with no `gh` on its path offers no `gh` account
-    rather than ending the fetch.
-    """
-    monkeypatch.setenv("PATH", "")
-
-    assert list(GithubLogin.signed_in()) == []
-
-
-@mark.parametrize(
-    "variables, logins, tokens",
-    [
-        param({}, [], [], id="none"),
-        param(
-            {"GH_TOKEN": "variable", "GITHUB_TOKEN": "runner"},
-            ["Jybbs", "kaylee"],
-            ["variable", "runner", "Jybbs-token", "kaylee-token"],
-            id = "every source"
-        ),
-        param(
-            {"GITHUB_TOKEN": "runner"},
-            ["Jybbs"],
-            ["runner", "Jybbs-token"],
-            id = "one variable"
-        )
-    ]
-)
-def test_a_seed_tries_each_token_variable_and_then_each_gh_account_in_turn(
-    accounts    : Signing,
-    logins      : list[str],
-    monkeypatch : MonkeyPatch,
-    tokens      : list[str],
-    variables   : dict[str, str]
-):
-    """
-    Asserts that the tokens a seed tries come from `GH_TOKEN`, then
-    `GITHUB_TOKEN`, then each account `gh auth status` lists for github.com,
-    in that order, each `gh` token read through `gh auth token --user`.
-    """
-    for name, value in variables.items():
-        monkeypatch.setenv(name, value)
-
-    accounts(**{login: f"{login}-token" for login in logins})
-
-    assert [login.token for login in GithubLogin.candidates()] == tokens
 
 
 def test_a_snapshot_names_each_station_whose_request_differs_from_the_previous_one(
