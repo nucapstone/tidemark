@@ -163,8 +163,7 @@ class GeoidGrid(Request):
         Args:
             frame: One row for each height, with the `longitude`
                    and `latitude` of its position in degrees and its
-                   `height_ellipsoid` in meters above the NAD83(2011)
-                   ellipsoid.
+                   `height_nad83` in meters above the NAD83(2011) ellipsoid.
 
         Returns:
             The frame beside `geoid_height`, the geoid height at each
@@ -176,4 +175,4 @@ class GeoidGrid(Request):
                 latitude  = frame["latitude"].to_numpy(),
                 longitude = frame["longitude"].to_numpy()
             )
-        ).with_columns(height_navd88=col("height_ellipsoid") - col("geoid_height"))
+        ).with_columns(height_navd88=col("height_nad83") - col("geoid_height"))

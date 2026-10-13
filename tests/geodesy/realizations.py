@@ -1,0 +1,101 @@
+"""
+Pins `FrameChange` and `decimal_year`, covering the EPSG route PROJ takes
+from ITRF2014 to NAD83(2011), the columns the change adds, how the change
+depends on the instant a height was measured, and the epoch each instant
+reads as.
+"""
+
+from datetime       import UTC, datetime
+from polars         import DataFrame, col
+from polars.testing import assert_series_equal
+from pytest         import approx, mark, param
+
+from tidemark.geodesy.realizations import FrameChange, decimal_year
+
+
+def portland(*instants: datetime) -> DataFrame:
+    """
+    Places a height of zero above the ITRF2014 ellipsoid at the NOAA station
+    in Portland, 8418150, at each of `instants`.
+
+    Returns:
+        One row for each instant.
+    """
+    return DataFrame(
+        {
+            "height_itrf2014" : [0.0] * len(instants),
+            "latitude"        : [43.658054] * len(instants),
+            "longitude"       : [-70.24416] * len(instants),
+            "time"            : list(instants)
+        }
+    )
+
+
+def test_the_change_adds_the_nad83_height_and_the_shift_it_made():
+    """
+    Asserts that the change keeps every column it was given and adds
+    `height_nad83` beside `frame_shift`, the difference between the two
+    heights, which at Portland raises a height by more than a meter.
+    """
+    moved = FrameChange().to_nad83(
+        portland(datetime(2024, 7, 2, tzinfo=UTC)).with_columns(height_itrf2014=2.0)
+    )
+
+    assert moved.columns == [
+        "height_itrf2014", "latitude", "longitude",
+        "time", "height_nad83", "frame_shift"
+    ]
+    assert_series_equal(
+        moved["frame_shift"],
+        (moved["height_nad83"] - moved["height_itrf2014"]).alias("frame_shift")
+    )
+    assert moved["frame_shift"].item() == approx(1.164, abs=0.002)
+
+
+def test_the_change_depends_on_the_instant_a_height_was_measured():
+    """
+    Asserts that the same point measured two years apart moves by amounts
+    that differ by more than a millimeter, since the transformation carries
+    a rate for each of its parameters, so a change that ignored the instant
+    would fail here.
+    """
+    shifts = FrameChange().to_nad83(
+        portland(datetime(2023, 7, 2, tzinfo=UTC), datetime(2025, 7, 2, tzinfo=UTC))
+    )["frame_shift"]
+
+    assert abs(shifts[1] - shifts[0]) > 0.001
+
+
+def test_the_change_takes_the_ngs_transformation_between_the_frames():
+    """
+    Asserts that PROJ moves a height between the default frames through
+    EPSG:8970, the transformation NGS publishes, rather than any other
+    route PROJ might rank first on another machine.
+    """
+    assert "ITRF2014 to NAD83(2011) (1)" in FrameChange().transformer.description
+
+
+@mark.parametrize(
+    ("instant", "epoch"),
+    [
+        param(datetime(2025, 1, 1, tzinfo=UTC), 2025.0, id="the-start-of-a-year"),
+        param(
+            datetime(2024, 7, 2, tzinfo=UTC),
+            2024.5,
+            id = "halfway-through-a-leap-year"
+        ),
+        param(
+            datetime(2025, 7, 2, 12, tzinfo=UTC),
+            2025.5,
+            id = "halfway-through-a-common-year"
+        )
+    ]
+)
+def test_each_instant_reads_as_its_decimal_year(epoch: float, instant: datetime):
+    """
+    Asserts that an instant reads as its year plus the share of that year
+    elapsed, counting a leap year's 366 days and a common year's 365.
+    """
+    assert DataFrame({"time": [instant]}).select(
+        decimal_year(col("time"))
+    ).item() == approx(epoch)
