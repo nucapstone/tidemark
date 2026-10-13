@@ -20,6 +20,7 @@ from tidemark.cli.login          import logging_in
 from tidemark.credentials.logins import EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.series      import CoopsSeries
+from tidemark.storage.store      import Store
 from tidemark.swot.schemas       import Listing, Subset, Tally
 
 
@@ -110,15 +111,16 @@ def gauges(
     differ, and joins the files those fetches leave into one once they span
     30 days or number 30.
 
-    Where a NOAA station holds no month yet, or under `--refresh`, it first
-    prints how many months it fetches from NOAA and about how long they
-    take. Each NOAA station is fetched a calendar month at a time, every
-    station at once, each request sent again after a growing wait wherever
-    the CO-OPS throttle refuses it, asking for each month the inventory
-    lists that the station lacks, that falls past its newest reading, that
-    NOAA has verified or revised since it was fetched, or, at a station NOAA
-    still operates, that is still preliminary. A terminal shows a bar for
-    each NOAA station counting its months. A NOAA station's months hold its
+    Where a NOAA station holds no month yet or records another request
+    than it is fetched with, or under `--refresh`, it first prints how
+    many months it fetches from NOAA and about how long they take. Each
+    NOAA station is fetched a calendar month at a time, every station at
+    once, each request sent again after a growing wait wherever the CO-OPS
+    throttle refuses it, asking for each month the inventory lists that
+    the station lacks, that falls past its newest reading, that NOAA has
+    verified or revised since it was fetched, or, at a station NOAA still
+    operates, that is still preliminary. A terminal shows a bar for each
+    NOAA station counting its months. A NOAA station's months hold its
     elevation above its station datum as `stnd_meters`, which the series
     reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside
     `sigma_meters`, the four `coops_` flags, and `verified`, which every
@@ -164,7 +166,6 @@ def gauges(
         lambda series: isinstance(series, CoopsSeries),
         catalog.series(*gauges)
     )
-    stations = list(noaa)
 
     with bars(console, shown=console.is_terminal) as progress:
         # The ERDDAP processes two requests at once from one address by default.
@@ -175,7 +176,7 @@ def gauges(
             }
             asked = {
                 series: coops.submit(series.months, refresh=refresh)
-                for series in stations
+                for series in noaa
             }
             chosen = {
                 series: months
@@ -184,9 +185,10 @@ def gauges(
                 is not None
             }
 
-            if (refresh or not all(series.ranges.held for series in chosen)) and (
-                total := sum(map(len, chosen.values()))
-            ):
+            if (refresh or not all(
+                series.ranges.held and Store.matches(series.directory, series.request)
+                for series in chosen
+            )) and (total := sum(map(len, chosen.values()))):
                 console.print(estimated(total))
 
             fetches |= {

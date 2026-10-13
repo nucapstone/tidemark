@@ -369,6 +369,63 @@ def test_fetch_names_how_long_a_station_holding_a_month_takes_under_refresh_alon
     assert invoke("fetch", "gauges", *flags, "NWLON_8418150").unwrapped == line
 
 
+@mark.usefixtures("clone", "fetching")
+def test_fetch_names_how_long_noaa_takes_where_any_station_holds_nothing(
+    answering : Answering,
+    catalog   : Catalog
+):
+    """
+    Asserts that a fetch of a NOAA station holding a month beside one
+    holding none prints the estimate for the months both ask NOAA for.
+    """
+    saved_levels(
+        answering,
+        whole_month(2025, 6),
+        catalog.series("NWLON_8418150")[0],
+        ("2025-06-01 00:00", 1.0, "v")
+    )
+
+    assert invoke("fetch", "gauges", "NWLON_8418150", "8419317").unwrapped == (
+        "Fetching 2 months from NOAA's CO-OPS Data API, which takes about 1 minute"
+    )
+
+
+@mark.usefixtures("clone", "fetching")
+def test_fetch_names_how_long_noaa_takes_once_a_station_records_another_request(
+    answering : Answering,
+    catalog   : Catalog
+):
+    """
+    Asserts that a fetch of a NOAA station holding a month under another
+    request than it is fetched with prints the estimate, since NOAA is asked
+    for the station's whole record again.
+    """
+    portland = catalog.series("NWLON_8418150")[0]
+    saved_levels(
+        answering,
+        whole_month(2025, 6),
+        portland,
+        ("2025-06-01 00:00", 1.0, "v")
+    )
+    manifest = Store.manifest(portland.directory)
+    manifest.write_text(manifest.read_text().replace('"stnd"', '"mllw"'))
+
+    assert invoke("fetch", "gauges", "NWLON_8418150").unwrapped == (
+        "Fetching 1 month from NOAA's CO-OPS Data API, which takes about 1 minute"
+    )
+
+
+@mark.usefixtures("fetching")
+def test_fetch_names_no_estimate_where_no_month_is_asked_for(monkeypatch: MonkeyPatch):
+    """
+    Asserts that a fetch of a NOAA station holding nothing prints no
+    estimate where the station asks NOAA for no month.
+    """
+    monkeypatch.setattr(CoopsSeries, "months", lambda series, *, refresh: [])
+
+    assert invoke("fetch", "gauges", "NWLON_8418150").unwrapped == ""
+
+
 def test_fetch_fetches_two_gauges_at_a_time(catalog: Catalog, monkeypatch: MonkeyPatch):
     """
     Asserts that the gauges fetched from the ERDDAP go through a pool of

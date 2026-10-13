@@ -24,6 +24,7 @@ from pydantic_core   import from_json
 from pytest          import FixtureRequest, fixture, mark, param, raises
 from requests        import HTTPError
 from subprocess      import check_output
+from time_machine    import TimeMachineFixture
 from urllib.parse    import unquote
 
 from tidemark.gauges.frames   import KEY, SeriesSchema
@@ -44,6 +45,19 @@ VERIFIED_EDGES: list[CoopsReading] = [
     ("2025-03-01 00:00", 1.0, "v"),
     ("2025-03-31 23:54", 1.0, "v")
 ]
+
+
+@fixture
+def frozen(time_machine: TimeMachineFixture) -> datetime:
+    """
+    Pins the instant every fetch runs at to 13:45 UTC on 2025-06-10, after
+    every reading a case saves and less than 30 days after the readings
+    `erddap_readings` builds, so two fetches land in the same second.
+    """
+    instant = utc(2025, 6, 10, 13, 45)
+    time_machine.move_to(instant, tick=False)
+
+    return instant
 
 
 @fixture

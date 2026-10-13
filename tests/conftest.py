@@ -14,10 +14,8 @@ from common.clones      import RecordedRun, cloned
 from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
-from common.series      import utc
 from common.services    import Answered, Answering, Recorded
 from common.tasks       import ManifestWriter
-from datetime           import datetime
 from earthaccess.auth   import netrc_path
 from functools          import partial
 from netrc              import netrc
@@ -27,7 +25,6 @@ from pytest             import Config, FixtureRequest, Item, MonkeyPatch, TempPa
 from syrupy.assertion   import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
-from time_machine  import TimeMachineFixture
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -227,19 +224,6 @@ def environment(isolated: Path, monkeypatch: MonkeyPatch):
     top of the variables `isolated` sets for the whole run.
     """
     withhold(monkeypatch, isolated)
-
-
-@fixture
-def frozen(time_machine: TimeMachineFixture) -> datetime:
-    """
-    Pins the instant every fetch runs at to 13:45 UTC on 2025-06-10, after
-    every reading a case saves and less than 30 days after the readings
-    `erddap_readings` builds, so two fetches land in the same second.
-    """
-    instant = utc(2025, 6, 10, 13, 45)
-    time_machine.move_to(instant, tick=False)
-
-    return instant
 
 
 @fixture(autouse=True, scope="session")

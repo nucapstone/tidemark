@@ -96,7 +96,7 @@ CO-OPS limits the requests it accepts from one customer while its services are u
 
 ### The First Fetch
 
-Fetching every NOAA station's whole record from NOAA takes about 17 minutes, the waits the CO-OPS throttle sets included, whereas a rerun takes under half a minute, since it asks only for the months a station lacks or NOAA has changed. Where a NOAA station holds no month yet, or under `-- --refresh`, the fetch first prints how many months it asks NOAA for and about how long they take at the pace of a whole fetch. Each month stays under `data/gauges/` once fetched, so a later fetch on the same clone starts from what an earlier one kept.
+Fetching every NOAA station's whole record from NOAA takes about 17 minutes, the waits the CO-OPS throttle sets included, whereas a rerun takes under half a minute, since it asks only for the months a station lacks or NOAA has changed. Where a NOAA station holds no month yet or records another request than it is fetched with, or under `-- --refresh`, the fetch first prints how many months it asks NOAA for and about how long they take at the pace of a whole fetch. Each month stays under `data/gauges/` once fetched, so a later fetch on the same clone starts from what an earlier one kept.
 
 ### Two Gauges at a Time
 
