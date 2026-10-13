@@ -1,11 +1,12 @@
 """
 Pins the screen each subcommand prints through, opened over the consoles
-and the styles the app carries, and the bar each command computing the graph
-draws on it.
+and the styles the app carries, the route it opens for the warnings Python
+shows, and the bar each command computing the graph draws on it.
 """
 
 from common.cli import Step, invoke
-from pytest     import mark, param
+from pytest     import CaptureFixture, mark, param
+from warnings   import warn
 
 from tidemark.cli               import app, terminal
 from tidemark.cli.screen        import screen
@@ -23,6 +24,22 @@ def test_a_screen_prints_through_the_consoles_and_the_styles_the_app_carries():
     assert (shown.console, shown.errors, shown.terminal) == (
         app.console, app.error_console, terminal
     )
+
+
+@mark.filterwarnings("always::UserWarning")
+def test_a_screen_routes_each_warning_python_shows_through_loguru(
+    capsys: CaptureFixture
+):
+    """
+    Asserts that opening a screen routes each warning Python shows through
+    loguru, so it reaches standard error naming its category, where a bar
+    draws it beneath itself rather than letting Python write it over the
+    bar.
+    """
+    screen()
+    warn("a warning a library raised", UserWarning, stacklevel=1)
+
+    assert "UserWarning: a warning a library raised" in capsys.readouterr().err
 
 
 @mark.parametrize(

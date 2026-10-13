@@ -6,6 +6,7 @@ failure lines, and the screen that draws them.
 
 from collections.abc import Callable
 from common.cli      import Drawn
+from dataclasses     import replace
 from functools       import partial
 from io              import StringIO
 from loguru          import logger
@@ -735,10 +736,10 @@ def test_a_bar_keeps_its_word_count_and_time_whole_on_a_narrow_terminal(
 ):
     """
     Asserts that a bar's row keeps its word, its count, and its time whole
-    and the time at the same column whether or not the step has a count,
-    the wave 30 cells wide where the row fits and giving up the cells a
-    narrow terminal leaves it short, once the count's slot has narrowed to
-    the count.
+    and the time at the same column whether or not the step has a count, the
+    wave 30 cells wide where the row fits and giving up the cells a narrow
+    terminal leaves it short, once the count's slot has narrowed to the
+    count, with no cell cut to an ellipsis.
     """
     screen = screened(width=width)
 
@@ -749,6 +750,7 @@ def test_a_bar_keeps_its_word_count_and_time_whole_on_a_narrow_terminal(
     row  = screen.console.file.getvalue().rstrip("\n")
     word = row.split()
 
+    assert "…" not in row
     assert len(row) == min(width, 71)
     assert len(word[1]) == cells
     assert [word[0], *word[2:]] == [
@@ -821,28 +823,36 @@ def test_a_screen_colors_its_log_lines_where_its_error_console_writes_colors(
 def test_a_line_logged_while_a_bar_draws_shows_beneath_it_then_prints_once_it_clears(
     capsys      : CaptureFixture,
     interactive : bool,
-    screened    : Callable[..., Screen]
+    screened    : Callable[..., Screen],
+    styled      : Terminal
 ):
     """
-    Asserts that a line logged while a bar draws shows beneath the bar
-    and prints on the error console once the bar clears, as its last line,
-    and that where no bar draws, the line reaches standard error as it is
-    written.
+    Asserts that a line logged while a bar draws shows beneath the bar in
+    loguru's colors, even where the error console writes none, and prints
+    on the error console alone once the bar clears, that where no bar draws,
+    the line reaches standard error as it is written, and that a line logged
+    once the bar clears reaches standard error either way.
     """
-    screen = screened(interactive, verbose=True)
+    screen = replace(
+        screened(interactive, verbose=True),
+        errors = styled.console(file=StringIO(), width=80)
+    )
     screen.listen()
 
     with screen.bar(Unit.PASS) as drawn:
         logger.debug("a line a step wrote")
         beneath = [line.plain for line in [*drawn.get_renderables()][1:]]
 
-    written = screen.errors.file.getvalue().splitlines()
+    logger.debug("a line written once the bar cleared")
+    err = capsys.readouterr().err
 
     assert [line.endswith("a line a step wrote") for line in beneath] == (
         [True] if interactive else []
     )
-    assert written[-1:] == (beneath if interactive else [])
-    assert ("a line a step wrote" in capsys.readouterr().err) != interactive
+    assert all(line.spans for line in drawn.held)
+    assert screen.errors.file.getvalue().splitlines() == beneath
+    assert ("a line a step wrote" in err) != interactive
+    assert "a line written once the bar cleared" in err
 
 
 def test_the_names_of_a_sheet_are_toronto_over_a_rule_in_the_muted_ink(

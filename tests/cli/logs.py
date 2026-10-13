@@ -6,29 +6,38 @@ write.
 """
 
 from common.cli import invoke
-from logging    import WARNING, getLogger
+from logging    import DEBUG, WARNING, getLogger
 from pytest     import CaptureFixture, MonkeyPatch, mark, param
 from warnings   import warn
 
 from tidemark.cli.logs import route
 
 
-@mark.parametrize("argv", [("cache",), ("run", "stations")], ids=["cache", "run"])
+@mark.parametrize(
+    "argv, code",
+    [
+        param(("cache",), 0, id="cache"),
+        param(("run", "stations"), 0, id="run"),
+        param(("schedule",), 1, id="schedule")
+    ]
+)
 @mark.usefixtures("clone")
 def test_verbose_reaches_each_command_that_declares_it(
     argv   : tuple[str, ...],
-    capsys : CaptureFixture
+    capsys : CaptureFixture,
+    code   : int
 ):
     """
     Asserts that `--verbose` puts the log lines the analysis steps write on
-    standard error for each command that declares it, and that a run without
-    it writes none, so a command prints only what it returns unless a reader
-    asks for more.
+    standard error for each command that declares it, whatever the command
+    exits with, as `schedule` exits 1 over a fetch that kept no pass, and
+    that a run without it writes none, so a command prints only what it
+    returns unless a reader asks for more.
     """
-    assert invoke(*argv, "--verbose").code == 0
+    assert invoke(*argv, "--verbose").code == code
     assert "Building the graph" in capsys.readouterr().err
 
-    assert invoke(*argv).code == 0
+    assert invoke(*argv).code == code
     assert capsys.readouterr().err == ""
 
 
@@ -45,18 +54,21 @@ def test_a_library_warning_no_handler_takes_reaches_loguru_from_its_own_line(
     """
     Asserts that a warning a library's logger writes where no handler takes
     it, which Python's handler of last resort would write to standard error,
-    reaches loguru from the function that wrote it, at loguru's level of the
-    same name or, where loguru names none, at the same number, and that a
-    debug line still reaches nothing.
+    reaches loguru from the function that wrote it, at loguru's level of
+    the same name or, where loguru names none, at the same number, carrying
+    the exception it was written with, and that a debug line the library's
+    logger passes on still reaches nothing.
 
     Empties the root logger's handlers first, because pytest keeps its own
     there and `Logger.callHandlers` reaches the handler of last resort only
     when it finds none.
     """
+    library = getLogger("library")
     monkeypatch.setattr(getLogger(), "handlers", [])
+    monkeypatch.setattr(library, "level", DEBUG)
     route()
-    getLogger("library").debug("a line no handler takes")
-    getLogger("library").log(level, "a warning no handler takes")
+    library.debug("a line no handler takes")
+    library.log(level, "a warning no handler takes", exc_info=ValueError("unread"))
 
     [line] = logged
 
@@ -65,6 +77,7 @@ def test_a_library_warning_no_handler_takes_reaches_loguru_from_its_own_line(
         "test_a_library_warning_no_handler_takes_reaches_loguru_from_its_own_line"
     )
     assert line.record["message"] == "a warning no handler takes"
+    assert line.record["exception"].type is ValueError
 
 
 @mark.filterwarnings("always::UserWarning")

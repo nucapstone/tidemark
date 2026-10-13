@@ -17,6 +17,7 @@ from common.services    import Answered, Answering, Recorded
 from common.tasks       import ManifestWriter
 from earthaccess.auth   import netrc_path
 from functools          import partial
+from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
 from pathlib            import Path
@@ -224,11 +225,14 @@ def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
 @fixture(autouse=True)
 def environment(isolated: Path, monkeypatch: MonkeyPatch):
     """
-    Isolates each test from the machine running it through `withhold`, in a
-    home, a ledger, and a scratch directory of its own under `isolated`, on
-    top of the variables `isolated` sets for the whole run.
+    Isolates each test from the machine running it through `withhold`, in
+    a home, a ledger, and a scratch directory of its own under `isolated`,
+    on top of the variables `isolated` sets for the whole run. Puts back
+    Python's handler of last resort, which `route` replaces for the whole
+    process wherever a command opens its screen.
     """
     withhold(monkeypatch, isolated)
+    monkeypatch.setattr("logging.lastResort", lastResort)
 
 
 @fixture(autouse=True, scope="session")
