@@ -24,6 +24,13 @@
         "year"    : "2025"
     },
     {
+        "authors" : "Chen et al.",
+        "journal" : "IEEE Transactions on Geoscience and Remote Sensing",
+        "key"     : "chen2026",
+        "title"   : "Static Calibration of the KaRIn Radar for the SWOT Mission",
+        "year"    : "2026"
+    },
+    {
         "authors" : "Dibarboure et al.",
         "journal" : "Remote Sensing",
         "key"     : "dibarboure2022",
