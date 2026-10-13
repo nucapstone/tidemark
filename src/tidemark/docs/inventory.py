@@ -149,10 +149,13 @@ class Outputs(RootModel[list[Output]]):
                     "sides" : lambda: Schedule.shipped().sides(Catalog.shipped())
                 }
             ),
-            Region(
-                name     = "stations",
-                page     = Path("docs/pages/sources/stations.md"),
-                rendered = lambda: Columns(model=StationSchema).table
+            *Region.each(
+                Path("docs/pages/sources/stations.md"),
+                "",
+                {
+                    "stations" : lambda: Columns(model=StationSchema).table,
+                    "vendors"  : lambda: Catalog.shipped().vendors
+                }
             ),
             *tasks.regions()
         ]

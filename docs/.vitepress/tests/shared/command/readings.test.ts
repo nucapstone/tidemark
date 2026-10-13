@@ -41,6 +41,13 @@ describe('the gauges', () => {
     ])
   })
 
+  it('read a gauge its vendor runs by the vendor alone', () => {
+    expect(valued(found, 'brown_tide_ME_RPL').readings).toStrictEqual([
+      'Rockland Public Landing, Rockland, a Brown University gauge.',
+      'Rockland Public Landing, Rockland.'
+    ])
+  })
+
   it('read an agency’s gauge with its established reference, naming no one beside the agency '
    + 'that runs it', () => {
     expect(valued(found, 'USGS_tide_Gardiner_ME').readings).toStrictEqual([

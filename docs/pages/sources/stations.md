@@ -4,7 +4,20 @@ Comparing a satellite pass against a tide gauge starts with knowing where the ga
 
 ## The Services
 
-The gauges this project serves are the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, built from gauges by two makers, Hohonu and Greenstream. NERACOOS publishes one dataset per gauge on its [ERDDAP server](https://data.neracoos.org/erddap/), and that server carries gauges from other operators beside them, including four the USGS runs on the Kennebec and the Saco.
+The gauges this project serves are the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, built from gauges by two makers, Hohonu and Greenstream. NERACOOS publishes one dataset per gauge on its [ERDDAP server](https://data.neracoos.org/erddap/), and that server carries gauges from other operators beside them, the USGS on the Kennebec and the Saco and Brown University at Rockland among them.
+
+Each dataset id opens on the name of the gauge's maker or of the network running it, and the catalog keeps a gauge only where it declares that vendor. The vendor sets whether the gauge arrives as an [anchor or a target](coverage.md#anchors-and-targets), which no service publishes. The table below is written from `Vendor.known` in `src/tidemark/gauges/vendors.py` and from the station catalog by `mise run docs:render`.
+
+<!-- tidemark-vendors -->
+
+| **Prefix** | **Vendor** | **Its Gauges** | **Gauges in the Table** |
+|---|---|---|---|
+| `brown` | [Brown University](https://www.brown.edu/) | Targets | 2 |
+| `greenstream` | Greenstream | Targets | 5 |
+| `hohonu` | [Hohonu](https://www.hohonu.io/) | Targets | 15 |
+| `usgs` | [USGS](https://www.usgs.gov/) | Anchors | 4 |
+
+<!-- /tidemark-vendors -->
 
 The stations NOAA operates come from its Center for Operational Oceanographic Products and Services (CO-OPS), whose [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/) lists every water level station it operates and, for a station it has removed, the first and last dates of its series.
 
@@ -19,7 +32,7 @@ Every request a thread sends goes through that thread's one session, which names
 | **Column** | **Holds** | **Filled From** |
 |---|---|---|
 | `station` | *The key every step reads a gauge by* | The ERDDAP and CO-OPS |
-| `anchor` | *Whether an agency has already established this gauge's vertical reference* | The operator |
+| `anchor` | *Whether an agency has already established this gauge's vertical reference* | The vendor and CO-OPS |
 | `coops_id` | *The NOAA station id, which stays empty on a gauge NOAA does not operate* | CO-OPS |
 | `datum` | *The vertical datum this gauge's water levels are measured from, meaning the surface that counts as zero height* | The ERDDAP |
 | `hohonu` | *The Hohonu dashboard station the sensor type is read from, which stays empty where a gauge has none* | The previous table |
@@ -58,10 +71,11 @@ mise run data:catalog -- --check
 
 The check prints every station the live answer adds, drops, or changes, and exits 1 when anything differs. A rebuild makes around fifty requests over the shared session, reading the ERDDAP's search, its dataset listing, and the CO-OPS station listing once each, then one page per gauge for the datum, one per mapped gauge for the sensor, and one per NOAA station. [The Command Line](../reference/commands.md#tidemark-catalog) describes the `tidemark catalog` subcommand behind both commands.
 
-Both modes print a notice for anything the services left unread, and a notice is information rather than a failure, so a rebuild writes the table, whatever it found:
+Both modes print a notice for anything the services left unread or a gauge the table leaves out, and a notice is information rather than a failure, so a rebuild writes the table from every gauge it can read, whatever it found:
 
 - A gauge maps to no Hohonu station, so its sensor type stays unread.
 - A gauge's dashboard station lists no sensor at all.
 - A gauge names a datum other than NAVD 88 for its own water level, or names none at all.
 - The ERDDAP and the Hohonu dashboard place a gauge more than a thousandth of a degree apart, which is about **111 meters** north to south and about 80 meters east to west at these latitudes.
 - A column no service publishes has gone missing from the table, so every gauge would read it as empty.
+- A gauge's dataset id opens on a prefix the catalog declares no vendor under, so the table leaves it out, and the check lists it among the stations the live answer adds until `Vendor.known` declares its vendor.

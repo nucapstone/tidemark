@@ -148,7 +148,9 @@ def test_the_schema_fills_a_supplied_column_the_table_lost():
     """
     stations = Catalog.shipped().stations.drop("survey_geoid")
 
-    assert Catalog(stations=stations).stations["survey_geoid"].null_count() == 30
+    assert Catalog(stations=stations).stations["survey_geoid"].null_count() == len(
+        stations
+    )
 
 
 def test_the_schema_holds_an_empty_survey_column_as_text():

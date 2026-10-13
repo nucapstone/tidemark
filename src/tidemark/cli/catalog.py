@@ -13,11 +13,14 @@ def catalog(*, check: bool = False) -> int | str:
 
     A rebuild prints every notice it gathered, above a line naming how many
     stations it wrote. A notice names something the rebuild could not read
-    from the services, such as a gauge's sensor type.
+    from the services, such as a gauge's sensor type, or names a gauge it
+    left out of the table because its dataset id opens on a prefix no vendor
+    is declared under.
 
     Args:
         check: Reads the same services without writing the table, prints
-               every station the live answer adds, drops, or changes, and
+               every station the live answer adds, drops, or changes, with
+               each gauge it left out of the table among the added, and
                exits 1 where anything differs.
 
     Examples:

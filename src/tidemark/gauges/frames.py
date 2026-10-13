@@ -17,6 +17,8 @@ from pandera.typing.polars import DataFrame
 from polars                import Datetime, Expr, LazyFrame, col
 from typing                import Any
 
+from tidemark.gauges.vendors import Vendor
+
 # `Instant` is the type every table holds an instant in, to the microsecond in
 # UTC. `LATITUDE` and `LONGITUDE` hold Maine's extent in decimal degrees, which
 # brackets every gauge this catalog covers and which a swapped pair falls outside.
@@ -204,7 +206,7 @@ class StationSchema(TableSchema):
             "Whether an agency has already established this gauge's vertical "
             "reference"
         ),
-        metadata = {"source": "The operator"}
+        metadata = {"source": "The vendor and CO-OPS"}
     )
     coops_id: str = optional(
         description =
@@ -280,7 +282,7 @@ class StationSchema(TableSchema):
             "The maker of a low-cost gauge or the operator of a gauge from another "
             "network, read from the dataset id's prefix"
         ),
-        isin     = ["greenstream", "hohonu", "usgs"],
+        isin     = list(Vendor.known()),
         metadata = {"source": "The ERDDAP"}
     )
 

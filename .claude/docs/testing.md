@@ -75,6 +75,7 @@ Each fixture below lives in `tests/conftest.py`. The autouse `isolated` fixture 
 | `archive` | The stand-in for `earthaccess.download`, which a case sets to fail a file, to write one no NetCDF reader opens, or to move one far from every gauge by naming it |
 | `audited` | A `Copy` of every file the repository audit reads, entered as the working directory and trusted for mise, in which a case alters one file before running a check over the copy, or runs a task there, so a file the task writes lands in the copy |
 | `authenticate` | The mock standing in for the `authenticate` function `tidemark.credentials.logins` imports from `earthaccess`, built from its signature, whose return values a case sets and whose calls a case reads |
+| `catalog` | The `Catalog` the package ships in `stations.parquet`, read once for the session for every case that only reads the table, which a case rebuilding it through `shipped` leaves as it is |
 | `clone` | The `data` store with the directory above it made a git clone, holding one commit of a `uv.lock` beside the repository's own `.gitignore`, so a recorded run reads its revision from a clone of its own |
 | `data` | A `Store` rooted at a temporary directory, with `Store.repository` pointed there so a command building its own `Store` finds the same root |
 | `isolated` | The isolation the whole run takes before any wider fixture is built, autouse and scoped to the session, beside the directory, one per worker, that the autouse `environment` fixture makes each test's home, ledger, and scratch directories in through `tempfile.mkdtemp`, outside every `tmp_path`, since `tmp_path_factory.mktemp` reads every entry beside a directory to number it |
@@ -110,6 +111,7 @@ Each fixture below lives in the `conftest.py` of the folder its row names, which
 | `placed` | `tests/tasks/` | A function writing the shell script it is given as the stand-in for each command it names, in a folder of the test's own put first on the path apart from `tmp_path`, and returning that folder, typed as `Placer` from `common/tasks.py` |
 | `scratch` | `tests/hooks/` | A directory outside every checkout, for a file no rule matches |
 | `tree` | `tests/repo/` | A writer that enters `tmp_path` and puts the text it is given at the path it is given there, making its folders, so a case writes the files the code under test reads, typed as `TreeWriter` from `common/tasks.py` |
+| `vendor` | `tests/gauges/` | Each vendor `Vendor.known` declares, one case per vendor named for its prefix, so a case drawn from the declaration reaches every vendor the catalog keeps gauges from |
 | `workspace` | `tests/hooks/` | The workspace above a posed worktree, so a parent-level rule reads the same in a worktree and in a plain clone |
 
 ## The Hook Pattern

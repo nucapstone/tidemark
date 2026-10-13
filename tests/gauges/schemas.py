@@ -35,6 +35,7 @@ from tidemark.gauges.schemas import (
     HohonuStation,
     Positioned
 )
+from tidemark.gauges.vendors import Vendor
 
 
 def test_a_coops_station_without_its_details_block_refuses_to_validate(
@@ -142,29 +143,22 @@ def test_every_position_reads_longitude_first(
 
 
 @mark.parametrize(
-    "title, expected",
-    [
-        (
-            "Maine Maritime Museum, Bath, Maine Hohonu tide gauge",
-            "Maine Maritime Museum, Bath, Maine"
-        ),
-        (
-            "Apprenticeshop, Rockland, ME Greenstream tide gauge",
-            "Apprenticeshop, Rockland, ME"
-        ),
-        ("Bowdoinham, ME", "Bowdoinham, ME")
-    ],
-    ids = ["hohonu", "greenstream", "no-suffix"]
+    "suffix",
+    [" {} tide gauge", ", {} (RADAR) tide gauge", ""],
+    ids = ["tide-gauge", "sensor", "no-suffix"]
 )
-def test_a_place_drops_whichever_maker_the_title_names(expected: str, title: str):
+def test_a_place_drops_whichever_vendor_the_title_names(suffix: str, vendor: Vendor):
     """
-    Asserts that the place name drops the trailing maker whichever vendor
-    the dataset belongs to, rather than only the one that happens to appear
-    in today's titles.
+    Asserts that the place name drops the vendor the title names, the words
+    after it, and a trailing comma, whichever vendor the dataset belongs to,
+    rather than only the ones that happen to appear in today's titles.
     """
-    vendor = "Greenstream" if "Greenstream" in title else "Hohonu"
+    place = "Maine Maritime Museum, Bath, Maine"
 
-    assert erddap_dataset(f"{vendor}_tide_ME_X", title).place == expected
+    assert erddap_dataset(
+        f"{vendor.prefix}_tide_ME_X",
+        place + suffix.format(vendor.name)
+    ).place == place
 
 
 def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
@@ -185,6 +179,35 @@ def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
     )
 
     assert variables.series == ["navd88_meters", "time"]
+
+
+def test_a_dataset_takes_its_standing_and_its_column_from_its_vendor(vendor: Vendor):
+    """
+    Asserts that a gauge whose dataset id opens on a declared prefix, in any
+    case, reads as declared, reads as an anchor exactly where its vendor is
+    declared one, and files the vendor under the prefix lowercased, as the
+    `vendor` column holds it.
+    """
+    dataset = erddap_dataset(f"{vendor.prefix.upper()}_tide_ME_X", "Rockland, ME")
+
+    assert (dataset.declared, dataset.anchor, dataset.row["vendor"]) == (
+        True, vendor.anchor, vendor.prefix
+    )
+
+
+def test_a_dataset_under_an_undeclared_prefix_is_undeclared_and_names_no_vendor():
+    """
+    Asserts that a dataset whose prefix no vendor is declared under reads
+    as undeclared, which is how the catalog tells the gauges it leaves out
+    from those it writes, and that asking for its vendor raises rather than
+    reading it as any vendor.
+    """
+    dataset = erddap_dataset("acme_tide_ME_X", "Rockland, ME")
+
+    assert not dataset.declared
+
+    with raises(KeyError, match="acme"):
+        dataset.vendor
 
 
 @mark.parametrize(

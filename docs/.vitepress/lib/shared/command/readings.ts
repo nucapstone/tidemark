@@ -46,10 +46,8 @@ const clauseOf = (text: string): string => `${text.split(/,\s/u)[0]!.replace(/\.
 function gaugeOf(station: gauges.Station, twins: ReadonlySet<string>): Reading {
   const { name: where, title: place } = gauges.namesOf(station)
   const twin   = twins.has(station.name) ? `, ${station.sensor ?? station.vendor}` : ''
-  const kind   = [station.vendor && gauges.spelled(station.vendor), station.sensor].filter(Boolean).join(' ')
-  const runs   = station.vendor && gauges.spelled(station.vendor) === station.operator
-    ? ''
-    : ` run by the ${station.operator}`
+  const kind   = [station.vendor, station.sensor].filter(Boolean).join(' ')
+  const runs   = station.vendor === station.operator ? '' : ` run by the ${station.operator}`
   const said   = `${where}, a ${kind} gauge${runs}.`
   const at     = place.split(' at ')
   const brief  = at.length > 2 ? `${at[0]} at ${at.at(-1)}` : place

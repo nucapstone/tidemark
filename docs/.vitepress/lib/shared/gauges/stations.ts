@@ -1,5 +1,3 @@
-import { capitalize } from 'vue'
-
 import stations from '../../rendered/stations.json' with { type: 'json' }
 
 export type Mark = (typeof KEY)[number]['mark']
@@ -38,14 +36,6 @@ export const STANDING: Readonly<Record<Standing, string>> = {
 }
 // No cast, so a column the render task stops writing fails to compile here.
 export const STATIONS: readonly Station[] = stations
-/**
- * How the catalog spells each word it spells with capitals of its own, which is
- * what lets a value the ERDDAP publishes in lower case take the form the
- * catalog already uses for it rather than one written down by hand.
- */
-const SPELLED: ReadonlyMap<string, string> = new Map(
-  STATIONS.map(station => [station.operator.toLowerCase(), station.operator])
-)
 export const KEY                          = [
   { mark: 'anchor', name: 'Anchor' },
   { mark: 'target', name: 'Target' },
@@ -86,11 +76,3 @@ export function namesOf(station: Pick<Station, 'name'>): Names {
   const [title] = name.split(', ') as [string]
   return { locality: name.slice(title.length + 2) || null, name, title }
 }
-
-/**
- * Spells a value the catalog holds as the catalog spells it elsewhere, so a
- * vendor published in lower case reads as its operator's name where the two
- * match and takes a capital otherwise.
- */
-export const spelled = (value: string): string =>
-  SPELLED.get(value.toLowerCase()) ?? (value === value.toLowerCase() ? capitalize(value) : value)

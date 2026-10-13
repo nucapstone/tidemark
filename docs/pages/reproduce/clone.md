@@ -153,5 +153,5 @@ Each source's files, and the record of each run, sit in their own directory unde
 | The record of each run | `data/runs/` | *Written by every `tidemark run`, as [The Record of Each Run](../methods/graph.md#the-record-of-each-run) explains* |
 
 - Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request fetches only what its directory lacks, whereas a changed request empties the directory before the fetch writes.
-- `mise run data:catalog -- --check` and `mise run data:schedule -- --check` each report how far a rebuild would differ from what the package ships, without writing anything.
+- `mise run data:catalog -- --check` reports how far the services have drifted from the station table the package ships, and `mise run data:schedule -- --check` how far a rebuild would differ from the schedule it ships, each without writing anything.
 - `mise run data:clean` removes everything under `data/` except `data/provided/` and `data/runs/`, after a confirmation prompt, and `mkdir -p data/provided` creates the stakeholder's directory in a fresh clone.

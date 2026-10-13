@@ -177,6 +177,16 @@ def authenticate() -> Iterator[MagicMock]:
         yield mock
 
 
+@fixture(scope="session")
+def catalog() -> Catalog:
+    """
+    Reads the station table the package ships once for every case that only
+    reads it, which a case rebuilding the table through `shipped` leaves as
+    it is.
+    """
+    return Catalog.shipped()
+
+
 @fixture
 def clone(data: Store, pytestconfig: Config) -> Store:
     """
