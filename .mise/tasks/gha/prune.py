@@ -1,29 +1,24 @@
 #!/usr/bin/env python3
-# MISE description = "Delete the Actions cache entries newer runs have replaced"
+# MISE description = "Delete the Actions cache entries newer workflow runs replaced"
 """
-Deletes the Actions cache entries that newer runs have replaced, as the
-`gha:prune` task that the `🧹 Prune` job of the `🌊 Warm` workflow runs with
-the runner's own interpreter and the `gh` installed on it. The task reads
-every entry into `Caches` as an `Entry` and keeps the newest version of each
-cache. It deletes the older ones through `gh cache delete`, which needs the
-`actions: write` permission the prune job declares. It prints a line for
-each deleted entry and then the total number of bytes freed.
+Deletes the Actions cache entries that newer workflow runs have replaced,
+as the `gha:prune` task that the `🧹 Prune` job of the `🌊 Warm` workflow
+runs with the runner's own interpreter and the `gh` installed on it. The
+task reads every entry into `Caches` as an `Entry`, groups the entries by
+`Generation`, the cache each one's `Key` names beside the branch or pull
+request that saved it, and keeps the newest of each. It deletes the older
+ones through `gh cache delete` under the prune job's `actions: write`
+permission, and prints a line for each deleted entry and then the total
+number of bytes freed.
 """
 
 from dataclasses import dataclass, fields
 from itertools   import groupby
-from json        import loads as from_json
+from json        import loads
 from operator    import attrgetter
-from subprocess  import CompletedProcess, run
+from re          import fullmatch
+from task_io     import GhCall
 from typing      import Self
-
-
-def gh(*arguments: str) -> CompletedProcess[str]:
-    """
-    Runs `gh` with `arguments`, capturing both output streams as text, and
-    returns the finished process.
-    """
-    return run(["gh", *arguments], capture_output=True, text=True)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -40,22 +35,19 @@ class Entry:
     sizeInBytes : int
 
     @property
-    def generation(self) -> tuple[str, str]:
+    def generation(self) -> Generation | None:
         """
         Works out which generation the entry belongs to, where every version
-        of the same cache shares one generation.
-
-        Each run that saves a cache writes an entry whose key ends in a hash
-        of the files that decide its contents, so two entries are versions
-        of the same cache when the same branch or pull request saved them
-        and their keys differ only in that hash.
+        of the same cache shares one generation, so the archive a later run
+        saves for a new mise release replaces the one saved for the old.
 
         Returns:
-            The entry's `ref`, which names the branch or pull request that
-            saved it, paired with the part of its key before the last `-`,
-            which leaves out the hash at the end.
+            The generation of the cache the entry's key names, saved by the
+            branch or pull request its `ref` names, or `None` for a key
+            carrying no hash, which belongs to no generation.
         """
-        return self.ref, self.key.rpartition("-")[0]
+        key = Key.read(self.key)
+        return Generation(cache=key.cache, ref=self.ref) if key.hashed else None
 
     def delete(self) -> bool:
         """
@@ -68,13 +60,65 @@ class Entry:
         Returns:
             Whether GitHub accepted the request.
         """
-        deletion = gh("cache", "delete", str(self.id))
+        deletion = GhCall.of("cache", "delete", str(self.id)).attempt()
         if deletion.returncode:
             print(f"::warning::{self.key} not deleted, {deletion.stderr.strip()}")
             return False
 
         print(f"{self.key} deleted, {self.sizeInBytes} bytes")
         return True
+
+
+@dataclass(frozen=True, kw_only=True, order=True)
+class Generation:
+    """
+    The cache a key names and the branch or pull request that saved it,
+    which every version of that cache shares, compared field by field in the
+    order declared.
+    """
+
+    cache : str
+    ref   : str
+
+
+@dataclass(frozen=True, kw_only=True)
+class Key:
+    """
+    One cache key, read as the parts `-` separates. A workflow run that
+    saves a cache ends its key in a hash of the files that decide its
+    contents, and the key of a mise archive also names the mise release it
+    holds, as in `mise-v1-linux-x64-ubuntu26-2026.10.0-<hash>`.
+    """
+
+    cache   : str
+    digest  : str | None
+    release : str | None
+
+    @property
+    def hashed(self) -> bool:
+        """
+        Tells whether the key carries a hash after a `-`.
+        """
+        return self.digest is not None
+
+    @classmethod
+    def read(cls, key: str) -> Self:
+        """
+        Splits `key` on `-`, taking the last part as the hash wherever
+        another part comes before it, the first part after the opening one
+        that is three numbers joined by `.` as the release, and every part
+        before the hash other than the release as the cache.
+        """
+        *named, last = key.split("-")
+        release      = next(
+            (part for part in named[1:] if fullmatch(r"\d+\.\d+\.\d+", part)),
+            None
+        )
+        return cls(
+            cache   = "-".join(part for part in named if part != release),
+            digest  = last if named else None,
+            release = release
+        )
 
 
 @dataclass(frozen=True)
@@ -89,17 +133,15 @@ class Caches:
     def replaced(self) -> list[Entry]:
         """
         Groups the entries by generation and sets aside every one a newer
-        entry of the same generation replaces.
-
-        An entry whose key holds no `-` has no hash to remove and belongs to
-        no generation, so it is never returned.
+        entry of the same generation replaces, leaving out an entry that
+        belongs to no generation.
 
         Returns:
             The replaced entries, grouped by generation and ordered oldest
             first within each group.
         """
         ordered = sorted(
-            (entry for entry in self.entries if "-" in entry.key),
+            (entry for entry in self.entries if entry.generation),
             key = attrgetter("generation", "createdAt")
         )
 
@@ -113,21 +155,21 @@ class Caches:
     def listed(cls) -> Self:
         """
         Reads every entry `gh cache list` returns, requesting each field
-        `Entry` declares, and exits the run where the listing fails.
+        `Entry` declares, and stops the task where the listing fails.
         """
         # Without `--limit`, `gh cache list` returns at most 30 entries.
-        listing = gh(
+        listing = GhCall.of(
             "cache",
             "list",
             "--json",
             ",".join(field.name for field in fields(Entry)),
             "--limit",
             "100"
-        )
+        ).attempt()
         if listing.returncode:
             raise SystemExit(f"::error::gh cache list failed, {listing.stderr.strip()}")
 
-        return cls([Entry(**row) for row in from_json(listing.stdout)])
+        return cls([Entry(**row) for row in loads(listing.stdout)])
 
     def prune(self):
         """

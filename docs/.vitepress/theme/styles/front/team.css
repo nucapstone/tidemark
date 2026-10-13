@@ -1,0 +1,190 @@
+/* The team is stamped on a survey benchmark disk in the sand's tones, its monogram in the brand's. */
+:root {
+  --tm-disk-face  : var(--tm-cashmere);
+  --tm-disk-inner : color-mix(in srgb, var(--tm-cashmere) 52%, var(--tm-ground-lift));
+  --tm-disk-stamp : color-mix(in srgb, var(--tm-cashmere-ink) 78%, var(--tm-dark));
+}
+
+.dark {
+  --tm-disk-face  : color-mix(in srgb, var(--tm-cashmere) 34%, var(--tm-dark-lift));
+  --tm-disk-inner : color-mix(in srgb, var(--tm-cashmere) 16%, var(--tm-dark-lift));
+  --tm-disk-stamp : var(--tm-cashmere);
+}
+
+/* The disk stands beside a smaller one for each partner, struck from the same metal and set straight
+   over the water, since each disk's face hides the water's lines behind it and every word the section
+   carries is stamped on one. */
+.tm-team {
+  display               : grid;
+  grid-template-columns : 320px repeat(3, minmax(0, 176px));
+  gap                   : 32px 24px;
+  justify-content       : space-between;
+  align-items           : center;
+  margin-top            : 1.5rem;
+}
+
+.tm-team-disk svg {
+  display   : block;
+  width     : 100%;
+  max-width : 320px;
+  height    : auto;
+}
+
+/* The partners' disks take the team's own columns, so all four disks spread evenly across the section,
+   the first at its left edge and the last at its right. */
+.vp-doc .tm-team-partners {
+  display               : grid;
+  grid-column           : 2 / -1;
+  grid-template-columns : subgrid;
+  margin                : 0;
+  padding               : 0;
+  list-style            : none;
+
+  > li { margin: 0; }
+}
+
+.tm-team-partner {
+  display       : block;
+  border-radius : 50%;
+
+  svg {
+    display : block;
+    width   : 100%;
+    height  : auto;
+  }
+
+  &:focus-visible {
+    outline        : 2px solid var(--vp-c-brand-2);
+    outline-offset : 4px;
+  }
+}
+
+.tm-disk-face {
+  fill         : var(--tm-disk-face);
+  stroke       : var(--tm-disk-stamp);
+  stroke-width : 1.5;
+}
+
+.tm-disk-lip {
+  fill           : none;
+  stroke         : var(--tm-disk-stamp);
+  stroke-width   : 0.75;
+  stroke-opacity : 0.6;
+}
+
+.tm-disk-inner {
+  fill         : var(--tm-disk-inner);
+  stroke       : var(--tm-disk-stamp);
+  stroke-width : 1;
+}
+
+/* The disk sets each line of its lettering's size and spacing itself, since it places every author's name
+   along the rim from them. */
+.tm-disk-rim {
+  font-family : var(--vp-font-family-mono);
+  font-weight : 500;
+  fill        : var(--tm-disk-stamp);
+}
+
+.tm-disk-dot { fill: var(--tm-disk-stamp); }
+
+.tm-disk-cross {
+  fill         : none;
+  stroke       : var(--tm-disk-stamp);
+  stroke-width : 1.5;
+}
+
+/* The wordmark's own file names its letters and its monogram, which the disk stamps in its two tones. */
+.tm-disk-mark .w { fill: var(--tm-disk-stamp); }
+
+.tm-disk-mark .m { fill: var(--vp-c-brand-2); }
+
+.tm-disk-address {
+  font           : 500 8px var(--vp-font-family-mono);
+  letter-spacing : 0.2em;
+  fill           : var(--tm-disk-stamp);
+  text-anchor    : middle;
+}
+
+/* A partner's name and each author's name take the page's own ink, and a name the disk links takes the
+   link's hue under the pointer. */
+.tm-disk-partner {
+  font-family : var(--tm-font-display);
+  text-anchor : middle;
+}
+
+.tm-disk-partner, .tm-disk-name, .tm-disk-sep {
+  fill       : var(--vp-c-text-1);
+  transition : fill var(--tm-time-hover) var(--tm-glide), font-weight var(--tm-time-hover) var(--tm-glide),
+               opacity var(--tm-time-fade) var(--tm-glide);
+}
+
+a.tm-team-partner:hover .tm-disk-partner, .tm-disk-author:is(:hover, :focus-visible) .tm-disk-name {
+  fill: var(--vp-c-brand-2);
+}
+
+/* Each author's name links across a band over its whole span of the rim, so the pointer reaches it between
+   and around its letters as well as over them. Under the pointer or the keyboard the name strikes heavier
+   without moving a letter, since the mono face keeps every letter one width at every weight. Its rule draws
+   along the rim beneath it and the other names dim, while the keyboard holds the rule heavier than the
+   pointer draws it. */
+.tm-disk .tm-disk-author {
+  outline         : none;
+  text-decoration : none;
+  transition      : opacity var(--tm-time-fade) var(--tm-glide);
+}
+
+.tm-disk-reach {
+  fill           : none;
+  pointer-events : all;
+}
+
+.tm-disk-rule {
+  fill              : none;
+  stroke            : var(--vp-c-brand-2);
+  stroke-width      : 1.25;
+  stroke-linecap    : round;
+  stroke-dasharray  : 1;
+  stroke-dashoffset : 1;
+  transition        : stroke-dashoffset var(--tm-time-settle) var(--tm-glide),
+                      stroke-width var(--tm-time-hover) var(--tm-glide);
+}
+
+.tm-disk-author:is(:hover, :focus-visible) {
+  .tm-disk-name { font-weight: 760; }
+  .tm-disk-rule { stroke-dashoffset: 0; }
+}
+
+.tm-disk-author:focus-visible .tm-disk-rule { stroke-width: 2; }
+
+.tm-disk:has(.tm-disk-author:is(:hover, :focus-visible))
+  :is(.tm-disk-author:not(:hover, :focus-visible), .tm-disk-sep) { opacity: 0.3; }
+
+/* A narrower window sets the disk smaller beside the partners, and then above them. */
+@media (width < 80rem) {
+  .tm-team { grid-template-columns: 240px repeat(3, minmax(0, 176px)); }
+}
+
+@media (width < 60rem) {
+  .tm-team {
+    grid-template-columns : minmax(0, 1fr);
+    justify-items         : center;
+  }
+
+  .tm-team-disk { width: min(280px, 100%); }
+
+  .vp-doc .tm-team-partners {
+    grid-column           : auto;
+    grid-template-columns : repeat(3, minmax(0, 176px));
+    gap                   : 24px;
+    justify-content       : space-between;
+    width                 : min(576px, 100%);
+  }
+}
+
+@media (width < 48rem) {
+  .vp-doc .tm-team-partners {
+    grid-template-columns : minmax(0, 1fr);
+    width                 : min(176px, 100%);
+  }
+}

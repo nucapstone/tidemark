@@ -1,33 +1,104 @@
 """
-Declares `SampleSchema`, the samples table `tidemark fetch swot` writes
-beside the passes it keeps, one row per SWOT sample within reach of a gauge,
-so every write of that table is checked against one declaration of its
-columns, the type each one holds, and the place in a granule `Held` names
-for each.
+Declares the tables a SWOT fetch writes and the pass schedule computes,
+meaning `SampleSchema` for the samples `tidemark fetch swot` keeps within
+reach of a gauge and `TrackSchema` for the nadir track of every pass it
+kept, beside the tables `tidemark run` computes from them, from where
+each gauge sits across every pass near it to every look due there, which
+`tidemark schedule` writes into the package.
 
-Every column keeps the name JPL's `SWOT Level 2 KaRIn Low Rate Sea Surface
-Height Product Description`, JPL D-56407, gives the variable or the global
-attribute it holds, and a column carrying a quality band takes the name of
-the flag it is read from with `_qual` spelled out as `_quality`.
+A column read out of a pass keeps the name JPL's `SWOT Level 2 KaRIn
+Low Rate Sea Surface Height Product Description`, JPL D-56407, gives the
+variable or the global attribute it holds, and a column carrying a quality
+band takes the name of the flag it is read from with `_qual` spelled out
+as `_quality`.
 """
 
-from enum           import StrEnum, auto
-from pandera.polars import DataFrameModel, Field
+from collections.abc import Mapping
+from enum            import StrEnum, auto, nonmember
+from pandera.polars  import Field
 from pandera.typing.polars import DataFrame
-from polars                import Datetime
-from typing                import Any
+from polars                import Expr, Int64, List, col, lit, when
+from typing                import Any, Self
 
+from tidemark.gauges.frames   import Instant, KEY, TableSchema, catalog_key
 from tidemark.pipeline.config import Quality
+
+
+class Half(StrEnum):
+    """
+    The half swath a gauge falls in, meaning the side of the nadir track it
+    sits on, named left or right as seen facing the way the satellite flies.
+
+    JPL's `SWOT Science Data Products User Handbook`, JPL D-109532, gives
+    each half swath as the 50 km from 10 to 60 km beside the nadir track,
+    which `INNER` and `OUTER` hold in meters, and JPL D-56407 counts a
+    cross-track distance as negative on the left and positive on the right.
+    """
+
+    LEFT  = auto()
+    RIGHT = auto()
+    INNER = nonmember(10_000)
+    OUTER = nonmember(60_000)
+
+    @property
+    def edges(self) -> tuple[int, int]:
+        """
+        Bounds the half swath across the nadir track in meters, its inner
+        edge before its outer, negative on the left as JPL D-56407 counts a
+        cross-track distance.
+        """
+        side = -1 if self is Half.LEFT else 1
+
+        return side * Half.INNER, side * Half.OUTER
+
+    @classmethod
+    def of(cls, distance: str) -> Expr:
+        """
+        Reads the half swath each cross-track distance in the column
+        `distance`, in meters, falls in.
+
+        Returns:
+            The half swath as text, empty wherever the distance sits within
+            10 km of the nadir track or past 60 km from it.
+        """
+        return when(col(distance).abs().is_between(cls.INNER, cls.OUTER)).then(
+            when(col(distance) < 0).then(lit(cls.LEFT)).otherwise(lit(cls.RIGHT))
+        )
 
 
 class Held(StrEnum):
     """
-    Where a granule holds the value a column of the samples table reads.
+    Where a granule holds the value each column of a table read out of a
+    pass takes.
     """
 
     ATTRIBUTE  = auto()
     COORDINATE = auto()
     VARIABLE   = auto()
+
+
+class Orbit(StrEnum):
+    """
+    The orbit SWOT flew a pass on, which JPL's `SWOT Science Data Products
+    User Handbook`, JPL D-109532, tells apart by the pass's cycle, numbering
+    the cycles of the 21-day orbit from 001 to 399 and those of the orbit
+    SWOT flew in its first months, which repeated every day, from 400, the
+    cycle `DAILY_FROM` holds, to 578.
+
+    Each orbit numbers its passes on a scheme of its own, so a pass number
+    names a track only beside its orbit.
+    """
+
+    DAILY      = auto()
+    NOMINAL    = auto()
+    DAILY_FROM = nonmember(400)
+
+    @classmethod
+    def flown(cls, cycle_number: int) -> Self:
+        """
+        Reads the orbit a pass of the cycle `cycle_number` was flown on.
+        """
+        return cls.NOMINAL if cycle_number < cls.DAILY_FROM else cls.DAILY
 
 
 def banded(flag: str) -> Any:
@@ -40,6 +111,32 @@ def banded(flag: str) -> Any:
         isin        = list(Quality),
         metadata    = {"band": flag},
         nullable    = True
+    )
+
+
+def cycled() -> Any:
+    """
+    Declares the column naming the cycle a row belongs to, which a granule
+    holds as a global attribute.
+    """
+    return sourced(
+        description = "The number of the cycle",
+        kind        = Held.ATTRIBUTE
+    )
+
+
+def halved() -> Any:
+    """
+    Declares the column naming the half swath a gauge falls in, which stays
+    empty where the gauge sits in the gap beneath the satellite.
+    """
+    return Field(
+        description = (
+            "The half swath the gauge falls in, left or right of the track, empty "
+            "where the gauge sits in the gap beneath the satellite"
+        ),
+        isin     = list(Half),
+        nullable = True
     )
 
 
@@ -56,10 +153,21 @@ def masked(height: str) -> Any:
 def measured(**given: Any) -> Any:
     """
     Declares a column read from a product variable, which stays empty
-    wherever the product wrote its fill value, with `given` naming the rest
-    of what the column declares.
+    wherever the product wrote its fill value unless `given` declares it
+    required, with `given` naming the rest of what the column declares.
     """
-    return sourced(Held.VARIABLE, nullable=True, **given)
+    return sourced(Held.VARIABLE, **{"nullable": True} | given)
+
+
+def numbered() -> Any:
+    """
+    Declares the column naming a pass within its cycle, which a granule
+    holds as a global attribute.
+    """
+    return sourced(
+        description = "The number of the pass within its cycle",
+        kind        = Held.ATTRIBUTE
+    )
 
 
 def sourced(kind: Held, **given: Any) -> Any:
@@ -67,20 +175,82 @@ def sourced(kind: Held, **given: Any) -> Any:
     Declares a column whose value a granule holds as `kind`, with `given`
     naming the rest of what the column declares.
     """
-    return Field(metadata={"read": kind}, **given)
+    return Field(metadata={"held": kind}, **given)
 
 
-class SampleSchema(DataFrameModel):
+class PassSchema(TableSchema):
+    """
+    The two numbers naming a pass, which every table read out of the passes,
+    every crossing, and every look carries.
+    """
+
+    cycle_number : int = cycled()
+    pass_number  : int = numbered()
+
+    @classmethod
+    def nominal(cls) -> Expr:
+        """
+        Matches a row from the 21-day orbit, telling the orbits apart by
+        cycle as `Orbit` does.
+        """
+        return col("cycle_number") < Orbit.DAILY_FROM
+
+    @classmethod
+    def opening(cls, began: Expr, repeat: Expr) -> Expr:
+        """
+        Places the start of the cycle each pass belongs to, from the instant
+        `began` the pass began and the `repeat` period of the orbit, both in
+        the same unit.
+
+        JPL's `SWOT Science Data Products User Handbook`, JPL D-109532,
+        numbers the 584 passes of each cycle of the 21-day orbit in the
+        order the satellite flies them, and each lasts the same share of the
+        cycle, so a pass began that many shares after its cycle did.
+        """
+        return began - (col("pass_number") - 1) * repeat / 584
+
+
+class PartSchema(PassSchema):
+    """
+    The lookups every table read out of the passes a fetch kept shares, each
+    field's metadata naming where a granule holds its value.
+    """
+
+    @classmethod
+    def attributed(cls, attributes: Mapping[str, object]) -> list[Expr]:
+        """
+        Builds a column for each global attribute the table reads from a
+        pass, holding on every row the value `attributes` gives it.
+        """
+        return [lit(attributes[name]).alias(name) for name in cls.held(Held.ATTRIBUTE)]
+
+    @classmethod
+    def held(cls, kind: Held) -> list[str]:
+        """
+        Separates out the columns a granule holds as `kind`, which is a
+        variable, a coordinate, or an attribute.
+
+        Returns:
+            Those columns in sorted order, which is the order a fetch's
+            request records its variables in.
+        """
+        return sorted(
+            name
+            for name, column in cls.to_schema().columns.items()
+            if column.metadata.get("held") == kind
+        )
+
+
+class SampleSchema(PartSchema):
     """
     The samples table, one row per SWOT sample within reach of a gauge
     across every pass a fetch kept, each row naming its pass and the instant
     it was measured at.
 
-    Each field's metadata names where a granule holds its value, and a field
-    carrying `band` holds the quality band of the flag it names. A flag is
-    held as the name its `flag_meanings` gives its value, whereas a quality
-    flag, a bit mask naming the causes behind a quality, is held as its
-    integer beside its band.
+    A field carrying `band` in its metadata holds the quality band of the
+    flag it names. A flag is held as the name its `flag_meanings` gives its
+    value, whereas a quality flag, a bit mask naming the causes behind a
+    quality, is held as its integer beside its band.
     """
 
     ancillary_surface_classification_flag: str = measured(
@@ -104,10 +274,6 @@ class SampleSchema(DataFrameModel):
             "The distance in meters from the satellite's nadir track, negative on "
             "its left side"
         )
-    )
-    cycle_number: int = sourced(
-        description = "The repeat cycle the pass belongs to",
-        kind        = Held.ATTRIBUTE
     )
     dac: float = measured(
         description = (
@@ -158,6 +324,7 @@ class SampleSchema(DataFrameModel):
     )
     longitude: float = sourced(
         description = "Where the sample sits in degrees east, from -180 to 180",
+        in_range    = (-180, 180),
         kind        = Held.COORDINATE
     )
     mean_sea_surface_cnescls: float = measured(
@@ -172,10 +339,6 @@ class SampleSchema(DataFrameModel):
     ocean_tide_non_eq: float = measured(
         description =
             "The long-period tide in meters that the equilibrium tide leaves out"
-    )
-    pass_number: int = sourced(
-        description = "The pass within its repeat cycle",
-        kind        = Held.ATTRIBUTE
     )
     pole_tide: float = measured(
         description = "The pole tide in meters"
@@ -212,21 +375,12 @@ class SampleSchema(DataFrameModel):
     swh_karin: float = measured(
         description = "The significant wave height in meters"
     )
-    swh_karin_qual    : int = masked("swh_karin")
-    swh_karin_quality : str = banded("swh_karin_qual")
-    time              : Datetime("us", "UTC") = measured(
-        description = "The instant the sample was measured at, in UTC"
+    swh_karin_qual    : int     = masked("swh_karin")
+    swh_karin_quality : str     = banded("swh_karin_qual")
+    time              : Instant = measured(
+        description = "The instant the sample was measured at, in UTC",
+        nullable    = False
     )
-
-    class Config:
-        """
-        Sets the options the schema applies to the frame as a whole, reading
-        each column as the type its field declares and refusing a column the
-        schema never declared.
-        """
-
-        coerce = True
-        strict = True
 
     @classmethod
     def bands(cls) -> dict[str, str]:
@@ -243,31 +397,236 @@ class SampleSchema(DataFrameModel):
             if "band" in column.metadata
         }
 
-    @classmethod
-    def columns(cls) -> list[str]:
-        """
-        Lists the columns the table writes.
 
-        Returns:
-            Every column, in the order the schema declares them.
-        """
-        return list(cls.to_schema().columns)
+class TrackSchema(PartSchema):
+    """
+    The nadir track of every pass a fetch kept, one row per line of each
+    pass, naming where the point beneath the satellite sat when the line was
+    measured and which way the satellite flew.
+    """
 
-    @classmethod
-    def held(cls, kind: Held) -> list[str]:
-        """
-        Separates out the columns a granule holds as `kind`, which is a
-        variable, a coordinate, or an attribute.
-
-        Returns:
-            Those columns in sorted order, which is the order a fetch's
-            request records its variables in.
-        """
-        return sorted(
-            name
-            for name, column in cls.to_schema().columns.items()
-            if column.metadata.get("read") == kind
+    latitude_nadir: float = measured(
+        description = "Where the point beneath the satellite sat in degrees north"
+    )
+    longitude_nadir: float = measured(
+        description = (
+            "Where the point beneath the satellite sat in degrees east, from -180 "
+            "to 180"
+        ),
+        in_range = (-180, 180)
+    )
+    time: Instant = measured(
+        description = "The instant the line was measured at, in UTC",
+        nullable    = False
+    )
+    time_coverage_start: Instant = sourced(
+        description = (
+            "The instant the pass's granule begins, in UTC, which is the instant the "
+            "pass began wherever the granule holds the whole pass"
+        ),
+        kind = Held.ATTRIBUTE
+    )
+    velocity_heading: float = measured(
+        description = (
+            "The direction the satellite flew over the ground, in degrees clockwise "
+            "from true north"
         )
+    )
+
+    class Config:
+        """
+        Refuses a second row for one line of one pass.
+        """
+
+        unique = ["cycle_number", "pass_number", "time"]
 
 
-SampleFrame = DataFrame[SampleSchema]
+class CrossingSchema(PassSchema):
+    """
+    The crossings table, one row for each pass whose nadir track runs within
+    60 km of a gauge, naming the gauge, the pass, how far across the swath
+    the gauge sits, which half swath holds it, and when the swath crossed
+    it.
+    """
+
+    cross_track_distance: float = Field(
+        description = (
+            "The distance in meters of the gauge from the satellite's nadir track, "
+            "negative on its left side"
+        ),
+        in_range = (-Half.OUTER, Half.OUTER)
+    )
+    half_swath : str     = halved()
+    station    : str     = catalog_key()
+    time       : Instant = Field(
+        description = (
+            "The instant the line of the swath crossing the gauge was measured at, in "
+            "UTC"
+        )
+    )
+
+    class Config:
+        """
+        Refuses a second row for one gauge and one pass of one cycle.
+        """
+
+        unique = [KEY, "cycle_number", "pass_number"]
+
+    @classmethod
+    def covering(cls) -> Expr:
+        """
+        Matches a crossing of the 21-day orbit whose swath covers its gauge,
+        meaning one that holds the gauge in a half swath rather than in
+        the gap.
+        """
+        return cls.nominal() & col("half_swath").is_not_null()
+
+
+class CycleSchema(TableSchema):
+    """
+    The cycles table, one row for each cycle of the 21-day orbit from the
+    first the fetch kept a pass from to the last, naming the instant the
+    cycle began.
+    """
+
+    cycle_number : int     = cycled()
+    start        : Instant = Field(
+        description = "The instant the first pass of the cycle began, in UTC"
+    )
+
+    class Config:
+        """
+        Refuses a second row for one cycle.
+        """
+
+        unique = ["cycle_number"]
+
+
+class DistanceSchema(TableSchema):
+    """
+    The distances table, one row for each gauge and each pass of the 21-day
+    orbit whose nadir track runs within 60 km of it, naming how far across
+    the swath the gauge sits and which half swath holds it.
+    """
+
+    cross_track_distance: float = Field(
+        description = (
+            "The median distance in meters of the gauge from the pass's nadir track "
+            "over the cycles the fetch kept, negative on its left side"
+        ),
+        in_range = (-Half.OUTER, Half.OUTER)
+    )
+    half_swath  : str = halved()
+    pass_number : int = numbered()
+    station     : str = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one gauge and one pass.
+        """
+
+        unique = [KEY, "pass_number"]
+
+
+class GroundTrackSchema(TableSchema):
+    """
+    The ground tracks table, one row for each line of the nadir track of
+    every pass whose track runs within 60 km of a gauge, in the order the
+    satellite flew them, read from the cycle the fetch kept the most lines
+    of that pass from.
+    """
+
+    latitude: float = Field(
+        description = "Where the point beneath the satellite sat in degrees north"
+    )
+    longitude: float = Field(
+        description = (
+            "Where the point beneath the satellite sat in degrees east, from -180 "
+            "to 180"
+        ),
+        in_range = (-180, 180)
+    )
+    pass_number      : int   = numbered()
+    velocity_heading : float = Field(
+        description = (
+            "The direction the satellite flew over the ground, in degrees clockwise "
+            "from true north"
+        )
+    )
+
+
+class LookSchema(PassSchema):
+    """
+    The looks table, one row for each cycle of each pass whose swath covers
+    a gauge, from the first crossing the fetch kept to the last, naming when
+    the pass crossed the gauge or was due to and whether the fetched passes
+    hold the look.
+    """
+
+    seen: bool = Field(
+        description = (
+            "Whether the fetched passes hold the look, meaning a crossing of that "
+            "cycle whose swath covers the gauge"
+        )
+    )
+    station : str     = catalog_key()
+    time    : Instant = Field(
+        description = (
+            "The instant the pass crossed the gauge wherever the fetched passes hold "
+            "that crossing, or the instant it was due to otherwise, in UTC"
+        )
+    )
+
+    class Config:
+        """
+        Refuses a second row for one gauge and one pass of one cycle.
+        """
+
+        unique = [KEY, "cycle_number", "pass_number"]
+
+
+class CountSchema(TableSchema):
+    """
+    The counts table, one row for each gauge the station catalog holds,
+    counting the passes of the 21-day orbit whose swath covers it.
+    """
+
+    pass_numbers: List(Int64) = Field(
+        description = "Each pass number whose swath covers the gauge, in order"
+    )
+    passes: int = Field(
+        description = "The passes whose swath covered the gauge",
+        ge          = 0
+    )
+    passes_per_cycle: float = Field(
+        description = (
+            "The passes whose swath covered the gauge in an average cycle, "
+            "empty where no pass of the 21-day orbit covers any gauge"
+        ),
+        ge       = 0,
+        nullable = True
+    )
+    single_pass_number: bool = Field(
+        description = (
+            "Whether one pass number alone covers the gauge, which holds it at one "
+            "distance across the swath in every cycle"
+        )
+    )
+    station: str = catalog_key()
+
+    class Config:
+        """
+        Refuses a second row for one gauge.
+        """
+
+        unique = [KEY]
+
+
+CountFrame       = DataFrame[CountSchema]
+CrossingFrame    = DataFrame[CrossingSchema]
+CycleFrame       = DataFrame[CycleSchema]
+DistanceFrame    = DataFrame[DistanceSchema]
+GroundTrackFrame = DataFrame[GroundTrackSchema]
+LookFrame        = DataFrame[LookSchema]
+SampleFrame      = DataFrame[SampleSchema]
+TrackFrame       = DataFrame[TrackSchema]

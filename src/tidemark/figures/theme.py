@@ -1,5 +1,5 @@
 """
-Holds the look every chart the site embeds shares, gathered on `Theme`
+Holds the style every chart the site embeds shares, gathered on `Theme`
 from three records of its own, meaning the palette's colors and series, the
 `Faces` a chart sets its words in, and the `Chrome` the site's drawings set
 for their axis lines, ticks, line weight, and markers. A figure is drawn
@@ -24,11 +24,11 @@ from tidemark.identity.schemas import Palette
 
 class Chrome(BaseModel, extra="forbid", frozen=True):
     """
-    The width of each mark the site's drawings set, in points on a chart one
-    plate wide, which is one unit on a drawing. Each field is named for the
-    mark `docs/.vitepress/lib/shared/paint.ts` declares the same width on,
-    meaning the rail an axis stands on, the ring a marker draws, the short
-    and the long tick of the ladder, and the trace a line draws.
+    The width of each mark the site's drawings set, in points on a chart
+    one plate wide, which is one unit on a drawing. Each field is named for
+    the mark `docs/.vitepress/lib/shared/drawing/paint.ts` declares the same
+    width on, meaning the rail an axis stands on, the ring a marker draws,
+    the short and the long tick of the ladder, and the trace a line draws.
     """
 
     rail     : float = 1.0
@@ -73,6 +73,13 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     The family a chart and a page name the face by.
     """
 
+    font: str
+    """
+    The file the package ships the face as, under `fonts/` in a directory
+    of the family's own beside its license, which a chart registers and the
+    site's preview cards set their words in.
+    """
+
     package: str
     """
     The Fontsource package the site loads the face from.
@@ -93,6 +100,13 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     """
     The page that shows the face whole.
     """
+
+    @property
+    def file(self) -> Path:
+        """
+        Finds the file `font` names under the package's `fonts/`.
+        """
+        return files("tidemark.figures") / "fonts" / self.font
 
     @property
     def variable(self) -> bool:
@@ -135,6 +149,7 @@ class Faces(BaseModel, extra="forbid", frozen=True):
         entries   = ["wght.css"],
         fallback  = "mono",
         family    = "JetBrains Mono",
+        font      = "jetbrainsmono/JetBrainsMono-Regular.ttf",
         package   = "@fontsource-variable/jetbrains-mono",
         preloaded = False,
         sets      = "Code, and a chart's tick values",
@@ -145,6 +160,7 @@ class Faces(BaseModel, extra="forbid", frozen=True):
         entries   = ["opsz.css", "opsz-italic.css"],
         fallback  = "serif",
         family    = "Literata",
+        font      = "literata/Literata-Regular.ttf",
         package   = "@fontsource-variable/literata",
         preloaded = True,
         sets      = "Body text, and a chart's axis labels and legend",
@@ -155,6 +171,7 @@ class Faces(BaseModel, extra="forbid", frozen=True):
         entries   = ["400.css"],
         fallback  = "serif",
         family    = "Young Serif",
+        font      = "youngserif/YoungSerif-Regular.ttf",
         package   = "@fontsource/young-serif",
         preloaded = True,
         sets      = "Display text, titles, and the wordmark",
@@ -171,13 +188,13 @@ class Faces(BaseModel, extra="forbid", frozen=True):
     @staticmethod
     def fonts() -> list[Path]:
         """
-        Lists each face the package ships under `fonts/`, one directory per
-        family beside that family's license.
+        Lists the file of each face the package ships under `fonts/`, as
+        each face names it.
 
         Returns:
             The file of each face, sorted by path.
         """
-        return sorted((files("tidemark.figures") / "fonts").glob("*/*.ttf"))
+        return sorted(face.file for face in Faces().ordered)
 
     @computed_field
     @property
@@ -250,7 +267,7 @@ class Theme(BaseModel, extra="forbid", frozen=True):
         dark  = self.palette.shades["dark"]
         ink   = dark["ink"]
         ticks = {
-            "color"         : dark[self.palette.token("cashmere", "shown")],
+            "color"         : self.shown("cashmere"),
             "direction"     : "in",
             "labelcolor"    : dark["quiet"],
             "major.size"    : 7,
@@ -262,13 +279,13 @@ class Theme(BaseModel, extra="forbid", frozen=True):
 
         return RcParams(
             {
-                "axes.edgecolor"    : dark[self.palette.token("muted", "shown")],
+                "axes.edgecolor"    : self.shown("muted"),
                 "axes.facecolor"    : dark["page"],
                 "axes.grid"         : True,
                 "axes.labelcolor"   : ink,
                 "axes.labelsize"    : "large",
                 "axes.linewidth"    : self.chrome.rail,
-                "axes.prop_cycle"   : cycler(color=self.palette.cycle),
+                "axes.prop_cycle"   : cycler(color=self.palette.series_hexes),
                 "axes.spines.right" : False,
                 "axes.spines.top"   : False,
                 "axes.titlesize"    : "x-large",
@@ -287,16 +304,24 @@ class Theme(BaseModel, extra="forbid", frozen=True):
                 "patch.edgecolor"       : ink,
                 "text.color"            : ink,
                 "font.family"           : [self.faces.text.family],
-                **{f"{axis}tick.{key}": value for axis in "xy" for key, value in ticks.items()},
+                **{
+                    f"{axis}tick.{key}": value
+                    for axis in "xy"
+                    for key, value in ticks.items()
+                },
                 **{
                     f"boxplot.{part}": ink
                     for part in (
-                        "boxprops.color",
-                        "capprops.color",
-                        "flierprops.color",
-                        "flierprops.markeredgecolor",
-                        "whiskerprops.color"
+                        "boxprops.color", "capprops.color", "flierprops.color",
+                        "flierprops.markeredgecolor", "whiskerprops.color"
                     )
                 }
             }
         )
+
+    def shown(self, color: str) -> str:
+        """
+        Looks up the hex the dark scheme shows a mark of `color` in, the
+        ramp step that reads as a mark on the chart's ground.
+        """
+        return self.palette.shade(self.palette.token(color, "shown"), "dark")

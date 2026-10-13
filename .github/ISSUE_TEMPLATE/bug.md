@@ -15,4 +15,4 @@ assignees: ""
      description of it.
 
      The bug label is already set. Add a second label in the sidebar for the
-     area it affects if you know which one that is. -->
+     area it affects, if you know which one that is. -->

@@ -1,6 +1,6 @@
 [build-system]
 build-backend = "hatchling.build"
-requires      = ["hatchling==1.32.0"]
+requires      = ["hatchling==1.32.4"]
 
 [project]
 authors         = [
@@ -30,16 +30,27 @@ dependencies    = [
     "pyyaml",
     "requests",
     "rich",
-    "tinynetrc",
     "xarray"
 ]
-description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records."
+description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against the water levels Maine's tide gauges record."
+keywords        = [
+    "python",
+    "polars",
+    "remote-sensing",
+    "earth-observation",
+    "oceanography",
+    "geodesy",
+    "altimetry",
+    "swot",
+    "tides",
+    "flooding"
+]
 license         = "MIT AND OFL-1.1"
 license-files   = ["LICENSE.md", "src/tidemark/figures/fonts/*/OFL.txt"]
 name            = "tidemark"
 readme          = ".github/README.md"
 requires-python = ">=3.14"
-version         = "0.2.0"
+version         = "0.4.0"
 
 [project.scripts]
 tidemark = "tidemark.cli:app"
@@ -53,7 +64,6 @@ Repository    = "https://github.com/nucapstone/tidemark"
 dev = [
     "apache-hamilton[experiments]",
     "coverage",
-    "hypothesis",
     "minijinja",
     "prose-formatter",
     "pytest",
@@ -61,28 +71,35 @@ dev = [
     "pytest-randomly",
     "pytest-socket",
     "pytest-subprocess",
+    "pytest-xdist",
     "syrupy",
+    "time-machine",
+    "tomlkit",
     "tree-sitter",
     "tree-sitter-bash"
 ]
 
 [tool.coverage.html]
 directory = ".cache/coverage/py"
-extra_css = "docs/.vitepress/lib/shared/coverage.css"
+extra_css = "docs/.vitepress/lib/rendered/coverage.css"
 title     = "Python coverage of ${COMMIT-the working tree}"
 
 [tool.coverage.json]
 output = ".cache/coverage/py/coverage.json"
 
 [tool.coverage.report]
-fail_under   = 95
-precision    = 2
-show_missing = true
+fail_under                 = 95
+include_namespace_packages = true
+precision                  = 2
+show_missing               = true
 
 [tool.coverage.run]
 branch    = true
 data_file = ".cache/coverage/data"
 source    = [".claude/drafts", ".claude/hooks", "src/tidemark"]
+
+[tool.hatch.build]
+dev-mode-dirs = [".mise/tasks/gha", "src"]
 
 [tool.hatch.build.targets.sdist]
 only-include = [
@@ -110,9 +127,12 @@ first-party = ["drafts", "hooks", "tidemark"]
 addopts                  = [
     "--allow-unix-socket",
     "--disable-socket",
+    "--dist=loadscope",
     "--import-mode=importlib",
     "-m",
     "not network",
+    "--no-loadscope-reorder",
+    "--numprocesses=auto",
     "-ra",
     "--snapshot-dirname=fixtures"
 ]
@@ -140,8 +160,9 @@ build-constraint-dependencies = [
     "pathspec==1.1.1",
     "pluggy==1.6.0",
     "tomlkit==0.15.1",
-    "trove-classifiers==2026.6.1.19"
+    "trove-classifiers==2026.9.21.13"
 ]
+preview-features              = ["audit-command"]
 python-downloads              = "never"
 python-preference             = "only-system"
-required-version              = "==0.12.13"
+required-version              = "==0.12.23"

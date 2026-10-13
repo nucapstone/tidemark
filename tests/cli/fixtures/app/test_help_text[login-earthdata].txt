@@ -1,0 +1,35 @@
+Usage: tidemark login earthdata [OPTIONS]
+
+Logs in to NASA Earthdata, or names the source that already supplies a login.   
+
+Reads these sources in order:                                                   
+
+ • The EARTHDATA_TOKEN variable                                                 
+ • The EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair                           
+ • The urs.earthdata.nasa.gov entry in ~/.netrc                                 
+
+Prompts for a username and password when none of those is set, and when         
+Earthdata rejects the ~/.netrc entry, which the typed login then replaces.      
+Checks what is typed against Earthdata before writing that entry itself, leaving
+every other entry in the file as it was.                                        
+
+Prints the account it logged in as beside the day its token expires and how many
+days remain, and exits 1 when:                                                  
+
+ • Earthdata rejects the variable pair, which every fetch reads first           
+ • Earthdata rejects the login typed at the prompt                              
+ • The password typed cannot be written as a ~/.netrc line                      
+ • ~/.netrc holds a line the standard library cannot read                       
+ • The token has expired, does not decode, or carries no readable expiry        
+ • Nothing answers the prompt                                                   
+ • Earthdata cannot be reached at all
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --check  Reads the same sources without prompting and without writing        │
+│          ~/.netrc, names the one that supplies the login, and exits 1 when   │
+│          none of them does, when Earthdata rejects the one it found, when    │
+│          the token from EARTHDATA_TOKEN has expired, does not decode, or     │
+│          carries no readable expiry, or when Earthdata cannot be reached at  │
+│          all. The earthdata check in mise doctor project runs this mode.     │
+│          [default: False]                                                    │
+╰──────────────────────────────────────────────────────────────────────────────╯

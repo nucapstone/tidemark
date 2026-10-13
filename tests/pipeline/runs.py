@@ -11,7 +11,7 @@ from subprocess import CalledProcessError, check_output
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.runs   import Recorder, Revision, Run
-from tidemark.storage.cache   import Store
+from tidemark.storage.store   import Store
 
 
 def test_a_clean_clone_reads_as_its_commit_and_its_lockfile(clone: Store):
@@ -99,7 +99,8 @@ def test_a_revision_takes_what_git_prints_without_its_line_break():
     ).commit == "c0ffee"
 
 
-def test_the_record_reads_back_as_the_run_it_holds(clone: Store):
+@mark.usefixtures("clone")
+def test_the_record_reads_back_as_the_run_it_holds():
     """
     Asserts that what the recorder stores in place of Hamilton's
     configuration reads back as the run it was given.

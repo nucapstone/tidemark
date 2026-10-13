@@ -2,4 +2,4 @@
 #MISE confirm     = "Remove everything under data/ except data/provided/ and data/runs/?"
 #MISE description = "Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`"
 
-uv run --exact --locked tidemark clean
+tidemark clean

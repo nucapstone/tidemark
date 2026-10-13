@@ -3,17 +3,20 @@ import type { DetachedWindowAPI }                from 'happy-dom'
 import { test as base, vi }                      from 'vitest'
 import { nextTick }                              from 'vue'
 
+import { useMotion } from '../../theme/motion.ts'
+
 /**
  * An empty page on a stopped clock, in a window of the default size, whose
- * frames never fire and whose reader welcomes motion, which every component
- * test starts from. Every component the test mounts is taken off the page once
- * it ends.
+ * frames never fire and whose reader welcomes motion and has made no choice
+ * about the site's drawings, which every component test starts from. Every
+ * component the test mounts is taken off the page once it ends.
  */
 export const test = base.extend<{ page: void }>({
   page: [async ({ onTestFinished }, use) => {
     document.body.replaceChildren()
     browser().setViewport({ height: 768, width: 1024 })
-    browser().settings.device.prefersReducedMotion = 'no-preference'
+    await asking('no-preference')
+    useMotion().choice.value = null
     vi.useFakeTimers()
     vi.stubGlobal('requestAnimationFrame', vi.fn())
     onTestFinished(() => {
@@ -60,11 +63,78 @@ export async function asking(wanted: 'no-preference' | 'reduce'): Promise<void> 
 }
 
 /**
+ * Moves the keyboard's focus onto what `selector` finds on the page, or off
+ * whatever holds it where none is given, and waits for the page to answer.
+ */
+export async function focusing(selector?: string): Promise<void> {
+  const found = selector ? document.querySelector<HTMLElement>(selector) : null
+  if (found) found.focus()
+  else (document.activeElement as HTMLElement | null)?.blur()
+  await nextTick()
+}
+
+/**
+ * Holds the site's moving drawings, or plays them again, as the switch in the
+ * bar does, and waits for the page to answer.
+ *
+ * Args:
+ *   held: Whether the drawings hold rather than play.
+ */
+export async function holding(held = true): Promise<void> {
+  useMotion().choice.value = held ? 'paused' : 'playing'
+  await nextTick()
+}
+
+/**
  * The browser the page runs in, whose window and settings a test sets as a
  * reader's system would.
  */
 export const browser = (): DetachedWindowAPI =>
   (window as unknown as { happyDOM: DetachedWindowAPI }).happyDOM
+
+/**
+ * A click at `at` as a pointer of `kind` sends it, or, where no kind is given,
+ * a plain mouse event naming no pointer, as Safari before 18.2 sends a tap's.
+ */
+export const clicked = (at: MouseEventInit, kind?: string): MouseEvent =>
+  kind ? new PointerEvent('click', { ...at, pointerType: kind }) : new MouseEvent('click', at)
+
+/**
+ * Measures every path a drawing lays as a browser would, since happy-dom
+ * measures none, each path `step` long for every command its line runs
+ * through and each point along it standing as far across as it is along.
+ *
+ * Args:
+ *   step: How long each command of a path's line runs.
+ */
+export function measuring(step = 10): void {
+  vi.spyOn(SVGGeometryElement.prototype, 'getTotalLength')
+    .mockImplementation(function measured(this: Element) {
+      return (this.getAttribute('d')?.match(/[A-Z]/gu)?.length ?? 1) * step
+    })
+  vi.spyOn(SVGGeometryElement.prototype, 'getPointAtLength').mockImplementation(along =>
+    DOMPoint.fromPoint({ x: along, y: along / 2 }))
+}
+
+/**
+ * Holds every observer a component asks to be told whether an element is on
+ * the screen, and hands back what tells each of them the element has come onto
+ * it or gone off it and waits for the page to answer, since happy-dom tells no
+ * observer anything.
+ */
+export function seeing(): (shown: boolean) => Promise<void> {
+  const watching: IntersectionObserverCallback[] = []
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(told: IntersectionObserverCallback) { watching.push(told) }
+    disconnect(): void {}
+    observe(): void {}
+  })
+  return async shown => {
+    const entries = [{ isIntersecting: shown, time: 0 }] as unknown as IntersectionObserverEntry[]
+    for (const told of watching) told(entries, {} as IntersectionObserver)
+    await nextTick()
+  }
+}
 
 /**
  * Holds every element a component asks to be told the size of, and hands

@@ -1,0 +1,92 @@
+"""
+Defines the fixtures the task tests share, meaning `listed`, which answers
+the read of every page of a GitHub listing a task makes through `gh`,
+`load_task`, which imports a task script as a module, and `placed`, which
+puts a stand-in for a command a bash task runs ahead of the real one on
+the path.
+"""
+
+from common.tasks      import Lister, Placer, TaskLoader
+from importlib.util    import module_from_spec, spec_from_file_location
+from json              import dumps
+from os                import pathsep
+from pathlib           import Path
+from pytest            import Config, MonkeyPatch, TempPathFactory, fixture
+from pytest_subprocess import FakeProcess
+from task_io           import GhCall
+from types             import ModuleType
+
+
+@fixture
+def listed(fp: FakeProcess) -> Lister:
+    """
+    Answers the read of every page of a GitHub listing through `fp`.
+
+    Returns:
+        A function that registers the listing at a path as answering with
+        the pages it is given, wrapped in one array as `--slurp` wraps them,
+        and exiting with the status it is given.
+    """
+
+    def answer(path: str, *pages: list[dict], returncode: int = 0):
+        """
+        Registers the answer `gh` gives for the listing at `path`.
+        """
+        fp.register(
+            GhCall.listing(path).argv,
+            returncode = returncode,
+            stdout     = dumps(pages)
+        )
+
+    return answer
+
+
+@fixture(scope="session")
+def load_task(pytestconfig: Config) -> TaskLoader:
+    """
+    Imports a task script as a module, so a test calls that script's checks
+    directly.
+
+    Returns:
+        A loader taking a path under the worktree root.
+    """
+    def load(path: str) -> ModuleType:
+        """
+        Imports the script at `path` under the worktree root as a module
+        named for its file stem.
+        """
+        spec   = spec_from_file_location(Path(path).stem, pytestconfig.rootpath / path)
+        module = module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    return load
+
+
+@fixture
+def placed(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory) -> Placer:
+    """
+    Puts a folder of the test's own first on the path, apart from `tmp_path`
+    so a task run over a scratch copy there never lists it, and a command a
+    bash task runs reaches a stand-in written into it ahead of the real one.
+
+    Returns:
+        A function writing the shell script it is given, under `/bin/sh`, as
+        an executable stand-in for each command it names, and returning the
+        folder holding them.
+    """
+    folder = tmp_path_factory.mktemp("stand-ins")
+    monkeypatch.setenv("PATH", str(folder), prepend=pathsep)
+
+    def place(script: str, *names: str) -> Path:
+        """
+        Writes `script` as the stand-in for each of `names`.
+        """
+        for name in names:
+            stand_in = folder / name
+            stand_in.write_text(f"#!/bin/sh\n{script}", encoding="utf-8")
+            stand_in.chmod(0o755)
+
+        return folder
+
+    return place

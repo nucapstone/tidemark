@@ -11,16 +11,15 @@ the routing table goes unnoticed.
 
 from common.hooks import Payload, ROOT
 from pathlib      import Path
-from pytest       import MonkeyPatch, mark, param
+from pytest       import mark, param
 from re           import search, sub
-from types        import SimpleNamespace
 
 from drafts.rules   import Line
 from hooks.protocol import Advice
 
 ABOVE = {
     "class"   : "docs/class/cadence.md",
-    "unfiled" : "docs/unfiled/0.2/gauge-catalog.md"
+    "unfiled" : "docs/unfiled/gauge-catalog.md"
 }
 DENIALS = {
     "enter-worktree" : Payload.tool_call("EnterWorktree", {}),
@@ -44,8 +43,8 @@ REPOSITORY = {
     "merge"        : Payload.bash("git merge origin/main", ROOT),
     "pr"           : Payload.bash("gh pr edit 55 --body-file body.md", ROOT),
     "published"    : Payload.edit(ROOT / "docs/pages/index.md"),
-    "python"       : Payload.edit(ROOT / "src/tidemark/storage/cache.py"),
-    "session"      : Payload.session("startup"),
+    "python"       : Payload.edit(ROOT / "src/tidemark/storage/store.py"),
+    "session"      : Payload.session(),
     "skill"        : Payload.skill("build"),
     "tasks"        : Payload.edit(ROOT / ".mise/tasks/py/test"),
     "typescript"   : Payload.edit(ROOT / "docs/.vitepress/config.ts"),
@@ -112,7 +111,10 @@ def test_advice_carries_no_banned_mark_or_word(key: str, table: str):
     assert Line(text=getattr(Advice.declared(), table)[key]).outside_code.banned == []
 
 
-@mark.parametrize(("key", "payload"), sorted(REPOSITORY.items()))
+@mark.parametrize(
+    ("key", "payload"),
+    [param(key, payload, id=key) for key, payload in sorted(REPOSITORY.items())]
+)
 def test_every_repository_advisory_is_reachable(key: str, payload: Payload):
     """
     Pins that a payload naming a place inside the checkout still produces
@@ -134,30 +136,31 @@ def test_every_parent_level_advisory_is_reachable(
     assert key in Payload.edit(workspace / relative).verdict().advice
 
 
-def test_the_disk_advisory_is_reachable(monkeypatch: MonkeyPatch, workspace: Path):
+@mark.parametrize("free", [0], ids=["no-free-space"], indirect=True)
+@mark.usefixtures("workspace")
+def test_the_disk_advisory_is_reachable():
     """
     Pins that a session starting on a volume with no free space still
     produces the advisory naming what to clear, the one advisory that reads
     the machine rather than a path or a tool call.
     """
-    monkeypatch.setattr(
-        "hooks.sweep.disk_usage",
-        lambda path: SimpleNamespace(free=0)
-    )
-
-    assert "disk" in Payload.session("startup").verdict().advice
+    assert "disk" in Payload.session().verdict().advice
 
 
-def test_the_entry_advisory_is_reachable(workspace: Path):
+@mark.usefixtures("workspace")
+def test_the_entry_advisory_is_reachable():
     """
     Pins that a session whose workspace carries no `.claude` still produces
     the advisory naming what puts one there, the one advisory no path rule
     and no tool call reaches.
     """
-    assert "entry" in Payload.session("startup").verdict().advice
+    assert "entry" in Payload.session().verdict().advice
 
 
-@mark.parametrize(("key", "payload"), sorted(DENIALS.items()))
+@mark.parametrize(
+    ("key", "payload"),
+    [param(key, payload, id=key) for key, payload in sorted(DENIALS.items())]
+)
 def test_every_denial_is_reachable(key: str, payload: Payload):
     """
     Pins that each forbidden operation is still denied, the failure a change

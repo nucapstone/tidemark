@@ -2,9 +2,11 @@ import DefaultTheme                 from 'vitepress/theme-without-fonts'
 import { describe, expect, it, vi } from 'vitest'
 import { type VNode, isVNode }      from 'vue'
 
-import { Contours } from '../../theme/components/contours.ts'
-import { NotFound } from '../../theme/components/not-found.ts'
-import { Layout }   from '../../theme/layout.ts'
+import { Contours }     from '../../theme/components/front/contours.ts'
+import { Marquee }      from '../../theme/components/front/strip/marquee.ts'
+import { MotionSwitch } from '../../theme/components/motion.ts'
+import { NotFound }     from '../../theme/components/orbit/not-found.ts'
+import { Layout }       from '../../theme/layout.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
@@ -49,6 +51,11 @@ describe('the layout', () => {
     expect(slots()['home-hero-before']!().type).toBe(Contours)
   })
 
+  it('sets the switch that holds and plays the drawings at the bar’s end, after '
+   + 'the default theme’s own', () => {
+    expect(slots()['nav-bar-content-after']!().type).toBe(MotionSwitch)
+  })
+
   it('fills the page a missing address reaches with the site’s own, in place of the default theme’s', () => {
     expect(slots()['not-found']!().type).toBe(NotFound)
   })
@@ -71,9 +78,9 @@ describe('what a page closes on', () => {
 
 describe('the front page', () => {
   it('opens on the question itself, then carries the strip beneath it', () => {
-    const [opening, figure] = slots()['home-hero-after']!().children as VNode[]
+    const [opening, strip] = slots()['home-hero-after']!().children as VNode[]
     expect(classOf(opening)).toBe('tm-opening tm-two-ways')
-    expect(figure!.type).toBe('figure')
+    expect(strip!.type).toBe(Marquee)
   })
 
   it('asks the question first, then sets the two ways of answering it side by side', () => {
@@ -82,14 +89,5 @@ describe('the front page', () => {
     expect(classOf(ask)).toBe('tm-ask')
     const sides = (ways!.children as VNode[]).map(classOf)
     expect(sides).toStrictEqual(['tm-way tm-way-now', 'tm-way tm-way-asks'])
-  })
-
-  it('carries the strip beneath them, with its key in a caption below it', () => {
-    const [, figure]       = slots()['home-hero-after']!().children as VNode[]
-    const [plate, caption] = figure!.children as VNode[]
-    expect(plate!.props!.innerHTML).toContain('<svg')
-    expect(caption!.type).toBe('figcaption')
-    const [rack] = caption!.children as VNode[]
-    expect(classOf(rack)).toBe('tm-key-rack')
   })
 })

@@ -1,20 +1,24 @@
 """
 Pins the station table's schema and the series schema, covering the values
-each column accepts, the ones it refuses, and the columns each fills or
-leaves as text, beside the QARTOD codes a flag column holds.
+each column accepts, the ones it refuses, and the columns each fills
+or leaves as text, beside the QARTOD codes a flag column holds and the
+description every column of every table the package declares carries.
 """
 
 from collections.abc  import Callable
 from common.services  import erddap_readings
+from inspect          import getmembers, isclass
 from pandera.errors   import SchemaError
-from pandera.polars   import DataFrameModel
+from pandera.polars   import Column
 from polars           import DataFrame, Datetime, String, col, lit
 from polars.selectors import contains
 from pydantic         import ValidationError
-from pytest           import mark, raises
+from pytest           import mark, param, raises
 
+from tidemark.gauges         import frames
 from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import QartodFlag, SeriesSchema, StationSchema
+from tidemark.gauges.frames  import QartodFlag, SeriesSchema, TableSchema
+from tidemark.swot           import frames as swot_frames
 
 
 def readings(**columns: list[object]) -> DataFrame:
@@ -33,7 +37,7 @@ def readings(**columns: list[object]) -> DataFrame:
 
 def test_a_column_of_qartod_codes_filters_by_member():
     """
-    Asserts that a column holding the codes a gauge record carries compares
+    Asserts that a column holding the codes a gauge series carries compares
     against a member directly, so a filter names the flag rather than its
     number.
     """
@@ -44,13 +48,14 @@ def test_a_column_of_qartod_codes_filters_by_member():
 
 def test_a_series_carries_a_reading_the_server_left_empty():
     """
-    Asserts that an elevation the server wrote as its fill value passes
-    the schema, so the reading and its flags reach the stage that decides
-    whether to keep it.
+    Asserts that an elevation the server left empty passes the schema beside
+    the flag marking it missing.
     """
-    series = SeriesSchema.validate(readings(navd88_meters=[0.259, float("nan")]))
+    series = SeriesSchema.validate(
+        readings(navd88_meters=[0.259, None], qartod_qc_rollup=[1, QartodFlag.MISSING])
+    )
 
-    assert series["navd88_meters"].is_nan().to_list() == [False, True]
+    assert series["navd88_meters"].is_null().to_list() == [False, True]
 
 
 def test_a_series_fills_each_flag_column_its_dataset_never_published():
@@ -83,7 +88,7 @@ def test_a_series_refuses_a_code_or_a_column_it_does_not_declare(
     """
     Asserts that a flag code outside the ones QARTOD sets and a column the
     schema never declared both fail, so a server that starts writing either
-    raises rather than handing a later stage a value it cannot read.
+    raises rather than handing a later step a value it cannot read.
     """
     with raises(SchemaError):
         SeriesSchema.validate(readings(**stray))
@@ -116,22 +121,30 @@ def test_the_schema_refuses_a_value_its_column_does_not_accept(
         )
 
 
-@mark.parametrize("schema", [SeriesSchema, StationSchema])
-def test_every_column_the_schema_declares_carries_a_description(
-    schema: type[DataFrameModel]
-):
+@mark.parametrize(
+    "column",
+    [
+        param(column, id=f"{schema.__name__}.{name}")
+        for module in (frames, swot_frames)
+        for _, schema in getmembers(module, isclass)
+        if issubclass(schema, TableSchema) and schema.__module__ == module.__name__
+        for name, column in schema.to_schema().columns.items()
+    ]
+)
+def test_every_column_of_every_table_carries_a_description(column: Column):
     """
-    Asserts that each column says what it holds, so the schema is the one
-    place a reader learns the table without opening the site's data page.
+    Asserts that each column of each table the package declares says what it
+    holds, so the schema is the one place a reader learns the table without
+    opening the site's data page.
     """
-    assert all(column.description for column in schema.to_schema().columns.values())
+    assert column.description
 
 
 def test_the_schema_fills_a_supplied_column_the_table_lost():
     """
     Asserts that a column no service publishes comes back empty rather than
-    absent when the file no longer carries it, so every later stage reads
-    the same columns whatever the file holds.
+    absent when the file no longer carries it, so every later step reads the
+    same columns whatever the file holds.
     """
     stations = Catalog.shipped().stations.drop("survey_geoid")
 
@@ -175,8 +188,8 @@ def test_the_schema_raises_what_it_cannot_coerce_or_name(stray: Callable):
 def test_the_schema_refuses_a_noaa_row_missing_its_station_id():
     """
     Asserts that a row the CO-OPS metadata API supplied fails without the
-    station id NOAA operates it under, since that id is how the record is
-    fetched again.
+    station id NOAA operates it under, since that id is how the station's
+    metadata is fetched again.
     """
     with raises(ValidationError):
         Catalog(
@@ -188,8 +201,8 @@ def test_the_schema_refuses_a_noaa_row_missing_its_station_id():
 
 def test_the_schema_refuses_a_station_that_appears_twice():
     """
-    Asserts that a repeated station id fails, since every later stage reads
-    a gauge by that key and two rows under one key would read as one.
+    Asserts that a repeated station id fails, since every later step reads a
+    gauge by that key and two rows under one key would read as one.
     """
     stations = Catalog.shipped().stations
 

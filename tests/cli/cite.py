@@ -26,14 +26,15 @@ def test_cite_names_each_key_no_entry_holds_and_prints_no_definition(
 
 
 def test_cite_prints_each_definition_on_one_line_a_blank_line_apart(
-    capsys: CaptureFixture
+    capsys     : CaptureFixture,
+    references : Bibliography
 ):
     """
     Asserts that `tidemark cite` prints the definition each key's entry
     takes, in the order given and a blank line apart, each whole on one line
     whatever the terminal's width, as the task writes it on a page.
     """
-    studies = Bibliography.shipped().studies
+    studies = references.studies
     assert invoke("cite", "watson2011", "lichtman2025").code == 0
     assert capsys.readouterr().out == (
         f"{studies['watson2011'].definition}\n\n{studies['lichtman2025'].definition}\n"
@@ -42,11 +43,11 @@ def test_cite_prints_each_definition_on_one_line_a_blank_line_apart(
 
 def test_cite_refuses_a_call_naming_no_key():
     """
-    Asserts that a call naming no key exits 1 with the error that the
-    command requires an argument, rather than printing an empty line and
-    exiting 0.
+    Asserts that a call naming no key exits 2, the status cyclopts gives
+    a usage error, with the error that the command requires an argument,
+    rather than printing an empty line and exiting 0.
     """
     ran = invoke("cite")
 
-    assert ran.code == 1
+    assert ran.code == 2
     assert "requires an argument" in ran.errors

@@ -83,7 +83,7 @@ def link() -> Command:
     """
     Reads the `workspace:link` task.
     """
-    return Command((ROOT / ".mise/tasks/workspace/link").read_text(encoding="utf-8"))
+    return Command.read(ROOT / ".mise/tasks/workspace/link")
 
 
 @mark.parametrize("present", ["agents", "skills"])
@@ -169,8 +169,8 @@ def test_the_task_repoints_an_entry_another_worktree_made(
     link   : Command
 ):
     """
-    Pins that a run from a second worktree moves each link onto that
-    worktree rather than writing inside the link the first run left there.
+    Pins that a call from a second worktree moves each link onto that
+    worktree rather than writing inside the link the first call left there.
     """
     second = layout.checkout(slug="28-other")
 

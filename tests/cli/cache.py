@@ -4,11 +4,11 @@ what it says before one has happened.
 """
 
 from common.cli import invoke
+from pytest     import mark
 
-from tidemark.storage.cache import Store
 
-
-def test_cache_leaves_out_the_nodes_the_check_adds(clone: Store):
+@mark.usefixtures("clone")
+def test_cache_leaves_out_the_nodes_the_check_adds():
     """
     Asserts that the report names the steps a reader asked for without the
     unchecked result and the check's own outcome Hamilton files beside each
@@ -21,7 +21,8 @@ def test_cache_leaves_out_the_nodes_the_check_adds(clone: Store):
     assert "pandera"      not in output
 
 
-def test_cache_names_the_directory_and_says_no_step_keeps_a_result(clone: Store):
+@mark.usefixtures("clone")
+def test_cache_names_the_directory_and_says_no_step_keeps_a_result():
     """
     Asserts that `tidemark cache` names the cache directory and says every
     step runs again on each run, rather than printing an empty table, since
@@ -35,7 +36,8 @@ def test_cache_names_the_directory_and_says_no_step_keeps_a_result(clone: Store)
     assert "runs again on each run" in result.unwrapped
 
 
-def test_cache_reports_no_run_before_one_has_happened(data: Store):
+@mark.usefixtures("data")
+def test_cache_reports_no_run_before_one_has_happened():
     """
     Asserts that `tidemark cache` names the cache directory and says it
     holds no run rather than failing on an empty metadata store.
@@ -43,4 +45,4 @@ def test_cache_reports_no_run_before_one_has_happened(data: Store):
     result = invoke("cache")
 
     assert result.code == 0
-    assert "holds no run yet" in result.output
+    assert "holds no run yet" in result.unwrapped

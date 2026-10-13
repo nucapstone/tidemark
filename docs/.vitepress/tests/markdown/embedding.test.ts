@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { embedDrawings } from '../../lib/markdown/embedding.ts'
-import { PLATE_MARK }    from '../../lib/shared/paint.ts'
+import { PLATE_MARK }    from '../../lib/shared/drawing/paint.ts'
 import * as markup       from '../common/markup.ts'
 import { renderer }      from '../common/renderer.ts'
 
@@ -59,5 +59,25 @@ describe('drawing each figure into the page that embeds it', () => {
 
   it('leaves an image carrying no source at all to the rule it wrapped', () => {
     expect(imaged('', '')).toStrictEqual(['img', '', ''])
+  })
+})
+
+describe('leaving a drawing to the widget that opens on it', () => {
+  const PAGE = 'methods/schedule.md'
+  const page = (image: string, relativePath = PAGE): string =>
+    md.render(`Before it.\n\n${image}\n\nAfter it.`, { relativePath })
+
+  const IMAGE = '![The whole network](../figures/network_map.svg)'
+
+  it('drops the paragraph holding its image where the page places the widget, keeping the words around', () => {
+    expect(page(IMAGE)).toBe('<p>Before it.</p>\n<p>After it.</p>\n')
+  })
+
+  it('draws it as any figure on a page placing no widget that opens on it', () => {
+    expect(page(IMAGE, 'index.md')).toContain(`class="${PLATE_MARK} tr"`)
+  })
+
+  it('keeps a paragraph whose image shares it with words', () => {
+    expect(page(`${IMAGE} at rest`)).toContain(`class="${PLATE_MARK} tr"`)
   })
 })

@@ -11,6 +11,7 @@
 .tr-bench { fill: var(--tr-ground); stroke: var(--tr-sand); stroke-width: 1.6; stroke-linejoin: round; }
 .tr-bench-line { fill: none; stroke: var(--tr-sand); stroke-width: 0.9; stroke-dasharray: 2 3; }
 .tr-built { fill: none; stroke: var(--tr-ink); stroke-width: 3; stroke-linecap: round; }
+.tr-coast { fill: none; stroke: var(--tr-sand); stroke-width: 0.75; stroke-opacity: 0.8; vector-effect: non-scaling-stroke; }
 .tr-cone { stroke: none; }
 .tr-cone-stop { stop-color: var(--tr-stand); }
 .tr-craft { fill: var(--tr-ground); stroke: var(--tr-ink); stroke-width: 1.25; stroke-linejoin: round; }
@@ -20,24 +21,31 @@
 .tr-dotted { fill: none; stroke: var(--tr-deep); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 1.5 3.5; }
 .tr-edge { fill: none; stroke: var(--tr-accent); stroke-width: 2.25; }
 .tr-footprint { fill: none; stroke: var(--tr-accent); stroke-width: 4; stroke-opacity: 0.5; }
+.tr-gap { fill: none; stroke: var(--tr-faint); stroke-width: 1.2; stroke-dasharray: 2 2.5; vector-effect: non-scaling-stroke; }
+.tr-gauge-anchor { fill: var(--tr-stand); stroke: var(--tr-stand); }
+.tr-gauge-retired { fill: var(--tr-ground); stroke: var(--tr-faint); }
+.tr-gauge-target { fill: var(--tr-ground); stroke: var(--tr-stand); }
 .tr-glow { fill: none; stroke: var(--tr-accent); stroke-width: 9; stroke-opacity: 0.26; }
 .tr-ground { fill: none; stroke: var(--tr-ink); stroke-width: 1.25; stroke-linecap: round; }
+.tr-half { fill: var(--tr-accent); stroke: none; fill-opacity: 0.2; }
 .tr-halo { fill: var(--tr-ground); stroke: none; }
 .tr-key { overflow: visible; vertical-align: middle; }
 .tr-known { fill: none; stroke: var(--tr-deep); stroke-width: 1.5; }
 .tr-land { fill: color-mix(in oklch, var(--tr-shore) 38%, var(--tr-ground)); stroke: none; }
+.tr-land-wash { fill: var(--tr-shore); stroke: none; fill-opacity: 0.17; }
 .tr-lead { fill: none; stroke: var(--tr-ink); stroke-width: 1; stroke-opacity: 0.85; }
 .tr-lead-edge { fill: none; stroke: var(--tr-faint); stroke-width: 2; stroke-opacity: 0.2; }
 .tr-leader { fill: none; stroke: var(--tr-deep); stroke-width: 0.75; stroke-opacity: 0.75; }
 .tr-leg { fill: none; stroke: var(--tr-leg); stroke-width: 2; stroke-linecap: butt; }
 .tr-paper { fill: var(--tr-ground); stroke: var(--tr-faint); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.tr-pass-ring { fill: none; stroke: var(--tr-accent); stroke-width: 1.15; vector-effect: non-scaling-stroke; }
 .tr-pin { fill: var(--tr-accent); stroke: var(--tr-leg); stroke-width: 1; }
 .tr-rail { fill: none; stroke: var(--tr-faint); stroke-width: 1; }
 .tr-reach { fill: transparent; stroke: none; }
 .tr-ring { fill: none; stroke: var(--tr-pulse); stroke-width: 1.5; }
 .tr-sea { fill: var(--tr-trace); stroke: none; fill-opacity: 0.08; }
 .tr-sensor { fill: var(--tr-stand); stroke: none; }
-.tr-serif { fill: var(--tr-ink); font: italic 19px Georgia, "Times New Roman", serif; text-anchor: middle; }
+.tr-serif { fill: var(--tr-ink); font: italic 21px KaTeX_Math, Georgia, "Times New Roman", serif; text-anchor: middle; }
 .tr-shade { fill: none; stroke: var(--tr-faint); stroke-width: 3.25; stroke-linecap: butt; stroke-opacity: 0.3; }
 .tr-swath { stroke: none; }
 .tr-target { fill: var(--tr-ground); stroke: var(--tr-accent); stroke-width: 1.75; }

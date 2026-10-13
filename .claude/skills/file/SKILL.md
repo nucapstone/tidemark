@@ -1,21 +1,21 @@
 ---
 name: file
-description: File an unfiled tidemark spec as a GitHub issue, or replace the body of an issue already filed, which is the one route either change takes. Checks the draft through `drafts:lint` and the writing style, raises the approval modal, files or replaces the body, wires each `depends` entry as a blocking edge, and reads the issue back against the draft. Invoke when the user asks to file a spec, file a folder of specs, or edit an issue's body.
-argument-hint: <an unfiled spec's path such as docs/unfiled/0.3/landing-page.md, or an issue number such as 12>
+description: File an unfiled tidemark spec as a GitHub issue, or replace the body of an issue already filed, which is the one route either change takes. Checks the draft through `drafts:lint` and the writing style, raises the approval modal, files or replaces the body, wires each `depends` entry as a blocking edge, and reads the issue back against the draft. Invoke when the user asks to file a spec, file a folder of specs, file the weekly bump issue, or edit an issue's body.
+argument-hint: <an unfiled spec's path such as docs/unfiled/landing-page.md, bump for the weekly bump issue, or an issue number such as 12>
 ---
 
-You are filing an issue spec for `tidemark`, or replacing the body of an issue already filed. The target is **$ARGUMENTS**, where a path names an unfiled spec under the parent-level `docs/unfiled/` and a number names an issue on `nucapstone/tidemark`.
+You are filing an issue spec for `tidemark`, or replacing the body of an issue already filed. The argument is **$ARGUMENTS**, where a path names an unfiled spec under the parent-level `docs/unfiled/`, `bump` names the weekly bump issue, and a number names an issue on `nucapstone/tidemark`.
 
-This skill is the one route by which an issue is filed or its body is edited. The Bash hook therefore denies a `gh issue create` or a `gh issue edit` whose body arrives inline, through the editor, through the browser, or through a `gh api` write, and one whose `--body-file` fails the checks `drafts:lint` holds a spec to. A folder sweep runs this skill once per spec, filing each spec's blockers before the spec that names them.
+This skill is the one route by which an issue is filed or its body is edited. The Bash hook therefore denies a `gh issue create` or a `gh issue edit` whose body arrives inline, through the editor, through the browser, or through a `gh api` write, and one whose `--body-file` fails the checks `drafts:lint` holds a spec to. Several staged specs file through this skill one at a time, each spec's blockers before the spec that names them.
 
-The draft is published prose and takes the full conventions at `.claude/docs/writing-style.md` and `.claude/docs/spec-writing.md`, whereas a report to the user takes the narrower set at Talking to the User. The checks run adversarially, presuming the draft carries one violation the lint catches and one it cannot, so the reading pass in Step 1 runs even when the lint prints `clean`.
+The draft is published prose and takes the full conventions at `.claude/docs/writing-style.md` and `.claude/docs/spec-writing.md`, whereas a report to the user takes the narrower set at Talking to the User. The checks run adversarially, presuming the draft carries one violation the lint catches and one it cannot, so the reading round in Step 1 runs even when the lint prints `clean`.
 
 ## Hard Rules
 
 1. Nothing reaches GitHub before the approval modal in Step 2 returns its lead option, because creating an issue, replacing a body, and adding or removing a blocking edge each modify GitHub per `CLAUDE.md` → Agent Authorization, and no mode of any skill lifts that approval.
 2. A teammate's issue stands as filed, so a number naming an issue opened by anyone other than the login `gh api user --jq .login` prints is refused before anything else runs.
 3. The body travels as a file through `--body-file` and never inside a tool parameter, because a spec's `### Requirements` heading is a line opening on `#` after a newline, which `CLAUDE.md` → Hard Rules forbids in any tool parameter.
-4. Every file this skill creates sits in one `mktemp -d /tmp/tidemark-<N>-file.XXXXXX` directory per run, with the `<N>-` dropped for a spec not yet filed, and no step runs `rm`. The Bash tool keeps no variable between calls, so each later command names that directory by the path `mktemp` printed.
+4. Every file this skill creates sits in one `mktemp -d /tmp/tidemark-<N>-file.XXXXXX` directory per invocation, with the `<N>-` dropped for a spec not yet filed, and no step runs `rm`. The Bash tool keeps no variable between calls, so each later command names that directory by the path `mktemp` printed.
 
 ## The Draft
 
@@ -23,8 +23,15 @@ Every step reads one draft, meaning a Markdown file opening on the frontmatter `
 
 | **Argument** | **The Draft** |
 |---|---|
-| An unfiled spec's path | *The spec itself, under the parent-level `docs/unfiled/<milestone>/`* |
+| An unfiled spec's path | *The spec itself, under the parent-level `docs/unfiled/`* |
+| `bump` | *A scratch file holding `bump.md` beside this skill, the weekly bump issue's one fixed body, with each `<version>` it holds replaced by the version the one open milestone ships, such as `0.5.0` for `0.5`* |
 | An issue's number | *A scratch file holding the issue's title, labels, and blockers as frontmatter above its current body* |
+
+For `bump`, write the draft from the one open milestone, which stops unless exactly one milestone is open and no release carries its version yet, so a bump filed between publishing and the rollover never names the version just released:
+
+```bash
+scratch=$(mktemp -d /tmp/tidemark-file.XXXXXX) && version=$(gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq 'if length == 1 then .[0].title + ".0" else error("not one open milestone") end') && ! gh release view "$version" --repo nucapstone/tidemark > /dev/null 2>&1 && sed "s/<version>/$version/g" .claude/skills/file/bump.md > "$scratch/draft.md" && echo "$scratch $version"
+```
 
 For a number, confirm the issue's author against Hard Rule 2 and read its state, since Step 1 treats a closed issue's title differently:
 
@@ -57,10 +64,10 @@ Run each check below over the draft and fix what it finds in the draft itself, t
 
 ## Step 2: Present the Draft
 
-For a spec not yet filed, read the one open milestone, and stop where the query prints none or several, since filing takes the open milestone rather than the folder a spec sat in:
+For a spec not yet filed, read the one open milestone, which the read refuses unless exactly one is open, since filing takes the open milestone:
 
 ```bash
-gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq '.[].title'
+gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq 'if length == 1 then .[0].title else error("not one open milestone") end'
 ```
 
 Render the body exactly as it will file, then the title, each label, the open milestone for a new issue, and each blocker, as the turn's final text. For an issue number, render the difference between the current body and the draft in place of the milestone. Then raise the approval modal per `/build` → The Approval Modal, leading with **File the issue** or **Replace the body** and carrying **Stop here**. A reply that reshapes the draft sends it back through Step 1 and presents it again.
@@ -91,7 +98,7 @@ gh issue edit <N> --repo nucapstone/tidemark --body-file <scratch>/body.md
 
 ## Step 4: Wire the Blockers
 
-Add a blocking edge for each `depends` entry the issue does not already carry, through `addBlockedBy` per `.claude/docs/issue-deps.md` → Confirming the Mutation and Adding a Blocker. For an issue number, also remove each edge whose entry the draft dropped, through `removeBlockedBy` per Removing a Blocker in the same file.
+Add a blocking edge for each `depends` entry the issue does not already carry, through `gh issue edit <N> --repo nucapstone/tidemark --add-blocked-by <M>` per `.claude/docs/issue-deps.md` → Adding a Blocker, one call per edge. For an issue number, also remove each edge whose entry the draft dropped, through `--remove-blocked-by` per Removing a Blocker in the same file.
 
 ## Step 5: Read the Issue Back
 
@@ -111,7 +118,7 @@ Treat the issue as unfiled until each comparison below matches the draft, and fi
 
 3. Compare the blockers against the `depends` entries through the query at `.claude/docs/gh-retrieval.md` → Reading an Issue's Dependencies.
 
-Then clear the local copy per `.claude/docs/git-workflow.md` → Documentation Ceremony. For a spec not yet filed, replace its slug with the new number in the `depends` of every other spec under `docs/unfiled/`, so a slug there always names a spec still unfiled, then move the spec into the scratch directory with `mv`, leaving the filed issue as the only copy. Nothing reads the scratch directory after the read-back, so rename it as junk for the sweep that clears it:
+Then clear the local copy per `.claude/docs/git-workflow.md` → Documentation Ceremony. For a spec not yet filed, replace its slug with the new number in the `depends` of every other spec under `docs/unfiled/`, so a slug there always names a spec still unfiled, then move the spec into the scratch directory with `mv`, leaving the filed issue as the only copy. The bump issue's draft already sits there, and `bump.md` stays beside this skill for the next week. Nothing reads the scratch directory after the read-back, so rename it as junk for the sweep that clears it:
 
 ```bash
 mv <scratch> <scratch>.junk

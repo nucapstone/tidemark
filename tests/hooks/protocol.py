@@ -34,7 +34,7 @@ def test_a_rule_key_the_table_lacks_is_rejected():
         Advice.parsed(declared)
 
 
-def test_reply_appends_an_advisorys_details_after_its_own_text():
+def test_reply_appends_the_details_of_an_advisory_after_its_own_text():
     """
     Pins that the text a verdict holds under an advisory's key follows that
     advisory's own text in the reply, while an advisory holding none reads
@@ -82,15 +82,15 @@ def test_reply_joins_advisories_under_the_payload_event():
 
 def test_reply_records_nothing_until_the_caller_delivers_it():
     """
-    Pins that rendering a reply leaves the ledger untouched, so a caller
-    that only inspects one does not consume the advisory, and that
-    `delivered` is what marks it.
+    Pins that building a reply leaves the ledger untouched, so a caller that
+    only inspects one does not consume the advisory, and that `delivered` is
+    what marks it.
     """
-    verdict  = Verdict(advice=("commit",))
-    rendered = [Payload.from_agent().reply(verdict) for _ in range(2)]
-    marked   = Payload.from_agent().context("commit")
+    verdict = Verdict(advice=("commit",))
+    built   = [Payload.from_agent().reply(verdict) for _ in range(2)]
+    marked  = Payload.from_agent().context("commit")
 
-    assert (rendered[0] == rendered[1] is not None, marked is not None) == (True, True)
+    assert (built[0] == built[1] is not None, marked is not None) == (True, True)
 
 
 def test_reply_repeats_a_denial():

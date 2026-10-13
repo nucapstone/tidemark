@@ -1,12 +1,12 @@
 ---
 name: style
-description: Style pass on Python source in a tidemark worktree, running the formatter for mechanical form, resolving every finding it reports, and reviewing only what the formatter cannot decide, applying fixes as it reads
+description: Style round on Python source in a tidemark worktree, running the formatter for mechanical form, resolving every finding it reports, and reviewing only what the formatter cannot decide, applying fixes as it reads
 argument-hint: <scope, e.g. "src/tidemark/gauges/" or "everything uncommitted on 12/gauge-catalog">
 ---
 
-You are performing a style pass on `tidemark` Python source. The scope is: **$ARGUMENTS**
+You are performing a style round on `tidemark` Python source. The scope is: **$ARGUMENTS**
 
-`mise format` owns mechanical form, so this pass never hand-checks alignment, blank lines, import grouping, call or signature layout, collection shape, docstring framing, line length, or alphabetization. It runs the formatter, resolves each finding `mise check` reports, and then reads for the short list of things the tool cannot decide. Any prose this skill produces follows `.claude/docs/writing-style.md` → Talking to the User.
+`mise format` owns mechanical form, so this round never hand-checks alignment, blank lines, import grouping, call or signature layout, collection shape, docstring framing, line length, or alphabetization. It runs the formatter, resolves each finding `mise lint` reports, and then reads for the short list of things the tool cannot decide. Any prose this skill produces follows `.claude/docs/writing-style.md` → Talking to the User.
 
 Run every step in sequence, exactly as written.
 
@@ -26,7 +26,7 @@ Show the user the raw output and the exact command that produced it, capturing t
 ## Step 3: Resolve the Findings
 
 ```bash
-mise check
+mise lint
 ```
 
 What remains after formatting is a lint finding, since a lint rule never rewrites a line, and the `🪻 Prose` row of `🌊 CI` fails the pull request on any of them, so each one is resolved in the source or held out with a scoped directive rather than left standing:
@@ -53,4 +53,4 @@ Read each file in full once and fix, as you read, the things `.claude/docs/pytho
 
 ## Step 5: Summary
 
-List what the formatter rewrote and what you changed by judgment, per file, and name any finding you held out with a directive and why. A clean file is reported in one line. This skill applies its fixes as it reads, so it holds no approval gate, and when `/build` invoked it the build continues into its next pass in the same turn.
+List what the formatter rewrote and what you changed by judgment, per file, and name any finding you held out with a directive and why. A clean file is reported in one line. This skill applies its fixes as it reads, so it holds no approval gate, and when `/build` invoked it the build continues into its next round in the same turn.

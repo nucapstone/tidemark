@@ -1,6 +1,6 @@
 import type { PageData } from 'vitepress'
 
-import type { Opening } from '../shared/content-schemas.ts'
+import type { Opening } from '../shared/site/content-schemas.ts'
 import { SOURCES }      from './sources.ts'
 
 export const CLOSING_KEY = 'closing'

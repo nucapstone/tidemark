@@ -1,0 +1,158 @@
+.tm-coast {
+  position      : relative;
+  border        : var(--tm-hairline);
+  border-radius : 8px;
+  background    : var(--vp-c-bg-alt);
+  padding       : 0.5rem;
+}
+
+.tm-coast-frame { position: relative; }
+
+/* The key stands in the plate's lower right corner, clear of the rail the plate draws at its foot. */
+.tm-chart-key {
+  right  : 0.7rem;
+  bottom : 4.6%;
+}
+
+/* The hue a gauge's kind takes, on its mark, on its row in the key, on its card, and on the
+   schedule page's chips and rows alike, beside the ramp step of it the kind's words take. */
+:is(.tm-mark-key-row, .tm-pin).tr-anchor,
+.tm-station-anchor,
+.tm-gauge-anchor {
+  --tm-stand      : var(--tm-celadon-shown);
+  --tm-stand-text : var(--tm-celadon-text);
+}
+
+:is(.tm-mark-key-row, .tm-pin).tr-target,
+.tm-station-target,
+.tm-gauge-target {
+  --tm-stand      : var(--tm-apricot-shown);
+  --tm-stand-text : var(--tm-apricot-text);
+}
+
+.tm-coast-plate svg {
+  display : block;
+  width   : 100%;
+  height  : auto;
+}
+
+/* The water carries the tone and the land is left as paper, so the gauges sit on the edge
+   between the two, which is where they are. Words set on a map take the water as their halo. */
+:root { --tm-coast-water: color-mix(in oklch, var(--tm-toronto) 9%, var(--vp-c-bg)); }
+
+.dark { --tm-coast-water: color-mix(in oklch, var(--tm-toronto) 22%, var(--vp-c-bg)); }
+
+.tm-coast-sea { fill: var(--tm-coast-water); }
+
+.tm-coast-land { fill: var(--vp-c-bg); }
+
+.tm-coast .tm-shore { pointer-events: none; }
+
+.tm-chart .tm-shore .tr-ground { stroke-opacity: 0.3; }
+
+.tm-pin { cursor: pointer; }
+
+/* A seat also takes the drawings' halo, which paints it in a file `mise draw` writes, while this
+   rule outranks the halo wherever the site draws a pin. */
+.tm-pin .tm-pin-seat {
+  fill                       : var(--vp-c-bg);
+  stroke                     : color-mix(in srgb, var(--tm-stand) 45%, transparent);
+  stroke-width               : 1;
+  transition-duration        : var(--tm-time-hover);
+  transition-property        : fill, stroke, stroke-width;
+  transition-timing-function : var(--tm-glide);
+}
+
+/* A gauge NOAA has removed keeps the mark of its own kind and takes a broken seat, since
+   what changed is that it stopped reporting rather than what it was there for. */
+.tm-pin-retired .tm-pin-seat { stroke-dasharray: 3 2.5; }
+
+.tm-pin:is(:hover, :focus-visible) .tm-pin-seat,
+.tm-coast-plate .tm-pin[data-open] .tm-pin-seat,
+.tm-cycle-held .tm-pin-seat {
+  fill   : color-mix(in srgb, var(--tm-stand) 26%, var(--vp-c-bg));
+  stroke : var(--tm-stand);
+}
+
+/* A gauge grows from its own center under the pointer, so an anchor's cross and a target's
+   dot read as reached alike, and the gauge whose card is open holds that size while it is up.
+   Its reach stays the size it was drawn, and since the reach is the widest part of the pin, the
+   pin measures the same grown or not and its card never shifts as the gauge grows. */
+.tm-coast-plate .tm-pin {
+  &:focus-visible { outline: none; }
+
+  > :not(.tr-reach) {
+    transform-box    : fill-box;
+    transform-origin : center;
+    transition       : transform var(--tm-time-move) var(--tm-glide);
+  }
+
+  &:is(:hover, :focus-visible, [data-open]) > :not(.tr-reach) { transform: scale(var(--tm-grown)); }
+
+  &[data-open] .tm-pin-seat { stroke-width: 1.6; }
+}
+
+.tm-coast-rest {
+  margin     : 0.3rem 0 0.1rem;
+  text-align : center;
+  text-wrap  : balance;
+  color      : var(--vp-c-text-2);
+}
+
+.tm-station {
+  --tm-card-hue  : var(--tm-stand);
+  pointer-events : none;
+  width          : min(20rem, calc(100vw - 1.5rem));
+}
+
+:is(.tm-station-name, .tm-station-where) { display: block; }
+
+.tm-station-name {
+  padding     : 0.5rem 0.8rem 0.4rem;
+  color       : var(--tm-stand-text);
+  font-family : var(--tm-font-display);
+  font-size   : 0.95rem;
+}
+
+.tm-station-where { padding: 0 0.8rem 0.55rem; }
+
+/* The coordinates sit on the card's own surface rather than on the band's tint, which is
+   what lets a reader take the digits at the size they are set in. */
+.tm-station-coords {
+  display              : inline-block;
+  border-radius        : 3px;
+  background           : var(--vp-c-bg-elv);
+  padding              : 0.12rem 0.4rem;
+  font-family          : var(--vp-font-family-mono);
+  font-size            : 0.64rem;
+  letter-spacing       : 0.06em;
+  color                : var(--vp-c-text-2);
+  font-variant-numeric : tabular-nums;
+}
+
+.tm-station-facts {
+  display               : grid;
+  grid-template-columns : 5rem minmax(0, 1fr);
+  align-items           : baseline;
+  gap                   : 0.15rem 0.6rem;
+  margin                : 0;
+  padding               : 0.6rem 0.8rem;
+  font-size             : 0.72rem;
+
+  /* A label sits on the first baseline of the value beside it, since the two are set in
+     different faces at different sizes and no other alignment puts them on one line. */
+  dt { color: var(--vp-c-text-2); }
+
+  dd {
+    margin        : 0;
+    color         : var(--vp-c-text-1);
+    overflow-wrap : anywhere;
+  }
+}
+
+.tm-station-says {
+  margin    : 0;
+  padding   : 0.55rem 0.8rem;
+  font-size : 0.76rem;
+  color     : var(--vp-c-text-2);
+}

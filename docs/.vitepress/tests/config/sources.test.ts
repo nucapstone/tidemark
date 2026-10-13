@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { CLOSES }           from '../../lib/config/openings.ts'
 import { SOURCES, besides } from '../../lib/config/sources.ts'
-import { FOCUSES }          from '../../lib/shared/paint.ts'
-import { pageFile }         from '../common/pages.ts'
+import { FOCUSES }          from '../../lib/shared/drawing/paint.ts'
+import { fileOf }           from '../../lib/shared/site/routes.ts'
 
 describe('the four sources', () => {
   it('holds one for each source the drawing numbers', () => {
@@ -18,7 +18,7 @@ describe('the four sources', () => {
 
   it.each(SOURCES)('$title leads to a page the site builds, under the name its route reads', source => {
     expect(source.page).toLeadToAPage()
-    expect(pageFile(source.page)).toBe(source.file)
+    expect(fileOf(source.page)).toBe(source.file)
   })
 
   it.each(SOURCES)('$title says what its source is in a full sentence', source => {

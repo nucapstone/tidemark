@@ -1,7 +1,7 @@
 import { type Rgb, blend, rgb, wcagContrast } from 'culori'
 
-import { inkAt }    from '../../lib/shared/contours.ts'
-import { DEPTHS }   from '../../lib/shared/front-schemas.ts'
+import { inkAt }    from '../../lib/shared/front/contours.ts'
+import { DEPTHS }   from '../../lib/shared/front/schemas.ts'
 import * as palette from '../../lib/shared/palette.ts'
 import { range }    from '../../lib/shared/svg.ts'
 

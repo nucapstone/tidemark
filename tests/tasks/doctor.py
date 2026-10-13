@@ -7,14 +7,17 @@ Each case runs its check out of `.mise/config.toml` as a `Command`, so a
 case cannot drift from the declaration it is about.
 """
 
-from common.hooks import Command, ROOT
+from common.hooks import Command, MISE, ROOT
 from pathlib      import Path
 from pytest       import mark, param
 
 
 @mark.parametrize(
     "check",
-    [param(check, id=name) for name, check in Command.checks().items() if "uv run" in check.run]
+    [param(
+        check,
+        id = name
+    ) for name, check in Command.checks().items() if "uv run" in check.run]
 )
 def test_a_check_running_uv_fails_a_clone_without_a_venv(
     check    : Command,
@@ -29,3 +32,13 @@ def test_a_check_running_uv_fails_a_clone_without_a_venv(
     (ROOT / "pyproject.toml").copy_into(tmp_path)
 
     assert (check.ran(tmp_path).returncode, (tmp_path / ".venv").exists()) == (1, False)
+
+
+def test_the_venv_hint_clears_the_environment_before_syncing():
+    """
+    Pins that the `venv` check's hint runs `uv venv --clear` ahead of `uv
+    sync`, since `uv sync` alone keeps a `.venv` whose interpreter still
+    meets `requires-python`.
+    """
+    hint = MISE["doctor"]["checks"]["venv"]["hint"]
+    assert hint.index("uv venv --clear") < hint.index("uv sync")

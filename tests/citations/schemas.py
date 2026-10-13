@@ -175,7 +175,7 @@ def test_an_entry_out_of_the_form_a_citation_reads_is_refused(
         bibliography(text, tmp_path)
 
 
-def test_every_entry_the_bibliography_holds_reads_as_a_study():
+def test_every_entry_the_bibliography_holds_reads_as_a_study(references: Bibliography):
     """
     Asserts that each entry `docs/references.bib` holds reads under its own
     key, so no entry the pages cite is left out of the studies.
@@ -190,10 +190,12 @@ def test_every_entry_the_bibliography_holds_reads_as_a_study():
         if line.startswith("@")
     ]
 
-    assert list(Bibliography.shipped().studies) == keys
+    assert list(references.studies) == keys
 
 
-def test_the_definition_citing_a_study_shows_is_the_one_its_entry_takes():
+def test_the_definition_citing_a_study_shows_is_the_one_its_entry_takes(
+    references: Bibliography
+):
     """
     Asserts that the worked example in `.github/CONTRIBUTING.md` → Citing
     a Study is exactly the definition `lichtman2025`'s entry takes, so the
@@ -202,7 +204,40 @@ def test_the_definition_citing_a_study_shows_is_the_one_its_entry_takes():
     """
     shown = Path(".github/CONTRIBUTING.md").read_text(encoding="utf-8")
 
-    assert f"\n{Bibliography.shipped().studies['lichtman2025'].definition}\n" in shown
+    assert f"\n{references.studies['lichtman2025'].definition}\n" in shown
+
+
+def test_the_listed_studies_name_each_one_as_its_citation_does(tmp_path: Path):
+    """
+    Asserts that `listed` sets out each study in the order of its key,
+    naming its authors the way its citation does, beside its year, title,
+    and journal.
+    """
+    studied = bibliography(
+        text = entry("Smith, Anna and Jones, Ben and Brown, Cy").replace(
+            "smith2024",
+            "zhu2025"
+        )
+        + entry("Smith, Anna"),
+        tmp_path = tmp_path
+    )
+
+    assert studied.listed == [
+        {
+            "authors" : "Smith",
+            "journal" : "Ocean Science",
+            "key"     : "smith2024",
+            "title"   : "Tides Along a Coast",
+            "year"    : "2024"
+        },
+        {
+            "authors" : "Smith et al.",
+            "journal" : "Ocean Science",
+            "key"     : "zhu2025",
+            "title"   : "Tides Along a Coast",
+            "year"    : "2024"
+        }
+    ]
 
 
 def test_unknown_names_each_key_no_entry_holds_in_order(tmp_path: Path):

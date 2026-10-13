@@ -1,4 +1,16 @@
-min_version = "2026.9.12"
+min_version = "2026.10.3"
+
+[doctor.checks.activated]
+description = "`mise` is activated in the shell, which is what puts `.mise/bin` on the path"
+hint        = '''On macOS, run `curl -fsSL https://mise.run/zsh | sh`, and on Linux, WSL included, run `curl -fsSL https://mise.run/bash | sh`, then open a new terminal, since activation reaches only a shell started after it. Where `mise` came from elsewhere, such as Homebrew, run `echo 'eval "$(mise activate zsh)"' >> ~/.zshrc`, or the bash form with `~/.bashrc`, in place of the installer.'''
+run         = "mise doctor --json | jq -e .activated"
+timeout     = "5s"
+
+[doctor.checks.aviso]
+description = "An AVISO+ login, where one is saved, opens a SWOT Level 3 file on AVISO's THREDDS server, and a clone saving none passes while the login is optional"
+hint        = "Once the `venv` check passes, run `mise run data:login:aviso` to save the login again, or check that the account lists the SWOT Level 3 products under My products on https://www.aviso.altimetry.fr/en/my-aviso-plus.html."
+run         = "test -d .venv && uv run --no-sync tidemark login aviso --check"
+timeout     = "30s"
 
 [doctor.checks.clone]
 description = "The clone carries its full history rather than a shallow copy of it"
@@ -7,19 +19,19 @@ run         = '''test "$(git rev-parse --is-shallow-repository)" = false'''
 timeout     = "5s"
 
 [doctor.checks.coops]
-description = "The NOAA CO-OPS Data API answers, so a fetch can read the reference gauge records"
-hint        = "Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning the fetch."
+description = "The NOAA CO-OPS Data API answers, so a catalog rebuild can read each NOAA station's metadata"
+hint        = "Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning `mise run data:catalog`."
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://api.tidesandcurrents.noaa.gov/api/prod/"
 timeout     = "15s"
 
 [doctor.checks.earthdata]
 description = "A NASA Earthdata login is available and has not expired"
-hint        = "Once the `urs` and `venv` checks pass, run `mise run data:login` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well."
-run         = "test -d .venv && uv run --no-sync tidemark login --check"
+hint        = "Once the `urs` and `venv` checks pass, run `mise run data:login:earthdata` to save a login to `~/.netrc`, since a failure in either of those checks fails this one as well."
+run         = "test -d .venv && uv run --no-sync tidemark login earthdata --check"
 timeout     = "30s"
 
 [doctor.checks.erddap]
-description = "The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauge records"
+description = "The NERACOOS ERDDAP answers, so a fetch can read the low-cost gauges' series"
 hint        = "Check https://data.neracoos.org/erddap/status.html for an outage before rerunning the fetch."
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://data.neracoos.org/erddap/index.html"
 timeout     = "15s"
@@ -30,14 +42,26 @@ hint        = "Check https://dashboard.hohonu.io/ for an outage before rerunning
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://dashboard.hohonu.io/"
 timeout     = "15s"
 
+[doctor.checks.jq]
+description = "`jq` is installed, which `.claude/hooks/hook.sh` reads each hook payload's `cwd` through"
+hint        = "On Ubuntu, WSL included, run `sudo apt install -y jq`, and elsewhere install it through the system's package manager."
+run         = "command -v jq"
+timeout     = "5s"
+
 [doctor.checks.lockfile]
-description = "`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare"
-hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest."
+description = "`uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and each task script's own lockfile resolve what their manifests declare, and no published advisory names a package version `uv.lock`, a script's lockfile, or `docs/bun.lock` pins"
+hint        = "Run `mise run lock:sync` to re-resolve every lockfile against its manifest, or move a package a published advisory names to the version the advisory gives as fixed. Where `uv audit` or `bun audit` could not reach its advisory database, rerun once the network is back."
 run         = "mise run lock:check"
 timeout     = "30s"
 
+[doctor.checks.opendap]
+description = "PO.DAAC's OPeNDAP service answers, so a fetch can request the lines of each SWOT pass near the gauges"
+hint        = "Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch."
+run         = "curl --fail --max-time 10 --output /dev/null --silent https://opendap.earthdata.nasa.gov/"
+timeout     = "15s"
+
 [doctor.checks.podaac]
-description = "PO.DAAC's archive answers, so a fetch can download the SWOT passes near the gauges"
+description = "PO.DAAC's archive answers, so a fetch can download the whole of each SWOT pass the OPeNDAP service does not serve"
 hint        = "Check https://podaac.jpl.nasa.gov/ for an outage notice before rerunning the fetch."
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://archive.swot.podaac.earthdata.nasa.gov/"
 timeout     = "15s"
@@ -50,7 +74,7 @@ timeout     = "15s"
 
 [doctor.checks.venv]
 description = "`.venv` was built on the interpreter `.mise/config.toml` pins"
-hint        = "Run `mise x -- uv sync`, which builds `.venv` on the interpreter `mise` pins."
+hint        = "Run `mise x -- uv venv --clear` and then `mise x -- uv sync`, which rebuild `.venv` on the interpreter `mise` pins, since `uv sync` alone keeps a `.venv` whose interpreter still meets `requires-python`."
 run         = '''test -d .venv && test "$(uv run --no-sync python -c "import sys; print(sys.base_prefix)")" = "$(python -c "import sys; print(sys.prefix)")"'''
 timeout     = "10s"
 
@@ -63,12 +87,13 @@ timeout     = "5s"
 [env]
 HAMILTON_AUTOLOAD_EXTENSIONS = "0"
 HOOKS_STATE_DIR              = "{{config_root}}/.cache/ledger"
-HYPOTHESIS_STORAGE_DIRECTORY = "{{config_root}}/.cache/hypothesis"
+MPLCONFIGDIR                 = "{{config_root}}/.cache/matplotlib"
 NODE_COMPILE_CACHE           = "{{config_root}}/.cache/node"
 PROSE_CACHE_DIR              = "{{config_root}}/.cache/prose"
 PYTHONPATH                   = "{{config_root}}/.claude"
 PYTHONPYCACHEPREFIX          = "{{config_root}}/.cache/pycache"
 UV_LOCKED                    = "1"
+_.path                       = ".mise/bin"
 
 [settings]
 auto_install = false
@@ -96,7 +121,8 @@ locked = true
 [tools]
 "aqua:lycheeverse/lychee" = "0.24.2"
 bun                       = "1.4.2"
-gh                        = "2.101.0"
-node                      = "26.9.0"
-python                    = "3.14.6"
-uv                        = "0.12.13"
+gh                        = "2.102.0"
+node                      = "26.10.0"
+python                    = "3.14.8"
+uv                        = "0.12.23"
+zizmor                    = "1.30.1"

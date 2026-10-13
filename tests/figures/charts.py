@@ -13,7 +13,7 @@ from pathlib           import Path
 from pytest            import fixture, mark, param, raises
 
 from tidemark.figures.charts import Chart
-from tidemark.storage.cache  import Store
+from tidemark.storage.store  import Store
 
 
 @fixture
@@ -47,7 +47,8 @@ def test_drawn_draws_under_the_theme_and_saves_once_the_block_ends(figures: Path
     assert (figures / "chart.png").read_bytes().startswith(b"\x89PNG")
 
 
-def test_drawn_lays_out_the_grid_it_is_given(figures: Path):
+@mark.usefixtures("figures")
+def test_drawn_lays_out_the_grid_it_is_given():
     """
     Asserts `drawn` hands the grid it is given to `Figure.subplots`, so a
     two by two chart yields its four axes.
@@ -81,7 +82,9 @@ def test_label_sets_every_tick_value_in_the_numeral_face(axes: Axes):
     ticks = [*axes.get_xticklabels(), *axes.get_yticklabels()]
 
     assert {tuple(text.get_fontfamily()) for text in ticks} == {("JetBrains Mono",)}
-    assert {tuple(text.get_fontfamily()) for text in axes.get_legend().get_texts()} == {("Literata",)}
+    assert {tuple(
+        text.get_fontfamily()
+    ) for text in axes.get_legend().get_texts()} == {("Literata",)}
 
 
 def test_label_sets_the_title_in_young_serif_and_keeps_the_labels(axes: Axes):

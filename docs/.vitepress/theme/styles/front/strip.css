@@ -1,0 +1,216 @@
+/* The key's tiles begin where the surface beneath the drawing has eased out. */
+.tm-strip {
+  margin-bottom  : 3.5rem;
+  display        : flex;
+  flex-direction : column;
+  gap            : 1.5rem;
+  width          : 100vw;
+  margin-inline  : calc(50% - 50vw);
+}
+
+/* The drawing lays the sheer surface across the whole window, easing it in above the drawing and out
+   below it, so the water fades behind the drawing rather than stopping at an edge, while the key's
+   tiles beneath it stand on bubbles of their own. */
+.tm-strip-plate {
+  border-image-outset : 1.5rem 100vw;
+  border-image-slice  : 0 fill;
+  border-image-source : linear-gradient(transparent, var(--tm-sheer, var(--vp-c-bg)) 1.5rem calc(100% - 1.5rem), transparent);
+}
+
+/* The edges fade out short of the first place the pass reads, so every place stands at full strength. */
+.tm-strip-plate > svg {
+  display    : block;
+  width      : 100%;
+  height     : auto;
+  mask-image : linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+}
+
+/* The key takes the default theme's home column, which the reading order, the data, and the team below
+   it stand in. */
+.tm-strip figcaption {
+  box-sizing     : border-box;
+  width          : 100%;
+  max-width      : 80rem;
+  margin-inline  : auto;
+  padding-inline : 1.5rem;
+
+  @media (width >= 40rem) { padding-inline: 3rem; }
+
+  @media (width >= 60rem) { padding-inline: 4rem; }
+}
+
+/* The key sets each entry on a tile of its own, five abreast where the window has room for them. */
+.tm-key-tiles {
+  display               : grid;
+  grid-template-columns : repeat(5, minmax(0, 1fr));
+  gap                   : 16px;
+  margin                : 0;
+  padding               : 0;
+  list-style            : none;
+}
+
+/* A tile is its own layer, so the wash a lit tile takes lies beneath its words. */
+.tm-key-tile {
+  position       : relative;
+  isolation      : isolate;
+  display        : flex;
+  flex-direction : column;
+  min-width      : 0;
+  padding        : 8px;
+
+  > * { transition: opacity var(--tm-time-fade) var(--tm-glide); }
+}
+
+/* The well sits one inset in from its tile, so its corner is concentric with the tile's. */
+.tm-key-well {
+  position      : relative;
+  display       : grid;
+  flex          : none;
+  place-items   : center;
+  height        : 96px;
+  border-radius : 4px;
+  background    : var(--vp-c-bg-alt);
+}
+
+.tm-key-drawn svg {
+  display : block;
+  width   : 60px;
+  height  : 64px;
+}
+
+/* A length's letter stands beside its swatch, as the drawing sets it beside the length itself. */
+.tm-key-letter {
+  position    : absolute;
+  top         : 50%;
+  left        : calc(50% + 13px);
+  font-size   : 26px;
+  line-height : 1;
+  translate   : 0 -56%;
+}
+
+/* The words start as far in from the tile's edge as a bubble sets its content. */
+.tm-key-words { padding: 16px; }
+
+.tm-key-tile .tm-key-head { line-height: 24px; }
+
+.tm-key-told {
+  margin      : 8px 0 0;
+  font-size   : 14px;
+  font-weight : 500;
+  line-height : 24px;
+  color       : var(--vp-c-text-2);
+  text-wrap   : pretty;
+}
+
+/* A lit tile takes a hairline ring and a wash in the paint its marks are drawn in. */
+.tm-key-tile::before {
+  content        : '';
+  position       : absolute;
+  inset          : 0;
+  z-index        : -1;
+  border-radius  : inherit;
+  background     : color-mix(in srgb, var(--tm-key-hue) 9%, transparent);
+  box-shadow     : inset 0 0 0 1px color-mix(in srgb, var(--tm-key-hue) 55%, transparent);
+  opacity        : 0;
+  pointer-events : none;
+  transition     : opacity var(--tm-time-fade) var(--tm-glide);
+}
+
+.tm-key-lit::before { opacity: 1; }
+
+/* A tile the keyboard's focus stands on rings in the full paint of its own marks. */
+.tm-key-tile:focus-visible {
+  outline: none;
+
+  &::before {
+    opacity    : 1;
+    box-shadow : inset 0 0 0 2px var(--tm-key-hue);
+  }
+}
+
+/* The rest of the key dims its tiles' contents rather than the tiles, so each bubble keeps the water
+   out from beneath its words. */
+.tm-key-lighting .tm-key-tile:not(.tm-key-lit) > * { opacity: 0.45; }
+
+/* While a reader points at an entry, every mark the key names but that entry's dims as the error
+   frames' focus dims, and the water, the datum, and the dock stand as they are. */
+.tm-strip-plate [data-entry] { transition: opacity var(--tm-time-fade) var(--tm-glide); }
+
+.tm-strip[data-lit] .tm-strip-plate [data-entry] { opacity: 0.22; }
+
+.tm-strip[data-lit='h'] .tm-strip-plate [data-entry~='h'],
+.tm-strip[data-lit='d'] .tm-strip-plate [data-entry~='d'],
+.tm-strip[data-lit='z'] .tm-strip-plate [data-entry~='z'],
+.tm-strip[data-lit='place'] .tm-strip-plate [data-entry~='place'],
+.tm-strip[data-lit='pass'] .tm-strip-plate [data-entry~='pass'] { opacity: 1; }
+
+/* A narrower window sets the three lengths above the pass's two. */
+@media (width < 80rem) {
+  .tm-key-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+  .tm-key-tile { grid-column: span 3; }
+
+  .tm-key-tile:has(.tm-key-letter) { grid-column: span 2; }
+}
+
+/* A phone sets the entries one beneath another, each well a square at its tile's left. */
+@media (width < 48rem) {
+  .tm-key-tiles { grid-template-columns: minmax(0, 1fr); }
+
+  .tm-key-tile,
+  .tm-key-tile:has(.tm-key-letter) {
+    display               : grid;
+    grid-column           : auto;
+    grid-template-columns : 88px minmax(0, 1fr);
+    align-items           : start;
+  }
+
+  .tm-key-well { height: 88px; }
+
+  .tm-key-drawn svg {
+    width  : 45px;
+    height : 48px;
+  }
+
+  .tm-key-letter {
+    left      : calc(50% + 10px);
+    font-size : 21px;
+  }
+
+  .tm-key-words { padding: 6px 16px 10px; }
+
+  .tm-key-tile .tm-key-name { white-space: normal; }
+
+  .tm-key-told { margin-top: 4px; }
+}
+
+/* A row of a key, which the network page sets beside its map. */
+.tm-key {
+  display               : grid;
+  grid-template-columns : 30px 1fr;
+  gap                   : 0 0.9rem;
+  align-content         : start;
+  align-items           : start;
+}
+
+.tm-key-mark {
+  display  : inline-flex;
+  overflow : visible;
+  grid-row : span 2;
+}
+
+.tm-key-head {
+  margin : 0;
+  color  : var(--vp-c-text-1);
+}
+
+.tm-key-name { white-space: nowrap; }
+
+.tm-key-says {
+  grid-column : 2;
+  margin      : 0.35rem 0 0;
+  font-size   : 0.88rem;
+  line-height : 1.55;
+  color       : var(--vp-c-text-2);
+  text-wrap   : pretty;
+}

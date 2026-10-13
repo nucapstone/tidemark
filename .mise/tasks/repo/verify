@@ -1,0 +1,17 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "verify"
+#MISE depends     = [
+#MISE   "gha:lint",
+#MISE   "lock:check",
+#MISE   "py:lint",
+#MISE   "py:cover",
+#MISE   "repo:audit",
+#MISE   "site:build",
+#MISE   "site:cover",
+#MISE   "site:scour",
+#MISE   "site:linkcheck",
+#MISE   "site:lint",
+#MISE   "site:proof",
+#MISE   "site:typecheck"
+#MISE ]
+#MISE description = "Run the full local CI sweep"

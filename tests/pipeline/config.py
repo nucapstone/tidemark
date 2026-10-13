@@ -1,5 +1,6 @@
 """
-Pins `PipelineConfig`'s contract and the `Span` a fetch covers, covering:
+Pins `PipelineConfig`'s contract and the `Span` a series is read
+over, covering:
 
 - The `pyproject.toml` table it reads, and the precedence a typed value
   takes over that table
@@ -9,37 +10,23 @@ Pins `PipelineConfig`'s contract and the `Span` a fetch covers, covering:
 - The order a box names its edges in
 - The order a list of names has to hold
 - The kebab-case spelling each field takes in the file
-- The name a span gives its cache, the order its days have to run in, and
-  the instants that bound it
+- The order a span's days have to run in, and the instants that bound it
 """
 
-from contextlib import chdir
-from datetime   import UTC, date, datetime
-from fnmatch    import fnmatch
-from pathlib    import Path
-from polars     import DataFrame, Int64
-from pydantic   import TypeAdapter, ValidationError
-from pytest     import mark, param, raises
+from common.tasks import ManifestWriter
+from contextlib   import chdir
+from datetime     import UTC, date, datetime
+from fnmatch      import fnmatch
+from pathlib      import Path
+from polars       import DataFrame, Int64
+from pydantic     import TypeAdapter, ValidationError
+from pytest       import mark, param, raises
 
 from tidemark.pipeline.config import Box, Days, Names, PipelineConfig, Quality, Reference, Span, Variant, to_kebab
-from tidemark.storage.cache   import Store
 
 
-def settings(table: str):
-    """
-    Writes a `pyproject.toml` beside the package's own `data/` whose
-    `[tool.tidemark]` table holds `table`.
-
-    Args:
-        table: The lines of the table, each a kebab-case key and its value.
-    """
-    (Store.repository() / "pyproject.toml").write_text(
-        f"[tool.tidemark]\n{table}\n",
-        encoding = "utf-8"
-    )
-
-
-def test_a_coast_distance_reaching_the_radius_is_refused(data: Store):
+@mark.usefixtures("data")
+def test_a_coast_distance_reaching_the_radius_is_refused():
     """
     Asserts that a coast distance at or above the search radius is reported
     against the pair, since a sample sits within the radius of a gauge on
@@ -51,7 +38,8 @@ def test_a_coast_distance_reaching_the_radius_is_refused(data: Store):
         PipelineConfig(min_coast_distance_m=500, radius_m=500)
 
 
-def test_a_name_outside_the_shape_earthdata_registers_is_refused(data: Store):
+@mark.usefixtures("data")
+def test_a_name_outside_the_shape_earthdata_registers_is_refused():
     """
     Asserts that a collection name carrying a character no Earthdata short
     name uses is reported against the setting.
@@ -60,7 +48,8 @@ def test_a_name_outside_the_shape_earthdata_registers_is_refused(data: Store):
         PipelineConfig(collection_short_name="SWOT L2 LR SSH")
 
 
-def test_a_quality_the_product_never_publishes_is_refused(data: Store):
+@mark.usefixtures("data")
+def test_a_quality_the_product_never_publishes_is_refused():
     """
     Asserts that a flag outside the four the SWOT handbook names is reported
     against the setting.
@@ -85,7 +74,8 @@ def test_a_list_of_names_out_of_sorted_order_is_refused(names: list[str]):
         TypeAdapter(Names).validate_python(names)
 
 
-def test_a_radius_reaching_past_the_reach_is_refused(data: Store):
+@mark.usefixtures("data")
+def test_a_radius_reaching_past_the_reach_is_refused():
     """
     Asserts that a search radius wider than the distance a fetch keeps a
     sample within is reported against the pair of settings, while a radius
@@ -99,7 +89,8 @@ def test_a_radius_reaching_past_the_reach_is_refused(data: Store):
 
 
 @mark.parametrize("field", ["min_coast_distance_m", "radius_m", "reach_m"])
-def test_a_distance_below_zero_is_refused(data: Store, field: str):
+@mark.usefixtures("data")
+def test_a_distance_below_zero_is_refused(field: str):
     """
     Asserts that every distance shares the bound the `Meters` alias
     declares, so a negative radius is reported where it is set rather than
@@ -132,7 +123,8 @@ def test_field_names_carry_their_kebab_key(field: str, key: str):
 
 
 @mark.parametrize("named", ["bad", "degraded", "good", "suspect"])
-def test_each_quality_the_handbook_names_is_accepted(data: Store, named: str):
+@mark.usefixtures("data")
+def test_each_quality_the_handbook_names_is_accepted(named: str):
     """
     Asserts that each of the four qualities the SWOT handbook names reaches
     the setting.
@@ -140,7 +132,8 @@ def test_each_quality_the_handbook_names_is_accepted(data: Store, named: str):
     assert PipelineConfig(quality_flag=named).quality_flag == named
 
 
-def test_a_setting_cannot_move_once_it_is_read(data: Store):
+@mark.usefixtures("data")
+def test_a_setting_cannot_move_once_it_is_read():
     """
     Asserts that the settings are frozen, so no step reading them can move a
     value another step has already read.
@@ -180,19 +173,21 @@ def test_a_span_of_one_day_is_accepted():
     assert TypeAdapter(Days).validate_python(span) == span
 
 
-def test_a_typed_value_outranks_the_file(data: Store):
+@mark.usefixtures("data")
+def test_a_typed_value_outranks_the_file(manifest: ManifestWriter):
     """
     Asserts that a value passed in, which is what a `--radius-m` flag
     supplies, wins over the file while the rest of the table still applies.
     """
-    settings("radius-m = 250\nmin-coast-distance-m = 40")
+    manifest("[tool.tidemark]\nradius-m = 250\nmin-coast-distance-m = 40\n")
     config = PipelineConfig(radius_m=1234)
 
     assert config.radius_m             == 1234
     assert config.min_coast_distance_m == 40
 
 
-def test_falls_back_to_the_defaults_without_a_file(data: Store):
+@mark.usefixtures("data")
+def test_falls_back_to_the_defaults_without_a_file():
     """
     Asserts that a run finding no `pyproject.toml` beside the package's own
     `data/` takes every field's own default.
@@ -206,12 +201,13 @@ def test_falls_back_to_the_defaults_without_a_file(data: Store):
     assert config.reference             is Reference.NAVD88
 
 
-def test_reads_the_table(data: Store):
+@mark.usefixtures("data")
+def test_reads_the_table(manifest: ManifestWriter):
     """
     Asserts that a field the `[tool.tidemark]` table sets reaches the model
     and that a field the table leaves out keeps its default.
     """
-    settings('radius-m = 250\nreference = "ellipsoid"')
+    manifest('[tool.tidemark]\nradius-m = 250\nreference = "ellipsoid"\n')
     config = PipelineConfig()
 
     assert config.radius_m             == 250
@@ -219,38 +215,16 @@ def test_reads_the_table(data: Store):
     assert config.min_coast_distance_m == 0
 
 
-def test_refuses_a_key_the_model_does_not_declare(data: Store):
+@mark.usefixtures("data")
+def test_refuses_a_key_the_model_does_not_declare(manifest: ManifestWriter):
     """
     Asserts that `extra="forbid"` turns a misspelled or retired key in the
     table into an error rather than a silently ignored line.
     """
-    settings("radius-km = 5")
+    manifest("[tool.tidemark]\nradius-km = 5\n")
 
     with raises(ValidationError, match="radius-km"):
         PipelineConfig()
-
-
-@mark.parametrize(
-    "span, name",
-    [
-        param(
-            Span(date(2026, 1, 1), date(2026, 6, 30)),
-            "2026-01-01--2026-06-30",
-            id = "months"
-        ),
-        param(
-            Span(date(2026, 3, 9), date(2026, 3, 9)),
-            "2026-03-09--2026-03-09",
-            id = "day"
-        )
-    ]
-)
-def test_a_span_names_its_cache_as_an_iso_interval(name: str, span: Span):
-    """
-    Asserts that a span names its directory as its first and last day in ISO
-    8601 joined by a double hyphen, a span of one day naming that day twice.
-    """
-    assert span.name == name
 
 
 def test_the_box_stays_a_tuple_that_names_its_edges():
@@ -269,13 +243,17 @@ def test_the_box_stays_a_tuple_that_names_its_edges():
     assert box.north   == 45.2
 
 
-def test_the_file_is_read_from_the_install_record(data: Store, tmp_path: Path):
+@mark.usefixtures("data")
+def test_the_file_is_read_from_the_install_record(
+    manifest : ManifestWriter,
+    tmp_path : Path
+):
     """
     Asserts that the table is read from the `pyproject.toml` beside the
     package's own `data/` rather than from the working directory, so a run
     from a subdirectory reads the same choices.
     """
-    settings("radius-m = 375")
+    manifest("[tool.tidemark]\nradius-m = 375\n")
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
 
@@ -336,3 +314,20 @@ def test_each_kind_of_file_matches_only_its_own_names(variant: Variant):
         name,
         variant.granules
     )] == [variant]
+
+
+@mark.parametrize("member", [*Quality, *Reference], ids=str)
+def test_each_band_and_reference_states_its_meaning_as_a_sentence(
+    member: Quality | Reference
+):
+    """
+    Asserts that every quality band and every reference states what it means
+    as one capitalized sentence closing on a period, and that each band
+    but good closes on the band JPL D-56407 reads its flags as, so a band's
+    words cannot name another band's flags.
+    """
+    assert member.meaning[0].isupper()
+    assert member.meaning.endswith(".")
+    assert member in {Quality.GOOD, *Reference} or member.meaning.endswith(
+        f"reads as {member}."
+    )

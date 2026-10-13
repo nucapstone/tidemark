@@ -4,7 +4,7 @@ through `gh api`, split into its options and operands and read for whether
 it sets an issue's body around `/file`, which the rule in `hooks.bash`
 denies. `Pflag` reads each command's options as `gh` does, from tables that
 follow `gh issue create --help`, `gh issue edit --help`, and `gh api --help`
-on `gh` 2.101.0.
+on `gh` 2.102.0.
 """
 
 from collections.abc import Mapping, Sequence
@@ -119,8 +119,9 @@ class Gh:
             valued = {
                 "--assignee", "--attach", "--blocked-by", "--blocking", "--body",
                 "--body-file", "--label", "--milestone", "--parent", "--project",
-                "--recover", "--repo", "--template", "--title", "--type", "-F",
-                "-R", "-T", "-a", "-b", "-l", "-m", "-p", "-t"
+                "--recover", "--repo", "--template", "--title", "--type",
+                "-F", "-R", "-T", "-a", "-b",
+                "-l", "-m", "-p", "-t"
             }
         ),
 
@@ -135,11 +136,13 @@ class Gh:
             },
             valued = {
                 "--add-assignee", "--add-blocked-by", "--add-blocking", "--add-label",
-                "--add-project", "--add-sub-issue", "--attach", "--body", "--body-file",
-                "--milestone", "--parent", "--remove-assignee", "--remove-blocked-by",
+                "--add-project", "--add-sub-issue", "--attach",
+                "--body", "--body-file", "--milestone",
+                "--parent", "--remove-assignee", "--remove-blocked-by",
                 "--remove-blocking", "--remove-label", "--remove-project",
-                "--remove-sub-issue", "--repo", "--title", "--type", "-F", "-R", "-b",
-                "-m", "-t"
+                "--remove-sub-issue", "--repo", "--title",
+                "--type", "-F", "-R",
+                "-b", "-m", "-t"
             }
         )
     }

@@ -1,7 +1,0 @@
-#!/usr/bin/env -S bash -euo pipefail
-#MISE alias       = "dev"
-#MISE depends     = ["site:install"]
-#MISE description = "Serve docs/ with hot reloading for local editing"
-#MISE dir         = "docs"
-
-node_modules/.bin/vitepress dev "$@"

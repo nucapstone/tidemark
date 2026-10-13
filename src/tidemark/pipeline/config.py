@@ -4,8 +4,8 @@ SWOT fetch read as a field with a default, a note on where that default
 comes from, and the values it accepts. `tidemark run` renders each field
 as a command-line flag, and a `[tool.tidemark]` table in the repository's
 `pyproject.toml` sets a field for every run. `Span` holds the first and the
-last day a fetch covers, and a field typed `Days` refuses a span that ends
-before it starts.
+last day a series is read over, and a field typed `Days` refuses a span that
+ends before it starts.
 """
 
 from datetime          import UTC, date, datetime, time, timedelta
@@ -16,7 +16,7 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
 from typing import Annotated, NamedTuple, Self
 
-from tidemark.storage.cache import Store
+from tidemark.storage.store import Store
 
 type Days       = Annotated[Span, AfterValidator(Span.ordered)]
 type Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.]+$")]
@@ -43,12 +43,36 @@ class Quality(StrEnum):
     GOOD     = auto()
     SUSPECT  = auto()
 
+    @property
+    def meaning(self) -> str:
+        """
+        States which values of the quality flag fall in the band, as
+        `banded` reads them.
+        """
+        match self:
+            case Quality.BAD:
+                return "A flag of 2³¹ or more, which JPL D-56407 reads as bad."
+            case Quality.DEGRADED:
+                return (
+                    "A flag from 2³⁰ up to 2³¹ − 1, which JPL D-56407 reads as "
+                    "degraded."
+                )
+            case Quality.GOOD:
+                return (
+                    "A flag of 0, the band the handbook names as the one a reader "
+                    "would normally use."
+                )
+            case Quality.SUSPECT:
+                return (
+                    "A flag from 1 up to 2³⁰ − 1, which JPL D-56407 reads as "
+                    "suspect."
+                )
+
     @classmethod
     def banded(cls, flag: str) -> Expr:
         """
         Reads the quality band each value of the bit mask in `flag` falls
-        in, where JPL D-56407 reads 0 as good, a value below 2**30 as
-        suspect, one below 2**31 as degraded, and any larger one as bad.
+        in, over the values each band's `meaning` states.
 
         Returns:
             The band as text, empty wherever the flag holds nothing.
@@ -85,17 +109,16 @@ otherwise count positions.
 """
 
 
-# Subclassing the functional form leaves the class body free to add `name`.
+# Subclassing the functional form leaves the class body free to add `instants` and
+# `ordered`.
 class Span(NamedTuple("Span", [("start", date), ("end", date)])):
     """
-    The first and the last day a fetch covers, both counted in UTC and both
-    taken whole, so the span runs from the start of the first day to the end
-    of the last.
+    The first and the last day a series is read over, both counted in UTC
+    and both taken whole, so the span runs from the start of the first day
+    to the end of the last.
 
-    `name` gives the directory the fetch caches into, so a cache path and
-    the task that fills it spell the span alike, `instants` gives the two
-    instants that bound it, and `ordered` checks the span on behalf of any
-    field typed `Days`.
+    `instants` gives the two instants that bound it, and `ordered` checks
+    the span on behalf of any field typed `Days`.
     """
 
     # No instance dictionary, so a span holds its two days and nothing else.
@@ -117,19 +140,6 @@ class Span(NamedTuple("Span", [("start", date), ("end", date)])):
             datetime.combine(self.end + timedelta(days=1), time(tzinfo=UTC))
         )
 
-    @property
-    def name(self) -> str:
-        """
-        Joins the two days into an ISO 8601 interval, separated by the
-        double hyphen ISO 8601-1:2019 permits in place of its usual slash,
-        which a path would read as a directory separator.
-
-        Returns:
-            The name of the directory a fetch over this span caches into,
-            such as `2026-01-01--2026-06-30`.
-        """
-        return f"{self.start}--{self.end}"
-
     def ordered(self) -> Self:
         """
         Checks that the span ends on or after the day it starts.
@@ -147,26 +157,25 @@ class Span(NamedTuple("Span", [("start", date), ("end", date)])):
 
 class Reference(StrEnum):
     """
-    Names the height reference a SWOT height and a gauge reading are both
-    converted to before they are compared.
-
-    - `ELLIPSOID` converts the gauge reading to a height above the WGS 84
-      ellipsoid, which is the ellipsoid the SWOT product reports its own
-      heights against
-    - `NAVD88` converts the SWOT height to NAVD 88, first from the ITRF14
-      frame to NAD 83(2011), and then through the GEOID18 model
-
-    JPL's `SWOT Reference Frame, Geodetic Coordinates, Reference Surfaces,
-    and Tides` states that SWOT products through Version D adopt ITRF14 as
-    their reference frame and WGS 84 as their reference ellipsoid. NGS's
-    GEOID18 computation page gives NAD 83(2011) as the frame the model reads
-    its input coordinates in over the conterminous United States, which is
-    why the conversion passes through that frame rather than reaching NAVD
-    88 from ITRF14 directly.
+    Names a height reference, whose `meaning` states the surface each one
+    names.
     """
 
     ELLIPSOID = auto()
     NAVD88    = auto()
+
+    @property
+    def meaning(self) -> str:
+        """
+        States the surface the reference names.
+        """
+        match self:
+            case Reference.ELLIPSOID:
+                return (
+                    "The WGS 84 ellipsoid, which the SWOT product reports its own "
+                    "heights above."
+                )
+            case Reference.NAVD88: return "NAVD 88, the datum the gauge series use."
 
 
 class Variant(StrEnum):
@@ -236,35 +245,29 @@ class PipelineConfig(
     """
     The version of the collection that Earthdata publishes, which the granule
     search sends beside the collection's name. PO.DAAC ends each Version D
-    collection's short name with the same letter this setting carries, so
-    moving to a later version changes both this setting and the name above.
+    collection's short name with the same letter this setting carries.
     """
 
     min_coast_distance_m: Meters = 0
     """
-    The distance in meters from the nearest coast that a SWOT sample has to
-    exceed to be compared against a gauge. The default of zero admits every
-    sample.
+    A distance in meters from the nearest coast, zero by default.
     """
 
     quality_flag: Quality = Quality.GOOD
     """
-    The quality band a SWOT sample has to fall in to be compared against a
-    gauge, read from the integer of its height's quality flag. The default
-    admits the good samples alone, which the handbook names as the ones a
-    reader would normally use.
+    A quality band of a SWOT sample's height, `good` by default, which the
+    handbook names as the band a reader would normally use.
     """
 
     radius_m: Meters = 5000
     """
-    The distance in meters from a gauge within which a SWOT sample is compared
-    against that gauge. The default is 5,000 meters.
+    A search radius in meters around a gauge, 5,000 meters by default.
     """
 
     reach_m: Meters = 50_000
     """
     The distance in meters from a gauge within which a fetch keeps a SWOT
-    sample, which bounds every radius the comparison can test. The default
+    sample, which bounds `radius_m`. The default
     of 50,000 meters is the radius Vega-Gimenez and colleagues settled on
     after testing radii out to 100 km, since the smallest differences from
     the gauges fell between 40 and 60 km.
@@ -272,9 +275,7 @@ class PipelineConfig(
 
     reference: Reference = Reference.NAVD88
     """
-    The height reference both readings are converted to before they are
-    compared. The default is NAVD 88, the datum the gauge records already
-    use.
+    A height reference, NAVD 88 by default, the datum the gauge series use.
     """
 
     @classmethod
@@ -291,11 +292,11 @@ class PipelineConfig(
         `.env` file that pydantic-settings reads by default.
 
         The `pyproject.toml` this reads is the one in the clone the package
-        was installed from, which `Store.repository` resolves through the
-        same install record that locates `data/`, rather than one in the
-        current working directory, which is where pydantic-settings looks by
-        default. A path carrying no `pyproject.toml` leaves every setting on
-        its own default.
+        was installed from rather than one in the current working directory,
+        which is where pydantic-settings looks by default. The clone is the
+        one `Store.repository` resolves through the `direct_url.json` that
+        PEP 610 defines, the same file that locates `data/`. A path carrying
+        no `pyproject.toml` leaves every setting on its own default.
         """
         return (
             init_settings,
@@ -308,13 +309,10 @@ class PipelineConfig(
     @model_validator(mode="after")
     def the_coast_distance_sits_inside_the_radius(self) -> Self:
         """
-        Raises where the coast distance reaches the search radius, since a
-        sample is compared against a gauge only while it sits within that
-        radius of the gauge, and a gauge sits at the shoreline in a harbor
-        or a river mouth, so no sample can be further from the coast than
-        the radius. A distance at or above it therefore selects nothing,
-        which this reports against the pair of settings rather than leaving
-        as an empty comparison.
+        Raises where the coast distance reaches the search radius, since
+        a gauge sits at the shoreline in a harbor or a river mouth, so no
+        point within the radius of it lies further from the coast than the
+        radius.
         """
         if self.min_coast_distance_m >= self.radius_m:
             raise ValueError(
@@ -328,8 +326,7 @@ class PipelineConfig(
     def the_radius_sits_inside_the_reach(self) -> Self:
         """
         Raises where the search radius reaches past the distance the fetch
-        keeps a sample within, since no sample beyond that distance is kept,
-        so a wider radius would compare fewer samples than it names.
+        keeps a sample within, since the fetch keeps no sample beyond it.
         """
         if self.radius_m > self.reach_m:
             raise ValueError(

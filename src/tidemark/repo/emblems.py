@@ -22,8 +22,7 @@ class EmblemCheck(Check):
     A fill is read as every hex the file carries, in either case and from
     three to eight digits, so a copy the palette no longer holds, a mark
     taking another hex, and a hex written with an alpha channel are each
-    reported, while a fill written as a color name or as `rgb()` is not
-    read.
+    reported.
     """
 
     palette: Palette = Field(default_factory=Palette.shipped)

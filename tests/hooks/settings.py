@@ -1,27 +1,32 @@
 """
 Pins how `.claude/settings.json` hands every hook event to the one routing
-script and runs that script end to end through `/bin/sh` for each route,
-the way Claude Code does. It also pins which checkout the script starts the
-interpreter in for a payload, the environment it starts it under, and the
-mise config pointing the advisory ledger at the repository's cache.
+script and runs that script end to end through `/bin/sh` for each route, the
+way Claude Code does, beside the skill it lists by its name alone. It also
+pins which checkout the script starts the interpreter in for a payload, the
+environment it starts it under, and the mise config pointing the advisory
+ledger at the repository's cache.
 """
 
-from common.hooks import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH
-from importlib    import import_module
-from json         import dumps, loads
-from os           import environ
-from pathlib      import Path
-from pytest       import fixture, mark, param
-from shutil       import copy2
-from subprocess   import CompletedProcess, run as spawn
-from tomllib      import loads as from_toml
+from common.hooks  import Command, MISE, PACKAGE, Payload, ROOT, SCRATCH
+from importlib     import import_module
+from json          import dumps
+from os            import environ
+from pathlib       import Path
+from pydantic_core import from_json
+from pytest        import TempPathFactory, fixture, mark, param
+from shutil        import copy2
+from subprocess    import CompletedProcess, run
+from tomllib       import loads
+from yaml          import safe_load_all
 
+from hooks.paths    import Checkout
 from hooks.protocol import Advice, Verdict
 
-AMBIENT = dict(environ)
-COMMAND = '"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh"'
-ROUTES  = Advice.declared().routes
-SAMPLES = {
+AMBIENT  = dict(environ)
+COMMAND  = '"$CLAUDE_PROJECT_DIR/.claude/hooks/hook.sh"'
+ROUTES   = Advice.declared().routes
+SETTINGS = from_json((ROOT / ".claude" / "settings.json").read_text())
+SAMPLES  = {
     ("PreToolUse", "Bash")          : Payload.bash("git push --force", ROOT),
     ("PreToolUse", "Edit")          : Payload.edit(ROOT / ".claude/CLAUDE.md"),
     ("PreToolUse", "EnterWorktree") : Payload.tool_call("EnterWorktree", {}),
@@ -33,13 +38,13 @@ SAMPLES = {
         "Write"
     ),
 
-    ("SessionStart", ""): Payload.session("startup"),
+    ("SessionStart", ""): Payload.session(),
 
     ("Stop", ""): Payload(
         {"hook_event_name": "Stop", "session_id": "s1"}
     ),
 
-    ("UserPromptExpansion", ""): Payload.slash("deliver", args="12")
+    ("UserPromptExpansion", ""): Payload.slash("deliver")
 }
 SCRIPT  = PACKAGE / "hook.sh"
 STUB    = "#!/bin/sh\npwd\nenv\n"
@@ -64,16 +69,17 @@ SHAPES  = [
 ]
 
 
-@fixture
-def stand_in(tmp_path: Path) -> Path:
+@fixture(scope="module")
+def stand_in(tmp_path_factory: TempPathFactory) -> Path:
     """
-    Builds a checkout inside `tmp_path` that `provisioned` fills, with a
-    package directory inside it, so a case reads which checkout the script
-    names and what it hands over without starting the hooks.
+    Builds a checkout that `provisioned` fills, with a package directory
+    inside it, once for every case below, none of which changes it, so
+    a case reads which checkout the script names and what it hands over
+    without starting the hooks.
     """
-    holder = provisioned(tmp_path / "checkout")
+    holder = provisioned(tmp_path_factory.mktemp("checkout"))
     (holder / "src" / "tidemark").mkdir(parents=True)
-    spawn(["git", "init", "--quiet", str(holder)], check=True)
+    run(["git", "init", "--quiet", str(holder)], check=True)
 
     return holder
 
@@ -82,8 +88,11 @@ def groups() -> list[tuple[str, dict]]:
     """
     Lists each hook group in `.claude/settings.json` beside its event.
     """
-    wiring = loads((ROOT / ".claude" / "settings.json").read_text())["hooks"]
-    return [(event, group) for event, entries in wiring.items() for group in entries]
+    return [
+        (event, group)
+        for event, entries in SETTINGS["hooks"].items()
+        for group in entries
+    ]
 
 
 def hook(payload: Payload, *, launch: Path = ROOT) -> tuple[int, dict | None]:
@@ -103,7 +112,9 @@ def hook(payload: Payload, *, launch: Path = ROOT) -> tuple[int, dict | None]:
         HOOKS_SCRATCH_DIR  = environ["HOOKS_SCRATCH_DIR"]
     )
 
-    return result.returncode, loads(result.stdout) if result.stdout.strip() else None
+    return result.returncode, from_json(
+        result.stdout
+    ) if result.stdout.strip() else None
 
 
 def launched(payload: Payload, holder: Path, /, **env: str) -> list[str]:
@@ -167,7 +178,7 @@ def spawned(argv: list[str], payload: Payload, /, **env: str) -> CompletedProces
     under the developer's own home, and Claude Code runs a hook command in
     that same environment.
     """
-    return spawn(
+    return run(
         argv,
         capture_output = True,
         env            = AMBIENT | env,
@@ -198,7 +209,7 @@ def test_every_hook_module_is_routed():
 def test_routing_command_replies_as_the_module_does(route: tuple[str, str]):
     """
     Pins that the command Claude Code runs exits zero and prints the reply
-    the routed module renders in process.
+    the routed module builds in process.
     """
     payload = SAMPLES[route]
     assert hook(payload) == (0, payload.reply(payload.verdict()))
@@ -256,6 +267,33 @@ def test_the_routing_script_names_the_checkout_holding_the_payload(
     assert resolved(Payload.bash("ls", stand_in / inside), stand_in) == str(stand_in)
 
 
+def test_the_build_skill_runs_through_the_skill_tool_by_its_name_alone():
+    """
+    Pins that the `build` skill sets no `disable-model-invocation`, so the
+    `Skill` tool runs it inside a subagent a session launches, and that
+    `.claude/settings.json` lists it to every session by its name alone.
+    """
+    front = next(safe_load_all((Checkout().skills / "build" / "SKILL.md").read_text()))
+    assert (SETTINGS["skillOverrides"], "disable-model-invocation" in front) == (
+        {"build": "name-only"},
+        False
+    )
+
+
+def test_the_build_skill_writes_its_issue_as_a_named_argument():
+    """
+    Pins that the `build` skill declares `issue` as its one named argument
+    and names `$ARGUMENTS` on one line alone, since Claude Code substitutes
+    the whole argument string, flags included, wherever `$ARGUMENTS`
+    appears.
+    """
+    text = (Checkout().skills / "build" / "SKILL.md").read_text()
+    assert (
+        next(safe_load_all(text))["arguments"],
+        sum("$ARGUMENTS" in line for line in text.splitlines())
+    ) == (["issue"], 1)
+
+
 def test_the_hook_task_never_fails_on_repository_state():
     """
     Pins that the hook task neither checks the lockfile nor syncs the
@@ -267,13 +305,39 @@ def test_the_hook_task_never_fails_on_repository_state():
     assert ("--no-sync" in command, "--locked" in command) == (True, False)
 
 
-def test_the_mise_config_declares_the_ledger_directory():
+@mark.parametrize(
+    ("name", "folder"),
+    [
+        param("HOOKS_STATE_DIR", "ledger", id="the-ledger-every-advisory-reads"),
+        param("MPLCONFIGDIR", "matplotlib", id="the-font-list-kept-out-of-home")
+    ]
+)
+def test_the_mise_config_routes_each_cache_under_the_repository(name: str, folder: str):
     """
-    Pins that the mise config points `HOOKS_STATE_DIR` at the repository's
-    cache, since the hooks read that variable from the environment and
-    repeat every advisory on every call when nothing sets it.
+    Pins that the mise config points `name` at its folder under the
+    repository's cache, since the hooks repeat every advisory on every call
+    when nothing sets `HOOKS_STATE_DIR`, and matplotlib writes its font list
+    under the home directory when nothing sets `MPLCONFIGDIR`.
     """
-    assert MISE["env"]["HOOKS_STATE_DIR"] == "{{config_root}}/.cache/ledger"
+    assert MISE["env"][name] == f"{{{{config_root}}}}/.cache/{folder}"
+
+
+@mark.parametrize(
+    ("path", "ignored"),
+    [
+        param(".claude/settings.local.json", True, id="a-teammate-s-own-settings"),
+        param(".mcp.json", True, id="a-teammate-s-own-servers"),
+        param(".claude/settings.json", False, id="the-repository-s-settings")
+    ]
+)
+def test_git_keeps_a_teammate_s_own_claude_code_files_out(path: str, ignored: bool):
+    """
+    Pins that git ignores the settings and the server list a teammate
+    keeps for Claude Code beside the repository's, while it tracks the
+    repository's own settings.
+    """
+    checked = run(["git", "check-ignore", "--quiet", path], check=False, cwd=ROOT)
+    assert (checked.returncode == 0) is ignored
 
 
 def test_the_project_gates_reach_the_tracked_hooks():
@@ -282,12 +346,12 @@ def test_the_project_gates_reach_the_tracked_hooks():
     it, since the hooks are checked through the existing `🌊 CI` rows rather
     than through a row of their own.
     """
-    manifest = from_toml((ROOT / "pyproject.toml").read_text())
+    manifest = loads((ROOT / "pyproject.toml").read_text())
     tasks    = ROOT / ".mise" / "tasks" / "py"
 
     assert (
         ".claude/hooks" in manifest["tool"]["coverage"]["run"]["source"],
-        ".claude" in (tasks / "check").read_text().split(),
+        ".claude" in (tasks / "lint").read_text().split(),
         ".claude" in (tasks / "format").read_text().split()
     ) == (True, True, True)
 
@@ -369,7 +433,7 @@ def test_the_routing_script_reads_a_cwd_carrying_a_comma_or_a_brace(
     marks separate nothing inside a string.
     """
     working = provisioned(tmp_path / "gauges,{maine}")
-    spawn(["git", "init", "--quiet", str(working)], check=True)
+    run(["git", "init", "--quiet", str(working)], check=True)
 
     assert resolved(Payload.bash("ls", working), stand_in) == str(working)
 
@@ -403,7 +467,7 @@ def test_the_routing_script_reads_the_payloads_own_cwd(
     fallback alone.
     """
     working = provisioned(tmp_path / "elsewhere")
-    spawn(["git", "init", "--quiet", str(working)], check=True)
+    run(["git", "init", "--quiet", str(working)], check=True)
 
     assert resolved(Payload(shape | {"cwd": str(working)}), stand_in) == str(working)
 
@@ -413,9 +477,11 @@ def test_the_routing_script_sets_the_environment_the_mise_config_declares(
 ):
     """
     Pins that the interpreter starts under every variable the mise config's
-    `[env]` block declares, with `{{config_root}}` read as the checkout and
-    each value replacing one the session already set, which is what `mise
-    run` hands a task.
+    `[env]` block declares, with `{{config_root}}` read as the checkout
+    and each value replacing one the session already set, which is what
+    `mise run` hands a task. The block's `_` table holds directives such as
+    `_.path`, which name no variable and which the routing script's pattern
+    skips, so the table is left out.
     """
     lines = launched(
         Payload.bash("ls", stand_in),
@@ -423,14 +489,15 @@ def test_the_routing_script_sets_the_environment_the_mise_config_declares(
         HOOKS_STATE_DIR = str(SCRATCH),
         PYTHONPATH      = str(SCRATCH)
     )
-    started = {
+    declared = {name: value for name, value in MISE["env"].items() if name != "_"}
+    started  = {
         name: value
         for name, _, value in (line.partition("=") for line in lines[1:])
-        if name in MISE["env"]
+        if name in declared
     }
     assert started == {
         name: value.replace("{{config_root}}", str(stand_in))
-        for name, value in MISE["env"].items()
+        for name, value in declared.items()
     }
 
 

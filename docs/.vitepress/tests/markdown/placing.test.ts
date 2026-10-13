@@ -4,9 +4,9 @@ import { FIGURE, IDENTITY, PLACED } from '../../lib/config/placements.ts'
 import { placeFigures }             from '../../lib/markdown/placing.ts'
 import { markdownRules }            from '../../lib/markdown/rules.ts'
 import type { Piece }               from '../../lib/markdown/tokens.ts'
-import { OPENINGS }                 from '../../lib/shared/content-schemas.ts'
-import { FRONT_PAGE }               from '../../lib/shared/constants.ts'
-import { sectionPage }              from '../../lib/shared/routes.ts'
+import { OPENINGS }                 from '../../lib/shared/site/content-schemas.ts'
+import { FRONT_PAGE }               from '../../lib/shared/site/constants.ts'
+import { sectionPage }              from '../../lib/shared/site/routes.ts'
 import { PAGES, markdownOf }        from '../common/pages.ts'
 import { renderer }                 from '../common/renderer.ts'
 
@@ -92,7 +92,7 @@ describe('two drawings in one section, and a drawing around one', () => {
   })
 
   it('takes a section’s words inside a drawing that wraps them, leaving the heading outside', () => {
-    const titles = HEADED.filter(one => one.page === wrapping.page).map(one => one.placement.after)
+    const titles = [...HEADED.filter(one => one.page === wrapping.page).map(one => one.placement.after), 'After']
     const tokens = parsed(wrapping.page, ...titles)
     const opens  = drawnAt(tokens, wrapping.placement.draw)
     const next   = titles[titles.indexOf(wrapping.placement.after) + 1]!

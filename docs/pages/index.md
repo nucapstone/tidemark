@@ -10,6 +10,12 @@ Installing a new tide gauge on the Maine coast waits on a survey. The gauge itse
 
 The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite measures sea level near the coast from orbit. It measures a given stretch of shore only when it passes overhead, so it cannot replace a gauge for forecasting, but every pass over an existing gauge is a second reading of the same water surface. ***Tidemark*** compares those readings across Maine's gauge network to find out whether enough passes can establish a sensor's elevation as well as a survey does.
 
+## The Network
+
+Each gauge the [station catalog](sources/stations.md) carries on the Maine coast takes a ring for every pass whose swath covers it, as the passes come over one at a time through the 21-day cycle. That holds for every [anchor and target](sources/coverage.md#anchors-and-targets), and for Wells, which NOAA has [retired](sources/coverage.md#the-noaa-stations). A gauge that sits in the gap of every pass takes a dashed halo instead. `mise draw` redraws the map from the pass schedule, and the map under [Where a Gauge Sits](methods/schedule.md#where-a-gauge-sits) zooms in on any one gauge.
+
+![Every gauge on the Maine coast, ringed once for each pass whose swath covers it](figures/network_cycle.svg)
+
 ## Reading Order
 
 Each section answers one kind of question and opens on the page named with it.
@@ -17,11 +23,6 @@ Each section answers one kind of question and opens on the page named with it.
 ## The Data
 
 [Inside the Station Catalog](sources/stations.md) names the service behind each of its columns, and [Gauges and Gaps](sources/coverage.md) sets out which gauges reach it and what the table still leaves empty.
-
-
-## Reproducing the Work
-
-Every stage runs from the command line, where [The Command Line](reference/commands.md) names each `tidemark` subcommand and what its parameters accept, and [The Task Reference](reference/tasks.md) names each `mise` task the development loop runs.
 
 ## The Team
 

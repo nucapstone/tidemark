@@ -22,7 +22,7 @@ The `#MISE` block beneath the shebang is TOML that mise parses, so it takes the 
 - Keys alphabetize, every `=` in the block shares one column padded to the longest key, and an inline table spaces its braces
 - An array whose inline form fits within 88 columns stays inline, whereas one that does not explodes to one entry per line, each on its own `#MISE` line indented two spaces, with the closing bracket on a `#MISE` line of its own and no trailing comma
 - `depends`, `depends_post`, `outputs`, and `wait_for` entries alphabetize within their group, since mise resolves a dependency graph rather than a sequence
-- A `sources` declaration is reserved for a task whose skip is safe, meaning a data fetch whose `outputs` are the files it writes under `data/`, because mise exits zero on a skipped task exactly as on a passing one. `lock:check` and `lock:sync` therefore declare none and run every time. `data:gauges` and `data:swot` declare none either, for the reason `.claude/docs/reproducibility.md` → The Task Tree gives
+- A `sources` declaration is reserved for a task whose skip is safe, meaning a data fetch whose `outputs` are the files it writes under `data/`, because mise exits zero on a skipped task exactly as on a passing one. `lock:check` and `lock:sync` therefore declare none and run every time. `data:fetch:gauges` and `data:fetch:swot` declare none either, for the reason `.claude/docs/reproducibility.md` → The Task Tree gives
 - A task that deletes what a rerun cannot restore quickly carries a `confirm` prompt. Without a terminal the prompt fails the task, so a script runs `data:clean` only as `mise run --yes data:clean`, with `--yes` ahead of the task name
 - `repo:audit` reads the block back through `mise tasks validate`, and `mise task info <task>` shows what mise resolved from it
 
@@ -56,16 +56,16 @@ docs/node_modules/.bin/oxlint \
 
 ## Environment Guards
 
-- A task that behaves differently under GitHub Actions reads `GITHUB_ACTIONS` through a guard rather than a second task, the way `py:check` chooses `--output-format github` when the variable is set and `text` otherwise, so one task serves both the runner and a developer's terminal and the two never drift apart
+- A task that behaves differently under GitHub Actions reads `GITHUB_ACTIONS` through a guard rather than a second task, the way `py:lint` chooses `--output-format github` when the variable is set and `text` otherwise, so one task serves both the runner and a developer's terminal and the two never drift apart
 - A variable a task reads from its environment (*`GITHUB_ACTIONS` from the runner, `ONLINE` from a reader checking the external links as well*) is read with a `${NAME:-}` default where its absence is legitimate locally and bare where the task cannot run without it, so a missing value fails on the line that needs it under `set -u`
 
 ## Libraries and Execution
 
 - A shape two task files share moves to a function under `.mise/lib/` and each task sources it through `$MISE_PROJECT_ROOT`, where no library exists yet and the first one lands when a second task needs a shape another already carries
 - A lib function called inside a command substitution runs with `errexit` switched off in bash 3.2, so a failure that must stop the caller returns explicitly (*`|| return`*) and the caller binds the result in a standalone assignment, where `errexit` still fires, rather than in a command's env prefix, where it does not
-- A task wrapping a tool a reader narrows or previews forwards `"$@"` to it, ahead of any fixed operands, since mise passes every token after the task name to the script. `mise test tests/storage/cache.py -k prepare` and `mise format -- --diff` then run the tool under the task's environment rather than beside it
+- A task wrapping a tool a reader narrows or previews forwards `"$@"` to it, ahead of any fixed operands, since mise passes every token after the task name to the script. `mise test tests/storage/store.py -k prepare` and `mise format -- --diff` then run the tool under the task's environment rather than beside it
 - A task file is executed as `./.mise/tasks/<group>/<name>` rather than through `bash <file>`, because the shebang `#!/usr/bin/env -S bash -euo pipefail` carries the shell flags and `bash <file>` drops them, testing a script that runs on past the failure mise would have stopped at
-- Config files carry zero comments, and a task file is config, so nothing in this guide adds one, the frontmatter being the file's documentation
+- Config files carry zero comments, and a task file is config, so nothing in this guide adds one, the frontmatter being the file's documentation, with the one exception `code-comments.md` names beside an advisory ID `lock:check` ignores
 
 ## YAML Under `.github/`
 
@@ -73,7 +73,7 @@ The workflow and composite-action YAML takes the same alphabetization with one e
 
 | **Key** | **Position** | **Because** |
 |---|---|---|
-| `name` | First in a step | A reader scans steps by name |
+| `name` | First in a workflow step | A reader scans workflow steps by name |
 | The remaining single-line keys | Alphabetized | The same order every file takes |
 | A multi-line block scalar such as `run: \|` | Last, exempt from the alphabetical order | A block scalar runs until the next key at its own indentation, so a single-line key following one reads as detached from its mapping |
 | A multi-line mapping value such as an `env:` block | In alphabetical place | It is not a block scalar |
@@ -84,7 +84,7 @@ A task's exit status covers a narrower question than it appears to, and two shap
 
 | **Trap** | **Why It Reads Green** | **Safe Reading** |
 |---|---|---|
-| `mise run repo:ci \| tail` | A pipeline reports the status of its last command, and a filter chosen to show the failure line misses the case where the process dies before printing anything | *Run the task bare, redirect its output to a file, or capture `${PIPESTATUS[0]}`, treating an empty value as a failed reading since `cmd \| grep \| head` leaves it unset* |
+| `mise run repo:verify \| tail` | A pipeline reports the status of its last command, and a filter chosen to show the failure line misses the case where the process dies before printing anything | *Run the task bare, redirect its output to a file, or capture `${PIPESTATUS[0]}`, treating an empty value as a failed reading since `cmd \| grep \| head` leaves it unset* |
 | A task with `sources` that mise skipped as current | The skip prints that sources are up to date and exits zero | *Read the log for the skip lines, and reach for `mise run --force` on anything whose current state the gate exists to establish* |
 
 A figure computed from an artifact on disk (*the total `coverage report --format=total` reads out of `.cache/coverage/data`*) is stronger evidence than any exit code, because it survives both traps.

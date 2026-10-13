@@ -1,16 +1,23 @@
 """
-Holds the checks on the workflows and the composite action every
-CI row installs its tools through, meaning `GateCheck`, `KitCheck`,
-`ManifestCheck`, `ProvisionCheck`, `RowCheck`, and `SummaryCheck`, each
-reading the files through the audit's `Tree`.
+Holds the checks on the workflows, the composite action every CI row
+installs its tools through, and the templates a gate job writes its summary
+from, meaning `GateCheck`, `KitCheck`, `ManifestCheck`, `ProvisionCheck`,
+`RowCheck`, `SummaryCheck`, and `TemplateCheck`. Each reads the files
+through the audit's `Tree`, and `TemplateCheck` also reads the templates
+through minijinja's loader. The module imports `Summary` from `task_io`,
+which the editable install puts on the path, and minijinja from the dev
+group, so it imports only inside a checkout.
 """
 
 from collections     import defaultdict
 from collections.abc import Iterator
+from itertools       import chain
+from minijinja       import Environment, load_from_path
 from more_itertools  import partition
 from operator        import attrgetter
 from pathlib         import Path
 from re              import findall, search
+from task_io         import Summary
 from yaml            import AnchorToken, scan as tokens
 
 from tidemark.repo.checks  import Check
@@ -41,8 +48,12 @@ class GateCheck(Check):
             for check in rule["parameters"]["required_status_checks"]
         }
         flows    = self.tree.jobs
-        closings = {path: jobs["gate"] for path, jobs in flows.items() if "gate" in jobs}
-        gates    = {closing.name for closing in closings.values() if closing.name}
+        closings = {
+            path: jobs["gate"]
+            for path, jobs in flows.items()
+            if "gate" in jobs
+        }
+        gates = {closing.name for closing in closings.values() if closing.name}
 
         for path in flows:
             if path not in closings:
@@ -76,13 +87,12 @@ class GateCheck(Check):
 class KitCheck(Check):
     """
     The tool subsets the workflows install are the subsets a `🌊 Warm` job
-    saves, so no job installs its tools afresh on every run for want of a
-    saved archive.
+    saves.
 
     A saving job is one that passes `save: 'true'` to the provisioning
     action, as the `🌊 Warm` jobs do. The mise action keys its archive by
     the subset it installed, so a subset no job saves is downloaded afresh
-    on every run, and a saved subset no job installs is never read.
+    on every workflow run, and a saved subset no job installs is never read.
     """
 
     def scan(self) -> Iterator[Finding]:
@@ -109,7 +119,7 @@ class KitCheck(Check):
 class ManifestCheck(Check):
     """
     No composite action manifest carries a YAML anchor, which the runner's
-    manifest parser rejects before any step runs.
+    manifest parser rejects before any workflow step runs.
     """
 
     def scan(self) -> Iterator[Finding]:
@@ -148,8 +158,8 @@ class ProvisionCheck(Check):
         declared = self.tree.parsed(action)["inputs"].keys()
 
         passed = defaultdict(set)
-        for path, step in self.tree.steps:
-            if step.get("uses") == f"./{action.parent}":
+        for path, step in self.tree.workflow_steps:
+            if step.get("uses") == f"$/{action.parent}":
                 passed[path].update(step.get("with", {}))
 
         for path, keys in passed.items():
@@ -174,15 +184,15 @@ class ProvisionCheck(Check):
 
 class RowCheck(Check):
     """
-    The tasks the rows of every pull-request workflow run are the tasks
-    `repo:ci` depends on, so the local sweep and a pull request run the same
-    checks however the rows are split across workflows.
+    The rows of every pull-request workflow run exactly the tasks
+    `repo:verify` depends on, so the local sweep and a pull request run the
+    same checks however the rows are split across workflows.
     """
 
     def scan(self) -> Iterator[Finding]:
         """
-        Names each task a pull-request row runs that `repo:ci` does not
-        depend on, and each task `repo:ci` depends on that no row runs,
+        Names each task a pull-request row runs that `repo:verify` does not
+        depend on, and each task `repo:verify` depends on that no row runs,
         reading the rows of every job that carries a matrix.
         """
         ran = {
@@ -192,29 +202,29 @@ class RowCheck(Check):
             for job in jobs.values()
             for row in job.matrix
         }
-        swept = set(self.tree.tasks["repo:ci"].depends)
+        swept = set(self.tree.tasks["repo:verify"].depends)
 
         yield from self.listed(
             ran - swept,
-            "a row runs tasks repo:ci does not depend on"
+            "a row runs tasks repo:verify does not depend on"
         )
-        yield from self.listed(swept - ran, "repo:ci depends on tasks no row runs")
+        yield from self.listed(swept - ran, "repo:verify depends on tasks no row runs")
 
 
 class SummaryCheck(Check):
     """
-    No job other than a gate, and no step inside a composite action, writes
-    to the step summary, so a run's summary page shows the gate's verdict
-    and nothing else.
+    No job other than a gate, and no workflow step inside a composite
+    action, writes to the workflow step summary, so a workflow run's summary
+    page shows the gate's verdict and nothing else.
 
-    A step reaches that page either by naming the variable itself or by
-    running the task that reads it, so both spellings are matched.
+    A workflow step reaches that page either by naming the variable itself
+    or by running the task that reads it, so both spellings are matched.
     """
 
     def scan(self) -> Iterator[Finding]:
         """
         Names each job other than a gate, and each composite action, whose
-        declaration names the step summary.
+        declaration names the workflow step summary.
         """
         writes  = r"GITHUB_STEP_SUMMARY|gha:summarize"
         writers = [
@@ -231,6 +241,78 @@ class SummaryCheck(Check):
         for path, subject in writers:
             yield Finding(
                 file    = path,
-                message = f"{subject} writes to the step summary, "
+                message = f"{subject} writes to the workflow step summary, "
                 "which adds a section beside the gate's verdict"
             )
+
+
+class TemplateCheck(Check):
+    """
+    Every summary template under `.github/scripts/summaries/` other than
+    `base.md.j2` is named for a workflow under `.github/workflows/`, and
+    every word a template names through a closed set, as `Cut.CREATED`, is
+    one that set declares.
+
+    A gate job fills in only the template named for its workflow's file, so
+    a template no workflow is named for is never read. A word its set lacks
+    reads as undefined, as does an output a failed job never wrote, so the
+    two compare equal and the summary of a failed cut would name that word's
+    path. The words come from minijinja's static analysis of each template,
+    which lists every attribute the template looks up on a variable it does
+    not set itself.
+    """
+
+    @property
+    def templates(self) -> list[Path]:
+        """
+        Finds every Jinja template under the folder `Summary` names.
+        """
+        return sorted(Summary.folder.glob("*.j2"))
+
+    def scan(self) -> Iterator[Finding]:
+        """
+        Names each template no workflow is named for, then each word a
+        template names through a closed set that the set does not declare.
+        """
+        yield from chain(self.unread(), self.undeclared())
+
+    def undeclared(self) -> Iterator[Finding]:
+        """
+        Names, for each template, every word it names through a closed set
+        that the set does not declare.
+        """
+        reader = Environment(loader=load_from_path(Summary.folder))
+        words  = Summary.words()
+
+        for path in self.templates:
+            yield from self.listed(
+                {
+                    f"{closed}.{word}"
+                    for closed, word, *_ in (
+                        name.split(".")
+                        for name in reader.undeclared_variables_in_template(
+                            path.name,
+                            nested = True
+                        )
+                        if "." in name
+                    )
+                    if closed in words and word not in words[closed]
+                },
+                "the template names words its closed sets do not declare",
+                path
+            )
+
+    def unread(self) -> Iterator[Finding]:
+        """
+        Names each template other than `base.md.j2` that no workflow is
+        named for, which no gate job fills in.
+        """
+        owned = {Summary.base, *(Summary(path).own for path in self.tree.workflows)}
+
+        for path in self.templates:
+            if path.name not in owned:
+                yield Finding(
+                    file    = path,
+                    message = "the template is named for no workflow under "
+                    ".github/workflows/, so no gate job fills it in"
+                )

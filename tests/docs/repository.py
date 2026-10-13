@@ -1,21 +1,61 @@
 """
 Pins the records of what the repository declares for itself, covering the
-table of the checks `mise doctor project` runs, the label table, the command
-reference and the worked examples on its page, and the task reference.
+table of the checks `mise doctor project` runs, the label table, the pin
+table, and the task reference beside the command line each task runs.
 """
 
-from common.hooks      import MISE
+from collections.abc   import Callable
+from common.hooks      import MISE, ROOT
 from common.tables     import tabulated
 from pathlib           import Path
-from pytest            import Config, MonkeyPatch, fixture
+from pytest            import Config, MonkeyPatch, fixture, mark, raises
 from pytest_subprocess import FakeProcess
-from tomllib           import loads as from_toml
+from tomllib           import loads
 
 from tidemark.cli             import app
-from tidemark.docs.repository import Commands, Doctor, Labels, Tasks
-from tidemark.docs.targets    import Region
+from tidemark.docs.commands   import Invocation
+from tidemark.docs.outputs    import Region, Table
+from tidemark.docs.repository import Doctor, Labels, Pins, Tasks
 from tidemark.repo.schemas    import Task
 from tidemark.repo.tree       import Tree
+
+# `PAGE` is the task reference page at the repository root.
+PAGE          = ROOT / Tasks().page
+type Declarer = Callable[[dict[str, dict]], Tree]
+
+
+@fixture
+def declaring(monkeypatch: MonkeyPatch) -> Declarer:
+    """
+    Stands the tasks a case names in for the listing `Tree` reads from mise.
+
+    Returns:
+        A function taking each task's name beside the fields it sets apart
+        from a shown task `.mise/config.toml` declares inline, which returns
+        a `Tree` listing those tasks.
+    """
+
+    def declare(tasks: dict[str, dict]) -> Tree:
+        """
+        Lists `tasks` as the tasks every `Tree` reads.
+        """
+        listing = {
+            name: Task(
+                aliases     = [],
+                depends     = [],
+                description = "Runs.",
+                file        = None,
+                hide        = False,
+                name        = name,
+                run         = ["true"],
+                source      = Path(".mise/config.toml")
+            ).model_copy(update=fields)
+            for name, fields in tasks.items()
+        }
+        monkeypatch.setattr(Tree, "tasks", property(lambda self: listing))
+        return Tree()
+
+    return declare
 
 
 @fixture
@@ -28,9 +68,8 @@ def rooted(monkeypatch: MonkeyPatch, pytestconfig: Config) -> Path:
     return pytestconfig.rootpath
 
 
-def test_a_group_table_leads_each_task_with_the_shortest_form_a_reader_types(
-    rooted: Path
-):
+@mark.usefixtures("rooted")
+def test_a_group_table_leads_each_task_with_the_shortest_form_a_reader_types():
     """
     Asserts a group's table carries only that group's tasks, leading each
     row with the alias where the task has one and with `mise run` and its
@@ -46,7 +85,8 @@ def test_a_group_table_leads_each_task_with_the_shortest_form_a_reader_types(
     assert "| `mise run data:catalog` | `data:catalog` |" in tasks.tabled("data")
 
 
-def test_a_hidden_task_reaches_neither_the_list_nor_the_page(rooted: Path):
+@mark.usefixtures("rooted")
+def test_a_hidden_task_reaches_neither_the_list_nor_the_page():
     """
     Asserts a task declaring `hide = true` stays off the page, which is what
     the page's own prose promises, so a task existing for a workflow or a
@@ -62,35 +102,66 @@ def test_a_hidden_task_reaches_neither_the_list_nor_the_page(rooted: Path):
 
 
 def test_a_listing_the_audit_already_read_is_tabled_without_listing_again(
-    fp          : FakeProcess,
-    monkeypatch : MonkeyPatch
+    declaring : Declarer,
+    fp        : FakeProcess
 ):
     """
     Asserts that `Tasks` handed the audit's own `Tree` reads the tasks that
     tree listed, leaving a hidden one out, and starts no `mise` process of
     its own.
     """
-    listing = {
-        name: Task(
-            aliases     = [],
-            depends     = [],
-            description = "Runs.",
-            file        = None,
-            hide        = hide,
-            name        = name,
-            run         = ["true"],
-            source      = Path(".mise/config.toml")
-        )
-        for name, hide in (("a:hidden", True), ("a:shown", False))
-    }
-    monkeypatch.setattr(Tree, "tasks", property(lambda self: listing))
-
-    tasks = Tasks(tree=Tree())
+    tasks = Tasks(tree=declaring({"a:hidden": {"hide": True}, "a:shown": {}}))
 
     assert ([task.name for task in tasks.declared], len(fp.calls)) == (["a:shown"], 0)
 
 
-def test_the_checks_table_names_every_check_with_its_hint(rooted: Path):
+def test_a_python_task_whose_docstring_names_a_subcommand_runs_none(
+    declaring : Declarer,
+    tmp_path  : Path
+):
+    """
+    Asserts that a Python task whose docstring backticks a subcommand hands
+    `tidemark` no line, while a bash task running that subcommand hands on
+    its words, so the backticks a shell would read as running the command
+    are never read from a Python file.
+    """
+    python = tmp_path / "python.py"
+    shell  = tmp_path / "shell"
+    python.write_text(
+        '#!/usr/bin/env -S uv run --exact\n"""\nRuns `tidemark catalog`.\n"""\n',
+        encoding = "utf-8"
+    )
+    shell.write_text(
+        "#!/usr/bin/env -S bash -euo pipefail\ntidemark catalog\n",
+        encoding = "utf-8"
+    )
+
+    tree = declaring({"a:python": {"file": python}, "a:shell": {"file": shell}})
+
+    assert Tasks(tree=tree).invocations(app) == [
+        Invocation(path=("catalog",), task="a:shell", words=())
+    ]
+
+
+@mark.usefixtures("rooted")
+def test_each_task_hands_tidemark_the_line_its_file_runs():
+    """
+    Asserts only the file of a task a shell runs is read, so a task running
+    a subcommand hands on the words after that subcommand's name, and a bash
+    task that names a subcommand only inside a message it prints runs none.
+    """
+    invocations = Tasks().invocations(app)
+
+    assert Invocation(
+        path  = ("catalog",),
+        task  = "data:catalog",
+        words = ("$@",)
+    ) in invocations
+    assert "data:browse" not in {one.task for one in invocations}
+
+
+@mark.usefixtures("rooted")
+def test_the_checks_table_names_every_check_with_its_hint():
     """
     Asserts the table carries one row per check `.mise/config.toml`
     declares, in the order declared, and that no cell is empty, so a check
@@ -103,49 +174,30 @@ def test_the_checks_table_names_every_check_with_its_hint(rooted: Path):
     )
 
 
-def test_the_command_reference_names_every_subcommand_in_backticks():
+@mark.usefixtures("rooted")
+def test_the_pin_table_names_every_tool_with_its_version_beside_its_note():
     """
-    Asserts the reference opens on the app's own heading and heads a section
-    on every subcommand the app registers, each heading's invocation in
-    backticks.
+    Asserts the pin table carries one row per tool `.mise/config.toml`
+    pins, in the order declared, alphabetical or not, each beside the
+    version pinned there and the note the page holds for it, and no row for
+    a note whose tool is no longer pinned, so a lift moving a pin reaches
+    `.claude/CLAUDE.md` on the next render.
     """
-    reference = Commands(app).reference
-    headings  = [line for line in reference.splitlines() if line.startswith("#")]
+    notes = {f"`{tool}`": f"Note on {tool}" for tool in MISE["tools"]}
+    table = Pins.read().table(notes | {"`retired`": "Note on retired"})
 
-    assert headings[0] == "### `tidemark`"
-    assert all(
-        any(heading.endswith(f"`tidemark {name}`") for heading in headings)
-        for name in app
-        if not name.startswith("-")
+    tabulated(
+        headers  = "| **Pin** | **Value** | **Note** |",
+        keys     = list(MISE["tools"]),
+        rendered = table
     )
-
-
-def test_the_command_reference_reads_the_same_while_a_subcommand_runs():
-    """
-    Asserts the reference renders the same text while a subcommand sits
-    on cyclopts' stack as it does from the root, since cyclopts renders an
-    app's own usage block or leaves it out depending on how deep that stack
-    is.
-    """
-    reference = Commands(app).reference
-
-    with app.app_stack([app, app["cite"]]):
-        assert Commands(app).reference == reference
-
-
-def test_the_commands_page_works_an_example_for_every_subcommand(rooted: Path):
-    """
-    Asserts the hand-written half of the command page works an example for
-    every subcommand the app registers, so a subcommand added later reaches
-    the page's prose rather than only the block the task renders.
-    """
-    examples = Path("docs/pages/reference/commands.md").read_text(
-        encoding = "utf-8"
-    ).partition("## Worked Examples")[2]
-    registered = [name for name in app if not name.startswith("-")]
-
-    assert registered
-    assert [name for name in registered if f"`tidemark {name}`" not in examples] == []
+    assert Table.read(table).rows == [
+        [f"`{tool}`", f"`{version}`", f"Note on {tool}"]
+        for tool, version in MISE["tools"].items()
+    ]
+    assert [row[0] for row in Table.read(
+        Pins(tools=dict(reversed(MISE["tools"].items()))).table(notes)
+    ).rows] == [f"`{tool}`" for tool in reversed(MISE["tools"])]
 
 
 def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
@@ -154,7 +206,7 @@ def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
     `.github/labels.toml` declares, in the order declared, so a label added
     there reaches `.github/CONTRIBUTING.md` without a second edit.
     """
-    declared = from_toml(
+    declared = loads(
         (rooted / ".github/labels.toml").read_text(encoding="utf-8")
     )["labels"]
     table = Labels.read().table
@@ -164,27 +216,46 @@ def test_the_label_table_names_every_label_in_the_order_declared(rooted: Path):
         keys     = [label["name"] for label in declared],
         rendered = table
     )
-    assert [row.split(" | ")[1].removesuffix(" |") for row in table.splitlines()[2:]] == [
+    assert [row[1] for row in Table.read(table).rows] == [
         label["description"] for label in declared
     ]
 
 
-def test_the_tasks_page_opens_a_section_on_every_group_it_tables(rooted: Path):
+def test_the_pin_table_refuses_a_tool_its_page_holds_no_note_for():
     """
-    Asserts every group a task belongs to is one the page tables, and that
-    each of those sits under a heading of its own, so a group reaches the
-    page's prose rather than only its table and no group is left off it.
+    Asserts a tool the page holds no note for stops the render with each
+    such tool named, so a pin added to `.mise/config.toml` never reaches the
+    page beside an empty note.
+    """
+    with raises(ValueError, match="holds no note for `gh`, `uv`$"):
+        Pins(tools={"bun": "1.4.2", "gh": "2.102.0", "uv": "0.12.23"}).table(
+            {"`bun`": "The runner"}
+        )
+
+
+@mark.parametrize("group", Tasks(page=PAGE).documented)
+def test_the_tasks_page_opens_a_section_on_every_group_it_tables(group: str):
+    """
+    Asserts each group the page tables sits under a heading of its own whose
+    prose names the group, so a group reaches the page's prose rather than
+    only its table.
+    """
+    written  = PAGE.read_text(encoding="utf-8")
+    opened   = written.partition(Region.marker(f"{Tasks.prefix}{group}"))[0]
+    headings = [line for line in opened.splitlines() if line.startswith("### ")]
+
+    assert headings, f"{group} carries no section of its own"
+    assert f"`{group}:` group" in opened.rpartition(headings[-1])[2]
+
+
+@mark.usefixtures("rooted")
+def test_the_tasks_page_tables_every_group_a_task_belongs_to():
+    """
+    Asserts every group a task belongs to is one the page tables, so no
+    group is left off it.
     """
     reading = Tasks()
-    written = reading.page.read_text(encoding="utf-8")
-    tabled  = reading.documented
 
-    assert tabled
-    assert {task.name.partition(":")[0] for task in reading.declared} <= set(tabled)
-
-    for group in tabled:
-        opened   = written.partition(Region.marker(f"{Tasks.prefix}{group}"))[0]
-        headings = [line for line in opened.splitlines() if line.startswith("### ")]
-
-        assert headings, f"{group} carries no section of its own"
-        assert f"`{group}:` group" in opened.rpartition(headings[-1])[2]
+    assert {task.name.partition(":")[0] for task in reading.declared} <= set(
+        reading.documented
+    )

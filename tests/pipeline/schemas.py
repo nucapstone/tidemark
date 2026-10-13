@@ -4,7 +4,7 @@ cached result resolves to, and what the site's drawing shows for a step,
 covering what it returns, the steps it reads, and its one-line summary.
 """
 
-from common.stages         import STAGES
+from common.steps          import MODULE
 from hamilton.htypes       import Parallelizable
 from pandera.typing.polars import DataFrame as Checked
 from pathlib               import Path
@@ -15,14 +15,13 @@ from types                 import SimpleNamespace
 from tidemark.gauges.frames    import StationSchema
 from tidemark.pipeline.graph   import Graph
 from tidemark.pipeline.schemas import CachedStep, DeclaredStep
-from tidemark.storage.cache    import Store
 
 
 @mark.parametrize(
     "alongside, expected",
     [
-        ([],                  "version"),
-        (["version.parquet"], "version.parquet")
+        param([], "version", id="the-plain-file-alone"),
+        param(["version.parquet"], "version.parquet", id="beside-a-saved-file")
     ]
 )
 def test_a_kept_result_prefers_the_file_a_saver_wrote(
@@ -69,7 +68,7 @@ def test_a_kept_result_prefers_the_file_a_saver_wrote(
             "Returns one thing. Wrapped onto a second line",
             id = "a summary the formatter wrapped"
         ),
-        param(None, "", id="a node no author wrote a docstring for")
+        param(None, "", id="a step no author wrote a docstring for")
     ]
 )
 def test_a_summary_is_cut_at_the_paragraph_rather_than_the_full_stop(
@@ -82,13 +81,14 @@ def test_a_summary_is_cut_at_the_paragraph_rather_than_the_full_stop(
     would otherwise cut it at.
 
     Args:
-        docstring : The docstring Hamilton holds for the node.
+        docstring : The docstring Hamilton holds for the step.
         expected  : The line the drawing shows for it.
     """
     assert DeclaredStep.summarized(docstring) == expected
 
 
-def test_a_step_is_named_by_what_it_returns(data: Store):
+@mark.usefixtures("data")
+def test_a_step_is_named_by_what_it_returns():
     """
     Asserts a step annotated as a frame is a table and a step returning
     anything else is an object, each read from the annotation alone.
@@ -96,20 +96,21 @@ def test_a_step_is_named_by_what_it_returns(data: Store):
     Whether a step reads any other step is left to `reads`, so a step
     computing a path from the settings is not named for where it sits.
     """
-    named = {step.name: step.kind for step in Graph.over(None, STAGES).shape}
+    named = {step.name: step.kind for step in Graph.over(None, MODULE).shape}
 
     assert named["samples"] == "table"
     assert named["granules"] == "object"
     assert named["samples_path"] == "object"
 
 
-def test_a_step_reading_a_setting_beside_a_result_names_only_the_result(data: Store):
+@mark.usefixtures("data")
+def test_a_step_reading_a_setting_beside_a_result_names_only_the_result():
     """
     Asserts that a step whose parameters name the settings and an earlier
     step reads only that step, since the settings arrive as an input rather
     than as a step a reader can ask for.
     """
-    named = {step.name: step.reads for step in Graph.over(None, STAGES).shape}
+    named = {step.name: step.reads for step in Graph.over(None, MODULE).shape}
 
     assert named["collected"] == ("granules",)
 

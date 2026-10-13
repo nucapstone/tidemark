@@ -5,7 +5,7 @@ rebuild that reads every service, and the lines a drift comparison reports.
 
 from collections.abc     import Callable
 from common.services     import (
-    Recorded,
+    Answering,
     coops_listing,
     coops_station,
     erddap_dataset,
@@ -90,7 +90,7 @@ def publishing(monkeypatch: MonkeyPatch) -> Callable[..., None]:
 
 
 @fixture
-def rostered(answering: Callable[..., Recorded]):
+def rostered(answering: Answering):
     """
     Answers the CO-OPS listing with no station in it, beside the
     single-station response Wells then takes, so a test poses only the
@@ -105,13 +105,12 @@ def rostered(answering: Callable[..., Recorded]):
     [("MLLW", "'MLLW'"), (None, "no datum")],
     ids = ["another", "absent"]
 )
+@mark.usefixtures("rostered", "shipped")
 def test_assembled_notices_a_gauge_not_on_navd88(
-    answering  : Callable,
+    answering  : Answering,
     datum      : str | None,
     named      : str,
-    publishing : Callable,
-    rostered   : None,
-    shipped    : Path
+    publishing : Callable
 ):
     """
     Asserts that a gauge whose water level sits on some datum other than
@@ -135,11 +134,10 @@ def test_assembled_notices_a_gauge_not_on_navd88(
     ]
 
 
+@mark.usefixtures("rostered", "shipped")
 def test_assembled_adds_a_gauge_the_table_never_carried(
-    answering  : Callable,
-    publishing : Callable,
-    rostered   : None,
-    shipped    : Path
+    answering  : Answering,
+    publishing : Callable
 ):
     """
     Asserts that a gauge the ERDDAP publishes and the shipped table has
@@ -157,11 +155,10 @@ def test_assembled_adds_a_gauge_the_table_never_carried(
     ]
 
 
+@mark.usefixtures("rostered", "shipped")
 def test_assembled_notices_a_gauge_the_two_services_place_apart(
-    answering  : Callable,
-    publishing : Callable,
-    rostered   : None,
-    shipped    : Path
+    answering  : Answering,
+    publishing : Callable
 ):
     """
     Asserts that a gauge the dashboard places more than a thousandth of
@@ -188,9 +185,9 @@ def test_assembled_notices_a_gauge_the_two_services_place_apart(
     ]
 
 
+@mark.usefixtures("rostered")
 def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
     publishing : Callable,
-    rostered   : None,
     shipped    : Path
 ):
     """
@@ -206,11 +203,10 @@ def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
     ]
 
 
+@mark.usefixtures("rostered", "shipped")
 def test_assembled_reads_the_catalog_it_is_given(
-    answering  : Callable,
-    publishing : Callable,
-    rostered   : None,
-    shipped    : Path
+    answering  : Answering,
+    publishing : Callable
 ):
     """
     Asserts that a rebuild handed a catalog carries that catalog's supplied
@@ -228,16 +224,16 @@ def test_assembled_reads_the_catalog_it_is_given(
     assert cell(built.stations, "Hohonu_tide_Bath_ME", "hohonu") == "hohonu-999"
 
 
+@mark.usefixtures("shipped")
 def test_assembled_reconciles_every_service_into_one_table(
-    answering  : Callable,
-    publishing : Callable,
-    shipped    : Path
+    answering  : Answering,
+    publishing : Callable
 ):
     """
     Asserts that a rebuild reads all three services, carries each gauge's
     Hohonu station forward out of the shipped table, reads the sensor off
-    the dashboard, files the reference stations beside the low-cost gauges,
-    and notices only the gauge whose sensor type it could not read.
+    the dashboard, files the NOAA stations beside the low-cost gauges, and
+    notices only the gauge whose sensor type it could not read.
     """
     answering(CoopsRoster, coops_listing(("8418150", "ME")))
     answering(
@@ -329,25 +325,25 @@ def test_drift_names_a_station_on_only_one_side():
 
 
 @mark.parametrize(
-    "record",
+    "row",
     [
-        lambda: erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME").record,
-        lambda: CoopsStation.from_identifier("8419317").record
+        lambda: erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME").row,
+        lambda: CoopsStation.from_identifier("8419317").row
     ],
     ids = ["erddap", "coops"]
 )
-def test_every_record_key_is_a_column_the_catalog_writes(
-    answering : Callable,
-    record    : Callable
+def test_every_row_key_is_a_column_the_catalog_writes(
+    answering : Answering,
+    row       : Callable
 ):
     """
-    Asserts that each service's record contributes only columns the table
-    names, since a key the column list leaves out is dropped when the frame
-    is widened rather than raising, so a mistyped key goes unnoticed.
+    Asserts that the row each service contributes holds only columns the
+    table names, since a key the column list leaves out is dropped when the
+    frame is widened rather than raising, so a mistyped key goes unnoticed.
     """
     answering(CoopsStation, coops_station())
 
-    assert set(record()) <= set(StationSchema.columns())
+    assert set(row()) <= set(StationSchema.columns())
 
 
 def test_drift_names_the_committed_side_first():
@@ -366,6 +362,18 @@ def test_drift_names_the_committed_side_first():
     assert committed.drift(live) == [
         "NWLON_8418150 carries name as 'Portland Harbor' and reads 'Portland'"
     ]
+
+
+def test_the_positions_flag_each_gauge_the_erddap_publishes():
+    """
+    Asserts that `positions` flags exactly the gauges `erddap` narrows the
+    shipped table to, which are the ones `tidemark fetch gauges` reads.
+    """
+    catalog = Catalog.shipped()
+
+    assert {gauge["station"] for gauge in catalog.positions if gauge["erddap"]} == set(
+        catalog.erddap[KEY]
+    )
 
 
 def test_the_positions_read_an_empty_or_blank_text_cell_as_null():
@@ -421,17 +429,6 @@ def test_the_shipped_table_names_the_gauges_the_erddap_publishes_a_series_for():
     assert {"USGS_tide_Augusta_ME", "USGS_tide_Saco_ME"} < served
 
 
-def test_the_shipped_table_separates_the_anchors_from_the_targets():
-    """
-    Asserts that the shipped table carries both anchors and targets, so the
-    comparison has gauges to estimate and references to hold them to.
-    """
-    catalog = Catalog.shipped()
-
-    assert not catalog.low_cost.is_empty()
-    assert not catalog.reference.is_empty()
-
-
 @mark.network
 def test_the_shipped_table_still_matches_the_services():
     """
@@ -440,6 +437,17 @@ def test_the_shipped_table_still_matches_the_services():
     what `tidemark catalog --check` runs by hand before a release.
     """
     assert Catalog.shipped().drift(Catalog.assembled()) == []
+
+
+def test_the_shipped_table_separates_the_anchors_from_the_targets():
+    """
+    Asserts that the shipped table carries both anchors and targets, so the
+    comparison has gauges to estimate and anchors to hold them to.
+    """
+    catalog = Catalog.shipped()
+
+    assert not catalog.low_cost.is_empty()
+    assert not catalog.anchors.is_empty()
 
 
 def test_unsurveyed_filters_the_gauges_that_carry_an_elevation():

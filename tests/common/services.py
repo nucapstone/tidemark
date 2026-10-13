@@ -1,24 +1,27 @@
 """
-Holds the responses the station catalog's services answer with, so a test
-exercises the real request path offline and a malformed answer is as easy to
-pose as a well-formed one.
+Holds the responses the station catalog's services, Earthdata's token
+request, and AVISO's THREDDS server answer with, so a test exercises the
+real request path offline and a malformed answer is as easy to pose as a
+well-formed one.
 
-Each builder returns what `requests` would hand back, meaning an
-object carrying `content`, `status_code`, `text`, `json`, `url`, and
-`raise_for_status`, so a test patches the session rather than the record and
-the code under test runs unchanged.
+Each builder returns what `requests` would hand back, meaning an object
+carrying `content`, `ok`, `reason`, `status_code`, `text`, `json`, `url`,
+and `raise_for_status`, so a test patches the session rather than the record
+and the code under test runs unchanged.
 """
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses     import dataclass, field
 from datetime        import UTC, datetime, timedelta
 from io              import BytesIO
-from json            import dumps as to_json
-from polars          import DataFrame, col
+from json            import dumps
+from polars          import DataFrame, Float64, Int32, col
 from requests        import HTTPError
 from typing          import Self
 
 from tidemark.gauges.schemas import ErddapDataset
+
+type Answering = Callable[..., Recorded]
 
 
 @dataclass
@@ -30,9 +33,17 @@ class Answered:
 
     body        : object = None
     content     : bytes  = b""
+    reason      : str    = "OK"
     status_code : int    = 200
     text        : str    = ""
     url         : str    = "https://service.test/asked"
+
+    @property
+    def ok(self) -> bool:
+        """
+        Reads whether the status names success, the way `requests` does.
+        """
+        return self.status_code < 400
 
     def json(self) -> object:
         """
@@ -114,15 +125,16 @@ def erddap_dataset(
 
 
 def erddap_readings(
-    levels    : list[float],
-    minutes   : list[int],
+    levels    : Sequence[float],
+    minutes   : Sequence[int],
     **columns : list[object]
 ) -> DataFrame:
     """
     Builds the readings an ERDDAP answers a tabledap query with, each water
     surface elevation taken the given number of minutes after midnight UTC
-    on the first of June 2025 and held to the millisecond as the server
-    writes them, with `columns` adding or replacing a column.
+    on the first of June 2025 and held to the millisecond, and each QARTOD
+    flag held as a 32-bit integer, as the server writes them, with `columns`
+    adding or replacing a column.
     """
     midnight = datetime(2025, 6, 1, tzinfo=UTC)
 
@@ -132,7 +144,7 @@ def erddap_readings(
             "time"          : [midnight + timedelta(minutes=each) for each in minutes]
         }
         | columns
-    ).with_columns(col("time").dt.cast_time_unit("ms"))
+    ).with_columns(col("^.*qartod.*$").cast(Int32), col("time").dt.cast_time_unit("ms"))
 
 
 def coops_listing(*stations: tuple[str, str]) -> Answered:
@@ -234,6 +246,16 @@ def erddap_info(
     )
 
 
+def erddap_nothing() -> Answered:
+    """
+    Builds the 404 an ERDDAP answers a query no reading matches with.
+
+    Returns:
+        That refusal, carrying the message the server writes for it.
+    """
+    return erddap_refusal("Your query produced no matching results. (nRows = 0)")
+
+
 def erddap_refusal(message: str) -> Answered:
     """
     Builds the error an ERDDAP answers a tabledap query with.
@@ -248,12 +270,13 @@ def erddap_refusal(message: str) -> Answered:
 
 
 def erddap_series(
-    levels    : list[float],
-    minutes   : list[int],
+    levels    : Sequence[float] = (0.259,),
+    minutes   : Sequence[int]   = (0,),
     **columns : list[object]
 ) -> Answered:
     """
-    Builds the Parquet response an ERDDAP answers a tabledap query with.
+    Builds the Parquet response an ERDDAP answers a tabledap query with, one
+    reading at midnight unless `levels` and `minutes` name others.
 
     Returns:
         That response, carrying the readings `erddap_readings` builds from
@@ -263,6 +286,50 @@ def erddap_series(
     erddap_readings(levels, minutes, **columns).write_parquet(written)
 
     return Answered(content=written.getvalue())
+
+
+def erddap_tally(
+    readings : DataFrame,
+    every    : str             = "1month",
+    since    : datetime | None = None
+) -> list[Answered]:
+    """
+    Builds the answers an ERDDAP's `orderByCount` and `orderByMean` filters
+    give over `readings`, from `since` on where it is given, one row for
+    each day or month as CSV beneath the row of units the server writes.
+
+    Returns:
+        The count's answer and then the mean's, or the one 404 an ERDDAP
+        answers with where no reading matches.
+    """
+    held = readings if since is None else readings.filter(col("time") >= since)
+
+    if held.is_empty():
+        return [erddap_nothing()]
+
+    columns = [name for name in held.columns if name != "time"]
+    keyed   = held.with_columns(col("navd88_meters").fill_nan(None)).group_by(
+        col("time").dt.truncate({"1day": "1d", "1month": "1mo"}[every])
+    )
+    answers = []
+
+    for unit, tally in [
+        ("count", keyed.agg(col(name).count() for name in columns)),
+        ("m", keyed.agg(col(name).cast(Float64).mean() for name in columns))
+    ]:
+        rows = [
+            ",".join(
+                [f"{row['time']:%Y-%m-%dT%H:%M:%SZ}"]
+                + ["NaN" if row[name] is None else str(row[name]) for name in columns]
+            )
+            for row in tally.sort("time").iter_rows(named=True)
+        ]
+        header = ",".join(["time", *columns]) + "\n" + ",".join(
+            ["UTC"] + [unit] * len(columns)
+        )
+        answers.append(Answered(content="\n".join([header, *rows, ""]).encode()))
+
+    return answers
 
 
 def hohonu_page(
@@ -278,7 +345,7 @@ def hohonu_page(
         That page, carrying no `__NEXT_DATA__` element where `embedded`
         is false.
     """
-    payload = to_json(
+    payload = dumps(
         {
             "props": {
                 "pageProps": {

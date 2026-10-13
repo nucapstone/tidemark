@@ -1,185 +1,621 @@
 """
-Pins each gauge's water level series, covering the query a fetch sends the
-NERACOOS ERDDAP, where the answer lands and when a rerun sends no query,
-what an empty span and a refused query leave behind, and the frame the
-fetched file and a provided file make together.
+Pins each gauge's water level series, covering the range a fetch asks
+the NERACOOS ERDDAP for from what the gauge holds, the ranges it joins on
+disk, the columns it asks for, where each answer lands and which ranges it
+replaces, what an empty range, a refused query, and an answer that is not
+Parquet leave behind, and the frame the saved ranges and a provided file
+make together.
 """
 
-from collections.abc import Callable
-from common.services import erddap_info, erddap_readings, erddap_refusal, erddap_series
-from datetime        import date
-from json            import loads as from_json
-from polars          import Expr, col
+from collections.abc import Sequence
+from common.services import Answered, Answering, erddap_info, erddap_nothing, erddap_readings, erddap_refusal
+from common.services import erddap_series, erddap_tally
+from datetime        import UTC, date, datetime, timedelta
+from operator        import attrgetter
+from pathlib         import Path
+from polars          import DataFrame, Expr, col, read_parquet
+from pyarrow         import ArrowInvalid
 from pydantic        import ValidationError
+from pydantic_core   import from_json
 from pytest          import fixture, mark, raises
 from requests        import HTTPError
+from time_machine    import TimeMachineFixture
+from urllib.parse    import unquote
 
 from tidemark.gauges.frames   import KEY, SeriesSchema
 from tidemark.gauges.schemas  import ErddapRecord
-from tidemark.gauges.series   import ErddapRequest, Series, load_series
+from tidemark.gauges.series   import ErddapRequest, Extent, Range, Series, Tally, load_series
 from tidemark.pipeline.config import Span
-from tidemark.storage.cache   import Store
+from tidemark.storage.store   import Store
 
 
 @fixture
 def bath(data: Store) -> Series:
     """
-    Poses the series of the Hohonu gauge at Bath over the first two days of
-    June 2025, with its files under the data root `data` owns.
+    Poses the series of the Hohonu gauge at Bath, with its files under the
+    data root `data` owns.
     """
-    return Series(
-        span    = Span(date(2025, 6, 1), date(2025, 6, 2)),
-        station = "Hohonu_tide_Bath_ME"
-    )
+    return Series(station="Hohonu_tide_Bath_ME")
 
 
-def test_a_fetch_of_a_second_span_leaves_the_first_in_place(
-    answering : Callable,
-    data      : Store
+@fixture
+def frozen(time_machine: TimeMachineFixture) -> datetime:
+    """
+    Pins the instant every fetch runs at to 13:45 UTC on 2025-06-10, after
+    every range a case saves and less than 30 days after the readings
+    `erddap_readings` builds, so two fetches land in the same second.
+    """
+    instant = datetime(2025, 6, 10, 13, 45, tzinfo=UTC)
+    time_machine.move_to(instant, tick=False)
+
+    return instant
+
+
+@fixture(scope="module")
+def june() -> Span:
+    """
+    Poses the first two days of June 2025, which every reading
+    `erddap_readings` builds from a few minutes falls inside.
+    """
+    return Span(date(2025, 6, 1), date(2025, 6, 2))
+
+
+def saved(
+    series    : Series,
+    *,
+    covered   : Range         = Range.whole(datetime(2025, 6, 3, tzinfo=UTC)),
+    readings  : DataFrame,
+    variables : Sequence[str] = ("navd88_meters", "time")
 ):
     """
-    Asserts that fetching a gauge over a second span writes a directory
-    of its own and leaves the first span's series as it was, rather than
-    emptying it for the new request.
+    Saves `readings` as the answer to `covered`, beside the `manifest.json`
+    a fetch asking for `variables` would record, which are the columns of
+    the unflagged dataset `erddap_info` builds unless a case names others.
     """
-    june, july = (
-        Series(
-            span    = Span(date(2025, month, 1), date(2025, month, 2)),
-            station = "Hohonu_tide_Bath_ME"
+    Store().prepare(
+        series.directory,
+        ErddapRequest(dataset=series.station, variables=list(variables))
+    )
+    readings.write_parquet(series.directory / covered.name)
+
+
+def tallied(held: DataFrame, month: datetime) -> list[Answered]:
+    """
+    Builds the tallies an ERDDAP holding `held` answers a rerun with, the
+    count and the mean of every month and then of every day from `month` on,
+    the first month whose tally differs from the gauge's own.
+    """
+    return [*erddap_tally(held), *erddap_tally(held, "1day", month)]
+
+
+@mark.parametrize(
+    "covered",
+    [
+        Range.whole(datetime(2025, 6, 3, tzinfo=UTC)),
+        Range(
+            end   = datetime(2025, 6, 2, tzinfo=UTC),
+            start = datetime(2025, 5, 3, 0, 0, 1, tzinfo=UTC)
         )
-        for month in (6, 7)
-    )
-    answering(
-        ErddapRecord,
-        erddap_info(),
-        erddap_series([0.259], [0]),
-        erddap_info(),
-        erddap_series([0.204], [0])
-    )
-    june.fetch()
-    july.fetch()
-
-    assert june.frame["navd88_meters"].to_list() == [0.259]
-    assert july.fetched.is_file()
-
-
-def test_a_fetch_of_a_span_the_erddap_holds_nothing_for_caches_an_empty_series(
-    answering : Callable,
-    bath      : Series
+    ],
+    ids = ["after a range of 30 days", "under 30 days of shorter ranges"]
+)
+def test_a_fetch_asks_for_the_days_whose_tallies_differ_from_the_gauges(
+    answering : Answering,
+    bath      : Series,
+    covered   : Range,
+    frozen    : datetime
 ):
     """
-    Asserts that a query the ERDDAP answers with no matching results caches
-    an empty series carrying the columns it asked for, so the series loads
-    as a frame with no rows and a rerun sends no second query.
+    Asserts that a fetch of a gauge whose newest reading was taken at
+    midnight on 2025-06-01 asks the ERDDAP to tally every month and then
+    every day of June, the one month that differs, and asks for the readings
+    from the first day that differs to now, where the ranges shorter than
+    30 days it saved since the newest one spanning 30 days or more span
+    a second less than 30 days together, without asking which columns the
+    dataset publishes.
     """
-    answering(
+    saved(bath, covered=covered, readings=erddap_readings([0.2], [0]))
+    session = answering(
         ErddapRecord,
-        erddap_info(flagged=True),
-        erddap_refusal("Your query produced no matching results. (nRows = 0)"),
-        erddap_info(flagged=True)
-    )
-
-    assert bath.fetch() == (
-        "Fetched 0 readings of Hohonu_tide_Bath_ME over 2025-06-01--2025-06-02"
-    )
-    assert bath.frame.is_empty()
-    assert bath.frame.columns == SeriesSchema.columns()
-    assert bath.fetch() == (
-        "Kept 0 readings of Hohonu_tide_Bath_ME over 2025-06-01--2025-06-02"
-    )
-
-
-def test_a_fetch_whose_request_changed_fetches_again(answering: Callable, bath: Series):
-    """
-    Asserts that a dataset publishing a flag column it did not publish
-    before changes the request, which empties the directory and fetches the
-    series again rather than keeping the answer to the old request.
-    """
-    answering(
-        ErddapRecord,
-        erddap_info(),
-        erddap_series([0.259], [0]),
-        erddap_info(flagged=True),
-        erddap_series([0.259], [0], qartod_qc_rollup=[3])
+        *tallied(erddap_readings([0.2, 0.3], [0, 6]), utc(2025, 6, 1)),
+        erddap_series([0.2, 0.3], [0, 6])
     )
     bath.fetch()
 
-    assert bath.fetch() == (
-        "Fetched 1 reading of Hohonu_tide_Bath_ME over 2025-06-01--2025-06-02"
-    )
-    assert bath.frame["qartod_qc_rollup"].to_list() == [3]
+    assert len(session.calls) == 5
+    assert [
+        "orderByCount" in call["url"] or "orderByMean" in call["url"]
+        for call in session.calls
+    ] == [True, True, True, True, False]
+    assert '"time/1month"' in unquote(session.calls[0]["url"])
+    assert '"time/1day"' in unquote(session.calls[2]["url"])
+    assert session.calls[4]["url"].endswith("&time>=1748736000.0")
+    assert bath.ranges.held == [covered, Range(end=frozen, start=utc(2025, 6, 1))]
 
 
-def test_a_fetch_writes_what_the_erddap_answered_beside_its_request(
-    answering : Callable,
+def test_a_dataset_the_erddap_holds_no_reading_for_keeps_the_gauges_readings(
+    answering : Answering,
     bath      : Series
 ):
     """
-    Asserts that a fetch asks the ERDDAP for the time, the water surface
-    elevation, and the flag column the dataset publishes, writes the bytes
-    the server answered with, and records the request in `manifest.json`,
-    leaving no temporary file behind.
+    Asserts that a gauge whose dataset the ERDDAP now answers every tally
+    and query of with no reading reads each of its own days as differing,
+    asks for them, and keeps every reading it holds, since an empty answer
+    would read as their removal.
+    """
+    saved(bath, readings=erddap_readings([0.2], [0]))
+    session = answering(
+        ErddapRecord,
+        erddap_nothing(),
+        erddap_nothing(),
+        erddap_nothing()
+    )
+
+    assert bath.fetch().startswith("Kept the readings of Hohonu_tide_Bath_ME in place")
+    assert len(session.calls) == 3
+    assert bath.ranges.held == [Range.whole(utc(2025, 6, 3))]
+
+
+def test_a_fetch_joins_30_shorter_ranges_on_disk_before_asking_for_the_rest(
+    answering : Answering,
+    bath      : Series,
+    frozen    : datetime,
+    june      : Span
+):
+    """
+    Asserts that a fetch of a gauge holding 30 ranges shorter than 30 days,
+    one for each hour from midnight on 2025-06-01, joins them into one range
+    on disk carrying the columns `manifest.json` records, asking the ERDDAP
+    only which columns the dataset publishes, and then asks for the readings
+    from the first day whose tally differs, which holds the one reading the
+    ERDDAP has added since.
+    """
+    for hour in range(30):
+        saved(
+            series  = bath,
+            covered = Range(
+                end   = utc(2025, 6, 1) + timedelta(hours=hour + 1),
+                start = utc(2025, 6, 1) + timedelta(hours=hour)
+            ),
+            readings = erddap_readings([hour / 100], [60 * hour])
+        )
+    held = erddap_readings(
+        [hour / 100 for hour in range(31)],
+        [60 * hour for hour in range(31)]
+    )
+    session = answering(
+        ErddapRecord,
+        erddap_info(),
+        *tallied(held, utc(2025, 6, 1)),
+        erddap_series(
+            [hour / 100 for hour in range(24, 31)],
+            [60 * hour for hour in range(24, 31)]
+        )
+    )
+    bath.fetch()
+    joined = Range(end=utc(2025, 6, 2, 6), start=utc(2025, 6, 1))
+
+    assert session.calls[5]["url"].endswith("&time>=1748822400.0")
+    assert bath.ranges.held == [joined, Range(end=frozen, start=utc(2025, 6, 2))]
+    assert read_parquet(bath.directory / joined.name).columns == [
+        "navd88_meters", "time"
+    ]
+    assert bath.frame(june)["navd88_meters"].to_list() == [hour / 100 for hour in range(
+        31
+    )]
+
+
+def test_a_fetch_joins_shorter_ranges_on_disk_once_they_span_30_days(
+    answering : Answering,
+    bath      : Series,
+    frozen    : datetime
+):
+    """
+    Asserts that a fetch of a gauge whose ranges shorter than 30 days span
+    exactly 30 days together joins them into one range on disk, keeping the
+    readings of each, and then asks for the readings from the first day the
+    ERDDAP's tally finds differing, the day after the newest one held.
+    """
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 5, 3), start=utc(2025, 5, 2)),
+        readings = erddap_readings([0.1], [-60 * 24 * 30])
+    )
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 6, 1), start=utc(2025, 5, 31)),
+        readings = erddap_readings([0.2], [-60 * 24])
+    )
+    held    = erddap_readings([0.1, 0.2, 0.3], [-60 * 24 * 30, -60 * 24, 0])
+    session = answering(
+        ErddapRecord,
+        erddap_info(),
+        *tallied(held, utc(2025, 6, 1)),
+        erddap_series([0.3], [0])
+    )
+    bath.fetch()
+
+    assert session.calls[5]["url"].endswith("&time>=1748736000.0")
+    assert bath.ranges.held == [
+        Range(end=utc(2025, 6, 1), start=utc(2025, 5, 2)),
+        Range(end=frozen, start=utc(2025, 6, 1))
+    ]
+    assert bath.frame(
+        Span(date(2025, 5, 2), date(2025, 6, 1))
+    )["navd88_meters"].to_list() == [0.1, 0.2, 0.3]
+
+
+def test_a_fetch_names_how_many_readings_it_fetched_and_the_days_the_gauge_holds(
+    answering : Answering,
+    bath      : Series,
+    frozen    : datetime
+):
+    """
+    Asserts that the line a fetch returns counts the readings it fetched in
+    the singular or the plural, beside the days of the first and the newest
+    reading the gauge holds, that a fetch landing in the same second as the
+    whole series keeps both, the later one read in place of the earlier, and
+    that a fetch whose tallies all agree says it found nothing new.
+    """
+    held = erddap_readings([0.2, 0.3, 0.35], [0, 60 * 24, 60 * 48])
+    answering(
+        ErddapRecord,
+        erddap_info(),
+        erddap_series([0.2, 0.3], [0, 60 * 24]),
+        *tallied(held, utc(2025, 6, 1)),
+        erddap_series([0.35], [60 * 48]),
+        *erddap_tally(held)
+    )
+
+    assert bath.fetch() == (
+        "Fetched 2 readings of Hohonu_tide_Bath_ME, holding readings from "
+        "2025-06-01 to 2025-06-02"
+    )
+    assert bath.fetch() == (
+        "Fetched 1 reading of Hohonu_tide_Bath_ME, holding readings from "
+        "2025-06-01 to 2025-06-03"
+    )
+    assert bath.fetch() == (
+        "Found nothing new for Hohonu_tide_Bath_ME, holding readings from "
+        "2025-06-01 to 2025-06-03"
+    )
+    assert bath.ranges.held == [
+        Range.whole(frozen),
+        Range(end=frozen, start=utc(2025, 6, 3))
+    ]
+
+
+def test_a_fetch_of_a_gauge_holding_nothing_asks_for_its_whole_series(
+    answering : Answering,
+    bath      : Series,
+    frozen    : datetime
+):
+    """
+    Asserts that a gauge holding no range asks the ERDDAP for the time, the
+    water surface elevation, and the flag column the dataset publishes from
+    1970-01-01 to now, writes the bytes the server answered with under the
+    name of that range, and records the request in `manifest.json`, leaving
+    no temporary file behind.
     """
     answer  = erddap_series([0.259, 0.204], [0, 6], qartod_qc_rollup=[1, 1])
     session = answering(ErddapRecord, erddap_info(flagged=True), answer)
+    bath.fetch()
+    covered = Range.whole(frozen)
 
-    assert bath.fetch() == (
-        "Fetched 2 readings of Hohonu_tide_Bath_ME over 2025-06-01--2025-06-02"
-    )
-    assert bath.fetched.read_bytes() == answer.content
-    assert from_json((bath.directory / "manifest.json").read_text())["variables"] == [
-        "navd88_meters", "qartod_qc_rollup", "time"
-    ]
+    assert bath.ranges.held == [covered]
+    assert (bath.directory / covered.name).read_bytes() == answer.content
+    assert from_json((bath.directory / "manifest.json").read_text()) == {
+        "dataset"   : "Hohonu_tide_Bath_ME",
+        "variables" : ["navd88_meters", "qartod_qc_rollup", "time"]
+    }
     assert session.calls[1]["url"].startswith(
         "https://data.neracoos.org/erddap/tabledap/Hohonu_tide_Bath_ME.parquet?"
-        "navd88_meters,qartod_qc_rollup,time&"
+        "navd88_meters,qartod_qc_rollup,time&time<"
     )
+    assert session.calls[1]["url"].endswith("&time>=0.0")
     assert sorted(path.name for path in bath.directory.iterdir()) == [
-        "manifest.json", "series.parquet"
+        covered.name, "manifest.json"
     ]
 
 
-def test_a_partial_file_an_interrupted_fetch_left_is_fetched_again(
-    answering : Callable,
+def test_a_fetch_of_a_gauge_that_stopped_reporting_asks_for_its_tallies_alone(
+    answering : Answering,
     bath      : Series
 ):
     """
-    Asserts that a rerun finding only the temporary file an interrupted
-    fetch left beside a matching `manifest.json` fetches the series again,
-    since only the renamed file counts as a finished fetch.
+    Asserts that a fetch of a gauge whose newest reading was taken 40 days
+    ago, and whose readings the ERDDAP holds unchanged, asks for the tally
+    of each month and for no reading, without asking which columns the
+    dataset publishes, and keeps every range in place.
     """
-    answering(ErddapRecord, erddap_info(), erddap_series([0.259], [0]))
-    Store().prepare(
-        bath.directory,
-        ErddapRequest(
-            dataset   = bath.station,
-            span      = bath.span,
-            variables = ["navd88_meters", "time"]
+    readings = erddap_readings([0.2], [-60 * 24 * 40])
+    saved(bath, readings=readings)
+    session = answering(ErddapRecord, *erddap_tally(readings))
+    bath.fetch()
+
+    assert [call["url"].rsplit("&", 1)[-1] for call in session.calls] == [
+        Tally.MONTH.filter("orderByCount"),
+        Tally.MONTH.filter("orderByMean")
+    ]
+    assert bath.ranges.held == [Range.whole(utc(2025, 6, 3))]
+
+
+def test_a_fetch_of_a_gauge_whose_ranges_hold_no_reading_asks_for_its_whole_series(
+    answering : Answering,
+    bath      : Series,
+    frozen    : datetime
+):
+    """
+    Asserts that a fetch of a gauge whose only range holds no reading, as
+    an empty answer leaves it, asks for the whole series again and replaces
+    that range with it.
+    """
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)),
+        readings = SeriesSchema.empty().select("navd88_meters", "time")
+    )
+    session = answering(ErddapRecord, erddap_info(), erddap_series([0.2], [0]))
+    bath.fetch()
+
+    assert session.calls[1]["url"].endswith("&time>=0.0")
+    assert bath.ranges.held == [Range.whole(frozen)]
+
+
+def test_a_fetch_removes_each_range_one_fetched_after_it_covers(
+    answering : Answering,
+    bath      : Series,
+    frozen    : datetime
+):
+    """
+    Asserts that a fetch removes a range the gauge's whole series covers and
+    was fetched after, such as a range an interrupted fetch left in place,
+    even where the range the fetch asked for covers none of it.
+    """
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 5, 2), start=utc(2025, 5, 1)),
+        readings = erddap_readings([0.1], [-60 * 24 * 31])
+    )
+    saved(bath, readings=erddap_readings([0.2], [0]))
+    answering(
+        ErddapRecord,
+        *tallied(erddap_readings([0.2, 0.3], [0, 6]), utc(2025, 6, 1)),
+        erddap_series([0.2, 0.3], [0, 6])
+    )
+    bath.fetch()
+
+    assert bath.ranges.held == [
+        Range.whole(utc(2025, 6, 3)),
+        Range(end=frozen, start=utc(2025, 6, 1))
+    ]
+
+
+def test_a_fetch_saving_a_range_under_the_name_one_already_takes_keeps_it(
+    answering : Answering,
+    bath      : Series,
+    frozen    : datetime
+):
+    """
+    Asserts that a fetch asking for the range the gauge's newest one already
+    covers, as a second fetch in the same second does once the ERDDAP has
+    revised that day's reading, saves its answer under that range's name
+    rather than removing the file as a range it replaced.
+    """
+    covered = Range(end=frozen, start=utc(2025, 6, 1))
+    saved(bath, covered=covered, readings=erddap_readings([0.2], [0]))
+    answering(
+        ErddapRecord,
+        *tallied(erddap_readings([0.25], [0]), utc(2025, 6, 1)),
+        erddap_series([0.25], [0])
+    )
+    bath.fetch()
+
+    assert bath.ranges.held == [covered]
+    assert bath.frame(
+        Span(date(2025, 6, 1), date(2025, 6, 1))
+    )["navd88_meters"].to_list() == [0.25]
+
+
+def test_a_fetch_that_stopped_after_its_manifest_counts_as_holding_nothing(
+    answering : Answering,
+    bath      : Series,
+    june      : Span
+):
+    """
+    Asserts that a fetch of a gauge whose directory holds only its
+    `manifest.json` and the temporary file an interrupted fetch left asks
+    for the whole series, since only a renamed file counts as a range the
+    gauge holds.
+    """
+    saved(bath, readings=erddap_readings([0.2], [0]))
+    interrupted = bath.directory / bath.ranges.held[0].name
+    interrupted.rename(interrupted.with_name(f"{interrupted.name}.part"))
+    session = answering(ErddapRecord, erddap_info(), erddap_series())
+    bath.fetch()
+
+    assert session.calls[1]["url"].endswith("&time>=0.0")
+    assert not any(bath.directory.glob("*.part"))
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.259]
+
+
+def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_again(
+    answering : Answering,
+    bath      : Series,
+    frozen    : datetime
+):
+    """
+    Asserts that a fetch whose query for the columns `manifest.json` records
+    is refused, by a dataset that stopped publishing its flag column, asks
+    which columns the dataset publishes now and then for the whole series
+    with those, recording them in `manifest.json`.
+    """
+    saved(
+        series    = bath,
+        readings  = erddap_readings([0.2], [0], qartod_qc_rollup=[1]),
+        variables = ("navd88_meters", "qartod_qc_rollup", "time")
+    )
+    session = answering(
+        ErddapRecord,
+        erddap_refusal('Query error: Unrecognized variable="qartod_qc_rollup"'),
+        erddap_info(),
+        erddap_series([0.2], [0])
+    )
+    bath.fetch()
+
+    assert session.calls[2]["url"].endswith("&time>=0.0")
+    assert bath.ranges.held == [Range.whole(frozen)]
+    assert from_json((bath.directory / "manifest.json").read_text())["variables"] == [
+        "navd88_meters", "time"
+    ]
+
+
+@mark.usefixtures("frozen")
+def test_a_fetch_whose_refusal_the_columns_do_not_explain_raises_and_keeps_its_ranges(
+    answering : Answering,
+    bath      : Series
+):
+    """
+    Asserts that a fetch refused once it has asked which columns the dataset
+    publishes, and found the ones `manifest.json` records, raises the
+    refusal without sending the refused query again and leaves every range
+    the gauge holds in place.
+    """
+    saved(bath, readings=erddap_readings([0.2], [0]))
+    session = answering(
+        ErddapRecord,
+        erddap_refusal("Query error: the dataset could not be read"),
+        erddap_info()
+    )
+
+    with raises(HTTPError):
+        bath.fetch()
+
+    assert len(session.calls) == 2
+    assert bath.ranges.held == [Range.whole(utc(2025, 6, 3))]
+
+
+def test_a_join_of_a_dataset_publishing_other_columns_fetches_the_whole_series(
+    answering : Answering,
+    bath      : Series,
+    frozen    : datetime
+):
+    """
+    Asserts that a fetch due to join its ranges, of a dataset that now
+    publishes a flag column `manifest.json` does not record, empties the
+    directory and asks for the whole series with the new column, rather than
+    keeping ranges that carry other columns than the newest.
+    """
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 5, 3), start=utc(2025, 5, 2)),
+        readings = erddap_readings([0.1], [-60 * 24 * 30])
+    )
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1)),
+        readings = erddap_readings([0.2], [0])
+    )
+    session = answering(
+        ErddapRecord,
+        erddap_info(flagged=True),
+        erddap_series([0.2], [0], qartod_qc_rollup=[3])
+    )
+    bath.fetch()
+
+    assert session.calls[1]["url"].endswith("&time>=0.0")
+    assert bath.ranges.held == [Range.whole(frozen)]
+    assert from_json((bath.directory / "manifest.json").read_text())["variables"] == [
+        "navd88_meters", "qartod_qc_rollup", "time"
+    ]
+
+
+@mark.usefixtures("frozen")
+def test_a_join_under_the_name_a_range_already_takes_keeps_that_file(
+    answering : Answering,
+    bath      : Series,
+    june      : Span
+):
+    """
+    Asserts that a join whose range the newest of the ranges it joins
+    already takes writes the joined readings under that range's name, rather
+    than removing the file as one of the ranges it replaced.
+    """
+    for hour in range(29):
+        saved(
+            series  = bath,
+            covered = Range(
+                end   = utc(2025, 6, 1) + timedelta(hours=hour + 1),
+                start = utc(2025, 6, 1) + timedelta(hours=hour)
+            ),
+            readings = erddap_readings([9.0], [60 * hour])
+        )
+    joined = Range(end=utc(2025, 6, 2, 6), start=utc(2025, 6, 1))
+    saved(
+        covered  = joined,
+        series   = bath,
+        readings = erddap_readings(
+            [hour / 100 for hour in range(30)],
+            [60 * hour for hour in range(30)]
         )
     )
-    bath.fetched.with_suffix(".part").write_bytes(b"PAR1")
-
-    assert bath.fetch() == (
-        "Fetched 1 reading of Hohonu_tide_Bath_ME over 2025-06-01--2025-06-02"
+    held = erddap_readings(
+        [hour / 100 for hour in range(30)],
+        [60 * hour for hour in range(30)]
     )
-    assert bath.frame["navd88_meters"].to_list() == [0.259]
+    answering(ErddapRecord, erddap_info(), *erddap_tally(held))
+    bath.fetch()
+
+    assert bath.ranges.held == [joined]
+    assert bath.frame(june)["navd88_meters"].to_list() == [hour / 100 for hour in range(
+        30
+    )]
+
+    with raises(ValueError, match="a span ends on or after the day it starts"):
+        bath.frame(Span(date(2025, 6, 2), date(2025, 6, 1)))
+
+
+def test_a_patch_the_erddap_answers_with_no_reading_leaves_the_day_as_it_was(
+    answering : Answering,
+    bath      : Series,
+    june      : Span
+):
+    """
+    Asserts that a day before the newest one whose tally differs, but whose
+    readings the ERDDAP then answers with none, keeps the readings the gauge
+    holds for it, since an empty answer would read as their removal.
+    """
+    saved(bath, readings=erddap_readings([0.2, 0.3], [0, 60 * 24]))
+    answering(
+        ErddapRecord,
+        *tallied(erddap_readings([0.25, 0.3], [0, 60 * 24]), utc(2025, 6, 1)),
+        erddap_nothing()
+    )
+
+    assert bath.fetch().startswith("Kept the readings of Hohonu_tide_Bath_ME in place")
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.2, 0.3]
 
 
 def test_a_provided_file_holding_nothing_in_the_span_leaves_the_erddap_readings(
-    bath: Series
+    bath : Series,
+    june : Span
 ):
     """
     Asserts that a provided file whose readings all fall outside the span
     replaces nothing, so every reading the ERDDAP answered with stays.
     """
-    erddap_readings([0.259, 0.204], [0, 6]).write_parquet(bath.fetched, mkdir=True)
-    erddap_readings([9.0], [60 * 24 * 40]).write_parquet(bath.provided, mkdir=True)
+    saved(
+        series   = bath,
+        readings = erddap_readings([0.259, 0.204], [0, 6])
+    )
+    erddap_readings([9.0], [60 * 24 * 40]).write_parquet(bath.provided.path, mkdir=True)
 
-    assert bath.frame["navd88_meters"].to_list() == [0.259, 0.204]
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.259, 0.204]
 
 
 def test_a_provided_file_replaces_the_erddap_across_a_stretch_of_its_readings(
-    bath: Series
+    bath : Series,
+    june : Span
 ):
     """
     Asserts that the readings a provided file carries replace the ERDDAP's
@@ -187,22 +623,154 @@ def test_a_provided_file_replaces_the_erddap_across_a_stretch_of_its_readings(
     side of that stay, and that a provided reading outside the span the
     series covers is left out, including one at the instant the span ends.
     """
-    erddap_readings(
-        [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
-        [0, 6, 12, 18, 24, 30]
-    ).write_parquet(
-        bath.fetched,
-        mkdir = True
+    saved(
+        series   = bath,
+        readings = erddap_readings(
+            [0.1, 0.2, 0.3, 0.4, 0.5, 0.6],
+            [0, 6, 12, 18, 24, 30]
+        )
     )
     erddap_readings(
         [9.1, 9.2, 9.3, 9.4],
         [12, 21, 60 * 24 * 2, 60 * 24 * 40]
     ).write_parquet(
-        bath.provided,
+        bath.provided.path,
         mkdir = True
     )
 
-    assert bath.frame["navd88_meters"].to_list() == [0.1, 0.2, 9.1, 9.2, 0.5, 0.6]
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.1, 0.2, 9.1, 9.2, 0.5, 0.6]
+
+
+def test_a_provided_file_replaces_the_erddap_across_two_ranges_it_spans(
+    bath : Series,
+    june : Span
+):
+    """
+    Asserts that a stretch of a provided file reaching across the instant
+    where one saved range gives way to the next replaces the ERDDAP's
+    readings from both, while the readings outside the stretch stay.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 1, 0, 15)),
+        readings = erddap_readings([0.1, 0.2, 0.3], [0, 6, 12])
+    )
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1, 0, 15)),
+        readings = erddap_readings([0.4, 0.5, 0.6], [18, 24, 30])
+    )
+    erddap_readings([9.2, 9.5], [6, 24]).write_parquet(bath.provided.path, mkdir=True)
+
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.1, 9.2, 9.5, 0.6]
+
+
+def test_a_provided_file_with_a_gap_leaves_the_erddap_readings_inside_it(
+    bath : Series,
+    june : Span
+):
+    """
+    Asserts that a provided file whose readings sit more than an hour
+    apart replaces the ERDDAP's readings across each stretch alone, so the
+    ERDDAP's readings between the two stretches stay.
+    """
+    saved(
+        series   = bath,
+        readings = erddap_readings(
+            [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],
+            [0, 6, 12, 120, 126, 240, 246]
+        )
+    )
+    erddap_readings([9.1, 9.2, 9.3, 9.4], [6, 12, 240, 246]).write_parquet(
+        bath.provided.path,
+        mkdir = True
+    )
+
+    assert bath.frame(june)["navd88_meters"].to_list() == [
+        0.1, 9.1, 9.2, 0.4, 0.5, 9.3, 9.4
+    ]
+
+
+def test_a_provided_file_without_flags_leaves_its_span_unflagged(
+    bath : Series,
+    june : Span
+):
+    """
+    Asserts that a provided file carrying elevations alone replaces the
+    ERDDAP's readings over its span with empty flags, while the readings
+    outside that span keep the flags the server set.
+    """
+    saved(
+        series   = bath,
+        readings = erddap_readings(
+            [0.1, 0.2, 0.3],
+            [0, 6, 12],
+            qartod_qc_rollup = [1, 3, 1]
+        )
+    )
+    erddap_readings([9.2], [6]).write_parquet(bath.provided.path, mkdir=True)
+
+    assert bath.frame(june)["qartod_qc_rollup"].to_list() == [1, None, 1]
+
+
+def test_a_provided_stretch_reaching_past_the_span_replaces_the_erddap_up_to_its_start(
+    bath : Series,
+    june : Span
+):
+    """
+    Asserts that a stretch of a provided file beginning before the span
+    replaces the ERDDAP's readings from the span's first instant, though the
+    provided reading before the span is itself left out.
+    """
+    saved(
+        series   = bath,
+        readings = erddap_readings([0.1, 0.2, 0.3], [0, 6, 12])
+    )
+    erddap_readings([9.0, 9.2], [-6, 6]).write_parquet(bath.provided.path, mkdir=True)
+
+    assert bath.frame(june)["navd88_meters"].to_list() == [9.2, 0.3]
+
+
+def test_a_range_is_named_for_the_instants_it_covers_in_basic_iso_8601():
+    """
+    Asserts that a range's file name joins its two instants in the basic
+    format of ISO 8601 with a double hyphen, and that the name reads back as
+    the same range.
+    """
+    covered = Range(end=utc(2026, 9, 27, 13, 45), start=utc(2026, 8, 26, 10, 30))
+
+    assert covered.name == "20260826T103000Z--20260927T134500Z.parquet"
+    assert Range.from_path(Path(covered.name)) == covered
+
+
+def test_a_range_refuses_an_instant_without_a_time_zone():
+    """
+    Asserts that a range refuses an instant carrying no time zone, since its
+    file name writes every instant as UTC.
+    """
+    with raises(ValidationError):
+        Range(end=datetime(2025, 6, 3), start=utc(2025, 6, 1))
+
+
+def test_a_range_the_erddap_holds_nothing_for_is_saved_as_an_empty_series(
+    answering : Answering,
+    bath      : Series,
+    june      : Span
+):
+    """
+    Asserts that a query the ERDDAP answers with no matching results saves
+    an empty series carrying the columns it asked for, so the series loads
+    as a frame with no rows and every column the schema declares.
+    """
+    answering(
+        ErddapRecord,
+        erddap_info(flagged=True),
+        erddap_nothing()
+    )
+
+    assert bath.fetch() == "Fetched 0 readings of Hohonu_tide_Bath_ME, holding none"
+    assert bath.frame(june).is_empty()
+    assert bath.frame(june).columns == SeriesSchema.columns()
 
 
 @mark.parametrize(
@@ -213,70 +781,72 @@ def test_a_provided_file_replaces_the_erddap_across_a_stretch_of_its_readings(
     ],
     ids = ["naive", "zoned"]
 )
-def test_a_provided_file_reads_each_time_as_utc(bath: Series, time: Expr):
+def test_a_provided_file_reads_each_time_as_utc(bath: Series, june: Span, time: Expr):
     """
     Asserts that a provided file whose times carry no zone, or carry a zone
     other than UTC, replaces the ERDDAP's reading at the same UTC instant.
     """
-    erddap_readings([0.1, 0.2, 0.3], [0, 6, 12]).write_parquet(bath.fetched, mkdir=True)
+    saved(
+        series   = bath,
+        readings = erddap_readings([0.1, 0.2, 0.3], [0, 6, 12])
+    )
     erddap_readings([9.2], [6]).with_columns(time).write_parquet(
-        bath.provided,
+        bath.provided.path,
         mkdir = True
     )
 
-    assert bath.frame["navd88_meters"].to_list() == [0.1, 9.2, 0.3]
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.1, 9.2, 0.3]
 
 
-def test_a_provided_file_with_a_gap_leaves_the_erddap_readings_inside_it(bath: Series):
+def test_a_refresh_fetches_the_whole_series_and_removes_every_range_it_held(
+    answering : Answering,
+    bath      : Series,
+    frozen    : datetime
+):
     """
-    Asserts that a provided file whose readings sit more than an hour
-    apart replaces the ERDDAP's readings across each stretch alone, so the
-    ERDDAP's readings between the two stretches stay.
+    Asserts that a refresh asks for the whole series whatever the gauge
+    holds, and removes each range it held once the answer is saved.
     """
-    erddap_readings(
-        [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],
-        [0, 6, 12, 120, 126, 240, 246]
-    ).write_parquet(
-        bath.fetched,
-        mkdir = True
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)),
+        readings = erddap_readings([0.2], [0])
     )
-    erddap_readings([9.1, 9.2, 9.3, 9.4], [6, 12, 240, 246]).write_parquet(
-        bath.provided,
-        mkdir = True
-    )
+    session = answering(ErddapRecord, erddap_info(), erddap_series())
+    bath.fetch(refresh=True)
 
-    assert bath.frame["navd88_meters"].to_list() == [
-        0.1, 9.1, 9.2, 0.4, 0.5, 9.3, 9.4
-    ]
+    assert session.calls[1]["url"].endswith("&time>=0.0")
+    assert bath.ranges.held == [Range.whole(frozen)]
 
 
-def test_a_provided_file_without_flags_leaves_its_span_unflagged(bath: Series):
-    """
-    Asserts that a provided file carrying elevations alone replaces the
-    ERDDAP's readings over its span with empty flags, while the readings
-    outside that span keep the flags the server set.
-    """
-    erddap_readings(
-        [0.1, 0.2, 0.3],
-        [0, 6, 12],
-        qartod_qc_rollup = [1, 3, 1]
-    ).write_parquet(
-        bath.fetched,
-        mkdir = True
-    )
-    erddap_readings([9.2], [6]).write_parquet(bath.provided, mkdir=True)
-
-    assert bath.frame["qartod_qc_rollup"].to_list() == [1, None, 1]
-
-
-def test_a_refusal_other_than_an_empty_span_raises_and_leaves_nothing_fetched(
-    answering : Callable,
+def test_a_refresh_the_erddap_answers_with_no_reading_keeps_the_gauges_readings(
+    answering : Answering,
     bath      : Series
 ):
     """
-    Asserts that a query the ERDDAP refuses for any reason but an empty span
-    raises the refusal, and that no file a rerun would read as a finished
-    fetch is left behind.
+    Asserts that a fetch under `refresh` the ERDDAP answers with no reading,
+    of a gauge holding readings, keeps every range the gauge holds and says
+    so, naming 1970-01-01, the instant the whole series is asked from.
+    """
+    saved(bath, readings=erddap_readings([0.2], [0]))
+    answering(ErddapRecord, erddap_info(), erddap_nothing())
+
+    assert bath.fetch(refresh=True) == (
+        "Kept the readings of Hohonu_tide_Bath_ME in place, since the ERDDAP "
+        "answered with none from 1970-01-01 00:00 UTC on, holding readings from "
+        "2025-06-01 to 2025-06-01"
+    )
+    assert bath.ranges.held == [Range.whole(utc(2025, 6, 3))]
+
+
+def test_a_refusal_other_than_an_empty_range_raises_and_leaves_no_range(
+    answering : Answering,
+    bath      : Series
+):
+    """
+    Asserts that a query the ERDDAP refuses for any reason but an empty
+    range raises the refusal, and that no file a later fetch would read as a
+    range the gauge holds is left behind.
     """
     answering(
         ErddapRecord,
@@ -287,97 +857,95 @@ def test_a_refusal_other_than_an_empty_span_raises_and_leaves_nothing_fetched(
     with raises(HTTPError):
         bath.fetch()
 
-    assert not bath.fetched.exists()
+    assert bath.ranges.held == []
 
 
-def test_a_second_fetch_of_the_same_request_sends_no_query(
-    answering : Callable,
-    bath      : Series
+def test_a_series_drops_a_reading_the_erddap_repeats_and_keeps_one_that_differs(
+    bath : Series,
+    june : Span
 ):
     """
-    Asserts that a rerun whose request matches the recorded one and finds
-    the file in place reads only the dataset's information table, sending
-    the ERDDAP no second query for the readings.
+    Asserts that a reading the ERDDAP answers with twice, every column
+    alike, reads once, whereas two readings of one range at one instant
+    that differ both stay, since choosing between them is a later step's
+    decision.
     """
-    session = answering(
-        ErddapRecord,
-        erddap_info(),
-        erddap_series([0.259], [0]),
-        erddap_info()
+    saved(
+        series   = bath,
+        readings = erddap_readings([0.259, 0.259, 0.204, 0.21], [0, 0, 6, 6])
     )
-    bath.fetch()
 
-    assert bath.fetch() == (
-        "Kept 1 reading of Hohonu_tide_Bath_ME over 2025-06-01--2025-06-02"
-    )
-    assert len(session.calls) == 3
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.259, 0.204, 0.21]
 
 
 @mark.parametrize(
     "attribute, expected",
     [
-        ("directory", "gauges/Hohonu_tide_Bath_ME/2025-06-01--2025-06-02"),
-        ("fetched", "gauges/Hohonu_tide_Bath_ME/2025-06-01--2025-06-02/series.parquet"),
-        ("provided", "provided/gauges/Hohonu_tide_Bath_ME.parquet")
+        ("directory", "gauges/Hohonu_tide_Bath_ME"),
+        ("provided.path", "provided/gauges/Hohonu_tide_Bath_ME.parquet")
     ]
 )
-def test_a_series_sits_under_data_by_station_and_span(
+def test_a_series_sits_under_data_by_station(
     attribute : str,
     bath      : Series,
     data      : Store,
     expected  : str
 ):
     """
-    Asserts that each station and span keeps a directory of its own under
-    `data/gauges/`, and that a file the stakeholder provides sits under
-    `data/provided/gauges/` named for the station alone.
+    Asserts that each gauge keeps one directory under `data/gauges/`, and
+    that a file the stakeholder provides sits under `data/provided/gauges/`
+    named for the station alone.
     """
-    assert getattr(bath, attribute) == data.root / expected
+    assert attrgetter(attribute)(bath) == data.root / expected
 
 
-def test_a_series_drops_a_reading_the_erddap_repeats_and_keeps_one_that_differs(
-    bath: Series
+def test_a_series_leaves_out_every_file_whose_name_a_fetch_does_not_write(bath: Series):
+    """
+    Asserts that the ranges a gauge holds leave out the copy of a range
+    macOS writes under a name opening on `._`, a duplicate named with a
+    trailing number, a name whose end falls before its start, and any other
+    name, reading only the range a fetch saved.
+    """
+    covered = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1))
+    saved(bath, covered=covered, readings=erddap_readings([0.2], [0]))
+
+    for name in [
+        f"._{covered.name}",
+        covered.name.replace(".parquet", " 2.parquet"),
+        "20250603T000000Z--20250601T000000Z.parquet", "readings.parquet"
+    ]:
+        (bath.directory / name).write_bytes(b"")
+
+    assert bath.ranges.held == [covered]
+
+
+def test_a_series_nobody_fetched_names_the_command_that_fetches_it(
+    bath : Series,
+    june : Span
 ):
     """
-    Asserts that a reading the ERDDAP answers with twice, every column
-    alike, reads once, whereas two readings at one instant that differ both
-    stay, since choosing between them is a later stage's decision.
-    """
-    erddap_readings([0.259, 0.259, 0.204, 0.21], [0, 0, 6, 6]).write_parquet(
-        bath.fetched,
-        mkdir = True
-    )
-
-    assert bath.frame["navd88_meters"].to_list() == [0.259, 0.204, 0.21]
-
-
-def test_a_series_nobody_fetched_names_the_command_that_fetches_it(bath: Series):
-    """
-    Asserts that reading a series no fetch has written raises, naming the
-    command and the days that fetch it.
+    Asserts that reading a series no fetch has saved any range of raises,
+    naming the command that fetches it.
     """
     with raises(
         FileNotFoundError,
-        match = (
-            "tidemark fetch gauges Hohonu_tide_Bath_ME "
-            "--start 2025-06-01 --end 2025-06-02"
-        )
+        match = "tidemark fetch gauges Hohonu_tide_Bath_ME fetches"
     ):
-        bath.frame
+        bath.frame(june)
 
 
-def test_a_series_reads_one_row_per_reading_in_time_order(bath: Series):
+def test_a_series_opens_no_range_outside_the_span(bath: Series, june: Span):
     """
-    Asserts that a series reads the readings in time order whatever order
-    the file holds them in, each carrying the station it was read under and
-    an empty flag where the dataset publishes none.
+    Asserts that a range the span does not reach is never read, so a file
+    under its name that is not Parquet leaves the series over the span as
+    the ranges reaching into it make it.
     """
-    erddap_readings([0.204, 0.259], [6, 0]).write_parquet(bath.fetched, mkdir=True)
+    saved(bath, readings=erddap_readings([0.2], [0]))
+    (
+        bath.directory / Range(end=utc(2025, 7, 3), start=utc(2025, 7, 1)).name
+    ).write_bytes(b"<html>Bad Gateway</html>")
 
-    assert bath.frame.select(KEY, "navd88_meters", "qartod_qc_rollup").rows() == [
-        ("Hohonu_tide_Bath_ME", 0.259, None),
-        ("Hohonu_tide_Bath_ME", 0.204, None)
-    ]
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.2]
 
 
 @mark.parametrize("station", ["../Hohonu_tide_Bath_ME", "Hohonu/tide"])
@@ -388,56 +956,374 @@ def test_a_series_refuses_a_station_key_that_leaves_its_directory(station: str):
     into and read from.
     """
     with raises(ValidationError):
-        Series(span=Span(date(2025, 6, 1), date(2025, 6, 2)), station=station)
+        Series(station=station)
+
+
+def test_a_series_reads_a_span_no_range_reaches_as_no_reading(bath: Series):
+    """
+    Asserts that a span after every range the gauge holds reads as a frame
+    with no rows, carrying every column the schema declares.
+    """
+    saved(bath, readings=erddap_readings([0.2], [0]))
+    later = bath.frame(Span(date(2025, 7, 1), date(2025, 7, 2)))
+
+    assert later.is_empty()
+    assert later.columns == SeriesSchema.columns()
+
+
+def test_a_series_reads_each_instant_from_the_last_range_fetched_covering_it(
+    bath : Series,
+    june : Span
+):
+    """
+    Asserts that where a range fetched later covers an instant, the readings
+    an earlier range holds there are left out, even where the later one
+    holds none at that instant, as a reading the server removed between the
+    two fetches leaves it, while each instant only the earlier covers stays.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 1, 0, 10)),
+        readings = erddap_readings([0.1, 0.2], [0, 6])
+    )
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1, 0, 5)),
+        readings = erddap_readings([0.3], [12])
+    )
+
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.1, 0.3]
+
+
+def test_a_series_reads_one_row_per_reading_in_time_order(bath: Series, june: Span):
+    """
+    Asserts that a series reads the readings in time order whatever order
+    the file holds them in, each carrying the station it was read under and
+    an empty flag where the dataset publishes none.
+    """
+    saved(
+        series   = bath,
+        readings = erddap_readings([0.204, 0.259], [6, 0])
+    )
+
+    assert (
+        bath.frame(june)
+            .select(KEY, "navd88_meters", "qartod_qc_rollup")
+            .rows()
+    ) == [
+        ("Hohonu_tide_Bath_ME", 0.259, None),
+        ("Hohonu_tide_Bath_ME", 0.204, None)
+    ]
+
+
+def test_a_series_reads_only_the_readings_inside_the_span(bath: Series, june: Span):
+    """
+    Asserts that a range reaching past the span on either side gives only
+    its readings from the start of the span's first day up to the start of
+    the day after its last.
+    """
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 4)),
+        readings = erddap_readings([0.1, 0.2, 0.3], [-6, 0, 60 * 24 * 2])
+    )
+
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.2]
 
 
 def test_a_series_reads_the_fill_value_the_server_wrote_as_an_empty_elevation(
-    bath: Series
+    bath : Series,
+    june : Span
 ):
     """
     Asserts that an elevation the ERDDAP wrote as its `NaN` fill value reads
     as empty, the form a polars aggregation skips, while the reading and its
     flags stay in the series.
     """
-    erddap_readings(
-        [0.259, float("nan")],
-        [0, 6],
-        qartod_qc_rollup = [1, 9]
-    ).write_parquet(
-        bath.fetched,
-        mkdir = True
+    saved(
+        series   = bath,
+        readings = erddap_readings(
+            [0.259, float("nan")],
+            [0, 6],
+            qartod_qc_rollup = [1, 9]
+        )
     )
 
-    assert bath.frame.select("navd88_meters", "qartod_qc_rollup").rows() == [
+    assert (
+        bath.frame(june)
+            .select("navd88_meters", "qartod_qc_rollup")
+            .rows()
+    ) == [
         (0.259, 1),
         (None, 9)
     ]
 
 
-def test_load_series_reads_the_series_a_fetch_wrote(bath: Series):
+def test_a_series_reads_the_later_fetch_wherever_two_ranges_hold_one_instant(
+    bath : Series,
+    june : Span
+):
+    """
+    Asserts that where a whole series a refresh fetched again and an older
+    range it had yet to remove both hold readings at one instant, the whole
+    series' readings are kept, since it ends later and so was fetched later.
+    """
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 6, 1, 1), start=utc(2025, 6, 1, 0, 6)),
+        readings = erddap_readings([0.2, 0.3], [6, 12])
+    )
+    saved(
+        series   = bath,
+        covered  = Range.whole(utc(2025, 6, 2)),
+        readings = erddap_readings([0.1, 0.25], [0, 6])
+    )
+
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.1, 0.25]
+
+
+def test_a_series_refuses_a_span_ending_before_it_starts(bath: Series):
+    """
+    Asserts that reading a series over a span whose last day falls before
+    its first raises, naming the rule it breaks.
+    """
+    saved(bath, readings=erddap_readings([0.2], [0]))
+
+    with raises(ValueError, match="a span ends on or after the day it starts"):
+        bath.frame(Span(date(2025, 6, 2), date(2025, 6, 1)))
+
+
+def test_a_tally_is_asked_for_as_csv_through_the_erddaps_order_by_filters():
+    """
+    Asserts that a tally asks for the ERDDAP's CSV response, since the
+    server answers an `orderBy` filter's Parquet query with an empty body,
+    and names the filter over the day or the month it tallies.
+    """
+    url = ErddapRequest(
+        dataset   = "Hohonu_tide_Bath_ME",
+        variables = ["navd88_meters", "time"]
+    ).url(
+        Range.whole(utc(2025, 6, 3)),
+        "csv"
+    )
+
+    assert url.startswith(
+        "https://data.neracoos.org/erddap/tabledap/Hohonu_tide_Bath_ME.csv?"
+    )
+    assert Tally.DAY.filter("orderByCount") == "orderByCount(%22time/1day%22)"
+    assert Tally.MONTH.filter("orderByMean") == "orderByMean(%22time/1month%22)"
+    assert [Tally.DAY.polars, Tally.MONTH.polars] == ["1d", "1mo"]
+
+
+@mark.parametrize(
+    "held, changed",
+    [
+        ([0.25, 0.3], [0, 60 * 24]),
+        ([0.2, 0.21, 0.3], [0, 6, 60 * 24])
+    ],
+    ids = ["a reading the ERDDAP revised", "a reading that reached the ERDDAP late"]
+)
+def test_a_day_whose_tally_changed_before_the_newest_is_patched_into_its_file(
+    answering : Answering,
+    bath      : Series,
+    changed   : list[int],
+    held      : list[float],
+    june      : Span
+):
+    """
+    Asserts that a day before the newest one held whose tally the ERDDAP
+    now answers differently, by a revised reading or by one that reached it
+    late, is asked for alone and written into the file already holding it,
+    with no range of its own, and that the gauge then reads that day as the
+    ERDDAP answers it.
+    """
+    saved(bath, readings=erddap_readings([0.2, 0.3], [0, 60 * 24]))
+    session = answering(
+        ErddapRecord,
+        *tallied(erddap_readings(held, changed), utc(2025, 6, 1)),
+        erddap_series(held[:-1], changed[:-1])
+    )
+
+    assert bath.fetch().startswith(f"Fetched {len(held) - 1} ")
+    assert session.calls[4]["url"].endswith("&time>=1748736000.0")
+    assert "time<1748822400.0" in session.calls[4]["url"]
+    assert bath.ranges.held == [Range.whole(utc(2025, 6, 3))]
+    assert bath.frame(june)["navd88_meters"].to_list() == held
+    assert not any(bath.directory.glob("*.part"))
+
+
+@mark.usefixtures("frozen")
+def test_an_answer_holding_no_reading_leaves_the_readings_a_gauge_holds_in_place(
+    answering : Answering,
+    bath      : Series
+):
+    """
+    Asserts that a fetch the ERDDAP answers with no reading, where its tally
+    of the day counted one more than the gauge holds, keeps every range the
+    gauge holds, leaves no temporary file behind, and says so.
+    """
+    saved(bath, readings=erddap_readings([0.2], [0]))
+    answering(
+        ErddapRecord,
+        *tallied(erddap_readings([0.2, 0.3], [0, 6]), utc(2025, 6, 1)),
+        erddap_nothing()
+    )
+
+    assert bath.fetch() == (
+        "Kept the readings of Hohonu_tide_Bath_ME in place, since the ERDDAP "
+        "answered with none from 2025-06-01 00:00 UTC on, holding readings from "
+        "2025-06-01 to 2025-06-01"
+    )
+    assert sorted(path.name for path in bath.directory.iterdir()) == [
+        Range.whole(utc(2025, 6, 3)).name,
+        "manifest.json"
+    ]
+
+
+def test_an_answer_that_is_not_parquet_raises_and_leaves_no_range(
+    answering : Answering,
+    bath      : Series
+):
+    """
+    Asserts that an answer whose bytes are not a Parquet file, such as an
+    error page a proxy sends in place of the server's answer, raises before
+    it is saved under a name a later fetch reads as a range.
+    """
+    answering(
+        ErddapRecord,
+        erddap_info(),
+        Answered(content=b"<html>Bad Gateway</html>")
+    )
+
+    with raises(ArrowInvalid):
+        bath.fetch()
+
+    assert bath.ranges.held == []
+
+
+def test_an_extent_counts_the_rows_of_a_file_recording_no_bounds(tmp_path: Path):
+    """
+    Asserts that a file whose footer records no smallest or largest time
+    adds its rows to the extent but no instant.
+    """
+    erddap_readings([0.2], [0]).write_parquet(
+        tmp_path / "unbounded.parquet",
+        statistics = False
+    )
+
+    assert Extent.read(tmp_path / "unbounded.parquet") == Extent(
+        first = None,
+        last  = None,
+        rows  = 1
+    )
+
+
+@mark.parametrize(
+    "start, end, covered",
+    [
+        ((2025, 6, 1), (2025, 6, 3), True),
+        ((2025, 6, 1, 6), (2025, 6, 2), True),
+        ((2025, 5, 31), (2025, 6, 3), False),
+        ((2025, 6, 2), (2025, 6, 4), False)
+    ],
+    ids = ["itself", "inside", "earlier", "later"]
+)
+def test_a_range_covers_another_only_where_it_covers_every_instant_of_it(
+    covered : bool,
+    end     : tuple[int, ...],
+    start   : tuple[int, ...]
+):
+    """
+    Asserts that the range from 2025-06-01 up to 2025-06-03 covers another
+    only where that one starts no earlier and ends no later.
+    """
+    assert Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)).covers(
+        Range(end=utc(*end), start=utc(*start))
+    ) is covered
+
+
+@mark.parametrize("end", [(2025, 6, 1), (2025, 5, 31)], ids=["at", "before"])
+def test_a_range_refuses_an_end_at_or_before_its_start(end: tuple[int, ...]):
+    """
+    Asserts that a range ending at or before the instant it starts is
+    refused, since it covers no instant.
+    """
+    with raises(ValidationError, match="a range ends after the instant it starts"):
+        Range(end=utc(*end), start=utc(2025, 6, 1))
+
+
+def test_consecutive_days_whose_tallies_changed_are_patched_as_one_run(
+    answering : Answering,
+    bath      : Series
+):
+    """
+    Asserts that two consecutive days before the newest one held whose
+    tallies the ERDDAP now answers differently are asked for in one query
+    and written into the file holding them, leaving the range after them,
+    which covers none of those days, as it was.
+    """
+    saved(bath, readings=erddap_readings([0.2, 0.3], [0, 60 * 24]))
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 6, 4), start=utc(2025, 6, 3)),
+        readings = erddap_readings([0.4], [60 * 48])
+    )
+    session = answering(
+        ErddapRecord,
+        *tallied(
+            held  = erddap_readings([0.25, 0.35, 0.4], [0, 60 * 24, 60 * 48]),
+            month = utc(2025, 6, 1)
+        ),
+        erddap_series([0.25, 0.35], [0, 60 * 24])
+    )
+
+    assert bath.fetch().startswith("Fetched 2 readings")
+    assert len(session.calls) == 5
+    assert "time<1748908800.0" in session.calls[4]["url"]
+    assert bath.ranges.held == [
+        Range.whole(utc(2025, 6, 3)),
+        Range(end=utc(2025, 6, 4), start=utc(2025, 6, 3))
+    ]
+    assert bath.frame(
+        Span(date(2025, 6, 1), date(2025, 6, 3))
+    )["navd88_meters"].to_list() == [
+        0.25, 0.35, 0.4
+    ]
+
+
+def test_load_series_reads_the_series_a_fetch_saved(bath: Series, june: Span):
     """
     Asserts that `load_series` returns the frame the series reads for the
     station and the span it names.
     """
-    erddap_readings([0.259], [0]).write_parquet(bath.fetched, mkdir=True)
+    saved(
+        series   = bath,
+        readings = erddap_readings([0.259], [0])
+    )
 
-    assert load_series(span=bath.span, station=bath.station).equals(bath.frame)
+    assert load_series(span=june, station=bath.station).equals(bath.frame(june))
 
 
-def test_the_request_asks_the_erddap_for_every_reading_inside_the_span():
+def test_the_request_asks_the_erddap_for_every_reading_inside_the_range():
     """
     Asserts that the query names the dataset's Parquet response, the columns
-    in the order the request holds them, and the span as the instants from
-    midnight UTC on its first day up to midnight UTC after its last, written
-    as the seconds since 1970 the server reads.
+    in the order the request holds them, and the range as the instants from
+    its first up to its end, written as the seconds since 1970 the server
+    reads.
     """
     request = ErddapRequest(
         dataset   = "Hohonu_tide_Bath_ME",
-        span      = Span(date(2025, 6, 1), date(2025, 6, 2)),
         variables = ["navd88_meters", "time"]
     )
 
-    assert request.url == (
+    assert request.url(Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1))) == (
         "https://data.neracoos.org/erddap/tabledap/Hohonu_tide_Bath_ME.parquet?"
-        "navd88_meters,time&time>=1748736000.0&time<1748908800.0"
+        "navd88_meters,time&time<1748908800.0&time>=1748736000.0"
     )
+
+
+def utc(*parts: int) -> datetime:
+    """
+    Builds the UTC instant `parts` names, from the year down.
+    """
+    return datetime(*parts, tzinfo=UTC)

@@ -1,0 +1,569 @@
+/* The reading order stands each section on a tide staff read upward from its datum, beside a plate
+   showing whichever one a reader reaches for, each in a bubble of half the column, as The Data's first
+   two inputs stand. A section's name and its number share one line, set a clearance below the
+   section's graduation, and the datum's label stands its own clearance below the datum, which is the
+   foot the plate stands on as well. */
+.tm-reading {
+  --tm-reading-ink      : var(--tm-cashmere-text);
+  --tm-reading-frame    : color-mix(in srgb, var(--tm-reading-ink) 50%, transparent);
+  --tm-reading-caps     : calc(0.7rem * 1.75);
+  --tm-reading-clear    : 5px;
+  --tm-reading-foot     : calc(10px + var(--tm-reading-caps));
+  display               : grid;
+  grid-template-columns : repeat(2, minmax(0, 1fr));
+  gap                   : 16px;
+  margin-top            : 1.5rem;
+}
+
+.tm-reading-staff {
+  position       : relative;
+  display        : flex;
+  flex-direction : column;
+}
+
+.tm-reading-ladder,
+.tm-reading-water {
+  position       : absolute;
+  left           : 0;
+  overflow       : visible;
+  pointer-events : none;
+}
+
+.tm-reading-ladder {
+  top    : 0;
+  width  : 100%;
+  height : 100%;
+}
+
+.tm-reading-body { fill: color-mix(in srgb, var(--tr-trace) 10%, transparent); }
+
+.tm-reading-line {
+  fill            : none;
+  stroke          : var(--tr-trace);
+  stroke-width    : 2;
+  stroke-linejoin : round;
+}
+
+.tm-reading-under {
+  fill           : none;
+  stroke         : var(--tr-trace);
+  stroke-width   : 1;
+  stroke-opacity : 0.28;
+}
+
+.vp-doc .tm-reading-rungs {
+  display        : flex;
+  flex-direction : column-reverse;
+  margin         : 0;
+  padding        : 0;
+  list-style     : none;
+}
+
+/* Each section's row keeps its name, its question, and its link close, and stands whole lines of its
+   question tall, which `useRising` rounds it up to. */
+.vp-doc .tm-reading-row {
+  position : relative;
+  margin   : 0;
+  padding  : var(--tm-reading-clear) 12px 27px 76px;
+}
+
+/* Each section's number stands in the staff's gutter on the line its name is set on, in the display
+   face at the questions' size, as a tide staff's figures are painted, and the lit one takes the
+   water's own color, as a staff is read where the water stands. */
+.tm-reading-number {
+  position             : absolute;
+  top                  : var(--tm-reading-clear);
+  left                 : 26px;
+  width                : 36px;
+  font                 : 400 19px / var(--tm-reading-caps) var(--tm-font-display);
+  font-variant-numeric : lining-nums tabular-nums;
+  text-align           : right;
+  color                : var(--vp-c-text-2);
+  transition           : color var(--tm-time-fade) var(--tm-glide);
+}
+
+.tm-reading-on .tm-reading-number { color: var(--tr-deep); }
+
+/* Each section's graduation runs along its top edge in the ladder's sand, over its number, and the
+   lit one takes the waterline's color and weight. */
+.tm-reading-graduation {
+  fill                       : none;
+  stroke                     : var(--tr-sand);
+  stroke-width               : 1;
+  transition-duration        : var(--tm-time-fade);
+  transition-property        : stroke, stroke-width;
+  transition-timing-function : var(--tm-glide);
+
+  &.tm-reading-on {
+    stroke       : var(--tr-trace);
+    stroke-width : 1.5;
+  }
+}
+
+.vp-doc .tm-reading-rung {
+  display         : flex;
+  flex-direction  : column;
+  gap             : 1px;
+  color           : var(--vp-c-text-1);
+  font-weight     : 400;
+  text-decoration : none;
+
+  .tm-caps {
+    line-height : var(--tm-reading-caps);
+    color       : var(--vp-c-text-2);
+    transition  : color var(--tm-time-fade) var(--tm-glide);
+  }
+
+  &:hover { color: var(--vp-c-text-1); }
+
+  &:hover .tm-reading-opens {
+    text-decoration       : underline;
+    text-underline-offset : 3px;
+  }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-reading-ink);
+    outline-offset : 4px;
+    border-radius  : 3px;
+  }
+}
+
+.vp-doc :is(.tm-reading-on, .tm-reading-row:hover) .tm-caps { color: var(--tm-reading-ink); }
+
+/* A question breaks into lines of even length. */
+.tm-reading-asks {
+  max-width : 34em;
+  font      : italic 400 15px/1.45 var(--vp-font-family-base);
+  text-wrap : balance;
+}
+
+/* The links step back to the quieter ink with the arrow keeping the reading order's, and the lit row
+   and the row under the pointer lift theirs, the arrow stepping forward. */
+.tm-reading-opens {
+  margin-top  : 3px;
+  font-size   : 14px;
+  font-weight : 500;
+  color       : var(--vp-c-text-2);
+  transition  : color var(--tm-time-fade) var(--tm-glide);
+
+  :is(.tm-reading-on, .tm-reading-row:hover) & { color: var(--tm-reading-ink); }
+
+  :is(.tm-reading-row:hover, .tm-reading-rung:focus-visible) &::after { translate: 3px 0; }
+}
+
+/* A link to the page a section opens on, on its rung or on the plate, ends on the reading order's
+   arrow, which steps forward as a reader reaches for it. */
+:is(.tm-reading-opens, .tm-opened-title)::after {
+  content     : '→' / '';
+  display     : inline-block;
+  margin-left : 0.3em;
+  color       : var(--tm-reading-ink);
+  transition  : translate var(--tm-time-hover) var(--tm-glide);
+}
+
+.vp-doc .tm-reading-datum {
+  margin      : 0;
+  padding     : 10px 0 0 76px;
+  line-height : var(--tm-reading-caps);
+}
+
+/* The plate is the container its parts are sized against both ways, so it adds nothing to the height
+   the staff sets and lays its parts down that height, and a record and a terminal keep their
+   proportions at every width the plate takes. It stands on the staff's datum. */
+.tm-reading-plate {
+  container-type  : size;
+  display         : flex;
+  flex-direction  : column;
+  justify-content : flex-end;
+  gap             : 14px;
+}
+
+/* The opened page takes the height the staff leaves above the locator, one layer to each section
+   reached, and its first lines take what its title and its list leave. */
+.tm-opened-stack {
+  flex       : 1 1 0;
+  min-height : 0;
+
+  > .tm-reading-layer {
+    min-height : 0;
+    overflow   : hidden;
+  }
+}
+
+.tm-opened {
+  display            : grid;
+  grid-template-rows : auto auto minmax(0, 1fr) auto;
+  height             : 100%;
+}
+
+/* Every caps line the plate sets above its words stands a caps line high in the reading order's ink. */
+:is(.tm-opened-head, .tm-locator-words .tm-caps) {
+  line-height : var(--tm-reading-caps);
+  color       : var(--tm-reading-ink);
+}
+
+.vp-doc .tm-opened-head {
+  margin      : 0;
+  padding-top : var(--tm-reading-clear);
+}
+
+.vp-doc .tm-opened-title {
+  margin          : 6px 0 8px;
+  font            : 400 22px/1.25 var(--tm-font-display);
+  color           : var(--vp-c-text-1);
+  text-decoration : none;
+
+  &:hover {
+    text-decoration       : underline;
+    text-underline-offset : 3px;
+  }
+
+  &:is(:hover, :focus-visible)::after { translate: 3px 0; }
+}
+
+/* The first lines stand in a box of their own set in their face and line height, so the box measures
+   them in their own lines, leaving them out wherever it holds fewer than three and fading the last
+   two out where it ends. */
+.tm-opened-lines {
+  container-type : size;
+  min-height     : 0;
+  margin-bottom  : 10px;
+  font           : 400 14.5px/1.6 var(--vp-font-family-base);
+}
+
+.vp-doc .tm-opened-text {
+  height     : 100%;
+  overflow   : hidden;
+  color      : var(--vp-c-text-2);
+  mask-image : linear-gradient(#000 calc(100% - 2lh), #0000);
+
+  @container (height < 3lh) { display: none; }
+
+  p {
+    margin      : 0 0 0.7em;
+    line-height : inherit;
+  }
+
+  code {
+    font-size     : 0.86em;
+    overflow-wrap : anywhere;
+  }
+
+  .tm-caps {
+    margin : 1em 0 0.4em;
+    color  : var(--tm-reading-ink);
+  }
+}
+
+.tm-opened-also {
+  display        : flex;
+  flex-direction : column;
+
+  .tm-opened-head { padding: 0 0 4px; }
+}
+
+.vp-doc .tm-opened-page {
+  display         : flex;
+  justify-content : space-between;
+  align-items     : baseline;
+  gap             : 8px;
+  padding         : 5px 0;
+  border-top      : 1px solid var(--tm-reading-frame);
+  font            : 400 15px/1.3 var(--vp-font-family-base);
+  color           : var(--vp-c-text-2);
+  text-decoration : none;
+  transition      : color var(--tm-time-fade) var(--tm-glide);
+
+  &:hover { color: var(--vp-c-text-1); }
+}
+
+.tm-opened-minutes {
+  flex                 : none;
+  font-variant-numeric : tabular-nums;
+  color                : var(--tm-reading-ink);
+}
+
+/* The locator stands at one height whatever page it holds, its miniature drawn to that height and
+   stretched across a box of one shape, beside the words for the stretch of the page it lights. */
+.vp-doc .tm-locator {
+  display         : flex;
+  gap             : 14px;
+  height          : clamp(76px, 10cqh, 140px);
+  color           : inherit;
+  font-weight     : 400;
+  text-decoration : none;
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-reading-ink);
+    outline-offset : 4px;
+    border-radius  : 3px;
+  }
+}
+
+.tm-locator-map {
+  flex         : none;
+  height       : 100%;
+  aspect-ratio : 46 / 100;
+  overflow     : visible;
+}
+
+.tm-locator-paper,
+.tm-locator-box,
+.tm-locator-lit {
+  stroke-width  : 1;
+  vector-effect : non-scaling-stroke;
+}
+
+.tm-locator-paper {
+  fill   : var(--tr-ground);
+  stroke : var(--tm-reading-frame);
+}
+
+.tm-locator-band {
+  fill       : color-mix(in srgb, var(--tr-deep) 18%, transparent);
+  transition : transform var(--tm-time-settle) var(--tm-glide);
+
+  .tm-locator-carried & { transition-property: none; }
+}
+
+.tm-locator-head { fill: var(--tm-reading-ink); }
+
+.tm-locator-text { fill: var(--tr-faint); }
+
+.tm-locator-box {
+  fill   : none;
+  stroke : var(--tr-faint);
+}
+
+.tm-locator-lit {
+  fill   : color-mix(in srgb, var(--tr-deep) 30%, var(--tr-ground));
+  stroke : var(--tr-deep);
+}
+
+/* The locator's words, the page and the heading over the stretch it lights, take the rest of its row
+   whatever they say, so their slot keeps one size, with the heading a reader points at set over that
+   heading's line. */
+.tm-locator-words {
+  --tm-locator-gap : 3px;
+  position         : relative;
+  display          : grid;
+  flex             : 1;
+  min-width        : 0;
+}
+
+.tm-locator-where {
+  display : grid;
+  gap     : var(--tm-locator-gap);
+}
+
+.vp-doc .tm-locator-heading {
+  font       : 400 17px/1.3 var(--tm-font-display);
+  color      : var(--vp-c-text-1);
+  transition : opacity var(--tm-time-fade) var(--tm-glide);
+
+  code {
+    padding    : 0;
+    background : none;
+    font-size  : 0.92em;
+    color      : inherit;
+  }
+}
+
+.tm-locator-pointed {
+  position       : absolute;
+  top            : calc(var(--tm-reading-caps) + var(--tm-locator-gap));
+  left           : 0;
+  right          : 0;
+  display        : grid;
+  gap            : 2px;
+  opacity        : 0;
+  pointer-events : none;
+  transition     : opacity var(--tm-time-fade) var(--tm-glide);
+}
+
+.tm-locator-pointing {
+  .tm-locator-where .tm-locator-heading { opacity: 0; }
+
+  .tm-locator-pointed { opacity: 1; }
+}
+
+/* The short plate the widest column lays out sets the opened page a step tighter and the locator a
+   step lower, so the drawing and what stands around it keep their whole height. */
+@container (height < 880px) {
+  .vp-doc .tm-opened-title {
+    margin    : 4px 0 6px;
+    font-size : 20px;
+  }
+
+  .vp-doc .tm-opened-page { padding: 3px 0; }
+
+  .tm-opened-lines { margin-bottom: 6px; }
+
+  .vp-doc .tm-locator { height: 72px; }
+}
+
+/* Every section's drawing and caption stand stacked in one place, so the plate holds still as a layer
+   shows, and each shows only while its section is lit or the water hands the plate over to it. */
+.tm-reading-stack { display: grid; }
+
+.tm-reading-layer { grid-area: 1 / 1; }
+
+.tm-reading-layer:not(.tm-reading-shown) {
+  opacity    : 0;
+  visibility : hidden;
+}
+
+/* The captions rest on a datum drawn as the staff's, level with it, the datum label's height above
+   the plate's foot. */
+.tm-reading-told {
+  position       : relative;
+  margin-bottom  : var(--tm-reading-foot);
+  padding-bottom : 12px;
+}
+
+.tm-reading-footing {
+  position : absolute;
+  bottom   : -1px;
+  left     : 0;
+  width    : 100%;
+  height   : 2px;
+  overflow : visible;
+}
+
+/* A plate stands on the bubble the reading order lays beneath it, so it lays none of its own, and it is
+   framed in the reading order's ink, as the lit section's page. */
+.tm-reading-sketch,
+.tm-reading-record,
+.tm-reading-terminal {
+  box-sizing    : border-box;
+  aspect-ratio  : 3 / 2;
+  border        : 1px solid var(--tm-reading-frame);
+  border-radius : 8px;
+  overflow      : hidden;
+  background    : var(--tm-on-sheer, var(--tr-ground));
+}
+
+.tm-reading-sketch {
+  pointer-events: none;
+
+  svg {
+    display : block;
+    width   : 100%;
+    height  : 100%;
+  }
+}
+
+.tm-reading-background {
+  display         : flex;
+  align-items     : center;
+  justify-content : center;
+
+  .tm-sum { font-size: 17cqi; }
+}
+
+/* A drawing cut to the plate takes the plate's own ground beneath its marks. */
+.vp-doc .tm-reading-sketch .tr-plate {
+  margin        : 0;
+  border        : 0;
+  border-radius : 0;
+  background    : none;
+
+  .tr-paper { fill: none; }
+}
+
+.tm-reading-record {
+  display         : flex;
+  flex-direction  : column;
+  justify-content : center;
+  gap             : 3.5cqi;
+  padding         : 5cqi 8cqi;
+  font-family     : var(--vp-font-family-mono);
+
+  b {
+    font-weight : 500;
+    font-size   : clamp(0.6rem, 4.8cqi, 1.05rem);
+    color       : var(--vp-c-text-1);
+  }
+
+  dl {
+    display               : grid;
+    grid-template-columns : auto minmax(0, 1fr);
+    gap                   : 1.6cqi 6cqi;
+    margin                : 0;
+    padding-top           : 2.5cqi;
+    border-top            : var(--tm-hairline);
+    font-size             : clamp(0.55rem, 4cqi, 0.92rem);
+    line-height           : 1.3;
+  }
+
+  dt { color: var(--vp-c-brand-2); }
+
+  dd {
+    margin : 0;
+    color  : var(--vp-c-text-2);
+  }
+}
+
+/* The setup's commands are the setup page's own code block, so its highlighting, its copy button,
+   and its label come from the default theme, and only its frame, its type size, and its wrap are
+   the plate's. The type steps down with the plate so the clone keeps to one line wherever the plate
+   holds it at the smallest size, and a command too long for the plate wraps under a hanging indent
+   rather than running off its edge, which leaves the text a reader copies as one line. */
+.vp-doc .tm-reading-terminal {
+  display    : flex;
+  background : var(--tm-on-sheer, var(--vp-code-block-bg));
+
+  > [class*='language-'] {
+    display         : flex;
+    flex            : 1;
+    flex-direction  : column;
+    justify-content : center;
+    min-width       : 0;
+    margin          : 0;
+    border-radius   : 0;
+    overflow        : visible;
+    background      : none;
+  }
+
+  [class*='language-'] code {
+    width         : auto;
+    padding       : 0 16px;
+    font-size     : clamp(0.7rem, 2.8cqi, 0.875rem);
+    white-space   : pre-wrap;
+    overflow-wrap : anywhere;
+  }
+
+  .line {
+    display     : inline-block;
+    width       : 100%;
+    box-sizing  : border-box;
+    padding     : 0 0 0 2ch;
+    text-indent : -2ch;
+  }
+}
+
+/* A caption opens on its section's number and name in the reading order's ink, the number in the
+   water's color as the lit rung's is. */
+.vp-doc .tm-reading-today {
+  display        : flex;
+  flex-direction : column;
+  gap            : 2px;
+  margin         : 0;
+  padding-top    : 8px;
+  border-top     : 1px solid var(--tm-reading-frame);
+  font-size      : 0.92rem;
+  line-height    : 1.5;
+  color          : var(--vp-c-text-2);
+  text-wrap      : pretty;
+
+  > .tm-caps { color: var(--tm-reading-ink); }
+}
+
+.tm-reading-named { color: var(--tr-deep); }
+
+/* A phone sets the plate aside, since the rungs already carry every question and link. */
+@media (width < 48rem) {
+  .tm-reading { grid-template-columns: minmax(0, 1fr); }
+
+  .tm-reading-plate { display: none; }
+}

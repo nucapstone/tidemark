@@ -4,7 +4,8 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { FIGURES }           from '../../lib/config/figures.ts'
-import { pagesDir }          from '../../lib/shared/paths.ts'
+import { PLACED }            from '../../lib/config/placements.ts'
+import { pagesDir }          from '../../lib/shared/site/paths.ts'
 import { PAGES, markdownOf } from '../common/pages.ts'
 import { renderer }          from '../common/renderer.ts'
 
@@ -27,5 +28,15 @@ describe('the drawings a page embeds', () => {
   it('names every committed drawing, so none is left for the suite to miss', () => {
     const committed = fs.globSync('*.svg', { cwd: path.join(pagesDir(import.meta.url), 'figures') })
     expect(drawings(committed)).toStrictEqual(Object.keys(FIGURES).toSorted())
+  })
+})
+
+describe('the drawings a widget opens on', () => {
+  const resting = Object.entries(PLACED).flatMap(([page, placed]) =>
+    placed.flatMap(one => one.rests ?? []).map(rests => [page, rests] as const))
+
+  it.for(resting)('has %s embed %s, a drawing mise draw commits', ([page, rests]) => {
+    const figure = path.posix.relative(path.posix.dirname(page), `figures/${rests}.svg`)
+    expect([markdownOf(page).includes(`(${figure})`), Object.hasOwn(FIGURES, rests)]).toStrictEqual([true, true])
   })
 })

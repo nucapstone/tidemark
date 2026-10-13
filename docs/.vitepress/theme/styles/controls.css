@@ -55,7 +55,8 @@
 
 /* A meter, the contrast one color keeps against a ground, filled to its ratio on a logarithmic
    track and marked where WCAG's asks of a mark and of text fall, the fill taking Celadon's text
-   step once it reaches text, Celadon's mark step once it reaches a mark, and Apricot's below. */
+   ramp step once it reaches text, Celadon's shown ramp step once it reaches a mark, and Apricot's
+   below. */
 .tm-meter {
   display : grid;
   gap     : 4px;
@@ -131,12 +132,58 @@
    wants the grid read out, still reaches every value it holds. */
 .tm-values {
   > summary {
-    width  : fit-content;
-    color  : var(--vp-c-text-2);
-    cursor : pointer;
+    display     : flex;
+    align-items : center;
+    gap         : 10px;
+    width       : fit-content;
+    color       : var(--vp-c-text-2);
+    cursor      : pointer;
+    transition  : color var(--tm-time-hover) var(--tm-glide);
+
+    &::-webkit-details-marker { display: none; }
+
+    &:hover { color: var(--vp-c-brand-1); }
   }
 
   &[open] > summary { margin-bottom: 8px; }
+}
+
+/* A hairline ring holding a plus, whose upright folds down into a minus as the ring fills with
+   the link's tint once the table opens. */
+.tm-values-ring {
+  position                   : relative;
+  flex                       : none;
+  width                      : 18px;
+  height                     : 18px;
+  border-radius              : 50%;
+  box-shadow                 : inset 0 0 0 1px color-mix(in srgb, currentColor 60%, transparent);
+  transition-duration        : var(--tm-time-move);
+  transition-property        : background-color, box-shadow, color;
+  transition-timing-function : var(--tm-glide);
+
+  .tm-values[open] & {
+    background : var(--vp-c-brand-soft);
+    box-shadow : inset 0 0 0 1px var(--vp-c-brand-1);
+    color      : var(--vp-c-brand-1);
+  }
+}
+
+.tm-values-bar {
+  position      : absolute;
+  top           : 50%;
+  left          : 50%;
+  width         : 8px;
+  height        : 1.5px;
+  margin        : -0.75px 0 0 -4px;
+  border-radius : 1px;
+  background    : currentColor;
+  transition    : rotate var(--tm-time-move) var(--tm-glide);
+}
+
+.tm-values-upright {
+  rotate: 90deg;
+
+  .tm-values[open] & { rotate: 180deg; }
 }
 
 /* A button a widget steps or replays through, set in capitals on a raised pill ringed by a
@@ -222,4 +269,204 @@
     outline        : 2px solid var(--tm-link);
     outline-offset : 2px;
   }
+}
+
+/* A menu, a chip naming the option picked in the hue of its kind, which opens a list of every
+   option under its headings, each heading staying at the top of the list while its own options
+   scroll beneath it. The list stays on the page while it is shut, clipped away to nothing. */
+.tm-menu {
+  position  : relative;
+  max-width : 100%;
+}
+
+.tm-menu-chip {
+  display                    : flex;
+  align-items                : center;
+  gap                        : 8px;
+  width                      : 100%;
+  min-height                 : 40px;
+  border                     : 0;
+  border-radius              : 20px;
+  padding                    : 6px 12px 6px 9px;
+  background                 : color-mix(in srgb, var(--tm-stand, var(--tm-link)) 14%, var(--tm-raised));
+  box-shadow                 : inset 0 0 0 1px color-mix(in srgb, var(--tm-stand, var(--tm-link)) 45%, transparent);
+  color                      : var(--vp-c-text-1);
+  font                       : 1.05rem/1.2 var(--tm-font-display);
+  text-align                 : left;
+  cursor                     : pointer;
+  transition-duration        : var(--tm-time-hover);
+  transition-property        : background-color, box-shadow;
+  transition-timing-function : var(--tm-glide);
+
+  &:is(:hover, [aria-expanded='true']) {
+    background : color-mix(in srgb, var(--tm-stand, var(--tm-link)) 20%, var(--tm-raised));
+    box-shadow : inset 0 0 0 1.5px var(--tm-stand, var(--tm-link));
+  }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-link);
+    outline-offset : 2px;
+  }
+}
+
+.tm-menu-name {
+  display : grid;
+  gap     : 3px;
+}
+
+.tm-menu-title { text-wrap: balance; }
+
+/* The words a menu shows before a pick take the muted text color. */
+.tm-menu-prompt { color: var(--vp-c-text-2); }
+
+.tm-menu-detail {
+  color       : var(--vp-c-text-2);
+  line-height : 1.2;
+}
+
+.tm-menu-mark {
+  display : inline-flex;
+  flex    : none;
+
+  svg {
+    display  : block;
+    width    : 18px;
+    height   : 18px;
+    overflow : visible;
+  }
+}
+
+.tm-menu-caret {
+  flex            : none;
+  margin-left     : auto;
+  width           : 10px;
+  height          : 10px;
+  fill            : none;
+  stroke          : currentColor;
+  stroke-width    : 1.4;
+  stroke-linecap  : round;
+  stroke-linejoin : round;
+  opacity         : 0.6;
+  transition      : rotate var(--tm-time-move) var(--tm-glide);
+
+  [aria-expanded='true'] > & { rotate: 180deg; }
+}
+
+.tm-menu-panel {
+  position            : absolute;
+  top                 : calc(100% + 6px);
+  left                : 0;
+  z-index             : 20;
+  width               : min(19rem, calc(100vw - 2rem));
+  max-height          : 20rem;
+  overflow-y          : auto;
+  overscroll-behavior : contain;
+  border-radius       : 6px;
+  background          : var(--tm-raised);
+  box-shadow          : 0 0 0 1px var(--vp-c-divider), var(--tm-lift);
+  clip-path           : inset(0 0 100% 0 round 6px);
+  opacity             : 0;
+  pointer-events      : none;
+  transition          : clip-path var(--tm-time-enter) var(--tm-glide), opacity var(--tm-time-fade) var(--tm-glide);
+
+  &:focus { outline: none; }
+}
+
+.tm-menu-open {
+  clip-path      : inset(0 round 6px);
+  opacity        : 1;
+  pointer-events : auto;
+}
+
+.tm-menu-group {
+  position   : sticky;
+  top        : 0;
+  z-index    : 1;
+  border-top : var(--tm-hairline);
+  padding    : 6px 12px;
+  background : color-mix(in srgb, var(--vp-c-bg) 70%, var(--tm-raised));
+  color      : var(--vp-c-text-2);
+
+  .tm-menu-set:first-child & { border-top: 0; }
+}
+
+/* A row sets its title in the display face and any detail in small capitals at its right end. */
+.tm-menu-option {
+  display               : grid;
+  grid-template-columns : 18px minmax(0, 1fr) auto;
+  align-items           : center;
+  gap                   : 8px;
+  min-height            : 32px;
+  border-left           : 2px solid transparent;
+  padding               : 4px 10px;
+  font                  : 0.95rem/1.25 var(--tm-font-display);
+  cursor                : pointer;
+  transition            : background-color var(--tm-time-hover) var(--tm-glide);
+
+  .tm-menu-detail {
+    white-space : nowrap;
+    text-align  : right;
+  }
+
+  &[aria-selected='true'] { background: color-mix(in srgb, var(--tm-stand, var(--tm-link)) 16%, var(--tm-raised)); }
+
+  &.tm-menu-active {
+    border-left-color : var(--tm-stand, var(--tm-link));
+    background        : color-mix(in srgb, var(--tm-stand, var(--tm-link)) 10%, var(--tm-raised));
+  }
+}
+
+/* A chart's key, a column of marks in a corner of the drawing, each holding its name back until a
+   reader reaches for it. A name takes the ink its row sets, or the hue of its row's kind where the
+   row sets none, and reaches over the drawing on a ground of its own, while a pointer passes
+   through it to the drawing beneath, since the row's own mark opens it. Each chart sets the
+   corner the key stands in. The name is centered on its mark and slid in through one transform,
+   since the build's minifier folds a translate set beside a transform into the transform and
+   loses the centering. */
+.tm-mark-key {
+  position       : absolute;
+  z-index        : 2;
+  display        : flex;
+  flex-direction : column;
+  align-items    : center;
+  gap            : 0.3rem;
+}
+
+.tm-mark-key-row {
+  position      : relative;
+  display       : flex;
+  align-items   : center;
+  padding       : 0.1rem;
+  border-radius : 9px;
+
+  &:focus-visible { outline: 2px solid var(--tm-mark-ink, var(--tm-stand)); }
+}
+
+.tm-mark-key-mark svg {
+  display : block;
+  width   : 18px;
+  height  : 18px;
+}
+
+.tm-mark-key-name {
+  position                   : absolute;
+  right                      : calc(100% + 0.4rem);
+  top                        : 50%;
+  border                     : var(--tm-hairline);
+  border-radius              : 5px;
+  background                 : var(--vp-c-bg);
+  padding                    : 0.16rem 0.4rem;
+  white-space                : nowrap;
+  color                      : var(--tm-mark-word, var(--tm-mark-ink, var(--tm-stand-text)));
+  opacity                    : 0;
+  transform                  : translate(5px, -50%);
+  transition-duration        : var(--tm-time-move);
+  transition-property        : opacity, transform;
+  transition-timing-function : var(--tm-glide);
+  pointer-events             : none;
+}
+
+.tm-mark-key-row:is(:hover, :focus-visible) .tm-mark-key-name {
+  opacity   : 1;
+  transform : translateY(-50%);
 }

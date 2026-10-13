@@ -19,6 +19,20 @@ def catalog(*, check: bool = False) -> int | str:
         check: Reads the same services without writing the table, prints
                every station the live answer adds, drops, or changes, and
                exits 1 where anything differs.
+
+    Examples:
+        Rebuild the table the package ships from the services that publish
+        the gauge metadata:
+
+        ```bash
+        mise run data:catalog
+        ```
+
+        Read those same services without writing anything:
+
+        ```bash
+        mise run data:catalog -- --check
+        ```
     """
     shipped = Catalog.shipped()
     live    = Catalog.assembled(shipped)

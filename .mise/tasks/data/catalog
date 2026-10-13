@@ -1,4 +1,4 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Rebuild the station catalog from the services that publish the gauge metadata"
 
-uv run --exact --locked tidemark catalog "$@"
+tidemark catalog "$@"

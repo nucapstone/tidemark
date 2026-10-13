@@ -19,13 +19,14 @@ from pydantic            import (
 from re     import findall
 from typing import Annotated, ClassVar, Literal, Self
 
-# The six lowercase hex digits a color is written in, which a label's color takes bare
-DIGITS = "[0-9a-f]{6}"
-# Each scheme a role holds a value for, the light one first as `light-dark()` takes them
+# `DIGITS` holds the six lowercase hex digits a color is written in, which a
+# label's color takes bare. `SCHEMES` lists each scheme a role carries a value
+# for, the light one first as `light-dark()` takes them.
+type Hex     = Annotated[str, StringConstraints(pattern=f"^#{DIGITS}$")]
+type Percent = Annotated[int, Field(gt=0, lt=100)]
+type Scheme  = Literal["dark", "light"]
+DIGITS       = "[0-9a-f]{6}"
 SCHEMES: tuple[Scheme, ...] = ("light", "dark")
-
-type Hex    = Annotated[str, StringConstraints(pattern=f"^#{DIGITS}$")]
-type Scheme = Literal["dark", "light"]
 
 
 def channels(color: str) -> tuple[float, ...]:
@@ -207,16 +208,22 @@ class Role(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         return tuple(self.cell(palette, scheme) for scheme in SCHEMES)
 
 
-class Step(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+class RampStep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One step of a ramp, a darker or lighter form of the color the ramp is
-    filed under, held as the color itself beside the mix that produces it.
+    One ramp step, a darker or lighter form of the color its ramp is filed
+    under, held as the color itself beside the mix that produces it.
     """
 
     hex: Hex
     """
-    The color of the step, which is what a figure and the site both read, so
-    neither one computes a mix of its own.
+    The color of the ramp step, which is what a figure and the site both
+    read, so neither one computes a mix of its own.
+    """
+
+    share: Percent
+    """
+    The percentage of the mix that the end color takes in the oklch color
+    space, so a larger share moves the color further toward black or white.
     """
 
     toward: Literal["black", "white"]
@@ -230,17 +237,11 @@ class Step(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     where 1 keeps it whole and 0.5 grays it halfway.
     """
 
-    share: int = Field(gt=0, lt=100)
-    """
-    The percentage of the mix that the end color takes in the oklch color
-    space, so a larger share moves the color further toward black or white.
-    """
-
     @property
     def along(self) -> float:
         """
-        Places the step on a rule running from black through its color to
-        white, as the percentage of the way from black, half its share of
+        Places the ramp step on a rule running from black through its color
+        to white, as the percentage of the way from black, half its share of
         the way from the rule's middle toward the end it mixes toward.
         """
         return 50 + self.share / 2 * (1 if self.toward == "white" else -1)
@@ -249,17 +250,18 @@ class Step(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     def recipe(self) -> str:
         """
         Writes the mix in words, the share of black or white it takes beside
-        the part of the mix's chroma the step keeps where it keeps less than
-        all of it, as in `27% toward white · 50% chroma`.
+        the part of the mix's chroma the ramp step keeps where it keeps less
+        than all of it, as in `27% toward white · 50% chroma`.
         """
         mix = f"{self.share}% toward {self.toward}"
         return mix if self.chroma == 1 else f"{mix} · {self.chroma:.0%} chroma"
 
     def expression(self, base: str) -> str:
         """
-        Writes the CSS that derives the step from `base`, a mix toward black
-        or white in the oklch color space, taken through a relative color
-        that scales its chroma where the step keeps less than all of it.
+        Writes the CSS that derives the ramp step from `base`, a mix toward
+        black or white in the oklch color space, taken through a relative
+        color that scales its chroma where the ramp step keeps less than all
+        of it.
 
         Returns:
             That expression, as a stylesheet or a design tool reads it.
@@ -273,7 +275,7 @@ class Step(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 class Rung(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     One ramp step beside the color it mixes from and its own name, which
-    `Palette.steps` files under the step's token.
+    `Palette.ramp_steps` files under the ramp step's token.
     """
 
     color: str
@@ -283,12 +285,12 @@ class Rung(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 
     name: str
     """
-    The step's own name, as in `deep`.
+    The ramp step's own name, as in `deep`.
     """
 
-    step: Step
+    step: RampStep
     """
-    The step itself.
+    The ramp step itself.
     """
 
 
@@ -326,8 +328,8 @@ class Meaning(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     color: str | None = None
     """
-    The color a shown or a text step is filed under, which a named role
-    leaves unset.
+    The color a shown or a text ramp step is filed under, which a named
+    role leaves unset.
     """
 
 
@@ -345,12 +347,12 @@ class Mix(Role):
     which lays that role's color under each scheme.
     """
 
-    dark: int = Field(gt=0, lt=100)
+    dark: Percent
     """
     The percentage of the color that shows on the dark ground.
     """
 
-    light: int = Field(gt=0, lt=100)
+    light: Percent
     """
     The percentage of the color that shows on the light ground.
     """
@@ -424,8 +426,8 @@ class Mark(Pair):
 
     sets: ClassVar[str] = "A pin, a trace, or another shape set in"
     """
-    What a page sets in a color's shown step, which the step's meaning
-    closes on the color's name.
+    What a page sets in a color's shown ramp step, which the ramp step's
+    meaning closes on the color's name.
     """
 
 
@@ -443,8 +445,8 @@ class Text(Pair):
 
     sets: ClassVar[str] = "Words set in"
     """
-    What a page sets in a color's text step, which the step's meaning closes
-    on the color's name.
+    What a page sets in a color's text ramp step, which the ramp step's
+    meaning closes on the color's name.
     """
 
 
@@ -483,10 +485,15 @@ class Report(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Writes the value of each custom property `reads` names, a role's
         against the palette's hexes and a face's as its stack.
         """
-        written = {name: role.switched(
-            self.palette.shade
-        ) for name, role in self.roles.items()}
-        return {name: value for name, value in (written | self.faces).items() if name in self.reads}
+        written = {
+            name: role.switched(self.palette.shade)
+            for name, role in self.roles.items()
+        }
+        return {
+            name: value
+            for name, value in (written | self.faces).items()
+            if name in self.reads
+        }
 
     @property
     def reads(self) -> set[str]:
@@ -554,7 +561,10 @@ class Report(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 "missed-fill" : Mix(color=levels["missed"], dark=50, light=50),
                 "skipped"     : Mix(color="muted", dark=20, light=30)
             },
-            pairs = {level: Pair(dark=hue, light=hue) for level, hue in levels.items()} | {
+            pairs = {level: Pair(
+                dark  = hue,
+                light = hue
+            ) for level, hue in levels.items()} | {
                 "on-mark" : Pair(dark="dark", light="dark"),
                 "string"  : Pair(dark="chambray", light="toronto-deep")
             }
@@ -624,8 +634,8 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     shown: dict[str, Mark]
     """
-    The step of each color that reads as a mark on each scheme's own ground,
-    filed under the color's name.
+    The ramp step of each color that reads as a mark on each scheme's own
+    ground, filed under the color's name.
     """
 
     sunken: Ground
@@ -635,8 +645,8 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     text: dict[str, Text]
     """
-    The step of each color that reads as words on every ground, filed under
-    the color's name.
+    The ramp step of each color that reads as words on every ground, filed
+    under the color's name.
     """
 
     tint: Mix
@@ -657,7 +667,7 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def named(self) -> dict[str, Role]:
         """
         Gathers each field holding one role under the field's name, leaving
-        out the shown and text steps filed under their colors.
+        out the shown and text ramp steps filed under their colors.
         """
         return {name: value for name, value in self if isinstance(value, Role)}
 
@@ -665,9 +675,9 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def referenced(self) -> set[str]:
         """
         Collects every palette color the roles refer to, meaning each color
-        a pair takes under either scheme, each color a shown or text step
-        is filed under, and each color a mix lays that is not a role holding
-        one color per scheme.
+        a pair takes under either scheme, each color a shown or text ramp
+        step is filed under, and each color a mix lays that is not a role
+        holding one color per scheme.
         """
         return (
             self.shown.keys()
@@ -681,10 +691,10 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     @property
     def stepped(self) -> dict[str, tuple[str, Mark | Text]]:
         """
-        Gathers each color's shown and then its text step under the name
-        its custom property takes, the color's name joined by a hyphen to
-        `shown` or `text`, as in `celadon-shown`, beside the color each is
-        filed under.
+        Gathers each color's shown and then its text ramp step under the
+        name its custom property takes, the color's name joined by a hyphen
+        to `shown` or `text`, as in `celadon-shown`, beside the color each
+        is filed under.
         """
         steps: dict[str, dict[str, Mark] | dict[str, Text]] = {
             "shown" : self.shown,
@@ -700,10 +710,10 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     @property
     def pairs(self) -> dict[str, SerializeAsAny[Pair]]:
         """
-        Gathers every role holding one color per scheme under the name
-        its custom property takes, a shown or a text step under the name
-        `stepped` gives it. The dump carries it, so the site reads this one
-        naming rather than working the same rule out again in TypeScript.
+        Gathers every role holding one color per scheme under the name its
+        custom property takes, a shown or a text ramp step under the name
+        `stepped` gives it. The dump carries it, so the site reads this
+        one naming.
         """
         named = {name: role for name, role in self.named.items() if isinstance(
             role,
@@ -717,8 +727,7 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         Gathers every role laid over whatever sits beneath it at a share
         of its strength, under the name its custom property takes. The dump
-        carries it, so the site writes each one without naming them again
-        in TypeScript.
+        carries it, so the site writes each one.
         """
         return {name: role for name, role in self.named.items() if isinstance(
             role,
@@ -729,9 +738,9 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     @property
     def worded(self) -> dict[str, str]:
         """
-        Names the role each color's text step takes, under the color's name,
-        so the site sets a word in a color's text step by this name rather
-        than joining it again in TypeScript.
+        Names the role each color's text ramp step takes, under the color's
+        name, so the site sets a word in a color's text ramp step by this
+        name.
         """
         return {color: Palette.token(color, "text") for color in self.text}
 
@@ -768,10 +777,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The grounds, the grid, and the muted text, each under a token naming what it colors.
     """
 
-    ramps: dict[str, dict[str, Step]]
+    ramps: dict[str, dict[str, RampStep]]
     """
-    The darker and lighter steps of a hue or a neutral, filed under that
-    color's name and then under each step's own.
+    The darker and lighter ramp steps of a hue or a neutral, filed under
+    that color's name and then under each ramp step's own.
     """
 
     roles: Roles
@@ -785,16 +794,6 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The hues a chart colors its series with, each by name and in the order a
     chart takes them.
     """
-
-    @property
-    def cycle(self) -> list[str]:
-        """
-        Looks up the hex of each hue the series names.
-
-        Returns:
-            The series' colors in the order a chart takes them.
-        """
-        return [self.colors[name] for name in self.series]
 
     @property
     def declared(self) -> dict[str, Color]:
@@ -815,7 +814,9 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Returns:
             Each emblem's hexes under the path of its file.
         """
-        return {path: emblem.hexes(self.colors) for path, emblem in self.emblems.items()}
+        return {path: emblem.hexes(
+            self.colors
+        ) for path, emblem in self.emblems.items()}
 
     @property
     def purposes(self) -> dict[str, str]:
@@ -824,6 +825,16 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         declaration writes it.
         """
         return {name: color.purpose for name, color in self.declared.items()}
+
+    @property
+    def series_hexes(self) -> list[str]:
+        """
+        Looks up the hex of each hue the series names.
+
+        Returns:
+            The series' colors in the order a chart takes them.
+        """
+        return [self.colors[name] for name in self.series]
 
     @property
     def wearable(self) -> set[str]:
@@ -843,7 +854,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         way from its color toward the end it mixes toward.
         """
         return dict.fromkeys(self.declared, 50.0) | {
-            token: rung.step.along for token, rung in self.steps.items()
+            token: rung.step.along for token, rung in self.ramp_steps.items()
         }
 
     @computed_field
@@ -852,11 +863,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Gathers every color under its name, a ramp step under the token
         `token` gives it. The dump carries it, so the site reads this one
-        naming of a step rather than working the same rule out again in
-        TypeScript.
+        naming of a ramp step.
         """
         return {name: color.hex for name, color in self.declared.items()} | {
-            token: rung.step.hex for token, rung in self.steps.items()
+            token: rung.step.hex for token, rung in self.ramp_steps.items()
         }
 
     @model_validator(mode="after")
@@ -877,11 +887,11 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Writes each ramp step as the CSS that derives it from its color.
 
         Returns:
-            Each step's expression under the name `colors` gives the step.
+            Each ramp step's expression under the name `colors` gives it.
         """
         return {
             token: rung.step.expression(self.colors[rung.color])
-            for token, rung in self.steps.items()
+            for token, rung in self.ramp_steps.items()
         }
 
     @computed_field
@@ -931,7 +941,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def ladders(self) -> dict[str, list[str]]:
         """
-        Lists each declared color beside its ramp's steps, from the darkest
+        Lists each declared color beside its ramp steps, from the darkest
         to the lightest, under the color's name, which is the order a reader
         meets a color's shades in.
         """
@@ -954,12 +964,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def meanings(self) -> list[Meaning]:
         """
-        Says what each role colors, in the order the identity page lists the
-        roles, meaning each named role as its field's description writes it
-        on one line, then each color's shown and text steps as the phrase
-        their kind declares closed on the color's name, as in `Words set
-        in Celadon.` The dump carries it as a list, which keeps this order
-        where the file sorts a dictionary's keys.
+        Says what each role colors, in the order the identity page lists
+        the roles, meaning each named role as its field's description writes
+        it on one line, then each color's shown and text ramp steps as the
+        phrase their kind declares closed on the color's name, as in `Words
+        set in Celadon.` The dump carries it as a list, which keeps this
+        order where the file sorts a dictionary's keys.
         """
         described = Roles.model_fields
         return [
@@ -991,7 +1001,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         declared = {key: color.called(key) for key, color in self.declared.items()}
         named    = declared | {
-            token: f"{declared[rung.color]} {rung.name}" for token, rung in self.steps.items()
+            token: f"{declared[rung.color]} {rung.name}"
+            for token, rung in self.ramp_steps.items()
         }
         return {token: name.title() for token, name in named.items()}
 
@@ -1007,7 +1018,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             *self.hues,
             *self.labels,
             *self.neutrals,
-            *self.steps,
+            *self.ramp_steps,
             *self.roles.every
         ]
         for owners, kind, values in [
@@ -1031,19 +1042,33 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         on its root, each color's hex and each role's value written
         against the properties of the colors and roles it names, as in
         `var(--tm-toronto)`. The dump carries it, so the site prints each
-        one rather than working a role out again in TypeScript.
+        one.
         """
         return self.colors | {
             name: role.switched(lambda color, _: f"var(--tm-{color})")
             for name, role in self.roles.every.items()
         }
 
+    @computed_field
+    @property
+    def ramp_steps(self) -> dict[str, Rung]:
+        """
+        Gathers every ramp step under the token `token` gives it, beside the
+        color it is filed under and its own name. The dump carries it, so
+        the site reads a ramp step's color and name.
+        """
+        return {
+            self.token(color, name): Rung(color=color, name=name, step=step)
+            for color, ramp in self.ramps.items()
+            for name, step in ramp.items()
+        }
+
     @model_validator(mode="after")
     def ramps_mix_from_declared_colors(self) -> Self:
         """
         Raises where a ramp is filed under a name no hue and no neutral
-        carries, since its steps would then mix from a color the palette
-        does not hold.
+        carries, since each ramp step in it would then mix from a color the
+        palette does not hold.
         """
         self.require(known=self.hues.keys() | self.neutrals.keys(), names=self.ramps)
         return self
@@ -1053,10 +1078,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def recipes(self) -> dict[str, str]:
         """
         Writes how each color is made, a declared color as declared and a
-        ramp step as its mix in the words `Step.recipe` writes.
+        ramp step as its mix in the words `RampStep.recipe` writes.
         """
         return dict.fromkeys(self.declared, "As declared") | {
-            token: rung.step.recipe for token, rung in self.steps.items()
+            token: rung.step.recipe for token, rung in self.ramp_steps.items()
         }
 
     @staticmethod
@@ -1079,7 +1104,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Raises where a role names a color the palette does not hold, where
         a mix names neither such a color nor a role holding one color per
-        scheme, or where a shown or text step is filed under an unknown
+        scheme, or where a shown or text ramp step is filed under an unknown
         color.
         """
         self.require(known=self.colors, names=self.roles.referenced)
@@ -1103,8 +1128,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         scheme alone, against the properties of the colors and roles it
         names, so a part of a page drawn under one scheme, whichever scheme
         the site shows, declares each role for itself. The dump carries it,
-        so the site declares a role under one scheme rather than working a
-        mix out again in TypeScript.
+        so the site declares a role under one scheme.
         """
         return {
             scheme: {
@@ -1139,8 +1163,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Resolves every role holding one color per scheme to the hex it takes
         under each scheme, under the name its custom property takes. The
-        dump carries it, so the site looks a role's color up rather than
-        resolving it again in TypeScript.
+        dump carries it, so the site looks a role's color up.
         """
         return {
             scheme: {role: self.shade(role, scheme) for role in self.roles.pairs}
@@ -1152,7 +1175,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Declares the project's palette, the one place a color is written
         down. Each ramp step carries its color beside the mix that produces
-        it, and the site's suite holds the two together.
+        it.
         """
         return cls(
             contrasts = {"mark": 3, "text": 4.5},
@@ -1292,50 +1315,52 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             },
             ramps = {
                 "apricot": {
-                    "ink"  : Step(hex="#bb6c58", share=15, toward="black"),
-                    "deep" : Step(hex="#8a4e3f", share=32, toward="black")
+                    "ink"  : RampStep(hex="#bb6c58", share=15, toward="black"),
+                    "deep" : RampStep(hex="#8a4e3f", share=32, toward="black")
                 },
 
                 "cashmere": {
-                    "ink"  : Step(hex="#7f6c59", share=35, toward="black"),
-                    "deep" : Step(hex="#5c4e40", share=48, toward="black")
+                    "ink"  : RampStep(hex="#7f6c59", share=35, toward="black"),
+                    "deep" : RampStep(hex="#5c4e40", share=48, toward="black")
                 },
 
                 "celadon": {
-                    "ink"  : Step(hex="#4c6d59", share=35, toward="black"),
-                    "deep" : Step(hex="#364f40", share=48, toward="black")
+                    "ink"  : RampStep(hex="#4c6d59", share=35, toward="black"),
+                    "deep" : RampStep(hex="#364f40", share=48, toward="black")
                 },
 
                 "ube": {
-                    "ink"  : Step(hex="#5a5387", share=26, toward="black"),
-                    "lift" : Step(hex="#9e97d5", share=18, toward="white")
+                    "ink"  : RampStep(hex="#5a5387", share=26, toward="black"),
+                    "lift" : RampStep(hex="#9e97d5", share=18, toward="white")
                 },
 
                 "dark": {
-                    "lift" : Step(hex="#232323", share=5, toward="white"),
-                    "sink" : Step(hex="#0e0e0e", share=25, toward="black")
+                    "lift" : RampStep(hex="#232323", share=5, toward="white"),
+                    "sink" : RampStep(hex="#0e0e0e", share=25, toward="black")
                 },
 
-                "ground": {"lift": Step(hex="#f8f8f6", share=50, toward="white")},
+                "ground": {"lift": RampStep(hex="#f8f8f6", share=50, toward="white")},
 
                 "muted": {
-                    "ink"  : Step(hex="#848484", share=10, toward="black"),
-                    "lift" : Step(hex="#a3a3a3", share=10, toward="white")
+                    "ink"  : RampStep(hex="#848484", share=10, toward="black"),
+                    "lift" : RampStep(hex="#a3a3a3", share=10, toward="white")
                 },
 
-                "seacaller": {"lift": Step(hex="#78a2a5", share=25, toward="white")},
+                "seacaller": {
+                    "lift": RampStep(hex="#78a2a5", share=25, toward="white")
+                },
 
                 "toronto": {
-                    "deep"  : Step(hex="#37497b", share=22, toward="black"),
-                    "haze"  : Step(
+                    "deep"  : RampStep(hex="#37497b", share=22, toward="black"),
+                    "haze"  : RampStep(
                         chroma = 0.5,
                         hex    = "#8792ac",
                         share  = 27,
                         toward = "white"
                     ),
-                    "mid"   : Step(hex="#7c91c4", share=27, toward="white"),
-                    "night" : Step(hex="#1f2a4b", share=45, toward="black"),
-                    "pale"  : Step(hex="#9babd3", share=45, toward="white")
+                    "mid"   : RampStep(hex="#7c91c4", share=27, toward="white"),
+                    "night" : RampStep(hex="#1f2a4b", share=45, toward="black"),
+                    "pale"  : RampStep(hex="#9babd3", share=45, toward="white")
                 }
             },
             roles = Roles(
@@ -1370,26 +1395,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             series = ["toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"]
         )
 
-    @computed_field
-    @property
-    def steps(self) -> dict[str, Rung]:
-        """
-        Gathers every ramp step under the token `token` gives it, beside
-        the color it is filed under and its own name. The dump carries it,
-        so the site reads a step's color and name rather than parsing its
-        token.
-        """
-        return {
-            self.token(color, name): Rung(color=color, name=name, step=step)
-            for color, ramp in self.ramps.items()
-            for name, step in ramp.items()
-        }
-
     @staticmethod
     def token(color: str, step: str) -> str:
         """
         Joins a ramp step's name to its color's by a hyphen, as in
-        `toronto-deep`, the one naming of a step every other name reads.
+        `toronto-deep`, the one naming of a ramp step every other name
+        reads.
         """
         return f"{color}-{step}"
 
@@ -1447,7 +1458,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 start = 1
             ))
         ]
-        return {name: [use for color, use in held if color == name] for name in self.colors}
+        return {
+            name: [use for color, use in held if color == name]
+            for name in self.colors
+        }
 
     def written(self, name: str, scheme: Scheme | None = None) -> str:
         """

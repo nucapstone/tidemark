@@ -1,108 +1,184 @@
 """
 Pins the files `docs:render` writes, meaning the footnotes of every tracked
-Markdown file, the paths the site imports each document from, the page the
-identity tables sit on, and the documents written from the package's own
-records.
+Markdown file, the paths the site imports each document from, the page
+the identity tables sit on, the pin table and the notes it keeps, and the
+documents written from the package's own records.
 """
 
-from json       import loads as from_json
-from pathlib    import Path
-from pytest     import Config
-from subprocess import check_output
+from common.graphs import built
+from common.hooks  import MISE
+from pathlib       import Path
+from pydantic_core import from_json
+from pytest        import fixture, mark, param
+from subprocess    import check_output
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.docs.inventory    import Targets
-from tidemark.docs.records      import Identity
-from tidemark.docs.targets      import Document, Footnotes, Layout, Target
-from tidemark.identity.schemas  import Palette
-from tidemark.pipeline.graph    import Graph
-from tidemark.pipeline.schemas  import DeclaredStep
-from tidemark.storage.cache     import Store
+from tidemark.docs.outputs     import Document, Footnotes, Layout, Output, Table
+from tidemark.docs.records     import Identity
+from tidemark.docs.repository  import Pins
+from tidemark.identity.schemas import Palette
+from tidemark.pipeline.schemas import DeclaredStep
+from tidemark.repo.schemas     import Citation
 
 
-def named(name: str) -> Target:
+@fixture(scope="module")
+def drawn(outputs: tuple[Output, ...]) -> dict[str, dict]:
     """
-    Finds the target the task writes under `name`, so a test reaches a page
-    through that listing rather than by naming the path a second time.
+    Writes the graph document once for the module.
+
+    Returns:
+        Each step the document writes, keyed by its name in the order the
+        document writes them.
     """
-    return next(target for target in Targets.shipped() if target.name == name)
+    return {
+        step["name"]: step for step in from_json(named("graph", outputs).rendered())
+    }
 
 
-def test_every_tracked_json_file_is_rendered_or_laid_out_once():
+@fixture(scope="module")
+def pages(outputs: tuple[Output, ...]) -> dict[str, Path]:
+    """
+    Maps each output the task writes to the page it writes, once for every
+    case that reads it.
+    """
+    return {output.name: output.page for output in outputs}
+
+
+def named(name: str, outputs: tuple[Output, ...]) -> Output:
+    """
+    Finds the output among `outputs` the task writes under `name`, so a test
+    reaches a page through that listing rather than by naming the path a
+    second time.
+    """
+    return next(output for output in outputs if output.name == name)
+
+
+def test_every_tracked_json_file_is_rendered_or_laid_out_once(
+    outputs: tuple[Output, ...]
+):
     """
     Asserts each JSON file git tracks that no declaration writes is laid out
     as written by hand, and that no file is both.
     """
-    targets  = list(Targets.shipped())
     rendered = {
-        target.page
-        for target in targets
-        if isinstance(target, Document) and target.page.suffix == ".json"
+        output.page
+        for output in outputs
+        if isinstance(output, Document) and output.page.suffix == ".json"
     }
     tracked = check_output(["git", "ls-files", "*.json"], encoding="utf-8").splitlines()
 
-    assert [target.page for target in targets if isinstance(target, Layout)] == [
+    assert [output.page for output in outputs if isinstance(output, Layout)] == [
         page for page in map(Path, tracked) if page not in rendered
     ]
 
 
-def test_every_tracked_markdown_file_takes_its_footnotes():
+def test_every_tracked_markdown_file_takes_its_footnotes(outputs: tuple[Output, ...]):
     """
     Asserts the task reads the footnotes of every Markdown file git tracks,
     so a page added under any directory is held to the bibliography with no
     edit to the task.
     """
     tracked = check_output(["git", "ls-files", "*.md"], encoding="utf-8").splitlines()
-    notes   = [target for target in Targets.shipped() if isinstance(target, Footnotes)]
+    notes   = [output for output in outputs if isinstance(output, Footnotes)]
 
     assert [note.page for note in notes] == list(map(Path, tracked))
 
 
-def test_the_graph_document_writes_the_steps_the_package_declares(
-    data         : Store,
-    pytestconfig : Config
+def test_the_authors_document_names_each_author_beside_their_profile(
+    outputs: tuple[Output, ...]
 ):
     """
-    Asserts the graph document writes every step the package declares,
-    each with the steps it reads and what it returns, so the site's drawing
-    follows a step being added or removed without anything else changing.
-
-    Args:
-        data: Points the cache and the manifest at this test's own
-              directory, which takes a copy of the bibliography the task's
-              footnotes read.
+    Asserts the document the site stamps round the team's disk lists every
+    author the citation names, in its order, each by the name and the
+    profile address the site reads and nothing besides.
     """
-    held = Store.repository() / Bibliography.file
-    held.parent.mkdir(parents=True)
-    (pytestconfig.rootpath / Bibliography.file).copy(held)
-
-    written  = from_json(named("graph").rendered())
-    declared = [step.name for step in Graph.over().shape]
-
-    assert [step["name"] for step in written] == declared
-    assert all(step.keys() == set(DeclaredStep.model_fields) for step in written)
-    assert all(read in declared for step in written for read in step["reads"])
+    assert from_json(named("authors", outputs).rendered()) == [
+        {"name": author.name, "profile": author.profile}
+        for author in Citation.read().authors
+    ]
 
 
-def test_the_identity_regions_sit_on_the_identity_page():
+@mark.parametrize("step", built().declared)
+def test_each_step_the_graph_document_writes_carries_every_field(
+    drawn : dict[str, dict],
+    step  : str
+):
+    """
+    Asserts the graph document writes each step with every field a
+    `DeclaredStep` declares, so the site's drawing reads each step's name,
+    what it returns, the steps it reads, the sentence it opens on, and the
+    promises its check keeps.
+    """
+    assert drawn[step].keys() == DeclaredStep.model_fields.keys()
+
+
+@mark.parametrize("step", built().declared)
+def test_each_step_the_graph_document_writes_reads_only_declared_steps(
+    drawn : dict[str, dict],
+    step  : str
+):
+    """
+    Asserts every step a step of the graph document reads is one the
+    document writes too, so the site draws no edge to a step it lacks.
+    """
+    assert set(drawn[step]["reads"]) <= drawn.keys()
+
+
+def test_the_graph_document_writes_the_steps_the_package_declares(
+    drawn: dict[str, dict]
+):
+    """
+    Asserts the graph document writes every step the package declares, in
+    name order, so the site's drawing follows a step being added or removed
+    without anything else changing.
+    """
+    assert list(drawn) == [step.name for step in built().shape]
+
+
+@mark.parametrize(
+    "name, file",
+    [
+        param("authors", "authors.json", id="authors"),
+        param("faces", "faces.json", id="faces"),
+        param("fields", "records.json", id="fields"),
+        param("graph", "graph.json", id="graph"),
+        param("palette", "palette.json", id="palette"),
+        param("positions", "stations.json", id="positions"),
+        param("studies", "studies.json", id="studies"),
+        param("subcommands", "commands.json", id="subcommands")
+    ]
+)
+def test_an_output_carries_the_file_the_site_reads(
+    file  : str,
+    name  : str,
+    pages : dict[str, Path]
+):
+    """
+    Asserts the task writes the output it names `name` to the path the site
+    imports it from, so a mistyped path fails the suite rather than the
+    site build.
+    """
+    assert pages[name] == Path("docs/.vitepress/lib/rendered", file)
+
+
+def test_the_identity_regions_sit_on_the_identity_page(pages: dict[str, Path]):
     """
     Asserts every identity region sits on the one page in the Reference
     section, so each table stands beside the prose that explains it.
     """
     assert {
-        target.page
-        for target in Targets.shipped()
-        if target.name.startswith(Identity.prefix)
+        page for name, page in pages.items() if name.startswith(Identity.prefix)
     } == {Identity().page}
 
 
-def test_the_palette_file_carries_every_color_the_record_declares():
+def test_the_palette_file_carries_every_color_the_record_declares(
+    outputs: tuple[Output, ...]
+):
     """
     Asserts the file the site imports holds the declared palette in full,
     each ramp step with its color beside its mix, so the site reads a color
     and never computes one.
     """
-    written = from_json(named("palette").rendered())
+    written = from_json(named("palette", outputs).rendered())
 
     assert written == Palette.shipped().model_dump()
     assert written["ramps"]["toronto"]["deep"] == {
@@ -113,17 +189,23 @@ def test_the_palette_file_carries_every_color_the_record_declares():
     }
 
 
-def test_the_targets_carry_the_files_the_site_reads():
+def test_the_pin_region_writes_the_tooling_table_from_the_notes_it_holds(
+    outputs: tuple[Output, ...]
+):
     """
-    Asserts that the task writes the records' fields, the faces, the graph,
-    the palette, and the station positions to the paths the site imports
-    them from, so a mistyped path fails the suite rather than the site
-    build.
+    Asserts the pin region sits in `.claude/CLAUDE.md` and writes the
+    pin table from the notes the page holds between its markers, whatever
+    version each row there names, so a lift moving a pin reaches the Tooling
+    table on the next render.
     """
-    pages = {target.name: target.page for target in Targets.shipped()}
+    region = named("pins", outputs)
+    notes  = {f"`{tool}`": f"Note on {tool}" for tool in MISE["tools"]}
+    held   = Table(
+        headers = ["Pin", "Value", "Note"],
+        rows    = [[pin, "`0`", note] for pin, note in notes.items()]
+    )
 
-    assert pages["faces"] == Path("docs/.vitepress/lib/shared/faces.json")
-    assert pages["fields"] == Path("docs/.vitepress/lib/shared/records.json")
-    assert pages["graph"] == Path("docs/.vitepress/lib/shared/graph.json")
-    assert pages["palette"] == Path("docs/.vitepress/lib/shared/palette.json")
-    assert pages["positions"] == Path("docs/.vitepress/lib/shared/stations.json")
+    assert (region.page, region.written(str(held))) == (
+        Path(".claude/CLAUDE.md"),
+        Pins.read().table(notes)
+    )

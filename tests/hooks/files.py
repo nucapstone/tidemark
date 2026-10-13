@@ -54,8 +54,8 @@ TOOLS = mark.parametrize("tool", ["Edit", "NotebookEdit", "Write"])
         ),
         param("docs/pages/index.md", ("published",), id="site-page"),
         param("LICENSE.md", (), id="license"),
-        param("src/tidemark/storage/cache.py", ("python",), id="package-module"),
-        param("tests/storage/cache.py", ("python",), id="test-module"),
+        param("src/tidemark/storage/store.py", ("python",), id="package-module"),
+        param("tests/storage/store.py", ("python",), id="test-module"),
         param("tests/hooks/bash.py", ("python",), id="hook-test-module"),
         param(".mise/tasks/data/clean", ("tasks",), id="bash-task"),
         param(".mise/tasks/repo/audit.py", ("tasks",), id="python-task"),
@@ -94,7 +94,7 @@ def test_files_adds_the_advisory_for_the_path(
 @mark.parametrize(
     ("relative", "advice"),
     [
-        param("docs/unfiled/0.2/gauge-catalog.md", ("unfiled",), id="unfiled-spec"),
+        param("docs/unfiled/gauge-catalog.md", ("unfiled",), id="unfiled-spec"),
         param("docs/class/cadence.md", ("class",), id="class-file"),
         param("docs/papers/watson2011.pdf", (), id="paper")
     ]
@@ -125,7 +125,7 @@ def test_files_adds_nothing_for_a_path_beside_the_worktrees(workspace: Path):
     [
         param("pyproject.toml", ("config",), id="the-manifest"),
         param("docs/pages/index.md", ("published",), id="a-site-page"),
-        param("src/tidemark/storage/cache.py", ("python",), id="a-package-module")
+        param("src/tidemark/storage/store.py", ("python",), id="a-package-module")
     ]
 )
 def test_files_matches_a_sibling_worktree_against_the_repository_rules(

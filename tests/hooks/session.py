@@ -13,7 +13,8 @@ from hooks.protocol import Verdict
 
 
 @mark.parametrize("source", ["startup", "resume", "clear", "compact"])
-def test_session_adds_the_standing_context(linked: Path, source: str):
+@mark.usefixtures("linked")
+def test_session_adds_the_standing_context(source: str):
     """
     Pins the session advisory for every start source, against a workspace
     that already carries the entry a session started there would read.
@@ -21,7 +22,8 @@ def test_session_adds_the_standing_context(linked: Path, source: str):
     assert Payload.session(source).verdict() == Verdict(advice=("session",))
 
 
-def test_session_keeps_the_ledger_across_a_resume(linked: Path):
+@mark.usefixtures("linked")
+def test_session_keeps_the_ledger_across_a_resume():
     """
     Pins that a resumed session, whose transcript still holds the
     advisories, does not see them again.
@@ -40,18 +42,19 @@ def test_session_names_an_entry_missing_one_link(present: str, workspace: Path):
     """
     (workspace / ".claude" / present).mkdir(parents=True)
 
-    assert Payload.session("startup").verdict() == Verdict(
+    assert Payload.session().verdict() == Verdict(
         advice = ("session", "entry")
     )
 
 
-def test_session_names_an_entry_the_workspace_is_missing(workspace: Path):
+@mark.usefixtures("workspace")
+def test_session_names_an_entry_the_workspace_is_missing():
     """
     Pins that a session whose workspace carries no `.claude` is told what
     puts one there, since a session started above the worktrees would
     otherwise read no settings and run under no hook.
     """
-    assert Payload.session("startup").verdict() == Verdict(
+    assert Payload.session().verdict() == Verdict(
         advice = ("session", "entry")
     )
 
@@ -65,16 +68,14 @@ def test_session_names_an_entry_whose_links_no_longer_reach_a_checkout(workspace
     """
     (workspace / ".claude").mkdir()
 
-    assert Payload.session("startup").verdict() == Verdict(
+    assert Payload.session().verdict() == Verdict(
         advice = ("session", "entry")
     )
 
 
 @mark.parametrize("source", ["clear", "compact"])
-def test_session_shows_advisories_again_after_the_context_resets(
-    linked : Path,
-    source : str
-):
+@mark.usefixtures("linked")
+def test_session_shows_advisories_again_after_the_context_resets(source: str):
     """
     Pins that a compaction or a clear lets a shown advisory show again.
     """
@@ -99,4 +100,4 @@ def test_session_names_no_entry_in_a_plain_clone(
         classmethod(lambda cls: tmp_path / "checkouts" / "tidemark")
     )
 
-    assert Payload.session("startup").verdict() == Verdict(advice=("session",))
+    assert Payload.session().verdict() == Verdict(advice=("session",))

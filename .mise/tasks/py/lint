@@ -1,0 +1,8 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "lint"
+#MISE description = "Report every formatting rewrite and lint finding, as annotations under GitHub Actions"
+
+format=text
+[[ -z "${GITHUB_ACTIONS:-}" ]] || format=github
+
+prose check --output-format "$format" .claude .mise/tasks src tests

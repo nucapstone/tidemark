@@ -6,11 +6,11 @@ its lines, markers, axes, and figure carry the chrome the site's drawings
 set.
 """
 
-from copy                import copy
-from importlib.resources import files
-from matplotlib          import rcParamsDefault, rc_context
-from matplotlib.axes     import Axes
-from matplotlib.colors   import is_color_like, to_rgba
+from copy              import copy
+from importlib         import import_module
+from matplotlib        import rcParamsDefault, rc_context
+from matplotlib.axes   import Axes
+from matplotlib.colors import is_color_like, to_rgba
 from matplotlib.font_manager  import FontProperties, findfont, fontManager, ttfFontProperty
 from matplotlib.ft2font       import FT2Font
 from matplotlib.layout_engine import ConstrainedLayoutEngine
@@ -89,16 +89,15 @@ def test_a_line_takes_the_trace_and_a_marker_the_open_ring(axes: Axes):
     assert (ring.get_fillstyle(), ring.get_markeredgewidth()) == ("none", 1.5)
 
 
-def test_a_scatter_draws_its_rings_at_the_trace_width(axes: Axes):
+def test_a_mark_takes_the_step_the_dark_scheme_shows_a_color_in():
     """
-    Asserts a scatter's markers are unfilled rings whose edges take the
-    trace's width, since matplotlib draws a scatter's edges at the line
-    width.
+    Asserts that `shown` reads the step of a color the dark scheme shows a
+    mark in, which for toronto differs from the color itself.
     """
-    rings = axes.scatter([0, 1], [0, 1])
+    theme = Theme()
 
-    assert len(rings.get_facecolor()) == 0
-    assert list(rings.get_linewidths()) == [2.5]
+    assert theme.shown("toronto") == theme.palette.shades["dark"]["toronto-shown"]
+    assert theme.shown("toronto") != theme.palette.colors["toronto"]
 
 
 @mark.parametrize("axis", ["xaxis", "yaxis"])
@@ -128,6 +127,18 @@ def test_each_axis_carries_the_ladder_of_ticks(axes: Axes, axis: str):
     )
 
 
+def test_a_scatter_draws_its_rings_at_the_trace_width(axes: Axes):
+    """
+    Asserts a scatter's markers are unfilled rings whose edges take the
+    trace's width, since matplotlib draws a scatter's edges at the line
+    width.
+    """
+    rings = axes.scatter([0, 1], [0, 1])
+
+    assert len(rings.get_facecolor()) == 0
+    assert list(rings.get_linewidths()) == [2.5]
+
+
 def test_a_shipped_face_wins_over_a_copy_the_machine_has_installed(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
@@ -138,11 +149,11 @@ def test_a_shipped_face_wins_over_a_copy_the_machine_has_installed(
     matplotlib's list of fonts so the one every other test reads is left
     alone.
     """
-    shipped         = files("tidemark.figures") / "fonts/literata/Literata-Regular.ttf"
+    shipped         = Faces().text.file
     installed       = shipped.copy(tmp_path / shipped.name)
     manager         = copy(fontManager)
     manager.ttflist = [ttfFontProperty(FT2Font(str(installed))), *fontManager.ttflist]
-    monkeypatch.setattr("tidemark.figures.theme.fontManager", manager)
+    monkeypatch.setattr(import_module("tidemark.figures.theme"), "fontManager", manager)
 
     Faces.register.cache_clear()
     Faces.register()
@@ -171,9 +182,9 @@ def test_lines_take_the_series_in_the_palette_order(axes: Axes):
     Asserts each line a chart draws takes the next hue the palette's series
     names.
     """
-    cycle = Palette.shipped().cycle
+    hexes = Palette.shipped().series_hexes
 
-    assert [axes.plot([0, 1])[0].get_color() for _ in cycle] == cycle
+    assert [axes.plot([0, 1])[0].get_color() for _ in hexes] == hexes
 
 
 def test_no_default_the_theme_leaves_draws_in_black():
@@ -246,6 +257,17 @@ def test_each_face_takes_the_family_its_package_serves(css: str, kind: str):
     Fontsource names with `Variable` after it, and a static face its own.
     """
     assert getattr(Faces(), kind).css == css
+
+
+@mark.parametrize("kind", Faces().order)
+def test_each_face_names_the_file_carrying_its_family(kind: str):
+    """
+    Asserts the file each face names under `fonts/` carries that face's own
+    family, so a chart and the site's preview cards set the face they name.
+    """
+    face = getattr(Faces(), kind)
+
+    assert FontProperties(fname=face.file).get_name() == face.family
 
 
 def test_the_theme_registers_each_face_the_package_ships():

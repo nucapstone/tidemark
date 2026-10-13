@@ -6,13 +6,13 @@ connection, and the mark that lets a `network` test open one.
 """
 
 from collections.abc import Iterator
-from conftest        import CLEARED, pytest_collection_modifyitems
 from os              import environ
 from pathlib         import Path
-from pytest          import FixtureRequest, fixture, mark, raises, warns
+from pytest          import FixtureRequest, MonkeyPatch, fixture, mark, param, raises, warns
 from pytest_socket   import SocketBlockedError
 from socket          import create_connection
-from unittest.mock   import patch
+from sys             import modules
+from tests.conftest  import Withheld, pytest_collection_modifyitems
 
 
 def test_a_network_test_gets_the_mark_that_opens_the_socket(request: FixtureRequest):
@@ -49,7 +49,15 @@ def test_home_is_an_empty_directory():
     assert list(Path.home().iterdir()) == []
 
 
-@fixture(params=CLEARED, scope="module")
+@fixture(
+    params = [
+        param(
+            name,
+            id = f"{group}-{name}"
+        ) for group, names in Withheld() for name in names
+    ],
+    scope = "module"
+)
 def name(request: FixtureRequest) -> Iterator[str]:
     """
     Sets the variable `request.param` names and yields that name.
@@ -58,19 +66,44 @@ def name(request: FixtureRequest) -> Iterator[str]:
     fixture, so the variable is set on every machine by the time
     `environment` clears it, a CI runner that never sets it included.
     """
-    with patch.dict(environ, {request.param: "1"}):
+    with MonkeyPatch.context() as patched:
+        patched.setenv(request.param, "1")
         yield request.param
 
 
 def test_the_shell_carries_no_variable_that_changes_a_result(name: str):
     """
-    Asserts that none of these variables reaches a test, covering the ones
-    that set whether a console prints color and how wide it lays out a line,
-    the ones that hold a NASA Earthdata login, the files a GitHub Actions
-    runner collects a step's outputs and a run's summary page from, and the
-    ones naming where a tool keeps its configuration, data, and state.
+    Asserts that no variable `Withheld` names reaches a test, each case
+    named for the group the variable sits in.
     """
     assert name not in environ
+
+
+def test_the_suite_loads_its_conftest_once():
+    """
+    Asserts that `tests/conftest.py` is loaded only as the `tests.conftest`
+    module pytest registers, since importing it as `conftest` under
+    `--import-mode=importlib` would load the file a second time.
+    """
+    assert "conftest" not in modules
+
+
+@mark.parametrize(
+    "group, held",
+    [
+        param("console", "a console prints color", id="console"),
+        param("directories", "XDG convention", id="directories"),
+        param("login", "NASA Earthdata login", id="login"),
+        param("prompts", "confirmation prompt mise raises", id="prompts"),
+        param("workflow", "GitHub Actions workflow run", id="workflow")
+    ]
+)
+def test_each_group_carries_the_description_written_beneath_it(group: str, held: str):
+    """
+    Asserts that the description `Withheld` gives each group names the
+    reason the variables in that group are cleared.
+    """
+    assert held in Withheld.model_fields[group].description
 
 
 def test_the_terminal_reports_as_dumb():

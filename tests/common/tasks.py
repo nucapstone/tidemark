@@ -1,0 +1,43 @@
+"""
+Holds `TaskLoader`, the type of the loader the `load_task` fixture returns,
+which imports a task script under the worktree root as a module, beside
+`Compiler`, the type of the function the `compiled` fixture returns, which
+registers the lockfile `uv pip compile` answers with, `Lister`, the type of
+the function the `listed` fixture returns, which registers the pages `gh`
+answers a GitHub listing's read with, `ManifestWriter`, the type of the
+writer the `manifest` fixture returns, which puts the TOML text it is given
+into a scratch `pyproject.toml`, and `Placer`, the type of the function
+the `placed` fixture returns, which writes a stand-in for each command
+it names ahead of the real one on the path and returns the folder holding
+them, and `TreeWriter`, the type of the writer the `tree` fixture returns,
+which puts the text it is given at a path under a scratch checkout, beside
+`transcribed`, which writes the commands a task ran the way a snapshot of
+them reads.
+"""
+
+from collections.abc import Callable, Iterable
+from json            import dumps, loads
+from pathlib         import Path
+from shlex           import join
+from types           import ModuleType
+
+type Compiler       = Callable[..., None]
+type Lister         = Callable[..., None]
+type ManifestWriter = Callable[[str], int]
+type Placer         = Callable[..., Path]
+type TaskLoader     = Callable[[str], ModuleType]
+type TreeWriter     = Callable[[str, str], Path]
+
+
+def transcribed(calls: Iterable[list[str]], bodies: Iterable[str] = ()) -> str:
+    """
+    Writes each command a task ran as one shell line, in the order run, with
+    the JSON body each command reading `--input -` sent written beneath it,
+    taken in turn from `bodies`.
+    """
+    sent = iter(bodies)
+    return "".join(
+        f"{join(command)}\n"
+        + (f"  {dumps(loads(next(sent)))}\n" if "--input" in command else "")
+        for command in calls
+    )

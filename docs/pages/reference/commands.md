@@ -1,163 +1,221 @@
 # The Command Line
 
-***Tidemark*** ships one command, `tidemark`, and every stage a reader reproduces runs through one of its subcommands. This page names each subcommand, says what it does, and lists what each of its parameters accepts.
+***Tidemark*** ships one command, `tidemark`, and every operation a reader reproduces runs through one of its subcommands. This page names each subcommand, says what it does, and sets out what each of its options accepts.
 
 ## Running a Subcommand
 
-Every subcommand runs through `uv run`, which builds the environment from `uv.lock` before it runs anything, so no separate install step exists:
+A subcommand a reader types runs through `.mise/bin/tidemark`, a script that passes it to `uv run --exact --locked`, so the environment is built from `uv.lock` before anything runs. `mise` puts the script on the path of a shell set up as [From a Fresh Clone](../reproduce/clone.md) describes:
 
 ```bash
-uv run tidemark catalog
+tidemark catalog
 ```
 
-The subcommands that reach a service or clear what a fetch wrote also have a [`mise`](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task pins the flags the command expects and runs it from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them, whereas `tidemark cache`, `tidemark cite`, and `tidemark run` take no task and run through `uv run` as above.
+The subcommands that reach a service or clear what a fetch wrote also have a [`mise`](https://mise.jdx.dev) task wrapping each one, which is the form the README and the other pages name, because a task runs the command from the repository root whatever directory you are standing in. [The Task Reference](tasks.md) names each of them.
 
 `--help` and `--version` describe the interface without running any of it.
 
 | **Invocation** | **What It Reports** |
 |---|---|
-| `uv run tidemark --help` | *Every subcommand, one line each* |
-| `uv run tidemark catalog --help` | *One subcommand alone, with each parameter it takes* |
-| `uv run tidemark --version` | *The installed version* |
+| `tidemark --help` | *Every subcommand, one line each* |
+| `tidemark catalog --help` | *One subcommand alone, with each option it takes* |
+| `tidemark --version` | *The installed version* |
 
 ## Every Subcommand
 
-The block below is rendered from the summary and the parameter descriptions in each subcommand's docstring by [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, so a reworded parameter reaches this page through `mise run docs:render`.
+Each section below is written from the subcommand's own docstring, whose summary and options [`cyclopts`](https://cyclopts.readthedocs.io/), the library the command is built on, also prints as its `--help`, so a reworded option or example reaches this page through `mise run docs:render`. A page of its own describes in full what each of these subcommands reads and writes:
+
+- `tidemark catalog` in [Inside the Station Catalog](../sources/stations.md)
+- `tidemark fetch gauges` in [The Gauge Series](../sources/series.md#fetching-the-series)
+- `tidemark fetch swot` in [The Satellite Passes](../sources/swot.md#fetching-the-passes)
+- `tidemark run` in [The Analysis Graph](../methods/graph.md)
+- `tidemark schedule` in [The Pass Schedule](../methods/schedule.md)
 
 <!-- tidemark-commands -->
 
-### `tidemark`
+### `tidemark cache`
 
-```console
-tidemark COMMAND
-```
-
-Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against Maine's tide gauge records.
-
-**Commands**:
-
-* [`cache`](#tidemark-cache): Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.
-* [`catalog`](#tidemark-catalog): Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
-* [`cite`](#tidemark-cite): Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
-* [`clean`](#tidemark-clean): Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
-* [`fetch`](#tidemark-fetch): Fetches each source's records into its directory under `data/`.
-* [`login`](#tidemark-login): Logs in to NASA Earthdata, or names the source that already supplies a login.
-* [`run`](#tidemark-run): Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again, and records the settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens.
-
-#### `tidemark cache`
+Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.
 
 ```console
 tidemark cache [OPTIONS]
 ```
 
-Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
-**Parameters**:
+Name the file holding each step's kept result, beside the steps the most recent run computed:
 
-* `--verbose`: Print the records the analysis steps write to standard error. *[default: False]*
+```bash
+tidemark cache
+```
 
-#### `tidemark catalog`
+### `tidemark catalog`
+
+Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
+
+A rebuild prints every notice it gathered, above a line naming how many stations it wrote. A notice names something the rebuild could not read from the services, such as a gauge's sensor type.
 
 ```console
 tidemark catalog [OPTIONS]
 ```
 
-Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--check` | No value | Off | *Reads the same services without writing the table, prints every station the live answer adds, drops, or changes, and exits 1 where anything differs* |
 
-A rebuild prints every notice it gathered, above a line naming how many
-stations it wrote. A notice names something the rebuild could not read
-from the services, such as a gauge's sensor type.
+Rebuild the table the package ships from the services that publish the gauge metadata:
 
-**Parameters**:
+```bash
+mise run data:catalog
+```
 
-* `--check`: Reads the same services without writing the table, prints
-    every station the live answer adds, drops, or changes, and
-    exits 1 where anything differs. *[default: False]*
+Read those same services without writing anything:
 
-#### `tidemark cite`
+```bash
+mise run data:catalog -- --check
+```
+
+### `tidemark cite`
+
+Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
+
+Prints one line for each key no entry in the file holds, and exits 1 without printing any definition, as it does when no key is named.
 
 ```console
 tidemark cite KEYS...
 ```
 
-Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `KEYS` | Text, any number of times | Required | *The key of each study to cite, such as `lichtman2025`* |
 
-Prints one line for each key no entry in the file holds, and exits 1
-without printing any definition, as it does when no key is named.
+Print the definition of each of two studies for a pull request or an issue, since a page takes its own from `mise run docs:render`:
 
-**Arguments**:
+```bash
+tidemark cite lichtman2025 hay2025
+```
 
-* `KEYS`: The key of each study to cite, such as `lichtman2025`. **[required]**
+### `tidemark clean`
 
-#### `tidemark clean`
+Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
 
 ```console
 tidemark clean
 ```
 
-Removes every entry under `data/` except `data/provided/`, which holds the stakeholder's files, `data/runs/`, which holds the record of each run, and `.gitkeep`, which keeps the directory in git.
+It takes no options.
 
-#### `tidemark fetch`
+Empty `data/` of everything but the files the stakeholder shared by hand and the record of each run, which the task asks to confirm first:
 
-Fetches each source's records into its directory under `data/`.
-
-##### `tidemark fetch gauges`
-
-```console
-tidemark fetch gauges --start DATE --end DATE [ARGS...]
+```bash
+mise run data:clean
 ```
 
-Fetches each gauge's water level series over the span's days from the NERACOOS ERDDAP into `data/gauges/`.
+### `tidemark fetch gauges`
 
-Prints one line for each gauge as its series lands, naming how many
-readings it fetched or kept from an earlier fetch of the same days.
-Prints one line for each name the station catalog lists no ERDDAP series
-under, beside a line naming the gauges it does, and exits 1 without
-fetching anything.
+Fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, from its first reading to now, two gauges at a time.
 
-**Arguments**:
+For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day of a month that differs, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
 
-* `STATIONS`: The catalog keys of the gauges to fetch, or none for every
-    gauge whose series the NERACOOS ERDDAP publishes.
+Prints one line for each gauge as its series lands, naming how many readings it fetched and the days its series now spans, and one line for each gauge the server refused or answered with a file that is not Parquet, then exits 1 once every other gauge is fetched. Prints one line for each name the station catalog lists no ERDDAP series under, beside a line naming the gauges it does, and exits 1 without fetching anything.
 
-**Span**:
+```console
+tidemark fetch gauges [OPTIONS] [ARGS...]
+```
 
-The first and the last day to fetch, both whole and in UTC.
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `GAUGES` | Text, any number of times | Optional | *The catalog keys of the gauges to fetch, or none for every gauge whose series the NERACOOS ERDDAP publishes* |
+| `--refresh` | No value | Off | *Fetch each gauge's whole series again, replacing every range it holds* |
 
-* `--start`: **[required]**
-* `--end`: **[required]**
+Fetch what each gauge's series lacks, from its first reading to now:
 
-##### `tidemark fetch swot`
+```bash
+mise run data:fetch:gauges
+```
+
+Name gauges after `--` to fetch those alone:
+
+```bash
+mise run data:fetch:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
+```
+
+Fetch each gauge's whole series again, replacing every range it holds:
+
+```bash
+mise run data:fetch:gauges -- --refresh
+```
+
+### `tidemark fetch swot`
+
+Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.
+
+Requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for its lines that cross the box around the gauges and keeping the response as the pass's part, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. Every request goes through the login `tidemark login earthdata` saved, or through that command's prompt where none is saved. The collection, the file each pass is read from, and the reach are the ones the settings name.
+
+Prints how many passes it listed, fetched, and kept, and how many samples it wrote and where, and exits 1 when:
+
+- Earthdata lists no pass over the box around every gauge's reach
+- A pass has to be fetched, no login is saved, and no terminal is attached to type one at
+- Earthdata rejects the saved or the typed login
+- A pass fails to fetch, after the table is written from the rest
 
 ```console
 tidemark fetch swot [OPTIONS]
 ```
 
-Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--threads` | A whole number | Default `64` | *How many requests are in flight at once* |
 
-Downloads each pass `data/swot/` does not hold yet from PO.DAAC's
-archive, several at once, with the login `tidemark login` saved, or
-opens that command's prompt where none is saved. The collection, the
-file each pass is read from, and the reach are the ones the settings
-name.
+Fetch every pass within reach of a gauge, beside the table of their samples:
 
-Prints how many passes it listed, downloaded, and kept, and how many
-samples it wrote and where, and exits 1 when:
+```bash
+mise run data:fetch:swot
+```
 
-- Earthdata lists no pass over the box around every gauge's reach
-- A pass has to be downloaded, no login is saved, and no terminal is attached to type one at
-- Earthdata rejects the saved or the typed login
-- A pass fails to download, after the table is written from the rest
+Pass `--threads` after `--` to change how many requests are in flight at once:
 
-**Parameters**:
+```bash
+mise run data:fetch:swot -- --threads 256
+```
 
-* `--threads`: How many passes download at once. *[default: 24]*
+### `tidemark login aviso`
 
-#### `tidemark login`
+Logs in to AVISO+, or confirms that the saved login opens a SWOT Level 3 file.
+
+Prompts for an AVISO+ username and password, offering the username the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` already holds, and asks AVISO's THREDDS server for one Level 3 file with them before writing that entry, leaving every other entry in the file as it was.
+
+Prints the account it logged in as, and exits 1 when:
+
+- AVISO rejects the login
+- AVISO answers the request for the file with another client error, as an account missing the SWOT products under My products may meet
+- The password typed cannot be written as a `~/.netrc` line
+- `~/.netrc` holds a line the standard library cannot read
+- Nothing answers the prompt
+- AVISO cannot be reached at all, or answers with a server error
 
 ```console
-tidemark login [OPTIONS]
+tidemark login aviso [OPTIONS]
 ```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--check` | No value | Off | *Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional while the Level 3 products are assessed. The `aviso` check in `mise doctor project` runs this mode* |
+
+Save an AVISO+ username and password to `~/.netrc` once, so every later request for a Level 3 file authenticates without a prompt:
+
+```bash
+mise run data:login:aviso
+```
+
+Confirm that the saved login opens a Level 3 file, without prompting and without writing anything:
+
+```bash
+tidemark login aviso --check
+```
+
+### `tidemark login earthdata`
 
 Logs in to NASA Earthdata, or names the source that already supplies a login.
 
@@ -167,13 +225,9 @@ Reads these sources in order:
 - The `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair
 - The `urs.earthdata.nasa.gov` entry in `~/.netrc`
 
-Prompts for a username and password when none of those is set, and
-when Earthdata rejects the `~/.netrc` entry, which the typed login then
-replaces. Checks what is typed against Earthdata before writing that
-entry itself.
+Prompts for a username and password when none of those is set, and when Earthdata rejects the `~/.netrc` entry, which the typed login then replaces. Checks what is typed against Earthdata before writing that entry itself, leaving every other entry in the file as it was.
 
-Prints the account it logged in as beside the day its token expires and
-how many days remain, and exits 1 when:
+Prints the account it logged in as beside the day its token expires and how many days remain, and exits 1 when:
 
 - Earthdata rejects the variable pair, which every fetch reads first
 - Earthdata rejects the login typed at the prompt
@@ -183,163 +237,86 @@ how many days remain, and exits 1 when:
 - Nothing answers the prompt
 - Earthdata cannot be reached at all
 
-**Parameters**:
-
-* `--check`: Reads the same sources without prompting and without writing
-    `~/.netrc`, names the one that supplies the login, and exits
-    1 when none of them does, when Earthdata rejects the one it
-    found, when the token from `EARTHDATA_TOKEN` has expired,
-    does not decode, or carries no readable expiry, or when
-    Earthdata cannot be reached at all. The `earthdata` check in
-    `mise doctor project` runs this mode. *[default: False]*
-
-#### `tidemark run`
-
 ```console
-tidemark run [OPTIONS] [ARGS...]
+tidemark login earthdata [OPTIONS]
 ```
 
-Computes every analysis step, or only the steps named on the command line, reusing each result Hamilton has already kept rather than computing it again, and records the settings and the revision of the code that computed it under `data/runs/`, which `mise run data:browse` opens.
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--check` | No value | Off | *Reads the same sources without prompting and without writing `~/.netrc`, names the one that supplies the login, and exits 1 when none of them does, when Earthdata rejects the one it found, when the token from `EARTHDATA_TOKEN` has expired, does not decode, or carries no readable expiry, or when Earthdata cannot be reached at all. The `earthdata` check in `mise doctor project` runs this mode* |
 
-Prints one line for each name the graph declares no step for, beside a
-line naming the steps it does declare, and exits 1 without computing or
-recording anything, so a mistyped name is reported rather than raising
-partway through a run.
-
-**Arguments**:
-
-* `STEPS`: The names of the steps to compute, or none for every step.
-
-**Parameters**:
-
-* `--collection-short-name`: The Earthdata name of the SWOT data collection every pass is taken
-    from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea
-    Surface Height Data Product, Version D`, which holds all four files the
-    mission writes for each pass and lists passes that the collection of
-    each file alone leaves out. *[default: SWOT_L2_LR_SSH_D]*
-* `--collection-variant`: The file each pass is read from, among the four the collection holds
-    for every pass. The default is the Expert file, which carries every
-    variable the Basic and WindWave files hold beside the terms of each
-    correction applied to it. *[choices: basic, expert, unsmoothed, windwave]* *[default: expert]*
-* `--collection-version`: The version of the collection that Earthdata publishes, which the granule
-    search sends beside the collection's name. PO.DAAC ends each Version D
-    collection's short name with the same letter this setting carries, so
-    moving to a later version changes both this setting and the name above. *[default: D]*
-* `--min-coast-distance-m`: The distance in meters from the nearest coast that a SWOT sample has to
-    exceed to be compared against a gauge. The default of zero admits every
-    sample. *[default: 0]*
-* `--quality-flag`: The quality band a SWOT sample has to fall in to be compared against a
-    gauge, read from the integer of its height's quality flag. The default
-    admits the good samples alone, which the handbook names as the ones a
-    reader would normally use. *[choices: bad, degraded, good, suspect]* *[default: good]*
-* `--radius-m`: The distance in meters from a gauge within which a SWOT sample is compared
-    against that gauge. The default is 5,000 meters. *[default: 5000]*
-* `--reach-m`: The distance in meters from a gauge within which a fetch keeps a SWOT
-    sample, which bounds every radius the comparison can test. The default
-    of 50,000 meters is the radius Vega-Gimenez and colleagues settled on
-    after testing radii out to 100 km, since the smallest differences from
-    the gauges fell between 40 and 60 km. *[default: 50000]*
-* `--reference`: The height reference both readings are converted to before they are
-    compared. The default is NAVD 88, the datum the gauge records already
-    use. *[choices: ellipsoid, navd88]* *[default: navd88]*
-* `--verbose`: Print the records the analysis steps write to standard error. *[default: False]*
-
-<!-- /tidemark-commands -->
-
-## Worked Examples
-
-cyclopts renders no examples, so each one below is written by hand.
-
-### Rebuilding the Station Catalog
-
-`tidemark catalog` reads the services that publish gauge metadata and writes the table the package ships. Run it through its task, which [Inside the Station Catalog](../sources/stations.md) describes in full:
+Save a NASA Earthdata username and password to `~/.netrc` once, so every later fetch authenticates without a prompt:
 
 ```bash
-mise run data:catalog
-```
-
-Read those same services without writing anything, which is what to run before a release:
-
-```bash
-mise run data:catalog -- --check
-```
-
-### Saving an Earthdata Login
-
-`tidemark login` saves a NASA Earthdata username and password to `~/.netrc` once, so every later fetch authenticates without a prompt:
-
-```bash
-mise run data:login
+mise run data:login:earthdata
 ```
 
 Ask which source already supplies the login, without prompting and without writing anything:
 
 ```bash
-uv run tidemark login --check
+tidemark login earthdata --check
 ```
 
-### Fetching the Gauge Series
+### `tidemark run`
 
-`tidemark fetch` groups the commands that fetch a source into `data/`, and `tidemark fetch gauges` fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`. Run it through its task, which [The Gauge Records](../sources/series.md#fetching-the-records) describes in full:
+Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens.
+
+Prints one line for each name the graph declares no step for, beside a line naming the steps it does declare, and exits 1 without computing or recording anything.
+
+```console
+tidemark run [OPTIONS] [ARGS...]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `STEPS` | Text, any number of times | Optional | *The names of the steps to compute, or none for every step* |
+| `--collection-short-name` | Text | Default `SWOT_L2_LR_SSH_D` | *The Earthdata name of the SWOT data collection every pass is taken from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product, Version D`, which holds all four files the mission writes for each pass and lists passes that the collection of each file alone leaves out* |
+| `--collection-variant` | One of `basic`, `expert`, `unsmoothed`, `windwave` | Default `expert` | *The file each pass is read from, among the four the collection holds for every pass. The default is the Expert file, which carries every variable the Basic and WindWave files hold beside the terms of each correction applied to it* |
+| `--collection-version` | Text | Default `D` | *The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries* |
+| `--min-coast-distance-m` | A whole number | Default `0` | *A distance in meters from the nearest coast, zero by default* |
+| `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | Default `good` | *A quality band of a SWOT sample's height, `good` by default, which the handbook names as the band a reader would normally use* |
+| `--radius-m` | A whole number | Default `5000` | *A search radius in meters around a gauge, 5,000 meters by default* |
+| `--reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps a SWOT sample, which bounds `radius_m`. The default of 50,000 meters is the radius Vega-Gimenez and colleagues settled on after testing radii out to 100 km, since the smallest differences from the gauges fell between 40 and 60 km* |
+| `--reference` | One of `ellipsoid`, `navd88` | Default `navd88` | *A height reference, NAVD 88 by default, the datum the gauge series use* |
+| `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
+
+Compute every step the analysis graph declares:
 
 ```bash
-mise run data:gauges
+tidemark run
 ```
 
-Naming gauges after `--` fetches those alone:
+Name a step to compute that step and whatever it reads:
 
 ```bash
-mise run data:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
+tidemark run looks
 ```
 
-### Fetching the SWOT Passes
+### `tidemark schedule`
 
-`tidemark fetch swot` fetches every SWOT pass within reach of a gauge from PO.DAAC's archive into `data/swot/`, beside the table of their samples. Run it through its task, which [The Satellite Passes](../sources/swot.md#fetching-the-passes) describes in full:
+Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.
+
+A rebuild prints a line naming how many looks were due and how many of them the fetched passes hold. Where the fetch has kept no pass, it prints a line saying so and exits 1 without writing anything.
+
+```console
+tidemark schedule [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--check` | No value | Off | *Computes the schedule without writing it, prints one line for each table the rebuild reads differently from the one the package ships, and exits 1 where anything differs* |
+| `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
+
+Rebuild the schedule once a fetch has added passes:
 
 ```bash
-mise run data:swot
+mise run data:schedule
 ```
 
-Passing `--threads` after `--` changes how many passes download at once:
+Compute the same tables without writing anything:
 
 ```bash
-mise run data:swot -- --threads 8
+mise run data:schedule -- --check
 ```
 
-### Computing the Analysis Steps
-
-`tidemark run` computes every step the analysis graph declares, reading back each result Hamilton already kept rather than computing it again:
-
-```bash
-uv run tidemark run
-```
-
-Naming a step computes that step and whatever it reads, and a flag changes one setting for a single run. [The Analysis Graph](../methods/graph.md) sets out what a rerun repeats and where each setting is written down:
-
-```bash
-uv run tidemark run targets --radius-m 50000
-```
-
-### Reading the Kept Results
-
-`tidemark cache` names the file under `.cache/hamilton/` holding each step's kept result, beside the steps the most recent run computed:
-
-```bash
-uv run tidemark cache
-```
-
-### Printing a Citation
-
-`tidemark cite` prints the footnote definition of each study named by its key in `docs/references.bib`, for pasting beneath the text that cites it in an issue, a pull request, or a comment, whereas a page takes its definitions from `mise run docs:render`. Naming several keys prints one definition for each, with a blank line between them:
-
-```bash
-uv run tidemark cite lichtman2025 hay2025
-```
-
-### Removing Fetched Files
-
-`tidemark clean` empties `data/` of everything except the files the stakeholder shared by hand. Its task prompts for confirmation first:
-
-```bash
-mise run data:clean
-```
+<!-- /tidemark-commands -->

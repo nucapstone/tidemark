@@ -1,4 +1,4 @@
-import { requireString } from './require-string.ts'
+import { requireString } from './site/require-string.ts'
 
 export type Attributes = Readonly<Record<string, Value>>
 
@@ -14,6 +14,7 @@ type Value = number | string
  */
 export interface Drawn {
   across  : number
+  box     : Box
   down    : number
   inked   : string
   viewBox : string
@@ -56,11 +57,11 @@ export const distance = ([ax, ay]: Point, [bx, by]: Point): number => Math.hypot
  * page.
  */
 export function drawnIn(file: string): Drawn {
-  const [, box, inked]             = FILED.exec(file) ?? []
-  const viewBox                    = requireString(box, 'the file carries no viewBox')
-  const [, , across = 0, down = 0] = viewBox.split(' ').map(Number)
-  const drawn                      = requireString(inked, 'the file draws nothing').replace(SHEET, '')
-  return { across, down, inked: drawn, viewBox }
+  const [, boxed, inked]                     = FILED.exec(file) ?? []
+  const viewBox                              = requireString(boxed, 'the file carries no viewBox')
+  const [x = 0, y = 0, across = 0, down = 0] = viewBox.split(' ').map(Number)
+  const drawn                                = requireString(inked, 'the file draws nothing').replace(SHEET, '')
+  return { across, box: [x, y, across, down], down, inked: drawn, viewBox }
 }
 
 /**
@@ -117,6 +118,11 @@ export function fixed(value: Value, places: number): string {
  * built.
  */
 export const fmt = (value: Value): string => fixed(value, 1)
+
+/**
+ * The number `share` of the way from `from` to `to`.
+ */
+export const lerp = (from: number, to: number, share: number): number => from + (to - from) * share
 
 export const level = (y: number, from: number, to: number): string => `M${xy([from, y])} H${fmt(to)}`
 

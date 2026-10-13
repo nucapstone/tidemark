@@ -19,16 +19,16 @@ class Line(BaseModel, extra="forbid", frozen=True):
 
     address: ClassVar[Pattern[str]] = compile(r"\]\(https?://[^)\s]*\)")
     """
-    The target of a Markdown link that is a web address, meaning the
-    parenthesized address after the closing `]`, whereas a relative target
+    The address of a Markdown link that points at the web, meaning the
+    parenthesized URL after the closing `]`, whereas a relative address
     stays in the line so a local path it names is still read.
     """
 
     # The lookbehind keeps a prefix from matching mid-token, so `mydocs/` stays clear.
     local: ClassVar[Pattern[str]] = compile(
         r"(?<![\w.])("
-        r"~/Documents/|~/\.claude/|/Users/"
-        r"|docs/class/|docs/identity/|docs/papers/|docs/unfiled/"
+        r"~/(?:Documents|\.claude)/|/Users/"
+        r"|docs/(?:boards|class|identity|papers|unfiled)/"
         r")"
     )
     """
@@ -66,9 +66,7 @@ class Line(BaseModel, extra="forbid", frozen=True):
         """
         return [
             *((kind, mark) for kind, mark in self.marks.items() if mark in self.text),
-            *(
-                ("banned word", word.lower()) for word in self.words.findall(self.text)
-            )
+            *(("banned word", word.lower()) for word in self.words.findall(self.text))
         ]
 
     @property
@@ -82,12 +80,11 @@ class Line(BaseModel, extra="forbid", frozen=True):
     @property
     def outside_code(self) -> Self:
         """
-        Drops every inline code span and every web address, so a prose
-        check never fires on code or on an address. A span opens and
-        closes on a run of backticks of the same length, which covers the
-        double-backtick form a punctuation token takes, and an unclosed run
-        leaves its tail out as well, since a span a writer never closed is
-        not prose either.
+        Drops every inline code span and every web address, so a prose check
+        never fires on code or on an address. A span opens and closes on the
+        same number of backticks, which covers the double-backtick form a
+        punctuation token takes, and an unclosed span leaves its tail out as
+        well, since a span a writer never closed is not prose either.
         """
         unspanned = type(self)(text=self.span.sub(" ", self.text).partition("`")[0])
         return unspanned.outside_links
@@ -96,7 +93,7 @@ class Line(BaseModel, extra="forbid", frozen=True):
     def outside_links(self) -> Self:
         """
         Drops every web address, whether it stands alone, sits in angle
-        brackets or parentheses, or is the target of a Markdown link, since
+        brackets or parentheses, or is the address of a Markdown link, since
         an address carries path segments and query semicolons that are not
         the sentence's own.
         """

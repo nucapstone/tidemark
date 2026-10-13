@@ -1,6 +1,6 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { isLength, LETTER_TAG, lettered } from '../shared/letters.ts'
+import { isLength, LETTER_TAG, lettered } from '../shared/drawing/letters.ts'
 import * as tokens                        from './tokens.ts'
 
 const JOINING = new RegExp(tokens.JOINER, 'u')
