@@ -11,8 +11,10 @@ from numpy           import array
 from polars          import DataFrame
 from polars.testing  import assert_frame_equal
 from pyproj          import ProjError
-from pytest          import approx, fixture, mark, param, raises
+from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, param, raises
 
+from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.frames      import KEY
 from tidemark.gauges.schemas     import Fetched
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.geodesy.geoid      import GeoidGrid
@@ -41,6 +43,27 @@ def gridded(data: Store) -> GeoidGrid:
         + array([3, 3], dtype=">i4").tobytes()
         + array([[-26.0] * 3] * 2 + [[-26.0, -26.0, -25.0]], dtype=">f4").tobytes()
     )
+
+    return grid
+
+
+@fixture(scope="module")
+def published(tmp_path_factory: TempPathFactory) -> GeoidGrid:
+    """
+    Downloads the GEOID18 grid PROJ's CDN serves once for the module, into a
+    data root of the module's own.
+
+    Returns:
+        The request naming that grid, its directory resolved while the
+        store pointed at that root.
+    """
+    root = tmp_path_factory.mktemp("published")
+    (root / "data").mkdir()
+
+    with MonkeyPatch.context() as patch:
+        patch.setattr(Store, "repository", classmethod(lambda cls: root))
+        grid = GeoidGrid()
+        grid.fetch()
 
     return grid
 
@@ -187,3 +210,38 @@ def test_a_missing_grid_names_the_task_that_fetches_it():
     """
     with raises(FileNotFoundError, match="mise run data:fetch:geoid"):
         GeoidGrid().heights(latitude=array([43.5]), longitude=array([-70.5]))
+
+
+@mark.network
+@mark.parametrize(
+    "station",
+    (
+        Catalog.shipped()
+               .anchors.select(KEY, "latitude", "longitude")
+               .rows(named=True)
+    ),
+    ids = lambda station: station[KEY]
+)
+def test_the_published_grid_reads_what_ngs_serves_at_each_anchor(
+    published : GeoidGrid,
+    station   : dict[str, object]
+):
+    """
+    Asserts that the geoid height the GEOID18 grid PROJ serves gives at
+    each anchor's position matches, within 5 mm, the one NGS's geoid height
+    service at https://geodesy.noaa.gov/web_services/geoid.shtml returns for
+    model 14, GEOID18. NGS rounds its answer to the millimeter and reports
+    the model's own error at each position as 3 to 4 cm.
+    """
+    served = Fetched.answered(
+        "https://geodesy.noaa.gov/api/geoid/ght",
+        lat   = f"{station['latitude']}",
+        lon   = f"{station['longitude']}",
+        model = "14"
+    ).json()
+
+    assert served["geoidModel"] == "GEOID18"
+    assert published.heights(
+        latitude  = array([station["latitude"]]),
+        longitude = array([station["longitude"]])
+    ).tolist() == [approx(served["geoidHeight"], abs=0.005)]
