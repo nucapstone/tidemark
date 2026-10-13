@@ -2,12 +2,16 @@
 Declares `GeoidGrid`, the GEOID18 model the National Geodetic Survey
 publishes, as the PROJ project serves it in the GeoTIFF form PROJ reads.
 `tidemark fetch geoid`, which the `data:fetch:geoid` task runs, downloads it
-into `data/geoid/`.
+into `data/geoid/`, and `GeoidGrid.to_navd88` reads it to turn a height on
+the NAD83(2011) ellipsoid into one on NAVD 88.
 """
 
 from functools import cached_property
 from hashlib   import sha256
+from numpy     import ndarray, zeros_like
 from pathlib   import Path
+from polars    import DataFrame, col
+from pyproj    import Transformer
 
 from tidemark.gauges.schemas     import Fetched
 from tidemark.geodesy.exceptions import Unverified
@@ -47,6 +51,33 @@ class GeoidGrid(Request):
             That directory, whether or not a fetch has created it yet.
         """
         return Store().directory(Source.GEOID)
+
+    @cached_property
+    def lookup(self) -> Transformer:
+        """
+        Builds the PROJ pipeline reading the grid at a position, through
+        PROJ's `vgridshift`, which adds the grid's value at each position to
+        the height it is given.
+
+        Returns:
+            The transformer taking a longitude and a latitude in degrees and
+            a height of zero to the geoid height there in meters.
+
+        Raises:
+            FileNotFoundError: When `data/geoid/` does not hold the grid,
+                               naming the task that fetches it.
+        """
+        if not self.path.is_file():
+            raise FileNotFoundError(
+                f"{self.path} does not hold GEOID18, which "
+                f"`mise run data:fetch:geoid` fetches"
+            )
+
+        return Transformer.from_pipeline(
+            f"+proj=pipeline "
+            f"+step +proj=unitconvert +xy_in=deg +xy_out=rad "
+            f"+step +proj=vgridshift +grids={self.path} +multiplier=1"
+        )
 
     @property
     def path(self) -> Path:
@@ -95,3 +126,54 @@ class GeoidGrid(Request):
         partial.replace(self.path)
 
         return f"Fetched GEOID18 into {self.path}, {len(content):,} bytes"
+
+    def heights(self, latitude: ndarray, longitude: ndarray) -> ndarray:
+        """
+        Reads the geoid height at each position from the grid, interpolated
+        between the grid's nodes as `vgridshift` does.
+
+        Args:
+            latitude  : Degrees north of each position.
+            longitude : Degrees east of each position.
+
+        Returns:
+            The height of the geoid above the NAD83(2011) ellipsoid at each
+            position in meters, negative along the Maine coast, where the
+            geoid sits below the ellipsoid.
+
+        Raises:
+            ProjError: When a position falls outside the grid, which covers
+                       the conterminous United States.
+        """
+        _, _, geoid = self.lookup.transform(
+            longitude,
+            latitude,
+            zeros_like(longitude),
+            errcheck = True
+        )
+
+        return geoid
+
+    def to_navd88(self, frame: DataFrame) -> DataFrame:
+        """
+        Adds each row's geoid height and the height on NAVD 88 it gives,
+        subtracting the geoid height from the height on the ellipsoid as NGS
+        defines the orthometric height, `H = h - N`.
+
+        Args:
+            frame: One row for each height, with the `longitude`
+                   and `latitude` of its position in degrees and its
+                   `height_ellipsoid` in meters above the NAD83(2011)
+                   ellipsoid.
+
+        Returns:
+            The frame beside `geoid_height`, the geoid height at each
+            position in meters, and `height_navd88`, the height in meters on
+            NAVD 88.
+        """
+        return frame.with_columns(
+            geoid_height = self.heights(
+                latitude  = frame["latitude"].to_numpy(),
+                longitude = frame["longitude"].to_numpy()
+            )
+        ).with_columns(height_navd88=col("height_ellipsoid") - col("geoid_height"))
