@@ -4,22 +4,21 @@ rebuild that reads every service, and the lines a drift comparison reports.
 """
 
 from collections.abc import Callable
-from common.series   import saved, saved_levels
+from common.series   import saved_levels, whole_month
 from common.services     import (
     Answering,
     coops_listing,
     coops_station,
     erddap_dataset,
     erddap_info,
-    erddap_readings,
     hohonu_page
 )
-from datetime            import UTC, date, datetime
+from datetime            import date
 from importlib.resources import files
 from pathlib             import Path
 from polars              import DataFrame, col, read_parquet, when
 from polars.testing      import assert_frame_equal
-from pytest              import MonkeyPatch, fixture, mark
+from pytest              import MonkeyPatch, fixture, mark, param
 
 from tidemark.gauges.catalog import Catalog, load_series
 from tidemark.gauges.frames  import KEY, SeriesSchema, StationSchema
@@ -31,7 +30,7 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuStation
 )
-from tidemark.gauges.series   import ErddapSeries, Range
+from tidemark.gauges.series   import ErddapSeries
 from tidemark.geodesy.datums  import Datum
 from tidemark.pipeline.config import Span
 
@@ -95,6 +94,15 @@ def publishing(monkeypatch: MonkeyPatch) -> Callable[..., None]:
     return point
 
 
+@fixture(scope="module")
+def reordered(catalog: Catalog) -> DataFrame:
+    """
+    Sorts the columns of the table the package ships into reverse
+    alphabetical order, a different order from the one the schema declares.
+    """
+    return catalog.stations.select(sorted(catalog.stations.columns, reverse=True))
+
+
 @fixture
 def rostered(answering: Answering):
     """
@@ -108,8 +116,10 @@ def rostered(answering: Answering):
 
 @mark.parametrize(
     "datum, named, spelled",
-    [("MLLW", "'MLLW'", Datum.MLLW), (None, "no datum", None)],
-    ids = ["another", "absent"]
+    [
+        param("MLLW", "'MLLW'", Datum.MLLW, id="another"),
+        param(None, "no datum", None, id="absent")
+    ]
 )
 @mark.usefixtures("rostered", "shipped")
 def test_assembled_notices_a_gauge_not_on_navd88(
@@ -293,24 +303,22 @@ def test_assembled_reconciles_every_service_into_one_table(
     ]
 
 
-def test_drift_compares_tables_whose_columns_arrive_in_different_orders():
+def test_drift_compares_tables_whose_columns_arrive_in_different_orders(
+    catalog   : Catalog,
+    reordered : DataFrame
+):
     """
     Asserts that a comparison holds when one table's columns arrive in a
     different order from the other's, which is what `shipped` reading the
     file and `assembled` building from service records produce.
     """
-    stations  = Catalog.shipped().stations
-    reordered = stations.select(sorted(stations.columns, reverse=True))
-
-    assert Catalog(stations=stations).drift(Catalog(stations=reordered)) == []
+    assert catalog.drift(Catalog(stations=reordered)) == []
 
 
-def test_drift_is_empty_for_two_equal_tables():
+def test_drift_is_empty_for_two_equal_tables(catalog: Catalog):
     """
     Asserts that comparing a catalog against itself reports nothing.
     """
-    catalog = Catalog.shipped()
-
     assert catalog.drift(catalog) == []
 
 
@@ -345,10 +353,12 @@ def test_drift_names_a_station_on_only_one_side():
 @mark.parametrize(
     "row",
     [
-        lambda: erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME").row,
-        lambda: CoopsStation.from_identifier("8419317").row
-    ],
-    ids = ["erddap", "coops"]
+        param(
+            lambda: erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME").row,
+            id = "erddap"
+        ),
+        param(lambda: CoopsStation.from_identifier("8419317").row, id="coops")
+    ]
 )
 def test_every_row_key_is_a_column_the_catalog_writes(
     answering : Answering,
@@ -446,14 +456,13 @@ def test_the_positions_read_a_blank_removal_date_and_no_datum_as_null():
     assert (gauge["datum"], gauge["retired"]) == (None, None)
 
 
-def test_the_positions_set_out_every_gauge_by_name_with_no_empty_text():
+def test_the_positions_set_out_every_gauge_by_name_with_no_empty_text(catalog: Catalog):
     """
     Asserts that `positions` lists every gauge in the shipped table in the
     order of their names, that the first entry carries the station, the
     name, the position, the operator, and the anchor flag, and that no value
     in any entry is an empty string.
     """
-    catalog   = Catalog.shipped()
     positions = catalog.positions
 
     assert [gauge["name"] for gauge in positions] == (
@@ -461,7 +470,12 @@ def test_the_positions_set_out_every_gauge_by_name_with_no_empty_text():
         .sort()
         .to_list()
     )
-    assert all(value != "" for gauge in positions for value in gauge.values())
+    assert [
+        (gauge["station"], key)
+        for gauge in positions
+        for key, value in gauge.items()
+        if value == ""
+    ] == []
     assert {
         "anchor", "latitude", "longitude", "name", "operator", "station"
     } <= positions[0].keys()
@@ -497,13 +511,15 @@ def test_the_series_of_each_gauge_reads_from_the_service_its_row_names(
     )
 
 
-def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines():
+def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines(
+    catalog: Catalog
+):
     """
     Asserts that the committed table's header matches the column order a
     rebuild writes, so a column added to one and not the other is caught
     here rather than by a reader finding it empty.
     """
-    assert Catalog.shipped().stations.columns == StationSchema.columns()
+    assert catalog.stations.columns == StationSchema.columns()
 
 
 def test_the_shipped_table_narrows_to_the_stations_noaa_numbers(catalog: Catalog):
@@ -518,22 +534,20 @@ def test_the_shipped_table_narrows_to_the_stations_noaa_numbers(catalog: Catalog
 
 
 @mark.network
-def test_the_shipped_table_still_matches_the_services():
+def test_the_shipped_table_still_matches_the_services(catalog: Catalog):
     """
     Asserts that the committed table still matches what the NERACOOS ERDDAP,
     the CO-OPS metadata API, and the Hohonu dashboard report today, which is
     what `tidemark catalog --check` runs by hand before a release.
     """
-    assert Catalog.shipped().drift(Catalog.assembled()) == []
+    assert catalog.drift(Catalog.assembled()) == []
 
 
-def test_the_shipped_table_separates_the_anchors_from_the_targets():
+def test_the_shipped_table_separates_the_anchors_from_the_targets(catalog: Catalog):
     """
     Asserts that the shipped table carries both anchors and targets, so the
     comparison has gauges to estimate and anchors to hold them to.
     """
-    catalog = Catalog.shipped()
-
     assert not catalog.low_cost.is_empty()
     assert not catalog.anchors.is_empty()
 
@@ -552,13 +566,12 @@ def test_unlisted_names_each_gauge_the_table_does_not_carry(catalog: Catalog):
     ]
 
 
-def test_unsurveyed_filters_the_gauges_that_carry_an_elevation():
+def test_unsurveyed_filters_the_gauges_that_carry_an_elevation(catalog: Catalog):
     """
     Asserts that the unsurveyed subset drops a gauge once its surveyed
     elevation is filled in, rather than passing today only because every
     gauge is unsurveyed.
     """
-    catalog  = Catalog.shipped()
     surveyed = catalog.stations.with_columns(
         (
             when(col(KEY) == catalog.stations[KEY][0])
@@ -593,36 +606,34 @@ def test_writing_the_shipped_table_back_reproduces_the_table(shipped: Path):
     )
 
 
-def test_written_puts_the_columns_in_the_order_the_schema_declares():
+def test_written_puts_the_columns_in_the_order_the_schema_declares(
+    reordered: DataFrame
+):
     """
     Asserts that the table a write and a comparison read carries the
     schema's column order whatever order the frame arrived in, so the
     committed file stays reviewable as a diff.
     """
-    stations  = Catalog.shipped().stations
-    reordered = stations.select(sorted(stations.columns, reverse=True))
-
     assert Catalog(stations=reordered).written.columns == StationSchema.columns()
 
 
-@mark.usefixtures("data")
-def test_load_series_reads_the_series_a_fetch_saved_from_the_erddap():
+@mark.usefixtures("stocked")
+def test_load_series_reads_the_series_a_fetch_saved_from_the_erddap(
+    bath : ErddapSeries,
+    june : Span
+):
     """
     Asserts that `load_series` returns the frame the series reads for an
     ERDDAP gauge and the span it names.
     """
-    bath = ErddapSeries(station="Hohonu_tide_Bath_ME")
-    june = Span(date(2025, 6, 1), date(2025, 6, 2))
-    saved(series=bath, readings=erddap_readings([0.259], [0]))
-
-    assert load_series(span=june, station=bath.station).equals(bath.frame(june))
+    assert_frame_equal(load_series(span=june, station=bath.station), bath.frame(june))
 
 
 @mark.parametrize(
     "station, height",
     [("NWLON_8413320", "mllw_stnd_m"), ("NWLON_8418150", "navd88_stnd_m")]
 )
-@mark.usefixtures("clone", "paced")
+@mark.usefixtures("clone")
 def test_load_series_reads_a_noaa_station_on_the_datum_its_row_names(
     answering : Answering,
     catalog   : Catalog,
@@ -638,10 +649,7 @@ def test_load_series_reads_a_noaa_station_on_the_datum_its_row_names(
     series = catalog.series(station)[0]
     saved_levels(
         answering,
-        Range(
-            end   = datetime(2025, 7, 1, tzinfo=UTC),
-            start = datetime(2025, 6, 1, tzinfo=UTC)
-        ),
+        whole_month(2025, 6),
         series,
         ("2025-06-01 00:00", 5.0, "v")
     )

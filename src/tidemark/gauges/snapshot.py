@@ -1,14 +1,14 @@
 """
 Packs every NOAA station's series into the snapshot the project publishes
 on its `data` release, a plain tar of each station's directory under
-`data/gauges/`, and seeds a first fetch from the newest one. `tidemark
-publish gauges`, which the `data:publish:gauges` task runs, packs and
-publishes it, and `tidemark fetch gauges` seeds from it.
+`data/gauges/`, and seeds each station holding no month from the newest one.
+`tidemark publish gauges`, which the `data:publish:gauges` task runs, packs
+and publishes it, and `tidemark fetch gauges` seeds from it.
 """
 
 from collections.abc        import Iterable, Iterator, Sequence
 from dataclasses            import dataclass
-from datetime               import UTC, datetime, timedelta
+from datetime               import datetime, timedelta
 from functools              import cached_property
 from github                 import Auth, BadCredentialsException, Github, GithubException, UnknownObjectException
 from github.GitRelease      import GitRelease
@@ -16,9 +16,10 @@ from github.GitReleaseAsset import GitReleaseAsset
 from github.Repository      import Repository
 from hashlib                import file_digest
 from math          import ceil
+from operator      import attrgetter
 from os            import environ
-from pathlib       import Path, PurePosixPath
-from pydantic      import BaseModel, SecretStr
+from pathlib       import Path
+from pydantic      import BaseModel
 from pydantic_core import from_json
 from requests      import RequestException
 from rich.prompt   import Confirm
@@ -29,26 +30,15 @@ from tempfile      import TemporaryDirectory
 from typing        import ClassVar, Self
 from urllib.parse  import urlparse
 
-from tidemark.gauges.schemas import CoopsPaced, Fetched
+from tidemark.gauges.schemas import Fetched
 from tidemark.gauges.series  import CoopsRequest, CoopsSeries, Range
 from tidemark.storage.store  import Source, Store
 
 
-class GithubLogin(BaseModel, extra="forbid", frozen=True):
+class GithubLogin(Auth.Token):
     """
-    One token that may read the project's private repository, beside where
-    it was found.
-    """
-
-    source: str
-    """
-    Where the token was found, the variable holding it or the `gh` account
-    it belongs to.
-    """
-
-    token: SecretStr
-    """
-    The token itself, which no record prints.
+    One token that may read the project's private repository, held as
+    PyGithub's `Auth.Token` holds it, which prints no token.
     """
 
     @classmethod
@@ -60,7 +50,7 @@ class GithubLogin(BaseModel, extra="forbid", frozen=True):
         """
         for variable in ("GH_TOKEN", "GITHUB_TOKEN"):
             if token := environ.get(variable):
-                yield cls(source=variable, token=token)
+                yield cls(token)
 
         yield from cls.signed_in()
 
@@ -88,24 +78,26 @@ class GithubLogin(BaseModel, extra="forbid", frozen=True):
                 ).strip()
             except CalledProcessError:
                 continue
-            yield cls(source=f"the gh account {account['login']}", token=token)
+            yield cls(token)
 
 
 class Unseeded(Exception):
     """
-    Raised where a fetch seeds no station from a snapshot, since none can be
-    read or the one read holds none of the empty stations, carrying the line
-    saying why.
+    Raised where a fetch seeds no station from a snapshot, since none can
+    be read or the one read holds none of the stations holding no month, or
+    where a publish cannot read the release or the newest snapshot on it,
+    carrying the line saying why.
     """
 
     def fallback(self, months: int) -> str:
         """
         Writes the line `tidemark fetch gauges` prints before fetching
         `months` months from NOAA instead, naming why no snapshot seeded
-        a station and about how long those months take at the pace CO-OPS
-        accepts.
+        a station and about how long those months take against the CO-OPS
+        throttle.
         """
-        minutes = ceil(CoopsPaced.lasting(months) / timedelta(minutes=1))
+        # A whole fetch of every NOAA station takes about 980 s for its 1,561 months.
+        minutes = ceil(months * timedelta(seconds=980) / 1561 / timedelta(minutes=1))
 
         return (
             f"Fetching every month from NOAA's CO-OPS Data API, since {self}, which "
@@ -124,7 +116,7 @@ class Unpublished(Exception):
 @dataclass(frozen=True)
 class DataRelease:
     """
-    The project's repository as one login reads it, and the rolling
+    The project's repository, read with one login, and the rolling
     prerelease tagged `data` on it, whose dated `gauges-YYYY-MM-DD.tar`
     assets each hold a snapshot.
     """
@@ -144,10 +136,10 @@ class DataRelease:
         """
         if self.release is None:
             raise Unseeded(f"{self.named()} has no {self.tag} release yet")
-        if not (snapshots := self.snapshots):
+        if not self.snapshots:
             raise Unseeded(f"the {self.tag} release holds no snapshot yet")
 
-        return snapshots[-1]
+        return self.snapshots[-1]
 
     @cached_property
     def release(self) -> GitRelease | None:
@@ -160,23 +152,32 @@ class DataRelease:
         except UnknownObjectException:
             return None
 
-    @property
+    @cached_property
     def snapshots(self) -> list[GitReleaseAsset]:
         """
         Lists the release's snapshots, the oldest first, as the date in each
         name orders them, and none where the repository has no release.
         """
-        return [] if self.release is None else Snapshot.listed(
-            self.release.get_assets()
+        return [] if self.release is None else sorted(
+            (asset for asset in self.release.assets if Snapshot.dated(asset.name)),
+            key = attrgetter("name")
         )
+
+    def clashes(self, snapshot: Snapshot) -> list[str]:
+        """
+        Writes the line refusing `snapshot` where the release already holds
+        a snapshot of its name, and none where it does not.
+        """
+        return [
+            f"The {self.tag} release already holds {asset.name}"
+            for asset in self.snapshots
+            if asset.name == snapshot.path.name
+        ]
 
     def download(self, asset: GitReleaseAsset, directory: Path) -> Snapshot:
         """
         Downloads `asset` into `directory` and checks its SHA-256 digest
         against the one GitHub lists for it.
-
-        Returns:
-            The snapshot downloaded.
 
         Raises:
             Unseeded: When the file's digest differs from the listed one.
@@ -192,6 +193,30 @@ class DataRelease:
             )
 
         return downloaded
+
+    def lost(self, snapshot: Snapshot) -> list[str]:
+        """
+        Compares `snapshot` with the newest snapshot the release holds,
+        downloaded into a scratch directory beside `snapshot`, as
+        `Snapshot.lost` sets out.
+
+        Returns:
+            One line for each request or month the release would lose, and
+            none where it holds no snapshot.
+
+        Raises:
+            Unseeded: When the newest snapshot's digest differs from the one
+                      GitHub lists, as `download` sets out.
+        """
+        with TemporaryDirectory(
+            dir    = snapshot.path.parent,
+            prefix = ".previous-"
+        ) as scratch:
+            return [
+                line
+                for asset in self.snapshots[-1:]
+                for line in snapshot.lost(self.download(asset, Path(scratch)))
+            ]
 
     @staticmethod
     def named() -> str:
@@ -210,33 +235,20 @@ class DataRelease:
 
         Returns:
             The names of the snapshots deleted.
-
-        Raises:
-            Unpublished: When the release already holds a snapshot of the
-                         same name.
         """
+        older   = self.snapshots
         release = self.release or self.repository.create_git_release(
             self.tag,
             make_latest = "false",
             message     = (
                 "Snapshots of every NOAA station's water level series, which "
-                "`tidemark fetch gauges` seeds a first fetch from."
+                "`tidemark fetch gauges` seeds a station holding no month from."
             ),
             name       = "Data",
             prerelease = True
         )
-        older = Snapshot.listed(release.get_assets())
 
-        if snapshot.path.name in {asset.name for asset in older}:
-            raise Unpublished(
-                f"The {self.tag} release already holds {snapshot.path.name}"
-            )
-
-        release.upload_asset(
-            str(snapshot.path),
-            content_type = "application/x-tar",
-            name         = snapshot.path.name
-        )
+        release.upload_asset(str(snapshot.path), content_type="application/x-tar")
 
         for asset in older:
             asset.delete_asset()
@@ -259,10 +271,7 @@ class DataRelease:
         if offered and Confirm.ask(
             f"No GitHub login reads {cls.named()}. Sign in through gh auth login --web?"
         ):
-            run(
-                ["gh", "auth", "login", "--hostname", "github.com", "--web"],
-                check = False
-            )
+            run(["gh", "auth", "login", "--hostname", "github.com", "--web"])
 
             if (reached := cls.reading(GithubLogin.signed_in())) is not None:
                 return reached
@@ -277,16 +286,12 @@ class DataRelease:
         GitHub refused the token.
 
         Returns:
-            The repository as the first login reading it reads it, or `None`
-            where none does.
+            The release, read with the first login GitHub accepts, or `None`
+            where it accepts none.
         """
         for login in logins:
             try:
-                return cls(
-                    Github(auth=Auth.Token(login.token.get_secret_value())).get_repo(
-                        cls.named()
-                    )
-                )
+                return cls(Github(auth=login).get_repo(cls.named()))
             except (BadCredentialsException, UnknownObjectException):
                 continue
 
@@ -300,7 +305,7 @@ class Snapshot(BaseModel, extra="forbid", frozen=True):
     month it holds, named `gauges-YYYY-MM-DD.tar` for the day it was packed.
     """
 
-    # The date a snapshot's name carries.
+    # The `strftime` pattern of a snapshot's file name, dated the day it is packed.
     stamp: ClassVar[str] = "gauges-%Y-%m-%d.tar"
 
     path: Path
@@ -314,6 +319,18 @@ class Snapshot(BaseModel, extra="forbid", frozen=True):
         with self.path.open("rb") as packed:
             return f"sha256:{file_digest(packed, 'sha256').hexdigest()}"
 
+    @property
+    def line(self) -> str:
+        """
+        Words the snapshot as the line `tidemark publish gauges` opens on,
+        naming its file, its size in bytes, and how many months of how many
+        stations it holds.
+        """
+        return (
+            f"Packed {self.path.name}, {self.path.stat().st_size:,} bytes holding "
+            f"{len(self.months):,} months of {len(self.requests)} stations"
+        )
+
     @cached_property
     def months(self) -> set[tuple[str, datetime]]:
         """
@@ -321,13 +338,11 @@ class Snapshot(BaseModel, extra="forbid", frozen=True):
         manifest names beside the first instant of the month.
         """
         with opened(self.path) as tar:
-            names = tar.getnames()
-
-        return {
-            (self.requests[PurePosixPath(name).parent.name].station, covered.start)
-            for name in names
-            if (covered := Range.from_path(Path(name))) is not None
-        }
+            return {
+                (self.requests[path.parent.name].station, covered.start)
+                for path in map(Path, tar.getnames())
+                if (covered := Range.from_path(path)) is not None
+            }
 
     @cached_property
     def requests(self) -> dict[str, CoopsRequest]:
@@ -341,33 +356,20 @@ class Snapshot(BaseModel, extra="forbid", frozen=True):
                     tar.extractfile(member).read()
                 )
                 for member in tar.getmembers()
-                if (packed := PurePosixPath(member.name)).name == "manifest.json"
+                if (packed := Path(member.name)) == Store.manifest(packed.parent)
             }
 
     @classmethod
-    def dated(cls, name: str) -> datetime | None:
+    def dated(cls, name: str) -> bool:
         """
-        Reads the day a snapshot's name carries.
-
-        Returns:
-            That day's first instant in UTC, or `None` where `name` is not a
-            snapshot's.
+        Reads whether `name` is a snapshot's, carrying a day `stamp` parses.
         """
         try:
-            return datetime.strptime(name, cls.stamp).replace(tzinfo=UTC)
+            datetime.strptime(name, cls.stamp)
         except ValueError:
-            return None
+            return False
 
-    @staticmethod
-    def listed(assets: Iterable[GitReleaseAsset]) -> list[GitReleaseAsset]:
-        """
-        Picks the snapshots out of a release's `assets`, the oldest first,
-        as the date in each name orders them.
-        """
-        return sorted(
-            (asset for asset in assets if Snapshot.dated(asset.name) is not None),
-            key = lambda asset: asset.name
-        )
+        return True
 
     def lost(self, previous: Self) -> list[str]:
         """
@@ -378,15 +380,14 @@ class Snapshot(BaseModel, extra="forbid", frozen=True):
             `previous` records, and one for each month `previous` holds that
             this snapshot does not.
         """
-        mine   = {request.station: request for request in self.requests.values()}
-        theirs = {request.station: request for request in previous.requests.values()}
+        mine = {request.station: request for request in self.requests.values()}
 
         return [
             *(
-                f"Station {station} is fetched with another request than "
+                f"Station {request.station} is fetched with another request than "
                 f"{previous.path.name} records"
-                for station, request in theirs.items()
-                if station in mine and mine[station] != request
+                for request in previous.requests.values()
+                if request.station in mine and mine[request.station] != request
             ),
             *(
                 f"Station {station} no longer holds {month:%Y-%m}, which "
@@ -419,15 +420,12 @@ class Snapshot(BaseModel, extra="forbid", frozen=True):
         named for today, in the order of their names, each entry with no
         time, owner, or group of its own, so the same files always pack into
         the same bytes.
-
-        Returns:
-            The snapshot packed.
         """
         path = directory / f"{Range.now():{cls.stamp}}"
         directory.mkdir(exist_ok=True, parents=True)
 
         with opened(path, "w") as tar:
-            for series in sorted(stations, key=lambda series: series.station):
+            for series in sorted(stations, key=attrgetter("station")):
                 for file in sorted(series.kept):
                     tar.add(
                         file,

@@ -1,8 +1,8 @@
 """
 Resolves each source's directory under the repository's `data/` from any
 working directory, and records in each fetched directory the `Request` that
-filled it. A fetch whose request differs from the recorded one, read as a
-request rather than as text, empties the directory first. `tidemark clean`,
+filled it. A fetch whose request differs from the recorded one, the two
+compared as parsed JSON, empties the directory first. `tidemark clean`,
 which the `data:clean` task runs, removes everything under `data/` except
 the stakeholder's files and the record of each run.
 """
@@ -106,8 +106,8 @@ class Store(BaseModel, extra="forbid"):
     @property
     def snapshots(self) -> Path:
         """
-        Locates the directory holding each snapshot `tidemark publish
-        gauges` packs.
+        Locates the directory holding each snapshot `tidemark fetch gauges`
+        downloads and `tidemark publish gauges` packs.
 
         Returns:
             `data/snapshots/`, which `clean` removes with every other fetched
@@ -164,10 +164,10 @@ class Store(BaseModel, extra="forbid"):
         """
         Reads whether the `manifest.json` of `directory` records `request`,
         comparing the JSON the manifest parses to with the JSON the request
-        writes rather than their text, so a manifest written with other
-        spacing, another order of keys, or a trailing newline still matches,
-        and a field a request leaves out of its manifest, such as the gauges
-        of a `Reach`, plays no part.
+        writes, so a manifest written with other spacing, another order of
+        keys, or a trailing newline still matches, and a field a request
+        leaves out of its manifest, such as the gauges of a `Reach`, plays
+        no part.
 
         Returns:
             Whether the two match, which they do not where the directory
@@ -184,7 +184,8 @@ class Store(BaseModel, extra="forbid"):
 
         return recorded == from_json(request.manifest)
 
-    def prepare(self, directory: Path, request: Request):
+    @staticmethod
+    def prepare(directory: Path, request: Request):
         """
         Readies `directory` for the fetch `request` describes, removing the
         directory first when `matches` reads its `manifest.json` as missing

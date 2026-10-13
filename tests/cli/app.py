@@ -7,8 +7,9 @@ writes through.
 from collections.abc    import Iterator
 from common.cli         import invoke
 from cyclopts           import App
+from cyclopts.docs.base import iterate_commands
 from importlib.metadata import version
-from pytest             import mark
+from pytest             import mark, param
 from rich.console       import Console
 from syrupy.assertion   import SnapshotAssertion
 
@@ -23,16 +24,17 @@ def commands(command: App, *words: str) -> Iterator[tuple[str, ...]]:
     Returns:
         The words that invoke each subcommand after `tidemark`.
     """
-    for name in command:
-        if not name.startswith("-"):
-            yield (*words, name)
-            yield from commands(command[name], *words, name)
+    for name, subcommand in iterate_commands(command):
+        yield (*words, name)
+        yield from commands(subcommand, *words, name)
 
 
 @mark.parametrize(
     "argv",
-    [(), *((*words, "--help") for words in commands(app))],
-    ids = ["tidemark", *("-".join(words) for words in commands(app))]
+    [
+        param((), id="tidemark"),
+        *(param((*words, "--help"), id="-".join(words)) for words in commands(app))
+    ]
 )
 def test_help_text(argv: tuple[str, ...], snapshot: SnapshotAssertion):
     """
@@ -46,7 +48,10 @@ def test_help_text(argv: tuple[str, ...], snapshot: SnapshotAssertion):
     assert result.output == snapshot
 
 
-@mark.parametrize("console", [app.console, app.error_console], ids=["out", "error"])
+@mark.parametrize(
+    "console",
+    [param(app.console, id="out"), param(app.error_console, id="error")]
+)
 def test_neither_console_styles_ordinary_prose(console: Console):
     """
     Asserts that both consoles the app carries render a message with no

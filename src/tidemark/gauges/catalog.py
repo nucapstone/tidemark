@@ -58,7 +58,7 @@ class Catalog(BaseModel, extra="forbid"):
     @property
     def coops(self) -> StationFrame:
         """
-        Narrows the table to the stations NOAA's CO-OPS supplied.
+        Narrows the table to the rows whose `source` names CO-OPS.
 
         Returns:
             The NOAA stations, whose series arrive from the CO-OPS Data API.
@@ -75,6 +75,18 @@ class Catalog(BaseModel, extra="forbid"):
             The gauges the Gulf of Maine Research Institute operates.
         """
         return self.stations.filter(~StationSchema.anchored())
+
+    @property
+    def noaa(self) -> list[CoopsSeries]:
+        """
+        Builds the series of each NOAA station the table carries, read from
+        the CO-OPS Data API on the datum its row names through the datum
+        heights the row keeps, in the table's own order.
+        """
+        return [
+            CoopsSeries.model_validate(row)
+            for row in self.coops.select(*CoopsSeries.model_fields).to_dicts()
+        ]
 
     @property
     def positions(self) -> list[dict[str, object]]:
@@ -255,19 +267,14 @@ class Catalog(BaseModel, extra="forbid"):
     def series(self, *stations: str) -> list[CoopsSeries | ErddapSeries]:
         """
         Builds the series of each gauge `stations` names, or of every gauge
-        the table carries where it names none, a NOAA station's from the
-        CO-OPS Data API, read on the datum its row names through the datum
-        heights the row keeps, and every other gauge's from the NERACOOS
-        ERDDAP.
+        the table carries where it names none, a NOAA station's as `noaa`
+        builds it and every other gauge's from the NERACOOS ERDDAP.
 
         Returns:
             One series per gauge, however often `stations` names it, in the
             order the names were first given or in the table's own order.
         """
-        noaa = {
-            row[KEY]: CoopsSeries.model_validate(row)
-            for row in self.coops.select(*CoopsSeries.model_fields).to_dicts()
-        }
+        noaa = {series.station: series for series in self.noaa}
 
         return [
             noaa.get(station) or ErddapSeries(station=station)

@@ -4,10 +4,11 @@ services, Earthdata's token request, and AVISO's THREDDS server answer with,
 so a test exercises the real request path offline and a malformed answer is
 as easy to pose as a well-formed one.
 
-Each builder returns what `requests` would hand back, meaning an object
-carrying `content`, `ok`, `reason`, `status_code`, `text`, `json`, `url`,
-and `raise_for_status`, so a test patches the session rather than the record
-and the code under test runs unchanged.
+`Answered` stands in for what `requests` hands back, meaning an object
+carrying `content`, `headers`, `ok`, `reason`, `status_code`, `text`,
+`json`, `url`, and `raise_for_status`, and each builder of a response
+returns one, so a test patches the session rather than the record and the
+code under test runs unchanged.
 """
 
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -21,6 +22,7 @@ from types           import MappingProxyType
 from typing          import Self
 
 from tidemark.gauges.schemas import ErddapDataset
+from tidemark.gauges.series  import Tally
 
 type Answering    = Callable[..., Recorded]
 type CoopsReading = tuple[str, float | None, str]
@@ -47,6 +49,15 @@ class Answered:
     text        : str            = ""
     url         : str            = "https://service.test/asked"
 
+    def __post_init__(self):
+        """
+        Fills whichever of `content` and `text` a case leaves empty from the
+        other, since `requests` reads the one body both ways, replacing any
+        byte a binary body holds that text cannot.
+        """
+        self.content = self.content or self.text.encode()
+        self.text    = self.text or self.content.decode(errors="replace")
+
     @property
     def ok(self) -> bool:
         """
@@ -69,28 +80,6 @@ class Answered:
         """
         if self.status_code >= 400:
             raise HTTPError(f"{self.status_code} for {self.url}", response=self)
-
-
-@dataclass
-class Admissions:
-    """
-    Stands in for the limiter every request to NOAA's CO-OPS Data API and
-    data inventory waits on, admitting each request at once and recording
-    the name each one waited under.
-    """
-
-    acquired: list[str] = field(default_factory=list)
-
-    def try_acquire(self, name: str) -> bool:
-        """
-        Records the request in place of making it wait.
-
-        Returns:
-            Whether the request was admitted, which it always is.
-        """
-        self.acquired.append(name)
-
-        return True
 
 
 @dataclass
@@ -183,9 +172,10 @@ def coops_inventory(*stretches: tuple[str, str, str]) -> Answered:
     Builds the SOAP envelope the CO-OPS data inventory answers with.
 
     Returns:
-        That envelope as bytes, carrying one `parameter` element for each
-        `(name, first, last)` triple in the inventory's own namespace, with
-        each instant written to the minute.
+        That answer, carrying the envelope's bytes as its `content`, which
+        hold one `parameter` element for each `(name, first, last)` triple in
+        the inventory's own namespace, with each instant written to the
+        minute.
     """
     parameters = "".join(
         f'<parameter first="{first}" last="{last}" name="{name}"/>'
@@ -206,10 +196,10 @@ def coops_inventory(*stretches: tuple[str, str, str]) -> Answered:
 def coops_levels(*readings: CoopsReading, flags: str = "0,0,0,0") -> Answered:
     """
     Builds the CSV the CO-OPS Data API answers a six-minute water level
-    query with, one row for each `(time, level, quality)` triple, its sigma
-    as a quiet reading carries it, its four flags as `flags` writes them,
-    unset unless a caller names others, and its level left blank where it is
-    `None`, as the Data API leaves a missing one.
+    query with, one row for each `(time, level, quality)` triple, a sigma
+    of 0.004 m, its four flags as `flags` writes them, unset unless a caller
+    names others, and its level left blank where it is `None`, as the Data
+    API leaves a missing one.
 
     Returns:
         That answer, which beneath its header carries the line the Data API
@@ -443,28 +433,24 @@ def erddap_series(
     return Answered(content=written.getvalue())
 
 
-def erddap_tally(
-    readings : DataFrame,
-    every    : str             = "1month",
-    since    : datetime | None = None
-) -> list[Answered]:
+def erddap_tally(readings: DataFrame, every: Tally = Tally.MONTH) -> list[Answered]:
     """
     Builds the answers an ERDDAP's `orderByCount` and `orderByMean` filters
-    give over `readings`, from `since` on where it is given, one row for
-    each day or month as CSV beneath the row of units the server writes.
+    give over `readings`, one row for each day or month as CSV beneath the
+    row of units the server writes.
 
     Returns:
         The count's answer and then the mean's, or the one 404 an ERDDAP
         answers with where no reading matches.
     """
-    held = readings if since is None else readings.filter(col("time") >= since)
-
-    if held.is_empty():
+    if readings.is_empty():
         return [erddap_nothing()]
 
-    columns = [name for name in held.columns if name != "time"]
-    keyed   = held.with_columns(col("navd88_meters").fill_nan(None)).group_by(
-        col("time").dt.truncate({"1day": "1d", "1month": "1mo"}[every])
+    # The server lists the columns in the order the query names them, sorted.
+    names   = sorted(readings.columns)
+    columns = [name for name in names if name != "time"]
+    keyed   = readings.with_columns(col("navd88_meters").fill_nan(None)).group_by(
+        col("time").dt.truncate(every.polars)
     )
     answers = []
 
@@ -474,13 +460,15 @@ def erddap_tally(
     ]:
         rows = [
             ",".join(
-                [f"{row['time']:%Y-%m-%dT%H:%M:%SZ}"]
-                + ["NaN" if row[name] is None else str(row[name]) for name in columns]
+                f"{row['time']:%Y-%m-%dT%H:%M:%SZ}" if name == "time" else
+                "NaN" if row[name] is None else
+                str(row[name])
+                for name in names
             )
             for row in tally.sort("time").iter_rows(named=True)
         ]
-        header = ",".join(["time", *columns]) + "\n" + ",".join(
-            ["UTC"] + [unit] * len(columns)
+        header = ",".join(names) + "\n" + ",".join(
+            "UTC" if name == "time" else unit for name in names
         )
         answers.append(Answered(content="\n".join([header, *rows, ""]).encode()))
 

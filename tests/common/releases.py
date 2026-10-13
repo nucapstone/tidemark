@@ -2,12 +2,13 @@
 Holds the stand-ins for the records PyGithub reads the project's `data`
 release through, `Shelf` for the repository and its release beside `Shelved`
 for one asset on it, so a test poses a repository a token can or cannot
-read, a missing release, and any snapshot, offline. Every call that would
-reach GitHub lands in the shelf's `sent` log in the order it was made.
+read, a missing release, and any snapshot, offline. Each read of the
+repository a token passes, the creation of the release, and each upload,
+download, and delete land in the shelf's `sent` log in the order made.
 """
 
 from dataclasses import dataclass, field
-from github      import BadCredentialsException, UnknownObjectException
+from github      import Auth, BadCredentialsException, UnknownObjectException
 from pathlib     import Path
 from shutil      import copyfile
 
@@ -65,6 +66,13 @@ class Shelf:
     sent     : list[tuple]    = field(default_factory=list)
     token    : str            = ""
 
+    @property
+    def actions(self) -> list[str]:
+        """
+        Lists the kind of each call `sent` records, in the order made.
+        """
+        return [entry[0] for entry in self.sent]
+
     def create_git_release(self, tag: str, **settings: object) -> Shelf:
         """
         Creates the release, recording the tag and the settings sent.
@@ -73,12 +81,6 @@ class Shelf:
         self.released = True
 
         return self
-
-    def get_assets(self) -> list[Shelved]:
-        """
-        Lists every asset the release holds.
-        """
-        return list(self.assets)
 
     def get_release(self, tag: str) -> Shelf:
         """
@@ -112,7 +114,7 @@ class Shelf:
 
         return self
 
-    def opened(self, *, auth: object) -> Shelf:
+    def opened(self, *, auth: Auth.Token) -> Shelf:
         """
         Opens the client on `auth`, as `Github` does, holding its token for
         the next read of the repository.
@@ -142,9 +144,10 @@ class Shelf:
 
         return asset
 
-    def upload_asset(self, path: str, *, content_type: str, name: str):
+    def upload_asset(self, path: str, *, content_type: str):
         """
-        Puts the file at `path` on the release, recording the upload.
+        Puts the file at `path` on the release under its own name, as
+        PyGithub names an upload, recording the upload.
         """
-        self.sent.append(("upload", name, content_type))
-        self.shelve(Path(path), name=name)
+        self.sent.append(("upload", Path(path).name, content_type))
+        self.shelve(Path(path))

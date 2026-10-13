@@ -212,7 +212,7 @@ A fix merged mid-week ships in that week's release, because the version on `main
 | Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
 | Tag | Landed by publishing the draft, never pushed by hand, and kept by the tag ruleset from moving or being deleted |
 | Milestone | Named for the minor line (*`0.2`*), one open at a time, due on the Thursday its release ships |
-| Release | Titled with the bare version and published as the draft stands, its notes the generated list alone, with no file attached, since a reader reproduces the work from a clone, whereas the NOAA snapshot a first fetch seeds from sits on a prerelease of its own tagged `data`, never marked latest, which `mise run data:publish:gauges` keeps |
+| Release | Titled with the bare version and published as the draft stands, its notes the generated list alone, with no file attached, since a reader reproduces the work from a clone, whereas the NOAA snapshot a fetch seeds each station holding no month from sits on a prerelease of its own tagged `data`, never marked latest, which `mise run data:publish:gauges` keeps |
 
 ---
 

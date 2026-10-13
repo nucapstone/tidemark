@@ -135,7 +135,7 @@ class TableSchema(DataFrameModel):
             it, then the columns `leading` names, then the rest in the order
             the schema declares them.
         """
-        declared = list(cls.to_schema().columns)
+        declared = cls.to_schema().columns
 
         return list(
             dict.fromkeys(
@@ -154,10 +154,7 @@ class MeansSchema(TableSchema):
     msl: float = Field(
         description = "The month's mean sea level, in meters above the station datum"
     )
-    time: Instant = Field(
-        coerce      = True,
-        description = "The month's first instant, in UTC"
-    )
+    time: Instant = Field(description="The month's first instant, in UTC")
 
 
 class SeriesSchema(TableSchema):
@@ -257,19 +254,20 @@ class SeriesSchema(TableSchema):
     def columns(cls, *leading: str) -> list[str]:
         """
         Orders the columns a series carries, the `station` key, the instant,
-        and the elevation above each datum leading the flags and the rest
-        read at that instant.
+        and the elevation above each datum `elevations` pairs leading the
+        flags and the rest read at that instant.
 
         Returns:
             Those columns, the elevation above NAVD 88 before the ones above
-            mean lower low water and above the station datum, and the rest in
-            the order the schema declares them.
+            every other datum, and the rest in the order the schema declares
+            them.
         """
+        elevations = cls.elevations()
+
         return super().columns(
             "time",
-            "navd88_meters",
-            "mllw_meters",
-            "stnd_meters",
+            elevations[Datum.NAVD],
+            *elevations.values(),
             *leading
         )
 

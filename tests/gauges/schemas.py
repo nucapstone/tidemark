@@ -5,16 +5,14 @@ retries, the values it reads back, and what it does with an answer it cannot
 read, beside the codes each flag column pairs with a name.
 """
 
-from collections.abc     import Callable
+from common.series       import utc
 from common.services     import (
-    Admissions,
     Answered,
     Answering,
     HOURLY,
     PRELIMINARY,
     VERIFIED,
     coops_inventory,
-    coops_levels,
     coops_listing,
     coops_station,
     coops_throttled,
@@ -23,21 +21,21 @@ from common.services     import (
     hohonu_page
 )
 from concurrent.futures import ThreadPoolExecutor
-from datetime           import UTC, datetime, timedelta
+from datetime           import datetime
 from inspect            import getmembers, isclass
 from pydantic           import BaseModel, ValidationError
-from pyrate_limiter     import Duration, Rate
-from pytest             import MonkeyPatch, mark, param, raises
+from pytest             import MonkeyPatch, approx, fixture, mark, param, raises
 from requests           import HTTPError
+from tenacity           import time, wait
 
 from tidemark.gauges         import schemas
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY, QartodFlag, StationSchema
 from tidemark.gauges.schemas import (
     CoopsEntry,
+    CoopsFetched,
     CoopsInventory,
     CoopsLevels,
-    CoopsPaced,
     CoopsRoster,
     CoopsStation,
     CoopsStretch,
@@ -49,6 +47,22 @@ from tidemark.gauges.schemas import (
     Positioned
 )
 from tidemark.geodesy.datums import Datum
+
+
+@fixture
+def waited(monkeypatch: MonkeyPatch) -> list[float]:
+    """
+    Records each wait a CO-OPS request would sleep through before it is sent
+    again, in place of sleeping.
+
+    Returns:
+        The waits in the order they were drawn, in seconds.
+    """
+    waits: list[float] = []
+    monkeypatch.setattr(CoopsFetched.answered.retry, "sleep", waits.append)
+    monkeypatch.setattr(CoopsInventory.from_station.retry, "sleep", waits.append)
+
+    return waits
 
 
 @mark.parametrize("block", ["datums", "details"])
@@ -120,28 +134,28 @@ def test_a_coops_station_is_read_on_navd_88_wherever_its_datum_table_lists_it(
         param(
             [
                 CoopsStretch(
-                    first = datetime(2010, 11, 17, tzinfo=UTC),
-                    last  = datetime(2010, 12, 4, tzinfo=UTC),
+                    first = utc(2010, 11, 17),
+                    last  = utc(2010, 12, 4),
                     name  = VERIFIED
                 ),
                 CoopsStretch(
-                    first = datetime(2010, 12, 9, tzinfo=UTC),
-                    last  = datetime(2010, 12, 20, tzinfo=UTC),
+                    first = utc(2010, 12, 9),
+                    last  = utc(2010, 12, 20),
                     name  = VERIFIED
                 ),
                 CoopsStretch(
-                    first = datetime(2010, 11, 15, tzinfo=UTC),
-                    last  = datetime(2011, 1, 3, tzinfo=UTC),
+                    first = utc(2010, 11, 15),
+                    last  = utc(2011, 1, 3),
                     name  = PRELIMINARY
                 )
             ],
-            datetime(2010, 12, 20, tzinfo=UTC),
+            utc(2010, 12, 20),
             id = "verified"
         ),
         param(
             [CoopsStretch(
-                first = datetime(2026, 1, 3, tzinfo=UTC),
-                last  = datetime(2026, 2, 10, tzinfo=UTC),
+                first = utc(2026, 1, 3),
+                last  = utc(2026, 2, 10),
                 name  = PRELIMINARY
             )],
             None,
@@ -162,40 +176,35 @@ def test_a_coops_inventory_names_its_newest_verified_reading(
     assert CoopsInventory(stretches=stretches).newest == newest
 
 
-@mark.usefixtures("paced")
-def test_a_coops_inventory_reads_every_stretch_its_envelope_lists(answering: Answering):
+def test_a_coops_inventory_listing_no_stretch_is_asked_again(
+    answering : Answering,
+    waited    : list[float]
+):
     """
-    Asserts that the inventory reads each `parameter` element of its SOAP
-    envelope as a stretch whose instants sit in UTC, telling the six-minute
-    water levels apart from every other kind of reading.
+    Asserts that an inventory answering once with an envelope listing no
+    stretch is asked again 5 s later and read from its second answer.
     """
     answering(
         CoopsInventory,
-        coops_inventory(
-            (PRELIMINARY, "2001-01-01 00:00", "2026-10-08 12:24"),
-            (HOURLY, "1910-03-04 05:00", "1946-01-01 15:00")
-        )
+        coops_inventory(),
+        coops_inventory((VERIFIED, "2025-03-01 00:00", "2025-03-31 23:54"))
     )
-    preliminary, hourly = CoopsInventory.from_station("8418150").stretches
 
-    assert (preliminary.first, preliminary.last) == (
-        datetime(2001, 1, 1, tzinfo=UTC),
-        datetime(2026, 10, 8, 12, 24, tzinfo=UTC)
-    )
-    assert (preliminary.six_minute, hourly.six_minute) == (True, False)
+    assert CoopsInventory.from_station("8419317").newest == utc(2025, 3, 31, 23, 54)
+    assert waited == [5.0]
 
 
 @mark.parametrize(
     "after, months",
     [
         param(None, [(2025, 12), (2026, 1), (2026, 2)], id="every month"),
-        param(datetime(2026, 1, 15, tzinfo=UTC), [(2026, 1), (2026, 2)], id="after"),
+        param(utc(2026, 1, 15), [(2026, 1), (2026, 2)], id="after"),
         param(
-            datetime(2026, 1, 31, 23, 54, tzinfo=UTC),
+            utc(2026, 1, 31, 23, 54),
             [(2026, 2)],
             id = "after a month's last reading"
         ),
-        param(datetime(2026, 2, 10, 6, tzinfo=UTC), [], id="after the last")
+        param(utc(2026, 2, 10, 6), [], id="after the last")
     ]
 )
 def test_a_coops_inventory_lists_each_month_its_six_minute_stretches_reach(
@@ -224,49 +233,53 @@ def test_a_coops_inventory_lists_each_month_its_six_minute_stretches_reach(
         ]
     )
 
-    assert inventory.months(after) == [
-        datetime(year, number, 1, tzinfo=UTC) for year, number in months
-    ]
+    assert inventory.months(after) == [utc(year, number, 1) for year, number in months]
 
 
-def test_a_coops_station_refuses_heights_in_any_unit_but_meters(answering: Answering):
+def test_a_coops_inventory_reads_every_stretch_its_envelope_lists(answering: Answering):
     """
-    Asserts that a datums block giving its heights in feet, which a request
-    without `units=metric` answers with, raises rather than reading each
-    height as meters.
+    Asserts that the inventory reads each `parameter` element of its SOAP
+    envelope as a stretch whose instants sit in UTC, telling the six-minute
+    water levels apart from every other kind of reading.
     """
-    answering(CoopsStation, coops_station(units="feet"))
+    answering(
+        CoopsInventory,
+        coops_inventory(
+            (PRELIMINARY, "2001-01-01 00:00", "2026-10-08 12:24"),
+            (HOURLY, "1910-03-04 05:00", "1946-01-01 15:00")
+        )
+    )
+    preliminary, hourly = CoopsInventory.from_station("8418150").stretches
 
-    with raises(ValidationError, match="stations.0.datums.units"):
-        CoopsStation.from_identifier("8419317")
+    assert (preliminary.first, preliminary.last) == (
+        utc(2001, 1, 1),
+        utc(2026, 10, 8, 12, 24)
+    )
+    assert (preliminary.six_minute, hourly.six_minute) == (True, False)
 
 
 @mark.parametrize(
-    "record, answer",
+    "record",
     [
-        param(
-            CoopsInventory,
-            coops_inventory((VERIFIED, "2025-03-01 00:00", "2025-03-31 23:54")),
-            id = "inventory"
-        ),
-        param(CoopsLevels, coops_levels(), id="data api")
+        model
+        for _, model in getmembers(schemas, isclass)
+        if issubclass(model, CoopsFetched) and hasattr(model, "service")
     ]
 )
-def test_a_co_ops_request_waits_on_the_limiter_before_it_is_sent(
-    answer    : Answered,
+@mark.usefixtures("waited")
+def test_every_coops_record_sends_again_a_request_the_throttle_refuses(
     answering : Answering,
-    paced     : Admissions,
-    record    : type[CoopsPaced]
+    record    : type[CoopsFetched]
 ):
     """
-    Asserts that every request to the Data API and to the data inventory
-    waits its turn on the limiter `paced` builds before the session sends
-    it.
+    Asserts that a request the CO-OPS throttle refuses once is sent again
+    and read from its second answer, whether it went to the metadata API,
+    the data inventory, or the Data API.
     """
-    session = answering(record, answer)
-    record.answered(record.service, station="8418150")
+    session = answering(record, coops_throttled(), Answered(text="answered"))
 
-    assert (paced.acquired, len(session.calls)) == ([record.__name__], 1)
+    assert record.answered(record.service).text == "answered"
+    assert len(session.calls) == 2
 
 
 @mark.parametrize(
@@ -286,13 +299,12 @@ def test_a_co_ops_request_waits_on_the_limiter_before_it_is_sent(
         )
     ]
 )
-@mark.usefixtures("paced")
 def test_an_unreadable_or_empty_coops_inventory_raises_naming_its_address(
-    answering   : Answering,
-    answers     : list[Answered],
-    monkeypatch : MonkeyPatch,
-    refusal     : str,
-    waits       : int
+    answering : Answering,
+    answers   : list[Answered],
+    refusal   : str,
+    waited    : list[float],
+    waits     : int
 ):
     """
     Asserts that an inventory answer that is not XML raises at once, and
@@ -301,9 +313,7 @@ def test_an_unreadable_or_empty_coops_inventory_raises_naming_its_address(
     fails with a line of its own rather than reading as one holding nothing
     to fetch or ending the command before the lines of every other station.
     """
-    waited: list[float] = []
     answering(CoopsInventory, *answers)
-    monkeypatch.setattr(CoopsInventory.from_station.retry, "sleep", waited.append)
 
     with raises(HTTPError, match=f"service.test/asked {refusal}"):
         CoopsInventory.from_station("8419317")
@@ -311,30 +321,16 @@ def test_an_unreadable_or_empty_coops_inventory_raises_naming_its_address(
     assert waited == [5.0] * waits
 
 
-@mark.usefixtures("paced")
-def test_a_coops_inventory_listing_no_stretch_is_asked_again(
-    answering   : Answering,
-    monkeypatch : MonkeyPatch
-):
+def test_a_coops_station_refuses_heights_in_any_unit_but_meters(answering: Answering):
     """
-    Asserts that an inventory answering once with an envelope listing no
-    stretch is asked again 5 s later and read from its second answer.
+    Asserts that a datums block giving its heights in feet, which a request
+    without `units=metric` answers with, raises rather than reading each
+    height as meters.
     """
-    monkeypatch.setattr(CoopsInventory.from_station.retry, "sleep", lambda waited: None)
-    answering(
-        CoopsInventory,
-        coops_inventory(),
-        coops_inventory((VERIFIED, "2025-03-01 00:00", "2025-03-31 23:54"))
-    )
+    answering(CoopsStation, coops_station(units="feet"))
 
-    assert CoopsInventory.from_station("8419317").newest == datetime(
-        2025,
-        3,
-        31,
-        23,
-        54,
-        tzinfo = UTC
-    )
+    with raises(ValidationError, match="stations.0.datums.units"):
+        CoopsStation.from_identifier("8419317")
 
 
 def test_a_dataset_groups_its_attributes_by_variable(answering: Answering):
@@ -370,11 +366,11 @@ def test_a_dataset_measures_how_far_another_position_sits_from_its_own():
         title      = "X, ME"
     )
 
-    assert round(dataset.apart_from(elsewhere), 4) == 0.0022
+    assert dataset.apart_from(elsewhere) == approx(0.0022)
     assert dataset.apart_from(dataset) == 0
 
 
-@mark.parametrize("status", [404, 500], ids=["missing", "broken"])
+@mark.parametrize("status", [param(404, id="missing"), param(500, id="broken")])
 def test_a_refused_request_raises_before_any_field_is_read(
     answering : Answering,
     status    : int
@@ -413,12 +409,13 @@ def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
 @mark.parametrize(
     "record, expected",
     [
-        (
-            lambda: erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"),
-            (-69.8148, 43.8943)
+        param(
+            erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"),
+            (-69.8148, 43.8943),
+            id = "erddap"
         ),
-        (
-            lambda: CoopsStation.model_validate(
+        param(
+            CoopsStation.model_validate(
                 coops_station(
                     identifier = "8418150",
                     latitude   = 43.658054,
@@ -426,13 +423,18 @@ def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
                     name       = "Portland"
                 ).body
             ),
-            (-70.24416, 43.658054)
+            (-70.24416, 43.658054),
+            id = "coops"
+        ),
+        param(
+            HohonuStation.model_validate(HohonuStation.payload(hohonu_page())),
+            (-68.6629, 44.154),
+            id = "hohonu"
         )
-    ],
-    ids = ["erddap", "coops"]
+    ]
 )
 def test_every_position_reads_longitude_first(
-    record   : Callable[[], Positioned],
+    record   : Positioned,
     expected : tuple[float, float]
 ):
     """
@@ -441,33 +443,38 @@ def test_every_position_reads_longitude_first(
     `always_xy=True` expects, so the geodesy step never has to guess which
     way round it is.
     """
-    assert record().position == expected
+    assert record.position == expected
 
 
 @mark.parametrize(
-    "title, expected",
+    "identifier, title, expected",
     [
-        (
+        param(
+            "Hohonu_tide_ME_X",
             "Maine Maritime Museum, Bath, Maine Hohonu tide gauge",
-            "Maine Maritime Museum, Bath, Maine"
+            "Maine Maritime Museum, Bath, Maine",
+            id = "hohonu"
         ),
-        (
+        param(
+            "Greenstream_tide_ME_X",
             "Apprenticeshop, Rockland, ME Greenstream tide gauge",
-            "Apprenticeshop, Rockland, ME"
+            "Apprenticeshop, Rockland, ME",
+            id = "greenstream"
         ),
-        ("Bowdoinham, ME", "Bowdoinham, ME")
-    ],
-    ids = ["hohonu", "greenstream", "no-suffix"]
+        param("Hohonu_tide_ME_X", "Bowdoinham, ME", "Bowdoinham, ME", id="no-suffix")
+    ]
 )
-def test_a_place_drops_whichever_maker_the_title_names(expected: str, title: str):
+def test_a_place_drops_whichever_maker_the_title_names(
+    expected   : str,
+    identifier : str,
+    title      : str
+):
     """
     Asserts that the place name drops the trailing maker whichever vendor
     the dataset belongs to, rather than only the one that happens to appear
     in today's titles.
     """
-    vendor = "Greenstream" if "Greenstream" in title else "Hohonu"
-
-    assert erddap_dataset(f"{vendor}_tide_ME_X", title).place == expected
+    assert erddap_dataset(identifier, title).place == expected
 
 
 def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Answering):
@@ -483,8 +490,10 @@ def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Ans
 
 @mark.parametrize(
     "removed, key, retired",
-    [("", "NWLON_8419317", None), ("2022-08-03 00:00:00", "8419317", "2022-08-03")],
-    ids = ["operating", "removed"]
+    [
+        param("", "NWLON_8419317", None, id="operating"),
+        param("2022-08-03 00:00:00", "8419317", "2022-08-03", id="removed")
+    ]
 )
 def test_coops_station_keys_itself_by_whether_it_operates(
     answering : Answering,
@@ -508,17 +517,38 @@ def test_coops_station_keys_itself_by_whether_it_operates(
 @mark.parametrize(
     "identifier, title, expected",
     [
-        ("Hohonu_tide_Bath_ME", "Maine Maritime Museum, Bath, Maine", "ME"),
-        ("Hohonu_tide_Machias_radar", "Machias, ME, Hohonu (RADAR) tide gauge", "ME"),
-        ("Hohonu_tide_Squamscott_River_Mouth_NH", "Squamscott River Mouth", "NH"),
-        ("Greenstream_tide_RI_OBI", "Old Harbor, Block Island, RI", "RI"),
-        ("Hohonu_tide_Saugus_MA", "Fox Hill Yacht Club, Saugus, MA", "MA"),
-        ("Some_dataset", "A gauge somewhere", None),
-        ("Hohonu_tide_Border_ME", "A gauge in New Hampshire", None)
-    ],
-    ids = [
-        "spelled", "title-only", "id-only", "rhode-island",
-        "massachusetts", "none", "conflict"
+        param(
+            "Hohonu_tide_Bath_ME",
+            "Maine Maritime Museum, Bath, Maine",
+            "ME",
+            id = "spelled"
+        ),
+        param(
+            "Hohonu_tide_Machias_radar",
+            "Machias, ME, Hohonu (RADAR) tide gauge",
+            "ME",
+            id = "title-only"
+        ),
+        param(
+            "Hohonu_tide_Squamscott_River_Mouth_NH",
+            "Squamscott River Mouth",
+            "NH",
+            id = "id-only"
+        ),
+        param(
+            "Greenstream_tide_RI_OBI",
+            "Old Harbor, Block Island, RI",
+            "RI",
+            id = "rhode-island"
+        ),
+        param(
+            "Hohonu_tide_Saugus_MA",
+            "Fox Hill Yacht Club, Saugus, MA",
+            "MA",
+            id = "massachusetts"
+        ),
+        param("Some_dataset", "A gauge somewhere", None, id="none"),
+        param("Hohonu_tide_Border_ME", "A gauge in New Hampshire", None, id="conflict")
     ]
 )
 def test_erddap_dataset_reads_the_one_state_named(
@@ -540,12 +570,15 @@ def test_erddap_dataset_reads_the_one_state_named(
 @mark.parametrize(
     "sensors, expected",
     [
-        ([{"sensor_type": "Ultrasonic"}], "ultrasonic"),
-        ([{"sensor_type": "Radar"}], "radar"),
-        ([{"sensor_type": "Radar"}, {"sensor_type": "Ultrasonic"}], "radar"),
-        ([], None)
-    ],
-    ids = ["ultrasonic", "radar", "several", "none"]
+        param([{"sensor_type": "Ultrasonic"}], "ultrasonic", id="ultrasonic"),
+        param([{"sensor_type": "Radar"}], "radar", id="radar"),
+        param(
+            [{"sensor_type": "Radar"}, {"sensor_type": "Ultrasonic"}],
+            "radar",
+            id = "several"
+        ),
+        param([], None, id="none")
+    ]
 )
 def test_hohonu_station_reads_the_sensor_its_page_lists(
     answering : Answering,
@@ -603,76 +636,57 @@ def test_each_record_asks_the_address_and_query_its_service_documents(
     assert gauge.calls[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
 
 
-def test_hohonu_position_reads_longitude_first(answering: Answering):
-    """
-    Asserts the dashboard's position takes the same order as every other,
-    read through the request path rather than from a constructed model.
-    """
-    answering(HohonuStation, hohonu_page(latitude=44.154, longitude=-68.6629))
-
-    assert HohonuStation.from_station("hohonu-246").position == (-68.6629, 44.154)
-
-
-def test_the_co_ops_limiter_admits_60_requests_a_minute_across_every_thread():
-    """
-    Asserts that every request to the Data API and to the data inventory
-    waits on one limiter, built once, which admits 15 requests in any 15 s,
-    so 1,561 months take 26 minutes.
-    """
-    limiter = CoopsLevels.paced()
-
-    assert limiter is CoopsInventory.paced()
-    assert [str(rate) for rate in limiter.buckets()[0].rates] == [
-        str(Rate(15, Duration.SECOND * 15))
-    ]
-    assert CoopsPaced.lasting(1561) == timedelta(minutes=26, seconds=1)
-
-
 @mark.parametrize(
-    "answers, waits, outcome",
+    "answers, jitter, waits",
     [
         param(
-            [coops_throttled(), Answered(text="Date Time")],
-            1,
-            "answered",
-            id = "lifted"
+            [coops_throttled()] * 8,
+            0,
+            [15.0, 30.0, 60.0, 120.0, 120.0, 120.0, 120.0],
+            id = "still blocked"
         ),
-        param([coops_throttled()] * 3, 2, "403", id="still blocked"),
-        param([Answered(status_code=403)], 0, "403", id="another 403")
+        param(
+            [coops_throttled()] * 7,
+            15,
+            [30.0, 45.0, 75.0, 120.0, 120.0, 120.0],
+            id = "still blocked, the most jitter"
+        ),
+        param([Answered(status_code=403)], 0, [], id="another 403")
     ]
 )
-@mark.usefixtures("paced")
-def test_a_co_ops_request_the_throttle_refuses_waits_45_s_and_is_sent_again(
+def test_a_coops_request_the_throttle_refuses_is_sent_again_after_a_growing_wait(
     answering   : Answering,
     answers     : list[Answered],
+    jitter      : float,
     monkeypatch : MonkeyPatch,
-    outcome     : str,
-    waits       : int
+    waited      : list[float],
+    waits       : list[float]
 ):
     """
-    Asserts that a request CO-OPS refuses with the 403 its throttle answers
-    with waits 45 s and is sent again, twice at most before the refusal
-    raises, whereas a 403 without the throttle's header raises at once.
+    Asserts that a request the CO-OPS throttle keeps refusing with its 403
+    is sent again after each wait until the next would end 10 minutes or
+    more after the first attempt, when the refusal raises, whereas a 403
+    without the throttle's header raises at once. Each wait starts at 15 s
+    and doubles, lengthened by up to 15 s drawn at random and never longer
+    than 2 minutes.
     """
-    waited: list[float] = []
-    session             = answering(CoopsLevels, *answers)
-    monkeypatch.setattr(CoopsLevels.answered.retry, "sleep", waited.append)
+    session = answering(CoopsLevels, *answers)
+    monkeypatch.setattr(time, "monotonic", lambda: sum(waited))
+    monkeypatch.setattr(wait.random, "uniform", lambda low, high: jitter)
 
-    try:
-        answered = CoopsLevels.answered(CoopsLevels.service).text
-    except HTTPError as refused:
-        answered = str(refused)
+    with raises(HTTPError, match="403"):
+        CoopsLevels.answered(CoopsLevels.service)
 
-    assert (waited, len(session.calls)) == ([45.0] * waits, len(answers))
-    assert answered.startswith(
-        "Date Time"
-    ) if outcome == "answered" else outcome in answered
+    assert (waited, len(session.calls)) == (waits, len(answers))
 
 
 @mark.parametrize(
     "named, navd88",
-    [("NAVD88", True), ("MLLW", False), (None, False)],
-    ids = ["navd88", "another", "absent"]
+    [
+        param("NAVD88", True, id="navd88"),
+        param("MLLW", False, id="another"),
+        param(None, False, id="absent")
+    ]
 )
 def test_a_dataset_reports_the_datum_its_water_level_sits_on(
     answering : Answering,
@@ -696,10 +710,9 @@ def test_a_dataset_reports_the_datum_its_water_level_sits_on(
 @mark.parametrize(
     "flagged, platform, expected",
     [
-        (True, False, ["navd88_meters", "qartod_qc_rollup", "time"]),
-        (False, True, ["navd88_meters", "time"])
-    ],
-    ids = ["flagged", "greenstream"]
+        param(True, False, ["navd88_meters", "qartod_qc_rollup", "time"], id="flagged"),
+        param(False, True, ["navd88_meters", "time"], id="greenstream")
+    ]
 )
 def test_a_dataset_names_the_series_columns_it_publishes(
     answering : Answering,
@@ -746,9 +759,14 @@ def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
     server = answering(
         ErddapCatalog,
         Answered(
-            text = "Dataset ID\nHohonu_tide_Bath_ME\nHohonu_tide_Adams_Point_NH\n"
+            content = b"\n".join(
+                [
+                    b"griddap,Dataset ID", b",Hohonu_tide_Bath_ME",
+                    b",Hohonu_tide_Adams_Point_NH"
+                ]
+            )
         ),
-        Answered(text=listing)
+        Answered(content=listing.encode())
     )
     carried = ErddapCatalog.from_service()
 
@@ -763,10 +781,13 @@ def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
 @mark.parametrize(
     "flagged, expected",
     [
-        (True, {"qartod_qc_rollup": {flag.value: flag.name for flag in QartodFlag}}),
-        (False, {})
-    ],
-    ids = ["flagged", "unflagged"]
+        param(
+            True,
+            {"qartod_qc_rollup": {flag.value: flag.name for flag in QartodFlag}},
+            id = "flagged"
+        ),
+        param(False, {}, id="unflagged")
+    ]
 )
 def test_a_dataset_pairs_each_flag_code_with_the_name_the_server_gives_it(
     answering : Answering,
@@ -790,8 +811,7 @@ def test_a_dataset_pairs_each_flag_code_with_the_name_the_server_gives_it(
         model
         for _, model in getmembers(schemas, isclass)
         if issubclass(model, BaseModel) and model.__module__ == schemas.__name__
-    ],
-    ids = lambda model: model.__name__
+    ]
 )
 def test_every_field_a_record_declares_carries_a_description(record: type[BaseModel]):
     """
@@ -879,7 +899,7 @@ def test_the_session_retries_a_429_as_long_as_the_server_asks():
 
 
 @mark.network
-def test_every_flag_column_on_the_erddap_carries_the_declared_flags():
+def test_every_flag_column_on_the_erddap_carries_the_declared_flags(catalog: Catalog):
     """
     Asserts that each flag column the NERACOOS ERDDAP publishes for a
     low-cost gauge pairs its codes and names exactly as `QartodFlag` does,
@@ -888,7 +908,7 @@ def test_every_flag_column_on_the_erddap_carries_the_declared_flags():
     """
     read = {
         (station, column): pairs
-        for station in Catalog.shipped().low_cost[KEY]
+        for station in catalog.low_cost[KEY]
         for column, pairs in ErddapVariables.from_dataset(station).flags.items()
     }
 

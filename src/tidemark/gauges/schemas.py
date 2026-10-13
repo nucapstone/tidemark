@@ -1,13 +1,15 @@
 """
 Holds one typed record per response the station catalog and the gauge fetch
-read, covering the dataset listing the NERACOOS ERDDAP publishes about its
-own holdings, the station listing and the single-station response the NOAA
-CO-OPS metadata API returns, the inventory of each NOAA station's readings,
-and the page the Hohonu dashboard renders for a gauge. Each record carries
-the request that returns it and reads the values the catalog stores out of
-its own fields through a property. `tidemark catalog` and the `data:catalog`
-task make those requests when they rebuild `stations.parquet`, and `tidemark
-fetch gauges` reads the inventory and the water levels.
+read, covering the dataset listing the NERACOOS ERDDAP publishes about
+its own holdings and the information table it keeps for each dataset, the
+station listing and the single-station response the NOAA CO-OPS metadata API
+returns, the inventory of each NOAA station's readings and the water levels
+its Data API answers with, and the page the Hohonu dashboard renders for a
+gauge. Each record carries the request that returns it and reads the values
+the catalog stores out of its own fields through a property. `tidemark
+catalog` and the `data:catalog` task make those requests when they rebuild
+`stations.parquet`, and `tidemark fetch gauges` reads the information table,
+the inventory, and the water levels.
 """
 
 from datetime           import UTC, date, datetime, timedelta
@@ -18,10 +20,10 @@ from io                 import StringIO
 from polars             import DataFrame, col, datetime_ranges, read_csv
 from pydantic           import AliasPath, BaseModel, BeforeValidator, Field, field_validator
 from pydantic_core      import from_json
-from pyrate_limiter     import Duration, Limiter, Rate
 from requests           import HTTPError, Response, Session
 from requests.adapters  import HTTPAdapter, Retry
-from tenacity           import retry, retry_if_exception, retry_if_exception_type, stop_after_attempt, wait_fixed
+from tenacity           import retry, retry_if_exception, retry_if_exception_type, stop_after_attempt, stop_before_delay
+from tenacity           import wait_exponential_jitter, wait_fixed
 from threading          import get_ident
 from typing             import Annotated, ClassVar, Literal, Self
 from xml.etree.ElementTree import ParseError, fromstring
@@ -29,8 +31,9 @@ from xml.etree.ElementTree import ParseError, fromstring
 from tidemark.gauges.frames  import COOPS, Instant, KEY, NERACOOS, SeriesSchema
 from tidemark.geodesy.datums import Datum
 
-# The CO-OPS metadata API writes an absent removal date as an empty string, and
-# the date it accepted a station's datums as `Apr 17 2003`.
+# `Accepted` reads the date CO-OPS accepted a station's datums, which the metadata
+# API writes as `Apr 17 2003`, and `Retired` reads the empty string it writes for
+# an absent removal date as `None`.
 Accepted = Annotated[
     date | None,
     BeforeValidator(
@@ -141,7 +144,8 @@ class Fetched(Retrieved):
     with a server error, and one it refused with a 429 as too many requests
     from one address, waiting as long as the service's `Retry-After` header
     asks or else longer between attempts each time. It never retries any
-    other refusal, which no number of attempts changes.
+    other refusal, which no number of attempts changes, apart from the 403
+    the CO-OPS throttle answers with, which `CoopsFetched` sends again.
     """
 
     retries: ClassVar[Retry] = Retry(
@@ -211,6 +215,25 @@ class Fetched(Retrieved):
         return cls.model_validate(
             cls.payload(cls.answered(f"{cls.service}{path}", **params))
         )
+
+    @staticmethod
+    def headed(answer: Response, header: str) -> StringIO:
+        """
+        Reads `answer` as the CSV table whose first line opens on `header`.
+
+        Raises:
+            HTTPError: When the answer opens on anything else, such as
+                       a service's error line or a page a server's front
+                       end answers with in place of the table, naming the
+                       address and what it answered.
+        """
+        if not answer.text.startswith(header):
+            raise HTTPError(
+                f"{answer.url} answered {answer.text.strip()}",
+                response = answer
+            )
+
+        return StringIO(answer.text)
 
     @staticmethod
     @cache
@@ -308,57 +331,38 @@ class Positioned(Retrieved):
         )
 
 
-class CoopsPaced(Fetched):
+class CoopsFetched(Fetched):
     """
-    A record a CO-OPS service answers a NOAA station's fetch with, every
-    request to which waits its turn on the one limiter `paced` builds,
-    whichever service and whichever thread sends it.
+    A record one of the CO-OPS services answers with, the metadata API, the
+    data inventory, and the Data API alike, every request to which is sent
+    again wherever the CO-OPS throttle refuses it.
 
-    CO-OPS refuses a caller sending too many requests with a 403 whose
-    `x-amzn-ErrorType` header reads `ForbiddenException` and which carries
-    no `Retry-After`, a block that lifts within a minute, so a request it
-    refuses that way waits 45 s and is sent again, twice at most.
+    CO-OPS limits the requests it accepts from one caller while its services
+    are under heavy load, naming no rate, and refuses a request it limits
+    with a 403 whose `x-amzn-ErrorType` header reads `ForbiddenException`
+    and which carries no `Retry-After`. Such a request is sent again after a
+    wait that starts at 15 s and doubles, lengthened by up to 15 s drawn at
+    random and never longer than 2 minutes, until the next wait would end 10
+    minutes or more after the first attempt, when the refusal raises.
     """
-
-    # A burst of 15 goes at once, and no minute holds more than 60.
-    rate: ClassVar[Rate] = Rate(15, Duration.SECOND * 15)
 
     @classmethod
     @retry(
         reraise = True,
-        retry   = retry_if_exception(lambda error: CoopsPaced.throttled(error)),
-        stop    = stop_after_attempt(3),
-        wait    = wait_fixed(45)
+        retry   = retry_if_exception(lambda error: CoopsFetched.throttled(error)),
+        stop    = stop_before_delay(timedelta(minutes=10)),
+        wait    = wait_exponential_jitter(
+            jitter     = 15,
+            max        = timedelta(minutes=2),
+            multiplier = 15
+        )
     )
     def answered(cls, url: str, **params: str) -> Response:
         """
-        Requests `url` as every record does, once the limiter admits the
-        request.
-
-        Returns:
-            The response the service answered with.
+        Requests `url` as every record does, sending it again while the
+        CO-OPS throttle refuses it.
         """
-        cls.paced().try_acquire(cls.__name__)
-
         return super().answered(url, **params)
-
-    @classmethod
-    def lasting(cls, requests: int) -> timedelta:
-        """
-        Measures how long the limiter takes to admit `requests` at the pace
-        `rate` sets.
-        """
-        return timedelta(milliseconds=requests * cls.rate.interval / cls.rate.limit)
-
-    @staticmethod
-    @cache
-    def paced() -> Limiter:
-        """
-        Builds, on the first request, the one limiter every thread's request
-        to the Data API and to the data inventory waits on, which admits
-        requests across both at the pace `rate` sets.
-        """
-        return Limiter(CoopsPaced.rate)
 
     @staticmethod
     def throttled(error: BaseException) -> bool:
@@ -372,15 +376,6 @@ class CoopsPaced(Fetched):
             and error.response.status_code     == 403
             and error.response.headers.get("x-amzn-ErrorType") == "ForbiddenException"
         )
-
-
-class CoopsRecord(Fetched):
-    """
-    A record the NOAA CO-OPS metadata API answers with, which every reader
-    of that service reaches at the one address below.
-    """
-
-    service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi"
 
 
 class ErddapDataset(Positioned):
@@ -531,6 +526,27 @@ class ErddapRecord(Fetched):
     service: ClassVar[str] = "https://data.neracoos.org/erddap"
 
     @classmethod
+    def frame(cls, header: str, url: str, **options: object) -> DataFrame:
+        """
+        Reads the comma-separated table `url` answers with through the
+        session every record shares, whose first line opens on `header`.
+
+        Args:
+            header  : What the table's first line opens on.
+            url     : The address `erddapy` built for this query.
+            options : Further arguments for `read_csv`, such as the rows to
+                      skip beneath the header.
+
+        Returns:
+            That table as a frame.
+
+        Raises:
+            HTTPError: When the answer is not that table, as `headed` sets
+                       out.
+        """
+        return read_csv(cls.headed(cls.answered(url), header), **options)
+
+    @classmethod
     def tabledap(cls) -> ERDDAP:
         """
         Opens `erddapy`'s handle on the server's tabular datasets.
@@ -603,7 +619,7 @@ class HohonuStation(Fetched, Positioned):
         )["props"]["pageProps"]["station"]
 
 
-class CoopsInventory(CoopsPaced):
+class CoopsInventory(CoopsFetched):
     """
     Every stretch of readings one NOAA station holds, as the CO-OPS Water
     Level/Met Data Inventory lists them, naming the first and the last
@@ -724,14 +740,14 @@ class CoopsInventory(CoopsPaced):
         return {"stretches": stretches}
 
 
-class CoopsLevels(CoopsPaced):
+class CoopsLevels(CoopsFetched):
     """
     The water levels NOAA's CO-OPS Data API answers with, as the CSV each of
     its products writes.
     """
 
     # The Data API answers a query no reading matches with a 200 holding its CSV
-    # header and then a line saying this.
+    # header and then `nothing`.
     nothing: ClassVar[str] = "No data was found"
     service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter"
 
@@ -755,13 +771,211 @@ class CoopsLevels(CoopsPaced):
 
         if cls.nothing in answer.text:
             return None
-        if not answer.text.startswith(header):
-            raise HTTPError(
-                f"{answer.url} answered {answer.text.strip()}",
-                response = answer
-            )
 
-        return StringIO(answer.text)
+        return cls.headed(answer, header)
+
+
+class CoopsRecord(CoopsFetched):
+    """
+    A record the NOAA CO-OPS metadata API answers with, which every reader
+    of that service reaches at the one address below.
+    """
+
+    service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi"
+
+
+class ErddapCatalog(ErddapRecord):
+    """
+    Every dataset the NERACOOS ERDDAP publishes a water level for, read from
+    `allDatasets`, the table the server keeps about its own holdings.
+
+    This one reads its two tables through the session every record shares,
+    building each address with `erddapy`, so the whole catalog reaches every
+    service over one connection under one retry policy.
+    """
+
+    datasets: list[ErddapDataset]
+    """
+    Every dataset the `allDatasets` table returned, with one entry for each.
+    """
+
+    @property
+    def maine(self) -> list[ErddapDataset]:
+        """
+        Narrows the listing to the coast the project covers.
+
+        Returns:
+            Every dataset whose id or title places its gauge in Maine.
+        """
+        return [dataset for dataset in self.datasets if dataset.in_maine]
+
+    @classmethod
+    def from_service(cls) -> Self:
+        """
+        Searches the server for every dataset publishing a water level,
+        whoever makes or operates the gauge.
+
+        The search names the CF standard name every water level on this
+        server carries, so a gauge from any maker or operator that publishes
+        one is found rather than filtered out before anything reads it. A
+        second query then reads each one's title, operator, and position
+        out of `allDatasets`, naming one column per field `ErddapDataset`
+        declares and taking each column's name from that field's alias.
+
+        Returns:
+            The catalog holding one record per dataset found.
+        """
+        server  = cls.tabledap()
+        heights = cls.frame(
+            "griddap,",
+            server.get_search_url(
+                response      = "csv",
+                standard_name = "sea_surface_height_above_geopotential_datum"
+            )
+        )
+        server.dataset_id = "allDatasets"
+        server.variables  = [
+            str(field.validation_alias or name)
+            for name, field in ErddapDataset.model_fields.items()
+        ]
+        # Line 2 of the `csv` response carries each column's units.
+        listing = cls.frame(
+            ",".join(server.variables),
+            server.get_download_url(response="csv"),
+            skip_rows_after_header = 1
+        )
+
+        return cls(
+            datasets = listing.filter(
+                col("datasetID").is_in(heights["Dataset ID"])
+            ).to_dicts()
+        )
+
+
+class ErddapVariables(ErddapRecord):
+    """
+    The variables and attributes one ERDDAP dataset publishes, read from the
+    information table the server keeps for it.
+
+    The vertical datum a water level sits on and the codes a flag column
+    holds are attributes of a variable rather than columns of any listing,
+    so reading either takes one request per gauge.
+    """
+
+    columns: list[str] = Field(
+        validation_alias = AliasPath("table", "columnNames")
+    )
+    """
+    The column names of the information table, read from `table.columnNames`.
+    """
+
+    rows: list[list[str]] = Field(validation_alias=AliasPath("table", "rows"))
+    """
+    Every row of the information table, each a list of cells in the order
+    `columns` gives.
+    """
+
+    @property
+    def attributes(self) -> dict[str, dict[str, str]]:
+        """
+        Groups the information table's attributes by the variable each one
+        describes, in the order the table lists the variables.
+
+        Returns:
+            Each variable's attributes keyed by name, with the dataset's own
+            attributes under `NC_GLOBAL`.
+        """
+        return {
+            variable: dict(pairs)
+            for variable, pairs in DataFrame(
+                self.rows,
+                orient = "row",
+                schema = self.columns
+            )
+            .filter(col("Row Type") == "attribute")
+            .select("Variable Name", "Attribute Name", "Value")
+            .rows_by_key("Variable Name")
+            .items()
+        }
+
+    @property
+    def datum(self) -> str | None:
+        """
+        Reads the vertical datum off the water level variable's own
+        attributes.
+
+        Returns:
+            The datum the dataset names, or `None` where no variable
+            carries a `datum` attribute, which is what the datasets
+            mirroring a NOAA station do.
+        """
+        return next(
+            (held["datum"] for held in self.attributes.values() if "datum" in held),
+            None
+        )
+
+    @property
+    def flags(self) -> dict[str, dict[int, str]]:
+        """
+        Pairs each code a flag column lists in its `flag_values` with the
+        name its `flag_meanings` gives at the same place, the attribute pair
+        the CF conventions define for a variable holding flags.
+
+        Returns:
+            Those pairs for every flag column the dataset publishes, keyed
+            by the column, and none at all for a dataset publishing no flag
+            column.
+        """
+        return {
+            variable: dict(
+                zip(
+                    map(int, held["flag_values"].split(",")),
+                    held["flag_meanings"].split()
+                )
+            )
+            for variable, held in self.attributes.items()
+            if "flag_values" in held
+        }
+
+    @property
+    def on_navd88(self) -> bool:
+        """
+        Reads whether the dataset's water level sits on NAVD 88, which the
+        ERDDAP names `NAVD88` in the `datum` attribute.
+
+        Returns:
+            Whether the datum the dataset names is NAVD 88.
+        """
+        return self.datum == Datum.NAVD.listed
+
+    @property
+    def series(self) -> list[str]:
+        """
+        Names the columns of a gauge's series to request of this dataset,
+        meaning the time and the water surface elevation, which the request
+        names even where the dataset does not, so the server refuses it,
+        beside each QARTOD flag column the dataset publishes.
+
+        Returns:
+            Those names in sorted order, leaving out `station`, which the
+            series takes from the station catalog rather than from the
+            server.
+        """
+        return sorted(
+            {"navd88_meters", "time"}
+            | SeriesSchema.to_schema().columns.keys() & self.attributes.keys() - {KEY}
+        )
+
+    @classmethod
+    def from_dataset(cls, identifier: str) -> Self:
+        """
+        Asks the ERDDAP for one dataset's information table.
+
+        Returns:
+            The table the server keeps for the dataset `identifier`
+            names.
+        """
+        return cls.fetched(f"/info/{identifier}/index.json")
 
 
 class CoopsRoster(CoopsRecord):
@@ -940,213 +1154,5 @@ class CoopsStation(CoopsRecord, Positioned):
         description.
         """
         return {datum["name"]: datum["value"] for datum in table}
-
-
-class ErddapCatalog(ErddapRecord):
-    """
-    Every dataset the NERACOOS ERDDAP publishes a water level for, read from
-    `allDatasets`, the table the server keeps about its own holdings.
-
-    This one reads its two tables through the session every record shares,
-    building each address with `erddapy`, so the whole catalog reaches every
-    service over one connection under one retry policy.
-    """
-
-    datasets: list[ErddapDataset]
-    """
-    Every dataset the `allDatasets` table returned, with one entry for each.
-    """
-
-    @property
-    def maine(self) -> list[ErddapDataset]:
-        """
-        Narrows the listing to the coast the project covers.
-
-        Returns:
-            Every dataset whose id or title places its gauge in Maine.
-        """
-        return [dataset for dataset in self.datasets if dataset.in_maine]
-
-    @classmethod
-    def frame(cls, url: str, **options: object) -> DataFrame:
-        """
-        Reads the comma-separated table `url` answers with through the
-        session every record shares.
-
-        Args:
-            url     : The address `erddapy` built for this query.
-            options : Further arguments for `read_csv`, such as the rows to
-                      skip beneath the header.
-
-        Returns:
-            That table as a frame.
-        """
-        return read_csv(StringIO(cls.answered(url).text), **options)
-
-    @classmethod
-    def from_service(cls) -> Self:
-        """
-        Searches the server for every dataset publishing a water level,
-        whoever makes or operates the gauge.
-
-        The search names the CF standard name every water level on this
-        server carries, so a gauge from any maker or operator that publishes
-        one is found rather than filtered out before anything reads it. A
-        second query then reads each one's title, operator, and position
-        out of `allDatasets`, naming one column per field `ErddapDataset`
-        declares and taking each column's name from that field's alias.
-
-        Returns:
-            The catalog holding one record per dataset found.
-        """
-        server  = cls.tabledap()
-        heights = cls.frame(
-            server.get_search_url(
-                response      = "csv",
-                standard_name = "sea_surface_height_above_geopotential_datum"
-            )
-        )
-        server.dataset_id = "allDatasets"
-        server.variables  = [
-            str(field.validation_alias or name)
-            for name, field in ErddapDataset.model_fields.items()
-        ]
-        # Line 2 of the `csv` response carries each column's units.
-        listing = cls.frame(
-            server.get_download_url(response="csv"),
-            skip_rows_after_header = 1
-        )
-
-        return cls(
-            datasets = listing.filter(
-                col("datasetID").is_in(heights["Dataset ID"])
-            ).to_dicts()
-        )
-
-
-class ErddapVariables(ErddapRecord):
-    """
-    The variables and attributes one ERDDAP dataset publishes, read from the
-    information table the server keeps for it.
-
-    The vertical datum a water level sits on and the codes a flag column
-    holds are attributes of a variable rather than columns of any listing,
-    so reading either takes one request per gauge.
-    """
-
-    columns: list[str] = Field(
-        validation_alias = AliasPath("table", "columnNames")
-    )
-    """
-    The column names of the information table, read from `table.columnNames`.
-    """
-
-    rows: list[list[str]] = Field(validation_alias=AliasPath("table", "rows"))
-    """
-    Every row of the information table, each a list of cells in the order
-    `columns` gives.
-    """
-
-    @property
-    def attributes(self) -> dict[str, dict[str, str]]:
-        """
-        Groups the information table's attributes by the variable each one
-        describes, in the order the table lists the variables.
-
-        Returns:
-            Each variable's attributes keyed by name, with the dataset's own
-            attributes under `NC_GLOBAL`.
-        """
-        return {
-            variable: dict(pairs)
-            for variable, pairs in DataFrame(
-                self.rows,
-                orient = "row",
-                schema = self.columns
-            )
-            .filter(col("Row Type") == "attribute")
-            .select("Variable Name", "Attribute Name", "Value")
-            .rows_by_key("Variable Name")
-            .items()
-        }
-
-    @property
-    def datum(self) -> str | None:
-        """
-        Reads the vertical datum off the water level variable's own
-        attributes.
-
-        Returns:
-            The datum the dataset names, or `None` where no variable
-            carries a `datum` attribute, which is what the datasets
-            mirroring a NOAA station do.
-        """
-        return next(
-            (held["datum"] for held in self.attributes.values() if "datum" in held),
-            None
-        )
-
-    @property
-    def flags(self) -> dict[str, dict[int, str]]:
-        """
-        Pairs each code a flag column lists in its `flag_values` with the
-        name its `flag_meanings` gives at the same place, the attribute pair
-        the CF conventions define for a variable holding flags.
-
-        Returns:
-            Those pairs for every flag column the dataset publishes, keyed
-            by the column, and none at all for a dataset publishing no flag
-            column.
-        """
-        return {
-            variable: dict(
-                zip(
-                    map(int, held["flag_values"].split(",")),
-                    held["flag_meanings"].split()
-                )
-            )
-            for variable, held in self.attributes.items()
-            if "flag_values" in held
-        }
-
-    @property
-    def on_navd88(self) -> bool:
-        """
-        Reads whether the dataset's water level sits on NAVD 88, which the
-        ERDDAP names `NAVD88` in the `datum` attribute.
-
-        Returns:
-            Whether the datum the dataset names is NAVD 88.
-        """
-        return self.datum == Datum.NAVD.listed
-
-    @property
-    def series(self) -> list[str]:
-        """
-        Names the columns of a gauge's series to request of this dataset,
-        meaning the time and the water surface elevation, which the request
-        names even where the dataset does not, so the server refuses it,
-        beside each QARTOD flag column the dataset publishes.
-
-        Returns:
-            Those names in sorted order, leaving out `station`, which the
-            series takes from the station catalog rather than from the
-            server.
-        """
-        return sorted(
-            {"navd88_meters", "time"}
-            | SeriesSchema.to_schema().columns.keys() & self.attributes.keys() - {KEY}
-        )
-
-    @classmethod
-    def from_dataset(cls, identifier: str) -> Self:
-        """
-        Asks the ERDDAP for one dataset's information table.
-
-        Returns:
-            The table the server keeps for the dataset `identifier`
-            names.
-        """
-        return cls.fetched(f"/info/{identifier}/index.json")
 
 

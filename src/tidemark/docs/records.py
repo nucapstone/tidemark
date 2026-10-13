@@ -51,19 +51,18 @@ class Attribute(BaseModel, extra="forbid", frozen=True):
             "number"  : "number",
             "string"  : "text"
         }
-        if reference := self.declared.get("$ref"):
-            return f"`{reference.rpartition('/')[2]}`"
-        if alternatives := self.declared.get("anyOf"):
-            return " or ".join(
-                Attribute(declared=alternative).kind for alternative in alternatives
-            )
-        if self.declared.get("type") == "array":
-            return f"list of {Attribute(declared=self.declared['items']).kind}"
-        if self.declared.get("type") == "object":
-            values = Attribute(declared=self.declared["additionalProperties"]).kind
-
-            return f"map from text to {values}"
-        return self.declared.get("format") or named[self.declared["type"]]
+        match self.declared:
+            case {"$ref": reference}: return f"`{reference.rpartition('/')[2]}`"
+            case {"anyOf": alternatives}:
+                return " or ".join(
+                    Attribute(declared=alternative).kind for alternative in alternatives
+                )
+            case {"items": items, "type": "array"}:
+                return f"list of {Attribute(declared=items).kind}"
+            case {"additionalProperties": values, "type": "object"}:
+                return f"map from text to {Attribute(declared=values).kind}"
+            case {"format": written}: return written
+            case _: return named[self.declared["type"]]
 
 
 class Columns(BaseModel, extra="forbid", frozen=True):

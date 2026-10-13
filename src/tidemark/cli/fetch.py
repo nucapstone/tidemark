@@ -21,6 +21,24 @@ from tidemark.gauges.snapshot import Snapshot, Unseeded
 from tidemark.swot.schemas    import Listing, Subset, Tally
 
 
+def awaited[T](fetched: Future[T], *, failed: list[str], station: str) -> T | None:
+    """
+    Waits on `fetched` for the gauge `station` names, printing the line
+    naming the gauge and the error where the server refused it or answered
+    with something other than the Parquet file or the CSV table asked for,
+    and adding the gauge to `failed`.
+
+    Returns:
+        What `fetched` returned, or `None` where it raised.
+    """
+    try:
+        return fetched.result()
+    except (ArrowInvalid, RequestException) as error:
+        cli().error_console.print(f"{station} failed to fetch: {error}")
+        failed.append(station)
+        return None
+
+
 def bars(console: Console, *, shown: bool) -> Progress:
     """
     Builds the bars a fetch counts its requests on, each naming what it
@@ -41,24 +59,6 @@ def bars(console: Console, *, shown: bool) -> Progress:
         disable   = not shown,
         transient = True
     )
-
-
-def failing[T](fetched: Future[T], *, failed: list[str], station: str) -> T | None:
-    """
-    Reads what `fetched` returned for the gauge `station` names, printing
-    the line naming the gauge and the error where the server refused it
-    or answered with a file that is not Parquet, and adding the gauge to
-    `failed`.
-
-    Returns:
-        What `fetched` returned, or `None` where it raised.
-    """
-    try:
-        return fetched.result()
-    except (ArrowInvalid, RequestException) as error:
-        cli().error_console.print(f"{station} failed to fetch: {error}")
-        failed.append(station)
-        return None
 
 
 def gauges(
@@ -87,33 +87,37 @@ def gauges(
     and every other gauge's from the NERACOOS ERDDAP two at a time.
 
     For a gauge already holding part of its series, it compares the ERDDAP's
-    tally of each month, and then of each day of a month that differs, with
-    the readings it holds, fetches only the days that differ, and joins the
-    files those fetches leave into one once they span 30 days or number 30.
+    tally of each month, and then of each day from the first month that
+    differs on, with the readings it holds, fetches only the days that
+    differ, and joins the files those fetches leave into one once they span
+    30 days or number 30.
 
-    A NOAA station holding nothing yet is first seeded from the newest
-    snapshot on the project's `data` release, read with `GH_TOKEN`,
-    `GITHUB_TOKEN`, or a `gh` login, and at a terminal it offers once to
-    sign in through `gh auth login --web` where none reads the private
-    repository. Where no snapshot can be read, or the one read seeds no
-    station, it prints why and about how long fetching every month from
-    NOAA takes. Each NOAA station is then fetched a calendar month at a
-    time, every station at once, at no more than 60 requests a minute across
-    the Data API and the CO-OPS data inventory, asking for each month the
-    inventory lists that the station lacks, past its newest reading, NOAA
-    has verified or revised since, or, at a station NOAA still operates,
-    still preliminary. A terminal shows a bar for each NOAA station counting
-    its months. A NOAA station's months hold its elevation above its station
-    datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar
-    Harbor, above mean lower low water, beside `sigma_meters`, the four
-    `coops_` flags, and `verified`, which every other gauge leaves empty.
+    Except under `--refresh`, a NOAA station holding no month yet is first
+    seeded from the newest snapshot on the project's `data` release, read
+    with `GH_TOKEN`, `GITHUB_TOKEN`, or a `gh` login, and at a terminal it
+    offers once to sign in through `gh auth login --web` where none reads
+    the private repository. Where no snapshot can be read, or the one read
+    seeds no station, it prints why and about how long fetching every month
+    from NOAA takes. Each NOAA station is then fetched a calendar month at
+    a time, every station at once, each request sent again after a growing
+    wait wherever the CO-OPS throttle refuses it, asking for each month
+    the inventory lists that the station lacks, that falls past its newest
+    reading, that NOAA has verified or revised since it was fetched, or,
+    at a station NOAA still operates, that is still preliminary. A terminal
+    shows a bar for each NOAA station counting its months. A NOAA station's
+    months hold its elevation above its station datum as `stnd_meters`,
+    which the series reads on NAVD 88 or, at Bar Harbor, above mean
+    lower low water, beside `sigma_meters`, the four `coops_` flags, and
+    `verified`, which every other gauge leaves empty.
 
-    Prints one line for each gauge as its series lands, naming how many
-    readings it fetched and the days its series now spans, and one line
-    for each gauge the server refused or answered with a file that is not
-    Parquet, then exits 1 once every other gauge is fetched. Prints one line
-    for each name the station catalog does not list, beside a line naming
-    the gauges it does, and exits 1 without fetching anything.
+    Prints one line for each gauge, every gauge fetched from the ERDDAP
+    ahead of every NOAA station, each in the order the gauges were named or
+    the catalog lists them, naming how many readings it fetched and the days
+    its series now spans, and one line for each gauge the server refused
+    or answered with something other than the Parquet file or the CSV table
+    asked for, then exits 1 once every other gauge is fetched. Prints one
+    line for each name the station catalog does not list, beside a line
+    naming the gauges it does, and exits 1 without fetching anything.
 
     Examples:
         Fetch what each gauge's series lacks, from its first reading to now:
@@ -170,7 +174,7 @@ def gauges(
             chosen = {
                 series: months
                 for series, future in asked.items()
-                if (months := failing(future, failed=failed, station=series.station))
+                if (months := awaited(future, failed=failed, station=series.station))
                 is not None
             }
 
@@ -186,7 +190,7 @@ def gauges(
             }
 
             for station, fetched in fetches.items():
-                if (line := failing(
+                if (line := awaited(
                     failed  = failed,
                     fetched = fetched,
                     station = station

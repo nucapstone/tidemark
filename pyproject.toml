@@ -28,7 +28,6 @@ dependencies    = [
     "pydantic-settings",
     "pygithub",
     "pyjwt",
-    "pyrate-limiter",
     "pyyaml",
     "requests",
     "rich",

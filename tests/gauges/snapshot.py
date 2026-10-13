@@ -7,45 +7,25 @@ seed moves into place, and the checks a publish runs first.
 
 from collections.abc   import Callable
 from common.releases   import Shelf
-from common.series     import Held, saved_levels
+from common.series     import Held, requested, saved_levels, utc, vacated, whole_month
 from common.services   import Answering
-from datetime          import UTC, date, datetime
 from github            import GithubException
 from os                import utime
 from pathlib           import Path
 from pydantic_core     import to_json
 from pytest            import MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
-from shutil            import move
 from tarfile           import open as opened
 from tempfile          import TemporaryDirectory
-from typing            import Any
+from unittest.mock     import Mock
 
 from tidemark.gauges          import snapshot
-from tidemark.gauges.series   import CoopsRequest, Range
-from tidemark.gauges.snapshot import DataRelease, GithubLogin, Snapshot, Unpublished, Unseeded
+from tidemark.gauges.series   import CoopsRequest
+from tidemark.gauges.snapshot import DataRelease, GithubLogin, Snapshot, Unseeded
 from tidemark.geodesy.datums  import Datum
-from tidemark.pipeline.config import Span
 from tidemark.storage.store   import Source, Store
 
 type Signing = Callable[..., None]
-
-
-def test_a_publish_refuses_a_snapshot_the_release_already_holds(
-    shelf    : Shelf,
-    tmp_path : Path
-):
-    """
-    Asserts that a publish of a snapshot whose name the release already
-    holds raises before uploading or deleting anything.
-    """
-    (tmp_path / "gauges-2026-10-10.tar").write_bytes(b"months")
-    shelf.shelve(tmp_path / "gauges-2026-10-10.tar")
-
-    with raises(Unpublished, match="already holds gauges-2026-10-10.tar"):
-        DataRelease(shelf).publish(Snapshot(path=tmp_path / "gauges-2026-10-10.tar"))
-
-    assert shelf.sent == []
 
 
 @fixture
@@ -87,46 +67,43 @@ def test_a_seed_leaves_out_a_gh_account_whose_token_gh_cannot_read(accounts: Sig
     """
     accounts(Jybbs="Jybbs-token", gone=None)
 
-    assert [
-        (login.source, login.token.get_secret_value())
-        for login in GithubLogin.signed_in()
-    ] == [("the gh account Jybbs", "Jybbs-token")]
+    assert [login.token for login in GithubLogin.signed_in()] == ["Jybbs-token"]
 
 
 @mark.parametrize(
-    "holding, recorded, seeded",
+    "datum, holding, seeded",
     [
         param(
+            Datum.STND,
             {},
-            CoopsRequest(station="8418150"),
             ["NWLON_8413320", "NWLON_8418150"],
             id = "both empty"
         ),
         param(
+            Datum.STND,
             {"NWLON_8418150": True},
-            CoopsRequest(station="8418150"),
             ["NWLON_8413320"],
             id = "one holding a month"
         ),
         param(
+            Datum.STND,
             {"NWLON_8418150": False},
-            CoopsRequest(station="8418150"),
             ["NWLON_8413320", "NWLON_8418150"],
             id = "one holding its manifest alone"
         ),
         param(
+            Datum.NAVD,
             {},
-            CoopsRequest(datum=Datum.NAVD, station="8418150"),
             ["NWLON_8413320"],
-            id = "one asking another request"
+            id = "one fetched with another request"
         )
     ]
 )
-def test_a_snapshot_seeds_each_station_holding_nothing_that_asks_its_request(
+def test_a_snapshot_seeds_each_empty_station_whose_request_it_records(
     answering : Answering,
+    datum     : Datum,
     held      : Held,
     holding   : dict[str, bool],
-    recorded  : CoopsRequest,
     seeded    : list[str],
     tmp_path  : Path
 ):
@@ -137,17 +114,15 @@ def test_a_snapshot_seeds_each_station_holding_nothing_that_asks_its_request(
     leaving any other station as it stood and no staging directory behind.
     """
     stations = held(3)
-    Store().prepare(stations[1].directory, recorded)
+    requested(datum, stations[1])
     packed = Snapshot.packed(tmp_path / "packed", stations)
-
-    for series in stations:
-        move(series.directory, tmp_path / series.station)
+    vacated(tmp_path, *stations)
 
     for series in stations:
         if holding.get(series.station):
             saved_levels(
                 answering,
-                Range.over(Span(date(2025, 5, 1), date(2025, 5, 31))),
+                whole_month(2025, 5),
                 series,
                 ("2025-05-01 00:00", 2.0, "v")
             )
@@ -158,9 +133,7 @@ def test_a_snapshot_seeds_each_station_holding_nothing_that_asks_its_request(
     assert [
         sorted(path.name for path in series.kept) for series in stations
         if series.station in seeded
-    ] == [
-        ["20250301T000000Z--20250329T000000Z.parquet", "manifest.json", "means.parquet"]
-    ] * len(seeded)
+    ] == [[whole_month(2025, 3).name, "manifest.json", "means.parquet"]] * len(seeded)
     assert sorted(path.name for path in Store().directory(Source.GAUGES).iterdir()) == [
         series.station for series in stations if series.directory.exists()
     ]
@@ -196,41 +169,32 @@ def test_a_snapshot_names_each_month_the_previous_one_holds_that_it_lacks(
     Asserts that comparing a snapshot with the previous one names each month
     the previous one holds that the new one does not.
     """
-    older = Snapshot.packed(tmp_path / "older", held(*previous))
+    stations = held(*previous)
+    older    = Snapshot.packed(tmp_path / "older", stations)
 
-    for series in held(3):
+    for series in stations:
         for path in series.ranges.files:
-            if not path.name.startswith("202503"):
+            if path.name != whole_month(2025, 3).name:
                 path.unlink()
 
-    assert Snapshot.packed(tmp_path / "newer", held(3)).lost(older) == lost
+    assert Snapshot.packed(tmp_path / "newer", stations).lost(older) == lost
 
 
 def test_a_seed_matching_no_station_raises_naming_the_snapshot(
-    held        : Held,
-    monkeypatch : MonkeyPatch,
-    shelf       : Shelf,
-    tmp_path    : Path
+    held     : Held,
+    shelf    : Shelf,
+    tmp_path : Path
 ):
     """
     Asserts that a seed whose snapshot holds none of the stations it is
-    handed with the request each is asked with now raises `Unseeded` naming
-    the snapshot, seeding nothing, so the fetch names why and about how long
-    NOAA takes.
+    handed with the request each is fetched with now raises `Unseeded`
+    naming the snapshot, seeding nothing, so the fetch names why and about
+    how long NOAA takes.
     """
     stations = held(3)
-    monkeypatch.setenv("GH_TOKEN", "variable")
-
-    for series in stations:
-        Store().prepare(
-            series.directory,
-            CoopsRequest(datum=Datum.NAVD, station=series.coops_id)
-        )
-
+    requested(Datum.NAVD, *stations)
     shelf.shelve(Snapshot.packed(tmp_path, stations).path)
-
-    for series in stations:
-        move(series.directory, tmp_path / series.station)
+    vacated(tmp_path, *stations)
 
     with raises(
         Unseeded,
@@ -238,21 +202,21 @@ def test_a_seed_matching_no_station_raises_naming_the_snapshot(
     ):
         Snapshot.seeding(stations, offered=False)
 
-    assert not any(series.directory.exists() for series in stations)
+    assert [series.station for series in stations if series.directory.exists()] == []
 
 
 @mark.parametrize(
-    "other, named",
+    "datum, named",
     [
-        param((), "NWLON_8413320, NWLON_8418150", id="every station"),
-        param((1,), "NWLON_8413320", id="one asking another request")
+        param(Datum.STND, "NWLON_8413320, NWLON_8418150", id="every station"),
+        param(Datum.NAVD, "NWLON_8413320", id="one fetched with another request")
     ]
 )
 def test_a_seed_names_each_station_it_seeded_and_the_snapshot(
+    datum       : Datum,
     held        : Held,
     monkeypatch : MonkeyPatch,
     named       : str,
-    other       : tuple[int, ...],
     shelf       : Shelf,
     tmp_path    : Path
 ):
@@ -263,36 +227,20 @@ def test_a_seed_names_each_station_it_seeded_and_the_snapshot(
     onto, seeds each station it is handed whose request the snapshot
     records, and names those stations and the snapshot.
     """
-    stations           = held(3)
-    staged: list[Path] = []
-
-    def staging(**given: Any) -> TemporaryDirectory[str]:
-        """
-        Records the directory each staging directory is made under.
-        """
-        staged.append(given["dir"])
-        return TemporaryDirectory(**given)
-
-    monkeypatch.setenv("GH_TOKEN", "variable")
-
-    for index in other:
-        Store().prepare(
-            stations[index].directory,
-            CoopsRequest(datum=Datum.NAVD, station=stations[index].coops_id)
-        )
-
+    stations = held(3)
+    staging  = Mock(wraps=TemporaryDirectory)
+    requested(datum, stations[1])
     shelf.shelve(Snapshot.packed(tmp_path, stations).path)
-
-    for series in stations:
-        move(series.directory, tmp_path / series.station)
-
+    vacated(tmp_path, *stations)
     monkeypatch.setattr(snapshot, "TemporaryDirectory", staging)
 
     assert Snapshot.seeding(stations, offered=False) == (
         f"Seeded {named} from gauges-2025-06-10.tar on the data release"
     )
     assert (Store().snapshots / "gauges-2025-06-10.tar").is_file()
-    assert staged == [Store().directory(Source.GAUGES)]
+    assert [made.kwargs["dir"] for made in staging.call_args_list] == [
+        Store().directory(Source.GAUGES)
+    ]
 
 
 def test_a_seed_reads_no_gh_account_where_gh_is_not_installed(monkeypatch: MonkeyPatch):
@@ -306,22 +254,19 @@ def test_a_seed_reads_no_gh_account_where_gh_is_not_installed(monkeypatch: Monke
 
 
 @mark.parametrize(
-    "variables, logins, sources",
+    "variables, logins, tokens",
     [
         param({}, [], [], id="none"),
         param(
             {"GH_TOKEN": "variable", "GITHUB_TOKEN": "runner"},
             ["Jybbs", "kaylee"],
-            [
-                "GH_TOKEN", "GITHUB_TOKEN",
-                "the gh account Jybbs", "the gh account kaylee"
-            ],
+            ["variable", "runner", "Jybbs-token", "kaylee-token"],
             id = "every source"
         ),
         param(
             {"GITHUB_TOKEN": "runner"},
             ["Jybbs"],
-            ["GITHUB_TOKEN", "the gh account Jybbs"],
+            ["runner", "Jybbs-token"],
             id = "one variable"
         )
     ]
@@ -330,7 +275,7 @@ def test_a_seed_tries_each_token_variable_and_then_each_gh_account_in_turn(
     accounts    : Signing,
     logins      : list[str],
     monkeypatch : MonkeyPatch,
-    sources     : list[str],
+    tokens      : list[str],
     variables   : dict[str, str]
 ):
     """
@@ -343,10 +288,10 @@ def test_a_seed_tries_each_token_variable_and_then_each_gh_account_in_turn(
 
     accounts(**{login: f"{login}-token" for login in logins})
 
-    assert [login.source for login in GithubLogin.candidates()] == sources
+    assert [login.token for login in GithubLogin.candidates()] == tokens
 
 
-def test_a_snapshot_names_each_station_asking_another_request_than_the_previous_one(
+def test_a_snapshot_names_each_station_whose_request_differs_from_the_previous_one(
     held     : Held,
     tmp_path : Path
 ):
@@ -356,10 +301,7 @@ def test_a_snapshot_names_each_station_asking_another_request_than_the_previous_
     """
     stations = held(3)
     older    = Snapshot.packed(tmp_path / "older", stations)
-    Store().prepare(
-        stations[1].directory,
-        CoopsRequest(datum=Datum.NAVD, station="8418150")
-    )
+    requested(Datum.NAVD, stations[1])
 
     assert Snapshot.packed(tmp_path / "newer", stations).lost(older)[0] == (
         "Station 8418150 is fetched with another request than gauges-2025-06-10.tar "
@@ -385,7 +327,6 @@ def test_a_seed_reads_the_repository_with_the_first_token_that_can(
     Asserts that a seed reads the repository with the first token GitHub
     neither refuses nor hides the private repository from.
     """
-    monkeypatch.setenv("GH_TOKEN", "variable")
     monkeypatch.setenv("GITHUB_TOKEN", "runner")
     accounts(Jybbs="account")
     shelf.refused = refused
@@ -421,18 +362,13 @@ def test_a_seed_offers_once_to_sign_in_where_no_token_reads_the_repository(
     the repository no login reads, an account signed in that cannot see it
     among them.
     """
-    asked: list[str] = []
+    ask   = Mock(return_value=accepted)
+    login = ["gh", "auth", "login", "--hostname", "github.com", "--web"]
 
-    def ask(cls: type, prompt: str) -> bool:
-        """
-        Records the offer and answers it as the case names.
-        """
-        asked.append(prompt)
-        return accepted
-
-    monkeypatch.setattr(snapshot.Confirm, "ask", classmethod(ask))
+    monkeypatch.delenv("GH_TOKEN")
+    monkeypatch.setattr(snapshot.Confirm, "ask", ask)
     accounts()
-    fp.register(["gh", "auth", "login", "--hostname", "github.com", "--web"])
+    fp.register(login)
     accounts(Jybbs="signed")
     shelf.refused = refused
 
@@ -442,12 +378,8 @@ def test_a_seed_offers_once_to_sign_in_where_no_token_reads_the_repository(
         with raises(Unseeded, match="no GitHub login reads nucapstone/tidemark"):
             DataRelease.reached(offered=offered)
 
-    assert len(asked) == int(offered)
-    assert ([
-        "gh", "auth", "login", "--hostname", "github.com", "--web"
-    ] in fp.calls) == (
-        offered and accepted
-    )
+    assert ask.call_count == int(offered)
+    assert fp.call_count(login) == int(offered and accepted)
 
 
 @mark.parametrize(
@@ -478,18 +410,17 @@ def test_a_seed_reads_the_newest_snapshot_or_names_why_there_is_none(
     newest   : str,
     released : bool,
     shelf    : Shelf,
-    tmp_path : Path
+    tarred   : Path
 ):
     """
     Asserts that a seed reads the snapshot of the latest date the `data`
     release holds, and raises naming a repository with no such release or a
     release holding no snapshot.
     """
-    (tmp_path / "asset").touch()
     shelf.released = released
 
     for name in names:
-        shelf.shelve(tmp_path / "asset", name=name)
+        shelf.shelve(tarred, name=name)
 
     release = DataRelease(shelf)
 
@@ -500,10 +431,11 @@ def test_a_seed_reads_the_newest_snapshot_or_names_why_there_is_none(
             release.newest
 
 
-@mark.parametrize("listed", ["", "sha256:0"], ids=["its own", "another"])
+@mark.parametrize("listed", [param("", id="its own"), param("sha256:0", id="another")])
 def test_a_seed_holds_a_download_to_the_digest_github_lists(
     listed   : str,
     shelf    : Shelf,
+    tarred   : Path,
     tmp_path : Path
 ):
     """
@@ -511,8 +443,7 @@ def test_a_seed_holds_a_download_to_the_digest_github_lists(
     GitHub lists is read, and that one whose digest differs raises naming
     both.
     """
-    (tmp_path / "gauges-2026-10-10.tar").write_bytes(b"months")
-    asset   = shelf.shelve(tmp_path / "gauges-2026-10-10.tar", digest=listed)
+    asset   = shelf.shelve(tarred, digest=listed)
     release = DataRelease(shelf)
 
     if listed:
@@ -586,10 +517,7 @@ def test_a_snapshot_packs_every_file_each_station_keeps_into_the_same_bytes(
     assert [member.name for member in members] == [
         f"{station}/{name}"
         for station in ("NWLON_8413320", "NWLON_8418150")
-        for name in (
-            "20250301T000000Z--20250329T000000Z.parquet", "manifest.json",
-            "means.parquet"
-        )
+        for name in (whole_month(2025, 3).name, "manifest.json", "means.parquet")
     ]
     assert {(
         member.mtime, member.uid, member.gname, member.mode
@@ -600,7 +528,7 @@ def test_a_snapshot_packs_every_file_each_station_keeps_into_the_same_bytes(
     "months, line",
     [
         param(1, "about 1 minute for 1 month", id="one"),
-        param(1561, "about 27 minutes for 1,561 months", id="every month")
+        param(1561, "about 17 minutes for 1,561 months", id="every month")
     ]
 )
 def test_a_fetch_without_a_snapshot_names_why_and_about_how_long_noaa_takes(
@@ -609,8 +537,8 @@ def test_a_fetch_without_a_snapshot_names_why_and_about_how_long_noaa_takes(
 ):
     """
     Asserts that the line a fetch prints where no snapshot was read names
-    why and about how long the months it asks NOAA for take at 60 a minute,
-    rounded up to the minute.
+    why and about how long the months it asks NOAA for take at the pace a
+    whole fetch of 1,561 months in 980 s sets, rounded up to the minute.
     """
     assert Unseeded("nucapstone/tidemark has no data release yet").fallback(months) == (
         "Fetching every month from NOAA's CO-OPS Data API, since nucapstone/tidemark "
@@ -635,7 +563,7 @@ def test_a_publish_uploads_the_snapshot_before_deleting_every_older_one(
     names    : list[str],
     released : bool,
     shelf    : Shelf,
-    tmp_path : Path
+    tarred   : Path
 ):
     """
     Asserts that a publish creates the `data` release as a prerelease never
@@ -643,15 +571,12 @@ def test_a_publish_uploads_the_snapshot_before_deleting_every_older_one(
     tar, and only then deletes every older snapshot, leaving any other asset
     in place.
     """
-    (tmp_path / "gauges-2026-10-10.tar").write_bytes(b"months")
     shelf.released = released
 
     for name in names:
-        shelf.shelve(tmp_path / "gauges-2026-10-10.tar", name=name)
+        shelf.shelve(tarred, name=name)
 
-    assert DataRelease(shelf).publish(
-        Snapshot(path=tmp_path / "gauges-2026-10-10.tar")
-    ) == deleted
+    assert DataRelease(shelf).publish(Snapshot(path=tarred)) == deleted
     assert shelf.sent == [
         *(
             []
@@ -662,7 +587,7 @@ def test_a_publish_uploads_the_snapshot_before_deleting_every_older_one(
                     "make_latest" : "false",
                     "message"     : (
                         "Snapshots of every NOAA station's water level series, which "
-                        "`tidemark fetch gauges` seeds a first fetch from."
+                        "`tidemark fetch gauges` seeds a station holding no month from."
                     ),
                     "name"       : "Data",
                     "prerelease" : True
@@ -689,7 +614,7 @@ def test_a_snapshot_reads_the_month_and_the_request_of_each_station(
     packed = Snapshot.packed(tmp_path, held(3, 4))
 
     assert packed.months == {
-        (station, datetime(2025, month, 1, tzinfo=UTC))
+        (station, utc(2025, month, 1))
         for station in ("8413320", "8418150")
         for month in (3, 4)
     }

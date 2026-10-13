@@ -13,10 +13,10 @@ from common.audit     import Copy
 from common.docs      import StaleRegion
 from common.granules  import Archive, Service
 from common.releases  import Shelf
-from common.series    import Held, saved_levels
-from common.services  import Admissions, Answered, Answering, Recorded, coops_means
+from common.series    import Held, saved_levels, utc, whole_month
+from common.services  import Answered, Answering, Recorded, coops_means
 from common.tasks     import ManifestWriter
-from datetime         import UTC, date, datetime
+from datetime         import datetime
 from functools        import partial
 from pathlib          import Path
 from pydantic         import BaseModel
@@ -32,9 +32,8 @@ from tidemark.docs.inventory    import Outputs
 from tidemark.docs.outputs      import Output, Region
 from tidemark.gauges            import snapshot as seeds
 from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.schemas    import CoopsLevels, CoopsPaced
-from tidemark.gauges.series     import CoopsSeries, Range
-from tidemark.pipeline.config   import Span
+from tidemark.gauges.schemas    import CoopsLevels
+from tidemark.gauges.series     import CoopsSeries
 from tidemark.storage.store     import Store
 from tidemark.swot              import schemas
 from tidemark.swot.schedule     import Schedule
@@ -80,8 +79,8 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
     github: tuple[str, ...] = ("GH_CONFIG_DIR", "GH_TOKEN", "GITHUB_TOKEN")
     """
-    The variables holding a GitHub token, which the seed of a NOAA fetch
-    tries before the logins `gh` keeps, and `GH_CONFIG_DIR`, which names
+    The variables holding a GitHub token, which a seed or a publish tries
+    before the logins `gh` keeps, and `GH_CONFIG_DIR`, which names
     the directory `gh` keeps them in.
     """
 
@@ -237,23 +236,33 @@ def environment(isolated: Path, monkeypatch: MonkeyPatch):
 
 
 @fixture
+def frozen(time_machine: TimeMachineFixture) -> datetime:
+    """
+    Pins the instant every fetch runs at to 13:45 UTC on 2025-06-10, after
+    every reading a case saves and less than 30 days after the readings
+    `erddap_readings` builds, so two fetches land in the same second.
+    """
+    instant = utc(2025, 6, 10, 13, 45)
+    time_machine.move_to(instant, tick=False)
+
+    return instant
+
+
+@fixture
 def held(
-    answering    : Answering,
-    catalog      : Catalog,
-    clone        : Store,
-    paced        : Admissions,
-    time_machine : TimeMachineFixture
+    answering : Answering,
+    catalog   : Catalog,
+    clone     : Store,
+    frozen    : datetime
 ) -> Held:
     """
     Saves one reading of each month `months` names, in 2025, for Bar Harbor
-    and for Portland, with the monthly means each save records, at 13:45 UTC
-    on 2025-06-10.
+    and for Portland, with the monthly means each save records, at the
+    instant `frozen` pins.
 
     Returns:
         A function saving those months and returning both stations.
     """
-    time_machine.move_to(datetime(2025, 6, 10, 13, 45, tzinfo=UTC), tick=False)
-
     def hold(*months: int) -> list[CoopsSeries]:
         """
         Saves the months `months` names at both stations.
@@ -264,7 +273,7 @@ def held(
             for month in months:
                 saved_levels(
                     answering,
-                    Range.over(Span(date(2025, month, 1), date(2025, month, 28))),
+                    whole_month(2025, month),
                     series,
                     (f"2025-{month:02}-01 00:00", 1.0, "v")
                 )
@@ -360,22 +369,6 @@ def pytest_xdist_auto_num_workers(config: Config) -> int | None:
     return 0 if config.args_source is Config.ArgsSource.ARGS else None
 
 
-@fixture
-def paced(monkeypatch: MonkeyPatch) -> Admissions:
-    """
-    Replaces the limiter every request to the Data API and to the data
-    inventory waits on with a stand-in admitting each request at once, so a
-    case fetching several months runs without waiting its turn.
-
-    Returns:
-        That stand-in, which records the name each request waited under.
-    """
-    admissions = Admissions()
-    monkeypatch.setattr(CoopsPaced, "paced", staticmethod(lambda: admissions))
-
-    return admissions
-
-
 @fixture(scope="session")
 def references() -> Bibliography:
     """
@@ -417,12 +410,29 @@ def shelf(monkeypatch: MonkeyPatch) -> Shelf:
     """
     Points every read of the project's repository at a stand-in holding a
     `data` release with no snapshot, which a case fills, refuses a token at,
-    or leaves with no release.
+    or leaves with no release, and sets `GH_TOKEN` to `variable`, the token
+    a seed or a publish reads the repository with first.
     """
     stand_in = Shelf()
     monkeypatch.setattr(seeds, "Github", stand_in.opened)
+    monkeypatch.setenv("GH_TOKEN", "variable")
 
     return stand_in
+
+
+@fixture
+def tarred(tmp_path: Path) -> Path:
+    """
+    Writes a snapshot file dated 2026-10-10 into `tmp_path`, holding a few
+    bytes in place of a station's months.
+
+    Returns:
+        The path of that file.
+    """
+    tar = tmp_path / "gauges-2026-10-10.tar"
+    tar.write_bytes(b"months")
+
+    return tar
 
 
 @fixture

@@ -18,12 +18,16 @@ from typing import Annotated, NamedTuple, Self
 
 from tidemark.storage.store import Store
 
+# `Identifier` opens on a letter, a digit, or an underscore, so a key that names a
+# directory under `data/` is never `.` or `..`.
 type Days       = Annotated[Span, AfterValidator(Span.ordered)]
-type Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.]+$")]
-type Latitude   = Annotated[float, Field(ge=-90, le=90)]
-type Longitude  = Annotated[float, Field(ge=-180, le=180)]
-type Meters     = Annotated[int, Field(ge=0)]
-type Names      = Annotated[list[Identifier], AfterValidator(ordered)]
+type Identifier = Annotated[str, StringConstraints(
+    pattern = r"^[A-Za-z0-9_][A-Za-z0-9_.]*$"
+)]
+type Latitude  = Annotated[float, Field(ge=-90, le=90)]
+type Longitude = Annotated[float, Field(ge=-180, le=180)]
+type Meters    = Annotated[int, Field(ge=0)]
+type Names     = Annotated[list[Identifier], AfterValidator(ordered)]
 
 
 class Quality(StrEnum):

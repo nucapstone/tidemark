@@ -9,10 +9,9 @@ each refuses.
 from collections.abc    import Callable, Iterable
 from common.cli         import account, invoke, rejection, unavailable
 from common.granules    import Archive, listed
-from common.series      import saved_levels
+from common.series      import saved_levels, whole_month
 from common.services    import Answering
 from concurrent.futures import ThreadPoolExecutor
-from datetime           import date
 from importlib          import import_module
 from pyarrow            import ArrowInvalid
 from pytest             import CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param
@@ -20,13 +19,13 @@ from requests           import HTTPError
 from rich.console       import Console
 from rich.progress      import Progress, TaskID
 from threading          import Barrier
-from unittest.mock      import MagicMock
+from types              import SimpleNamespace
+from unittest.mock      import MagicMock, Mock, call
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY
 from tidemark.gauges.series   import CoopsSeries, ErddapSeries, Range
 from tidemark.gauges.snapshot import Snapshot, Unseeded
-from tidemark.pipeline.config import Span
 from tidemark.storage.store   import Store
 from tidemark.swot.schemas    import Granule, Listing
 
@@ -73,7 +72,7 @@ def fetching(monkeypatch: MonkeyPatch, seeding: list[Seeded]) -> list[Asked]:
         Records what `series` was asked with and names one month for it.
         """
         asked.append((series.station, refresh))
-        return [Range.over(Span(date(2025, 6, 1), date(2025, 6, 30)))]
+        return [whole_month(2025, 6)]
 
     def save(self: CoopsSeries, months: Iterable[Range]) -> str:
         """
@@ -111,7 +110,9 @@ def seeding(
 
     def seed(cls: type[Snapshot], stations: list[CoopsSeries], *, offered: bool) -> str:
         """
-        Records what the seed was handed and seeds every station it names.
+        Records what the seed was handed and returns the line naming the
+        stations seeded from the case's snapshot, raising `Unseeded` where
+        the case names none.
         """
         handed.append(([series.station for series in stations], offered))
 
@@ -218,7 +219,7 @@ def test_fetch_counts_each_noaa_stations_months_on_a_bar_of_its_own(
     assert totals == [("Fetching NWLON_8418150", 1)]
 
 
-@mark.parametrize("attached", [True, False], ids=["terminal", "piped"])
+@mark.parametrize("attached", [param(True, id="terminal"), param(False, id="piped")])
 @mark.usefixtures("fetching")
 def test_fetch_draws_its_bars_only_at_a_terminal(
     attached    : bool,
@@ -281,18 +282,19 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_line_in_turn(
 @mark.parametrize(
     "failure",
     [
-        ArrowInvalid("Parquet magic bytes not found in footer"),
-        HTTPError("502 Server Error: Bad Gateway")
-    ],
-    ids = ["not parquet", "refused"]
+        param(
+            ArrowInvalid("Parquet magic bytes not found in footer"),
+            id = "not parquet"
+        ),
+        param(HTTPError("502 Server Error: Bad Gateway"), id="refused")
+    ]
 )
 @mark.parametrize(
     "kind, method, station",
     [
-        (ErddapSeries, "fetch", "USGS_tide_Saco_ME"),
-        (CoopsSeries, "months", "NWLON_8418150")
-    ],
-    ids = ["erddap", "noaa"]
+        param(ErddapSeries, "fetch", "USGS_tide_Saco_ME", id="erddap"),
+        param(CoopsSeries, "months", "NWLON_8418150", id="noaa")
+    ]
 )
 @mark.usefixtures("fetching")
 def test_fetch_names_a_gauge_that_failed_and_fetches_every_other(
@@ -349,17 +351,26 @@ def test_fetch_names_a_gauge_that_failed_and_fetches_every_other(
     ],
     indirect = ["seeding"]
 )
+@mark.parametrize("attached", [param(True, id="terminal"), param(False, id="piped")])
 @mark.usefixtures("fetching")
 def test_fetch_seeds_each_noaa_station_holding_nothing_before_asking_noaa(
-    line    : str,
-    seeding : list[Seeded]
+    attached    : bool,
+    line        : str,
+    monkeypatch : MonkeyPatch,
+    seeding     : list[Seeded]
 ):
     """
-    Asserts that a fetch first seeds every NOAA station holding nothing from
-    the snapshot, offering to sign in only at a terminal, and prints the
-    line naming the stations seeded, or else the line naming why no snapshot
-    was read and about how long the months it then asks NOAA for take.
+    Asserts that a fetch first seeds every NOAA station holding no month
+    from the snapshot, offering to sign in only where standard input is a
+    terminal, and prints the line naming the stations seeded, or else the
+    line naming why no snapshot was read and about how long the months it
+    then asks NOAA for take.
     """
+    monkeypatch.setattr(
+        import_module("tidemark.cli.fetch"),
+        "stdin",
+        SimpleNamespace(isatty=lambda: attached)
+    )
     result = invoke(
         "fetch",
         "gauges",
@@ -368,7 +379,7 @@ def test_fetch_seeds_each_noaa_station_holding_nothing_before_asking_noaa(
         "Hohonu_tide_Bath_ME"
     )
 
-    assert seeding == [(["NWLON_8418150", "8419317"], False)]
+    assert seeding == [(["NWLON_8418150", "8419317"], attached)]
     assert result.unwrapped == line
 
 
@@ -385,7 +396,7 @@ def test_fetch_seeds_neither_under_refresh_nor_a_station_holding_months(
     invoke("fetch", "gauges", "--refresh", "NWLON_8418150")
     saved_levels(
         answering,
-        Range.over(Span(date(2025, 6, 1), date(2025, 6, 30))),
+        whole_month(2025, 6),
         catalog.series("NWLON_8418150")[0],
         ("2025-06-01 00:00", 1.0, "v")
     )
@@ -401,20 +412,8 @@ def test_fetch_fetches_two_gauges_at_a_time(catalog: Catalog, monkeypatch: Monke
     that two fetches run at once, each waiting for the other to start before
     either finishes.
     """
-    sizes  = []
     paired = Barrier(2, timeout=10)
-
-    class Pool(ThreadPoolExecutor):
-        """
-        A pool recording how many workers it was opened with.
-        """
-
-        def __init__(self, max_workers: int | None = None):
-            """
-            Records `max_workers` and opens the pool.
-            """
-            sizes.append(max_workers)
-            super().__init__(max_workers)
+    pools  = Mock(wraps=ThreadPoolExecutor)
 
     def fetch(series: ErddapSeries, **_) -> str:
         """
@@ -423,28 +422,32 @@ def test_fetch_fetches_two_gauges_at_a_time(catalog: Catalog, monkeypatch: Monke
         paired.wait()
         return f"Fetched {series.station}"
 
-    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "ThreadPoolExecutor", Pool)
+    monkeypatch.setattr(
+        import_module("tidemark.cli.fetch"),
+        "ThreadPoolExecutor",
+        pools
+    )
     monkeypatch.setattr(ErddapSeries, "fetch", fetch)
 
     assert invoke("fetch", "gauges", *catalog.low_cost[KEY][:4]).code == 0
-    assert sizes == [2, None]
+    assert pools.call_args_list == [call(2), call()]
 
 
 def test_fetch_refuses_a_name_the_station_catalog_does_not_list(
     capsys   : CaptureFixture,
+    catalog  : Catalog,
     fetching : list[Asked]
 ):
     """
     Asserts that a name the station catalog does not list exits 1 naming it
     beside the gauges the catalog does list, and that nothing is fetched,
-    not even the names it knows.
+    not even the names the catalog lists.
     """
     assert invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_0000000").code == 1
-
-    printed = capsys.readouterr().out.splitlines()
-
-    assert printed[0] == "NWLON_0000000 is not in the station catalog"
-    assert printed[1].startswith("The station catalog lists 8419317, ")
+    assert capsys.readouterr().out.splitlines() == [
+        "NWLON_0000000 is not in the station catalog",
+        f"The station catalog lists {', '.join(catalog.stations[KEY])}"
+    ]
     assert fetching == []
 
 
@@ -495,8 +498,7 @@ def test_fetching_again_keeps_every_pass_without_logging_in(authenticate: MagicM
 
 @mark.parametrize(
     "terminal",
-    ["Logged in to NASA Earthdata as someone"],
-    ids      = ["logged-in"],
+    [param("Logged in to NASA Earthdata as someone", id="logged-in")],
     indirect = True
 )
 @mark.usefixtures("archive", "listing", "terminal", "threaded")
@@ -517,7 +519,7 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     )
 
 
-@mark.parametrize("terminal", [1], ids=["rejected"], indirect=True)
+@mark.parametrize("terminal", [param(1, id="rejected")], indirect=True)
 @mark.usefixtures("listing", "terminal")
 def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     archive      : Archive,
