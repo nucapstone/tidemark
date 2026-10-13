@@ -9,10 +9,11 @@ from common.granules import STARTED, whole
 from datetime        import timedelta
 from math            import pi, radians
 from numpy           import array
-from polars          import col, concat
+from polars          import col, concat, lit, when
 from pydantic        import ValidationError
-from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, raises
+from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, param, raises
 
+from tidemark.docs.outputs   import Bullets
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY
 from tidemark.geodesy.sphere import Position
@@ -34,6 +35,18 @@ def cells(name: str, table: str) -> list[str]:
     ]
 
     return row
+
+
+@fixture(scope="module")
+def listed(catalog: Catalog) -> dict[str, str]:
+    """
+    Names each gauge the catalog ships the way a list on the schedule page
+    names it, an anchor marked as one, keyed by its station.
+    """
+    return {
+        row[KEY]: f"{row['name']}, an anchor" if row["anchor"] else row["name"]
+        for row in catalog.stations.iter_rows(named=True)
+    }
 
 
 @fixture(scope="module")
@@ -331,15 +344,23 @@ def test_the_document_outlines_each_half_swath_to_a_millionth_of_a_degree():
     assert all((array(one).round(6) == array(one)).all() for one in written)
 
 
-def test_the_shipped_schedule_counts_every_gauge_the_catalog_ships():
+def test_the_gapped_list_names_each_place_no_pass_covers_from_south_to_north(
+    catalog  : Catalog,
+    listed   : dict[str, str],
+    schedule : Schedule
+):
     """
-    Asserts that the schedule the package ships holds a row for every gauge
-    the station catalog ships, so the site finds each gauge it maps in the
-    schedule it draws from, which holds only where the schedule is rebuilt
-    after every rebuild of the catalog.
+    Asserts the list of the gauges no pass covers names each place once,
+    from the southernmost to the northernmost, with every anchor among them
+    marked.
     """
-    assert sorted(Schedule.shipped().counts[KEY]) == sorted(
-        Catalog.shipped().stations[KEY]
+    uncovered = [
+        row[KEY] for row in schedule.counts.to_dicts() if not row["pass_numbers"]
+    ]
+    northward = catalog.stations.filter(col(KEY).is_in(uncovered)).sort("latitude")[KEY]
+
+    assert schedule.gapped(catalog) == str(
+        Bullets(items=[listed[station] for station in northward])
     )
 
 
@@ -355,6 +376,48 @@ def test_the_shipped_schedule_reads_back_what_a_write_wrote():
 
     assert Schedule.shipped().looks.equals(written.looks)
     assert Schedule.shipped().drift(written) == []
+
+
+def test_the_held_sentence_counts_the_looks_due_and_those_held(schedule: Schedule):
+    """
+    Asserts the sentence counting every look states how many fell due and
+    how many of them the fetched passes hold, setting off each thousand with
+    a comma.
+    """
+    looks = concat(
+        [
+            schedule.looks.filter("seen").head(1000),
+            (
+                schedule.looks.filter(~col("seen"))
+                        .head(5)
+            )
+        ]
+    )
+
+    assert schedule.model_copy(update={"looks": looks}).held == (
+        "Of the 1,005 looks due at the gauges, the fetched passes hold 1,000."
+    )
+
+
+def test_the_shipped_schedule_counts_every_gauge_the_catalog_ships():
+    """
+    Asserts that the schedule the package ships holds a row for every gauge
+    the station catalog ships, so the site finds each gauge it maps in the
+    schedule it draws from, which holds only where the schedule is rebuilt
+    after every rebuild of the catalog.
+    """
+    assert sorted(Schedule.shipped().counts[KEY]) == sorted(
+        Catalog.shipped().stations[KEY]
+    )
+
+
+@fixture(scope="module")
+def schedule() -> Schedule:
+    """
+    Reads the schedule the package ships once for every case that only reads
+    it.
+    """
+    return Schedule.shipped()
 
 
 def test_the_sides_table_lists_each_place_once_with_its_passes_nearest_first():
@@ -383,6 +446,64 @@ def test_the_sides_table_lists_each_place_once_with_its_passes_nearest_first():
         f"{near['pass_number']} at {km:.1f} km {side}"
     )
     assert cells(gap, table)[1] == "None"
+
+
+def test_the_single_list_names_each_place_one_pass_number_alone_covers(
+    catalog  : Catalog,
+    listed   : dict[str, str],
+    schedule : Schedule
+):
+    """
+    Asserts the list of the gauges one pass number alone covers names each
+    place once beside that pass, in the order of the pass numbers, with
+    every anchor among them marked, so two sensors on one pier share a line.
+    """
+    alone = sorted(
+        (row["pass_numbers"][0], listed[row[KEY]])
+        for row in schedule.counts.to_dicts()
+        if row["single_pass_number"]
+    )
+
+    assert schedule.single(catalog) == str(
+        Bullets(items=[f"{name}, on pass {number}" for number, name in alone])
+    )
+
+
+@mark.parametrize(
+    "widened",
+    [
+        param([], id="as shipped"),
+        param(["NWLON_8413320"], id="Bar Harbor under every pass number")
+    ]
+)
+def test_the_most_list_names_the_places_the_most_pass_numbers_cover(
+    catalog  : Catalog,
+    listed   : dict[str, str],
+    schedule : Schedule,
+    widened  : list[str]
+):
+    """
+    Asserts the sentence over the list counts the pass numbers covering the
+    places the most cover and the list names each of those places once, so
+    a place covered by every pass number covering any gauge, more than any
+    place the shipped schedule holds, stands alone under a sentence counting
+    them all.
+    """
+    counts = schedule.counts.with_columns(
+        pass_numbers = when(col(KEY).is_in(widened)).then(
+            lit(schedule.covering.to_list())
+        ).otherwise("pass_numbers")
+    )
+    counted = {row[KEY]: len(row["pass_numbers"]) for row in counts.to_dicts()}
+    most    = max(counted.values())
+    names   = sorted(
+        listed[station] for station, many in counted.items() if many == most
+    )
+
+    assert schedule.model_copy(update={"counts": counts}).most(catalog) == (
+        "Every other gauge a pass covers is seen by two or more pass numbers, and each "
+        f"gauge below by {most}, the most of any:\n\n{Bullets(items=names)}"
+    )
 
 
 def test_the_tally_counts_the_looks_due_and_held_at_each_covered_place():

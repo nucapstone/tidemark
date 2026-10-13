@@ -11,13 +11,23 @@ swaths `Schedule.swaths` outlines among them.
 from importlib.resources import files
 from numpy               import ndarray, radians
 from pathlib             import Path
-from polars              import DataFrame, Series, col, concat_list, format, lit, read_parquet, when
-from pydantic            import BaseModel
-from typing              import Self
+from polars              import (
+    DataFrame,
+    Series,
+    col,
+    concat_list,
+    concat_str,
+    format,
+    lit,
+    read_parquet,
+    when
+)
+from pydantic import BaseModel
+from typing   import Self
 
-from tidemark.docs.outputs    import Table
+from tidemark.docs.outputs    import Bullets, Table
 from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.frames   import KEY
+from tidemark.gauges.frames   import KEY, StationSchema
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import Graph
@@ -107,6 +117,17 @@ class Schedule(BaseModel, extra="forbid"):
         }
 
     @property
+    def held(self) -> str:
+        """
+        Writes the sentence the page counts every look in, the looks due at
+        every gauge beside those the fetched passes hold.
+        """
+        return (
+            f"Of the {self.looks.height:,} looks due at the gauges, the fetched "
+            f"passes hold {self.looks['seen'].sum():,}."
+        )
+
+    @property
     def swaths(self) -> list[ndarray]:
         """
         Outlines each half swath of every pass that covers a gauge, from
@@ -192,15 +213,54 @@ class Schedule(BaseModel, extra="forbid"):
             if not mine.equals(theirs)
         ]
 
+    def gapped(self, catalog: Catalog) -> str:
+        """
+        Writes the list the page sets out of each place no pass covers, from
+        south to north.
+        """
+        return str(
+            Bullets(
+                items = self.named(catalog).filter(
+                    col("pass_numbers").list.len() == 0
+                ).sort("latitude", maintain_order=True)["listed"].to_list()
+            )
+        )
+
+    def most(self, catalog: Catalog) -> str:
+        """
+        Writes the sentence and the list the page sets out of the places the
+        most pass numbers cover, the sentence counting those pass numbers.
+        """
+        most   = self.counts["pass_numbers"].list.len().max()
+        places = self.named(catalog).filter(col("pass_numbers").list.len() == most)
+
+        return (
+            "Every other gauge a pass covers is seen by two or more pass "
+            f"numbers, and each gauge below by {most}, the most of any:\n\n"
+            f"{Bullets(items=places['listed'].to_list())}"
+        )
+
     def named(self, catalog: Catalog) -> DataFrame:
         """
-        Pairs each gauge the counts hold with the name the catalog gives it.
+        Pairs each gauge the counts hold with the name the catalog gives it,
+        its latitude, and the way a list on the page names it, which marks
+        an anchor as one.
 
         Returns:
-            The counts beside each gauge's name, ordered by name.
+            The counts beside each gauge's name, latitude, and listing,
+            ordered by name.
         """
         return self.counts.join(
-            catalog.stations.select(KEY, "name"),
+            catalog.stations.select(
+                KEY,
+                "latitude",
+                "name",
+                listed = concat_str(
+                    "name",
+                    when(StationSchema.anchored()).then(lit(", an anchor")),
+                    ignore_nulls = True
+                )
+            ),
             on = KEY
         ).sort("name", KEY)
 
@@ -264,6 +324,24 @@ class Schedule(BaseModel, extra="forbid"):
                         ).iter_rows()
                     )
                 ]
+            )
+        )
+
+    def single(self, catalog: Catalog) -> str:
+        """
+        Writes the list the page sets out of each place one pass number
+        alone covers, each beside that pass, in the order of its number.
+        """
+        alone = col("pass_numbers").list.first()
+
+        return str(
+            Bullets(
+                items = self.named(catalog).filter("single_pass_number").sort(
+                    alone,
+                    "name"
+                ).select(
+                    format("{}, on pass {}", "listed", alone)
+                ).to_series().to_list()
             )
         )
 
