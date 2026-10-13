@@ -76,6 +76,7 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'Rebuild the catalog', subcommand: 'tidemark catalog' },
   { name: 'Empty the data', subcommand: 'tidemark clean' },
   { name: 'Cite a study', subcommand: 'tidemark cite' },
+  { name: 'Fetch the geoid', subcommand: 'tidemark fetch geoid' },
   { name: 'Log in to AVISO+', subcommand: 'tidemark login aviso' },
   { name: 'Rebuild the schedule', subcommand: 'tidemark schedule' }
 ]
@@ -139,6 +140,9 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   'tidemark fetch gauges': [
     { lead: 'Fetch' }, { flag: '--refresh', off: ' the newest water levels', on: ' the whole series', turns: true },
     ' of ', { blank: 'GAUGES' }, { flag: '--refresh', off: '', on: ' again', turns: false }, '.'
+  ],
+  'tidemark fetch geoid': [
+    { lead: 'Fetch the GEOID18 grid' }, ' NGS publishes, as PROJ’s CDN serves it, into `data/geoid/`.'
   ],
   'tidemark fetch swot': [
     { lead: 'Fetch every SWOT pass' }, ' within reach of a gauge, ', { blank: '--threads' }, ' requests at a time.'

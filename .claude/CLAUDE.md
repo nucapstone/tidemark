@@ -385,7 +385,7 @@ Each worktree is the repository:
 │   │                             that a hook.sh from another checkout calls and the hooks:sweep
 │   │                             task /cleanup runs
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
-│   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · swot) · login/
+│   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · geoid · swot) · login/
 │                                 (aviso · earthdata) · schedule), docs/ (render), gha/ (cut · lint ·
 │                                 place · prune · reuse · roll · summarize · sync/ (labels ·
 │                                 rulesets), beside task_io.py, holding the input and output the
@@ -526,6 +526,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:fetch:gauges` | `tidemark fetch gauges`, which fetches what each gauge's water level series lacks from the NERACOOS ERDDAP into `data/gauges/`, from its first reading to now, one directory per gauge holding a file per range fetched, where naming gauges after `--` fetches those alone and `-- --refresh` fetches each whole series again |
+| | `data:fetch:geoid` | `tidemark fetch geoid`, which downloads the GEOID18 grid NGS publishes, as PROJ's CDN serves it, into `data/geoid/` where that directory does not hold it yet, keeping it only once its SHA-256 digest matches the one PROJ's catalog records |
 | | `data:fetch:swot` | `tidemark fetch swot`, which lists every SWOT pass within reach of a gauge from the first the collection holds to the newest, requests every variable on the run of lines crossing the box around every gauge's reach of each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, many at once, downloads whole from PO.DAAC's archive and cuts each pass the service does not serve, and writes the table of their samples beside them |
 | | `data:login:aviso` | `tidemark login aviso`, the one-time AVISO+ login for the SWOT Level 3 products, which checks the username and password typed at its prompt against AVISO's THREDDS server and saves them to `~/.netrc` beside the Earthdata entry |
 | | `data:login:earthdata` | `tidemark login earthdata`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |

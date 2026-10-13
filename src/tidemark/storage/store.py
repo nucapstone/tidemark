@@ -54,6 +54,7 @@ class Source(StrEnum):
 
     COOPS    = auto()
     GAUGES   = auto()
+    GEOID    = auto()
     PROVIDED = auto()
     SWOT     = auto()
 

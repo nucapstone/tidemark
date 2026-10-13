@@ -147,6 +147,26 @@ Fetch each gauge's whole series again, replacing every range it holds:
 mise run data:fetch:gauges -- --refresh
 ```
 
+### `tidemark fetch geoid`
+
+Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid height NGS publishes for turning a height on the NAD83(2011) ellipsoid into one on NAVD 88.
+
+Downloads the grid only where `data/geoid/` does not hold it yet, and keeps it only once its SHA-256 digest matches the one PROJ's catalog records.
+
+Prints the path of the grid and whether this fetch downloaded it, and exits 1 when PROJ's CDN refuses the request or answers with bytes whose digest differs.
+
+```console
+tidemark fetch geoid
+```
+
+It takes no options.
+
+Fetch the GEOID18 grid:
+
+```bash
+mise run data:fetch:geoid
+```
+
 ### `tidemark fetch swot`
 
 Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.

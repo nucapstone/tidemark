@@ -117,6 +117,14 @@
             "task": {"forwards": true, "name": "data:fetch:gauges"}
         },
         {
+            "name"    : "tidemark fetch geoid",
+            "summary" :
+                "Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid height NGS publishes for turning a height on the NAD83(2011) ellipsoid into one on NAVD 88.",
+            "usage"   : "tidemark fetch geoid",
+            "options" : [],
+            "task"    : {"forwards": true, "name": "data:fetch:geoid"}
+        },
+        {
             "name": "tidemark fetch swot",
 
             "summary":

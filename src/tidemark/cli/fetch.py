@@ -1,6 +1,7 @@
 """
-Fetches each source's files into its directory under `data/`, one noun per
-source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, and the
+Fetches each source's files into its directory under `data/`, one noun
+per source. The `data:fetch:gauges` task runs `tidemark fetch gauges`,
+the `data:fetch:geoid` task runs `tidemark fetch geoid`, and the
 `data:fetch:swot` task runs `tidemark fetch swot`.
 """
 
@@ -14,6 +15,8 @@ from typing             import Annotated
 from tidemark.cli.login          import cli, logging_in
 from tidemark.credentials.logins import EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
+from tidemark.geodesy.exceptions import Unverified
+from tidemark.geodesy.geoid      import GeoidGrid
 from tidemark.swot.schemas       import Listing, Subset, Tally
 
 
@@ -95,6 +98,34 @@ def gauges(
                 failed.append(station)
 
     return 1 if failed else None
+
+
+def geoid() -> int | str:
+    """
+    Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid
+    height NGS publishes for turning a height on the NAD83(2011) ellipsoid
+    into one on NAVD 88.
+
+    Downloads the grid only where `data/geoid/` does not hold it yet, and
+    keeps it only once its SHA-256 digest matches the one PROJ's catalog
+    records.
+
+    Prints the path of the grid and whether this fetch downloaded it, and
+    exits 1 when PROJ's CDN refuses the request or answers with bytes whose
+    digest differs.
+
+    Examples:
+        Fetch the GEOID18 grid:
+
+        ```bash
+        mise run data:fetch:geoid
+        ```
+    """
+    try:
+        return GeoidGrid().fetch()
+    except (RequestException, Unverified) as error:
+        cli().error_console.print(f"GEOID18 failed to fetch: {error}")
+        return 1
 
 
 def swot(*, threads: int = 64) -> int | str:

@@ -17,7 +17,7 @@ from tidemark.cli.cache    import cache
 from tidemark.cli.catalog  import catalog
 from tidemark.cli.cite     import cite
 from tidemark.cli.clean    import clean
-from tidemark.cli.fetch    import gauges, swot
+from tidemark.cli.fetch    import gauges, geoid, swot
 from tidemark.cli.login    import aviso, earthdata
 from tidemark.cli.run      import run
 from tidemark.cli.schedule import schedule
@@ -34,6 +34,7 @@ fetch = App(
     name = "fetch"
 )
 fetch.command(gauges)
+fetch.command(geoid)
 fetch.command(swot)
 
 login = App(

@@ -22,6 +22,7 @@ The `data:` group reaches the services the project reads and clears what a fetch
 | `mise run data:catalog` | `data:catalog` | *Rebuild the station catalog from the services that publish the gauge metadata* |
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
 | `mise run data:fetch:gauges` | `data:fetch:gauges` | *Fetch what each gauge's water level series lacks from the NERACOOS ERDDAP into `data/gauges/`, or only the gauges named after `--`* |
+| `mise run data:fetch:geoid` | `data:fetch:geoid` | *Fetch the GEOID18 grid NGS publishes, as PROJ's CDN serves it, into `data/geoid/`* |
 | `mise run data:fetch:swot` | `data:fetch:swot` | *Fetch every SWOT pass within reach of a gauge through PO.DAAC's OPeNDAP service into `data/swot/`, beside the table of their samples* |
 | `mise run data:login:aviso` | `data:login:aviso` | *Log in to AVISO+ once, saving a login typed at the prompt to `~/.netrc` beside the Earthdata one* |
 | `mise run data:login:earthdata` | `data:login:earthdata` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |

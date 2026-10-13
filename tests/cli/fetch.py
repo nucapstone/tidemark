@@ -3,17 +3,18 @@ Pins the `tidemark fetch` commands, covering which gauges `gauges` fetches,
 the flags it passes each one, how many it fetches at once, and what it
 prints for each, the passes `swot` lists, downloads, and keeps, the login
 it reads or asks for and the table it writes, and the names and the answers
-each refuses.
+each refuses, and the answers `geoid` refuses to keep.
 """
 
 from collections.abc    import Callable, Iterable
 from common.cli         import invoke
 from common.credentials import account, rejection, unavailable
 from common.granules    import Archive, listed
+from common.services    import Answered, Answering
 from concurrent.futures import ThreadPoolExecutor
 from importlib          import import_module
 from pyarrow            import ArrowInvalid
-from pytest             import CaptureFixture, MonkeyPatch, fixture, mark
+from pytest             import CaptureFixture, MonkeyPatch, fixture, mark, param
 from requests           import HTTPError
 from rich.progress      import Progress
 from threading          import Barrier
@@ -21,6 +22,7 @@ from unittest.mock      import MagicMock
 
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY
+from tidemark.gauges.schemas import Fetched
 from tidemark.gauges.series  import Series
 from tidemark.storage.store  import Store
 from tidemark.swot.schemas   import Granule, Listing
@@ -493,3 +495,28 @@ def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
         "within reach, and wrote 12 samples"
     ) in result.unwrapped
     assert archive.asked == []
+
+
+@mark.usefixtures("data")
+@mark.parametrize(
+    "answer",
+    [
+        param(Answered(content=b"altered"), id="an-altered-grid"),
+        param(Answered(reason="Not Found", status_code=404), id="a-refusal")
+    ]
+)
+def test_fetching_the_geoid_names_an_answer_it_cannot_keep(
+    answer    : Answered,
+    answering : Answering
+):
+    """
+    Asserts that `tidemark fetch geoid` exits 1 and names the failure
+    where PROJ's CDN refuses the request or answers with bytes whose digest
+    differs from the one PROJ's catalog records.
+    """
+    answering(Fetched, answer)
+
+    result = invoke("fetch", "geoid")
+
+    assert result.code == 1
+    assert result.reported.startswith("GEOID18 failed to fetch:")

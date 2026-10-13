@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Fetch the GEOID18 grid NGS publishes, as PROJ's CDN serves it, into `data/geoid/`"
+
+tidemark fetch geoid "$@"
