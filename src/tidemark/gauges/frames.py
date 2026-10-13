@@ -136,10 +136,12 @@ class SeriesSchema(TableSchema):
     names them on the gauge's own dataset.
 
     A flag column stays empty for a gauge whose dataset publishes no such
-    column, which is every USGS gauge and the Hohonu gauge at Scarborough,
-    so every series carries the same columns whatever its source. The
-    elevation stays empty where the server wrote its fill value in place of
-    a reading, and each flag stays as the code the test set.
+    column, which is every flag column at each USGS gauge and at the Hohonu
+    gauge at Scarborough, and the flat line test's at the Brown University
+    gauge on Lindsey Brook, so every series carries the same columns
+    whatever its source. The elevation stays empty where the server wrote
+    its fill value in place of a reading, and each flag stays as the code
+    the test set.
     """
 
     navd88_meters: float = Field(

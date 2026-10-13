@@ -10,7 +10,7 @@ The map shows every gauge in the station catalog under the strips of water that 
 
 | **Pass Numbers** | **Passes per Cycle** | **Passes So Far** | **Gauges** |
 |---|---|---|---|
-| Four | 3.79 | 215 to 216 | Port Clyde and the Apprenticeshop, Lindsey Brook, and the Public Landing in Rockland |
+| Four | 3.79 | 216 | Port Clyde and the Apprenticeshop, Lindsey Brook, and the Public Landing in Rockland |
 | Three | 2.79 to 2.86 | 159 to 163 | Bar Harbor, Jordan's Pier in Milbridge, Portland, GMRI Pier, Fore River, Scarborough River, and Wells |
 | Two | 1.84 to 1.93 | 105 to 110 | Eastport, Jonesport, the Damariscotta River, Chebeague Island, Camp Ellis, Kennebunkport, Cape Neddick, and Seavey Island |
 | One | 0.89 to 0.95 | 51 to 54 | Cutler Farris Wharf, both Machias sensors, Verona Bridge, Stonington Harbor, and Boothbay Harbor |

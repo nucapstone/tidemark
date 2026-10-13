@@ -209,3 +209,14 @@ def test_the_pin_region_writes_the_tooling_table_from_the_notes_it_holds(
         Path(".claude/CLAUDE.md"),
         Pins.read().table(notes)
     )
+
+
+def test_the_vendors_region_sits_beside_the_catalog_columns(pages: dict[str, Path]):
+    """
+    Asserts the table of the catalog's vendors and the table of its columns
+    are the regions written onto one page, so each vendor `Vendor.known`
+    declares reaches the stations page through `docs:render`.
+    """
+    assert {name for name, page in pages.items() if page == pages["stations"]} == {
+        "stations", "vendors"
+    }
