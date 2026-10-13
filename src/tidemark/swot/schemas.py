@@ -29,13 +29,14 @@ from typing                import ClassVar, Self
 from xarray                import Dataset, decode_cf, open_dataset
 from xml.etree.ElementTree import fromstring
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.schemas  import Fetched
-from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
-from tidemark.storage.store   import Request, Source, Store
-from tidemark.swot.exceptions import Unserved
-from tidemark.swot.frames     import Held, Orbit, PartSchema, SampleFrame, SampleSchema, TrackFrame, TrackSchema
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.schemas    import Fetched
+from tidemark.geodesy.sphere    import Position
+from tidemark.identity.terminal import Item, Sheet
+from tidemark.pipeline.config   import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
+from tidemark.storage.store     import Request, Source, Store
+from tidemark.swot.exceptions   import Unserved
+from tidemark.swot.frames       import Held, Orbit, PartSchema, SampleFrame, SampleSchema, TrackFrame, TrackSchema
 
 type Track = tuple[Orbit, int]
 
@@ -1239,7 +1240,7 @@ class Subset(Request):
 class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     What one fetch did, counted pass by pass, which `tidemark fetch swot`
-    prints as its last line.
+    closes on.
     """
 
     empty: int
@@ -1285,27 +1286,43 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
 
     @property
-    def line(self) -> str:
+    def ledger(self) -> Sheet:
         """
-        Words the counts as the line `tidemark fetch swot` prints once it
-        has written the table.
+        Lists the counts as the ledger `tidemark fetch swot` closes on, the
+        passes it listed, fetched, kept from an earlier fetch, found holding
+        no sample within reach, and, where any did, failed to fetch, then
+        the table of samples it wrote.
         """
-        return (
-            f"Listed {self.listed:,} passes {self.reach.over}, fetching "
-            f"{self.fetched:,} and keeping {self.kept:,} from an earlier fetch, "
-            f"where {self.empty:,} hold no sample within reach, and wrote "
-            f"{self.samples:,} samples to {self.table}"
-        )
-
-    @property
-    def shortfall(self) -> str:
-        """
-        Words the passes that failed as the message `tidemark fetch swot`
-        prints beside `line` before it exits 1.
-        """
-        return (
-            f"{self.failed:,} of the passes listed failed to fetch, and the next fetch "
-            "requests them again"
+        return Sheet.counts(
+            [
+                Item(
+                    count = self.listed,
+                    label = "listed",
+                    rest  = ("pass", f"over {self.reach.meters / 1000:g} km reaches")
+                ),
+                Item(count=self.fetched, label="fetched", rest=("pass",)),
+                Item(
+                    count = self.kept,
+                    label = "kept",
+                    rest  = ("pass", "from an earlier fetch")
+                ),
+                Item(
+                    count = self.empty,
+                    label = "empty",
+                    rest  = ("pass", "no sample in reach")
+                ),
+                *([Item(
+                    count = self.failed,
+                    label = "failed",
+                    rest  = ("pass",)
+                )] if self.failed else []),
+                Item(
+                    count = self.samples,
+                    label = self.table.name,
+                    link  = self.table,
+                    rest  = ("sample",)
+                )
+            ]
         )
 
     @classmethod

@@ -7,6 +7,8 @@ and `Catalog.assembled` builds it again from the services, which is what
 `tidemark catalog` and the `data:catalog` task run.
 """
 
+from collections.abc     import Callable, Iterable, Sequence
+from functools           import partial
 from importlib.resources import files
 from itertools           import chain
 from pathlib             import Path
@@ -23,7 +25,10 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuStation
 )
-from tidemark.gauges.series  import Series
+from tidemark.gauges.series     import Series
+from tidemark.identity.terminal import Item, Notice, Sheet
+
+type Read = Callable[[], tuple[dict[str, object], list[Notice]]]
 
 LIVE = "_live"
 
@@ -39,7 +44,7 @@ class Catalog(BaseModel, extra="forbid"):
     """
 
     stations : StationFrame
-    notices  : list[str] = []
+    notices  : list[Notice] = []
 
     @property
     def anchors(self) -> StationFrame:
@@ -63,6 +68,27 @@ class Catalog(BaseModel, extra="forbid"):
             stations, whose series arrive from CO-OPS.
         """
         return self.stations.filter(col("source") == NERACOOS)
+
+    @property
+    def ledger(self) -> Sheet:
+        """
+        Lists the table as the one row of the ledger `tidemark catalog`
+        closes on, counting its stations beside how many each service
+        supplied, the largest share first.
+        """
+        supplied = self.stations["source"].value_counts(sort=True).iter_rows()
+        note     = ", ".join(f"{count} {source}" for source, count in supplied)
+
+        return Sheet.tables(
+            [
+                Item(
+                    count = self.stations.height,
+                    label = self.destination().name,
+                    link  = self.destination(),
+                    rest  = ("station", note)
+                )
+            ]
+        )
 
     @property
     def low_cost(self) -> StationFrame:
@@ -125,10 +151,16 @@ class Catalog(BaseModel, extra="forbid"):
         return self.stations.select(StationSchema.columns())
 
     @classmethod
-    def assembled(cls, shipped: Self | None = None) -> Self:
+    def assembled(
+        cls,
+        shipped : Self | None = None,
+        *,
+        track   : Callable[[Sequence[Read]], Iterable[Read]] = iter
+    ) -> Self:
         """
         Reads every service the catalog draws on and assembles the table
-        they describe between them.
+        they describe between them, making each station's read as `track`
+        hands it over, which a bar counting the reads passes through.
 
         A notice names one of:
 
@@ -150,12 +182,20 @@ class Catalog(BaseModel, extra="forbid"):
             The table a rebuild would ship, beside the notices it
             gathered along the way.
         """
-        carried  = cls.shipped() if shipped is None else shipped
-        gathered = [
-            carried.read_gauge(dataset)
-            for dataset in ErddapCatalog.from_service().maine
+        carried = cls.shipped() if shipped is None else shipped
+        reads   = [
+            *(partial(
+                carried.read_gauge,
+                each
+            ) for each in ErddapCatalog.from_service().maine),
+            *(
+                partial(cls.read_coops, each)
+                for each in dict.fromkeys(
+                    [*CoopsRoster.from_service().maine, "8419317"]
+                )
+            )
         ]
-        wanted = dict.fromkeys([*CoopsRoster.from_service().maine, "8419317"])
+        gathered = [read() for read in track(reads)]
 
         return cls(
             notices = [
@@ -163,10 +203,7 @@ class Catalog(BaseModel, extra="forbid"):
                 *chain.from_iterable(unread for _, unread in gathered)
             ],
             stations = from_dicts(
-                [
-                    *(row for row, _ in gathered),
-                    *(CoopsStation.from_identifier(each).row for each in wanted)
-                ],
+                [row for row, _ in gathered],
                 infer_schema_length = None
             ).sort(KEY)
         )
@@ -194,7 +231,19 @@ class Catalog(BaseModel, extra="forbid"):
         """
         return Drift(committed=self.written, live=live.written).lines
 
-    def read_gauge(self, dataset: ErddapDataset) -> tuple[dict[str, object], list[str]]:
+    @staticmethod
+    def read_coops(identifier: str) -> tuple[dict[str, object], list[Notice]]:
+        """
+        Builds the row the NOAA station `identifier` contributes to the
+        catalog, which no notice accompanies, since CO-OPS publishes every
+        column the table reads from it.
+        """
+        return CoopsStation.from_identifier(identifier).row, []
+
+    def read_gauge(
+        self,
+        dataset: ErddapDataset
+    ) -> tuple[dict[str, object], list[Notice]]:
         """
         Builds the row `dataset` contributes to the catalog.
 
@@ -223,15 +272,22 @@ class Catalog(BaseModel, extra="forbid"):
         row["datum"] = datum
         mapped       = row["hohonu"]
         notices      = [] if variables.on_navd88 else [
-            f"{dataset.identifier} names {repr(datum) if datum else 'no datum'} "
-            "for its water level rather than NAVD 88"
+            Notice(
+                item   = dataset.identifier,
+                reason = (
+                    f"names {repr(datum) if datum else 'no datum'} rather than "
+                    "NAVD 88"
+                )
+            )
         ]
 
         if mapped is None:
             return row, [
                 *notices,
-                f"{dataset.identifier} maps to no Hohonu station, so its sensor "
-                "stays unread"
+                Notice(
+                    item   = dataset.identifier,
+                    reason = "no Hohonu station, sensor unread"
+                )
             ]
 
         reading = HohonuStation.from_station(mapped)
@@ -240,13 +296,20 @@ class Catalog(BaseModel, extra="forbid"):
         row["sensor"] = sensed
 
         if sensed is None:
-            notices.append(f"{dataset.identifier} reads no sensor type from {mapped}")
+            notices.append(
+                Notice(item=dataset.identifier, reason=f"no sensor type from {mapped}")
+            )
         # A thousandth of a degree is about 111 meters north to south here.
         if dataset.apart_from(reading) > 0.001:
             notices.append(
-                f"{dataset.identifier} sits at {dataset.latitude:.4f},"
-                f"{dataset.longitude:.4f} where {mapped} places it at "
-                f"{reading.latitude:.4f},{reading.longitude:.4f}"
+                Notice(
+                    item   = dataset.identifier,
+                    reason = (
+                        f"{mapped} places it at {reading.latitude:.4f},"
+                        f"{reading.longitude:.4f}, not {dataset.latitude:.4f},"
+                        f"{dataset.longitude:.4f}"
+                    )
+                )
             )
 
         return row, notices
@@ -283,8 +346,10 @@ class Catalog(BaseModel, extra="forbid"):
 
         return cls(
             notices = [
-                f"{column} is absent from the shipped table, so every gauge reads it "
-                "as empty"
+                Notice(
+                    item   = column,
+                    reason = "absent from the shipped table, read as empty"
+                )
                 for column in StationSchema.supplied()
                 if column not in table.columns
             ],
@@ -298,21 +363,12 @@ class Catalog(BaseModel, extra="forbid"):
         carried.
 
         Returns:
-            The lines `tidemark fetch gauges` prints, the last naming every
-            gauge the ERDDAP does publish, and an empty list where the table
-            files a series under every name.
+            Each such name, in the order given, and an empty list where the
+            table files a series under every name.
         """
-        published = self.erddap[KEY].to_list()
-        missing   = [
-            f"{name} has no series on the ERDDAP"
-            for name in stations
-            if name not in published
-        ]
+        published = set(self.erddap[KEY])
 
-        return [
-            *missing,
-            f"The ERDDAP publishes {', '.join(published)}"
-        ] if missing else []
+        return [name for name in stations if name not in published]
 
     def write(self):
         """

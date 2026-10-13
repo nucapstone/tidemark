@@ -467,7 +467,8 @@ Each worktree is the repository:
 │                                 pandera schema for each table it writes, and exceptions.py each
 │                                 exception it raises. Within it, identity/ holds the palette, the
 │                                 one declaration of every color and of the role each takes under
-│                                 each scheme, which docs:render writes out for the site, citations/
+│                                 each scheme, which docs:render writes out for the site, beside the
+│                                 styles every command prints in the terminal, citations/
 │                                 holds the footnote definition each study in docs/references.bib
 │                                 takes, docs/ holds the kinds of file docs:render writes and the
 │                                 tables it builds from the repository's declarations, repo/ holds

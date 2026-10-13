@@ -3,7 +3,7 @@ Pins the station catalog itself, covering the table the package ships, the
 rebuild that reads every service, and the lines a drift comparison reports.
 """
 
-from collections.abc     import Callable
+from collections.abc     import Callable, Iterator
 from common.services     import (
     Answering,
     coops_listing,
@@ -19,7 +19,7 @@ from polars.testing      import assert_frame_equal
 from pytest              import MonkeyPatch, fixture, mark
 
 from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import KEY, StationSchema
+from tidemark.gauges.frames  import COOPS, KEY, NERACOOS, StationSchema
 from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
@@ -28,6 +28,7 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuStation
 )
+from tidemark.identity.terminal import Item, Notice, Sheet
 
 
 def cell(frame: DataFrame, key: str, name: str) -> object:
@@ -130,7 +131,7 @@ def test_assembled_notices_a_gauge_not_on_navd88(
     publishing(erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"))
 
     assert Catalog.assembled().notices == [
-        f"Hohonu_tide_Bath_ME names {named} for its water level rather than NAVD 88"
+        Notice(item="Hohonu_tide_Bath_ME", reason=f"names {named} rather than NAVD 88")
     ]
 
 
@@ -151,7 +152,7 @@ def test_assembled_adds_a_gauge_the_table_never_carried(
 
     assert cell(built.stations, "Hohonu_tide_Castine_ME", "hohonu") is None
     assert built.notices == [
-        "Hohonu_tide_Castine_ME maps to no Hohonu station, so its sensor stays unread"
+        Notice(item="Hohonu_tide_Castine_ME", reason="no Hohonu station, sensor unread")
     ]
 
 
@@ -179,9 +180,14 @@ def test_assembled_notices_a_gauge_the_two_services_place_apart(
     )
 
     assert Catalog.assembled().notices == [
-        "Hohonu_tide_Boothbay_Harbor_ME reads no sensor type from hohonu-169",
-        "Hohonu_tide_Boothbay_Harbor_ME sits at 43.8423,-69.6400 where hohonu-169 "
-        "places it at 43.8445,-69.6409"
+        Notice(
+            item   = "Hohonu_tide_Boothbay_Harbor_ME",
+            reason = "no sensor type from hohonu-169"
+        ),
+        Notice(
+            item   = "Hohonu_tide_Boothbay_Harbor_ME",
+            reason = "hohonu-169 places it at 43.8445,-69.6409, not 43.8423,-69.6400"
+        )
     ]
 
 
@@ -199,7 +205,10 @@ def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
     read_parquet(shipped).drop("survey_date").write_parquet(shipped)
 
     assert Catalog.assembled().notices == [
-        "survey_date is absent from the shipped table, so every gauge reads it as empty"
+        Notice(
+            item   = "survey_date",
+            reason = "absent from the shipped table, read as empty"
+        )
     ]
 
 
@@ -271,8 +280,44 @@ def test_assembled_reconciles_every_service_into_one_table(
     assert cell(built.stations, "Hohonu_tide_Bath_ME", "hohonu") == "hohonu-118"
     assert cell(built.stations, "8419317", "retired") == "2022-08-03"
     assert built.notices == [
-        "Greenstream_tide_ME_BKS maps to no Hohonu station, so its sensor stays unread"
+        Notice(
+            item   = "Greenstream_tide_ME_BKS",
+            reason = "no Hohonu station, sensor unread"
+        )
     ]
+
+
+@mark.usefixtures("shipped")
+def test_assembled_makes_each_read_as_the_track_hands_it_over(
+    answering  : Answering,
+    publishing : Callable
+):
+    """
+    Asserts that a rebuild hands every station's read to the track it is
+    given, the ERDDAP gauges and the NOAA stations together, so a bar counts
+    each read as it is made.
+    """
+    answering(CoopsRoster, coops_listing(("8418150", "ME")))
+    answering(
+        CoopsStation,
+        coops_station(identifier="8418150"),
+        coops_station(name="Wells")
+    )
+    answering(ErddapVariables, erddap_info())
+    publishing(
+        erddap_dataset("Greenstream_tide_ME_BKS", "Verona Bridge, Bucksport, ME")
+    )
+    handed = []
+
+    def track(reads: list) -> Iterator:
+        """
+        Records how many reads the rebuild handed over before making them.
+        """
+        handed.append(len(reads))
+        return iter(reads)
+
+    assert len(Catalog.assembled(track=track).stations) == 3
+    assert handed == [3]
 
 
 def test_drift_compares_tables_whose_columns_arrive_in_different_orders():
@@ -324,6 +369,24 @@ def test_drift_names_a_station_on_only_one_side():
     ]
 
 
+def test_drift_names_the_committed_side_first():
+    """
+    Asserts that a changed cell reports the station, the column, the value
+    this catalog carries, and the value the live one reads, in that order,
+    and that a column matching on that station stays out of the report.
+    """
+    committed = Catalog(
+        stations = one_station("NWLON_8418150", name="Portland Harbor", sensor="radar")
+    )
+    live = Catalog(
+        stations = one_station("NWLON_8418150", name="Portland", sensor="radar")
+    )
+
+    assert committed.drift(live) == [
+        "NWLON_8418150 carries name as 'Portland Harbor' and reads 'Portland'"
+    ]
+
+
 @mark.parametrize(
     "row",
     [
@@ -346,22 +409,28 @@ def test_every_row_key_is_a_column_the_catalog_writes(
     assert set(row()) <= set(StationSchema.columns())
 
 
-def test_drift_names_the_committed_side_first():
+def test_the_ledger_counts_the_stations_each_service_supplied():
     """
-    Asserts that a changed cell reports the station, the column, the value
-    this catalog carries, and the value the live one reads, in that order,
-    and that a column matching on that station stays out of the report.
+    Asserts that the ledger `tidemark catalog` closes on counts the stations
+    the table holds beside how many each service supplied, the largest share
+    first, the name opening the table the package ships.
     """
-    committed = Catalog(
-        stations = one_station("NWLON_8418150", name="Portland Harbor", sensor="radar")
-    )
-    live = Catalog(
-        stations = one_station("NWLON_8418150", name="Portland", sensor="radar")
-    )
+    catalog = Catalog.shipped()
+    coops   = catalog.stations.filter(col("source") == COOPS).height
 
-    assert committed.drift(live) == [
-        "NWLON_8418150 carries name as 'Portland Harbor' and reads 'Portland'"
-    ]
+    assert catalog.ledger == Sheet.tables(
+        [
+            Item(
+                count = catalog.stations.height,
+                label = "stations.parquet",
+                link  = Catalog.destination(),
+                rest  = (
+                    "station",
+                    f"{catalog.stations.height - coops} {NERACOOS}, {coops} {COOPS}"
+                )
+            )
+        ]
+    )
 
 
 def test_the_positions_flag_each_gauge_the_erddap_publishes():

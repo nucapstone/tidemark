@@ -10,7 +10,7 @@ from pytest             import mark
 from rich.console       import Console
 from syrupy.assertion   import SnapshotAssertion
 
-from tidemark.cli import app
+from tidemark.cli import app, terminal
 
 
 @mark.parametrize(
@@ -62,6 +62,26 @@ def test_neither_console_styles_ordinary_prose(console: Console):
     assert rendered.spans == []
     assert "[bold]" in rendered.plain
     assert ":x:" in rendered.plain
+
+
+def test_the_error_console_writes_to_standard_error():
+    """
+    Asserts that the error console writes to standard error and the console
+    to standard output, so a failure line stays apart from what a command
+    prints.
+    """
+    assert (app.console.stderr, app.error_console.stderr) == (False, True)
+
+
+@mark.parametrize("name", list(terminal.styles))
+@mark.parametrize("console", [app.console, app.error_console], ids=["out", "error"])
+def test_both_consoles_print_in_the_terminals_styles(console: Console, name: str):
+    """
+    Asserts that both consoles the app carries resolve each style the
+    terminal declares to the style its palette gives it, so every line a
+    command prints takes the one look.
+    """
+    assert console.get_style(name) == terminal.theme.styles[name]
 
 
 def test_version_reports_installed_package():

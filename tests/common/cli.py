@@ -1,13 +1,15 @@
 """
-Holds the runner the command's tests share and the record it returns.
+Holds the runner the command's tests share and the record it returns, beside
+`Drawn`, the type of the printer the `drawn` fixture returns.
 """
 
-from functools    import partial
-from pydantic     import BaseModel
-from pytest       import raises
-from rich.console import Console
+from collections.abc import Callable
+from pydantic        import BaseModel
+from pytest          import raises
 
-from tidemark.cli import app
+from tidemark.cli import app, terminal
+
+type Drawn = Callable[..., str]
 
 
 class CliRun(BaseModel, extra="forbid", frozen=True):
@@ -20,6 +22,14 @@ class CliRun(BaseModel, extra="forbid", frozen=True):
     code   : str | int | None
     errors : str
     output : str
+
+    @property
+    def refused(self) -> str:
+        """
+        Reads `reported` past the `Failed` status word and the stripe a
+        failure line opens on, so a test compares the failure's own words.
+        """
+        return self.reported.removeprefix("Failed ▌ ")
 
     @property
     def reported(self) -> str:
@@ -47,22 +57,17 @@ def invoke(*argv: str) -> CliRun:
     Runs `tidemark` with `argv` through two rich consoles, one for each
     stream, so a test reads the line the command returned apart from the
     message it wrote. Each console is captured, is eighty columns wide, and
-    carries the emoji, highlight, and markup settings the app builds its own
-    console with, so a test reads the line a terminal would show.
+    is built the way the app builds its own, in the same theme and with the
+    same emoji, highlight, and markup settings, so a test reads the line a
+    terminal would show.
 
     Reads the exit status from the `SystemExit` the app raises after every
     invocation, whether it ran a command, printed the help or the version,
     or refused a token.
     """
-    plain = partial(
-        Console,
-        emoji     = False,
-        highlight = False,
-        markup    = False,
-        width     = 80
+    console, error_console = (
+        terminal.console(stderr=stream, width=80) for stream in (False, True)
     )
-
-    console, error_console = plain(), plain()
 
     with (
         raises(SystemExit) as exit,

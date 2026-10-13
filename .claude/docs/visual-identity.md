@@ -109,6 +109,15 @@ Every label takes its hex from the palette, whether a hue, a neutral, a ramp ste
 
 `series` on `Palette.shipped()` in `tidemark.identity.schemas` declares the order bar charts, gauge series, and map layers take their colors in, and the chart theme takes each hue in turn through `Palette.series_hexes`. The sequence opens on the primary and the secondary, and the state colors (*Eureka, Apricot*) are excluded from it.
 
+### The Terminal
+
+`Terminal.shipped()` in `tidemark.identity.schemas` declares the style each part of what a `tidemark` command prints takes, which both consoles the app builds read as one Rich theme, and `tidemark.identity.terminal` draws every line a command prints in it. Words keep the terminal's own ink but for two kinds:
+
+- A status word, right-aligned in a gutter nine cells wide, is bold in the color of its kind, which is Toronto for a step under way, Seacaller for a finished one, the muted ink for one that found nothing new, Ube for the `Read` and `Next` lines, the cashmere ink for a notice, and the apricot ink for a failure, whose line carries a stripe in that color in the mark slot beside the word, as a notice's does
+- A ledger's column names are bold Toronto over a rule in the muted ink
+
+The bar a step draws is water rising in a channel of 30 cells, where a swell rolling toward the front meets a weaker backwash sliding back from it, and the water shallows from Toronto to Seacaller toward its leading edge, lightens on a crest, deepens in a trough, and foams at the top of a crest, over a bed in the dimmed muted ink. The bar redraws 20 times a second on an interactive terminal alone, and Rich's elapsed column beside it prints the time a step has run in the terminal's own ink.
+
 ## Tagline and Byline
 
 | **Surface** | **Text** |
@@ -188,6 +197,7 @@ The modules under `docs/.vitepress/lib/shared/` hold what the site computes apar
 - The wordmark's letter color settled as Toronto Mid with its chroma halved, `#8792ac`, which is `CHROMA = 0.5` in `docs/identity/render.py` with `LETTERS` at 27% and `TURN` at 0, picked over the greens, the grays, and the violet turns
 - The label set settled after two adversarial reviews and the user's notes, and its colors follow the order in Label Colors above, with `🧭 model` added later for the estimator work in Cashmere, `✨ discovery` added later still in Darkest Forest for work that ends in a finding, and `🌗 analysis` narrowed to the matchup, the error budget, and the figures
 - The marks settled with the user keeping the first draft except the shark on `🦈 Audit`, the mask on `🤿 Suite` and the testing header, the full moon on the releasing header, and the gate renamed `⚓ All Clear` in the workflow, the ruleset context, and every doc
+- The terminal look settled on the user's picks over the board's rounds, meaning the wave bar with the swell and backwash motion, its water shallowing toward the front, lit by its height, and foaming at its crests, the time a step has run beside it, a bar that clears once its step ends, a ledger whose columns are named once over a rule so a count stands with no unit word, `Read` and `Next` lines closing each ledger, status words right-aligned in the gutter in a color for each kind, the time the command took on the ledger's heading, and column names in Toronto
 - The site rows' marks settled with the user picking the boatbuilder's saw on `🪚 Build`, the sponge on `🧽 Lint`, the signal flag on `🚩 Types`, the goggles on `🥽 Vitest` beside the mask on `🤿 Suite`, the bailer on `🪣 Cruft`, and the anchor chain on `⛓️ Links` ahead of `⚓ All Clear`, after a first set of reef animals read as too tropical and a second set of general programming glyphs read as unrelated to the rows' names, and the backpack of `🎒 Setting Up` went to the Kit jobs of `🌊 Warm` alongside them, since each installs the toolchain
 
 ## The Identity Page

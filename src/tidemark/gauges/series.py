@@ -22,10 +22,11 @@ from requests        import HTTPError
 from typing          import ClassVar, Self
 from urllib.parse    import quote
 
-from tidemark.gauges.frames   import Instant, KEY, SeriesFrame, SeriesSchema
-from tidemark.gauges.schemas  import ErddapRecord, ErddapVariables
-from tidemark.pipeline.config import Days, Identifier, Names
-from tidemark.storage.store   import Request, Source, Store
+from tidemark.gauges.frames     import Instant, KEY, SeriesFrame, SeriesSchema
+from tidemark.gauges.schemas    import ErddapRecord, ErddapVariables
+from tidemark.identity.terminal import Item, Status
+from tidemark.pipeline.config   import Days, Identifier, Names
+from tidemark.storage.store     import Request, Source, Store
 
 
 class ErddapRequest(Request):
@@ -165,17 +166,14 @@ class Extent(BaseModel, extra="forbid", frozen=True):
     rows  : int
 
     @property
-    def holding(self) -> str:
+    def days(self) -> tuple[str, str]:
         """
-        Names the days the files hold readings over.
-
-        Returns:
-            The days of the first and the newest reading, or `none` where the
-            files hold no reading.
+        Writes the days of the first and the newest reading, each empty
+        where the files hold no reading.
         """
         return (
-            "none" if self.first is None else
-            f"readings from {self.first:%Y-%m-%d} to {self.last:%Y-%m-%d}"
+            ("", "") if self.first is None else
+            (f"{self.first:%Y-%m-%d}", f"{self.last:%Y-%m-%d}")
         )
 
     @classmethod
@@ -287,6 +285,49 @@ class Provided(BaseModel, extra="forbid", frozen=True):
             ],
             how = "diagonal_relaxed"
         )
+
+
+class Fetch(BaseModel, extra="forbid", frozen=True):
+    """
+    What one fetch of a gauge's series added, beside the extent the series
+    holds afterward and the folder holding it.
+    """
+
+    added     : int
+    directory : Path
+    extent    : Extent
+    station   : str
+
+    @property
+    def item(self) -> Item:
+        """
+        Writes the fetch as a row of the ledger `tidemark fetch gauges`
+        prints, the gauge, the readings it added, and the days of the first
+        and the newest reading the series holds.
+        """
+        return Item(
+            count = self.added,
+            label = self.station,
+            link  = self.directory,
+            rest  = self.extent.days
+        )
+
+    @property
+    def status(self) -> Status:
+        """
+        Names the kind of the fetch's status word, a finished step where it
+        added a reading and one that found nothing new otherwise.
+        """
+        return Status.FINISHED if self.added else Status.UNCHANGED
+
+    @property
+    def word(self) -> str:
+        """
+        Names what the fetch did, `Fetched` where it added a reading and
+        `Found` where the series already held every reading the ERDDAP
+        publishes.
+        """
+        return "Fetched" if self.added else "Found"
 
 
 class Range(BaseModel, extra="forbid", frozen=True):
@@ -760,27 +801,15 @@ class Series(BaseModel, extra="forbid", frozen=True):
         """
         return Store()
 
-    def answered(self, asked: Range, request: ErddapRequest) -> str:
+    def answered(self, asked: Range, request: ErddapRequest) -> Fetch:
         """
         Saves the ERDDAP's answer to `asked`, which `request` asks for,
-        among the gauge's ranges, as `Ranges.save` sets out.
-
-        Returns:
-            The line `tidemark fetch gauges` prints for this gauge, naming
-            how many readings the answer holds and the days the gauge's
-            ranges now hold readings over.
+        among the gauge's ranges, as `Ranges.save` sets out, an answer
+        holding no reading leaving the readings held in place.
         """
-        if (answer := self.ranges.save(asked, request)) is None:
-            return (
-                f"Kept the readings of {self.station} in place, since the ERDDAP "
-                f"answered with none from {asked.start:%Y-%m-%d %H:%M} UTC on, "
-                f"holding {self.ranges.extent.holding}"
-            )
+        answer = self.ranges.save(asked, request)
 
-        return (
-            f"Fetched {answer.rows:,} {'reading' if answer.rows == 1 else 'readings'} "
-            f"of {self.station}, holding {self.ranges.extent.holding}"
-        )
+        return self.fetched(answer.rows if answer else 0)
 
     def caught(
         self,
@@ -788,7 +817,7 @@ class Series(BaseModel, extra="forbid", frozen=True):
         now     : datetime,
         request : ErddapRequest,
         runs    : list[Range]
-    ) -> str:
+    ) -> Fetch:
         """
         Fetches each run of days that differs, the run reaching past
         `last`, the newest reading held, up to `now` as a range of its
@@ -796,16 +825,9 @@ class Series(BaseModel, extra="forbid", frozen=True):
         `Ranges.patch` sets out.
 
         Returns:
-            The line `tidemark fetch gauges` prints for this gauge, naming
-            how many readings the answers hold and the days the gauge's
-            ranges now hold readings over.
+            What the fetch added, nothing where no run of days differs or
+            the ERDDAP answered every run with no reading.
         """
-        if not runs:
-            return (
-                f"Found nothing new for {self.station}, "
-                f"holding {self.ranges.extent.holding}"
-            )
-
         fetched = 0
 
         for run in runs:
@@ -815,19 +837,9 @@ class Series(BaseModel, extra="forbid", frozen=True):
             else:
                 fetched += self.ranges.patch(request, run)
 
-        if not fetched:
-            return (
-                f"Kept the readings of {self.station} in place, since the ERDDAP "
-                f"answered with none from {runs[0].start:%Y-%m-%d %H:%M} UTC on, "
-                f"holding {self.ranges.extent.holding}"
-            )
+        return self.fetched(fetched)
 
-        return (
-            f"Fetched {fetched:,} {'reading' if fetched == 1 else 'readings'} "
-            f"of {self.station}, holding {self.ranges.extent.holding}"
-        )
-
-    def fetch(self, *, refresh: bool = False) -> str:
+    def fetch(self, *, refresh: bool = False) -> Fetch:
         """
         Fetches the readings the gauge lacks from the NERACOOS ERDDAP into
         its directory, saving the answer as a file of its own.
@@ -850,8 +862,8 @@ class Series(BaseModel, extra="forbid", frozen=True):
                      every range the gauge holds.
 
         Returns:
-            The line `tidemark fetch gauges` prints for this gauge, as
-            `answered` writes it.
+            What the fetch added, beside the extent the series holds after
+            it.
 
         Raises:
             HTTPError: When the server refuses a query the columns the
@@ -881,6 +893,18 @@ class Series(BaseModel, extra="forbid", frozen=True):
                 raise
 
             return self.answered(Range.whole(now), request)
+
+    def fetched(self, added: int) -> Fetch:
+        """
+        Records a fetch of this gauge that added `added` readings, beside
+        the extent its ranges hold now.
+        """
+        return Fetch(
+            added     = added,
+            directory = self.directory,
+            extent    = self.ranges.extent,
+            station   = self.station
+        )
 
     def frame(self, span: Days) -> SeriesFrame:
         """

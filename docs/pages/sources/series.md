@@ -50,7 +50,7 @@ The ERDDAP answers a tally as CSV, since its Parquet response to an `orderBy` fi
 - A gauge that publishes other columns than its `manifest.json` names, such as one that starts publishing a flag, is fetched whole again, so every range carries the same columns.
 - A fetch or a join that stops partway, or an answer that is not Parquet, leaves no file under a range's name, so the next fetch asks again.
 - A gauge whose dataset holds no reading keeps its series as an empty table.
-- An answer holding no reading leaves the readings a gauge holds in place, whether it answers the days reaching past the newest reading or an earlier day whose tally differs, and the fetch names the gauge and the instant it asked from.
+- An answer holding no reading leaves the readings a gauge holds in place, whether it answers the days reaching past the newest reading or an earlier day whose tally differs, and the gauge's row in the ledger the fetch prints reads `Found`, with no reading added.
 
 ### Revised Readings
 

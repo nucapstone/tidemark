@@ -6,7 +6,7 @@ reports under `--check`, and the status each mode exits with.
 from collections.abc import Callable
 from common.cli      import invoke
 from pathlib         import Path
-from pytest          import CaptureFixture, MonkeyPatch, fixture, mark
+from pytest          import MonkeyPatch, fixture, mark
 
 from tidemark.swot.schedule import Schedule
 
@@ -29,7 +29,7 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
         monkeypatch.setattr(
             Schedule,
             "computed",
-            classmethod(lambda cls, config=None: live)
+            classmethod(lambda cls, config=None, progress=None: live)
         )
 
     return point
@@ -38,7 +38,6 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
 @mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
 @mark.usefixtures("scheduled")
 def test_the_schedule_command_exits_on_whether_the_schedule_matches(
-    capsys     : CaptureFixture,
     dropped    : int,
     rebuilding : Rebuilding
 ):
@@ -49,25 +48,24 @@ def test_the_schedule_command_exits_on_whether_the_schedule_matches(
     """
     shipped = Schedule.shipped()
     rebuilding(shipped.model_copy(update={"looks": shipped.looks.slice(dropped)}))
+    result = invoke("schedule", "--check")
 
-    assert invoke("schedule", "--check").code == dropped
-    assert ("looks holds" in capsys.readouterr().out) == bool(dropped)
+    assert result.code == dropped
+    assert ("looks holds" in result.output) == bool(dropped)
 
 
 @mark.usefixtures("data")
-def test_the_schedule_command_refuses_a_fetch_that_kept_no_pass(
-    capsys    : CaptureFixture,
-    scheduled : Path
-):
+def test_the_schedule_command_refuses_a_fetch_that_kept_no_pass(scheduled: Path):
     """
     Asserts that the command exits 1 over a clone that fetched no pass,
-    saying so and writing nothing, so a rebuild never empties the schedule
-    the package ships.
+    printing a failure line that names the fetch to run and writing nothing,
+    so a rebuild never empties the schedule the package ships.
     """
     before = (scheduled / "looks.parquet").read_bytes()
+    result = invoke("schedule")
 
-    assert invoke("schedule").code == 1
-    assert "kept no pass" in capsys.readouterr().out
+    assert result.code == 1
+    assert result.reported.endswith("holds no pass · mise run data:fetch:swot")
     assert (scheduled / "looks.parquet").read_bytes() == before
 
 
@@ -76,9 +74,9 @@ def test_the_schedule_command_writes_only_when_it_is_not_checking(
     scheduled  : Path
 ):
     """
-    Asserts that a rebuild writes the schedule it computed and names the
-    looks it wrote, and that the check mode leaves every file as it found
-    it.
+    Asserts that a rebuild writes the schedule it computed and closes on a
+    ledger counting the looks it wrote, and that the check mode leaves every
+    file as it found it.
     """
     shipped = Schedule.shipped()
     looks   = shipped.looks.slice(1)
@@ -88,7 +86,8 @@ def test_the_schedule_command_writes_only_when_it_is_not_checking(
     invoke("schedule", "--check")
 
     assert (scheduled / "looks.parquet").read_bytes() == before
-    assert invoke("schedule").unwrapped == (
-        f"Wrote {len(looks)} looks due, {looks['seen'].sum()} of them held"
-    )
+    assert (
+        f"looks.parquet {len(looks):,} look due {looks['seen'].sum():,} held Read "
+        "tidemark.fyi/methods/schedule"
+    ) in invoke("schedule").unwrapped
     assert Schedule.shipped().looks.equals(looks)

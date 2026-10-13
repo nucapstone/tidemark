@@ -8,12 +8,15 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from cyclopts           import Parameter
 from pyarrow            import ArrowInvalid
 from requests           import RequestException
-from rich.progress      import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeRemainingColumn
 from typing             import Annotated
 
-from tidemark.cli.login          import cli, logging_in
+from tidemark.cli.login          import logging_in
+from tidemark.cli.screen         import screen
 from tidemark.credentials.logins import EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.frames      import KEY
+from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Sheet, Unit, documented, indented, relative
+from tidemark.storage.store      import Source, Store
 from tidemark.swot.schemas       import Listing, Subset, Tally
 
 
@@ -36,7 +39,7 @@ def gauges(
             )
         )
     ] = False
-) -> int | None:
+) -> int:
     """
     Fetches each gauge's water level series from the NERACOOS ERDDAP into
     `data/gauges/`, from its first reading to now, two gauges at a time.
@@ -46,12 +49,14 @@ def gauges(
     the readings it holds, fetches only the days that differ, and joins the
     files those fetches leave into one once they span 30 days or number 30.
 
-    Prints one line for each gauge as its series lands, naming how many
-    readings it fetched and the days its series now spans, and one line
-    for each gauge the server refused or answered with a file that is not
-    Parquet, then exits 1 once every other gauge is fetched. Prints one line
-    for each name the station catalog lists no ERDDAP series under, beside a
-    line naming the gauges it does, and exits 1 without fetching anything.
+    Prints a ledger row for each gauge as its series lands, naming how many
+    readings it fetched and the days of the first and the newest reading
+    its series holds, and closes on the total fetched beside the time the
+    command took. Prints a failure line for each gauge the server refused
+    or answered with a file that is not Parquet, then exits 1 once every
+    other gauge is fetched. Prints a failure line for each name the station
+    catalog lists no ERDDAP series under, over a line listing the gauges it
+    does, and exits 1 without fetching anything.
 
     Examples:
         Fetch what each gauge's series lacks, from its first reading to now:
@@ -72,32 +77,90 @@ def gauges(
         mise run data:fetch:gauges -- --refresh
         ```
     """
+    shown   = screen()
     catalog = Catalog.shipped()
+    page    = documented("reference/commands#tidemark-fetch-gauges")
 
     if unpublished := catalog.unpublished(*gauges):
-        print("\n".join(unpublished))
+        shown.errors.print(
+            *(
+                Failure(
+                    item    = name,
+                    link    = page,
+                    problem = "no series on the ERDDAP",
+                    remedy  = "mise run data:fetch:gauges -- GAUGE"
+                )
+                for name in unpublished
+            ),
+            Choices(names=tuple(catalog.erddap[KEY]), word="Gauges")
+        )
         return 1
 
-    failed: list[str] = []
+    folder = Store().directory(Source.GAUGES)
+    series = catalog.series(*gauges)
+    sheet  = Sheet(
+        heads  = ("gauge", "fetched", "from", "to"),
+        widths = (
+            max(len(relative(folder)), *(len(each.station) for each in series)),
+            9, 10, 10
+        )
+    )
+    failed = []
+    added  = 0
+
+    shown.console.print(indented(sheet))
 
     # The NERACOOS ERDDAP processes two requests at once from one address by default.
     with ThreadPoolExecutor(2) as workers:
         fetches = {
-            series.station: workers.submit(series.fetch, refresh=refresh)
-            for series in catalog.series(*gauges)
+            each.station: workers.submit(each.fetch, refresh=refresh)
+            for each in series
         }
 
-        for station, fetched in fetches.items():
+        for station, fetching in shown.track(
+            fetches.items(),
+            unit = Unit.GAUGE,
+            word = "Fetching"
+        ):
             try:
-                print(fetched.result())
+                fetched = fetching.result()
             except (ArrowInvalid, RequestException) as error:
-                cli().error_console.print(f"{station} failed to fetch: {error}")
-                failed.append(station)
+                failed.append(
+                    Failure(
+                        item    = station,
+                        link    = page,
+                        problem = str(error),
+                        remedy  = f"mise run data:fetch:gauges -- {station}"
+                    )
+                )
+                continue
 
-    return 1 if failed else None
+            added += fetched.added
+            shown.console.print(
+                indented(
+                    sheet.row(fetched.item),
+                    status = fetched.status,
+                    word   = fetched.word
+                )
+            )
+
+    shown.console.print(
+        indented(
+            sheet.row(
+                Item(count=added, label=relative(folder), link=folder),
+                taken = shown.taken
+            )
+        ),
+        Guide(read="sources/series")
+    )
+    if failed:
+        shown.errors.print(*failed)
+        return 1
+
+    return 0
 
 
-def swot(*, threads: int = 64) -> int | str:
+def swot(*, threads: int = 64) -> int:
     """
     Fetches every SWOT pass within reach of a gauge in the station catalog,
     from the first pass the collection holds to the newest, keeping every
@@ -113,8 +176,10 @@ def swot(*, threads: int = 64) -> int | str:
     file each pass is read from, and the reach are the ones the settings
     name.
 
-    Prints how many passes it listed, fetched, and kept, and how many
-    samples it wrote and where, and exits 1 when:
+    Closes on the folder it fetched into beside the time the command took,
+    over a ledger counting the passes it listed, fetched, kept, and found
+    empty, and the samples it wrote, and prints a failure line and exits
+    1 when:
 
     - Earthdata lists no pass over the box around every gauge's reach
     - A pass has to be fetched, no login is saved, and no terminal is
@@ -140,63 +205,80 @@ def swot(*, threads: int = 64) -> int | str:
         mise run data:fetch:swot -- --threads 256
         ```
     """
-    subset  = Subset.over()
-    listing = Listing.searched(subset)
+    shown  = screen()
+    subset = Subset.over()
+
+    with shown.waiting("Listing"):
+        listing = Listing.searched(subset)
 
     if not listing:
-        cli().error_console.print(
-            f"NASA Earthdata lists no SWOT pass {subset.reach.over}"
+        shown.errors.print(
+            Failure(
+                item    = subset.short_name,
+                link    = documented("methods/graph#every-setting-declared-once"),
+                problem = f"lists no pass {subset.reach.over}",
+                remedy  = "set collection-short-name under [tool.tidemark]"
+            )
         )
         return 1
 
     subset.prepare()
-    absent  = subset.absent(listing)
-    console = cli().console
+    absent = subset.absent(listing)
 
     if absent:
         with logging_in(EarthdataLogin) as login:
             if line := login.obtained():
-                console.print(line)
+                shown.console.print(line)
 
     with ProcessPoolExecutor() as cores:
-        with Progress(
-            TextColumn("{task.description}"),
-            BarColumn(),
-            MofNCompleteColumn(),
-            TimeRemainingColumn(),
-            console   = console,
-            disable   = not (absent and console.is_terminal),
-            transient = True
-        ) as progress:
-            failed = [
-                granule
-                for granule, error in progress.track(
-                    subset.fetched(cores, absent, threads),
-                    description = "Fetching passes",
-                    total       = len(absent)
-                )
-                if error is not None
-            ]
+        failed = [
+            granule
+            for granule, error in shown.track(
+                subset.fetched(cores, absent, threads),
+                total = len(absent),
+                unit  = Unit.PASS,
+                word  = "Fetching"
+            )
+            if error is not None
+        ]
 
         subset.prune(listing)
 
         if not subset.passes:
-            cli().error_console.print(
-                f"Every one of the {len(absent):,} passes listed failed to fetch"
-            )
+            shown.errors.print(unfetched(len(absent)))
             return 1
 
-        tally = Tally.counted(
-            absent  = absent,
-            failed  = failed,
-            listing = listing,
-            samples = subset.write(cores),
-            subset  = subset
-        )
+        with shown.waiting("Writing"):
+            tally = Tally.counted(
+                absent  = absent,
+                failed  = failed,
+                listing = listing,
+                samples = subset.write(cores),
+                subset  = subset
+            )
+
+    shown.closed(
+        guide = Guide(next="mise run data:schedule", read="sources/swot"),
+        sheet = tally.ledger,
+        where = subset.directory,
+        word  = "Fetched"
+    )
 
     if tally.failed:
-        console.print(tally.line)
-        cli().error_console.print(tally.shortfall)
+        shown.errors.print(unfetched(tally.failed))
         return 1
 
-    return tally.line
+    return 0
+
+
+def unfetched(passes: int) -> Failure:
+    """
+    Writes the failure a SWOT fetch closes on where `passes` passes failed
+    to fetch, which the next fetch requests again.
+    """
+    return Failure(
+        item    = f"{passes:,} {Unit.PASS.counted(passes)}",
+        link    = documented("reference/commands#tidemark-fetch-swot"),
+        problem = "failed to fetch",
+        remedy  = "mise run data:fetch:swot"
+    )

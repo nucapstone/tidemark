@@ -14,6 +14,7 @@ from common.steps  import Coverage, HEIGHT, HeightSchema, MODULE
 from gc            import collect
 from hamilton.data_quality.base import DataValidationError
 from importlib      import import_module, reload
+from io             import StringIO
 from loguru         import logger
 from pathlib        import Path
 from polars         import DataFrame, read_parquet
@@ -22,11 +23,13 @@ from pytest         import MonkeyPatch, fixture, mark, raises
 from sqlite3        import ProgrammingError
 from threading      import Thread
 
-from tidemark.pipeline.config  import PipelineConfig
-from tidemark.pipeline.graph   import Graph, checked
-from tidemark.pipeline.runs    import Recorder
-from tidemark.pipeline.schemas import CachedStep
-from tidemark.storage.store    import Store
+from tidemark.identity.schemas  import Terminal
+from tidemark.identity.terminal import Item, Screen, Sheet, relative
+from tidemark.pipeline.config   import PipelineConfig
+from tidemark.pipeline.graph    import Graph, checked
+from tidemark.pipeline.runs     import Recorder
+from tidemark.pipeline.schemas  import CachedStep
+from tidemark.storage.store     import Store
 
 
 @fixture
@@ -80,12 +83,29 @@ def test_every_table_the_package_ships_is_checked_against_its_schema(step: str):
     assert f"{step}_pandera_schema_validator" in built().nodes
 
 
-def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
+def test_a_graph_counts_each_node_it_runs_on_the_bar_it_is_handed(
+    config      : PipelineConfig,
+    monkeypatch : MonkeyPatch
+):
     """
-    Asserts that a graph naming no module declares no step, which is the
-    graph each module of steps joins as it lands.
+    Asserts that a graph handed Hamilton's progress hook runs it beside its
+    steps, the bar counting every node the run computes, in the singular for
+    a run of one.
     """
-    assert Graph(config=config, modules=()).declared == []
+    console = Terminal.shipped().console(
+        color_system      = "truecolor",
+        file              = StringIO(),
+        force_interactive = True,
+        force_terminal    = True,
+        width             = 80
+    )
+    monkeypatch.setenv("TERM", "xterm-256color")
+    hook  = Screen(console=console, errors=console).computing()
+    graph = Graph.over(config, MODULE, progress=hook)
+    graph.compute("granules")
+
+    assert graph.adapters == [hook]
+    assert "1 of 1 node " in console.file.getvalue()
 
 
 @mark.usefixtures("data")
@@ -131,18 +151,12 @@ def test_a_moved_setting_recomputes_the_step_that_reads_it():
     assert recomputed("SECOND_COLLECTION") == {"samples_path"}
 
 
-def test_a_parquet_kept_result_comes_back_as_the_step_produced_it(
-    config: PipelineConfig
-):
+def test_a_graph_over_no_module_declares_nothing(config: PipelineConfig):
     """
-    Asserts that a second run reads back a step kept as Parquet rather than
-    computing it again, and that the frame it reads carries the same schema
-    and the same values as the first run's.
+    Asserts that a graph naming no module declares no step, which is the
+    graph each module of steps joins as it lands.
     """
-    graphs = [Graph.over(config, MODULE) for _ in range(2)]
-
-    assert_frame_equal(*(graph.compute("samples")["samples"] for graph in graphs))
-    assert "samples" not in graphs[1].executed
+    assert Graph(config=config, modules=()).declared == []
 
 
 @mark.usefixtures("clone")
@@ -162,32 +176,39 @@ def test_a_recorded_run_writes_each_table_it_derives_into_its_directory(
     assert_frame_equal(read_parquet(directory / "counts.parquet"), results["counts"])
 
 
-def test_a_rerun_recomputes_only_what_the_disabled_fetch_forces(config: PipelineConfig):
+def test_a_ledger_counts_the_steps_a_run_computed_and_read_back(config: PipelineConfig):
     """
-    Asserts that a second run reads the validated frame and the saved file
-    back from the cache, computing again only the step reading the fetch,
-    whose caching is disabled so `data/` stays the one copy of a fetched
-    file.
+    Asserts that the ledger of a run over one step counts that step as
+    computed, none as read back from the cache it names, and no table saved,
+    since a graph leaving `recorded` unset keeps no record to save into.
     """
-    recomputed = {entry.step for entry in run_twice(config) if entry.recomputed}
+    graph = Graph.over(config, MODULE)
 
-    assert "samples_raw"   in recomputed
-    assert "samples"       not in recomputed
-    assert "saved_samples" not in recomputed
-
-
-def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineConfig):
-    """
-    Asserts each step brings its own opening paragraph, with the wrapping
-    closed up and the full stop dropped, so the drawing takes its words from
-    the package.
-    """
-    named = {step.name: step.says for step in Graph.over(config, MODULE).shape}
-
-    assert named["granules"] == (
-        "Lists one granule name per pass, standing in for a fetch whose files "
-        "sit under `data/`"
+    assert graph.ledger(graph.compute("granules")) == Sheet.counts(
+        [
+            Item(count=1, label="computed", rest=("step",)),
+            Item(
+                count = 0,
+                label = "read back",
+                rest  = ("step", f"from {relative(Graph.destination())}")
+            ),
+            Item(count=0, label="saved", rest=("table",))
+        ]
     )
+
+
+def test_a_parquet_kept_result_comes_back_as_the_step_produced_it(
+    config: PipelineConfig
+):
+    """
+    Asserts that a second run reads back a step kept as Parquet rather than
+    computing it again, and that the frame it reads carries the same schema
+    and the same values as the first run's.
+    """
+    graphs = [Graph.over(config, MODULE) for _ in range(2)]
+
+    assert_frame_equal(*(graph.compute("samples")["samples"] for graph in graphs))
+    assert "samples" not in graphs[1].executed
 
 
 @mark.usefixtures("data")
@@ -260,6 +281,48 @@ def test_a_step_naming_config_receives_it():
     assert results["granules"] == ["PROBE_COLLECTION_000", "PROBE_COLLECTION_001"]
 
 
+def test_a_rerun_recomputes_only_what_the_disabled_fetch_forces(config: PipelineConfig):
+    """
+    Asserts that a second run reads the validated frame and the saved file
+    back from the cache, computing again only the step reading the fetch,
+    whose caching is disabled so `data/` stays the one copy of a fetched
+    file.
+    """
+    recomputed = {entry.step for entry in run_twice(config) if entry.recomputed}
+
+    assert "samples_raw"   in recomputed
+    assert "samples"       not in recomputed
+    assert "saved_samples" not in recomputed
+
+
+def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineConfig):
+    """
+    Asserts each step brings its own opening paragraph, with the wrapping
+    closed up and the full stop dropped, so the drawing takes its words from
+    the package.
+    """
+    named = {step.name: step.says for step in Graph.over(config, MODULE).shape}
+
+    assert named["granules"] == (
+        "Lists one granule name per pass, standing in for a fetch whose files "
+        "sit under `data/`"
+    )
+
+
+@mark.usefixtures("clone")
+def test_a_ledger_counts_each_table_a_recorded_run_saved(config: PipelineConfig):
+    """
+    Asserts that the ledger of a recorded run over every step counts each
+    table the run saved into its own directory, one for each saver the graph
+    names.
+    """
+    graph  = Graph.over(config, recorded=True)
+    counts = {item.label: item.count for item in graph.ledger(graph.compute()).items}
+
+    assert counts["computed"] == len(graph.declared)
+    assert counts["saved"] == len(graph.saved) > 0
+
+
 def test_a_step_returning_a_table_no_schema_names_is_refused():
     """
     Asserts that `checked` refuses a step whose return annotation names no
@@ -275,30 +338,6 @@ def test_a_step_returning_a_table_no_schema_names_is_refused():
 
     with raises(TypeError, match="bare returns no table a schema names"):
         checked(bare)
-
-
-def test_a_summary_names_no_record_where_the_graph_keeps_none(config: PipelineConfig):
-    """
-    Asserts that a graph leaving `recorded` unset tallies a run without
-    naming a record, since it keeps none.
-    """
-    graph = Graph.over(config, MODULE)
-
-    assert "recorded" not in graph.summary(graph.compute("granules"))
-
-
-@mark.usefixtures("clone")
-def test_a_summary_names_the_run_a_recorded_graph_recorded(config: PipelineConfig):
-    """
-    Asserts that the line a recorded graph tallies a run with ends on that
-    run's own directory, named for the identifier Hamilton's tracker gave
-    the run.
-    """
-    graph   = Graph.over(config, recorded=True)
-    summary = graph.summary(graph.compute("stations"))
-
-    assert summary.startswith("Returned 1 of the graph's steps")
-    assert summary.endswith(f"recorded under {graph.recorder.run_directory}")
 
 
 def test_cached_names_the_file_each_step_kept(config: PipelineConfig):

@@ -13,15 +13,15 @@ from common.granules    import Archive, listed
 from concurrent.futures import ThreadPoolExecutor
 from importlib          import import_module
 from pyarrow            import ArrowInvalid
-from pytest             import CaptureFixture, MonkeyPatch, fixture, mark
+from pytest             import MonkeyPatch, fixture, mark
 from requests           import HTTPError
-from rich.progress      import Progress
+from rich.progress      import Progress, TaskID
 from threading          import Barrier
 from unittest.mock      import MagicMock
 
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY
-from tidemark.gauges.series  import Series
+from tidemark.gauges.series  import Extent, Fetch, Series
 from tidemark.storage.store  import Store
 from tidemark.swot.schemas   import Granule, Listing
 
@@ -53,13 +53,13 @@ def fetching(monkeypatch: MonkeyPatch) -> list[Asked]:
     """
     asked: list[Asked] = []
 
-    def fetch(series: Series, *, refresh: bool) -> str:
+    def fetch(series: Series, *, refresh: bool) -> Fetch:
         """
-        Records what `series` was fetched with and returns the line a fetch
-        of it prints.
+        Records what `series` was fetched with and returns a fetch of it
+        that added one reading.
         """
         asked.append((series.station, refresh))
-        return f"Fetched {series.station}"
+        return landed(series)
 
     monkeypatch.setattr(Series, "fetch", fetch)
 
@@ -119,68 +119,41 @@ def threaded(monkeypatch: MonkeyPatch):
     )
 
 
-def test_fetch_fetches_each_named_gauge_and_prints_its_line_in_turn(
-    capsys   : CaptureFixture,
-    fetching : list[Asked]
-):
+def landed(series: Series) -> Fetch:
     """
-    Asserts that each gauge named on the command line is fetched once,
-    however often it is named, with the refresh the flag gives, and that the
-    line each fetch returns is printed in the order the gauges were first
-    named.
+    Writes a fetch of `series` that added one reading to a series holding
+    none before it.
     """
-    result = invoke(
-        "fetch",
-        "gauges",
-        "USGS_tide_Saco_ME",
-        "Hohonu_tide_Bath_ME",
-        "USGS_tide_Saco_ME",
-        "--refresh"
+    return Fetch(
+        added     = 1,
+        directory = series.directory,
+        extent    = Extent(first=None, last=None, rows=1),
+        station   = series.station
     )
 
-    assert result.code == 0
-    assert capsys.readouterr().out.splitlines() == [
-        "Fetched USGS_tide_Saco_ME", "Fetched Hohonu_tide_Bath_ME"
-    ]
-    assert sorted(fetching) == [
-        ("Hohonu_tide_Bath_ME", True),
-        ("USGS_tide_Saco_ME", True)
-    ]
 
-
-def test_fetch_fetches_two_gauges_at_a_time(monkeypatch: MonkeyPatch):
+def ledger(
+    *,
+    fetched : int,
+    samples : int,
+    empty   : int = 0,
+    failed  : int = 0,
+    kept    : int = 0
+) -> str:
     """
-    Asserts that the gauges are fetched through a pool of two workers, and
-    that two fetches run at once, each waiting for the other to start before
-    either finishes.
+    Writes the rows of the ledger a fetch of the two passes `granules` lists
+    closes on, as `CliRun.unwrapped` reads them.
     """
-    sizes  = []
-    paired = Barrier(2, timeout=10)
-
-    class Pool(ThreadPoolExecutor):
-        """
-        A pool recording how many workers it was opened with.
-        """
-
-        def __init__(self, max_workers: int):
-            """
-            Records `max_workers` and opens the pool.
-            """
-            sizes.append(max_workers)
-            super().__init__(max_workers)
-
-    def fetch(series: Series, **_) -> str:
-        """
-        Waits for a second fetch to join this one.
-        """
-        paired.wait()
-        return f"Fetched {series.station}"
-
-    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "ThreadPoolExecutor", Pool)
-    monkeypatch.setattr(Series, "fetch", fetch)
-
-    assert invoke("fetch", "gauges", *Catalog.shipped().erddap[KEY][:4]).code == 0
-    assert sizes == [2]
+    return " ".join(
+        [
+            "listed 2 pass over 50 km reaches",
+            f"fetched {fetched} pass",
+            f"kept {kept} pass from an earlier fetch",
+            f"empty {empty} pass no sample in reach",
+            *([f"failed {failed} pass"] if failed else []),
+            f"samples.parquet {samples} sample"
+        ]
+    )
 
 
 @mark.parametrize(
@@ -192,62 +165,87 @@ def test_fetch_fetches_two_gauges_at_a_time(monkeypatch: MonkeyPatch):
     ids = ["not parquet", "refused"]
 )
 def test_fetch_names_a_gauge_that_failed_and_fetches_every_other(
-    capsys      : CaptureFixture,
     failure     : Exception,
     monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that a gauge whose fetch the server refused, or answered with
-    a file that is not Parquet, is named on a line of its own while every
-    gauge after it is still fetched and printed, and that the command then
-    exits 1.
+    Asserts that a gauge whose fetch the server refused, or answered with a
+    file that is not Parquet, is named on a failure line of its own, beside
+    the fetch that tries it again, while every gauge after it is still
+    fetched and printed, and that the command then exits 1.
     """
-    def fetch(series: Series, *, refresh: bool) -> str:
+    def fetch(series: Series, *, refresh: bool) -> Fetch:
         """
         Fails the Saco gauge and fetches any other.
         """
         if series.station == "USGS_tide_Saco_ME":
             raise failure
-        return f"Fetched {series.station}"
+        return landed(series)
 
     monkeypatch.setattr(Series, "fetch", fetch)
     result = invoke("fetch", "gauges", "USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME")
 
     assert result.code == 1
-    assert result.reported == f"USGS_tide_Saco_ME failed to fetch: {failure}"
-    assert capsys.readouterr().out.splitlines() == ["Fetched Hohonu_tide_Bath_ME"]
+    assert result.reported == (
+        f"Failed ▌ USGS_tide_Saco_ME {failure} · mise run data:fetch:gauges -- "
+        "USGS_tide_Saco_ME"
+    )
+    assert "Fetched Hohonu_tide_Bath_ME 1" in result.unwrapped
+    assert "USGS_tide_Saco_ME" not in result.unwrapped
 
 
-def test_fetch_refuses_a_gauge_the_erddap_publishes_no_series_for(
-    capsys   : CaptureFixture,
-    fetching : list[Asked]
+def test_fetch_counts_gauges_in_its_progress_bar(
+    fetching    : list[Asked],
+    monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that a name the catalog files no ERDDAP series under, a NOAA
-    station among them, exits 1 naming it beside the gauges the ERDDAP does
-    publish, and that nothing is fetched, not even the names it knows.
+    Asserts that the bar a gauge fetch draws counts every gauge it fetches,
+    under `Fetching`.
     """
-    assert invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_8418150").code == 1
+    opened = []
+    adding = Progress.add_task
 
-    printed = capsys.readouterr().out.splitlines()
+    def add_task(self: Progress, description: str, **given: object) -> TaskID:
+        """
+        Records what the bar opens a task for before opening it.
+        """
+        opened.append((description, given["total"]))
+        return adding(self, description, **given)
 
-    assert printed[0] == "NWLON_8418150 has no series on the ERDDAP"
-    assert printed[1].startswith("The ERDDAP publishes Greenstream_tide_ME_BKS, ")
-    assert fetching == []
+    monkeypatch.setattr(Progress, "add_task", add_task)
+    invoke("fetch", "gauges", "USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME")
+
+    assert opened == [("Fetching", 2)]
 
 
-def test_fetch_without_a_name_fetches_every_gauge_the_erddap_publishes_whole(
+def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
     fetching: list[Asked]
 ):
     """
-    Asserts that naming no gauge fetches every gauge whose series the
-    NERACOOS ERDDAP publishes, each from its first reading and without
-    a refresh.
+    Asserts that each gauge named on the command line is fetched once,
+    however often it is named, with the refresh the flag gives, and that the
+    row each fetch lands as prints under the column names in the order the
+    gauges were first named.
     """
-    invoke("fetch", "gauges")
+    result = invoke(
+        "fetch",
+        "gauges",
+        "USGS_tide_Saco_ME",
+        "Hohonu_tide_Bath_ME",
+        "USGS_tide_Saco_ME",
+        "--refresh"
+    )
 
+    assert result.code == 0
+    assert result.errors == ""
+    assert [line.rstrip() for line in result.output.splitlines()[2:4]] == [
+        f"  Fetched   {station:<19}{' ' * 11}1"
+        for station in ("USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME")
+    ]
+    assert result.unwrapped.endswith("2 0:00:00 Read tidemark.fyi/sources/series")
     assert sorted(fetching) == [
-        (station, False) for station in sorted(Catalog.shipped().erddap[KEY])
+        ("Hohonu_tide_Bath_ME", True),
+        ("USGS_tide_Saco_ME", True)
     ]
 
 
@@ -268,14 +266,13 @@ def test_fetching_again_downloads_only_the_passes_that_failed(
     result = invoke("fetch", "swot")
 
     assert failed.code == 1
-    assert "fetching 1 and keeping 0 from an earlier fetch" in failed.unwrapped
+    assert ledger(failed=1, fetched=1, samples=6) in failed.unwrapped
     assert failed.reported == (
-        "1 of the passes listed failed to fetch, and the next fetch requests them "
-        "again"
+        "Failed ▌ 1 pass failed to fetch · mise run data:fetch:swot"
     )
     assert result.code == 0
     assert archive.asked == [granules[1].name]
-    assert "fetching 1 and keeping 1 from an earlier fetch" in result.unwrapped
+    assert ledger(fetched=1, kept=1, samples=12) in result.unwrapped
 
 
 @mark.usefixtures("archive", "listing", "threaded")
@@ -290,10 +287,7 @@ def test_fetching_again_keeps_every_pass_without_logging_in(authenticate: MagicM
     result = invoke("fetch", "swot")
 
     assert result.code == 0
-    assert (
-        "fetching 0 and keeping 2 from an earlier fetch, where 0 hold no sample "
-        "within reach, and wrote 12 samples"
-    ) in result.unwrapped
+    assert ledger(fetched=0, kept=2, samples=12) in result.unwrapped
 
 
 @mark.usefixtures("archive", "listing", "prompted", "terminal", "threaded")
@@ -309,7 +303,7 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved():
     assert "Logged in to NASA Earthdata as jybbs, with a token that expires on" in (
         result.unwrapped
     )
-    assert "Listed 2" in result.unwrapped
+    assert ledger(fetched=2, samples=12) in result.unwrapped
 
 
 @mark.usefixtures("listing", "terminal", "typed")
@@ -326,7 +320,7 @@ def test_fetching_at_a_terminal_stops_on_a_login_earthdata_rejects(
     result = invoke("fetch", "swot")
 
     assert result.code == 1
-    assert result.reported.startswith(
+    assert result.refused.startswith(
         "NASA Earthdata rejected the login typed at the prompt (rejected), so "
         "nothing was written."
     )
@@ -347,7 +341,7 @@ def test_fetching_counts_a_pass_holding_no_sample_within_reach(
     result         = invoke("fetch", "swot")
 
     assert result.code == 0
-    assert "where 1 hold no sample within reach, and wrote 6" in result.unwrapped
+    assert ledger(empty=1, fetched=2, samples=6) in result.unwrapped
 
 
 @mark.usefixtures("listing", "threaded")
@@ -394,11 +388,7 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     fetched = data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
 
     assert result.code == 0
-    assert result.unwrapped.startswith(
-        "Listed 2 passes over the box around every gauge's 50 km reach, "
-        "fetching 2 and keeping 0 from an earlier fetch, where 0 hold no "
-        "sample within reach, and wrote 12 samples to"
-    )
+    assert ledger(fetched=2, samples=12) in result.unwrapped
     assert sorted(path.name for path in fetched.iterdir()) == [
         *sorted(granule.name for granule in granules),
         "manifest.json", "samples.parquet"
@@ -415,26 +405,45 @@ def test_fetching_refuses_a_login_earthdata_rejects(authenticate: MagicMock):
     result = invoke("fetch", "swot")
 
     assert result.code == 1
-    assert result.reported.startswith(
+    assert result.refused.startswith(
         "NASA Earthdata rejected the saved login (invalid_credentials), so nothing was "
         "downloaded."
     )
 
 
-def test_fetching_refuses_when_earthdata_lists_no_pass(
-    data    : Store,
-    listing : Searching
-):
+def test_fetch_fetches_two_gauges_at_a_time(monkeypatch: MonkeyPatch):
     """
-    Asserts that a search listing no pass over the box around the gauges
-    writes nothing and exits 1, naming the reach.
+    Asserts that the gauges are fetched through a pool of two workers, and
+    that two fetches run at once, each waiting for the other to start before
+    either finishes.
     """
-    listing([])
-    result = invoke("fetch", "swot")
+    sizes  = []
+    paired = Barrier(2, timeout=10)
 
-    assert result.code == 1
-    assert result.reported.startswith("NASA Earthdata lists no SWOT pass over the box")
-    assert not (data.root / "swot").exists()
+    class Pool(ThreadPoolExecutor):
+        """
+        A pool recording how many workers it was opened with.
+        """
+
+        def __init__(self, max_workers: int):
+            """
+            Records `max_workers` and opens the pool.
+            """
+            sizes.append(max_workers)
+            super().__init__(max_workers)
+
+    def fetch(series: Series, **_) -> Fetch:
+        """
+        Waits for a second fetch to join this one.
+        """
+        paired.wait()
+        return landed(series)
+
+    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "ThreadPoolExecutor", Pool)
+    monkeypatch.setattr(Series, "fetch", fetch)
+
+    assert invoke("fetch", "gauges", *Catalog.shipped().erddap[KEY][:4]).code == 0
+    assert sizes == [2]
 
 
 @mark.usefixtures("listing", "threaded")
@@ -451,7 +460,9 @@ def test_fetching_refuses_when_every_download_fails(
     result          = invoke("fetch", "swot")
 
     assert result.code == 1
-    assert result.reported == "Every one of the 2 passes listed failed to fetch"
+    assert result.reported == (
+        "Failed ▌ 2 passes failed to fetch · mise run data:fetch:swot"
+    )
     assert not list(data.root.rglob("samples.parquet"))
 
 
@@ -468,8 +479,8 @@ def test_fetching_refuses_without_a_saved_login_where_no_terminal_can_answer(
     result = invoke("fetch", "swot")
 
     assert result.code == 1
-    assert result.reported.startswith(
-        "No NASA Earthdata login is saved, so nothing was downloaded. Run `mise run "
+    assert result.refused.startswith(
+        "No NASA Earthdata login is saved, so nothing was downloaded. · Run `mise run "
         "data:login:earthdata`"
     )
 
@@ -488,8 +499,59 @@ def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
     result = invoke("fetch", "swot")
 
     assert result.code == 0
-    assert (
-        "fetching 2 and keeping 0 from an earlier fetch, where 0 hold no sample "
-        "within reach, and wrote 12 samples"
-    ) in result.unwrapped
+    assert ledger(fetched=2, samples=12) in result.unwrapped
     assert archive.asked == []
+
+
+def test_fetch_refuses_a_gauge_the_erddap_publishes_no_series_for(
+    fetching: list[Asked]
+):
+    """
+    Asserts that a name the catalog files no ERDDAP series under, a NOAA
+    station among them, exits 1 on a failure line naming it, over the gauges
+    the ERDDAP does publish, and that nothing is fetched, not even the names
+    it knows.
+    """
+    result = invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_8418150")
+
+    assert result.code == 1
+    assert result.reported == (
+        "Failed ▌ NWLON_8418150 no series on the ERDDAP · mise run "
+        f"data:fetch:gauges -- GAUGE Gauges {' '.join(Catalog.shipped().erddap[KEY])}"
+    )
+    assert fetching == []
+
+
+def test_fetch_without_a_name_fetches_every_gauge_the_erddap_publishes_whole(
+    fetching: list[Asked]
+):
+    """
+    Asserts that naming no gauge fetches every gauge whose series the
+    NERACOOS ERDDAP publishes, each from its first reading and without
+    a refresh.
+    """
+    invoke("fetch", "gauges")
+
+    assert sorted(fetching) == [
+        (station, False) for station in sorted(Catalog.shipped().erddap[KEY])
+    ]
+
+
+def test_fetching_refuses_when_earthdata_lists_no_pass(
+    data    : Store,
+    listing : Searching
+):
+    """
+    Asserts that a search listing no pass over the box around the gauges
+    writes nothing and exits 1 on a failure line naming the collection, the
+    reach, and the setting that names the collection.
+    """
+    listing([])
+    result = invoke("fetch", "swot")
+
+    assert result.code == 1
+    assert result.reported == (
+        "Failed ▌ SWOT_L2_LR_SSH_D lists no pass over the box around every gauge's 50 "
+        "km reach · set collection-short-name under [tool.tidemark]"
+    )
+    assert not (data.root / "swot").exists()

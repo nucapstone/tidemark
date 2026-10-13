@@ -13,8 +13,9 @@ tidemark login earthdata saved, or through that command's prompt where none is
 saved. The collection, the file each pass is read from, and the reach are the   
 ones the settings name.                                                         
 
-Prints how many passes it listed, fetched, and kept, and how many samples it    
-wrote and where, and exits 1 when:                                              
+Closes on the folder it fetched into beside the time the command took, over a   
+ledger counting the passes it listed, fetched, kept, and found empty, and the   
+samples it wrote, and prints a failure line and exits 1 when:                   
 
  • Earthdata lists no pass over the box around every gauge's reach              
  • A pass has to be fetched, no login is saved, and no terminal is attached to  

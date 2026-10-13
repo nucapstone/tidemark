@@ -7,11 +7,14 @@ The help for `--verbose` sits in its annotation rather than in the `Args`
 block below, for the reason `tidemark.cli.logs` sets out.
 """
 
-from tidemark.cli.logs      import Verbose, listen
-from tidemark.swot.schedule import Schedule
+from tidemark.cli.logs          import Verbose, listen
+from tidemark.cli.screen        import screen
+from tidemark.identity.terminal import Failure, Guide, documented, relative
+from tidemark.storage.store     import Source, Store
+from tidemark.swot.schedule     import Schedule
 
 
-def schedule(*, check: bool = False, verbose: Verbose = False) -> int | str:
+def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
     """
     Rebuilds the pass schedule the package ships from the passes `tidemark
     fetch swot` kept, meaning how many passes cover each gauge, when each
@@ -19,9 +22,11 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int | str:
     km of it, the ground track of each of those passes, and every look due
     at each gauge.
 
-    A rebuild prints a line naming how many looks were due and how many
-    of them the fetched passes hold. Where the fetch has kept no pass, it
-    prints a line saying so and exits 1 without writing anything.
+    A rebuild closes on the folder it wrote beside the time the command
+    took, over a ledger naming each table's file, how many rows it holds,
+    what one row is, and a note read from the table. Where the fetch has
+    kept no pass, it prints a failure line saying so and exits 1 without
+    writing anything.
 
     Args:
         check: Computes the schedule without writing it, prints one line
@@ -42,18 +47,28 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int | str:
         ```
     """
     listen(verbose)
-    live = Schedule.computed()
+    shown = screen()
+    live  = Schedule.computed(progress=shown.computing())
 
     if live.looks.is_empty():
-        print("The fetch has kept no pass, so there is no schedule to rebuild")
+        shown.errors.print(
+            Failure(
+                item    = relative(Store().directory(Source.SWOT)),
+                link    = documented("reference/commands#tidemark-fetch-swot"),
+                problem = "holds no pass",
+                remedy  = "mise run data:fetch:swot"
+            )
+        )
         return 1
 
     if not check:
         live.write()
-        held = live.looks["seen"].sum()
-        return f"Wrote {len(live.looks)} looks due, {held} of them held"
+        shown.closed(
+            guide = Guide(read="methods/schedule"),
+            sheet = live.ledger,
+            where = Schedule.folder(),
+            word  = "Wrote"
+        )
+        return 0
 
-    differences = Schedule.shipped().drift(live)
-    print("\n".join(differences))
-
-    return 1 if differences else 0
+    return shown.drifted(Schedule.shipped().drift(live))

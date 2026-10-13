@@ -16,20 +16,22 @@ from hamilton.caching.adapter import CachingEventType
 from hamilton.driver          import Builder, Driver, Variable
 from hamilton.function_modifiers import IS_DATA_VALIDATOR_TAG, cache, check_output
 from hamilton.io.materialization import MaterializerFactory, to
+from hamilton.plugins.h_rich     import RichProgressBar
 from importlib      import import_module
 from itertools      import chain
 from loguru         import logger
 from pandera.polars import DataFrameModel, DataFrameSchema
 from pathlib        import Path
 from polars         import DataFrame
-from pydantic       import BaseModel
+from pydantic       import BaseModel, InstanceOf
 from typing         import Any, Self, get_args, get_type_hints
 from weakref        import finalize
 
-from tidemark.pipeline.config  import PipelineConfig
-from tidemark.pipeline.runs    import Recorder, Run
-from tidemark.pipeline.schemas import CachedStep, DeclaredStep
-from tidemark.storage.store    import Store
+from tidemark.identity.terminal import Item, Sheet, relative
+from tidemark.pipeline.config   import PipelineConfig
+from tidemark.pipeline.runs     import Recorder, Run
+from tidemark.pipeline.schemas  import CachedStep, DeclaredStep
+from tidemark.storage.store     import Store
 
 # Hamilton's autoload stays off, since it imports an extension for every
 # library installed, so this module loads the polars one its checks and savers use.
@@ -56,22 +58,25 @@ class Graph(BaseModel, extra="forbid"):
     A graph whose `recorded` is set records its run under `data/runs/`
     through Hamilton's experiment tracker, which `tidemark run` alone sets,
     and writes each table `saved` names into the run's own directory, which
-    the tracker moves into around each saver.
+    the tracker moves into around each saver. A graph handed a `progress`
+    hook draws its bar while the steps compute.
     """
 
     config   : PipelineConfig
     modules  : tuple[str, ...] = ("tidemark.gauges.steps", "tidemark.swot.steps")
-    recorded : bool            = False
+    progress : InstanceOf[RichProgressBar] | None = None
+    recorded : bool = False
 
     @property
-    def adapters(self) -> list[Recorder]:
+    def adapters(self) -> list[Recorder | RichProgressBar]:
         """
         Lists the hooks the driver runs beside its steps.
 
         Returns:
-            The `recorder` where the graph has one, and nothing otherwise.
+            The `recorder` and the `progress` hook, each where the graph
+            has one.
         """
-        return [self.recorder] if self.recorder else []
+        return [hook for hook in (self.recorder, self.progress) if hook]
 
     @property
     def builder(self) -> Builder:
@@ -354,11 +359,39 @@ class Graph(BaseModel, extra="forbid"):
             else:
                 yield from self.followed(dependency)
 
+    def ledger(self, results: Mapping[str, object]) -> Sheet:
+        """
+        Counts what a run returned as the ledger `tidemark run` closes
+        on, meaning the steps it computed, the steps it read back from the
+        cache, and the tables it saved into the run's own directory.
+
+        Args:
+            results: What `compute` returned, under each step's name.
+        """
+        computed = len(set(self.executed) & set(results))
+
+        return Sheet.counts(
+            [
+                Item(count=computed, label="computed", rest=("step",)),
+                Item(
+                    count = len(results) - computed,
+                    label = "read back",
+                    rest  = ("step", f"from {relative(self.destination())}")
+                ),
+                Item(
+                    count = len(self.saved.keys() & results.keys()),
+                    label = "saved",
+                    rest  = ("table",)
+                )
+            ]
+        )
+
     @classmethod
     def over(
         cls,
         config   : PipelineConfig | None = None,
         *modules : str,
+        progress : RichProgressBar | None = None,
         recorded : bool = False
     ) -> Self:
         """
@@ -369,6 +402,8 @@ class Graph(BaseModel, extra="forbid"):
                        default each setting declares.
             modules  : The dotted name of each module whose functions define
                        the steps.
+            progress : The hook drawing a bar while the steps compute, or
+                       nothing to draw none.
             recorded : Whether the driver records the run under
                        `data/runs/`.
 
@@ -376,65 +411,24 @@ class Graph(BaseModel, extra="forbid"):
             The graph over `modules`, or over the steps the package ships
             when none is named.
         """
-        settings = config or PipelineConfig()
-
-        return (
-            cls(config=settings, modules=modules, recorded=recorded)
-            if modules else cls(config=settings, recorded=recorded)
-        )
-
-    def summary(self, results: Mapping[str, object]) -> str:
-        """
-        Tallies what a run returned, computed, and read back from the cache.
-
-        Args:
-            results: What `compute` returned, under each step's name.
-
-        Returns:
-            The line `tidemark run` prints, naming how many of the graph's
-            steps the run returned, how many of those it computed rather
-            than read back, where every result sits, and the run's own
-            directory where the graph records one.
-        """
-        computed = len(set(self.executed) & set(results))
-        line     = (
-            f"Returned {len(results)} of the graph's steps, computing {computed} and "
-            f"reading {len(results) - computed} back, with every result under "
-            f"{self.destination()}"
-        )
-
-        return (
-            f"{line} and the run recorded under {self.recorder.run_directory}"
-            if self.recorder else line
+        return cls(
+            config   = config or PipelineConfig(),
+            progress = progress,
+            recorded = recorded,
+            **{"modules": modules} if modules else {}
         )
 
     def unknown(self, *wanted: str) -> list[str]:
         """
-        Writes the lines `tidemark run` prints for each name the graph
-        declares no step for.
-
-        The last line names every step the graph does declare, so a reader
-        who mistyped a name sees what to type instead without running a
-        second command.
-
-        Args:
-            wanted: The names a caller asked to compute.
+        Names each of `wanted` the graph declares no step for.
 
         Returns:
-            Those lines, or an empty list where the graph declares every
-            name.
+            Each such name, in the order given, and an empty list where the
+            graph declares every name.
         """
         declared = self.declared
-        missing  = [
-            f"{name} is not a step this graph declares"
-            for name in wanted
-            if name not in declared
-        ]
 
-        return [
-            *missing,
-            f"The graph declares {', '.join(declared)}"
-        ] if missing else []
+        return [name for name in wanted if name not in declared]
 
 
 def checked(step: Callable) -> Callable:

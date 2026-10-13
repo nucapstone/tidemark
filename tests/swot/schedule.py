@@ -7,20 +7,24 @@ a gauge.
 
 from common.granules import STARTED, whole
 from datetime        import timedelta
+from io              import StringIO
 from math            import pi, radians
 from numpy           import array
 from polars          import col, concat
 from pydantic        import ValidationError
 from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, raises
+from rich.console    import Console
 
-from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import KEY
-from tidemark.geodesy.sphere import Position
-from tidemark.pipeline.graph import Graph
-from tidemark.storage.store  import Store
-from tidemark.swot.frames    import Half
-from tidemark.swot.schedule  import Schedule
-from tidemark.swot.schemas   import Reach, Subset
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.frames     import KEY
+from tidemark.geodesy.sphere    import Position
+from tidemark.identity.terminal import Screen
+from tidemark.pipeline.graph    import Graph
+from tidemark.storage.store     import Store
+from tidemark.swot              import schedule
+from tidemark.swot.frames       import Half
+from tidemark.swot.schedule     import Schedule
+from tidemark.swot.schemas      import Reach, Subset
 
 
 def cells(name: str, table: str) -> list[str]:
@@ -151,14 +155,34 @@ def test_a_schedule_computed_over_no_fetched_pass_holds_no_look():
     assert not computed.counts.is_empty()
 
 
-def test_a_schedule_drifts_nowhere_from_itself():
+def test_a_schedule_computes_through_the_progress_hook_it_is_handed(
+    monkeypatch: MonkeyPatch
+):
     """
-    Asserts that the schedule the package ships reports no table as reading
-    differently from the same schedule.
+    Asserts that a schedule computed with a progress hook hands the graph it
+    computes through that hook, so the command's bar counts its nodes.
     """
     shipped = Schedule.shipped()
+    handed  = []
 
-    assert shipped.drift(shipped) == []
+    class Recording(Graph):
+        """
+        Records the progress hook each graph is built with and answers each
+        table from the shipped schedule.
+        """
+
+        def compute(self, *wanted: str) -> dict[str, object]:
+            """
+            Answers each wanted table from the shipped schedule.
+            """
+            handed.append(self.progress)
+            return {table: getattr(shipped, table) for table in wanted}
+
+    monkeypatch.setattr(schedule, "Graph", Recording)
+    hook = Screen(console=Console(file=StringIO()), errors=Console()).computing()
+
+    assert Schedule.computed(progress=hook).looks.equals(shipped.looks)
+    assert handed == [hook]
 
 
 @mark.parametrize("table", Schedule.model_fields)
@@ -172,6 +196,16 @@ def test_a_schedule_of_one_pass_over_two_cycles_passes_every_check(
     check, holding a row.
     """
     assert not getattr(revisited, table).is_empty()
+
+
+def test_a_schedule_drifts_nowhere_from_itself():
+    """
+    Asserts that the schedule the package ships reports no table as reading
+    differently from the same schedule.
+    """
+    shipped = Schedule.shipped()
+
+    assert shipped.drift(shipped) == []
 
 
 def test_a_schedule_of_one_pass_over_two_cycles_sees_each_look_due(revisited: Schedule):
@@ -331,16 +365,25 @@ def test_the_document_outlines_each_half_swath_to_a_millionth_of_a_degree():
     assert all((array(one).round(6) == array(one)).all() for one in written)
 
 
-def test_the_shipped_schedule_counts_every_gauge_the_catalog_ships():
+def test_the_ledger_names_each_table_beside_its_rows_and_a_note_read_from_it(
+    revisited: Schedule
+):
     """
-    Asserts that the schedule the package ships holds a row for every gauge
-    the station catalog ships, so the site finds each gauge it maps in the
-    schedule it draws from, which holds only where the schedule is rebuilt
-    after every rebuild of the catalog.
+    Asserts that the ledger `tidemark schedule` closes on names each table's
+    file, how many rows it holds, what one row is, and a note read from the
+    table, a pass counted in the singular where the ground tracks run along
+    one, each name opening the file the package ships the table in.
     """
-    assert sorted(Schedule.shipped().counts[KEY]) == sorted(
-        Catalog.shipped().stations[KEY]
-    )
+    assert [(item.label, item.count, item.rest) for item in revisited.ledger.items] == [
+        ("counts.parquet", len(revisited.counts), ("gauge", "2 with a pass")),
+        ("cycles.parquet", 2, ("cycle", "2025-02 to 2025-03")),
+        ("distances.parquet", 2, ("pair", "within 60 km")),
+        ("ground_tracks.parquet", 4, ("point", "along 1 pass")),
+        ("looks.parquet", 4, ("look due", "4 held"))
+    ]
+    assert [item.link for item in revisited.ledger.items] == [
+        Schedule.destination(table) for table in Schedule.model_fields
+    ]
 
 
 @mark.usefixtures("scheduled")
@@ -355,6 +398,18 @@ def test_the_shipped_schedule_reads_back_what_a_write_wrote():
 
     assert Schedule.shipped().looks.equals(written.looks)
     assert Schedule.shipped().drift(written) == []
+
+
+def test_the_shipped_schedule_counts_every_gauge_the_catalog_ships():
+    """
+    Asserts that the schedule the package ships holds a row for every gauge
+    the station catalog ships, so the site finds each gauge it maps in the
+    schedule it draws from, which holds only where the schedule is rebuilt
+    after every rebuild of the catalog.
+    """
+    assert sorted(Schedule.shipped().counts[KEY]) == sorted(
+        Catalog.shipped().stations[KEY]
+    )
 
 
 def test_the_sides_table_lists_each_place_once_with_its_passes_nearest_first():

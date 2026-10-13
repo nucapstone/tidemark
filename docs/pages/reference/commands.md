@@ -54,7 +54,7 @@ tidemark cache
 
 Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
 
-A rebuild prints every notice it gathered, above a line naming how many stations it wrote. A notice names something the rebuild could not read from the services, such as a gauge's sensor type.
+A rebuild prints a notice line for each thing it could not read from the services, naming the gauge, or the column the table lost, beside what was left unread, such as a gauge's sensor type. It closes on the folder it wrote beside the time the command took, over a ledger naming the table, how many stations it holds, and how many each service supplied.
 
 ```console
 tidemark catalog [OPTIONS]
@@ -80,7 +80,7 @@ mise run data:catalog -- --check
 
 Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
 
-Prints one line for each key no entry in the file holds, and exits 1 without printing any definition, as it does when no key is named.
+Prints a failure line for each key no entry in the file holds, and exits 1 without printing any definition, as it does when no key is named.
 
 ```console
 tidemark cite KEYS...
@@ -118,7 +118,7 @@ Fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gaug
 
 For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day of a month that differs, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
 
-Prints one line for each gauge as its series lands, naming how many readings it fetched and the days its series now spans, and one line for each gauge the server refused or answered with a file that is not Parquet, then exits 1 once every other gauge is fetched. Prints one line for each name the station catalog lists no ERDDAP series under, beside a line naming the gauges it does, and exits 1 without fetching anything.
+Prints a ledger row for each gauge as its series lands, naming how many readings it fetched and the days of the first and the newest reading its series holds, and closes on the total fetched beside the time the command took. Prints a failure line for each gauge the server refused or answered with a file that is not Parquet, then exits 1 once every other gauge is fetched. Prints a failure line for each name the station catalog lists no ERDDAP series under, over a line listing the gauges it does, and exits 1 without fetching anything.
 
 ```console
 tidemark fetch gauges [OPTIONS] [ARGS...]
@@ -153,7 +153,7 @@ Fetches every SWOT pass within reach of a gauge in the station catalog, from the
 
 Requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for its lines that cross the box around the gauges and keeping the response as the pass's part, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. Every request goes through the login `tidemark login earthdata` saved, or through that command's prompt where none is saved. The collection, the file each pass is read from, and the reach are the ones the settings name.
 
-Prints how many passes it listed, fetched, and kept, and how many samples it wrote and where, and exits 1 when:
+Closes on the folder it fetched into beside the time the command took, over a ledger counting the passes it listed, fetched, kept, and found empty, and the samples it wrote, and prints a failure line and exits 1 when:
 
 - Earthdata lists no pass over the box around every gauge's reach
 - A pass has to be fetched, no login is saved, and no terminal is attached to type one at
@@ -261,7 +261,9 @@ tidemark login earthdata --check
 
 Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens.
 
-Prints one line for each name the graph declares no step for, beside a line naming the steps it does declare, and exits 1 without computing or recording anything.
+Closes on the run's directory beside the time the command took, over a ledger counting the steps it computed, the steps it read back from the cache, and the tables it saved into the run's directory.
+
+Prints a failure line for each name the graph declares no step for, over a line listing the steps it does declare, and exits 1 without computing or recording anything.
 
 ```console
 tidemark run [OPTIONS] [ARGS...]
@@ -296,7 +298,7 @@ tidemark run looks
 
 Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.
 
-A rebuild prints a line naming how many looks were due and how many of them the fetched passes hold. Where the fetch has kept no pass, it prints a line saying so and exits 1 without writing anything.
+A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table. Where the fetch has kept no pass, it prints a failure line saying so and exits 1 without writing anything.
 
 ```console
 tidemark schedule [OPTIONS]
