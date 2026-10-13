@@ -36,9 +36,9 @@ STATIONS = [  # prose: skip
 
 The list runs down the coast from Eastport to Wells, and the one-per-line layout is what shows the geography, which `reflow-collections` folds onto a single line without the marker.
 
-The marker attaches to the construct whose opening line it trails, so it sits after the `[`, the `(`, or the `def`, whereas a marker on its own line above the construct attaches to nothing and reports `space-statements` besides. It exempts that construct alone rather than the whole statement, in that a finding anchored on the name an assignment binds still fires beside a marker trailing the collection assigned to it. On Prose 0.9.1 the bracketed rule name is not read, so `# prose: skip[reflow-collections]` and a bare `# prose: skip` behave alike, leaving the bracketed form a note to the next reader naming the rule it holds out rather than a narrowing the tool applies.
+The marker attaches to the construct whose opening line it trails, so it sits after the `[`, the `(`, or the `def`, whereas a marker on its own line above the construct attaches to nothing and reports `space-statements` besides. It exempts that construct alone rather than the whole statement, in that a finding anchored on the name an assignment binds still fires beside a marker trailing the collection assigned to it. On Prose 0.10.1 a bare `# prose: skip` holds out every format rewrite on the construct, and `# prose: skip[<rule>]` holds out that one rule's rewrite, such as `# prose: skip[reflow-collections]` for the fold above, whereas a lint finding is held out only by `# prose: ignore[<rule>]`, since neither form of `skip` silences one.
 
-A rule anchored on a name no marker can trail is unreachable this way, which is why `inlinable-bindings` takes the restructuring above rather than a marker.
+A lint finding anchored on a name is reached by `# prose: ignore[<rule>]` trailing the line that binds the name.
 
 ---
 
@@ -47,9 +47,9 @@ A rule anchored on a name no marker can trail is unreachable this way, which is 
 | **Kind** | **Rules** | **Behavior** |
 |---|---|---|
 | Format | Alignment, blank lines, import grouping, call and signature layout, collection shape, docstring framing, alphabetization | *`prose format` rewrites the code, and the result is the house style by definition, with nothing exempt* |
-| Lint | `bare-imports`, `inlinable-bindings`, `line-overflow`, `restated-types`, `signature-annotations`, `step-narration`, `unsorted-positionals`, and the constant-casing rules | *`prose check` reports and never rewrites, and the `🪻 Prose` row gates on the report, so each finding is fixed in the source or held out with a skip marker wherever one reaches the rule* |
+| Lint | `bare-imports`, `inlinable-bindings`, `line-overflow`, `restated-types`, `signature-annotations`, `step-narration`, `unsorted-positionals`, and the constant-casing rules | *`prose check` reports and never rewrites, and the `🪻 Prose` row gates on the report, so each finding is fixed in the source or held out with a `# prose: ignore[<rule>]` naming the rule* |
 
-The most common lint finding is `inlinable-bindings`, which no skip marker reaches, so a binding whose name is doing the teaching (*the `tidal_range` before the threshold, the `offset` before the subtraction*) is kept by restructuring until nothing reads a value exactly once, whereas a genuinely scratch binding is inlined.
+The most common lint finding is `inlinable-bindings`, and a binding whose name is doing the teaching (*the `tidal_range` before the threshold, the `offset` before the subtraction*) is kept by restructuring until nothing reads a value exactly once, whereas a genuinely scratch binding is inlined.
 
 ### Code the Formatter Moves
 
