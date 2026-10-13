@@ -26,7 +26,8 @@ from unittest.mock      import MagicMock, Mock, call
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.exceptions import Unseeded
 from tidemark.gauges.frames     import KEY
-from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Range
+from tidemark.gauges.ranges     import Range
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries
 from tidemark.gauges.snapshot   import Snapshot
 from tidemark.storage.store     import Store
 from tidemark.swot.schemas      import Granule, Listing

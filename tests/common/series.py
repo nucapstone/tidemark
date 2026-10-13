@@ -14,8 +14,9 @@ from pathlib         import Path
 from polars          import DataFrame
 from shutil          import move
 
+from tidemark.gauges.ranges  import Range
 from tidemark.gauges.schemas import CoopsLevels
-from tidemark.gauges.series  import CoopsRequest, CoopsSeries, ErddapRequest, Range, Series
+from tidemark.gauges.series  import CoopsRequest, CoopsSeries, ErddapRequest, Series
 from tidemark.geodesy.datums import Datum
 from tidemark.storage.store  import Store
 

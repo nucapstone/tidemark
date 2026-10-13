@@ -21,12 +21,11 @@ from requests        import HTTPError
 from types           import MappingProxyType
 from typing          import Self
 
+from tidemark.gauges.ranges  import Tally
 from tidemark.gauges.schemas import ErddapDataset
-from tidemark.gauges.series  import Tally
 
 type Answering    = Callable[..., Recorded]
 type CoopsReading = tuple[str, float | None, str]
-
 # `HOURLY`, `PRELIMINARY`, and `VERIFIED` name three kinds of stretch the
 # CO-OPS data inventory lists, the last two holding six-minute water levels.
 HOURLY      = "Verified Hourly Height Water Level"

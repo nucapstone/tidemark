@@ -8,7 +8,7 @@ from github   import GithubException
 from requests import RequestException
 from tarfile  import TarError
 
-from tidemark.cli.login         import cli
+from tidemark.cli.consoles      import cli
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.exceptions import Unpublished, Unseeded
 from tidemark.gauges.snapshot   import DataRelease, Snapshot

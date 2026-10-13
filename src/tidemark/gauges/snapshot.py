@@ -29,8 +29,9 @@ from urllib.parse           import urlparse
 
 from tidemark.credentials.logins import GithubLogin
 from tidemark.gauges.exceptions  import Unseeded
+from tidemark.gauges.ranges      import Range
 from tidemark.gauges.schemas     import Fetched
-from tidemark.gauges.series      import CoopsRequest, CoopsSeries, Range
+from tidemark.gauges.series      import CoopsRequest, CoopsSeries
 from tidemark.storage.store      import Source, Store
 
 

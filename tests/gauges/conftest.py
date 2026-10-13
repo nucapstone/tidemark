@@ -9,7 +9,8 @@ from common.services import erddap_readings
 from datetime        import date
 from pytest          import fixture
 
-from tidemark.gauges.series   import ErddapSeries, Range
+from tidemark.gauges.ranges   import Range
+from tidemark.gauges.series   import ErddapSeries
 from tidemark.pipeline.config import Span
 from tidemark.storage.store   import Store
 

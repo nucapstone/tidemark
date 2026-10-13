@@ -14,7 +14,8 @@ from rich.progress      import BarColumn, MofNCompleteColumn, Progress, TextColu
 from sys                import stdin
 from typing             import Annotated
 
-from tidemark.cli.login          import cli, logging_in
+from tidemark.cli.consoles       import cli
+from tidemark.cli.login          import logging_in
 from tidemark.credentials.logins import EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.exceptions  import Unseeded
