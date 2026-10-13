@@ -6,9 +6,9 @@ the app carries print in the styles `Terminal` declares, the error console
 writing to standard error, and each turns off Rich's syntax highlighting,
 its markup reader, and its emoji codes, so a line a command prints stays as
 written even where a service's response holds a bracket or a word between
-colons. Each picks its color system from its own stream, so neither writes a
-color code where its stream is not a terminal, `NO_COLOR` is set, or `TERM`
-is `dumb`.
+colons. Each picks its color system from its own stream, so where nothing
+forces color on, neither writes a color code where its stream is not a
+terminal, `NO_COLOR` is set, or `TERM` is `dumb`.
 """
 
 from cyclopts           import App, Parameter

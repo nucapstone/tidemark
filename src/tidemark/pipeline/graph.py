@@ -16,7 +16,6 @@ from hamilton.caching.adapter import CachingEventType
 from hamilton.driver          import Builder, Driver, Variable
 from hamilton.function_modifiers import IS_DATA_VALIDATOR_TAG, cache, check_output
 from hamilton.io.materialization import MaterializerFactory, to
-from hamilton.plugins.h_rich     import RichProgressBar
 from importlib      import import_module
 from itertools      import chain
 from loguru         import logger
@@ -27,7 +26,7 @@ from pydantic       import BaseModel, InstanceOf
 from typing         import Any, Self, get_args, get_type_hints
 from weakref        import finalize
 
-from tidemark.identity.terminal import Item, Sheet, relative
+from tidemark.identity.terminal import Computing, Item, Sheet, relative
 from tidemark.pipeline.config   import PipelineConfig
 from tidemark.pipeline.runs     import Recorder, Run
 from tidemark.pipeline.schemas  import CachedStep, DeclaredStep
@@ -59,16 +58,16 @@ class Graph(BaseModel, extra="forbid"):
     through Hamilton's experiment tracker, which `tidemark run` alone sets,
     and writes each table `saved` names into the run's own directory, which
     the tracker moves into around each saver. A graph handed a `progress`
-    hook draws its bar while the steps compute.
+    hook counts each node it runs on the bar that hook moves.
     """
 
     config   : PipelineConfig
     modules  : tuple[str, ...] = ("tidemark.gauges.steps", "tidemark.swot.steps")
-    progress : InstanceOf[RichProgressBar] | None = None
+    progress : InstanceOf[Computing] | None = None
     recorded : bool = False
 
     @property
-    def adapters(self) -> list[Recorder | RichProgressBar]:
+    def adapters(self) -> list[Recorder | Computing]:
         """
         Lists the hooks the driver runs beside its steps.
 
@@ -391,8 +390,8 @@ class Graph(BaseModel, extra="forbid"):
         cls,
         config   : PipelineConfig | None = None,
         *modules : str,
-        progress : RichProgressBar | None = None,
-        recorded : bool = False
+        progress : Computing | None = None,
+        recorded : bool             = False
     ) -> Self:
         """
         Builds a graph from the settings and the modules of steps given.
@@ -402,8 +401,8 @@ class Graph(BaseModel, extra="forbid"):
                        default each setting declares.
             modules  : The dotted name of each module whose functions define
                        the steps.
-            progress : The hook drawing a bar while the steps compute, or
-                       nothing to draw none.
+            progress : The hook counting each node the steps run on a
+                       screen's bar, or nothing to count none.
             recorded : Whether the driver records the run under
                        `data/runs/`.
 

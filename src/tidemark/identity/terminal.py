@@ -2,35 +2,91 @@
 Draws what a `tidemark` command prints in the terminal through Rich, in the
 styles `Terminal` names. `Screen` holds the two consoles a command prints
 through and the moment it started, and draws the bar while a step runs,
-whereas `Notice`, `Failure`, `Choices`, and `Closing` each print as lines
-opening on the gutter every line shares, a status word right-aligned in nine
-cells beside a one-cell slot for a mark, the word in the color its `Status`
-names.
+the log lines written meanwhile beneath it, whereas `Notice`, `Failure`,
+`Choices`, and `Closing` each print as lines opening on the gutter every
+line shares, a status word right-aligned in nine cells beside a one-cell
+slot for a mark, the word in the color its `Status` names.
 """
 
-from collections.abc import Iterable, Iterator
-from contextlib      import contextmanager
-from dataclasses     import dataclass, field
-from datetime        import timedelta
-from enum            import Enum, StrEnum, auto
-from hamilton.plugins.h_rich import RichProgressBar
-from importlib.metadata      import metadata
-from itertools               import zip_longest
-from math          import exp, pi, sin
-from pathlib       import Path
-from pydantic      import BaseModel
-from rich          import box
-from rich.color    import Color, blend_rgb
-from rich.console  import Console, ConsoleOptions, Group, RenderResult, RenderableType
-from rich.progress import Progress, ProgressColumn, Task, TextColumn, TimeElapsedColumn
-from rich.style    import Style
-from rich.table    import Column, Table
-from rich.text     import Text
-from time          import monotonic
-from typing        import ClassVar, Self
-from urllib.parse  import urlsplit
+from collections.abc    import Callable, Collection, Iterable, Iterator
+from contextlib         import contextmanager
+from dataclasses        import dataclass, field
+from datetime           import timedelta
+from enum               import Enum, StrEnum, auto
+from hamilton.lifecycle import GraphExecutionHook, NodeExecutionHook
+from importlib.metadata import metadata
+from itertools          import zip_longest
+from loguru             import logger
+from math               import exp, pi, sin
+from pathlib            import Path
+from pydantic           import BaseModel
+from rich               import box
+from rich.color         import Color, blend_rgb
+from rich.console       import Console, ConsoleOptions, Group, RenderResult, RenderableType
+from rich.measure       import Measurement
+from rich.progress      import Progress, ProgressColumn, Task, TaskID, TextColumn, TimeElapsedColumn
+from rich.style         import Style
+from rich.table         import Column, Table
+from rich.text          import Text
+from time               import monotonic
+from typing             import Any, ClassVar, Self
+from urllib.parse       import urlsplit
 
 from tidemark.identity.schemas import Palette, Terminal
+
+
+class Bar(Progress):
+    """
+    Rich's progress display with the newest `ROWS` log lines a command
+    writes held beneath its bars, each whole however many rows it wraps to,
+    so the bars keep the top of the display while the lines beneath them
+    move.
+    """
+
+    ROWS: ClassVar[int] = 6
+
+    def __init__(self, *columns: ProgressColumn, **settings: Any):
+        """
+        Opens the display over `columns`, holding no log line yet.
+        """
+        self.held: list[Text] = []
+        super().__init__(*columns, **settings)
+
+    def get_renderables(self) -> Iterator[RenderableType]:
+        """
+        Yields the row of each step, then the newest log lines held.
+        """
+        yield self.make_tasks_table(self.tasks)
+        yield from self.held[-self.ROWS:]
+
+    def hold(self, message: str):
+        """
+        Keeps one line loguru writes, in the colors its escape codes name,
+        without the line break it ends on.
+        """
+        self.held.append(Text.from_ansi(message.removesuffix("\n")))
+
+    def make_tasks_table(self, tasks: Iterable[Task]) -> Table:
+        """
+        Sets each step's columns in a row. Where a row is wider than the
+        terminal, each column holding a slot open gives up the cells the row
+        lacks, down to what it holds, so the status word, the count, and the
+        time stay whole while the wave gives up the cells still lacking. The
+        row's width is the table's own measure, which `Console.measure` caps
+        at the terminal's width.
+        """
+        table = super().make_tasks_table(tasks)
+
+        if table.row_count:
+            console = self.console
+            whole   = table.__rich_measure__(console, console.options).maximum
+            lacking = whole - console.width
+
+            for column in table.columns:
+                if column.min_width and lacking > 0:
+                    column.min_width = max(0, column.min_width - lacking)
+
+        return table
 
 
 class Choices(BaseModel, extra="forbid", frozen=True):
@@ -178,39 +234,41 @@ class Status(StrEnum):
     UNDERWAY  = auto()
 
 
-class Unit(Enum):
-    """
-    Each thing a bar counts, as its singular beside its plural, the singular
-    naming a count of one.
-    """
-
-    GAUGE   = ("gauge", "gauges")
-    NODE    = ("node", "nodes")
-    PASS    = ("pass", "passes")
-    STATION = ("station", "stations")
-
-    def __init__(self, *forms: str):
-        """
-        Holds the unit's two `forms`, its singular and then its plural.
-        """
-        self.one, self.many = forms
-
-    def counted(self, count: float) -> str:
-        """
-        Names the unit beside `count`, in the singular for one and in the
-        plural for every other count.
-        """
-        return self.one if count == 1 else self.many
-
-
 class Wave(ProgressColumn):
     """
-    Draws a step as water rising in a channel of 30 cells. The share done
-    stands in block elements as high as `surface` sets the water at each
-    cell, the cell at the front risen by the share of it the water covers,
-    and each cell of water takes the color `tinted` gives it. The bed still
-    ahead lies flat in the dimmed muted ink. While a step has no count, a
-    group of waves rolls along the bed instead.
+    Draws a step as `Water` in a channel 30 cells wide, which gives up cells
+    where a narrow terminal leaves the bar's row too few, the water's colors
+    read from `palette`.
+    """
+
+    def __init__(self, palette: Palette):
+        """
+        Holds the palette the water's colors are read from.
+        """
+        super().__init__()
+        self.palette = palette
+
+    def render(self, task: Task) -> Water:
+        """
+        Pours the water of `task`, the share of it done after the seconds it
+        has run, or no share where it has no count.
+        """
+        return Water(
+            palette = self.palette,
+            share   = None if task.total is None else task.percentage / 100,
+            time    = task.elapsed or 0
+        )
+
+
+class Water(BaseModel, extra="forbid", frozen=True):
+    """
+    The water a step's bar draws after `time` seconds, rising in a channel
+    as wide as the row leaves it, up to `CELLS`. The `share` done stands
+    in block elements as high as `surface` sets the water at each cell, the
+    cell at the front risen by the share of it the water covers, and each
+    cell of water takes the color `tinted` gives it. The bed still ahead
+    lies flat in the dimmed muted ink. While a step has no count, a group of
+    waves rolls along the bed instead.
     """
 
     BLOCKS : ClassVar[str]   = " ▁▂▃▄▅▆▇█"
@@ -218,29 +276,48 @@ class Wave(ProgressColumn):
     STILL  : ClassVar[float] = 3.4
     SWING  : ClassVar[float] = 1.4
 
-    def __init__(self, palette: Palette):
-        """
-        Fixes the channel's width and holds the palette the water's colors
-        are read from.
-        """
-        super().__init__(table_column=Column(no_wrap=True, width=self.CELLS))
-        self.palette = palette
+    palette : Palette
+    share   : float | None
+    time    : float
 
-    def filling(self, share: float, time: float) -> Iterator[tuple[str, Style | str]]:
+    def __rich_console__(
+        self,
+        console : Console,
+        options : ConsoleOptions
+    ) -> RenderResult:
         """
-        Yields each cell of a step whose water fills `share` of the channel
-        from the back after `time` seconds, as its block beside its style,
-        each cell of water lit by where its height sits in its swing and by
-        whether the surface rises toward the front there.
+        Draws each cell as the block of its height in its own style, across
+        the width the row leaves the channel.
         """
-        filled = self.CELLS * share
+        cells = min(self.CELLS, options.max_width)
+
+        yield Text.assemble(
+            *self.rolling(cells) if self.share is None else self.filling(cells)
+        )
+
+    def __rich_measure__(
+        self,
+        console : Console,
+        options : ConsoleOptions
+    ) -> Measurement:
+        """
+        Measures the channel as one cell at the narrowest and `CELLS` at
+        the widest.
+        """
+        return Measurement(1, self.CELLS)
+
+    def filling(self, cells: int) -> Iterator[tuple[str, Style | str]]:
+        """
+        Yields each of the `cells` of a channel whose water fills `share` of
+        it from the back, as its block beside its style, each cell of water
+        lit by where its height sits in its swing and by whether the surface
+        rises toward the front there.
+        """
+        filled = cells * self.share
         whole  = int(filled)
         front  = whole if filled > whole else whole - 1
 
-        heights = [self.surface(cell, front, time) for cell in range(
-            -1,
-            self.CELLS + 1
-        )]
+        heights = [self.surface(cell, cells, front) for cell in range(-1, cells + 1)]
 
         for cell, height in enumerate(heights[1:-1]):
             if cell > front:
@@ -259,19 +336,6 @@ class Wave(ProgressColumn):
                 )
             )
 
-    def render(self, task: Task) -> Text:
-        """
-        Draws each cell as the block of its height in its own style.
-        """
-        time = task.elapsed or 0
-
-        return Text.assemble(
-            *(
-                self.rolling(time) if task.total is None
-                else self.filling(task.percentage / 100, time)
-            )
-        )
-
     @staticmethod
     def rise(cell: int, time: float) -> float:
         """
@@ -286,14 +350,14 @@ class Wave(ProgressColumn):
             + 0.38 * sin(2 * pi * (cell + 1.6 * time) / 8.5 + 1.3)
         )
 
-    def rolling(self, time: float) -> Iterator[tuple[str, Style | str]]:
+    def rolling(self, cells: int) -> Iterator[tuple[str, Style | str]]:
         """
-        Yields each cell of a step with no count after `time` seconds, as
+        Yields each of the `cells` of a channel whose step has no count, as
         its block beside its style, each cell the waves lift above the bed
         lit by where its height sits between one and four eighths.
         """
-        for cell in range(self.CELLS):
-            height = self.surface(cell, None, time)
+        for cell in range(cells):
+            height = self.surface(cell, cells, None)
             level  = round(height)
 
             if level > 1:
@@ -301,24 +365,24 @@ class Wave(ProgressColumn):
             else:
                 yield self.BLOCKS[1], "bed"
 
-    def surface(self, cell: int, front: int | None, time: float) -> float:
+    def surface(self, cell: int, cells: int, front: int | None) -> float:
         """
-        Measures the water's height in eighths of a cell at `cell` after
-        `time` seconds. Over a counted step, whose water reaches `front`, it
-        stands `STILL` eighths high, swinging `SWING` either way as `rise`
-        moves it, and up to 35% further over the last few cells before
-        the front, the way a wave builds as it shoals. Over a step with
-        no count, a group of waves rises out of a bed one eighth high, its
-        middle running from ten cells before the channel to ten past its end
-        at four cells a second.
+        Measures the water's height in eighths of a cell at `cell` of a
+        channel `cells` wide. Over a counted step, whose water reaches
+        `front`, it stands `STILL` eighths high, swinging `SWING` either way
+        as `rise` moves it, and up to 35% further over the last few cells
+        before the front, the way a wave builds as it shoals. Over a step
+        with no count, a group of waves rises out of a bed one eighth high,
+        its middle running from ten cells before the channel to ten past its
+        end at four cells a second.
         """
         if front is None:
-            reach = exp(-(cell - (4 * time % (self.CELLS + 20) - 10)) ** 2 / 22)
-            return 1 + reach * (2.4 + 1.1 * self.rise(cell, time))
+            reach = exp(-(cell - (4 * self.time % (cells + 20) - 10)) ** 2 / 22)
+            return 1 + reach * (2.4 + 1.1 * self.rise(cell, self.time))
 
         shoal = 1 + 0.35 * exp(-(front - cell) / 3) if cell <= front else 1
 
-        return self.STILL + self.SWING * shoal * self.rise(cell, time)
+        return self.STILL + self.SWING * shoal * self.rise(cell, self.time)
 
     def tinted(
         self,
@@ -365,12 +429,38 @@ class Wave(ProgressColumn):
         )
 
 
+class Unit(Enum):
+    """
+    Each thing a bar counts, as its singular beside its plural, the singular
+    naming a count of one.
+    """
+
+    GAUGE   = ("gauge", "gauges")
+    NODE    = ("node", "nodes")
+    PASS    = ("pass", "passes")
+    STATION = ("station", "stations")
+
+    def __init__(self, *forms: str):
+        """
+        Holds the unit's two `forms`, its singular and then its plural.
+        """
+        self.one, self.many = forms
+
+    def counted(self, count: float) -> str:
+        """
+        Names the unit beside `count`, in the singular for one and in the
+        plural for every other count.
+        """
+        return self.one if count == 1 else self.many
+
+
 class Count(ProgressColumn):
     """
-    Writes how much of a step is done beside its total and its unit, as
-    `369 of 879 passes`, the count right-aligned in the width of the total
-    so the slot holds still as it grows. A step with no count leaves the
-    slot empty.
+    Writes how much of a step is done beside its total and its unit, as `369
+    of 879 passes`, the count right-aligned in the width of the total so the
+    slot holds still as it grows. The slot holds 20 cells open, a step with
+    no count leaving it empty, and `Bar` narrows it toward the count where a
+    narrow terminal leaves the row too few.
     """
 
     CELLS: ClassVar[int] = 20
@@ -379,7 +469,7 @@ class Count(ProgressColumn):
         """
         Holds the unit the step counts, or none for a step with no count.
         """
-        super().__init__(table_column=Column(no_wrap=True, width=self.CELLS))
+        super().__init__(table_column=Column(min_width=self.CELLS, no_wrap=True))
         self.unit = unit
 
     def render(self, task: Task) -> Text:
@@ -529,7 +619,7 @@ class Closing(BaseModel, extra="forbid", frozen=True):
         and the guide.
         """
         heading = gutter(
-            Column(min_width=Wave.CELLS + 1 + Count.CELLS, overflow="fold"),
+            Column(min_width=Water.CELLS + 1 + Count.CELLS, overflow="fold"),
             Column(justify="right", min_width=Elapsed.CELLS, no_wrap=True)
         )
         heading.add_row(
@@ -542,21 +632,60 @@ class Closing(BaseModel, extra="forbid", frozen=True):
 
 
 @dataclass(frozen=True)
+class Computing(GraphExecutionHook, NodeExecutionHook):
+    """
+    Hamilton's lifecycle hook moving a screen's `bar` while a graph runs,
+    turning the step `task` from `Building`, which has no count, into
+    `Computing`, which counts each node the run computes.
+    """
+
+    bar  : Progress
+    task : TaskID
+
+    def run_after_graph_execution(self, **_: Any):
+        """
+        Leaves the bar drawing until the screen clears it.
+        """
+
+    def run_after_node_execution(self, **_: Any):
+        """
+        Counts one more node computed.
+        """
+        self.bar.advance(self.task)
+
+    def run_before_graph_execution(self, *, execution_path: Collection[str], **_: Any):
+        """
+        Counts the step toward every node on the run's `execution_path`,
+        under `Computing`.
+        """
+        self.bar.update(self.task, description="Computing", total=len(execution_path))
+
+    def run_before_node_execution(self, **_: Any):
+        """
+        Leaves the count where it stands until the node is computed.
+        """
+
+
+@dataclass(frozen=True)
 class Screen:
     """
     The console a command prints through, the console it writes a failure
-    through, the moment it started, and the terminal styles whose palette
-    its bar's water is drawn from.
+    through, the moment it started, the terminal styles whose palette
+    its bar's water is drawn from, and whether it shows the log lines the
+    analysis steps write as well as every warning, `verbose`.
 
     Its bar draws only where Rich finds an interactive terminal, so a pipe,
     a file, and `TERM=dumb` read the closing lines alone, and it clears once
-    its step ends.
+    its step ends. The log lines written while it draws show beneath it and
+    print in order on the error console once it clears, and every other log
+    line reaches standard error as it is written.
     """
 
     console  : Console
     errors   : Console
     started  : float    = field(default_factory=monotonic)
     terminal : Terminal = field(default_factory=Terminal.shipped)
+    verbose  : bool     = False
 
     @property
     def settings(self) -> dict[str, object]:
@@ -578,12 +707,26 @@ class Screen:
         """
         return str(timedelta(seconds=int(monotonic() - self.started)))
 
-    def bar(self, unit: Unit | None) -> Progress:
+    @contextmanager
+    def bar(self, unit: Unit | None) -> Iterator[Bar]:
         """
-        Builds a progress display drawing this screen's bar, counting `unit`
-        where it is given.
+        Draws this screen's bar while the block runs, counting `unit` where
+        it is given, with the log lines written meanwhile beneath it, and
+        prints each of those lines on the error console once it clears.
         """
-        return Progress(*self.columns(unit), **self.settings)
+        drawn = Bar(*self.columns(unit), **self.settings)
+
+        if not drawn.disable:
+            self.listen(drawn.hold, colorize=True)
+
+        try:
+            with drawn:
+                yield drawn
+        finally:
+            self.listen()
+
+            for line in drawn.held:
+                self.errors.print(line, soft_wrap=True)
 
     def closed(
         self,
@@ -628,16 +771,15 @@ class Screen:
             Elapsed()
         ]
 
-    def computing(self) -> RichProgressBar:
+    @contextmanager
+    def computing(self) -> Iterator[Computing]:
         """
-        Builds Hamilton's own progress hook drawing this bar, counting each
-        node the graph runs under `Computing`.
+        Draws a bar from the moment the block starts, under `Building` with
+        no count while a graph is put together, and yields the hook that
+        counts each node the graph runs on it under `Computing`.
         """
-        return RichProgressBar(
-            run_desc = "Computing",
-            columns  = self.columns(Unit.NODE),
-            **self.settings
-        )
+        with self.bar(Unit.NODE) as drawn:
+            yield Computing(bar=drawn, task=drawn.add_task("Building", total=None))
 
     def drifted(self, differences: list[str]) -> int:
         """
@@ -652,6 +794,28 @@ class Screen:
             self.console.print("\n".join(differences), soft_wrap=True)
 
         return 1 if differences else 0
+
+    def listen(
+        self,
+        sink     : Callable[[str], None] | None = None,
+        *,
+        colorize : bool | None = None
+    ):
+        """
+        Sends each log line the screen shows to `sink`, or to standard error
+        as it stands when none is given, writing the escape codes of its
+        colors where `colorize` is set or, where it is not, where the stream
+        is a terminal. A `verbose` screen shows the lines the analysis steps
+        write and every warning, and any other shows every warning alone.
+        """
+        from sys import stderr
+
+        logger.remove()
+        logger.add(
+            sink or stderr,
+            colorize = colorize,
+            level    = "DEBUG" if self.verbose else "WARNING"
+        )
 
     def noted(self, notices: Iterable[Notice]):
         """

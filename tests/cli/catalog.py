@@ -4,14 +4,14 @@ reports under `--check`, and the status each mode exits with.
 """
 
 from collections.abc import Callable
-from common.cli      import invoke
+from common.cli      import Step, invoke
 from pathlib         import Path
 from polars          import DataFrame, col, read_parquet
 from pytest          import MonkeyPatch, fixture, mark
 
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import COOPS, KEY, StationSchema
-from tidemark.identity.terminal import Notice
+from tidemark.identity.terminal import Notice, Unit, relative
 
 type Assembling = Callable[[Catalog], None]
 
@@ -20,7 +20,8 @@ type Assembling = Callable[[Catalog], None]
 def assembling(monkeypatch: MonkeyPatch) -> Assembling:
     """
     Hands a test the means to pose what a rebuild would return, without a
-    request reaching any service.
+    request reaching any service, through one read handed to the bar the
+    command counts reads on.
 
     Returns:
         A function pointing `Catalog.assembled` at the catalog it is
@@ -28,12 +29,15 @@ def assembling(monkeypatch: MonkeyPatch) -> Assembling:
     """
     def point(live: Catalog):
         """
-        Points `Catalog.assembled` at `live`.
+        Points `Catalog.assembled` at `live`, once `track` has handed over
+        the one read.
         """
         monkeypatch.setattr(
             Catalog,
             "assembled",
-            classmethod(lambda cls, shipped=None, track=iter: live)
+            classmethod(
+                lambda cls, shipped=None, track=iter: [*track(["read"]), live][-1]
+            )
         )
 
     return point
@@ -66,6 +70,27 @@ def test_catalog_command_exits_on_whether_the_table_matches(
     assembling(Catalog(stations=stations.slice(dropped)))
 
     assert invoke("catalog", "--check").code == expected
+
+
+def test_catalog_command_reads_under_a_bar_and_closes_on_the_folder_it_wrote(
+    assembling  : Assembling,
+    monkeypatch : MonkeyPatch,
+    opened      : list[Step],
+    shipped     : Path,
+    stations    : DataFrame
+):
+    """
+    Asserts that a rebuild counts each station it reads under `Reading`, and
+    closes on `Wrote` beside the folder holding the table, above the page
+    that explains the catalog.
+    """
+    assembling(Catalog(stations=stations))
+    monkeypatch.chdir(shipped.parent.parent)
+    result = invoke("catalog")
+
+    assert opened == [("Reading", 1, Unit.STATION)]
+    assert result.output.split()[:2] == ["Wrote", relative(shipped.parent)]
+    assert result.unwrapped.endswith("Read tidemark.fyi/sources/stations")
 
 
 def test_catalog_command_reports_every_notice_above_the_drift(

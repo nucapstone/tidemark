@@ -17,6 +17,7 @@ from common.services    import Answered, Answering, Recorded
 from common.tasks       import ManifestWriter
 from earthaccess.auth   import netrc_path
 from functools          import partial
+from loguru             import logger
 from netrc              import netrc
 from pathlib            import Path
 from pydantic           import BaseModel
@@ -259,6 +260,25 @@ def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
         patch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(Path(__file__).parent.parent))
         patch.setenv("TERM", "dumb")
         yield root
+
+
+@fixture
+def logged() -> Iterator[list[str]]:
+    """
+    Points loguru at a list for the test alone, from its debug level up, and
+    leaves no place to write once the test ends.
+
+    Yields:
+        Each line loguru writes, its message alone, carrying the record it
+        was written from.
+    """
+    lines: list[str] = []
+    logger.remove()
+    logger.add(lines.append, format="{message}", level="DEBUG")
+
+    yield lines
+
+    logger.remove()
 
 
 @fixture

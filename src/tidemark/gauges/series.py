@@ -324,8 +324,8 @@ class Fetch(BaseModel, extra="forbid", frozen=True):
     def word(self) -> str:
         """
         Names what the fetch did, `Fetched` where it added a reading and
-        `Found` where the series already held every reading the ERDDAP
-        publishes.
+        `Found` where it added none, whether the series held every reading
+        the ERDDAP publishes or the ERDDAP answered with none.
         """
         return "Fetched" if self.added else "Found"
 

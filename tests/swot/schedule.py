@@ -179,9 +179,10 @@ def test_a_schedule_computes_through_the_progress_hook_it_is_handed(
             return {table: getattr(shipped, table) for table in wanted}
 
     monkeypatch.setattr(schedule, "Graph", Recording)
-    hook = Screen(console=Console(file=StringIO()), errors=Console()).computing()
 
-    assert Schedule.computed(progress=hook).looks.equals(shipped.looks)
+    with Screen(console=Console(file=StringIO()), errors=Console()).computing() as hook:
+        assert Schedule.computed(progress=hook).looks.equals(shipped.looks)
+
     assert handed == [hook]
 
 

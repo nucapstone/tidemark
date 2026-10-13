@@ -54,7 +54,7 @@ tidemark cache
 
 Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
 
-A rebuild prints a notice line for each thing it could not read from the services, naming the gauge, or the column the table lost, beside what was left unread, such as a gauge's sensor type. It closes on the folder it wrote beside the time the command took, over a ledger naming the table, how many stations it holds, and how many each service supplied.
+A rebuild prints a notice line for each thing it could not read or settle, naming the gauge, or the column the table lost, beside the reason, such as a sensor type left unread. It closes on the folder it wrote beside the time the command took, over a ledger naming the table, how many stations it holds, and how many each service supplied.
 
 ```console
 tidemark catalog [OPTIONS]

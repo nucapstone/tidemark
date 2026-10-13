@@ -8,7 +8,8 @@ from common.cli      import invoke
 from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark
 
-from tidemark.swot.schedule import Schedule
+from tidemark.identity.terminal import relative
+from tidemark.swot.schedule     import Schedule
 
 type Rebuilding = Callable[[Schedule], None]
 
@@ -67,6 +68,23 @@ def test_the_schedule_command_refuses_a_fetch_that_kept_no_pass(scheduled: Path)
     assert result.code == 1
     assert result.reported.endswith("holds no pass · mise run data:fetch:swot")
     assert (scheduled / "looks.parquet").read_bytes() == before
+
+
+def test_the_schedule_command_closes_on_the_folder_it_wrote(
+    monkeypatch : MonkeyPatch,
+    rebuilding  : Rebuilding,
+    scheduled   : Path
+):
+    """
+    Asserts that a rebuild closes on `Wrote` beside the folder holding the
+    schedule, above the page that explains it.
+    """
+    rebuilding(Schedule.shipped())
+    monkeypatch.chdir(scheduled.parent)
+    result = invoke("schedule")
+
+    assert result.output.split()[:2] == ["Wrote", relative(scheduled)]
+    assert result.unwrapped.endswith("Read tidemark.fyi/methods/schedule")
 
 
 def test_the_schedule_command_writes_only_when_it_is_not_checking(

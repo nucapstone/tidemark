@@ -7,7 +7,7 @@ The help for `--verbose` sits in its annotation rather than in the `Args`
 block below, for the reason `tidemark.cli.logs` sets out.
 """
 
-from tidemark.cli.logs          import Verbose, listen
+from tidemark.cli.logs          import Verbose
 from tidemark.cli.screen        import screen
 from tidemark.identity.terminal import Failure, Guide, documented, relative
 from tidemark.storage.store     import Source, Store
@@ -46,9 +46,10 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
         mise run data:schedule -- --check
         ```
     """
-    listen(verbose)
-    shown = screen()
-    live  = Schedule.computed(progress=shown.computing())
+    shown = screen(verbose)
+
+    with shown.computing() as progress:
+        live = Schedule.computed(progress=progress)
 
     if live.looks.is_empty():
         shown.errors.print(

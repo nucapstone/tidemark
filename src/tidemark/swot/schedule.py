@@ -8,19 +8,18 @@ kept, which is what `tidemark schedule` and the `data:schedule` task run.
 swaths `Schedule.swaths` outlines among them.
 """
 
-from hamilton.plugins.h_rich import RichProgressBar
-from importlib.resources     import files
-from numpy    import ndarray, radians
-from pathlib  import Path
-from polars   import DataFrame, Series, col, concat_list, format, lit, read_parquet, when
-from pydantic import BaseModel
-from typing   import Self
+from importlib.resources import files
+from numpy               import ndarray, radians
+from pathlib             import Path
+from polars              import DataFrame, Series, col, concat_list, format, lit, read_parquet, when
+from pydantic            import BaseModel
+from typing              import Self
 
 from tidemark.docs.outputs      import Table
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import KEY
 from tidemark.geodesy.sphere    import Position
-from tidemark.identity.terminal import Item, Sheet, Unit
+from tidemark.identity.terminal import Computing, Item, Sheet, Unit
 from tidemark.pipeline.config   import PipelineConfig
 from tidemark.pipeline.graph    import Graph
 from tidemark.swot.frames       import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
@@ -113,10 +112,10 @@ class Schedule(BaseModel, extra="forbid"):
         """
         Lists each table as the ledger `tidemark schedule` closes on, naming
         its file, how many rows it holds, what one row is, and a note read
-        from the table: how many gauges a pass covers, the months the cycles
-        span, the reach the distances keep within, how many passes the
-        ground tracks run along, and how many of the looks due the fetched
-        passes hold.
+        from the table: how many gauges any pass covers, the months the
+        cycles span, the reach the distances keep within, how many passes
+        the ground tracks run along, and how many of the looks due the
+        fetched passes hold.
         """
         passes = self.ground_tracks["pass_number"].n_unique()
         starts = self.cycles["start"]
@@ -183,13 +182,14 @@ class Schedule(BaseModel, extra="forbid"):
     @classmethod
     def computed(
         cls,
-        config   : PipelineConfig | None  = None,
-        progress : RichProgressBar | None = None
+        config   : PipelineConfig | None = None,
+        progress : Computing | None      = None
     ) -> Self:
         """
         Computes every table from the passes the fetch kept, through the
         analysis graph over `config`, or over the default each setting
-        declares, drawing the bar `progress` hooks in where it is given.
+        declares, counting each node on the bar `progress` moves where it
+        is given.
         """
         return cls(**Graph.over(config, progress=progress).compute(*cls.model_fields))
 

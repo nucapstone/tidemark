@@ -6,17 +6,22 @@ failure lines, and the screen that draws them.
 
 from collections.abc import Callable
 from common.cli      import Drawn
+from functools       import partial
 from io              import StringIO
+from loguru          import logger
 from pathlib         import Path
-from pytest          import MonkeyPatch, fixture, mark, param
+from pytest          import CaptureFixture, MonkeyPatch, fixture, mark, param
+from re              import findall
 from rich.color      import Color
-from rich.console    import Console
 from rich.progress   import Task, TaskID
+from rich.style      import Style
+from rich.text       import Text
 from time            import monotonic
 
 from tidemark.credentials.logins import AvisoLogin
 from tidemark.identity.schemas   import Palette, Terminal
 from tidemark.identity.terminal import (
+    Bar,
     Choices,
     Closing,
     Count,
@@ -28,6 +33,7 @@ from tidemark.identity.terminal import (
     Sheet,
     Status,
     Unit,
+    Water,
     Wave,
     documented,
     indented,
@@ -45,20 +51,52 @@ def palette(styled: Terminal) -> Palette:
 
 
 @fixture
-def screened() -> Callable[..., Screen]:
+def coded(palette: Palette) -> Callable[[str], str]:
+    """
+    Hands a test the means to write a color of the session's palette as the
+    escape code a terminal of 24-bit color reads it in.
+
+    Returns:
+        A function writing the color it is named as `red;green;blue`.
+    """
+    def code(color: str) -> str:
+        """
+        Writes `color` as `red;green;blue`.
+        """
+        return ";".join(map(str, Color.parse(palette.colors[color]).triplet))
+
+    return code
+
+
+@fixture
+def screened(styled: Terminal) -> Callable[..., Screen]:
     """
     Hands a test the means to open a screen printing both streams to one
-    console that writes into a string.
+    console, built as the app builds its own, that writes into a string.
 
     Returns:
         A function opening the screen, its console interactive where
-        `interactive` is set, with whatever else the screen takes.
+        `interactive` is set, writing every escape code a terminal of
+        24-bit color reads where `terminal` is set, and eighty columns wide
+        unless a case names another `width`, with whatever else the screen
+        takes.
     """
-    def screen(interactive: bool = False, **fields: object) -> Screen:
+    def screen(
+        interactive : bool = False,
+        terminal    : bool = False,
+        width       : int  = 80,
+        **fields    : object
+    ) -> Screen:
         """
         Opens the screen.
         """
-        console = Console(file=StringIO(), force_interactive=interactive)
+        console = styled.console(
+            color_system      = "truecolor" if terminal else None,
+            file              = StringIO(),
+            force_interactive = interactive,
+            force_terminal    = terminal,
+            width             = width
+        )
         return Screen(console=console, errors=console, **fields)
 
     return screen
@@ -82,6 +120,18 @@ def tasked() -> Callable[..., Task]:
         return posed
 
     return task
+
+
+@fixture
+def water(palette: Palette) -> Callable[..., Water]:
+    """
+    Hands a test the means to pour water from the session's palette.
+
+    Returns:
+        A function building the water a bar draws with the share and the
+        seconds it is given.
+    """
+    return partial(Water, palette=palette)
 
 
 @mark.parametrize("unit", list(Unit))
@@ -134,26 +184,28 @@ def test_a_count_names_the_share_done_in_the_width_of_its_total(
 
 
 @mark.parametrize(
-    "completed, water",
+    "completed, filled",
     [(0, 0), (10, 10), (15, 15), (30, 30)],
     ids = ["empty", "partway", "half", "full"]
 )
 def test_the_wave_fills_the_share_done_over_the_bed_still_ahead(
     completed : int,
+    drawn     : Drawn,
+    filled    : int,
     palette   : Palette,
-    tasked    : Callable[..., Task],
-    water     : int
+    tasked    : Callable[..., Task]
 ):
     """
     Asserts that the wave draws as many cells of water as the share done
     fills, from the back of the channel, and the flat bed in the `bed` style
-    over the rest, always 30 cells wide.
+    over the rest, 30 cells wide where the line leaves it room.
     """
-    bar = Wave(palette).render(tasked(100, completed * 100 // 30, 1.5))
+    poured = Wave(palette).render(tasked(100, completed * 100 // 30, 1.5))
+    cells  = list(poured.filling(Water.CELLS))
 
-    assert len(bar.plain) == Wave.CELLS
-    assert [str(span.style) for span in bar.spans].count("bed") == Wave.CELLS - water
-    assert set(bar.plain[water:]) <= {Wave.BLOCKS[1]}
+    assert drawn(poured) == "".join(block for block, _ in cells) + "\n"
+    assert [style for _, style in cells].count("bed") == Water.CELLS - filled
+    assert {block for block, _ in cells[filled:]} <= {Water.BLOCKS[1]}
 
 
 @mark.parametrize(
@@ -165,8 +217,8 @@ def test_the_surface_stays_within_its_swell(
     front   : int | None,
     high    : float,
     low     : float,
-    palette : Palette,
-    seconds : float
+    seconds : float,
+    water   : Callable[..., Water]
 ):
     """
     Asserts that the water a counted step draws swings about 3.4 eighths
@@ -174,8 +226,8 @@ def test_the_surface_stays_within_its_swell(
     waves a step with no count rolls rise from a bed one eighth high to at
     most 4.5 eighths.
     """
-    wave    = Wave(palette)
-    heights = [wave.surface(cell, front, seconds) for cell in range(Wave.CELLS)]
+    poured  = water(share=None, time=seconds)
+    heights = [poured.surface(cell, Water.CELLS, front) for cell in range(Water.CELLS)]
 
     assert low <= min(heights)
     assert max(heights) <= high
@@ -193,13 +245,14 @@ def test_the_water_shallows_from_toronto_to_seacaller_toward_its_front(
     cell    : int,
     color   : str,
     front   : int | None,
-    palette : Palette
+    palette : Palette,
+    water   : Callable[..., Water]
 ):
     """
     Asserts that still water at the middle of its swing takes Toronto behind
     and Seacaller at its leading edge, and Toronto wherever it has no edge.
     """
-    assert Wave(palette).tinted(cell, front, 0).color == Color.parse(
+    assert water(share=1, time=0).tinted(cell, front, 0).color == Color.parse(
         palette.colors[color]
     )
 
@@ -216,17 +269,17 @@ def test_the_water_shallows_from_toronto_to_seacaller_toward_its_front(
 def test_the_water_lightens_toward_a_crest_and_deepens_toward_a_trough(
     darker  : tuple[float, float],
     lighter : tuple[float, float],
-    palette : Palette
+    water   : Callable[..., Water]
 ):
     """
     Asserts that water lightens from a trough to the middle of its swing and
     on to a crest, foams paler still at the top of a crest, and lightens on
     a face rising toward the front, so the light moves with the waves.
     """
-    wave = Wave(palette)
+    poured = water(share=None, time=0)
 
-    assert sum(wave.tinted(0, None, *darker).color.triplet) < sum(
-        wave.tinted(0, None, *lighter).color.triplet
+    assert sum(poured.tinted(0, None, *darker).color.triplet) < sum(
+        poured.tinted(0, None, *lighter).color.triplet
     )
 
 
@@ -252,32 +305,19 @@ def test_a_sheet_names_its_columns_three_cells_apart(
     assert drawn(indented(sheet)).splitlines()[0].rstrip() == f"{' ' * 12}{shown}"
 
 
-def test_a_closing_sets_the_time_taken_where_the_bar_timed_itself(
-    drawn       : Drawn,
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
+def test_a_bar_holds_each_line_in_its_colors_and_shows_the_newest_six():
     """
-    Asserts that a closing heading names the folder written relative to the
-    working directory and sets the time the command took at the right edge
-    of the slot a step's bar timed itself in, column 71, above the ledger
-    and the page that explains it.
+    Asserts that a bar keeps each line it is handed in the colors its escape
+    codes name, and draws the newest six beneath its rows.
     """
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "data").mkdir()
-    closing = Closing(
-        guide = Guide(read="sources/swot"),
-        sheet = Sheet(heads=("", "count"), items=[Item(count=2, label="listed")]),
-        taken = "0:01:37",
-        where = tmp_path / "data",
-        word  = "Fetched"
-    )
+    drawn = Bar(disable=True)
 
-    assert [line.rstrip() for line in drawn(closing).splitlines()] == [
-        f"  Fetched   data/{' ' * 47}0:01:37",
-        "                     count",
-        f"{' ' * 12}{'─' * 14}",
-        "            listed       2", "     Read   tidemark.fyi/sources/swot"
+    for index in range(8):
+        drawn.hold(f"\x1b[1;34mline {index}\x1b[0m\n")
+
+    assert drawn.held[0].spans[0].style == Style(bold=True, color=Color.from_ansi(4))
+    assert [line.plain for line in [*drawn.get_renderables()][1:]] == [
+        f"line {index}" for index in range(2, 8)
     ]
 
 
@@ -304,29 +344,43 @@ def test_a_fixed_sheet_narrows_its_first_column_to_fit_the_terminal(
     assert "".join(line.split()[0] for line in lines[2:]) == name
 
 
-def test_a_failure_folds_a_word_too_long_for_its_line_rather_than_cutting_it(
-    drawn: Drawn
+def test_a_bar_prints_its_word_under_way_its_bed_dimmed_and_its_time_in_plain_ink(
+    coded    : Callable[[str], str],
+    screened : Callable[..., Screen]
 ):
     """
-    Asserts that an address longer than the line a failure leaves it folds
-    onto the next line whole, rather than losing its end to an ellipsis.
+    Asserts that a bar's step word prints bold in Toronto, the color of a
+    step under way, the bed still ahead of the water dimmed in the muted
+    ink, and the time in the terminal's own ink rather than the yellow
+    Rich's elapsed column prints in.
     """
-    shown = drawn(
-        Failure(problem="rejected", remedy=f"register at {AvisoLogin.registration}")
-    )
+    screen = screened(terminal=True)
 
-    assert "…" not in shown
-    assert AvisoLogin.registration in "".join(
-        line.strip() for line in shown.splitlines()
-    )
+    with screen.bar(Unit.PASS) as drawn:
+        drawn.add_task("Fetching", total=10)
+        screen.console.print(drawn.get_renderable())
+
+    shown = screen.console.file.getvalue()
+
+    assert f"1;38;2;{coded('toronto')}m Fetching" in shown
+    assert f"2;38;2;{coded('muted-ink')}m{Water.BLOCKS[1]}" in shown
+    assert findall(r"\x1b\[[\d;]*m0:00:00", shown) == []
 
 
-def test_a_page_is_addressed_under_the_documentation_the_manifest_names():
+def test_a_check_prints_each_drifted_line_whole_and_exits_on_whether_any_drifted(
+    screened: Callable[..., Screen]
+):
     """
-    Asserts that a page on the site is addressed under the `Documentation`
-    address the manifest names.
+    Asserts that a check prints each line it found drifting on a line of its
+    own however much longer than the terminal it runs, exiting 1, and that a
+    check that found none prints nothing and exits 0.
     """
-    assert documented("sources/swot") == "https://tidemark.fyi/sources/swot"
+    drifted, steady = screened(), screened()
+    lines           = [f"looks holds {'0' * 100}", "cycles holds 56"]
+
+    assert (drifted.drifted(lines), steady.drifted([])) == (1, 0)
+    assert drifted.console.file.getvalue().splitlines() == lines
+    assert steady.console.file.getvalue() == ""
 
 
 @mark.parametrize(
@@ -365,63 +419,106 @@ def test_each_line_opens_on_its_word_right_aligned_in_the_gutter(
     assert "\n".join(text.rstrip() for text in drawn(shown).splitlines()) == line
 
 
-def test_a_screen_prints_notices_with_their_items_aligned(styled: Terminal):
+def test_a_closing_sets_the_time_taken_where_the_bar_timed_itself(
+    drawn       : Drawn,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
     """
-    Asserts that a screen prints each notice on a line of its own beside the
-    stripe, the reasons lined up after the longest item, and nothing where
-    the rebuild noticed nothing.
+    Asserts that a closing heading names the folder written relative to the
+    working directory and sets the time the command took at the right edge
+    of the slot a step's bar timed itself in, column 71, above the ledger
+    and the page that explains it.
     """
-    console = styled.console(file=StringIO(), width=80)
-    screen  = Screen(console=console, errors=console)
-    screen.noted([])
-    screen.noted(
-        [
-            Notice(item="RKL", reason="sensor unread"),
-            Notice(item="BOOTHBAY", reason="apart")
-        ]
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "data").mkdir()
+    closing = Closing(
+        guide = Guide(read="sources/swot"),
+        sheet = Sheet(heads=("", "count"), items=[Item(count=2, label="listed")]),
+        taken = "0:01:37",
+        where = tmp_path / "data",
+        word  = "Fetched"
     )
 
-    assert [line.rstrip() for line in console.file.getvalue().splitlines()] == [
-        "   Notice ▌ RKL      sensor unread", "   Notice ▌ BOOTHBAY apart"
+    assert [line.rstrip() for line in drawn(closing).splitlines()] == [
+        f"  Fetched   data/{' ' * 47}0:01:37",
+        "                     count",
+        f"{' ' * 12}{'─' * 14}",
+        "            listed       2", "     Read   tidemark.fyi/sources/swot"
     ]
 
 
 @mark.parametrize(
-    "target, text, opened",
+    "shown, opened",
     [
-        param(Path("/tmp/data"), "data/", ["file:///tmp/data"], id="path"),
+        param(linked(Path("/tmp/data"), "data/"), ["file:///tmp/data"], id="path"),
         param(
-            "https://tidemark.fyi/methods/graph",
-            "methods",
+            linked("https://tidemark.fyi/methods/graph", "methods"),
             ["https://tidemark.fyi/methods/graph"],
             id = "address"
         ),
-        param(None, "listed", [], id="nothing")
+        param(linked(None, "listed"), [], id="nothing"),
+        param(
+            Item(
+                count = 6,
+                label = "stations.parquet",
+                link  = Path("/tmp/stations.parquet")
+            ).cells[0],
+            ["file:///tmp/stations.parquet"],
+            id = "ledger row"
+        )
     ]
 )
-def test_a_link_spans_its_words_alone(
-    opened : list[str],
-    target : Path | str | None,
-    text   : str
-):
+def test_a_link_spans_its_words_alone(opened: list[str], shown: Text):
     """
     Asserts that a link opens its address, a path's as a file address,
     and spans the words alone, so the spaces a column pads them with open
-    nothing, and that words given no address open nothing.
+    nothing, and that words given no address open nothing, the name on a
+    ledger's row among them.
     """
-    assert [
-        (span.start, span.end, span.style.link) for span in linked(target, text).spans
-    ] == [(0, len(text), address) for address in opened]
+    assert [(span.start, span.end, span.style.link) for span in shown.spans] == [
+        (0, len(shown), address) for address in opened
+    ]
 
 
-def test_a_screen_tracks_each_item_it_is_handed(screened: Callable[..., Screen]):
+def test_a_failure_folds_a_word_too_long_for_its_line_rather_than_cutting_it(
+    drawn: Drawn
+):
     """
-    Asserts that a tracked step yields each item in turn, whether its bar
-    draws or not.
+    Asserts that an address longer than the line a failure leaves it folds
+    onto the next line whole, rather than losing its end to an ellipsis.
     """
-    tracked = screened().track(iter("abc"), total=3, unit=Unit.PASS, word="Fetching")
+    shown = drawn(
+        Failure(problem="rejected", remedy=f"register at {AvisoLogin.registration}")
+    )
 
-    assert list(tracked) == ["a", "b", "c"]
+    assert "…" not in shown
+    assert AvisoLogin.registration in "".join(
+        line.strip() for line in shown.splitlines()
+    )
+
+
+def test_a_guide_links_the_page_it_names_and_the_tasks_a_next_command_sits_among(
+    drawn: Drawn
+):
+    """
+    Asserts that a terminal reads the `Read` line as a link to the page it
+    names, section and all, and the `Next` line as a link to the section
+    of the tasks page every command named next sits in, each spanning its
+    words.
+    """
+    shown = drawn(
+        Guide(next="mise run data:browse", read="methods/graph#the-record-of-each-run"),
+        terminal = True
+    )
+
+    assert findall(r"\x1b\]8;id=\d+;([^\x1b]+)\x1b\\([^\x1b]+)", shown) == [
+        (
+            "https://tidemark.fyi/methods/graph#the-record-of-each-run",
+            "tidemark.fyi/methods/graph"
+        ),
+        ("https://tidemark.fyi/reference/tasks#data", "mise run data:browse")
+    ]
 
 
 @mark.parametrize("folder", [True, False], ids=["folder", "file"])
@@ -442,15 +539,12 @@ def test_a_path_reads_relative_to_the_working_directory_where_it_sits_under_it(
     assert relative(Path("/elsewhere/swot")) == "/elsewhere/swot"
 
 
-def test_a_screen_writes_the_time_since_it_opened_as_rich_writes_a_steps(
-    screened: Callable[..., Screen]
-):
+def test_a_page_is_addressed_under_the_documentation_the_manifest_names():
     """
-    Asserts that a screen writes the time since the command started in
-    hours, minutes, and seconds, as Rich's own elapsed column writes a
-    step's.
+    Asserts that a page on the site is addressed under the `Documentation`
+    address the manifest names.
     """
-    assert screened(started=monotonic() - 3_725).taken == "1:02:05"
+    assert documented("sources/swot") == "https://tidemark.fyi/sources/swot"
 
 
 @mark.parametrize("terminal", [True, False], ids=["terminal", "pipe"])
@@ -486,6 +580,126 @@ def test_a_screen_draws_its_bar_on_an_interactive_terminal_alone(
     }
 
 
+def test_a_screen_computes_under_building_until_a_graph_starts_then_counts_its_nodes(
+    screened: Callable[..., Screen]
+):
+    """
+    Asserts that a screen computing a graph opens its bar under `Building`
+    with no count, and that the hook it yields turns the step into
+    `Computing` once the graph starts, counting toward every node on the
+    run's path and one more as each node is computed.
+    """
+    with screened().computing() as hook:
+        building = [(task.description, task.total) for task in hook.bar.tasks]
+        hook.run_before_graph_execution(execution_path=["catalog", "stations"])
+        hook.run_before_node_execution()
+        hook.run_after_node_execution()
+        hook.run_after_graph_execution()
+        computing = [
+            (task.description, task.total, task.completed) for task in hook.bar.tasks
+        ]
+
+    assert building == [("Building", None)]
+    assert computing == [("Computing", 2, 1)]
+
+
+def test_a_screen_prints_notices_with_their_items_aligned(styled: Terminal):
+    """
+    Asserts that a screen prints each notice on a line of its own beside the
+    stripe, the reasons lined up after the longest item, and nothing where
+    the rebuild noticed nothing.
+    """
+    console = styled.console(file=StringIO(), width=80)
+    screen  = Screen(console=console, errors=console)
+    screen.noted([])
+    screen.noted(
+        [
+            Notice(item="RKL", reason="sensor unread"),
+            Notice(item="BOOTHBAY", reason="apart")
+        ]
+    )
+
+    assert [line.rstrip() for line in console.file.getvalue().splitlines()] == [
+        "   Notice ▌ RKL      sensor unread", "   Notice ▌ BOOTHBAY apart"
+    ]
+
+
+def test_a_screen_tracks_each_item_it_is_handed(screened: Callable[..., Screen]):
+    """
+    Asserts that a tracked step yields each item in turn, whether its bar
+    draws or not.
+    """
+    tracked = screened().track(iter("abc"), total=3, unit=Unit.PASS, word="Fetching")
+
+    assert list(tracked) == ["a", "b", "c"]
+
+
+@mark.parametrize("seconds", [0, 0.7, 3.1])
+def test_each_cell_of_water_is_tinted_by_the_surface_either_side_of_it(
+    seconds : float,
+    water   : Callable[..., Water]
+):
+    """
+    Asserts that each cell of a full channel is tinted by where its own
+    height sits in its swing and by how the surface rises from the cell
+    behind it to the cell ahead of it.
+    """
+    poured  = water(share=1, time=seconds)
+    heights = [
+        poured.surface(cell, Water.CELLS, 29) for cell in range(-1, Water.CELLS + 1)
+    ]
+
+    assert [style for _, style in poured.filling(Water.CELLS)] == [
+        poured.tinted(
+            cell,
+            29,
+            (heights[cell + 1] - Water.STILL) / Water.SWING,
+            (heights[cell + 2] - heights[cell]) / 2
+        )
+        for cell in range(Water.CELLS)
+    ]
+
+
+@mark.parametrize(
+    "status, color",
+    [
+        param(Status.FAILURE, "apricot-ink", id="failure"),
+        param(Status.FINISHED, "seacaller", id="finished"),
+        param(Status.GUIDE, "ube", id="guide"),
+        param(Status.NOTICE, "cashmere-ink", id="notice"),
+        param(Status.UNCHANGED, "muted-ink", id="unchanged"),
+        param(Status.UNDERWAY, "toronto", id="underway")
+    ]
+)
+def test_each_kind_of_status_word_prints_bold_in_its_own_color(
+    coded  : Callable[[str], str],
+    color  : str,
+    drawn  : Drawn,
+    status : Status
+):
+    """
+    Asserts that a status word prints bold in the color its kind takes, its
+    padding in the gutter and all: a failure in the apricot ink, a finished
+    step in Seacaller, the Read and Next lines in Ube, a notice in the
+    cashmere ink, a step that found nothing new in the muted ink, and a step
+    under way in Toronto.
+    """
+    shown = drawn(indented("x", status=status, word="Word"), terminal=True)
+
+    assert f"1;38;2;{coded(color)}m{'Word':>9}" in shown
+
+
+def test_a_screen_writes_the_time_since_it_opened_as_rich_writes_a_steps(
+    screened: Callable[..., Screen]
+):
+    """
+    Asserts that a screen writes the time since the command started in
+    hours, minutes, and seconds, as Rich's own elapsed column writes a
+    step's.
+    """
+    assert screened(started=monotonic() - 3_725).taken == "1:02:05"
+
+
 def test_a_total_row_sets_the_time_taken_at_the_right_of_its_last_column(drawn: Drawn):
     """
     Asserts that the total a fetch closes on sets the time the command took
@@ -501,26 +715,135 @@ def test_a_total_row_sets_the_time_taken_at_the_right_of_its_last_column(drawn: 
     assert len(total.rstrip()) == head.index("to") + 10
 
 
+@mark.parametrize(
+    "width, total, cells",
+    [
+        param(80, None, 30, id="80 building"),
+        param(80, 37, 30, id="80 computing"),
+        param(60, None, 30, id="60 building"),
+        param(60, 37, 25, id="60 computing")
+    ]
+)
+def test_a_bar_keeps_its_word_count_and_time_whole_on_a_narrow_terminal(
+    cells    : int,
+    screened : Callable[..., Screen],
+    total    : int | None,
+    width    : int
+):
+    """
+    Asserts that a bar's row keeps its word, its count, and its time whole
+    and the time at the same column whether or not the step has a count,
+    the wave 30 cells wide where the row fits and giving up the cells a
+    narrow terminal leaves it short, once the count's slot has narrowed to
+    the count.
+    """
+    screen = screened(width=width)
+
+    with screen.bar(Unit.NODE) as drawn:
+        drawn.add_task("Computing", completed=32, total=total)
+        screen.console.print(drawn.get_renderable())
+
+    row  = screen.console.file.getvalue().rstrip("\n")
+    word = row.split()
+
+    assert len(row) == min(width, 71)
+    assert len(word[1]) == cells
+    assert [word[0], *word[2:]] == [
+        "Computing",
+        *(["32", "of", "37", "nodes"] if total else []),
+        "0:00:00"
+    ]
+
+
+@mark.parametrize(
+    "verbose, shown",
+    [
+        param(True, ["a line a step wrote", "a warning"], id="verbose"),
+        param(False, ["a warning"], id="quiet")
+    ]
+)
+@mark.usefixtures("logged")
+def test_a_screen_shows_the_steps_lines_where_verbose_and_every_warning_regardless(
+    capsys   : CaptureFixture,
+    screened : Callable[..., Screen],
+    shown    : list[str],
+    verbose  : bool
+):
+    """
+    Asserts that a screen sends loguru's lines to standard error, the lines
+    the analysis steps write only where it is `verbose` and every warning
+    whether it is or not.
+    """
+    screened(verbose=verbose).listen()
+    logger.debug("a line a step wrote")
+    logger.warning("a warning")
+
+    assert [
+        line.rpartition(" - ")[2] for line in capsys.readouterr().err.splitlines()
+    ] == shown
+
+
+@mark.parametrize("interactive", [True, False], ids=["terminal", "pipe"])
+@mark.usefixtures("logged")
+def test_a_line_logged_while_a_bar_draws_shows_beneath_it_then_prints_once_it_clears(
+    capsys      : CaptureFixture,
+    interactive : bool,
+    screened    : Callable[..., Screen]
+):
+    """
+    Asserts that a line logged while a bar draws shows beneath the bar
+    and prints on the error console once the bar clears, as its last line,
+    and that where no bar draws, the line reaches standard error as it is
+    written.
+    """
+    screen = screened(interactive, verbose=True)
+    screen.listen()
+
+    with screen.bar(Unit.PASS) as drawn:
+        logger.debug("a line a step wrote")
+        beneath = [line.plain for line in [*drawn.get_renderables()][1:]]
+
+    written = screen.errors.file.getvalue().splitlines()
+
+    assert [line.endswith("a line a step wrote") for line in beneath] == (
+        [True] if interactive else []
+    )
+    assert written[-1:] == (beneath if interactive else [])
+    assert ("a line a step wrote" in capsys.readouterr().err) != interactive
+
+
 def test_the_names_of_a_sheet_are_toronto_over_a_rule_in_the_muted_ink(
-    drawn   : Drawn,
-    palette : Palette
+    coded : Callable[[str], str],
+    drawn : Drawn
 ):
     """
     Asserts that a sheet's column names print bold in Toronto above a rule
     in the muted ink, with no ground behind them.
     """
-    names, rule    = drawn(Sheet(heads=("table", "rows")), terminal=True).splitlines()
-    toronto, muted = (
-        ";".join(map(str, Color.parse(palette.colors[color]).triplet))
-        for color in ("toronto", "muted-ink")
-    )
+    names, rule = drawn(Sheet(heads=("table", "rows")), terminal=True).splitlines()
 
-    assert f"1;38;2;{toronto}m" in names
-    assert f"38;2;{muted}m──" in rule
+    assert f"1;38;2;{coded('toronto')}m" in names
+    assert f"38;2;{coded('muted-ink')}m──" in rule
     assert "48;" not in names
 
 
+def test_the_water_at_the_front_rises_by_the_share_of_its_cell_it_covers(
+    water: Callable[..., Water]
+):
+    """
+    Asserts that the cell at the front of the water rises only as far as the
+    share of it the water covers, a twentieth of a cell standing one eighth
+    high, while the whole cell behind it stands at its full height.
+    """
+    cells = list(water(share=10.05 / Water.CELLS, time=0).filling(Water.CELLS))
+
+    assert cells[10][0] == Water.BLOCKS[1]
+    assert cells[10][1] != "bed"
+    assert Water.BLOCKS.index(cells[9][0]) > 1
+
+
 def test_the_wave_rolls_waves_along_the_bed_where_a_step_has_no_count(
+    drawn   : Drawn,
     palette : Palette,
     tasked  : Callable[..., Task]
 ):
@@ -528,31 +851,7 @@ def test_the_wave_rolls_waves_along_the_bed_where_a_step_has_no_count(
     Asserts that a step with no count draws a group of waves above the flat
     bed, every other cell of the channel left as the bed.
     """
-    bar = Wave(palette).render(tasked(None, seconds=1.5)).plain
+    bar = drawn(Wave(palette).render(tasked(None, seconds=1.5))).rstrip("\n")
 
-    assert len(bar) == Wave.CELLS
-    assert 0 < sum(block != Wave.BLOCKS[1] for block in bar) < Wave.CELLS
-
-
-@mark.parametrize("seconds", [0, 0.7, 3.1])
-def test_each_cell_of_water_is_tinted_by_the_surface_either_side_of_it(
-    palette : Palette,
-    seconds : float
-):
-    """
-    Asserts that each cell of a full channel is tinted by where its own
-    height sits in its swing and by how the surface rises from the cell
-    behind it to the cell ahead of it.
-    """
-    wave    = Wave(palette)
-    heights = [wave.surface(cell, 29, seconds) for cell in range(-1, Wave.CELLS + 1)]
-
-    assert [style for _, style in wave.filling(1, seconds)] == [
-        wave.tinted(
-            cell,
-            29,
-            (heights[cell + 1] - Wave.STILL) / Wave.SWING,
-            (heights[cell + 2] - heights[cell]) / 2
-        )
-        for cell in range(Wave.CELLS)
-    ]
+    assert len(bar) == Water.CELLS
+    assert 0 < sum(block != Water.BLOCKS[1] for block in bar) < Water.CELLS

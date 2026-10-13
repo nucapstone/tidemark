@@ -6,37 +6,45 @@ it reads or asks for and the table it writes, and the names and the answers
 each refuses.
 """
 
-from collections.abc    import Callable, Iterable
-from common.cli         import invoke
+from collections.abc    import Callable
+from common.cli         import Step, invoke
 from common.credentials import account, rejection, unavailable
 from common.granules    import Archive, listed
 from concurrent.futures import ThreadPoolExecutor
 from importlib          import import_module
 from pyarrow            import ArrowInvalid
 from pytest             import MonkeyPatch, fixture, mark
+from re                 import escape, search
 from requests           import HTTPError
-from rich.progress      import Progress, TaskID
 from threading          import Barrier
 from unittest.mock      import MagicMock
 
-from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import KEY
-from tidemark.gauges.series  import Extent, Fetch, Series
-from tidemark.storage.store  import Store
-from tidemark.swot.schemas   import Granule, Listing
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.frames     import KEY
+from tidemark.gauges.series     import Extent, Fetch, Series
+from tidemark.identity.terminal import Unit
+from tidemark.storage.store     import Store
+from tidemark.swot.schemas      import Granule, Listing
 
 type Asked     = tuple[str, bool]
 type Searching = Callable[..., None]
 
 
 @fixture
-def archive(archive: Archive, authenticate: MagicMock, data: Store) -> Archive:
+def archive(
+    archive      : Archive,
+    authenticate : MagicMock,
+    data         : Store,
+    monkeypatch  : MonkeyPatch
+) -> Archive:
     """
     Takes the stand-in for PO.DAAC's archive and points every source of a
     login at a login Earthdata accepts, with every fetch landing under the
-    test's own data root.
+    test's own data root, run from the folder holding it, so the folder a
+    closing names reads `data/swot/...` on one line.
     """
     authenticate.return_value = account(token="token")
+    monkeypatch.chdir(data.root.parent)
 
     return archive
 
@@ -141,10 +149,12 @@ def ledger(
     kept    : int = 0
 ) -> str:
     """
-    Writes the rows of the ledger a fetch of the two passes `granules` lists
-    closes on, as `CliRun.unwrapped` reads them.
+    Writes the closing a fetch of the two passes `granules` lists ends on,
+    as `CliRun.unwrapped` reads it, a pattern leaving the time it took open:
+    the folder it fetched into, the ledger's rows, the page that explains
+    the passes, and the task that reads them next.
     """
-    return " ".join(
+    rows = " ".join(
         [
             "listed 2 pass over 50 km reaches",
             f"fetched {fetched} pass",
@@ -153,6 +163,11 @@ def ledger(
             *([f"failed {failed} pass"] if failed else []),
             f"samples.parquet {samples} sample"
         ]
+    )
+
+    return (
+        rf"Fetched data/swot/SWOT_L2_LR_SSH_D/Expert/ \d+:\d\d:\d\d count each note ─+ "
+        rf"{escape(rows)} Read tidemark\.fyi/sources/swot Next mise run data:schedule$"
     )
 
 
@@ -194,28 +209,15 @@ def test_fetch_names_a_gauge_that_failed_and_fetches_every_other(
     assert "USGS_tide_Saco_ME" not in result.unwrapped
 
 
-def test_fetch_counts_gauges_in_its_progress_bar(
-    fetching    : list[Asked],
-    monkeypatch : MonkeyPatch
-):
+@mark.usefixtures("fetching")
+def test_fetch_counts_gauges_in_its_progress_bar(opened: list[Step]):
     """
     Asserts that the bar a gauge fetch draws counts every gauge it fetches,
     under `Fetching`.
     """
-    opened = []
-    adding = Progress.add_task
-
-    def add_task(self: Progress, description: str, **given: object) -> TaskID:
-        """
-        Records what the bar opens a task for before opening it.
-        """
-        opened.append((description, given["total"]))
-        return adding(self, description, **given)
-
-    monkeypatch.setattr(Progress, "add_task", add_task)
     invoke("fetch", "gauges", "USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME")
 
-    assert opened == [("Fetching", 2)]
+    assert opened == [("Fetching", 2, Unit.GAUGE)]
 
 
 def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
@@ -242,7 +244,10 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
         f"  Fetched   {station:<19}{' ' * 11}1"
         for station in ("USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME")
     ]
-    assert result.unwrapped.endswith("2 0:00:00 Read tidemark.fyi/sources/series")
+    assert search(
+        r" 2 \d+:\d\d:\d\d Read tidemark\.fyi/sources/series$",
+        result.unwrapped
+    )
     assert sorted(fetching) == [
         ("Hohonu_tide_Bath_ME", True),
         ("USGS_tide_Saco_ME", True)
@@ -266,13 +271,13 @@ def test_fetching_again_downloads_only_the_passes_that_failed(
     result = invoke("fetch", "swot")
 
     assert failed.code == 1
-    assert ledger(failed=1, fetched=1, samples=6) in failed.unwrapped
+    assert search(ledger(failed=1, fetched=1, samples=6), failed.unwrapped)
     assert failed.reported == (
         "Failed ▌ 1 pass failed to fetch · mise run data:fetch:swot"
     )
     assert result.code == 0
     assert archive.asked == [granules[1].name]
-    assert ledger(fetched=1, kept=1, samples=12) in result.unwrapped
+    assert search(ledger(fetched=1, kept=1, samples=12), result.unwrapped)
 
 
 @mark.usefixtures("archive", "listing", "threaded")
@@ -287,7 +292,7 @@ def test_fetching_again_keeps_every_pass_without_logging_in(authenticate: MagicM
     result = invoke("fetch", "swot")
 
     assert result.code == 0
-    assert ledger(fetched=0, kept=2, samples=12) in result.unwrapped
+    assert search(ledger(fetched=0, kept=2, samples=12), result.unwrapped)
 
 
 @mark.usefixtures("archive", "listing", "prompted", "terminal", "threaded")
@@ -303,7 +308,7 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved():
     assert "Logged in to NASA Earthdata as jybbs, with a token that expires on" in (
         result.unwrapped
     )
-    assert ledger(fetched=2, samples=12) in result.unwrapped
+    assert search(ledger(fetched=2, samples=12), result.unwrapped)
 
 
 @mark.usefixtures("listing", "terminal", "typed")
@@ -341,38 +346,33 @@ def test_fetching_counts_a_pass_holding_no_sample_within_reach(
     result         = invoke("fetch", "swot")
 
     assert result.code == 0
-    assert ledger(empty=1, fetched=2, samples=6) in result.unwrapped
+    assert search(ledger(empty=1, fetched=2, samples=6), result.unwrapped)
 
 
 @mark.usefixtures("listing", "threaded")
 def test_fetching_counts_passes_in_its_progress_bar(
-    archive     : Archive,
-    granules    : list[Granule],
-    monkeypatch : MonkeyPatch
+    archive  : Archive,
+    granules : list[Granule],
+    opened   : list[Step]
 ):
     """
-    Asserts that the progress bar of a fetch counts toward the passes it
-    requests rather than their bytes, so a rerun counts toward only the
-    passes still missing.
+    Asserts that a fetch waits under `Listing` and `Writing` with no count,
+    and that its bar counts toward the passes it requests rather than their
+    bytes, so a rerun counts toward only the passes still missing.
     """
-    totals  = []
-    tracked = Progress.track
-
-    def track(self: Progress, sequence: Iterable, **given: object) -> Iterable:
-        """
-        Records the total the bar counts toward before counting it.
-        """
-        totals.append(given["total"])
-
-        return tracked(self, sequence, **given)
-
-    monkeypatch.setattr(Progress, "track", track)
     archive.failing = {granules[1].name}
     invoke("fetch", "swot")
     archive.failing.clear()
     invoke("fetch", "swot")
 
-    assert totals == [2, 1]
+    assert opened == [
+        ("Listing", None, None),
+        ("Fetching", 2, Unit.PASS),
+        ("Writing", None, None),
+        ("Listing", None, None),
+        ("Fetching", 1, Unit.PASS),
+        ("Writing", None, None)
+    ]
 
 
 @mark.usefixtures("archive", "listing")
@@ -388,7 +388,7 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     fetched = data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
 
     assert result.code == 0
-    assert ledger(fetched=2, samples=12) in result.unwrapped
+    assert search(ledger(fetched=2, samples=12), result.unwrapped)
     assert sorted(path.name for path in fetched.iterdir()) == [
         *sorted(granule.name for granule in granules),
         "manifest.json", "samples.parquet"
@@ -499,7 +499,7 @@ def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
     result = invoke("fetch", "swot")
 
     assert result.code == 0
-    assert ledger(fetched=2, samples=12) in result.unwrapped
+    assert search(ledger(fetched=2, samples=12), result.unwrapped)
     assert archive.asked == []
 
 

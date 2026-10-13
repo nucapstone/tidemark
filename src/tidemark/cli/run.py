@@ -11,7 +11,7 @@ own, so each field's own description is the help cyclopts renders for it.
 from cyclopts import Parameter
 from typing   import Annotated
 
-from tidemark.cli.logs          import Verbose, listen
+from tidemark.cli.logs          import Verbose
 from tidemark.cli.screen        import screen
 from tidemark.identity.terminal import Choices, Failure, Guide, documented
 from tidemark.pipeline.config   import PipelineConfig
@@ -52,11 +52,14 @@ def run(
         tidemark run looks
         ```
     """
-    listen(verbose)
-    shown = screen()
-    graph = Graph.over(config, progress=shown.computing(), recorded=True)
+    shown = screen(verbose)
 
-    if unknown := graph.unknown(*steps):
+    with shown.computing() as progress:
+        graph   = Graph.over(config, progress=progress, recorded=True)
+        unknown = graph.unknown(*steps)
+        results = {} if unknown else graph.compute(*steps)
+
+    if unknown:
         shown.errors.print(
             *(
                 Failure(
@@ -76,7 +79,7 @@ def run(
             next = "mise run data:browse",
             read = "methods/graph#the-record-of-each-run"
         ),
-        sheet = graph.ledger(graph.compute(*steps)),
+        sheet = graph.ledger(results),
         where = graph.recorder.run_directory,
         word  = "Recorded"
     )

@@ -15,11 +15,10 @@ from gc            import collect
 from hamilton.data_quality.base import DataValidationError
 from importlib      import import_module, reload
 from io             import StringIO
-from loguru         import logger
 from pathlib        import Path
 from polars         import DataFrame, read_parquet
 from polars.testing import assert_frame_equal
-from pytest         import MonkeyPatch, fixture, mark, raises
+from pytest         import MonkeyPatch, fixture, mark, param, raises
 from sqlite3        import ProgrammingError
 from threading      import Thread
 
@@ -100,9 +99,10 @@ def test_a_graph_counts_each_node_it_runs_on_the_bar_it_is_handed(
         width             = 80
     )
     monkeypatch.setenv("TERM", "xterm-256color")
-    hook  = Screen(console=console, errors=console).computing()
-    graph = Graph.over(config, MODULE, progress=hook)
-    graph.compute("granules")
+
+    with Screen(console=console, errors=console).computing() as hook:
+        graph = Graph.over(config, MODULE, progress=hook)
+        graph.compute("granules")
 
     assert graph.adapters == [hook]
     assert "1 of 1 node " in console.file.getvalue()
@@ -309,18 +309,33 @@ def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineCon
     )
 
 
+@mark.parametrize(
+    "named, saved",
+    [
+        param((), 6, id="every step"),
+        param(("cycles",), 1, id="cycles"),
+        param(("stations",), 0, id="stations")
+    ]
+)
 @mark.usefixtures("clone")
-def test_a_ledger_counts_each_table_a_recorded_run_saved(config: PipelineConfig):
+def test_a_ledger_counts_each_table_a_recorded_run_saved(
+    config : PipelineConfig,
+    named  : tuple[str, ...],
+    saved  : int
+):
     """
-    Asserts that the ledger of a recorded run over every step counts each
-    table the run saved into its own directory, one for each saver the graph
-    names.
+    Asserts that the ledger of a recorded run counts each step it computed
+    and each table it saved into its own directory, one for each saver the
+    graph names over every step and only the savers of the steps a reader
+    names, none for a step the run keeps no table of.
     """
     graph  = Graph.over(config, recorded=True)
-    counts = {item.label: item.count for item in graph.ledger(graph.compute()).items}
+    counts = {
+        item.label: item.count for item in graph.ledger(graph.compute(*named)).items
+    }
 
-    assert counts["computed"] == len(graph.declared)
-    assert counts["saved"] == len(graph.saved) > 0
+    assert counts["computed"] == len(named or graph.declared)
+    assert counts["saved"] == saved
 
 
 def test_a_step_returning_a_table_no_schema_names_is_refused():
@@ -473,22 +488,17 @@ def test_the_driver_is_built_once(config: PipelineConfig):
     assert graph.driver is graph.driver
 
 
-def test_the_graph_logs_what_it_builds_and_computes(config: PipelineConfig):
+def test_the_graph_logs_what_it_builds_and_computes(
+    config : PipelineConfig,
+    logged : list[str]
+):
     """
     Asserts that building and computing emit the log lines `--verbose`
     routes to standard error, naming the cache directory and the steps asked
     for.
     """
-    lines = []
-    logger.remove()
-    logger.add(lines.append, level="DEBUG")
-
-    try:
-        Graph.over(config, MODULE).compute("granules")
-    finally:
-        logger.remove()
-
-    written = " ".join(lines)
+    Graph.over(config, MODULE).compute("granules")
+    written = " ".join(logged)
 
     assert "Building the graph" in written
     assert "Computing granules" in written

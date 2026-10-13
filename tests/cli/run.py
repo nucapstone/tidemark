@@ -11,9 +11,10 @@ from importlib import import_module
 from pytest    import MonkeyPatch, mark, param
 from re        import search
 
-from tidemark.pipeline.graph import Graph
-from tidemark.pipeline.runs  import Recorder, Revision, Run
-from tidemark.storage.store  import Store
+from tidemark.identity.terminal import relative
+from tidemark.pipeline.graph    import Graph
+from tidemark.pipeline.runs     import Recorder, Revision, Run
+from tidemark.storage.store     import Store
 
 
 def records(store: Store) -> list[RunMetadata]:
@@ -98,6 +99,22 @@ def test_run_closes_on_a_ledger_counting_only_the_steps_it_names(
     )
 
 
+def test_run_closes_on_the_directory_it_recorded_into(
+    clone       : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a run closes on `Recorded` beside the directory it recorded
+    the run into.
+    """
+    monkeypatch.chdir(clone.root.parent)
+
+    assert invoke("run", "stations").output.split()[:2] == [
+        "Recorded",
+        *map(relative, (clone.runs / "tidemark").iterdir())
+    ]
+
+
 def test_run_records_its_settings_and_revision(clone: Store):
     """
     Asserts that `tidemark run` records the settings it was given and
@@ -116,22 +133,6 @@ def test_run_records_its_settings_and_revision(clone: Store):
     assert recorded.settings.radius_m == 99
     assert recorded.revision == Revision.checked_out()
     assert not recorded.revision.dirty
-
-
-def test_run_refuses_a_name_the_graph_declares_no_step_for(data: Store):
-    """
-    Asserts that a mistyped name is reported as a failure line over the
-    steps the graph does declare, and that the run exits 1 without computing
-    or recording anything.
-    """
-    result = invoke("run", "stationz")
-
-    assert result.code == 1
-    assert result.reported == (
-        "Failed ▌ stationz not a step · tidemark run STEP "
-        f"Steps {' '.join(Graph.over().declared)}"
-    )
-    assert not data.runs.exists()
 
 
 @mark.parametrize(
@@ -157,3 +158,19 @@ def test_a_value_a_setting_refuses_is_reported_on_the_command_line(
 
     assert result.code != 0
     assert complaint in result.reported
+
+
+def test_run_refuses_a_name_the_graph_declares_no_step_for(data: Store):
+    """
+    Asserts that a mistyped name is reported as a failure line over the
+    steps the graph does declare, and that the run exits 1 without computing
+    or recording anything.
+    """
+    result = invoke("run", "stationz")
+
+    assert result.code == 1
+    assert result.reported == (
+        "Failed ▌ stationz not a step · tidemark run STEP "
+        f"Steps {' '.join(Graph.over().declared)}"
+    )
+    assert not data.runs.exists()

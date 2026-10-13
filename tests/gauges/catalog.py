@@ -409,13 +409,15 @@ def test_every_row_key_is_a_column_the_catalog_writes(
     assert set(row()) <= set(StationSchema.columns())
 
 
-def test_the_ledger_counts_the_stations_each_service_supplied():
+@mark.parametrize("order", [KEY, "source"], ids=["by key", "smaller share first"])
+def test_the_ledger_counts_the_stations_each_service_supplied(order: str):
     """
     Asserts that the ledger `tidemark catalog` closes on counts the stations
     the table holds beside how many each service supplied, the largest share
-    first, the name opening the table the package ships.
+    first whichever service's rows the table holds first, the name opening
+    the table the package ships.
     """
-    catalog = Catalog.shipped()
+    catalog = Catalog(stations=Catalog.shipped().stations.sort(order))
     coops   = catalog.stations.filter(col("source") == COOPS).height
 
     assert catalog.ledger == Sheet.tables(
