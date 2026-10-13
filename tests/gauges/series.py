@@ -994,6 +994,26 @@ def test_a_noaa_month_records_how_it_was_fetched_in_its_footer(
     assert (time.compression, "DELTA_BINARY_PACKED" in time.encodings) == ("ZSTD", True)
 
 
+def test_a_noaa_series_keeps_every_row_its_months_hold(
+    answering : Answering,
+    portland  : CoopsSeries
+):
+    """
+    Asserts that a NOAA station's series reads every row its months hold, a
+    repeated one included, since the Data API answers each instant once and
+    only a series read from the ERDDAP drops a repeat.
+    """
+    saved_levels(
+        answering,
+        whole_month(2025, 6),
+        portland,
+        ("2025-06-01 00:00", 1.0, "v"),
+        ("2025-06-01 00:00", 1.0, "v")
+    )
+
+    assert portland.frame(Span(date(2025, 6, 1), date(2025, 6, 1))).height == 2
+
+
 def test_a_patch_the_erddap_answers_with_no_parquet_raises_and_leaves_the_day(
     answering : Answering,
     bath      : ErddapSeries,
@@ -1018,27 +1038,6 @@ def test_a_patch_the_erddap_answers_with_no_parquet_raises_and_leaves_the_day(
 
     assert bath.frame(june)["navd88_meters"].to_list() == [0.2, 0.3]
     assert not any(bath.directory.glob("*.part"))
-
-
-def test_a_patch_the_erddap_answers_with_no_reading_leaves_the_day_as_it_was(
-    answering : Answering,
-    bath      : ErddapSeries,
-    june      : Span
-):
-    """
-    Asserts that a day before the newest one whose tally differs, but whose
-    readings the ERDDAP then answers with none, keeps the readings the gauge
-    holds for it, since an empty answer would read as their removal.
-    """
-    saved(bath, readings=erddap_readings([0.2, 0.3], [0, 60 * 24]))
-    answering(
-        ErddapRecord,
-        *tallied(erddap_readings([0.25, 0.3], [0, 60 * 24])),
-        erddap_nothing()
-    )
-
-    assert bath.fetch().startswith("Kept the readings of Hohonu_tide_Bath_ME in place")
-    assert bath.frame(june)["navd88_meters"].to_list() == [0.2, 0.3]
 
 
 @mark.parametrize(
@@ -1088,6 +1087,27 @@ def test_a_tally_the_erddap_answers_with_a_page_raises_naming_it(
     assert bath.ranges.held == [stocked]
 
 
+def test_a_patch_the_erddap_answers_with_no_reading_leaves_the_day_as_it_was(
+    answering : Answering,
+    bath      : ErddapSeries,
+    june      : Span
+):
+    """
+    Asserts that a day before the newest one whose tally differs, but whose
+    readings the ERDDAP then answers with none, keeps the readings the gauge
+    holds for it, since an empty answer would read as their removal.
+    """
+    saved(bath, readings=erddap_readings([0.2, 0.3], [0, 60 * 24]))
+    answering(
+        ErddapRecord,
+        *tallied(erddap_readings([0.25, 0.3], [0, 60 * 24])),
+        erddap_nothing()
+    )
+
+    assert bath.fetch().startswith("Kept the readings of Hohonu_tide_Bath_ME in place")
+    assert bath.frame(june)["navd88_meters"].to_list() == [0.2, 0.3]
+
+
 def test_a_provided_file_holding_nothing_in_the_span_leaves_the_erddap_readings(
     bath : ErddapSeries,
     june : Span
@@ -1132,6 +1152,19 @@ def test_a_provided_file_replaces_a_noaa_stations_converted_readings(
     ).rows() == [(9.1, None), (9.2, None), (1.7 - 0.25, 1.7)]
 
 
+@mark.parametrize("station", ["..", ".", "../Hohonu_tide_Bath_ME", "Hohonu/tide"])
+def test_a_series_refuses_a_station_key_that_leaves_its_directory(station: str):
+    """
+    Asserts that a station key carrying a path separator or opening on a
+    dot is refused, since the key names the directory under `data/gauges/`
+    the series is written into and read from, and either key can name
+    `data/gauges/` itself or a directory outside it, as `.` and `..` do,
+    rather than one of its own.
+    """
+    with raises(ValidationError):
+        Series(station=station)
+
+
 def test_a_provided_file_replaces_the_erddap_across_a_stretch_of_its_readings(
     bath : ErddapSeries,
     june : Span
@@ -1158,19 +1191,6 @@ def test_a_provided_file_replaces_the_erddap_across_a_stretch_of_its_readings(
     )
 
     assert bath.frame(june)["navd88_meters"].to_list() == [0.1, 0.2, 9.1, 9.2, 0.5, 0.6]
-
-
-@mark.parametrize("station", ["..", ".", "../Hohonu_tide_Bath_ME", "Hohonu/tide"])
-def test_a_series_refuses_a_station_key_that_leaves_its_directory(station: str):
-    """
-    Asserts that a station key carrying a path separator or opening on a
-    dot is refused, since the key names the directory under `data/gauges/`
-    the series is written into and read from, and either key can name
-    `data/gauges/` itself or a directory outside it, as `.` and `..` do,
-    rather than one of its own.
-    """
-    with raises(ValidationError):
-        Series(station=station)
 
 
 def test_a_provided_file_replaces_the_erddap_across_two_ranges_it_spans(
@@ -1305,27 +1325,6 @@ def test_a_range_the_erddap_holds_nothing_for_is_saved_as_an_empty_series(
     assert loaded.columns == SeriesSchema.columns()
 
 
-def test_a_refresh_fetches_the_whole_series_and_removes_every_range_it_held(
-    answering : Answering,
-    bath      : ErddapSeries,
-    frozen    : datetime
-):
-    """
-    Asserts that a refresh asks for the whole series whatever the gauge
-    holds, and removes each range it held once the answer is saved.
-    """
-    saved(
-        series   = bath,
-        covered  = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)),
-        readings = erddap_readings([0.2], [0])
-    )
-    session = answering(ErddapRecord, erddap_info(), erddap_series())
-    bath.fetch(refresh=True)
-
-    assert session.calls[1]["url"].endswith("&time>=0.0")
-    assert bath.ranges.held == [Range.whole(frozen)]
-
-
 @mark.parametrize(
     "revised, changed",
     [
@@ -1403,24 +1402,25 @@ def test_a_day_whose_flag_the_erddap_revised_is_patched_into_its_file(
     assert bath.frame(june)["qartod_qc_rollup"].to_list() == [3, 1]
 
 
-def test_a_refresh_the_erddap_answers_with_no_reading_keeps_the_gauges_readings(
+def test_a_refresh_fetches_the_whole_series_and_removes_every_range_it_held(
     answering : Answering,
     bath      : ErddapSeries,
-    stocked   : Range
+    frozen    : datetime
 ):
     """
-    Asserts that a fetch under `refresh` the ERDDAP answers with no reading,
-    of a gauge holding readings, keeps every range the gauge holds and says
-    so, naming 1970-01-01, the instant the whole series is asked from.
+    Asserts that a refresh asks for the whole series whatever the gauge
+    holds, and removes each range it held once the answer is saved.
     """
-    answering(ErddapRecord, erddap_info(), erddap_nothing())
-
-    assert bath.fetch(refresh=True) == (
-        "Kept the readings of Hohonu_tide_Bath_ME in place, since the ERDDAP "
-        "answered with none from 1970-01-01 00:00 UTC on, holding readings from "
-        "2025-06-01 to 2025-06-01"
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)),
+        readings = erddap_readings([0.2], [0])
     )
-    assert bath.ranges.held == [stocked]
+    session = answering(ErddapRecord, erddap_info(), erddap_series())
+    bath.fetch(refresh=True)
+
+    assert session.calls[1]["url"].endswith("&time>=0.0")
+    assert bath.ranges.held == [Range.whole(frozen)]
 
 
 @mark.usefixtures("frozen")
@@ -1448,6 +1448,26 @@ def test_an_answer_holding_no_reading_leaves_the_readings_a_gauge_holds_in_place
     assert sorted(path.name for path in bath.directory.iterdir()) == [
         stocked.name, "manifest.json"
     ]
+
+
+def test_a_refresh_the_erddap_answers_with_no_reading_keeps_the_gauges_readings(
+    answering : Answering,
+    bath      : ErddapSeries,
+    stocked   : Range
+):
+    """
+    Asserts that a fetch under `refresh` the ERDDAP answers with no reading,
+    of a gauge holding readings, keeps every range the gauge holds and says
+    so, naming 1970-01-01, the instant the whole series is asked from.
+    """
+    answering(ErddapRecord, erddap_info(), erddap_nothing())
+
+    assert bath.fetch(refresh=True) == (
+        "Kept the readings of Hohonu_tide_Bath_ME in place, since the ERDDAP "
+        "answered with none from 1970-01-01 00:00 UTC on, holding readings from "
+        "2025-06-01 to 2025-06-01"
+    )
+    assert bath.ranges.held == [stocked]
 
 
 def test_a_refusal_other_than_an_empty_range_raises_and_leaves_no_range(

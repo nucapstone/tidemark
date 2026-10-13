@@ -637,7 +637,7 @@ def test_each_record_asks_the_address_and_query_its_service_documents(
 
 
 @mark.parametrize(
-    "answers, jitter, waits",
+    "answers, share, waits",
     [
         param(
             [coops_throttled()] * 8,
@@ -647,7 +647,7 @@ def test_each_record_asks_the_address_and_query_its_service_documents(
         ),
         param(
             [coops_throttled()] * 7,
-            15,
+            1,
             [30.0, 45.0, 75.0, 120.0, 120.0, 120.0],
             id = "still blocked, the most jitter"
         ),
@@ -657,8 +657,8 @@ def test_each_record_asks_the_address_and_query_its_service_documents(
 def test_a_coops_request_the_throttle_refuses_is_sent_again_after_a_growing_wait(
     answering   : Answering,
     answers     : list[Answered],
-    jitter      : float,
     monkeypatch : MonkeyPatch,
+    share       : float,
     waited      : list[float],
     waits       : list[float]
 ):
@@ -672,7 +672,7 @@ def test_a_coops_request_the_throttle_refuses_is_sent_again_after_a_growing_wait
     """
     session = answering(CoopsLevels, *answers)
     monkeypatch.setattr(time, "monotonic", lambda: sum(waited))
-    monkeypatch.setattr(wait.random, "uniform", lambda low, high: jitter)
+    monkeypatch.setattr(wait.random, "uniform", lambda low, high: high * share)
 
     with raises(HTTPError, match="403"):
         CoopsLevels.answered(CoopsLevels.service)
@@ -914,3 +914,24 @@ def test_every_flag_column_on_the_erddap_carries_the_declared_flags(catalog: Cat
 
     assert read
     assert read == dict.fromkeys(read, {flag.value: flag.name for flag in QartodFlag})
+
+
+@mark.parametrize("searched", [param(False, id="search"), param(True, id="listing")])
+def test_a_catalog_the_erddap_answers_with_a_page_raises_naming_it(
+    answering : Answering,
+    searched  : bool
+):
+    """
+    Asserts that a search or a listing the ERDDAP answers with a page in
+    place of its CSV table, as a server's front end can with a 200, raises
+    `HTTPError` naming the address and the page rather than reading the page
+    as a table.
+    """
+    answering(
+        ErddapCatalog,
+        *[Answered(content=b"griddap,Dataset ID\n,Hohonu_tide_Bath_ME")] * searched,
+        Answered(text="<html>Down for maintenance</html>")
+    )
+
+    with raises(HTTPError, match="answered <html>Down for maintenance</html>"):
+        ErddapCatalog.from_service()
