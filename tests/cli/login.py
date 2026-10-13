@@ -867,10 +867,10 @@ def test_the_prompt_offers_the_remembered_username_and_where_to_register(
     ],
     indirect = ["thredds"]
 )
+@mark.usefixtures("thredds")
 def test_aviso_check_reports_a_file_or_a_server_it_cannot_read(
     line      : str,
-    malformed : bool,
-    thredds   : MagicMock
+    malformed : bool
 ):
     """
     Asserts that `tidemark login aviso --check` exits 1 with one line where

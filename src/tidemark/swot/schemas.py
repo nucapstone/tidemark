@@ -1020,7 +1020,7 @@ class Subset(Request):
         Readies the fetch's directory for this manifest, emptying it first
         where its `manifest.json` records another.
         """
-        Store().prepare(self.directory, self)
+        Store.prepare(self.directory, self)
 
     def prune(self, listing: Listing) -> int:
         """

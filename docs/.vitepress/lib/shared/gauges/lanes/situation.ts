@@ -60,7 +60,7 @@ export const askable = (step: StepName): step is Question => Object.hasOwn(ASKED
 
 /**
  * What holds for one gauge, and the route those facts send the fetch down, as
- * `Series.fetch` takes it. A run with `--refresh` counts only where files are
+ * `ErddapSeries.fetch` takes it. A run with `--refresh` counts only where files are
  * saved already.
  */
 export class Situation {

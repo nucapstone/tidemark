@@ -90,13 +90,14 @@ def test_directories_resolve_under_the_repository_data_root(
     assert Store().directory(source) == pytestconfig.rootpath / "data" / source
 
 
-def test_a_request_reads_back_the_manifest_prepare_wrote(data: Store, tmp_path: Path):
+def test_a_request_reads_back_the_manifest_prepare_wrote(tmp_path: Path):
     """
     Asserts that the request `prepare` recorded reads back equal to itself.
     """
-    data.prepare(tmp_path, Named(variables=["navd88_meters", "time"]))
+    named = Named(variables=["navd88_meters", "time"])
+    Store.prepare(tmp_path, named)
 
-    assert Named.recorded(tmp_path) == Named(variables=["navd88_meters", "time"])
+    assert Named.recorded(tmp_path) == named
 
 
 def test_a_request_refuses_a_set_for_a_list_of_names():
@@ -163,27 +164,58 @@ def test_clean_unlinks_a_linked_directory(
     assert (external / "pass.nc").exists()
 
 
-def test_prepare_empties_a_directory_without_a_manifest(data: Store, tmp_path: Path):
+def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
     """
     Asserts that `prepare` removes the files in a directory no manifest
     describes before writing its own.
     """
     (tmp_path / "stray.nc").touch()
-    data.prepare(tmp_path, Gauge(station="8418150"))
+    Store.prepare(tmp_path, Gauge(station="8418150"))
 
     assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
 
 
-def test_prepare_keeps_files_for_a_reordered_request(data: Store, tmp_path: Path):
+@mark.parametrize(
+    "written",
+    [
+        param('{\n  "station": "8418150"\n}\n', id="trailing newline"),
+        param('{"station":"8418150"}', id="compact"),
+        param('{\n    "station"   :   "8418150"\n}', id="spaced")
+    ]
+)
+def test_prepare_keeps_files_under_a_manifest_recording_the_request_in_other_text(
+    tmp_path : Path,
+    written  : str
+):
+    """
+    Asserts that `prepare` reads a manifest recording the same request in
+    other text as matching it, keeping every file an earlier fetch wrote,
+    and rewrites the manifest as the text it writes itself.
+    """
+    gauge = Gauge(station="8418150")
+    Store.prepare(tmp_path, gauge)
+    canonical = (tmp_path / "manifest.json").read_text(encoding="utf-8")
+    (tmp_path / "manifest.json").write_text(written, encoding="utf-8")
+    (tmp_path / "month.parquet").touch()
+
+    assert Store.matches(tmp_path, gauge)
+
+    Store.prepare(tmp_path, gauge)
+
+    assert (tmp_path / "month.parquet").exists()
+    assert (tmp_path / "manifest.json").read_text(encoding="utf-8") == canonical
+
+
+def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
     """
     Asserts that `prepare` treats a request whose mapping holds its keys in
     another order as the same request, keeping the files an earlier fetch
     wrote.
     """
     temporal = {"start": "2024-01-01", "stop": "2024-02-01"}
-    data.prepare(tmp_path, Window(station="8418150", temporal=temporal))
+    Store.prepare(tmp_path, Window(station="8418150", temporal=temporal))
     (tmp_path / "pass.nc").touch()
-    data.prepare(
+    Store.prepare(
         tmp_path,
         Window(station="8418150", temporal=dict(reversed(temporal.items())))
     )
@@ -200,7 +232,6 @@ def test_prepare_keeps_files_for_a_reordered_request(data: Store, tmp_path: Path
     ]
 )
 def test_prepare_refuses_a_value_json_has_no_type_for(
-    data     : Store,
     tmp_path : Path,
     value    : object
 ):
@@ -209,16 +240,16 @@ def test_prepare_refuses_a_value_json_has_no_type_for(
     value JSON has no type for, leaving the files an earlier request wrote
     in place.
     """
-    data.prepare(tmp_path, Gauge(station="8418150"))
+    Store.prepare(tmp_path, Gauge(station="8418150"))
     (tmp_path / "pass.nc").touch()
 
     with raises(TypeError, match="dict item 'variables'"):
-        data.prepare(tmp_path, Loose(variables=value))
+        Store.prepare(tmp_path, Loose(variables=value))
 
     assert (tmp_path / "pass.nc").exists()
 
 
-def test_prepare_refuses_a_set_nested_in_the_request(data: Store, tmp_path: Path):
+def test_prepare_refuses_a_set_nested_in_the_request(tmp_path: Path):
     """
     Asserts that `prepare` refuses a `set` inside a request nested in
     another, naming the top-level field that holds it, and creates no
@@ -227,7 +258,7 @@ def test_prepare_refuses_a_set_nested_in_the_request(data: Store, tmp_path: Path
     directory = tmp_path / "swot"
 
     with raises(TypeError, match="dict item 'subset'"):
-        data.prepare(
+        Store.prepare(
             directory,
             Nested(subset=Loose(variables=["ssh_karin", {"ssha_karin"}]))
         )
@@ -235,14 +266,14 @@ def test_prepare_refuses_a_set_nested_in_the_request(data: Store, tmp_path: Path
     assert not directory.exists()
 
 
-def test_prepare_writes_a_span_as_its_two_days(data: Store, tmp_path: Path):
+def test_prepare_writes_a_span_as_its_two_days(tmp_path: Path):
     """
     Asserts that `prepare` writes a span as its first and last day, into the
     directory it prepares.
     """
     directory = tmp_path / "series"
 
-    data.prepare(
+    Store.prepare(
         directory,
         Series(
             span    = Span(date(2026, 1, 1), date(2026, 6, 30)),
@@ -256,14 +287,14 @@ def test_prepare_writes_a_span_as_its_two_days(data: Store, tmp_path: Path):
     }
 
 
-def test_prepare_writes_the_request_as_the_manifest(data: Store, tmp_path: Path):
+def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
     """
     Asserts that `prepare` creates the directory with its parents and writes
     the request's fields as JSON, a tuple as a list and a date or a datetime
     as its `str`.
     """
     directory = tmp_path / "swot" / "SWOT_L2_LR_SSH_EXPERT_D"
-    data.prepare(
+    Store.prepare(
         directory,
         Swath(
             box   = Box(-71.2, 43.0, -66.8, 45.2),
@@ -307,18 +338,20 @@ def test_a_fetched_file_survives_only_a_repeated_request(
     second request exactly when the two requests are equal, whatever order
     their keys were given in and whatever characters JSON escapes in them.
     """
-    store = Store(root=tmp_path)
-    store.prepare(tmp_path, Window(station="8418150", temporal=first))
+    Store.prepare(tmp_path, Window(station="8418150", temporal=first))
     (tmp_path / "pass.nc").touch()
-    store.prepare(tmp_path, Window(station="8418150", temporal=second))
+    Store.prepare(tmp_path, Window(station="8418150", temporal=second))
 
     assert (tmp_path / "pass.nc").exists() == (first == second)
 
 
 @mark.parametrize(
     "written",
-    [None, "not json", '{"variables": "navd88_meters"}'],
-    ids = ["missing", "unparsed", "another request"]
+    [
+        param(None, id="missing"),
+        param("not json", id="unparsed"),
+        param('{"variables": "navd88_meters"}', id="another request")
+    ]
 )
 def test_a_request_reads_no_manifest_it_cannot_read(
     tmp_path : Path,
@@ -333,6 +366,7 @@ def test_a_request_reads_no_manifest_it_cannot_read(
         (tmp_path / "manifest.json").write_text(written, encoding="utf-8")
 
     assert Named.recorded(tmp_path) is None
+    assert not Store.matches(tmp_path, Named(variables=["navd88_meters"]))
 
 
 def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):

@@ -165,6 +165,16 @@ def audited(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> C
     return Copy.made(pytestconfig.rootpath, tmp_path)
 
 
+@fixture(scope="session")
+def catalog() -> Catalog:
+    """
+    Reads the station table the package ships once for every case that only
+    reads it, which a case rebuilding the table through `shipped` leaves as
+    it is.
+    """
+    return Catalog.shipped()
+
+
 @fixture
 def authenticate() -> Iterator[MagicMock]:
     """
@@ -228,16 +238,17 @@ def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
     from choosing a color system.
 
-    mise reads a configuration file out of every directory above the one it
-    runs in, as well as the file at `HOME`. Moving `HOME` therefore leaves
-    the developer's own configuration sitting above the checkout as an
-    ordinary ancestor rather than as the global file, and mise stops on it
-    as one it has never been told to trust. The two `MISE_` variables name
-    that file as one to skip and this checkout as one to trust, so a fixture
-    or a test can read the task listing.
+    mise reads a configuration file out of every directory above the one
+    it runs in, as well as the files under `HOME`. Moving `HOME` therefore
+    leaves the developer's own configuration sitting above the checkout as
+    an ordinary ancestor rather than as the global files, and mise stops
+    on it as one it has never been told to trust. The two `MISE_` variables
+    name that directory, whose `config.toml` and each file under `conf.d/`
+    mise skips by prefix, and this checkout as one to trust, so a fixture or
+    a test can read the task listing.
     """
     root    = tmp_path_factory.mktemp("isolated")
-    settled = Path.home() / ".config" / "mise" / "config.toml"
+    settled = Path.home() / ".config" / "mise"
 
     with MonkeyPatch.context() as patch:
         withhold(patch, root)

@@ -1,23 +1,38 @@
 Usage: tidemark fetch gauges [OPTIONS] [ARGS...]
 
-Fetches each gauge's water level series from the NERACOOS ERDDAP into           
-data/gauges/, from its first reading to now, two gauges at a time.              
+Fetches each gauge's water level series into data/gauges/, from its first       
+reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other
+gauge's from the NERACOOS ERDDAP two at a time.                                 
 
 For a gauge already holding part of its series, it compares the ERDDAP's tally  
-of each month, and then of each day of a month that differs, with the readings  
-it holds, fetches only the days that differ, and joins the files those fetches  
-leave into one once they span 30 days or number 30.                             
+of each month, and then of each day from the first month that differs on, with  
+the readings it holds, fetches only the days that differ, and joins the files   
+those fetches leave into one once they span 30 days or number 30.               
 
-Prints one line for each gauge as its series lands, naming how many readings it 
-fetched and the days its series now spans, and one line for each gauge the      
-server refused or answered with a file that is not Parquet, then exits 1 once   
-every other gauge is fetched. Prints one line for each name the station catalog 
-lists no ERDDAP series under, beside a line naming the gauges it does, and exits
-1 without fetching anything.
+Where a NOAA station holds no month yet or records another request than it is   
+fetched with, or under --refresh, it first prints how many months it fetches    
+from NOAA and about how long they take. Each NOAA station is fetched a calendar 
+month at a time, every station at once, each request sent again after a growing 
+wait wherever the CO-OPS throttle refuses it, asking for each month the         
+inventory lists that the station lacks, that falls past its newest reading, that
+NOAA has verified or revised since it was fetched, or, at a station NOAA still  
+operates, that is still preliminary. A terminal shows a bar for each NOAA       
+station counting its months. A NOAA station's months hold its elevation above   
+its station datum as stnd_meters, which the series reads on NAVD 88 or, at Bar  
+Harbor, above mean lower low water, beside sigma_meters, the four coops_ flags, 
+and verified, which every other gauge leaves empty.                             
+
+Prints one line for each gauge, every gauge fetched from the ERDDAP ahead of    
+every NOAA station, each in the order the gauges were named or the catalog lists
+them, naming how many readings it fetched and the days its series now spans, and
+one line for each gauge the server refused or answered with something other than
+the Parquet file or the CSV table asked for, then exits 1 once every other gauge
+is fetched. Prints one line for each name the station catalog does not list,    
+beside a line naming the gauges it does, and exits 1 without fetching anything.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
-│ GAUGES  The catalog keys of the gauges to fetch, or none for every gauge     │
-│         whose series the NERACOOS ERDDAP publishes.                          │
+│ GAUGES  The catalog keys of the gauges to fetch, or none for every gauge the │
+│         station catalog lists.                                               │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --refresh  Fetch each gauge's whole series again, replacing every range it   │

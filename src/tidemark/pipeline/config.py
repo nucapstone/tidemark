@@ -18,12 +18,16 @@ from typing import Annotated, NamedTuple, Self
 
 from tidemark.storage.store import Store
 
+# `Identifier` opens on a letter, a digit, or an underscore, so a key that names a
+# directory under `data/` is never `.` or `..`.
 type Days       = Annotated[Span, AfterValidator(Span.ordered)]
-type Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.]+$")]
-type Latitude   = Annotated[float, Field(ge=-90, le=90)]
-type Longitude  = Annotated[float, Field(ge=-180, le=180)]
-type Meters     = Annotated[int, Field(ge=0)]
-type Names      = Annotated[list[Identifier], AfterValidator(ordered)]
+type Identifier = Annotated[str, StringConstraints(
+    pattern = r"^[A-Za-z0-9_][A-Za-z0-9_.]*$"
+)]
+type Latitude  = Annotated[float, Field(ge=-90, le=90)]
+type Longitude = Annotated[float, Field(ge=-180, le=180)]
+type Meters    = Annotated[int, Field(ge=0)]
+type Names     = Annotated[list[Identifier], AfterValidator(ordered)]
 
 
 class Quality(StrEnum):
@@ -175,7 +179,9 @@ class Reference(StrEnum):
                     "The WGS 84 ellipsoid, which the SWOT product reports its own "
                     "heights above."
                 )
-            case Reference.NAVD88: return "NAVD 88, the datum the gauge series use."
+            case Reference.NAVD88: return (
+                "NAVD 88, the datum every gauge series uses but Bar Harbor's."
+            )
 
 
 class Variant(StrEnum):
@@ -275,7 +281,8 @@ class PipelineConfig(
 
     reference: Reference = Reference.NAVD88
     """
-    A height reference, NAVD 88 by default, the datum the gauge series use.
+    A height reference, NAVD 88 by default, the datum every gauge series uses
+    but Bar Harbor's, which sits on mean lower low water.
     """
 
     @classmethod
