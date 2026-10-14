@@ -22,6 +22,7 @@ from unittest.mock      import MagicMock
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import KEY
 from tidemark.gauges.series     import Extent, Fetch, Series
+from tidemark.identity.logs     import pool
 from tidemark.identity.terminal import Unit
 from tidemark.storage.store     import Store
 from tidemark.swot.schemas      import Granule, Listing
@@ -120,11 +121,7 @@ def threaded(monkeypatch: MonkeyPatch):
     processes the command opens, which serve the same calls without starting
     a process.
     """
-    monkeypatch.setattr(
-        import_module("tidemark.cli.fetch"),
-        "ProcessPoolExecutor",
-        ThreadPoolExecutor
-    )
+    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "pool", ThreadPoolExecutor)
 
 
 def landed(series: Series) -> Fetch:
@@ -377,16 +374,21 @@ def test_fetching_counts_passes_in_its_progress_bar(
 
 @mark.usefixtures("archive", "listing")
 def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
-    data     : Store,
-    granules : list[Granule]
+    data        : Store,
+    granules    : list[Granule],
+    monkeypatch : MonkeyPatch
 ):
     """
     Asserts that a first fetch downloads both passes into the directory of
-    the Expert file and writes their samples beside them.
+    the Expert file and writes their samples beside them, settling the parts
+    and writing the table on the one pool of worker processes `pool` opens.
     """
+    opened = MagicMock(wraps=pool)
+    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "pool", opened)
     result  = invoke("fetch", "swot")
     fetched = data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
 
+    opened.assert_called_once_with()
     assert result.code == 0
     assert search(ledger(fetched=2, samples=12), result.unwrapped)
     assert sorted(path.name for path in fetched.iterdir()) == [

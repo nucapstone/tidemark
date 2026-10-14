@@ -267,10 +267,11 @@ def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
 
 
 @fixture
-def logged() -> Iterator[list[str]]:
+def logged(request: FixtureRequest) -> Iterator[list[str]]:
     """
-    Points loguru at a list for the test alone, from its debug level up, and
-    leaves no place to write once the test ends.
+    Points loguru at a list for the test alone, from its debug level up,
+    through a queue a worker process writes to as well where a case passes
+    `True`, and leaves no place to write once the test ends.
 
     Yields:
         Each line loguru writes, its message alone, carrying the record it
@@ -278,7 +279,12 @@ def logged() -> Iterator[list[str]]:
     """
     lines: list[str] = []
     logger.remove()
-    logger.add(lines.append, format="{message}", level="DEBUG")
+    logger.add(
+        lines.append,
+        enqueue = getattr(request, "param", False),
+        format  = "{message}",
+        level   = "DEBUG"
+    )
 
     yield lines
 

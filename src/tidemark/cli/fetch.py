@@ -4,7 +4,7 @@ source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, and the
 `data:fetch:swot` task runs `tidemark fetch swot`.
 """
 
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from cyclopts           import Parameter
 from pyarrow            import ArrowInvalid
 from requests           import RequestException
@@ -15,6 +15,7 @@ from tidemark.cli.screen         import screen
 from tidemark.credentials.logins import EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.frames      import KEY
+from tidemark.identity.logs      import pool
 from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Sheet, Unit, documented, indented, relative
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.schemas       import Listing, Subset, Tally
@@ -98,13 +99,7 @@ def gauges(
 
     folder = Store().directory(Source.GAUGES)
     series = catalog.series(*gauges)
-    sheet  = Sheet(
-        heads  = ("gauge", "fetched", "from", "to"),
-        widths = (
-            max(len(relative(folder)), *(len(each.station) for each in series)),
-            9, 10, 10
-        )
-    )
+    sheet  = Sheet.fetches([relative(folder), *(each.station for each in series)])
     failed = []
     added  = 0
 
@@ -230,7 +225,7 @@ def swot(*, threads: int = 64) -> int:
             if line := login.obtained():
                 shown.console.print(line)
 
-    with ProcessPoolExecutor() as cores:
+    with pool() as cores:
         failed = [
             granule
             for granule, error in shown.track(

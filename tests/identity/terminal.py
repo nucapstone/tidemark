@@ -4,25 +4,29 @@ bar's wave, count, and time, the ledger a command closes on, the notice and
 failure lines, and the screen that draws them.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from common.cli      import Drawn
 from dataclasses     import replace
 from functools       import partial
 from io              import StringIO
 from loguru          import logger
 from pathlib         import Path
-from pytest          import CaptureFixture, MonkeyPatch, fixture, mark, param
+from pytest          import MonkeyPatch, fixture, mark, param
 from re              import findall
 from rich.color      import Color
 from rich.progress   import Task, TaskID
 from rich.style      import Style
 from rich.text       import Text
 from time            import monotonic
+from unittest.mock   import MagicMock
+from warnings        import warn
 
 from tidemark.credentials.logins import AvisoLogin
+from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.frames      import KEY
+from tidemark.identity.logs      import pool, route
 from tidemark.identity.schemas   import Palette, Terminal
 from tidemark.identity.terminal import (
-    Bar,
     Choices,
     Closing,
     Count,
@@ -41,6 +45,8 @@ from tidemark.identity.terminal import (
     linked,
     relative
 )
+from tidemark.swot.schedule import Schedule
+from tidemark.swot.schemas  import Subset, Tally
 
 
 @fixture(scope="module")
@@ -306,43 +312,102 @@ def test_a_sheet_names_its_columns_three_cells_apart(
     assert drawn(indented(sheet)).splitlines()[0].rstrip() == f"{' ' * 12}{shown}"
 
 
-def test_a_bar_holds_each_line_in_its_colors_and_shows_the_newest_six():
+def said(lines: Iterable[str]) -> list[str]:
     """
-    Asserts that a bar keeps each line it is handed in the colors its escape
-    codes name, and draws the newest six beneath its rows.
+    Reads the message out of each line loguru writes in its own format, past
+    the ` - ` the message opens after.
     """
-    drawn = Bar(disable=True)
-
-    for index in range(8):
-        drawn.hold(f"\x1b[1;34mline {index}\x1b[0m\n")
-
-    assert drawn.held[0].spans[0].style == Style(bold=True, color=Color.from_ansi(4))
-    assert [line.plain for line in [*drawn.get_renderables()][1:]] == [
-        f"line {index}" for index in range(2, 8)
-    ]
+    return [line.rpartition(" - ")[2] for line in lines]
 
 
-@mark.parametrize("width", [80, 120])
-def test_a_fixed_sheet_narrows_its_first_column_to_fit_the_terminal(
+@mark.parametrize("width", [60, 80, 120])
+def test_a_fixed_sheet_prints_a_name_too_long_for_its_first_column_above_its_row(
     drawn : Drawn,
     width : int
 ):
     """
-    Asserts that a sheet printed a row at a time keeps every fixed column
-    whole on a terminal too narrow for it, folding the name in its first
-    column instead, and that each row lines up under the names.
+    Asserts that a sheet printed a row at a time keeps whole each name of a
+    gauge the ERDDAP publishes, on its row where the first column holds it
+    and on a line of its own above the row where the terminal leaves that
+    column too narrow, with every fixed column whole and each row lined up
+    under the names.
     """
-    sheet = Sheet(heads=("gauge", "fetched", "from", "to"), widths=(38, 9, 10, 10))
-    name  = "Hohonu_tide_Cape_Neddick_River_York_ME"
+    names = Catalog.shipped().erddap[KEY].to_list()
+    sheet = Sheet.fetches(names)
     lines = drawn(
         indented(sheet),
-        indented(
-            sheet.row(Item(count=40_101, label=name, rest=("2026-04-27", "2026-10-11")))
-        )
+        *(
+            indented(
+                sheet.row(
+                    Item(count=40_101, label=name, rest=("2026-04-27", "2026-10-11"))
+                )
+            )
+            for name in names
+        ),
+        width = width
     ).splitlines()
 
-    assert lines[0].index("to") == lines[2].index("2026-10-11")
-    assert "".join(line.split()[0] for line in lines[2:]) == name
+    assert set(names) <= set(" ".join(lines).split())
+    assert {line.index("2026-10-11") for line in lines if "2026-10-11" in line} == {
+        lines[0].index("to")
+    }
+
+
+@mark.parametrize("width", [60, 80])
+@mark.parametrize(
+    "closing",
+    [
+        param(lambda: Catalog.shipped().ledger, id="catalog"),
+        param(
+            lambda: Tally(
+                empty   = 178,
+                failed  = 0,
+                fetched = 891,
+                kept    = 0,
+                listed  = 891,
+                reach   = Subset.over().reach,
+                samples = 2_207_635,
+                table   = Subset.over().table
+            ).ledger,
+            id = "fetch swot"
+        ),
+        param(lambda: Schedule.shipped().ledger, id="schedule")
+    ]
+)
+def test_a_ledger_keeps_each_name_and_each_word_whole_on_a_narrow_terminal(
+    closing : Callable[[], Sheet],
+    drawn   : Drawn,
+    width   : int
+):
+    """
+    Asserts that a ledger a command closes on keeps each name, each count,
+    and each word of its other cells whole on one line, the words wrapping
+    at their spaces where the terminal is too narrow for a row.
+    """
+    sheet = closing()
+    cells = " ".join(cell.plain for item in sheet.items for cell in item.cells)
+
+    assert set(cells.split()) <= set(drawn(indented(sheet), width=width).split())
+
+
+def test_a_bar_holds_each_line_in_its_colors_and_shows_the_newest_six(
+    screened: Callable[..., Screen]
+):
+    """
+    Asserts that a bar keeps each line loguru hands its screen while it
+    draws in the colors its escape codes name, and draws the newest six
+    beneath its rows.
+    """
+    screen = screened(interactive=True)
+
+    with screen.bar(Unit.PASS) as drawn:
+        for index in range(8):
+            screen.logged(f"\x1b[1;34mline {index}\x1b[0m\n")
+
+        beneath = [line.plain for line in [*drawn.get_renderables()][1:]]
+
+    assert drawn.held[0].spans[0].style == Style(bold=True, color=Color.from_ansi(4))
+    assert beneath == [f"line {index}" for index in range(2, 8)]
 
 
 def test_a_bar_prints_its_word_under_way_its_bed_dimmed_and_its_time_in_plain_ink(
@@ -366,22 +431,6 @@ def test_a_bar_prints_its_word_under_way_its_bed_dimmed_and_its_time_in_plain_in
     assert f"1;38;2;{coded('toronto')}m Fetching" in shown
     assert f"2;38;2;{coded('muted-ink')}m{Water.BLOCKS[1]}" in shown
     assert findall(r"\x1b\[[\d;]*m0:00:00", shown) == []
-
-
-def test_a_check_prints_each_drifted_line_whole_and_exits_on_whether_any_drifted(
-    screened: Callable[..., Screen]
-):
-    """
-    Asserts that a check prints each line it found drifting on a line of its
-    own however much longer than the terminal it runs, exiting 1, and that a
-    check that found none prints nothing and exits 0.
-    """
-    drifted, steady = screened(), screened()
-    lines           = [f"looks holds {'0' * 100}", "cycles holds 56"]
-
-    assert (drifted.drifted(lines), steady.drifted([])) == (1, 0)
-    assert drifted.console.file.getvalue().splitlines() == lines
-    assert steady.console.file.getvalue() == ""
 
 
 @mark.parametrize(
@@ -485,44 +534,37 @@ def test_a_link_spans_its_words_alone(opened: list[str], shown: Text):
     ]
 
 
-def test_a_failure_folds_a_word_too_long_for_its_line_rather_than_cutting_it(
-    drawn: Drawn
+def test_a_bar_waits_for_every_queued_line_before_printing_the_lines_it_held(
+    monkeypatch : MonkeyPatch,
+    screened    : Callable[..., Screen]
 ):
     """
-    Asserts that an address longer than the line a failure leaves it folds
-    onto the next line whole, rather than losing its end to an ellipsis.
+    Asserts that a bar, once it clears, waits for loguru to hand the screen
+    every line still queued before it prints the lines it held.
     """
-    shown = drawn(
-        Failure(problem="rejected", remedy=f"register at {AvisoLogin.registration}")
-    )
+    queued = MagicMock(wraps=logger)
+    monkeypatch.setattr("tidemark.identity.terminal.logger", queued)
 
-    assert "…" not in shown
-    assert AvisoLogin.registration in "".join(
-        line.strip() for line in shown.splitlines()
-    )
+    with screened(interactive=True).bar(Unit.PASS):
+        queued.complete.assert_not_called()
+
+    queued.complete.assert_called_once_with()
 
 
-def test_a_guide_links_the_page_it_names_and_the_tasks_a_next_command_sits_among(
-    drawn: Drawn
+def test_a_check_prints_each_drifted_line_whole_and_exits_on_whether_any_drifted(
+    screened: Callable[..., Screen]
 ):
     """
-    Asserts that a terminal reads the `Read` line as a link to the page it
-    names, section and all, and the `Next` line as a link to the section
-    of the tasks page every command named next sits in, each spanning its
-    words.
+    Asserts that a check prints each line it found drifting on a line of its
+    own however much longer than the terminal it runs, exiting 1, and that a
+    check that found none prints nothing and exits 0.
     """
-    shown = drawn(
-        Guide(next="mise run data:browse", read="methods/graph#the-record-of-each-run"),
-        terminal = True
-    )
+    drifted, steady = screened(), screened()
+    lines           = [f"looks holds {'0' * 100}", "cycles holds 56"]
 
-    assert findall(r"\x1b\]8;id=\d+;([^\x1b]+)\x1b\\([^\x1b]+)", shown) == [
-        (
-            "https://tidemark.fyi/methods/graph#the-record-of-each-run",
-            "tidemark.fyi/methods/graph"
-        ),
-        ("https://tidemark.fyi/reference/tasks#data", "mise run data:browse")
-    ]
+    assert (drifted.drifted(lines), steady.drifted([])) == (1, 0)
+    assert drifted.console.file.getvalue().splitlines() == lines
+    assert steady.console.file.getvalue() == ""
 
 
 @mark.parametrize("folder", [True, False], ids=["folder", "file"])
@@ -543,12 +585,21 @@ def test_a_path_reads_relative_to_the_working_directory_where_it_sits_under_it(
     assert relative(Path("/elsewhere/swot")) == "/elsewhere/swot"
 
 
-def test_a_page_is_addressed_under_the_documentation_the_manifest_names():
+def test_a_failure_folds_a_word_too_long_for_its_line_rather_than_cutting_it(
+    drawn: Drawn
+):
     """
-    Asserts that a page on the site is addressed under the `Documentation`
-    address the manifest names.
+    Asserts that an address longer than the line a failure leaves it folds
+    onto the next line whole, rather than losing its end to an ellipsis.
     """
-    assert documented("sources/swot") == "https://tidemark.fyi/sources/swot"
+    shown = drawn(
+        Failure(problem="rejected", remedy=f"register at {AvisoLogin.registration}")
+    )
+
+    assert "…" not in shown
+    assert AvisoLogin.registration in "".join(
+        line.strip() for line in shown.splitlines()
+    )
 
 
 @mark.parametrize("terminal", [True, False], ids=["terminal", "pipe"])
@@ -584,6 +635,37 @@ def test_a_screen_draws_its_bar_on_an_interactive_terminal_alone(
     }
 
 
+def test_a_guide_links_the_page_it_names_and_the_tasks_a_next_command_sits_among(
+    drawn: Drawn
+):
+    """
+    Asserts that a terminal reads the `Read` line as a link to the page it
+    names, section and all, and the `Next` line as a link to the section
+    of the tasks page every command named next sits in, each spanning its
+    words.
+    """
+    shown = drawn(
+        Guide(next="mise run data:browse", read="methods/graph#the-record-of-each-run"),
+        terminal = True
+    )
+
+    assert findall(r"\x1b\]8;id=\d+;([^\x1b]+)\x1b\\([^\x1b]+)", shown) == [
+        (
+            "https://tidemark.fyi/methods/graph#the-record-of-each-run",
+            "tidemark.fyi/methods/graph"
+        ),
+        ("https://tidemark.fyi/reference/tasks#data", "mise run data:browse")
+    ]
+
+
+def test_a_page_is_addressed_under_the_documentation_the_manifest_names():
+    """
+    Asserts that a page on the site is addressed under the `Documentation`
+    address the manifest names.
+    """
+    assert documented("sources/swot") == "https://tidemark.fyi/sources/swot"
+
+
 def test_a_screen_computes_under_building_until_a_graph_starts_then_counts_its_nodes(
     screened: Callable[..., Screen]
 ):
@@ -605,37 +687,6 @@ def test_a_screen_computes_under_building_until_a_graph_starts_then_counts_its_n
 
     assert building == [("Building", None)]
     assert computing == [("Computing", 2, 1)]
-
-
-def test_a_screen_prints_notices_with_their_items_aligned(styled: Terminal):
-    """
-    Asserts that a screen prints each notice on a line of its own beside the
-    stripe, the reasons lined up after the longest item, and nothing where
-    the rebuild noticed nothing.
-    """
-    console = styled.console(file=StringIO(), width=80)
-    screen  = Screen(console=console, errors=console)
-    screen.noted([])
-    screen.noted(
-        [
-            Notice(item="RKL", reason="sensor unread"),
-            Notice(item="BOOTHBAY", reason="apart")
-        ]
-    )
-
-    assert [line.rstrip() for line in console.file.getvalue().splitlines()] == [
-        "   Notice ▌ RKL      sensor unread", "   Notice ▌ BOOTHBAY apart"
-    ]
-
-
-def test_a_screen_tracks_each_item_it_is_handed(screened: Callable[..., Screen]):
-    """
-    Asserts that a tracked step yields each item in turn, whether its bar
-    draws or not.
-    """
-    tracked = screened().track(iter("abc"), total=3, unit=Unit.PASS, word="Fetching")
-
-    assert list(tracked) == ["a", "b", "c"]
 
 
 @mark.parametrize("seconds", [0, 0.7, 3.1])
@@ -693,30 +744,35 @@ def test_each_kind_of_status_word_prints_bold_in_its_own_color(
     assert f"1;38;2;{coded(color)}m{'Word':>9}" in shown
 
 
-def test_a_screen_writes_the_time_since_it_opened_as_rich_writes_a_steps(
-    screened: Callable[..., Screen]
-):
+def test_a_screen_prints_notices_with_their_items_aligned(styled: Terminal):
     """
-    Asserts that a screen writes the time since the command started in
-    hours, minutes, and seconds, as Rich's own elapsed column writes a
-    step's.
+    Asserts that a screen prints each notice on a line of its own beside the
+    stripe, the reasons lined up after the longest item, and nothing where
+    the rebuild noticed nothing.
     """
-    assert screened(started=monotonic() - 3_725).taken == "1:02:05"
+    console = styled.console(file=StringIO(), width=80)
+    screen  = Screen(console=console, errors=console)
+    screen.noted([])
+    screen.noted(
+        [
+            Notice(item="RKL", reason="sensor unread"),
+            Notice(item="BOOTHBAY", reason="apart")
+        ]
+    )
+
+    assert [line.rstrip() for line in console.file.getvalue().splitlines()] == [
+        "   Notice ▌ RKL      sensor unread", "   Notice ▌ BOOTHBAY apart"
+    ]
 
 
-def test_a_total_row_sets_the_time_taken_at_the_right_of_its_last_column(drawn: Drawn):
+def test_a_screen_tracks_each_item_it_is_handed(screened: Callable[..., Screen]):
     """
-    Asserts that the total a fetch closes on sets the time the command took
-    right-aligned in the last column, under the right edge of its name.
+    Asserts that a tracked step yields each item in turn, whether its bar
+    draws or not.
     """
-    sheet = Sheet(heads=("gauge", "fetched", "from", "to"), widths=(12, 9, 10, 10))
-    head, _, total = drawn(
-        indented(sheet),
-        indented(sheet.row(Item(count=120_066, label="data/gauges/"), taken="0:00:04"))
-    ).splitlines()
+    tracked = screened().track(iter("abc"), total=3, unit=Unit.PASS, word="Fetching")
 
-    assert total.rstrip().endswith(f"120,066{' ' * 19}0:00:04")
-    assert len(total.rstrip()) == head.index("to") + 10
+    assert list(tracked) == ["a", "b", "c"]
 
 
 @mark.parametrize(
@@ -769,23 +825,22 @@ def test_a_bar_keeps_its_word_count_and_time_whole_on_a_narrow_terminal(
 )
 @mark.usefixtures("logged")
 def test_a_screen_shows_the_steps_lines_where_verbose_and_every_warning_regardless(
-    capsys   : CaptureFixture,
     screened : Callable[..., Screen],
     shown    : list[str],
     verbose  : bool
 ):
     """
-    Asserts that a screen sends loguru's lines to standard error, the lines
-    the analysis steps write only where it is `verbose` and every warning
-    whether it is or not.
+    Asserts that a screen prints loguru's lines on its error console, the
+    lines the analysis steps write only where it is `verbose` and every
+    warning whether it is or not.
     """
-    screened(verbose=verbose).listen()
+    screen = screened(verbose=verbose)
+    screen.listen()
     logger.debug("a line a step wrote")
     logger.warning("a warning")
+    logger.complete()
 
-    assert [
-        line.rpartition(" - ")[2] for line in capsys.readouterr().err.splitlines()
-    ] == shown
+    assert said(screen.errors.file.getvalue().splitlines()) == shown
 
 
 @mark.parametrize(
@@ -798,7 +853,6 @@ def test_a_screen_shows_the_steps_lines_where_verbose_and_every_warning_regardle
 )
 @mark.usefixtures("logged")
 def test_a_screen_colors_its_log_lines_where_its_error_console_writes_colors(
-    capsys      : CaptureFixture,
     escaped     : bool,
     monkeypatch : MonkeyPatch,
     no_color    : str,
@@ -806,22 +860,23 @@ def test_a_screen_colors_its_log_lines_where_its_error_console_writes_colors(
     terminal    : bool
 ):
     """
-    Asserts that the log lines a screen sends to standard error carry the
-    escape codes of their colors where its error console writes colors, and
+    Asserts that the log lines a screen prints on its error console carry
+    the escape codes of their colors where that console writes colors, and
     none where `NO_COLOR` is set or the console finds no color system, as on
-    a pipe or under `TERM=dumb`, whatever the stream itself is.
+    a pipe or under `TERM=dumb`.
     """
     monkeypatch.setenv("NO_COLOR", no_color)
-    screened(terminal=terminal).listen()
+    screen = screened(terminal=terminal)
+    screen.listen()
     logger.warning("a warning")
+    logger.complete()
 
-    assert ("\x1b[" in capsys.readouterr().err) == escaped
+    assert ("\x1b[" in screen.errors.file.getvalue()) == escaped
 
 
 @mark.parametrize("interactive", [True, False], ids=["terminal", "pipe"])
 @mark.usefixtures("logged")
 def test_a_line_logged_while_a_bar_draws_shows_beneath_it_then_prints_once_it_clears(
-    capsys      : CaptureFixture,
     interactive : bool,
     screened    : Callable[..., Screen],
     styled      : Terminal
@@ -829,9 +884,9 @@ def test_a_line_logged_while_a_bar_draws_shows_beneath_it_then_prints_once_it_cl
     """
     Asserts that a line logged while a bar draws shows beneath the bar in
     loguru's colors, even where the error console writes none, and prints
-    on the error console alone once the bar clears, that where no bar draws,
-    the line reaches standard error as it is written, and that a line logged
-    once the bar clears reaches standard error either way.
+    on the error console once the bar clears, ahead of a line logged after
+    it, and that where no bar draws, the line prints on the error console as
+    it arrives.
     """
     screen = replace(
         screened(interactive, verbose=True),
@@ -841,18 +896,66 @@ def test_a_line_logged_while_a_bar_draws_shows_beneath_it_then_prints_once_it_cl
 
     with screen.bar(Unit.PASS) as drawn:
         logger.debug("a line a step wrote")
+        logger.complete()
         beneath = [line.plain for line in [*drawn.get_renderables()][1:]]
 
     logger.debug("a line written once the bar cleared")
-    err = capsys.readouterr().err
+    logger.complete()
 
     assert [line.endswith("a line a step wrote") for line in beneath] == (
         [True] if interactive else []
     )
     assert all(line.spans for line in drawn.held)
-    assert screen.errors.file.getvalue().splitlines() == beneath
-    assert ("a line a step wrote" in err) != interactive
-    assert "a line written once the bar cleared" in err
+    assert said(screen.errors.file.getvalue().splitlines()) == [
+        "a line a step wrote", "a line written once the bar cleared"
+    ]
+
+
+@mark.usefixtures("logged")
+def test_a_warning_a_worker_raises_shows_beneath_the_bar(
+    screened: Callable[..., Screen]
+):
+    """
+    Asserts that once a command routes the warnings Python shows, as its
+    screen has it do, a warning a worker of the pool `pool` opens raises
+    while a bar draws shows beneath the bar, naming its category.
+    """
+    screen = screened(interactive=True)
+    route()
+    screen.listen()
+
+    with screen.bar(Unit.PASS) as drawn, pool() as cores:
+        cores.submit(warn, "a warning a worker raised", UserWarning).result()
+        logger.complete()
+        beneath = [line.plain for line in [*drawn.get_renderables()][1:]]
+
+    assert said(beneath) == ["UserWarning: a warning a worker raised"]
+
+
+def test_a_screen_writes_the_time_since_it_opened_as_rich_writes_a_steps(
+    screened: Callable[..., Screen]
+):
+    """
+    Asserts that a screen writes the time since the command started in
+    hours, minutes, and seconds, as Rich's own elapsed column writes a
+    step's.
+    """
+    assert screened(started=monotonic() - 3_725).taken == "1:02:05"
+
+
+def test_a_total_row_sets_the_time_taken_at_the_right_of_its_last_column(drawn: Drawn):
+    """
+    Asserts that the total a fetch closes on sets the time the command took
+    right-aligned in the last column, under the right edge of its name.
+    """
+    sheet = Sheet(heads=("gauge", "fetched", "from", "to"), widths=(12, 9, 10, 10))
+    head, _, total = drawn(
+        indented(sheet),
+        indented(sheet.row(Item(count=120_066, label="data/gauges/"), taken="0:00:04"))
+    ).splitlines()
+
+    assert total.rstrip().endswith(f"120,066{' ' * 19}0:00:04")
+    assert len(total.rstrip()) == head.index("to") + 10
 
 
 def test_the_names_of_a_sheet_are_toronto_over_a_rule_in_the_muted_ink(

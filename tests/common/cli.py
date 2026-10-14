@@ -5,6 +5,7 @@ the type of each step the `opened` fixture records.
 """
 
 from collections.abc import Callable
+from loguru          import logger
 from pydantic        import BaseModel
 from pytest          import raises
 
@@ -66,7 +67,8 @@ def invoke(*argv: str) -> CliRun:
 
     Reads the exit status from the `SystemExit` the app raises after every
     invocation, whether it ran a command, printed the help or the version,
-    or refused a token.
+    or refused a token, once every log line still queued has reached the
+    error console.
     """
     console, error_console = (
         terminal.console(stderr=stream, width=80) for stream in (False, True)
@@ -77,6 +79,9 @@ def invoke(*argv: str) -> CliRun:
         console.capture() as printed,
         error_console.capture() as written
     ):
-        app(argv, console=console, error_console=error_console)
+        try:
+            app(argv, console=console, error_console=error_console)
+        finally:
+            logger.complete()
 
     return CliRun(code=exit.value.code, errors=written.get(), output=printed.get())

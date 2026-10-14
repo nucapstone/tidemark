@@ -8,7 +8,7 @@ line shares, a status word right-aligned in nine cells beside a one-cell
 slot for a mark, the word in the color its `Status` names.
 """
 
-from collections.abc    import Callable, Collection, Iterable, Iterator
+from collections.abc    import Collection, Iterable, Iterator
 from contextlib         import contextmanager
 from dataclasses        import dataclass, field
 from datetime           import timedelta
@@ -58,13 +58,6 @@ class Bar(Progress):
         """
         yield self.make_tasks_table(self.tasks)
         yield from self.held[-self.ROWS:]
-
-    def hold(self, message: str):
-        """
-        Keeps one line loguru writes, in the colors its escape codes name,
-        without the line break it ends on.
-        """
-        self.held.append(Text.from_ansi(message.removesuffix("\n")))
 
     def make_tasks_table(self, tasks: Iterable[Task]) -> Table:
         """
@@ -512,7 +505,8 @@ class Sheet(BaseModel, extra="forbid", frozen=True):
     """
     The width of each column, or none to size each to what it holds. The
     first column, which names each row, narrows to what a narrow terminal
-    leaves it, folding a name onto a second line.
+    leaves it, and a name longer than that prints whole on a line of its own
+    above the rows.
     """
 
     def __rich_console__(
@@ -525,8 +519,9 @@ class Sheet(BaseModel, extra="forbid", frozen=True):
         beneath them, in the `rule` style, each column three cells from the
         next, in the width the line leaves the sheet.
         """
-        table = Table(
-            *self.columns(options.max_width),
+        columns = [*self.columns(options.max_width)]
+        table   = Table(
+            *columns,
             border_style = "rule",
             box          = box.SIMPLE_HEAD,
             header_style = "head",
@@ -539,8 +534,15 @@ class Sheet(BaseModel, extra="forbid", frozen=True):
         stamp = [Text(self.taken, justify="right")] if self.taken else []
 
         for item in self.items:
+            name, *cells = item.cells
+
+            if (first := columns[0].width) and name.cell_len > first:
+                yield name
+                name = Text()
+
             table.add_row(
-                *item.cells,
+                name,
+                *cells,
                 *[""] * (len(self.heads) - len(item.cells) - len(stamp)),
                 *stamp
             )
@@ -549,10 +551,12 @@ class Sheet(BaseModel, extra="forbid", frozen=True):
 
     def columns(self, width: int) -> Iterator[Column]:
         """
-        Builds the sheet's columns for a line `width` cells wide. Where the
-        sheet fixes the widths, every column but the first holds its width
-        on one line, and the first narrows to what the others and the three
-        cells before each leave it.
+        Builds the sheet's columns for a line `width` cells wide. The names
+        in the first column and the counts in the second each hold one line,
+        and where the line is too short for the rest, the words of each
+        later column wrap at their spaces. Where the sheet fixes the widths,
+        every column holds its width on one line but the first, which
+        narrows to what the others and the three cells before each leave it.
         """
         rest = sum(self.widths[1:]) + 3 * len(self.widths[1:])
 
@@ -560,7 +564,7 @@ class Sheet(BaseModel, extra="forbid", frozen=True):
             yield Column(
                 head,
                 justify  = "right" if index == 1 else "left",
-                no_wrap  = bool(index and fixed),
+                no_wrap  = index < 2 or bool(fixed),
                 overflow = "fold",
                 width    = min(
                     fixed,
@@ -575,6 +579,19 @@ class Sheet(BaseModel, extra="forbid", frozen=True):
         what each one is, and a note.
         """
         return cls(heads=("", "count", "each", "note"), items=items)
+
+    @classmethod
+    def fetches(cls, names: Iterable[str]) -> Self:
+        """
+        Sets the names of a ledger whose rows print one at a time as each
+        gauge's series lands, the first column as wide as the longest of
+        `names`, then the readings fetched, and the days of the first and
+        the newest reading the series holds.
+        """
+        return cls(
+            heads  = ("gauge", "fetched", "from", "to"),
+            widths = (max(map(len, names)), 9, 10, 10)
+        )
 
     def row(self, item: Item, *, taken: str | None = None) -> Self:
         """
@@ -675,17 +692,20 @@ class Screen:
     analysis steps write as well as every warning, `verbose`.
 
     Its bar draws only where Rich finds an interactive terminal, so a pipe,
-    a file, and `TERM=dumb` read the closing lines alone, and it clears once
-    its step ends. The log lines written while it draws show beneath it and
-    print in order on the error console once it clears, and every other log
-    line reaches standard error as it is written.
+    a file, and `TERM=dumb` read the closing lines alone, and it clears
+    once its step ends. Each log line reaches the screen through a queue,
+    from this process or from a worker process `pool` opens. A line arriving
+    while a bar draws, the bar `drawing` holds, shows beneath it and prints
+    in order on the error console once it clears, and every other line
+    prints on the error console as it arrives.
     """
 
     console  : Console
     errors   : Console
-    started  : float    = field(default_factory=monotonic)
-    terminal : Terminal = field(default_factory=Terminal.shipped)
-    verbose  : bool     = False
+    drawing  : list[Bar] = field(default_factory=list, init=False)
+    started  : float     = field(default_factory=monotonic)
+    terminal : Terminal  = field(default_factory=Terminal.shipped)
+    verbose  : bool      = False
 
     @property
     def colored(self) -> bool:
@@ -719,22 +739,24 @@ class Screen:
     def bar(self, unit: Unit | None) -> Iterator[Bar]:
         """
         Draws this screen's bar while the block runs, counting `unit` where
-        it is given, with the log lines written meanwhile beneath it, and
-        prints each of those lines on the error console once it clears.
+        it is given, with the log lines written meanwhile beneath it. Once
+        it clears, it waits for every line still queued to reach the screen,
+        then prints each line it held on the error console.
         """
         drawn = Bar(*self.columns(unit), **self.settings)
 
         if not drawn.disable:
-            self.listen(drawn.hold)
+            self.drawing.append(drawn)
 
         try:
             with drawn:
                 yield drawn
         finally:
-            self.listen()
+            logger.complete()
+            self.drawing.clear()
 
             for line in drawn.held:
-                self.errors.print(line, soft_wrap=True)
+                self.printed(line)
 
     def closed(
         self,
@@ -803,22 +825,33 @@ class Screen:
 
         return 1 if differences else 0
 
-    def listen(self, sink: Callable[[str], None] | None = None):
+    def listen(self):
         """
-        Sends each log line the screen shows to `sink` in the escape codes
-        of its colors, or to standard error as it stands when none is given,
-        in those codes only where the screen is `colored`. A `verbose`
-        screen shows the lines the analysis steps write and every warning,
-        and any other shows every warning alone.
+        Sends each log line the screen shows to `logged`, in the escape
+        codes of its colors, through a queue a thread of this process reads,
+        which a worker process `pool` opens writes its lines to as well. A
+        `verbose` screen shows the lines the analysis steps write and every
+        warning, and any other shows every warning alone.
         """
-        from sys import stderr
-
         logger.remove()
         logger.add(
-            sink or stderr,
-            colorize = self.colored or sink is not None,
+            self.logged,
+            colorize = True,
+            enqueue  = True,
             level    = "DEBUG" if self.verbose else "WARNING"
         )
+
+    def logged(self, message: str):
+        """
+        Shows one line loguru writes, in the colors its escape codes name,
+        beneath the bar drawing now, or prints it where no bar draws.
+        """
+        line = Text.from_ansi(message.removesuffix("\n"))
+
+        if self.drawing:
+            self.drawing[-1].held.append(line)
+        else:
+            self.printed(line)
 
     def noted(self, notices: Iterable[Notice]):
         """
@@ -836,6 +869,13 @@ class Screen:
 
         if table.row_count:
             self.console.print(table)
+
+    def printed(self, line: Text):
+        """
+        Prints one log line on the error console, whole whatever the
+        terminal's width, in its colors where the screen is `colored`.
+        """
+        self.errors.print(line if self.colored else line.plain, soft_wrap=True)
 
     def track[T](
         self,

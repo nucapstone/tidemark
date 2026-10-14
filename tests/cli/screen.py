@@ -5,6 +5,7 @@ shows, and the bar each command computing the graph draws on it.
 """
 
 from common.cli import Step, invoke
+from loguru     import logger
 from pytest     import CaptureFixture, mark, param
 from warnings   import warn
 
@@ -32,12 +33,11 @@ def test_a_screen_routes_each_warning_python_shows_through_loguru(
 ):
     """
     Asserts that opening a screen routes each warning Python shows through
-    loguru, so it reaches standard error naming its category, where a bar
-    draws it beneath itself rather than letting Python write it over the
-    bar.
+    loguru, so it reaches standard error naming its category.
     """
     screen()
     warn("a warning a library raised", UserWarning, stacklevel=1)
+    logger.complete()
 
     assert "UserWarning: a warning a library raised" in capsys.readouterr().err
 
