@@ -46,7 +46,7 @@
                             "A motion utility runs only for a reader who has not asked for less motion",
 
                         "pattern":
-                            "^(?!(?:[^:]+:)*motion-safe:)(?:[^:]+:)*(?:animate|transition)(?:-|$)"
+                            "^(?!(?:[^:]+:)*motion-safe:)(?:[^:]+:)*!?(?:animate|transition)(?:-|!|$)"
                     }
                 ]
             }
@@ -84,8 +84,11 @@
                 },
                 {
                     "kind"  : "callee",
-                    "name"  : "^h$",
-                    "match" : [{"path": "^class$", "type": "objectValues"}]
+                    "name"  : "^(?:h|mergeProps)$",
+                    "match" : [
+                        {"path": "^class$", "type": "objectValues"},
+                        {"path": "^class[.\\[]", "type": "objectKeys"}
+                    ]
                 }
             ]
         }

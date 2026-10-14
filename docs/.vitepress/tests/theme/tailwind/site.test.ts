@@ -23,7 +23,9 @@ it('leaves the page’s base styles to VitePress, taking no preflight of Tailwin
 
 it('holds every module Tailwind reads, and no other, to the classes Tailwind knows', () => {
   const read   = [...SITE.matchAll(/^@source '([^']+)'/gmu)].map(([, module]) => new URL(module!, SHEET).href)
-  const linted = lint.overrides.flatMap(override => override.files)
+  const linted = lint.overrides
+    .filter(({ rules }) => rules['better-tailwindcss/no-unknown-classes'][0] === 'error')
+    .flatMap(override => override.files)
     .map(module => new URL(module, new URL('../../../', import.meta.url)).href)
   expect(linted).toStrictEqual(read)
 })
