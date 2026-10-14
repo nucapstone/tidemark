@@ -167,6 +167,34 @@ Fetch the GEOID18 grid:
 mise run data:fetch:geoid
 ```
 
+### `tidemark fetch gnss`
+
+Fetches the Nevada Geodetic Laboratory's table of MIDAS velocities in the IGS20 frame into `data/gnss/`, the vertical rate of each GNSS station a gauge reads its land motion from.
+
+NGL rewrites the table every week, so a fetch keeps the table `data/gnss/` holds and records the day NGL wrote it, downloading the newest only under `--refresh`.
+
+Prints the path of the table, the day NGL wrote it, and whether this fetch downloaded it, and exits 1 when NGL's server refuses the request.
+
+```console
+tidemark fetch gnss [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--refresh` | No value | Off | *Download the newest table again, replacing the one held* |
+
+Fetch NGL's table where none is held:
+
+```bash
+mise run data:fetch:gnss
+```
+
+Pass `--refresh` after `--` to replace the table with NGL's newest:
+
+```bash
+mise run data:fetch:gnss -- --refresh
+```
+
 ### `tidemark fetch swot`
 
 Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.
@@ -293,6 +321,8 @@ tidemark run [OPTIONS] [ARGS...]
 | `--collection-short-name` | Text | Default `SWOT_L2_LR_SSH_D` | *The Earthdata name of the SWOT data collection every pass is taken from. The default names PO.DAAC's `SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product, Version D`, which holds all four files the mission writes for each pass and lists passes that the collection of each file alone leaves out* |
 | `--collection-variant` | One of `basic`, `expert`, `unsmoothed`, `windwave` | Default `expert` | *The file each pass is read from, among the four the collection holds for every pass. The default is the Expert file, which carries every variable the Basic and WindWave files hold beside the terms of each correction applied to it* |
 | `--collection-version` | Text | Default `D` | *The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries* |
+| `--gnss-radius-m` | A whole number | Default `25000` | *The distance in meters from a gauge within which its land motion is read from the GNSS station whose vertical rate NGL measures with the smallest uncertainty, 25,000 meters by default, among the stations whose series spans `gnss_span_years`. A gauge with no such station inside the distance reads the nearest one beyond it* |
+| `--gnss-span-years` | A number | Default `2.5` | *The fewest years a GNSS station's series spans for its vertical rate to be read, 2.5 by default, the minimum span Blewitt and Lavallée 2002, doi:10.1029/2001JB000570, recommend for a velocity, below which the annual signal in a series can bias its rate* |
 | `--min-coast-distance-m` | A whole number | Default `0` | *A distance in meters from the nearest coast, zero by default* |
 | `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | Default `good` | *A quality band of a SWOT sample's height, `good` by default, which the handbook names as the band a reader would normally use* |
 | `--radius-m` | A whole number | Default `5000` | *A search radius in meters around a gauge, 5,000 meters by default* |

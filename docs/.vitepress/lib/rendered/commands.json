@@ -125,6 +125,29 @@
             "task"    : {"forwards": true, "name": "data:fetch:geoid"}
         },
         {
+            "name": "tidemark fetch gnss",
+
+            "summary":
+                "Fetches the Nevada Geodetic Laboratory's table of MIDAS velocities in the IGS20 frame into `data/gnss/`, the vertical rate of each GNSS station a gauge reads its land motion from.",
+
+            "usage": "tidemark fetch gnss [OPTIONS]",
+
+            "options": [{
+                "accepts" : "No value",
+                "default" : null,
+                "flag"    : true,
+                "help"    : "Download the newest table again, replacing the one held.",
+                "left"    : "Off",
+                "name"    : "--refresh",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": true, "name": "data:fetch:gnss"}
+        },
+        {
             "name": "tidemark fetch swot",
 
             "summary":
@@ -252,6 +275,32 @@
                         "The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries.",
                     "left"       : "Default `D`",
                     "name"       : "--collection-version",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "25000",
+                    "flag"       : false,
+                    "help"       :
+                        "The distance in meters from a gauge within which its land motion is read from the GNSS station whose vertical rate NGL measures with the smallest uncertainty, 25,000 meters by default, among the stations whose series spans `gnss_span_years`. A gauge with no such station inside the distance reads the nearest one beyond it.",
+                    "left"       : "Default `25000`",
+                    "name"       : "--gnss-radius-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A number",
+                    "default"    : "2.5",
+                    "flag"       : false,
+                    "help"       :
+                        "The fewest years a GNSS station's series spans for its vertical rate to be read, 2.5 by default, the minimum span Blewitt and Lavallée 2002, doi:10.1029/2001JB000570, recommend for a velocity, below which the annual signal in a series can bias its rate.",
+                    "left"       : "Default `2.5`",
+                    "name"       : "--gnss-span-years",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],

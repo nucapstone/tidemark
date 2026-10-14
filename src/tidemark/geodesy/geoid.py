@@ -12,6 +12,7 @@ from numpy     import ndarray, zeros_like
 from pathlib   import Path
 from polars    import DataFrame, col
 from pyproj    import Transformer
+from typing    import ClassVar
 
 from tidemark.gauges.schemas     import Fetched
 from tidemark.geodesy.exceptions import Unverified
@@ -31,6 +32,9 @@ class GeoidGrid(Request):
     NOAA as its source, NAD83(2011) (EPSG:6319) as the frame it reads, NAVD
     88 height (EPSG:5703) as the height it reaches, and the digest below.
     """
+
+    # NGS gives GEOID18 as intended for NAD 83(2011) epoch 2010.00.
+    EPOCH: ClassVar[float] = 2010.0
 
     address: str = "https://cdn.proj.org/us_noaa_g2018u0.tif"
     """
@@ -163,7 +167,8 @@ class GeoidGrid(Request):
         Args:
             frame: One row for each height, with the `longitude`
                    and `latitude` of its position in degrees and its
-                   `height_nad83` in meters above the NAD83(2011) ellipsoid.
+                   `height_nad83_2010` in meters above the NAD83(2011)
+                   ellipsoid at `EPOCH`, the epoch GEOID18 is defined for.
 
         Returns:
             The frame beside `geoid_height`, the geoid height at each
@@ -175,4 +180,4 @@ class GeoidGrid(Request):
                 latitude  = frame["latitude"].to_numpy(),
                 longitude = frame["longitude"].to_numpy()
             )
-        ).with_columns(height_navd88=col("height_nad83") - col("geoid_height"))
+        ).with_columns(height_navd88=col("height_nad83_2010") - col("geoid_height"))

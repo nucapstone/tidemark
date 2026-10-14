@@ -1,8 +1,9 @@
 """
 Fetches each source's files into its directory under `data/`, one noun
-per source. The `data:fetch:gauges` task runs `tidemark fetch gauges`,
-the `data:fetch:geoid` task runs `tidemark fetch geoid`, and the
-`data:fetch:swot` task runs `tidemark fetch swot`.
+per source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, the
+`data:fetch:geoid` task runs `tidemark fetch geoid`, the `data:fetch:gnss`
+task runs `tidemark fetch gnss`, and the `data:fetch:swot` task runs
+`tidemark fetch swot`.
 """
 
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -17,6 +18,7 @@ from tidemark.credentials.logins import EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.geodesy.geoid      import GeoidGrid
+from tidemark.geodesy.motion     import MidasTable
 from tidemark.swot.schemas       import Listing, Subset, Tally
 
 
@@ -125,6 +127,42 @@ def geoid() -> int | str:
         return GeoidGrid().fetch()
     except (RequestException, Unverified) as error:
         cli().error_console.print(f"GEOID18 failed to fetch: {error}")
+        return 1
+
+
+def gnss(*, refresh: bool = False) -> int | str:
+    """
+    Fetches the Nevada Geodetic Laboratory's table of MIDAS velocities
+    in the IGS20 frame into `data/gnss/`, the vertical rate of each GNSS
+    station a gauge reads its land motion from.
+
+    NGL rewrites the table every week, so a fetch keeps the table
+    `data/gnss/` holds and records the day NGL wrote it, downloading the
+    newest only under `--refresh`.
+
+    Prints the path of the table, the day NGL wrote it, and whether this
+    fetch downloaded it, and exits 1 when NGL's server refuses the request.
+
+    Args:
+        refresh: Download the newest table again, replacing the one held.
+
+    Examples:
+        Fetch NGL's table where none is held:
+
+        ```bash
+        mise run data:fetch:gnss
+        ```
+
+        Pass `--refresh` after `--` to replace the table with NGL's newest:
+
+        ```bash
+        mise run data:fetch:gnss -- --refresh
+        ```
+    """
+    try:
+        return MidasTable().fetch(refresh=refresh)
+    except RequestException as error:
+        cli().error_console.print(f"NGL's table failed to fetch: {error}")
         return 1
 
 

@@ -6,7 +6,7 @@ NAD83(2011), the frame GEOID18 is defined against.
 """
 
 from functools import cached_property
-from numpy     import ndarray
+from numpy     import ndarray, zeros_like
 from polars    import DataFrame, Expr, col
 from pydantic  import BaseModel
 from pyproj    import Transformer
@@ -60,6 +60,34 @@ class FrameChange(BaseModel, extra="forbid", frozen=True):
             allow_ballpark = False,
             always_xy      = True,
             only_best      = True
+        )
+
+    def drift(self, latitude: ndarray, longitude: ndarray) -> ndarray:
+        """
+        Measures how fast a point held still in the source frame moves up
+        through the target frame, from the rates the transformation carries
+        for each of its parameters.
+
+        Args:
+            latitude  : Degrees north of each position.
+            longitude : Degrees east of each position.
+
+        Returns:
+            The vertical rate in meters a year, which a rate measured in the
+            source frame adds to reach the same rate in the target frame.
+        """
+        ground = zeros_like(latitude)
+
+        return self.heights(
+            epoch     = ground + 2011.0,
+            height    = ground,
+            latitude  = latitude,
+            longitude = longitude
+        ) - self.heights(
+            epoch     = ground + 2010.0,
+            height    = ground,
+            latitude  = latitude,
+            longitude = longitude
         )
 
     def heights(

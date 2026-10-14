@@ -163,3 +163,39 @@ def test_the_change_matches_htdp_at_the_noaa_stations(
         transformed,
         abs = 0.001
     )
+
+
+@mark.parametrize(
+    ("instant", "transformed"),
+    [
+        param(datetime(2010, 1, 1, tzinfo=UTC), 1.174, id="portland-2010"),
+        param(datetime(2020, 1, 1, tzinfo=UTC), 1.168, id="portland-2020")
+    ]
+)
+def test_the_change_from_itrf2020_matches_htdp_a_decade_apart(
+    instant     : datetime,
+    transformed : float
+):
+    """
+    Asserts that a height of zero above the ITRF2020 ellipsoid at the NOAA
+    station in Portland, 8418150, moves to the height HTDP 3.6.0 gives in
+    NAD83(2011) at the start of 2010 and of 2020, within the millimeter HTDP
+    rounds to, with the input and output dates set as in the ITRF2014 case.
+    The ten years between the two pin the drift `MidasTable.to_reference`
+    adds to an IGS20 rate to within 0.2 mm a year.
+    """
+    point = DataFrame(
+        {
+            "height_itrf2014" : [0.0],
+            "latitude"        : [43.658054],
+            "longitude"       : [-70.24416],
+            "time"            : [instant]
+        }
+    )
+
+    assert FrameChange(source="EPSG:9989").to_nad83(
+        point
+    )["height_nad83"].item() == approx(
+        transformed,
+        abs = 0.001
+    )

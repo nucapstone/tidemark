@@ -248,6 +248,23 @@ class PipelineConfig(
     collection's short name with the same letter this setting carries.
     """
 
+    gnss_radius_m: Meters = 25_000
+    """
+    The distance in meters from a gauge within which its land motion is
+    read from the GNSS station whose vertical rate NGL measures with the
+    smallest uncertainty, 25,000 meters by default, among the stations whose
+    series spans `gnss_span_years`. A gauge with no such station inside the
+    distance reads the nearest one beyond it.
+    """
+
+    gnss_span_years: Annotated[float, Field(ge=0)] = 2.5
+    """
+    The fewest years a GNSS station's series spans for its vertical rate to
+    be read, 2.5 by default, the minimum span Blewitt and Lavallée 2002,
+    doi:10.1029/2001JB000570, recommend for a velocity, below which the
+    annual signal in a series can bias its rate.
+    """
+
     min_coast_distance_m: Meters = 0
     """
     A distance in meters from the nearest coast, zero by default.

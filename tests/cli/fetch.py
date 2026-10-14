@@ -3,7 +3,8 @@ Pins the `tidemark fetch` commands, covering which gauges `gauges` fetches,
 the flags it passes each one, how many it fetches at once, and what it
 prints for each, the passes `swot` lists, downloads, and keeps, the login
 it reads or asks for and the table it writes, and the names and the answers
-each refuses, and the answers `geoid` refuses to keep.
+each refuses, the answers `geoid` refuses to keep, and the refusal `gnss`
+names.
 """
 
 from collections.abc    import Callable, Iterable
@@ -520,3 +521,17 @@ def test_fetching_the_geoid_names_an_answer_it_cannot_keep(
 
     assert result.code == 1
     assert result.reported.startswith("GEOID18 failed to fetch:")
+
+
+@mark.usefixtures("data")
+def test_fetching_the_gnss_table_names_a_refusal(answering: Answering):
+    """
+    Asserts that `tidemark fetch gnss` exits 1 and names the failure where
+    NGL's server refuses the request.
+    """
+    answering(Fetched, Answered(reason="Not Found", status_code=404))
+
+    result = invoke("fetch", "gnss")
+
+    assert result.code == 1
+    assert result.reported.startswith("NGL's table failed to fetch:")

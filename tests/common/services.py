@@ -5,9 +5,9 @@ real request path offline and a malformed answer is as easy to pose as a
 well-formed one.
 
 Each builder returns what `requests` would hand back, meaning an object
-carrying `content`, `ok`, `reason`, `status_code`, `text`, `json`, `url`,
-and `raise_for_status`, so a test patches the session rather than the record
-and the code under test runs unchanged.
+carrying `content`, `headers`, `ok`, `reason`, `status_code`, `text`,
+`json`, `url`, and `raise_for_status`, so a test patches the session rather
+than the record and the code under test runs unchanged.
 """
 
 from collections.abc import Callable, Iterator, Sequence
@@ -31,12 +31,13 @@ class Answered:
     hands back.
     """
 
-    body        : object = None
-    content     : bytes  = b""
-    reason      : str    = "OK"
-    status_code : int    = 200
-    text        : str    = ""
-    url         : str    = "https://service.test/asked"
+    body        : object         = None
+    content     : bytes          = b""
+    headers     : dict[str, str] = field(default_factory=dict)
+    reason      : str            = "OK"
+    status_code : int            = 200
+    text        : str            = ""
+    url         : str            = "https://service.test/asked"
 
     @property
     def ok(self) -> bool:

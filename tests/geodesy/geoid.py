@@ -186,9 +186,9 @@ def test_the_navd88_height_subtracts_the_geoid_height(gridded: GeoidGrid):
     """
     heights = DataFrame(
         {
-            "height_nad83" : [1.5, -0.25],
-            "latitude"     : [43.5, 44.0],
-            "longitude"    : [-70.5, -70.0]
+            "height_nad83_2010" : [1.5, -0.25],
+            "latitude"          : [43.5, 44.0],
+            "longitude"         : [-70.5, -70.0]
         }
     )
 
