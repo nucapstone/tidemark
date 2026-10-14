@@ -3,12 +3,14 @@ Pins the route into loguru, covering the warnings Python's `logging` and
 `warnings` write in this process and in each worker of the pool it opens.
 """
 
-from logging  import DEBUG, WARNING, getLogger
-from loguru   import logger
-from os       import getpid
-from pytest   import MonkeyPatch, mark, param
-from sys      import stderr
-from warnings import warn
+from collections.abc import Callable
+from functools       import partial
+from logging         import DEBUG, WARNING, getLogger
+from loguru          import logger
+from os              import getpid
+from pytest          import MonkeyPatch, mark, param
+from sys             import stderr
+from warnings        import warn
 
 from tidemark.identity.logs import pool, route
 
@@ -84,22 +86,41 @@ def test_a_warning_python_shows_reaches_loguru_naming_its_category(logged: list[
 
 
 @mark.parametrize("logged", [True], ids=["queued"], indirect=True)
-def test_a_warning_a_worker_shows_reaches_this_process_naming_its_category(
-    logged: list[str]
+@mark.parametrize(
+    "written, said",
+    [
+        param(
+            partial(warn, "a warning a worker raised", UserWarning),
+            "UserWarning: a warning a worker raised",
+            id = "warning"
+        ),
+        param(
+            partial(getLogger("library").warning, "a record a worker wrote"),
+            "a record a worker wrote",
+            id = "record"
+        )
+    ]
+)
+def test_a_warning_or_record_a_worker_writes_reaches_this_process(
+    logged  : list[str],
+    said    : str,
+    written : Callable[[], None]
 ):
     """
     Asserts that once this process routes the warnings Python shows, a
-    warning a worker of the pool it opens shows reaches the queued sink of
-    this process from the worker, naming its category.
+    warning a worker of the pool it opens shows, named by its category, and
+    a record of a warning a library's logger writes in the worker where no
+    handler takes it each reach the queued sink of this process from the
+    worker.
     """
     route()
 
     with pool() as cores:
-        cores.submit(warn, "a warning a worker raised", UserWarning).result()
+        cores.submit(written).result()
 
     logger.complete()
 
     [line] = logged
 
-    assert line.record["message"] == "UserWarning: a warning a worker raised"
+    assert line.record["message"] == said
     assert line.record["process"].id != getpid()

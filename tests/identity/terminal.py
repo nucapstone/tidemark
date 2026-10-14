@@ -45,8 +45,9 @@ from tidemark.identity.terminal import (
     linked,
     relative
 )
-from tidemark.swot.schedule import Schedule
-from tidemark.swot.schemas  import Subset, Tally
+from tidemark.pipeline.graph import Graph
+from tidemark.swot.schedule  import Schedule
+from tidemark.swot.schemas   import Subset, Tally
 
 
 @fixture(scope="module")
@@ -371,7 +372,21 @@ def test_a_fixed_sheet_prints_a_name_too_long_for_its_first_column_above_its_row
             ).ledger,
             id = "fetch swot"
         ),
-        param(lambda: Schedule.shipped().ledger, id="schedule")
+        param(lambda: Schedule.shipped().ledger, id="schedule"),
+        param(
+            lambda: Sheet.counts(
+                [
+                    Item(count=12, label="computed", rest=("step",)),
+                    Item(
+                        count = 3,
+                        label = "read back",
+                        rest  = ("step", f"from {relative(Graph.destination())}")
+                    ),
+                    Item(count=4, label="saved", rest=("table",))
+                ]
+            ),
+            id = "run"
+        )
     ]
 )
 def test_a_ledger_keeps_each_name_and_each_word_whole_on_a_narrow_terminal(
@@ -540,15 +555,19 @@ def test_a_bar_waits_for_every_queued_line_before_printing_the_lines_it_held(
 ):
     """
     Asserts that a bar, once it clears, waits for loguru to hand the screen
-    every line still queued before it prints the lines it held.
+    every line still queued while the bar still holds the lines arriving,
+    before it prints the lines it held.
     """
-    queued = MagicMock(wraps=logger)
+    screen  = screened(interactive=True)
+    holding = []
+    queued  = MagicMock(wraps=logger)
+    queued.complete.side_effect = lambda: holding.append([*screen.drawing])
     monkeypatch.setattr("tidemark.identity.terminal.logger", queued)
 
-    with screened(interactive=True).bar(Unit.PASS):
+    with screen.bar(Unit.PASS) as drawn:
         queued.complete.assert_not_called()
 
-    queued.complete.assert_called_once_with()
+    assert holding == [[drawn]]
 
 
 def test_a_check_prints_each_drifted_line_whole_and_exits_on_whether_any_drifted(
