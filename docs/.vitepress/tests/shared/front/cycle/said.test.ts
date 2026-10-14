@@ -16,7 +16,7 @@ const RINGS   = NETWORK.ringed.length
 const FIRST   = NETWORK.flights[0]!
 const SECOND  = NETWORK.flights[1]!
 const NUMBERS = NETWORK.flights.map(one => one.number)
-const HIGHEST = String(Math.max(...NUMBERS)).length
+const HIGHEST = Math.max(...NUMBERS)
 /**
  * Every place on the coast as many times over as takes the widest pass past
  * 99 places, and so the cycle past 99 rings, each copy under a key of its own.
@@ -37,10 +37,10 @@ const WIDE    = new Network(schedule.PLACES.map(place => place === BAR ? WIDENED
 const digits = (count: number): Set<number> => new Set([String(count).length])
 
 /**
- * `count` written across at least `places` digits, padded with figure spaces
- * so the card's numerals keep one width.
+ * `count` padded with figure spaces to as many digits as `most` takes, so the
+ * card's numerals keep one width.
  */
-const padded = (count: number, places = 2): string => String(count).padStart(places, FIGURE)
+const padded = (count: number, most: number): string => String(count).padStart(String(most).length, FIGURE)
 
 describe('the card while nothing moves', () => {
   const { words } = Said.resting(NETWORK)
@@ -58,7 +58,8 @@ describe('the card while nothing moves', () => {
     expect(words.cells.every(cell => cell.on)).toBe(true)
     expect(words.last).toBe(listed(NETWORK.most.map(place => place.title)))
     expect(words.lastAs).toBe(`Most covered · ${NETWORK.most[0]!.numbers.length} rings`)
-    expect(words.next).toBe(`${padded(FIRST.number, HIGHEST)} · ${FIRST.way} · day ${FIGURE}1`)
+    expect(words.next)
+      .toBe(`${padded(FIRST.number, HIGHEST)} · ${FIRST.way} · day ${padded(FIRST.dated, NETWORK.days)}`)
   })
 
   it('stands every tick at one level, and draws no arrow beside the count', () => {
@@ -79,13 +80,22 @@ describe('the card for a place pointed at', () => {
     expect([words.band, words.number, words.day, words.reachedAs])
       .toStrictEqual(['Pointed at', String(flights.length), `Day ${flights.map(one => one.dated).join(' · ')}`, 'Sharing'])
     expect(words.cells).toHaveLength(NETWORK.sharing(BAR).length)
-    expect(words.reached.value).toBe(String(NETWORK.sharing(BAR).length).padStart(2, FIGURE))
+    expect(words.reached.value).toBe(padded(NETWORK.sharing(BAR).length, NETWORK.slots))
     expect([words.title, words.told, words.heard]).toStrictEqual([
       BAR.title,
       `Anchor · covered by ${BAR.numbers.length} passes · ${BAR.perCycle.toFixed(2)} a cycle`,
       schedule.sitting(BAR)
     ])
   })
+
+  it.each([
+    { network: NETWORK, title: 'the coast' },
+    { network: CROWDED, title: 'a coast whose widest pass covers more than 99 places' }
+  ])(
+    'pads the count sharing a pass with any place on $title to one width', ({ network }) => {
+      expect(new Set(network.places.map(place => Said.pointing(network, place).words.reached.value.length)))
+        .toStrictEqual(digits(network.slots))
+    })
 
   it('lights its own rings’ ticks and no other', () => {
     const { lit } = Said.pointing(NETWORK, BAR).words
@@ -119,7 +129,7 @@ describe('the card as the cycle runs', () => {
     const said = Said.moving(new Cycle(NETWORK, SECOND.day))
     expect([said.words.label, said.words.number, said.words.way])
       .toStrictEqual(['Pass', String(SECOND.number), `${SECOND.way[0]!.toUpperCase()}${SECOND.way.slice(1)}bound`])
-    expect(said.words.day).toBe(`Day ${String(SECOND.dated).padStart(2, FIGURE)} of 21`)
+    expect(said.words.day).toBe(`Day ${padded(SECOND.dated, NETWORK.days)} of 21`)
     expect(said.arrow).toContain('tm-cycle-arrow')
   })
 
@@ -149,13 +159,14 @@ describe('what the card counts as the cycle runs', () => {
   it('names the pass after the one flying, and counts the places and the anchors it has reached', () => {
     const cycle     = new Cycle(NETWORK, FIRST.day + 0.3)
     const { words } = Said.moving(cycle)
-    const places    = padded(NETWORK.coveredBy(FIRST).length)
+    const places    = padded(NETWORK.coveredBy(FIRST).length, NETWORK.slots)
     expect(words.next)
-      .toBe(`${padded(SECOND.number, HIGHEST)} · ${SECOND.way} · day ${padded(SECOND.dated)}`)
-    expect(words.reached.value).toBe(padded(cycle.reachedBy(FIRST).length))
+      .toBe(`${padded(SECOND.number, HIGHEST)} · ${SECOND.way} · day ${padded(SECOND.dated, NETWORK.days)}`)
+    expect(words.reached.value).toBe(padded(cycle.reachedBy(FIRST).length, NETWORK.slots))
     const anchors   = NETWORK.coveredBy(FIRST).filter(place => place.kind === 'anchor')
     const reached   = anchors.filter(place => cycle.reachedBy(FIRST).includes(place))
-    expect(words.reached.of).toBe(` of ${places} · anchors ${reached.length} of ${anchors.length}`)
+    expect(words.reached.of)
+      .toBe(` of ${places} · anchors ${padded(reached.length, anchors.length)} of ${anchors.length}`)
   })
 
   it('lights a ring’s tick fully as it lands, settles it over a day, and leaves the rest dark', () => {
