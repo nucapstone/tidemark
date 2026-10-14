@@ -62,16 +62,17 @@ def holding(key: str) -> Holding:
         param("`counts.parquet`", "counts-parquet", id="file"),
         param("Café Tides", "cafe-tides", id="accent"),
         param("2026 Passes", "_2026-passes", id="digit"),
+        param("Gauges\tand Gaps", "gaugesand-gaps", id="control"),
         param("`ground_tracks.parquet`", "ground-tracks-parquet", id="underscored"),
         param("Gauges and Gaps", "gauges-and-gaps", id="lowered")
     ]
 )
 def test_a_heading_takes_the_anchor_the_site_gives_it(anchor: str, heading: str):
     """
-    Asserts a heading's anchor drops its accents and joins its words with
-    hyphens in lower case, reading a backtick, a period, and an underscore
-    as breaks between words and setting an underscore ahead of a leading
-    digit, as VitePress does.
+    Asserts a heading's anchor drops its accents and any control character
+    and joins its words with hyphens in lower case, reading a backtick,
+    a period, and an underscore as breaks between words and setting an
+    underscore ahead of a leading digit, as VitePress does.
     """
     assert anchored(heading) == anchor
 
@@ -192,9 +193,9 @@ def test_the_document_carries_where_each_kind_sits_and_the_commands_it_runs(
 ):
     """
     Asserts the document gives each kind of data its directory, the commands
-    a reader runs for it, whether the package ships it, and the sentence
-    the fresh-clone figure sets above those commands, beside each service's
-    stamp.
+    a reader runs for it, whether the package ships it, and the sentence the
+    fresh-clone figure sets above those commands, beside each service's key,
+    the `source` it writes on the station table's rows, and its stamp.
     """
     assert [
         (one["place"], one["runs"], one["ships"], one["held"])
@@ -208,9 +209,9 @@ def test_the_document_carries_where_each_kind_sits_and_the_commands_it_runs(
         )
         for held in SHIPPED.holdings
     ]
-    assert [one["stamp"] for one in document["publishers"]] == [
-        one.stamp for one in SHIPPED.publishers
-    ]
+    assert [
+        (one["key"], one.get("source"), one["stamp"]) for one in document["publishers"]
+    ] == [(one.key, one.source, one.stamp) for one in SHIPPED.publishers]
 
 
 def test_the_document_names_the_columns_every_join_runs_on(document: dict):
@@ -351,6 +352,18 @@ def test_a_table_describes_each_column_it_joins_on_as_the_document_does(
     assert {column["name"]: column["holds"] for column in joined} == {
         column["name"]: told[column["name"]] for column in joined
     }
+
+
+@mark.parametrize("page", ["coverage.md", "stations.md"])
+def test_each_page_setting_out_a_noaa_reading_links_the_gauge_series_columns(page: str):
+    """
+    Asserts each Sources page that sets out a NOAA station's reading links
+    the section of the data tables page listing the gauge series' columns,
+    under the anchor that section's heading takes.
+    """
+    assert f"(../reference/tables.md#{holding('series').anchor})" in (
+        SHIPPED.overview.parent / page
+    ).read_text(encoding="utf-8")
 
 
 @mark.parametrize(
