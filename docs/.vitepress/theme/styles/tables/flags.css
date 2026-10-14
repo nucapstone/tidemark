@@ -1,7 +1,7 @@
 /* The codes a QARTOD column holds as one scale above a card setting out the code a reader reaches,
    each code in the state color the palette declares for it, the success state for Pass, the
    warning state for Suspect, the critical state for Fail, and the quiet ink where no test graded
-   the reading. */
+   the reading or there is no reading. */
 .tm-flags {
   --tm-flag-1 : var(--tm-celadon);
   --tm-flag-2 : var(--tm-quiet);
@@ -227,8 +227,9 @@
   .vp-doc & .tm-flags-cited p { font-size: 13px; }
 }
 
-/* On a phone the codes no test graded share a row beneath the graded ones, and the card's entry
-   takes less padding and a narrower gap, its mark still hanging in the gutter. */
+/* On a phone the code no test graded and the placeholder a missing reading holds share a row
+   beneath the graded ones, and the card's entry takes less padding and a narrower gap, its mark
+   still hanging in the gutter. */
 @media (width < 40rem) {
   .tm-flags-scale { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 

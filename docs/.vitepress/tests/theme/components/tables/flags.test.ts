@@ -83,6 +83,10 @@ describe('the card beneath the scale', () => {
     ]))
   })
 
+  test('reads each code it comes to show out to a screen reader once the reader pauses', () => {
+    expect(placed().get('.tm-flags-card').attributes('aria-live')).toBe('polite')
+  })
+
   test('sets out each code’s definition as the manual words it', () => {
     expect(placed().findAll('.tm-flags-says').map(says => says.text()))
       .toStrictEqual(CODES.map(one => one.says))

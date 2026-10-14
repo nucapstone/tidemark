@@ -10,9 +10,9 @@ from functools   import cached_property
 from itertools   import pairwise
 from markdown_it import MarkdownIt
 from pathlib     import Path
-from pydantic    import BaseModel
+from pydantic    import AfterValidator, BaseModel
 from re          import findall, sub
-from typing      import ClassVar, Literal, Self
+from typing      import Annotated, ClassVar, Literal, Self
 from unicodedata import normalize
 
 from tidemark.docs.outputs   import Region, Table
@@ -55,10 +55,10 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     names it.
     """
 
-    codes: list[QartodFlag] = []
+    codes: Annotated[list[QartodFlag], AfterValidator(sorted)] = []
     """
-    The codes a QARTOD column of the table holds in the order of the codes,
-    and none where the table carries no such column.
+    The codes a QARTOD column of the table holds, sorted into the order of
+    the codes, and none where the table carries no such column.
     """
 
     file: str | None = None
@@ -578,7 +578,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     side   = "gauge",
                     tables = [
                         Kept(
-                            codes = sorted(QartodFlag),
+                            codes = list(QartodFlag),
                             model = SeriesSchema,
                             row   = "A reading at a gauge"
                         ),

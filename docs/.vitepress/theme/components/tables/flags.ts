@@ -116,6 +116,7 @@ export const FlagScale = defineComponent({
         h('figure', { class: 'tm-flags-figure' }, [
           scale(reach),
           h(Stack, {
+            'aria-live'    : 'polite',
             'class'        : 'tm-flags-card',
             'data-grading' : shown.grading,
             'shown'        : shown.code,

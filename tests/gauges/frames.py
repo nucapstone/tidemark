@@ -48,30 +48,74 @@ def test_a_column_of_qartod_codes_filters_by_member():
 
 
 @mark.parametrize(
-    "code, meaning, manual, grading",
+    "code, meaning, manual, says, grading",
     [
-        param(1, "Good", "Pass", "graded", id="pass"),
-        param(2, "Unknown", "Not evaluated", "ungraded", id="not-evaluated"),
-        param(3, "Suspect", "Suspect or Of High Interest", "graded", id="suspect"),
-        param(4, "Fail", "Fail", "graded", id="fail"),
-        param(9, "Missing", "Missing data", "missing", id="missing")
+        param(
+            1,
+            "Good",
+            "Pass",
+            "Data have passed critical real-time quality control tests and are deemed "
+            "adequate for use as preliminary data.",
+            "graded",
+            id = "pass"
+        ),
+        param(
+            2,
+            "Unknown",
+            "Not evaluated",
+            "Data have not been QC-tested, or the information on quality is not "
+            "available.",
+            "ungraded",
+            id = "not-evaluated"
+        ),
+        param(
+            3,
+            "Suspect",
+            "Suspect or Of High Interest",
+            "Data are considered to be either suspect or of high interest to data "
+            "providers and users. They are flagged suspect to draw further attention "
+            "to them by operators.",
+            "graded",
+            id = "suspect"
+        ),
+        param(
+            4,
+            "Fail",
+            "Fail",
+            "Data are considered to have failed one or more critical real-time QC "
+            "checks. If they are disseminated at all, it should be readily apparent "
+            "that they are not of acceptable quality.",
+            "graded",
+            id = "fail"
+        ),
+        param(
+            9,
+            "Missing",
+            "Missing data",
+            "Data are missing; used as a placeholder.",
+            "missing",
+            id = "missing"
+        )
     ]
 )
 def test_each_qartod_code_carries_the_manual_s_name_beside_the_server_s(
     code    : int,
     grading : str,
     manual  : str,
-    meaning : str
+    meaning : str,
+    says    : str
 ):
     """
     Asserts that the member numbered `code` takes the word the NERACOOS
-    ERDDAP names it by beside the name the manual's Table 2 gives it, and
-    says whether a test graded the reading, no test did, or there is no
-    reading.
+    ERDDAP names it by beside the name and the definition the manual's Table
+    2 gives it, and says whether a test graded the reading, no test did, or
+    there is no reading.
     """
     flag = QartodFlag(code)
 
-    assert (flag.meaning, flag.manual, flag.grading) == (meaning, manual, grading)
+    assert (flag.meaning, flag.manual, flag.says, flag.grading) == (
+        meaning, manual, says, grading
+    )
 
 
 def test_a_series_carries_a_reading_the_server_left_empty():
