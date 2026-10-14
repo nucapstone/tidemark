@@ -28,10 +28,11 @@ class MidasTable(Request):
     and the day NGL last wrote it, which `Store.prepare` records as the
     `manifest.json` of `data/gnss/`.
 
-    NGL's README for the table gives its columns, meaning the station in the
-    first, the span its series covers in years in the fifth, the up velocity
-    and its uncertainty in meters a year in the eleventh and the fourteenth,
-    and the station's latitude and longitude in degrees in the twenty-fifth
+    NGL's README at https://geodesy.unr.edu/velocities/midas.readme.txt
+    gives the table's columns, meaning the station in the first, the
+    span its series covers in years in the fifth, the up velocity and its
+    uncertainty in meters a year in the eleventh and the fourteenth, and
+    the station's latitude and longitude in degrees in the twenty-fifth
     and the twenty-sixth. Blewitt et al. 2016, doi:10.1002/2015JB012552,
     describe the estimator. IGS20 is the IGS's realization of ITRF2020, so
     a rate is moved into NAD83(2011) through the transformation PROJ reads
@@ -176,8 +177,8 @@ class MidasTable(Request):
         and the position out of each line of the table, whose columns are
         separated by runs of spaces.
 
-        The table writes a longitude between -360 and 360 degrees, which is
-        read back between -180 and 180.
+        The table writes each longitude as a negative number of degrees
+        east, down to -360, which is read back between -180 and 180.
 
         Returns:
             One row for each station, beside `span_years`, `rate_up` and
@@ -217,10 +218,11 @@ class MidasTable(Request):
         to `GeoidGrid.EPOCH`, by the land's vertical motion at its position
         over the years between the two.
 
-        A gauge reads the water against marks whose NAVD 88 heights hold
-        the land as it stood at that epoch, so land that has risen since
-        lowers the gauge's reading of the same water by as much. The rate
-        is the chosen station's up velocity in IGS20 beside the drift
+        GEOID18 turns a height in NAD83(2011) at epoch 2010.00 into one on
+        NAVD 88, as NGS states, so a gauge's NAVD 88 marks are read here as
+        holding the land as it stood at that epoch, and land that has risen
+        since lowers the gauge's reading of the same water by as much. The
+        rate is the chosen station's up velocity in IGS20 beside the drift
         `FrameChange.drift` gives a point held still in ITRF2020 through
         NAD83(2011), which together give the land's rate in NAD83(2011).
 

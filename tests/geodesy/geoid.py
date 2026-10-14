@@ -209,7 +209,7 @@ def test_a_missing_grid_names_the_task_that_fetches_it():
     """
     Asserts that reading heights before the grid is fetched raises
     `FileNotFoundError` naming `mise run data:fetch:geoid`, where PROJ would
-    otherwise report only that the pipeline is invalid.
+    otherwise raise `ProjError` naming the grid's file as not found.
     """
     with raises(FileNotFoundError, match="mise run data:fetch:geoid"):
         GeoidGrid().heights(latitude=array([43.5]), longitude=array([-70.5]))
@@ -234,7 +234,7 @@ def test_the_published_grid_reads_what_ngs_serves_at_each_anchor(
     each anchor's position matches, within 5 mm, the one NGS's geoid height
     service at https://geodesy.noaa.gov/web_services/geoid.shtml returns for
     model 14, GEOID18. NGS rounds its answer to the millimeter and reports
-    the model's own error at each position as 3 to 4 cm.
+    the model's own error at each anchor as 3.3 to 4.3 cm.
     """
     served = Fetched.answered(
         "https://geodesy.noaa.gov/api/geoid/ght",

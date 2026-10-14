@@ -66,8 +66,8 @@ def table(data: Store) -> MidasTable:
     - `BRIEF`, 1 km north over 2 years, known to 0.1 mm a year
     - `PAST`, 30 km north over 20 years, known to 0.1 mm a year
     - `WIDE`, 34 km south of a second gauge at 43 degrees north, the
-      nearest beyond the radius from it, written with its longitude east
-      of Greenwich past 180 degrees as NGL's table writes some
+      nearest beyond the radius from it, written as 291 degrees, the same
+      meridian as 69 degrees west, so the read folds it back within 180
     - `WIDER`, 40 km south of that second gauge
 
     Returns:
@@ -290,3 +290,105 @@ def test_fetching_again_keeps_the_table_unless_asked_to_refresh(answering: Answe
 
     assert table.path.read_bytes() == b"new"
     assert MidasTable.recorded(table.directory).published == date(2026, 10, 14)
+
+
+@mark.usefixtures("data")
+def test_the_rule_reads_the_nearer_of_two_equal_stations_for_each_gauge():
+    """
+    Asserts that of two equally uncertain stations inside the radius a gauge
+    reads the nearer, `SPAN`, whose series spans exactly `gnss_span_years`,
+    over `PEER`, which sorts first by name, and that a second gauge on the
+    same parallel reads its own station, `EAST`, in the same call.
+    """
+    table = MidasTable()
+
+    table.directory.mkdir(parents=True)
+    table.path.write_text(
+        "\n".join(
+            [
+                line(
+                    latitude  = 44.0 + north(10),
+                    longitude = -69.0,
+                    sigma     = 0.0004,
+                    span      = 2.5,
+                    station   = "SPAN",
+                    up        = 0.0
+                ),
+                line(
+                    latitude  = 44.0 + north(15),
+                    longitude = -69.0,
+                    sigma     = 0.0004,
+                    span      = 9.0,
+                    station   = "PEER",
+                    up        = 0.0
+                ),
+                line(
+                    latitude  = 44.0,
+                    longitude = -68.0,
+                    sigma     = 0.0004,
+                    span      = 9.0,
+                    station   = "EAST",
+                    up        = 0.0
+                )
+            ]
+        )
+        + "\n",
+        encoding = "utf-8"
+    )
+
+    assert table.chosen(
+        PipelineConfig(),
+        DataFrame({"latitude": [44.0, 44.0], "longitude": [-69.0, -68.0]})
+    ).sort("longitude")["gnss_station"].to_list() == ["SPAN", "EAST"]
+
+
+@mark.usefixtures("data")
+def test_a_table_lost_after_its_manifest_is_fetched_again(answering: Answering):
+    """
+    Asserts that a fetch finding the manifest but no table, as an
+    interrupted fetch leaves them, downloads the table again rather than
+    reporting it kept.
+    """
+    answering(
+        Fetched,
+        Answered(
+            content = b"old",
+            headers = {"Last-Modified": "Wed, 07 Oct 2026 04:55:19 GMT"}
+        ),
+        Answered(
+            content = b"new",
+            headers = {"Last-Modified": "Wed, 14 Oct 2026 04:55:19 GMT"}
+        )
+    )
+    table = MidasTable()
+    table.fetch()
+    table.path.unlink()
+
+    assert table.fetch() == f"Fetched NGL's table of 2026-10-14 into {table.path}"
+    assert table.path.read_bytes() == b"new"
+
+
+@mark.usefixtures("data")
+def test_a_longitude_written_below_180_degrees_west_reads_as_east():
+    """
+    Asserts that a longitude NGL's table writes below -180 degrees, the form
+    every station in the eastern hemisphere takes there, such as -229.156 at
+    Darwin's `00NA`, reads back as 130.844 degrees east.
+    """
+    table = MidasTable()
+
+    table.directory.mkdir(parents=True)
+    table.path.write_text(
+        line(
+            latitude  = -12.4666,
+            longitude = -229.156,
+            sigma     = 0.0009,
+            span      = 10.5,
+            station   = "00NA",
+            up        = -0.0007
+        )
+        + "\n",
+        encoding = "utf-8"
+    )
+
+    assert table.read()["gnss_longitude"].item() == approx(130.844)

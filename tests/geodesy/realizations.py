@@ -2,10 +2,12 @@
 Pins `FrameChange` and `decimal_year`, covering the EPSG route PROJ takes
 from ITRF2014 to NAD83(2011), the columns the change adds, how the change
 depends on the instant a height was measured, the heights NGS's HTDP gives
-at two NOAA stations, and the epoch each instant reads as.
+at two NOAA stations, the drift of ITRF2020 through NAD83(2011), and the
+epoch each instant reads as.
 """
 
 from datetime       import UTC, datetime
+from numpy          import array
 from polars         import DataFrame, col
 from polars.testing import assert_series_equal
 from pytest         import approx, mark, param
@@ -199,3 +201,16 @@ def test_the_change_from_itrf2020_matches_htdp_a_decade_apart(
         transformed,
         abs = 0.001
     )
+
+
+def test_the_drift_of_itrf2020_through_nad83_matches_htdp_at_portland():
+    """
+    Asserts that a point held still in ITRF2020 at the NOAA station in
+    Portland, 8418150, sinks through NAD83(2011) by 0.6 mm a year, the rate
+    the two HTDP 3.6.0 heights above give between 2010 and 2020, within the
+    0.2 mm a year their rounding allows.
+    """
+    assert FrameChange(source="EPSG:9989").drift(
+        latitude  = array([43.658054]),
+        longitude = array([-70.24416])
+    ).item() == approx(-0.0006, abs=0.0002)
