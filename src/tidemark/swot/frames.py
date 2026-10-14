@@ -1,16 +1,18 @@
 """
 Declares the tables a SWOT fetch writes and the pass schedule computes,
-meaning `SampleSchema` for the samples `tidemark fetch swot` keeps within
-reach of a gauge and `TrackSchema` for the nadir track of every pass it
-kept, beside the tables `tidemark run` computes from them, from where
-each gauge sits across every pass near it to every look due there, which
-`tidemark schedule` writes into the package.
+meaning `SampleSchema`, `UnsmoothedSampleSchema`, and `AvisoSampleSchema`
+for the samples `tidemark fetch swot` keeps within reach of a gauge in each
+file, and `TrackSchema` for the nadir track of every pass it kept, beside
+the tables `tidemark run` computes from them, from where each gauge sits
+across every pass near it to every look due there, which `tidemark schedule`
+writes into the package.
 
-A column read out of a pass keeps the name JPL's `SWOT Level 2 KaRIn
-Low Rate Sea Surface Height Product Description`, JPL D-56407, gives the
-variable or the global attribute it holds, and a column carrying a quality
-band takes the name of the flag it is read from with `_qual` spelled out
-as `_quality`.
+A column read out of a Level 2 pass keeps the name JPL's `SWOT Level 2
+KaRIn Low Rate Sea Surface Height Product Description`, JPL D-56407, gives
+the variable or the global attribute it holds, one read out of a Level 3
+pass the name the DUACS Level 3 handbook gives it, and a column carrying a
+quality band takes the name of the flag it is read from with `_qual` spelled
+out as `_quality`.
 """
 
 from collections.abc import Mapping
@@ -227,6 +229,22 @@ class PartSchema(PassSchema):
         return [lit(attributes[name]).alias(name) for name in cls.held(Held.ATTRIBUTE)]
 
     @classmethod
+    def bands(cls) -> dict[str, str]:
+        """
+        Pairs each column holding a quality band with the flag it is read
+        from.
+
+        Returns:
+            The flag each band column names, under that column's name, and
+            none where the table holds no band.
+        """
+        return {
+            name: column.metadata["band"]
+            for name, column in cls.to_schema().columns.items()
+            if "band" in column.metadata
+        }
+
+    @classmethod
     def held(cls, kind: Held) -> list[str]:
         """
         Separates out the columns a granule holds as `kind`, which is a
@@ -241,6 +259,14 @@ class PartSchema(PassSchema):
             for name, column in cls.to_schema().columns.items()
             if column.metadata.get("held") == kind
         )
+
+    @classmethod
+    def stored(cls) -> list[str]:
+        """
+        Lists the coordinates and then the variables a part holds of the
+        table's columns, which is what a fetch requests and a read decodes.
+        """
+        return [*cls.held(Held.COORDINATE), *cls.held(Held.VARIABLE)]
 
 
 class HeightSchema(PartSchema):
@@ -334,21 +360,6 @@ class HeightSchema(PartSchema):
         description = "The instant the sample was measured at, in UTC",
         nullable    = False
     )
-
-    @classmethod
-    def bands(cls) -> dict[str, str]:
-        """
-        Pairs each column holding a quality band with the flag it is read
-        from.
-
-        Returns:
-            The flag each band column names, under that column's name.
-        """
-        return {
-            name: column.metadata["band"]
-            for name, column in cls.to_schema().columns.items()
-            if "band" in column.metadata
-        }
 
 
 class SampleSchema(HeightSchema):
@@ -471,7 +482,7 @@ class AvisoSampleSchema(PartSchema):
     calibration: float = measured(
         description = (
             "The calibration in meters against the nadir altimeters, already "
-            "removed from `ssha_unfiltered`"
+            "applied to `ssha_unfiltered`, which `ssha_unfiltered - calibration` undoes"
         )
     )
     cross_track_distance: float = measured(

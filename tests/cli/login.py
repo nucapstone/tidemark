@@ -250,9 +250,9 @@ def test_a_malformed_netrc_ends_the_login_before_the_prompt(
 
 def test_aviso_check_passes_a_clone_with_no_entry(thredds: MagicMock, typed: MagicMock):
     """
-    Asserts that `tidemark login aviso --check` exits zero naming the
-    entry where none is saved, since the login is optional while the Level
-    3 products are assessed, asking the server for nothing, prompting for
+    Asserts that `tidemark login aviso --check` exits zero naming the entry
+    where none is saved, since the login is optional, as only `tidemark
+    fetch swot l3` reads it, asking the server for nothing, prompting for
     nothing, and leaving no `~/.netrc` behind.
     """
     result = invoke("login", "aviso", "--check")

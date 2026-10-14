@@ -117,7 +117,6 @@ class Store(BaseModel, extra="forbid"):
             names = run(
                 ["/usr/bin/xattr", str(folder)],
                 capture_output = True,
-                check          = False,
                 text           = True
             ).stdout.split()
 

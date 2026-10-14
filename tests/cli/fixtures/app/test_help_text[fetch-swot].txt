@@ -24,8 +24,8 @@ tidemark login aviso saved, which only this level needs.
 It lists every file before it requests any pass, and where the passes still     
 missing come to a gigabyte or more, it names each file's passes, their size, and
 the time they take, then asks at the terminal whether to fetch them, which --yes
-answers ahead of time. A fetch of every file from nothing comes to about 25 GB  
-and several hours, most of them spent on AVISO's Level 3 passes. It refuses     
+answers ahead of time. A fetch of every file from nothing comes to about 24 GB  
+and four hours, most of them spent on AVISO's Level 3 passes. It refuses        
 outright where a file provider such as iCloud Drive syncs data/, which would    
 upload every pass.                                                              
 

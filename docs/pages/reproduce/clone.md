@@ -129,7 +129,7 @@ AVISO publishes the SWOT Level 3 products through its [THREDDS server](https://t
 mise run data:login:aviso
 ```
 
-The task prompts for a username and password, offering the username the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` already holds. It asks the server for the first file of the reprocessed Level 3 Expert product with them before writing that entry beside the Earthdata entry, leaving every other line of the file as it was. It then reads the entry back through the lookup [`requests`](https://requests.readthedocs.io/) runs on every request that names no login of its own, so a later request reaches each Level 3 file without a prompt. `tidemark login aviso --check` asks for the same file with the saved entry and passes a clone saving none, which is what the `aviso` check in `mise doctor project` runs.
+The task prompts for a username and password, offering the username the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` already holds. It asks the server for the first file of the reprocessed Level 3 Expert product with them, since an account holding the SWOT Level 3 products opens its Unsmoothed files the same way, before writing that entry beside the Earthdata entry, leaving every other line of the file as it was. It then reads the entry back through the lookup [`requests`](https://requests.readthedocs.io/) runs on every request that names no login of its own, so a later request reaches each Level 3 file without a prompt. `tidemark login aviso --check` asks for the same file with the saved entry and passes a clone saving none, which is what the `aviso` check in `mise doctor project` runs.
 
 | **What Happened** | **What the Task Does** |
 |---|---|

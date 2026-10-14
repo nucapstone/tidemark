@@ -13,6 +13,7 @@ from functools       import cache
 from io              import BytesIO
 from numpy           import arange, array, nan
 from pathlib         import Path
+from re              import findall
 from xarray          import DataArray, DataTree, Dataset, open_datatree
 
 from tidemark.geodesy.sphere  import Position
@@ -455,6 +456,51 @@ def packed(
     )
 
 
+def requested(constraint: str, *, clipped: bool) -> tuple[
+    dict[str, slice], dict[str, list[str]], dict[str, dict[str, slice]]
+]:
+    """
+    Reads a DAP4 constraint into the line slice it gives each group's
+    `num_lines`, the variables it names in each group, and the strided
+    lines and pixels it gives a group's variables, ending each line slice
+    one line short where `clipped` is set. A constraint either slices the
+    `num_lines` of each group and then names its variables, or names each
+    variable beside a slice of its own lines and pixels, as a request for
+    the positions does.
+
+    Returns:
+        The three mappings, each keyed by the group's path.
+    """
+    lines : dict[str, slice]            = {}
+    names : dict[str, list[str]]        = {}
+    cells : dict[str, dict[str, slice]] = {}
+
+    for clause in constraint.split(";"):
+        path, _, bounds = clause.partition("=")
+        path, _, index  = path.partition("[")
+        group, _, name  = path.rpartition("/")
+
+        if bounds:
+            first, last  = map(int, bounds.strip("[]").split(":"))
+            lines[group] = slice(first, last + (not clipped))
+        else:
+            names.setdefault(group, []).append(name)
+
+        if index:
+            cells[group] = {
+                dimension: slice(first, last + 1, stride)
+                for dimension, (first, stride, last) in zip(
+                    ("num_lines", "num_pixels"),
+                    (map(int, triple) for triple in findall(
+                        r"(\d+):(\d+):(\d+)",
+                        index
+                    ))
+                )
+            }
+
+    return lines, names, cells
+
+
 def result(
     *,
     counter      : int     = 1,
@@ -551,15 +597,12 @@ def served(
 ) -> bytes:
     """
     Reads the whole pass `packed` builds for `stem` and answers its DMR, or
-    what `constraint` names, where `suffix` is `dmr` or `dap.nc4`, once per
-    process for each request. A constraint either slices the `num_lines`
-    dimension of each group and then names its variables, or names each
-    variable beside a slice of its own lines and pixels, as a request for
-    the positions does, and the answer carries the pass's global attributes
-    at its root, as the service's does. The pass is written far from every
-    gauge where `remote` is set, its answer is bytes no NetCDF reader opens
-    where `short` is set, and it answers one line fewer than the constraint
-    names where `clipped` is set.
+    what `constraint` names as `requested` reads it, where `suffix` is `dmr`
+    or `dap.nc4`, once per process for each request, and the answer carries
+    the pass's global attributes at its root, as the service's does. The
+    pass is written far from every gauge where `remote` is set, its answer
+    is bytes no NetCDF reader opens where `short` is set, and it answers one
+    line fewer than the constraint names where `clipped` is set.
 
     Returns:
         The body the service would answer with.
@@ -575,32 +618,7 @@ def served(
         if short:
             return b"not a NetCDF file"
 
-        lines : dict[str, slice]            = {}
-        names : dict[str, list[str]]        = {}
-        cells : dict[str, dict[str, slice]] = {}
-
-        for clause in constraint.split(";"):
-            path, _, bounds = clause.partition("=")
-            path, _, index  = path.partition("[")
-            group, _, name  = path.rpartition("/")
-
-            if bounds:
-                first, last  = map(int, bounds.strip("[]").split(":"))
-                lines[group] = slice(first, last + (not clipped))
-            else:
-                names.setdefault(group, []).append(name)
-
-            if index:
-                cells[group] = {
-                    dimension: slice(first, last + 1, stride)
-                    for dimension, (first, stride, last) in zip(
-                        ("num_lines", "num_pixels"),
-                        (map(int, part.split(":")) for part in (
-                            f"[{index}".strip("[]")
-                                       .split("][")
-                        ))
-                    )
-                }
+        lines, names, cells = requested(constraint, clipped=clipped)
 
         answer = DataTree.from_dict(
             {

@@ -11,6 +11,7 @@ from cyclopts           import Parameter
 from dataclasses        import dataclass
 from datetime           import timedelta
 from functools          import cache, partial
+from more_itertools     import partition
 from pyarrow            import ArrowInvalid
 from requests           import RequestException
 from rich.progress      import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeRemainingColumn
@@ -24,7 +25,7 @@ from tidemark.gauges.catalog     import Catalog
 from tidemark.pipeline.config    import PipelineConfig, Variant
 from tidemark.storage.store      import Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
-from tidemark.swot.schemas       import Granule, Level, Listing, Subset, Tally
+from tidemark.swot.schemas       import Granule, Level, Listing, Parts, Subset, Tally
 
 ASKED_FROM = 1
 """
@@ -136,7 +137,7 @@ class Planned:
     the first, or `None` where the record's own session carries it.
     """
 
-    subset: Subset | AvisoSubset
+    subset: Parts
     """
     The manifest of the file's fetch.
     """
@@ -158,7 +159,7 @@ class Planned:
     def line(self) -> str:
         """
         Words the passes the file lacks and what fetching them takes, as the
-        prompt `confirmed` opens lists it.
+        prompt `declined` opens lists it.
         """
         duration = timedelta(seconds=round(self.seconds))
 
@@ -171,10 +172,10 @@ class Planned:
     @property
     def seconds(self) -> float:
         """
-        Estimates the fewest seconds the missing parts take to fetch, at
-        the time per part `pace` gives, with every request in flight taking
-        only as long as one alone does, which a connection slower than the
-        service holds no request to.
+        Estimates the fewest seconds the missing parts take to fetch, at the
+        time per part `pace` gives, with every request in flight taking as
+        long as one alone does, so a connection too slow to carry them all
+        at that pace takes longer.
         """
         return len(self.absent) * self.subset.pace[1] / min(
             self.threads,
@@ -239,9 +240,9 @@ def swot(
     still missing come to a gigabyte or more, it names each file's passes,
     their size, and the time they take, then asks at the terminal whether to
     fetch them, which `--yes` answers ahead of time. A fetch of every file
-    from nothing comes to about 25 GB and several hours, most of them spent
-    on AVISO's Level 3 passes. It refuses outright where a file provider
-    such as iCloud Drive syncs `data/`, which would upload every pass.
+    from nothing comes to about 24 GB and four hours, most of them spent on
+    AVISO's Level 3 passes. It refuses outright where a file provider such
+    as iCloud Drive syncs `data/`, which would upload every pass.
 
     Prints, for each file of each level, how many passes it listed, fetched,
     and kept, and how many samples it wrote and where, and exits 1 when:
@@ -305,34 +306,38 @@ def swot(
         if level in (levels or (Level.L2,))
         for plan in listings[level]()
     ]
-    planned = [plan for plan in listed if isinstance(plan, Planned)]
+    refused, planned = map(
+        list,
+        partition(lambda plan: isinstance(plan, Planned), listed)
+    )
 
-    if not confirmed(planned, yes):
-        return 1 if not stdin.isatty() else None
+    if (code := declined(planned, yes)) is not None:
+        return code
 
-    answers = [*(plan for plan in listed if plan == 1), *map(fetched, planned)]
+    answers = [*refused, *map(fetched, planned)]
+    failed  = 1 in answers
+    lines   = [answer for answer in answers if isinstance(answer, str)]
 
-    for line in answers[:-1]:
-        if isinstance(line, str):
-            cli().console.print(line)
+    for line in lines if failed else lines[:-1]:
+        cli().console.print(line)
 
-    return 1 if 1 in answers else answers[-1]
+    return 1 if failed else lines[-1]
 
 
-def confirmed(planned: list[Planned], yes: bool) -> bool:
+def declined(planned: list[Planned], yes: bool) -> int | None:
     """
     Asks at the terminal whether to fetch what `planned` lacks, naming each
     file's passes, size, and time, wherever the whole comes to `ASKED_FROM`
     gigabytes or more and `yes` is not set.
 
     Returns:
-        Whether to go on, which is `False` where the answer is no or where
-        no terminal is attached to ask at.
+        `None` to go on, 1 where no terminal is attached to ask at, or 0
+        where the answer is no.
     """
     gigabytes = sum(plan.gigabytes for plan in planned)
 
     if yes or gigabytes < ASKED_FROM:
-        return True
+        return None
 
     lines = "\n".join(plan.line for plan in planned if plan.absent)
     hours = sum(plan.seconds for plan in planned) / 3600
@@ -343,14 +348,14 @@ def confirmed(planned: list[Planned], yes: bool) -> bool:
             f"{hours:.1f} hours, so nothing was fetched without a terminal to "
             "confirm it at. Pass `--yes` to fetch it anyway."
         )
-        return False
+        return 1
 
-    return Confirm.ask(
+    return None if Confirm.ask(
         f"{lines}\nFetch about {gigabytes:.1f} GB over at least {hours:.1f} hours into "
         f"{Store().root}?",
         console = cli().console,
         default = False
-    )
+    ) else 0
 
 
 def fetched(plan: Planned) -> int | str:
@@ -391,8 +396,7 @@ def fetched(plan: Planned) -> int | str:
                 if error is not None
             ]
 
-        if isinstance(subset, Subset):
-            subset.prune(plan.listing)
+        subset.prune(plan.listing)
 
         if not subset.passes:
             cli().error_console.print(

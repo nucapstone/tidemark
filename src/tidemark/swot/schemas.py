@@ -1,13 +1,16 @@
 """
-Holds `Granule`, `Listing`, `OpendapPass`, `Reach`, `Subset`, and `Tally`,
-the records a SWOT fetch reads and keeps. `tidemark fetch swot`, which the
-`data:fetch:swot` task runs, lists the passes through `Listing`, fetches the
-ones not yet present through `Subset` from PO.DAAC's OPeNDAP service, which
-`OpendapPass` requests, and writes the table of their samples beside them,
-whereas the pass schedule reads the nadir track of each pass back through
-`Subset` and measures each gauge from it on the sphere `Reach` declares.
+Holds `Granule`, `Level`, `Listing`, `OpendapPass`, `Parts`, `Reach`,
+`Subset`, and `Tally`, the records a SWOT fetch reads and keeps, where
+`Parts` holds what a fetch of either level keeps in common. `tidemark fetch
+swot`, which the `data:fetch:swot` task runs, lists the passes through
+`Listing`, fetches the ones not yet present through `Subset` from PO.DAAC's
+OPeNDAP service, which `OpendapPass` requests, and writes the table of their
+samples beside them, whereas the pass schedule reads the nadir track of each
+pass back through `Subset` and measures each gauge from it on the sphere
+`Reach` declares.
 """
 
+from abc                import abstractmethod
 from collections.abc    import Callable, Iterable, Iterator, Sequence, Sized
 from concurrent.futures import Executor, FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib         import contextmanager, suppress
@@ -17,7 +20,7 @@ from enum               import StrEnum
 from functools          import cache
 from h5netcdf           import File
 from more_itertools     import map_reduce
-from numpy              import array, concatenate, cos, degrees, flatnonzero, ndarray, radians, zeros
+from numpy              import array, cos, degrees, flatnonzero, ndarray, radians, zeros
 from operator           import attrgetter
 from pathlib            import Path
 from polars             import DataFrame, Expr, Int64, Series, String, col, concat
@@ -26,8 +29,8 @@ from requests           import HTTPError, Response, Session
 from requests.adapters  import HTTPAdapter, Retry
 from resource           import RLIMIT_NOFILE, getrlimit, setrlimit
 from shutil             import rmtree
-from typing             import ClassVar, Self, TYPE_CHECKING
-from xarray             import Dataset, decode_cf, open_datatree
+from typing             import ClassVar, Protocol, Self
+from xarray             import Dataset, concat as combined, decode_cf, open_datatree
 from xml.etree.ElementTree import Element, fromstring
 
 from tidemark.gauges.catalog  import Catalog
@@ -36,11 +39,8 @@ from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
 from tidemark.storage.store   import Request, Source, Store
 from tidemark.swot.exceptions import Unserved
-from tidemark.swot.frames     import Held, Orbit, PartSchema, SampleFrame, SampleSchema, TrackFrame, TrackSchema
-from tidemark.swot.frames     import UnsmoothedSampleFrame, UnsmoothedSampleSchema
-
-if TYPE_CHECKING:
-    from tidemark.swot.aviso import AvisoSubset
+from tidemark.swot.frames     import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
+from tidemark.swot.frames     import UnsmoothedSampleSchema
 
 type Track = tuple[Orbit, int]
 
@@ -262,6 +262,19 @@ class Level(StrEnum):
 
     L2 = "l2"
     L3 = "l3"
+
+
+class Named(Protocol):
+    """
+    A pass a listing names, by the name its file and the part a fetch keeps
+    of it both take.
+    """
+
+    @property
+    def name(self) -> str:
+        """
+        Reads the name of the pass's file.
+        """
 
 
 class Listing(RootModel[list[Granule]]):
@@ -547,17 +560,23 @@ class Reach(Request):
         return f"over the box around every gauge's {self.meters / 1000:g} km reach"
 
     @classmethod
-    def around(cls, catalog: Catalog, meters: int) -> Self:
+    def around(cls, meters: int, catalog: Catalog | None = None) -> Self:
         """
-        Builds the reach of `meters` around every gauge `catalog` holds,
-        retired ones included, so a gauge retiring never changes the
-        manifest of a fetch.
+        Builds the reach of `meters` around every gauge `catalog` holds, or
+        the catalog the package ships where none is given, retired gauges
+        included, so a gauge retiring never changes the manifest of a fetch.
 
         Returns:
             The reach, naming each gauge by its position.
         """
         return cls(
-            gauges = tuple(catalog.written.select("latitude", "longitude").rows()),
+            gauges = tuple(
+                (
+                    (catalog or Catalog.shipped())
+                    .written.select("latitude", "longitude")
+                    .rows()
+                )
+            ),
             meters = meters
         )
 
@@ -677,7 +696,292 @@ class Reach(Request):
         return self.model_copy(update={"meters": self.meters + meters})
 
 
-class Subset(Request):
+class Parts(Request):
+    """
+    What a fetch keeping one part per pass holds in common, meaning the
+    reach each pass is kept within, the directory's parts and its samples
+    table, and the reading of each group of a part into samples, where
+    `directory` and `schema` name the directory and the table of each kind
+    of fetch.
+    """
+
+    reach: Reach
+    """
+    The gauges each pass is kept around and the distance it is kept within.
+    """
+
+    @property
+    @abstractmethod
+    def directory(self) -> Path:
+        """
+        Places the fetch's directory under the SWOT directory in `data/`.
+        """
+
+    @property
+    def groups(self) -> tuple[str, ...]:
+        """
+        Names the path of each group a part holds its variables in, which is
+        the root alone, whose path is empty.
+        """
+        return ("",)
+
+    @property
+    @abstractmethod
+    def kind(self) -> str:
+        """
+        Names the file the fetch keeps the way a line `tidemark fetch swot`
+        prints does.
+        """
+
+    @property
+    @abstractmethod
+    def pace(self) -> tuple[float, float]:
+        """
+        Estimates the megabytes one pass's part takes beside the seconds one
+        request spends fetching it.
+        """
+
+    @property
+    def passes(self) -> list[Path]:
+        """
+        Lists every pass the directory holds a part of.
+
+        Returns:
+            The parts in the order of their names, which runs by cycle and
+            then by pass.
+        """
+        return sorted(self.directory.glob("*.nc"))
+
+    @property
+    @abstractmethod
+    def schema(self) -> type[PartSchema]:
+        """
+        Names the schema the samples of the fetch's parts are read into.
+        """
+
+    @property
+    def table(self) -> Path:
+        """
+        Locates the samples table beside the parts it is read from.
+
+        Returns:
+            `samples.parquet` in the fetch's directory.
+        """
+        return self.directory / "samples.parquet"
+
+    def absent[T: Named](self, listing: Iterable[T]) -> list[T]:
+        """
+        Separates out the passes of `listing` the fetch's directory does not
+        hold a part of yet.
+
+        Returns:
+            Each listed pass whose part is missing, which is what the fetch
+            still requests.
+        """
+        return [
+            found for found in listing if not (self.directory / found.name).is_file()
+        ]
+
+    def carried(self, path: Path, samples: DataFrame) -> DataFrame:
+        """
+        Joins to `samples`, read out of the part at `path`, the columns its
+        file leaves out, which a part holding every column itself leaves as
+        it was.
+        """
+        return samples
+
+    @staticmethod
+    def decoded(names: Iterable[str], path: Path, group: str = "") -> Dataset:
+        """
+        Reads the variables `names` lists out of the group at `group` of
+        one part a fetch kept, the root by default, beside the part's own
+        global attributes, through `h5netcdf`, and decodes each one through
+        `xarray.decode_cf` as the product describes it, so a fill value
+        reads as missing and a packed integer as the value it stands for.
+        """
+        with File(path, "r") as part:
+            stored = Dataset(
+                {
+                    name: (
+                        (variable := part[f"{group}/{name}"]).dimensions,
+                        variable[...],
+                        dict(variable.attrs)
+                    )
+                    for name in names
+                },
+                attrs = dict(part.attrs)
+            )
+
+        return decode_cf(stored)
+
+    def gathered(
+        self,
+        cores  : Executor,
+        read   : Callable[[Path], DataFrame],
+        schema : type[PartSchema]
+    ) -> DataFrame:
+        """
+        Reads every part the directory holds through `read`, reading the
+        parts on `cores` at once, and joins them into one table checked
+        against `schema`, widening a type a part holds narrower than
+        `schema` declares, such as a 16-bit cycle number.
+
+        Returns:
+            The table, holding no row where the directory holds no part.
+        """
+        return schema.validate(
+            concat(
+                [schema.empty(), *cores.map(read, self.passes, chunksize=16)],
+                how = "vertical_relaxed"
+            )
+        )
+
+    def keep(self, found: Named, part: Path) -> Path:
+        """
+        Moves the part made of the pass `found` into the fetch's directory,
+        under the name its file takes.
+
+        Returns:
+            The part, once it sits in the fetch's directory.
+        """
+        return part.move(self.directory / found.name)
+
+    @contextmanager
+    def partial(self) -> Iterator[Path]:
+        """
+        Empties the `.partial` directory inside the fetch's own for the
+        block it opens, and removes it once the block ends, however it ends.
+
+        Yields:
+            The emptied directory.
+        """
+        scratch = self.directory / ".partial"
+        rmtree(scratch, ignore_errors=True)
+        scratch.mkdir()
+
+        try:
+            yield scratch
+        finally:
+            rmtree(scratch, ignore_errors=True)
+
+    def prepare(self):
+        """
+        Readies the fetch's directory for this manifest, emptying it first
+        where its `manifest.json` records another.
+        """
+        Store().prepare(self.directory, self)
+
+    def prune(self, listing: Iterable[Named]) -> int:
+        """
+        Removes each part whose file `listing` no longer names, which is the
+        part of a pass the archive has since made a newer file of or one the
+        listing no longer reaches, so no pass is read twice.
+
+        Returns:
+            How many parts it removed.
+        """
+        named = {found.name for found in listing}
+        stale = [path for path in self.passes if path.name not in named]
+
+        for path in stale:
+            path.unlink()
+
+        return len(stale)
+
+    def read(self, path: Path) -> DataFrame:
+        """
+        Reads the samples within reach of a gauge out of one part the fetch
+        kept, one row per sample across every group `groups` names, with
+        each column named as the product names what it holds.
+
+        Each group is read as `sampled` reads it, and the samples then take
+        through `carried` any column the part's file leaves out.
+
+        Args:
+            path: A part the fetch kept.
+
+        Returns:
+            The samples in the columns `schema` declares.
+        """
+        names   = self.schema.stored()
+        samples = concat(
+            [self.sampled(
+                self.decoded(names, path, group),
+                names
+            ) for group in self.groups]
+        )
+
+        return self.carried(path, samples).select(self.schema.columns())
+
+    def sampled(self, decoded: Dataset, names: Sequence[str]) -> DataFrame:
+        """
+        Reads the samples within reach of a gauge out of the variables
+        `names` lists of one group of a part, as `decoded` reads them.
+
+        Samples beyond reach, positions the product filled with nothing,
+        and lines carrying no instant are left out, longitude is read from
+        0 to 360 degrees as -180 to 180, and each instant is held to the
+        microsecond the table declares. Each quality mask is read back as an
+        integer, because decoding turns a mask whose fill value the product
+        declares into floating point, so a mask the product filled stays
+        empty, and each flag's values are read as integers, since a part
+        AVISO's DAP2 service wrote carries them as text.
+
+        Returns:
+            One row per sample, beside the pass's cycle, pass, and CRID and
+            the ellipsoid its heights are measured above, each read from the
+            file's own global attributes, and the quality band of each mask.
+        """
+        stacked = decoded.stack(create_index=False, sample=("num_lines", "num_pixels"))
+        samples = DataFrame(
+            {name: stacked[name].values for name in names},
+            nan_to_null = True
+        )
+        flags = {
+            name: decoded[name].attrs
+            for name in names
+            if "flag_values" in decoded[name].attrs
+        }
+        within = self.reach.near(
+            samples["latitude"].to_numpy(),
+            samples["longitude"].to_numpy()
+        )
+
+        return samples.filter(Series(within), col("time").is_not_null()).with_columns(
+            *self.schema.attributed(decoded.attrs),
+            *(
+                Quality.banded(flag).alias(band)
+                for band, flag in self.schema.bands().items()
+            ),
+            *(col(flag).cast(Int64) for flag in self.schema.bands().values()),
+            *(
+                col(name).replace_strict(
+                    [int(value) for value in attrs["flag_values"]],
+                    attrs["flag_meanings"].split(),
+                    return_dtype = String
+                )
+                for name, attrs in flags.items()
+            ),
+            longitude = Reach.centered(col("longitude")),
+            time      = col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC")
+        )
+
+    def write(self, cores: Executor) -> DataFrame:
+        """
+        Reads every part the directory holds into one table, reading the
+        parts on `cores` at once, and writes the table to `table`.
+
+        Returns:
+            One row per sample within reach of a gauge across every pass,
+            checked against `schema`.
+        """
+        samples = self.gathered(cores, self.read, self.schema)
+        samples.write_parquet(self.table)
+
+        return samples
+
+
+class Subset(Parts):
     """
     What a SWOT fetch keeps, written as the `manifest.json` of the directory
     it fills beside one part per pass and the table of their samples.
@@ -688,11 +992,6 @@ class Subset(Request):
     service does not serve the pass. A reach of another distance, or a gauge
     past the box, empties the directory, and the next fetch fetches every
     pass again.
-    """
-
-    reach: Reach
-    """
-    The gauges each pass is kept around and the distance it is kept within.
     """
 
     short_name: Identifier
@@ -723,6 +1022,14 @@ class Subset(Request):
         return Store().directory(Source.SWOT) / self.short_name / self.variant
 
     @property
+    def groups(self) -> tuple[str, ...]:
+        """
+        Names the path of each group a part holds its variables in, as
+        `Variant.groups` names them for the fetch's file.
+        """
+        return self.variant.groups
+
+    @property
     def kind(self) -> str:
         """
         Names the file the fetch keeps the way a line `tidemark fetch swot`
@@ -743,17 +1050,6 @@ class Subset(Request):
             spends fetching it.
         """
         return (15, 25) if self.variant is Variant.UNSMOOTHED else (1.3, 11)
-
-    @property
-    def passes(self) -> list[Path]:
-        """
-        Lists every pass the directory holds a part of.
-
-        Returns:
-            The parts in the order of their names, which runs by cycle and
-            then by pass.
-        """
-        return sorted(self.directory.glob("*.nc"))
 
     @property
     def schema(self) -> type[SampleSchema | UnsmoothedSampleSchema]:
@@ -784,31 +1080,6 @@ class Subset(Request):
             "version"      : self.version
         }
 
-    @property
-    def table(self) -> Path:
-        """
-        Locates the samples table beside the parts it is read from.
-
-        Returns:
-            `samples.parquet` in the fetch's directory.
-        """
-        return self.directory / "samples.parquet"
-
-    def absent(self, listing: Listing) -> list[Granule]:
-        """
-        Separates out the passes of `listing` the fetch's directory does not
-        hold a part of yet.
-
-        Returns:
-            Each listed pass whose part is missing, which is what the fetch
-            still requests.
-        """
-        return [
-            granule
-            for granule in listing
-            if not (self.directory / granule.name).is_file()
-        ]
-
     def beside(self, variant: Variant) -> Self:
         """
         Builds the manifest of a fetch of the file `variant` names for every
@@ -826,12 +1097,18 @@ class Subset(Request):
         nearest in time to the sample's own line, and along that line the
         one nearest it across the track, so each sample takes the terms
         of the 2 km pixel holding it. The Expert part is read from the
-        directory of a fetch of the Expert file within the same reach, and
-        where it holds no part of the pass, every such column stays empty.
+        directory of a fetch of the Expert file, within this fetch's reach
+        widened by one 2 km pixel so a sample at the reach's edge still
+        finds the pixel holding it, and where that directory holds no part
+        of the pass, every such column stays empty.
 
         Returns:
-            `samples`, beside those columns.
+            `samples`, beside those columns, or `samples` as they were
+            where `schema` takes no column from the Expert file.
         """
+        if not self.schema.held(Held.EXPERT):
+            return samples
+
         expert = self.beside(Variant.EXPERT).model_copy(
             update = {"reach": self.reach.widened(Variant.SPACING)}
         )
@@ -874,8 +1151,8 @@ class Subset(Request):
 
         Args:
             scratch : The directory the positions are written into.
-            served  : Passes on one track, each naming an address on the
-                      service.
+            served  : Passes sharing one lookup, each naming an address on
+                      the service.
 
         Returns:
             The run, as `Reach.lines` finds it on the full grid.
@@ -958,30 +1235,6 @@ class Subset(Request):
 
         return part
 
-    @staticmethod
-    def decoded(names: Iterable[str], path: Path, group: str = "") -> Dataset:
-        """
-        Reads the variables `names` lists out of the group at `group` of
-        one part a fetch kept, the root by default, beside the part's own
-        global attributes, through `h5netcdf`, and decodes each one through
-        `xarray.decode_cf` as the product describes it, so a fill value
-        reads as missing and a packed integer as the value it stands for.
-        """
-        with File(path, "r") as part:
-            stored = Dataset(
-                {
-                    name: (
-                        (variable := part[f"{group}/{name}"]).dimensions,
-                        variable[...],
-                        dict(variable.attrs)
-                    )
-                    for name in names
-                },
-                attrs = dict(part.attrs)
-            )
-
-        return decode_cf(stored)
-
     def downloaded(
         self,
         crossing : Future[range] | None,
@@ -994,15 +1247,16 @@ class Subset(Request):
         from PO.DAAC's archive otherwise.
 
         The service's response holds every variable the pass's DMR names
-        on the run of lines `crossing` finds on its track, or on the pass's
-        first line where the track crosses none of the box. A pass the
-        service answers with a 404, or one on a track the service serves no
-        pass of, downloads whole.
+        on the run of lines `crossing` finds for it, or on the pass's first
+        line where that run holds none. A pass the service answers with a
+        404, or one whose lookup the service serves no pass of, downloads
+        whole.
 
         Args:
             crossing : The lookup `Subset.crossing` runs for the lines
-                       crossing the box on the pass's track, or `None` where
-                       no pass on it names an address.
+                       crossing the box that the pass waits on, as `lookup`
+                       names it, or `None` where no pass sharing it names
+                       an address.
             granule  : The pass to fetch, none of it present yet.
             scratch  : The directory the pass is written into.
 
@@ -1033,8 +1287,8 @@ class Subset(Request):
         settles each on `cores` as it lands, and moves each part into place
         through `keep`.
 
-        The run of lines crossing the box is found once for each track the
-        passes were flown along before any pass on it is requested. Parts
+        The run of lines crossing the box is found once for each lookup
+        `lookup` names, before any pass waiting on it is requested. Parts
         are settled on processes, because h5py holds one lock per process
         across every HDF5 call and would run cuts on threads one at a time.
         The `.partial` directory is emptied before the first request and
@@ -1088,38 +1342,6 @@ class Subset(Request):
                 for future in cutting:
                     future.cancel()
 
-    def gathered(
-        self,
-        cores  : Executor,
-        read   : Callable[[Path], DataFrame],
-        schema : type[PartSchema]
-    ) -> DataFrame:
-        """
-        Reads every part the directory holds through `read`, reading the
-        parts on `cores` at once, and joins them into one table checked
-        against `schema`, widening a type a part holds narrower than
-        `schema` declares, such as a 16-bit cycle number.
-
-        Returns:
-            The table, holding no row where the directory holds no part.
-        """
-        return schema.validate(
-            concat(
-                [schema.empty(), *cores.map(read, self.passes, chunksize=16)],
-                how = "vertical_relaxed"
-            )
-        )
-
-    def keep(self, granule: Granule, part: Path) -> Path:
-        """
-        Moves the part `settled` made into the fetch's directory, under the
-        name the archive gives the pass's file.
-
-        Returns:
-            The part, once it sits in the fetch's directory.
-        """
-        return part.move(self.directory / granule.name)
-
     def lookup(self, granule: Granule) -> Track | str:
         """
         Names the lookup of the lines crossing the box that `granule` waits
@@ -1162,29 +1384,11 @@ class Subset(Request):
         )
 
         return cls(
-            reach      = Reach.around(catalog or Catalog.shipped(), meters),
+            reach      = Reach.around(meters, catalog),
             short_name = settings.collection_short_name,
             variant    = chosen,
             version    = settings.collection_version
         )
-
-    @contextmanager
-    def partial(self) -> Iterator[Path]:
-        """
-        Empties the `.partial` directory inside the fetch's own for the
-        block it opens, and removes it once the block ends, however it ends.
-
-        Yields:
-            The emptied directory.
-        """
-        scratch = self.directory / ".partial"
-        rmtree(scratch, ignore_errors=True)
-        scratch.mkdir()
-
-        try:
-            yield scratch
-        finally:
-            rmtree(scratch, ignore_errors=True)
 
     @staticmethod
     def permit(threads: int):
@@ -1214,121 +1418,15 @@ class Subset(Request):
             The latitudes and the longitudes in decimal degrees, one row per
             line.
         """
-        groups = [
-            self.decoded(("latitude", "longitude"), path, group)
-            for group in self.variant.groups
-        ]
-
-        return (
-            concatenate([group["latitude"].values for group in groups], axis=1),
-            concatenate([group["longitude"].values for group in groups], axis=1)
-        )
-
-    def prepare(self):
-        """
-        Readies the fetch's directory for this manifest, emptying it first
-        where its `manifest.json` records another.
-        """
-        Store().prepare(self.directory, self)
-
-    def prune(self, listing: Listing) -> int:
-        """
-        Removes each part whose file `listing` no longer names, which is
-        the part of a pass the archive has since made a newer file of, so no
-        pass is read twice.
-
-        Returns:
-            How many parts it removed.
-        """
-        named = {granule.name for granule in listing}
-        stale = [path for path in self.passes if path.name not in named]
-
-        for path in stale:
-            path.unlink()
-
-        return len(stale)
-
-    def read(self, path: Path) -> DataFrame:
-        """
-        Reads the samples within reach of a gauge out of one part the fetch
-        kept, one row per sample across every group `Variant.groups` names
-        for the file, with each column named as the product names what it
-        holds.
-
-        Each group is read as `sampled` reads it, and the samples of an
-        Unsmoothed part take the columns its file leaves out from the Expert
-        file through `carried`.
-
-        Args:
-            path: A part the fetch kept.
-
-        Returns:
-            The samples in the columns `schema` declares.
-        """
-        names   = [*self.schema.held(Held.COORDINATE), *self.schema.held(Held.VARIABLE)]
-        samples = concat(
+        sides = combined(
             [
-                self.sampled(self.decoded(names, path, group), names)
+                self.decoded(("latitude", "longitude"), path, group)
                 for group in self.variant.groups
-            ]
+            ],
+            dim = "num_pixels"
         )
 
-        if self.schema.held(Held.EXPERT):
-            samples = self.carried(path, samples)
-
-        return samples.select(self.schema.columns())
-
-    def sampled(self, decoded: Dataset, names: Sequence[str]) -> DataFrame:
-        """
-        Reads the samples within reach of a gauge out of the variables
-        `names` lists of one group of a part, as `decoded` reads them.
-
-        Samples beyond reach, positions the product filled with nothing,
-        and lines carrying no instant are left out, longitude is read from
-        0 to 360 degrees as -180 to 180, and each instant is held to the
-        microsecond the table declares. Each quality mask is read back as an
-        integer, because decoding turns a mask whose fill value the product
-        declares into floating point, so a mask the product filled stays
-        empty.
-
-        Returns:
-            One row per sample, beside the pass's cycle, pass, and CRID and
-            the ellipsoid its heights are measured above, each read from the
-            file's own global attributes, and the quality band of each mask.
-        """
-        stacked = decoded.stack(create_index=False, sample=("num_lines", "num_pixels"))
-        samples = DataFrame(
-            {name: stacked[name].values for name in names},
-            nan_to_null = True
-        )
-        flags = {
-            name: decoded[name].attrs
-            for name in names
-            if "flag_values" in decoded[name].attrs
-        }
-        within = self.reach.near(
-            samples["latitude"].to_numpy(),
-            samples["longitude"].to_numpy()
-        )
-
-        return samples.filter(Series(within), col("time").is_not_null()).with_columns(
-            *self.schema.attributed(decoded.attrs),
-            *(
-                Quality.banded(flag).alias(band)
-                for band, flag in self.schema.bands().items()
-            ),
-            *(col(flag).cast(Int64) for flag in self.schema.bands().values()),
-            *(
-                col(name).replace_strict(
-                    attrs["flag_values"],
-                    attrs["flag_meanings"].split(),
-                    return_dtype = String
-                )
-                for name, attrs in flags.items()
-            ),
-            longitude = Reach.centered(col("longitude")),
-            time      = col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC")
-        )
+        return sides["latitude"].values, sides["longitude"].values
 
     def settled(self, granule: Granule, lines: range, path: Path) -> Path:
         """
@@ -1457,20 +1555,6 @@ class Subset(Request):
 
         return Path(path)
 
-    def write(self, cores: Executor) -> SampleFrame | UnsmoothedSampleFrame:
-        """
-        Reads every part the directory holds into one table, reading the
-        parts on `cores` at once, and writes the table to `table`.
-
-        Returns:
-            One row per sample within reach of a gauge across every pass,
-            checked against `schema`.
-        """
-        samples = self.gathered(cores, self.read, self.schema)
-        samples.write_parquet(self.table)
-
-        return samples
-
 
 class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
@@ -1552,7 +1636,7 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         failed  : Sized,
         listing : Sized,
         samples : DataFrame,
-        subset  : Subset | AvisoSubset
+        subset  : Parts
     ) -> Self:
         """
         Counts what a fetch of `subset` did, from the passes `listing`

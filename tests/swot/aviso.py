@@ -5,31 +5,25 @@ run of lines a pass keeps, what a part holds as the product stores it, the
 samples a part holds, and what `tidemark fetch swot l3` prints.
 """
 
-from collections.abc    import Iterator
-from common.cli         import invoke
-from common.services    import Answered
-from concurrent.futures import ThreadPoolExecutor
-from importlib          import import_module
-from numpy              import arange, array, full, int32, repeat, tile, uint8
-from pathlib            import Path
-from polars             import read_parquet
-from pydap.model        import BaseType, DatasetType
-from pytest             import MonkeyPatch, approx, fixture, mark, param
-from requests           import ConnectionError as Unreachable
-from xarray             import open_dataset
+from collections.abc import Iterator, Sequence
+from common.cli      import invoke
+from common.services import Answered
+from numpy           import arange, array, full, int32, repeat, tile, uint8
+from pathlib         import Path
+from polars          import read_parquet
+from pydap.model     import BaseType, DatasetType
+from pytest          import MonkeyPatch, approx, fixture, mark, param
+from requests        import ConnectionError as Unreachable
+from xarray          import open_dataset
 
 from tidemark.credentials.logins import AvisoLogin
 from tidemark.swot               import aviso
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
-from tidemark.swot.frames        import AvisoSampleSchema, Held
+from tidemark.swot.frames        import AvisoSampleSchema
 from tidemark.swot.schedule      import Schedule
 from tidemark.swot.schemas       import Reach
 
 GAUGE = (43.65, -70.25)
-NAMES = [
-    *AvisoSampleSchema.held(Held.COORDINATE),
-    *AvisoSampleSchema.held(Held.VARIABLE)
-]
 
 
 def catalog(*hrefs: str, datasets: tuple[str, ...] = ()) -> Answered:
@@ -61,12 +55,18 @@ def path(cycle: int, number: int, stream: str = "forward") -> str:
     )
 
 
-def remote(latitudes: list[float], longitude: float = -70.25) -> DatasetType:
+def remote(
+    latitudes : list[float],
+    *,
+    flags     : Sequence[int | str] = ("0", "3", "101"),
+    longitude : float               = -70.25
+) -> DatasetType:
     """
     Builds the pass AVISO's DAP2 service describes, one line per latitude in
     `latitudes` and three pixels across, each pixel 0.01 degrees east of the
     last, with every variable the samples table reads packed as the product
-    packs it.
+    packs it, and the quality flag's values written as `flags` gives them,
+    as text by default, the way pydap hands them back.
     """
     lines   = len(latitudes)
     shape   = (lines, 3)
@@ -103,7 +103,7 @@ def remote(latitudes: list[float], longitude: float = -70.25) -> DatasetType:
         "quality_flag",
         attributes = {
             "flag_meanings" : "good eclipse not_on_sea",
-            "flag_values"   : [0, 3, 101]
+            "flag_values"   : list(flags)
         },
         data = tile(array([0, 3, 101], dtype=uint8), (lines, 1)),
         dims = grid
@@ -128,6 +128,15 @@ def reach() -> Reach:
     Draws the 5 km reach around one gauge near Portland.
     """
     return Reach(gauges=(GAUGE,), meters=5000)
+
+
+@fixture
+def saved(monkeypatch: MonkeyPatch):
+    """
+    Stands in a saved AVISO+ login, so a fetch of Level 3 passes reaches the
+    catalog without one in `~/.netrc`.
+    """
+    monkeypatch.setattr(AvisoLogin, "saved", lambda self: ("mira", "secret"))
 
 
 @fixture
@@ -163,11 +172,11 @@ def test_a_part_keeps_the_values_as_the_product_stores_them(
     as the packed integers the product stores, beside the scale and the fill
     value that decode them, and the cycle, the pass, and the version.
     """
-    found = AvisoPass.named(path(52, 270), "forward")
-    served[f"{AvisoPass.service}/dodsC/{found.path}"] = remote([40.0, 43.6, 43.7, 48.0])
+    found                 = AvisoPass.named(path(52, 270), "forward")
+    served[found.address] = remote([40.0, 43.6, 43.7, 48.0])
 
     with open_dataset(
-        found.subset(NAMES, tmp_path / found.name, reach),
+        found.subset(AvisoSampleSchema.stored(), tmp_path / found.name, reach),
         decode_times   = False,
         engine         = "h5netcdf",
         mask_and_scale = False
@@ -202,21 +211,32 @@ def test_the_crossing_keeps_the_lines_near_the_box(
     assert AvisoPass.crossing(reach=reach, remote=remote(latitudes)) == expected
 
 
+@mark.parametrize(
+    "flags",
+    [["0", "3", "101"], [0, 3, 101]],
+    ids = ["values as text", "values as integers"]
+)
 def test_a_part_reads_back_as_samples_within_reach(
+    flags    : list[int] | list[str],
     reach    : Reach,
     served   : dict[str, DatasetType],
     tmp_path : Path
 ):
     """
-    Asserts that the samples read out of a part sit within reach, carry the
-    name its `flag_meanings` gives each quality value, read longitude from
-    -180 to 180, decode each packed height into meters, and pass the schema.
+    Asserts that the samples read out of a part sit within reach, carry
+    the name its `flag_meanings` gives each quality value, whether the
+    part carries the flag's values as text, as pydap hands them back, or
+    as integers, read longitude from -180 to 180, decode each packed height
+    into meters, and pass the schema.
     """
-    found = AvisoPass.named(path(52, 270), "forward")
-    served[f"{AvisoPass.service}/dodsC/{found.path}"] = remote([43.63, 43.65, 43.67])
+    found                 = AvisoPass.named(path(52, 270), "forward")
+    served[found.address] = remote(
+        flags     = flags,
+        latitudes = [43.63, 43.65, 43.67]
+    )
 
     samples = AvisoSubset(reach=reach).read(
-        found.subset(NAMES, tmp_path / found.name, reach)
+        found.subset(AvisoSampleSchema.stored(), tmp_path / found.name, reach)
     )
 
     assert AvisoSampleSchema.validate(samples).height == 9
@@ -249,7 +269,8 @@ def test_a_failed_pass_leaves_nothing_under_its_name(
     """
     Asserts that a pass whose request fails is reported beside its error and
     leaves no file under its own name, whereas a pass that lands sits in the
-    directory under the name the catalog gives its file.
+    directory under the name the catalog gives its file, and that the fetch
+    leaves no `.partial` directory behind.
     """
     subset = AvisoSubset(reach=reach)
     subset.directory.mkdir(parents=True)
@@ -259,10 +280,15 @@ def test_a_failed_pass_leaves_nothing_under_its_name(
     ]
 
     def written(self: AvisoPass, names: list[str], part: Path, reach: Reach) -> Path:
-
+        """
+        Writes a stand-in part for every pass but 313, whose request fails
+        as a refused connection does.
+        """
         if self.pass_number == 313:
             raise Unreachable("refused")
+
         part.write_bytes(b"part")
+
         return part
 
     monkeypatch.setattr(AvisoPass, "subset", written)
@@ -272,6 +298,7 @@ def test_a_failed_pass_leaves_nothing_under_its_name(
     assert outcome[270] is None
     assert isinstance(outcome[313], Unreachable)
     assert [p.name for p in subset.passes] == [passes[0].name]
+    assert sorted(path.name for path in subset.directory.iterdir()) == [passes[0].name]
 
 
 def test_the_listing_keeps_covered_tracks_on_the_nominal_orbit(
@@ -280,13 +307,25 @@ def test_the_listing_keeps_covered_tracks_on_the_nominal_orbit(
     """
     Asserts that the listing keeps only the passes on the tracks it is
     given, leaves out the daily orbit, whose pass numbers name other tracks,
-    and takes a pass's `reproc` file over its `forward` file.
+    a catalog that is not a cycle's, and a dataset that is not a NetCDF
+    file, and takes a pass's `reproc` file over its `forward` file.
     """
     answers = {
-        "forward"           : catalog("cycle_052/catalog.xml", "cycle_577/catalog.xml"),
-        "forward/cycle_052" : catalog(
-            datasets = (path(52, 270), path(52, 313), path(52, 99))
+        "forward": catalog(
+            "cycle_052/catalog.xml",
+            "cycle_577/catalog.xml",
+            "latest/catalog.xml"
         ),
+
+        "forward/cycle_052": catalog(
+            datasets = (
+                path(52, 270),
+                path(52, 313),
+                path(52, 99),
+                path(52, 270).replace(".nc", ".nc.md5")
+            )
+        ),
+
         "forward/cycle_577" : catalog(datasets=(path(577, 270),)),
         "reproc"            : catalog("cycle_052/catalog.xml"),
         "reproc/cycle_052"  : catalog(datasets=(path(52, 313, "reproc"),))
@@ -307,7 +346,7 @@ def test_the_listing_keeps_covered_tracks_on_the_nominal_orbit(
     ]
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "saved", "threaded")
 def test_the_fetch_writes_the_table_and_prints_its_tally(
     monkeypatch : MonkeyPatch,
     served      : dict[str, DatasetType]
@@ -317,16 +356,9 @@ def test_the_fetch_writes_the_table_and_prints_its_tally(
     the samples table beside the parts within 10 km of the Portland gauge,
     and prints the tally line.
     """
-    found = AvisoPass.named(path(52, 270), "forward")
-    served[f"{AvisoPass.service}/dodsC/{found.path}"] = remote([43.6, 43.65, 43.7])
-    monkeypatch.setattr(AvisoLogin, "saved", lambda self: ("mira", "secret"))
+    found                 = AvisoPass.named(path(52, 270), "forward")
+    served[found.address] = remote([43.6, 43.65, 43.7])
     monkeypatch.setattr(AvisoPass, "listed", classmethod(lambda cls, tracks: [found]))
-    monkeypatch.setattr(
-        import_module("tidemark.cli.fetch"),
-        "ProcessPoolExecutor",
-        ThreadPoolExecutor
-    )
-
     result = invoke("fetch", "swot", "l3")
 
     assert result.code == 0
@@ -344,13 +376,12 @@ def test_the_tracks_are_the_ones_the_schedule_covers():
     assert tracks() == sorted(Schedule.shipped().covering.to_list())
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "saved")
 def test_the_fetch_refuses_where_the_catalog_lists_no_pass(monkeypatch: MonkeyPatch):
     """
     Asserts that `tidemark fetch swot l3` exits 1 naming the reach where
     AVISO's catalog lists no pass on a covering track, writing nothing.
     """
-    monkeypatch.setattr(AvisoLogin, "saved", lambda self: ("mira", "secret"))
     monkeypatch.setattr(AvisoPass, "listed", classmethod(lambda cls, tracks: []))
 
     result = invoke("fetch", "swot", "l3")
@@ -363,7 +394,7 @@ def test_the_fetch_refuses_where_the_catalog_lists_no_pass(monkeypatch: MonkeyPa
     assert not AvisoSubset.over().directory.exists()
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("data", "saved")
 def test_the_fetch_names_a_catalog_that_does_not_answer(monkeypatch: MonkeyPatch):
     """
     Asserts that `tidemark fetch swot l3` exits 1 with one line naming the
@@ -375,7 +406,6 @@ def test_the_fetch_names_a_catalog_that_does_not_answer(monkeypatch: MonkeyPatch
         """
         raise Unreachable("Connection reset by peer")
 
-    monkeypatch.setattr(AvisoLogin, "saved", lambda self: ("mira", "secret"))
     monkeypatch.setattr(AvisoPass, "listed", classmethod(unanswered))
 
     result = invoke("fetch", "swot", "l3")
@@ -385,3 +415,25 @@ def test_the_fetch_names_a_catalog_that_does_not_answer(monkeypatch: MonkeyPatch
         "AVISO's catalog could not be read (ConnectionError), so no Level 3 Unsmoothed "
         "pass was fetched"
     )
+
+
+@mark.usefixtures("data", "saved", "threaded")
+def test_the_fetch_removes_a_part_the_catalog_no_longer_lists(
+    monkeypatch : MonkeyPatch,
+    served      : dict[str, DatasetType]
+):
+    """
+    Asserts that a Level 3 part whose file the catalog no longer lists is
+    removed by the next fetch, so the table never reads a pass the listing
+    has dropped.
+    """
+    found   = AvisoPass.named(path(52, 270), "forward")
+    dropped = AvisoPass.named(path(52, 313), "forward")
+    subset  = AvisoSubset.over()
+    subset.prepare()
+    (subset.directory / dropped.name).write_bytes(b"a part of a dropped pass")
+    served[found.address] = remote([43.6, 43.65, 43.7])
+    monkeypatch.setattr(AvisoPass, "listed", classmethod(lambda cls, tracks: [found]))
+
+    assert invoke("fetch", "swot", "l3").code == 0
+    assert [part.name for part in subset.passes] == [found.name]

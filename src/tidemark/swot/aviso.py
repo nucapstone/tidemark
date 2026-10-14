@@ -15,11 +15,10 @@ fetch keeps live under `data/` alone.
 """
 
 from collections.abc       import Iterable, Iterator
-from concurrent.futures    import Executor, ThreadPoolExecutor, as_completed
+from concurrent.futures    import ThreadPoolExecutor, as_completed
 from functools             import cache
-from numpy                 import asarray, flatnonzero, ndarray
+from numpy                 import asarray, column_stack, ndarray, radians
 from pathlib               import Path
-from polars                import DataFrame, Series, String, col, concat
 from pydap.client          import open_url
 from pydap.model           import BaseType, DatasetType
 from requests              import Session
@@ -32,10 +31,10 @@ from xml.etree.ElementTree import fromstring
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.schemas  import Fetched
 from tidemark.pipeline.config import Identifier, PipelineConfig
-from tidemark.storage.store   import Request, Source, Store
-from tidemark.swot.frames     import AvisoSampleFrame, AvisoSampleSchema, Held, Orbit
+from tidemark.storage.store   import Source, Store
+from tidemark.swot.frames     import AvisoSampleSchema, Orbit
 from tidemark.swot.schedule   import Schedule
-from tidemark.swot.schemas    import Reach, Subset
+from tidemark.swot.schemas    import Parts, Reach
 
 THREDDS = "{http://www.unidata.ucar.edu/namespaces/thredds/InvCatalog/v1.0}"
 XLINK   = "{http://www.w3.org/1999/xlink}href"
@@ -81,6 +80,14 @@ class AvisoPass(Fetched):
     service: ClassVar[str] = "https://tds-odatis.aviso.altimetry.fr/thredds"
 
     @property
+    def address(self) -> str:
+        """
+        Names the address the server's DAP2 service answers for the pass at,
+        under its `dodsC` service.
+        """
+        return f"{self.service}/dodsC/{self.path}"
+
+    @property
     def name(self) -> str:
         """
         Reads the name of the pass's file off the end of `path`, which is
@@ -111,10 +118,10 @@ class AvisoPass(Fetched):
         )
 
         return [
-            element.get(XLINK) or element.get("urlPath")
+            reference
             for element in root.iter()
             if element.tag in (f"{THREDDS}catalogRef", f"{THREDDS}dataset")
-            and (element.get(XLINK) or element.get("urlPath"))
+            and (reference := element.get(XLINK) or element.get("urlPath"))
         ]
 
     @staticmethod
@@ -142,34 +149,25 @@ class AvisoPass(Fetched):
     def crossing(reach: Reach, remote: DatasetType) -> slice:
         """
         Finds the run of lines of `remote` whose edge or middle pixels sit
-        within half a degree of `reach`'s box, a margin covering a slanted
-        swath whose pixels between those columns reach the box first.
+        within half a degree of latitude of `reach`'s box, a margin covering
+        a slanted swath whose pixels between those columns reach the box
+        first, as `Reach.lines` finds a run on a reach widened by it.
 
         Returns:
             The run, empty where no line comes near the box.
         """
-        box    = reach.box
-        width  = remote["latitude"].shape[1]
-        margin = 0.5
-        near   = [
-            (latitude >= box.south - margin)
-            & (latitude <= box.north + margin)
-            & (longitude >= box.west - margin)
-            & (longitude <= box.east + margin)
-            for column in (0, width // 2, width - 1)
-            for latitude, longitude in ((
-                AvisoPass.decoded(column=column, variable=remote["latitude"]),
-                Reach.centered(
-                    AvisoPass.decoded(column=column, variable=remote["longitude"])
+        width   = remote["latitude"].shape[1]
+        columns = (0, width // 2, width - 1)
+        found   = reach.widened(Reach.RADIUS * radians(0.5)).lines(
+            *(
+                column_stack(
+                    [AvisoPass.decoded(column, remote[name]) for column in columns]
                 )
-            ),)
-        ]
-        crossed = flatnonzero(near[0] | near[1] | near[2])
-
-        return slice(int(crossed[0]), int(crossed[-1]) + 1) if crossed.size else slice(
-            0,
-            0
+                for name in ("latitude", "longitude")
+            )
         )
+
+        return slice(found.start, found.stop)
 
     @staticmethod
     def decoded(column: int, variable: BaseType) -> ndarray:
@@ -261,7 +259,7 @@ class AvisoPass(Fetched):
             crosses none of the box.
         """
         remote = open_url(
-            f"{self.service}/dodsC/{self.path}",
+            self.address,
             protocol = "dap2",
             session  = self.connection()
         )
@@ -282,16 +280,11 @@ class AvisoPass(Fetched):
         return path
 
 
-class AvisoSubset(Request):
+class AvisoSubset(Parts):
     """
     What a fetch of the Level 3 Unsmoothed product keeps, written as the
     `manifest.json` of the directory it fills beside one part per pass and
     the table of their samples.
-    """
-
-    reach: Reach
-    """
-    The gauges each pass is kept around and the distance it is kept within.
     """
 
     kind: ClassVar[str] = "Level 3 Unsmoothed"
@@ -320,28 +313,11 @@ class AvisoSubset(Request):
         return Store().directory(Source.SWOT) / "SWOT_L3_LR_SSH" / "Unsmoothed"
 
     @property
-    def passes(self) -> list[Path]:
+    def schema(self) -> type[AvisoSampleSchema]:
         """
-        Lists every pass the directory holds a part of, in the order of
-        their names, which runs by cycle and then by pass.
+        Names the schema the samples are read into, `AvisoSampleSchema`.
         """
-        return sorted(self.directory.glob("*.nc"))
-
-    @property
-    def table(self) -> Path:
-        """
-        Locates the samples table beside the parts it is read from.
-        """
-        return self.directory / "samples.parquet"
-
-    def absent(self, listing: Iterable[AvisoPass]) -> list[AvisoPass]:
-        """
-        Separates out the passes of `listing` the directory holds no part
-        of.
-        """
-        return [
-            found for found in listing if not (self.directory / found.name).is_file()
-        ]
+        return AvisoSampleSchema
 
     def fetched(
         self,
@@ -349,26 +325,24 @@ class AvisoSubset(Request):
         threads : int
     ) -> Iterator[tuple[AvisoPass, BaseException | None]]:
         """
-        Fetches each of `passes` into the directory, `threads` requests
-        at once, writing each under a `.partial` name and moving it into
-        place once it is whole, so a failed request leaves nothing under the
-        pass's own name.
+        Fetches each of `passes` into a `.partial` directory inside the
+        fetch's own, `threads` requests at once, moving each part into place
+        through `keep` once it is whole, so a failed request leaves nothing
+        under the pass's own name and stopping partway leaves nothing at
+        all.
 
         Yields:
             Each pass beside `None` once its part sits in the directory, or
             beside the error that stopped it.
         """
-        names = [
-            *AvisoSampleSchema.held(Held.COORDINATE),
-            *AvisoSampleSchema.held(Held.VARIABLE)
-        ]
+        names = AvisoSampleSchema.stored()
 
-        with ThreadPoolExecutor(threads) as workers:
+        with self.partial() as scratch, ThreadPoolExecutor(threads) as workers:
             pending = {
                 workers.submit(
                     found.subset,
                     names,
-                    self.directory / f"{found.name}.partial",
+                    scratch / found.name,
                     self.reach
                 ): found
                 for found in passes
@@ -378,7 +352,7 @@ class AvisoSubset(Request):
                 found = pending[future]
 
                 if future.exception() is None:
-                    future.result().move(self.directory / found.name)
+                    self.keep(found, future.result())
 
                 yield found, future.exception()
 
@@ -395,76 +369,10 @@ class AvisoSubset(Request):
         """
         return cls(
             reach = Reach.around(
-                catalog or Catalog.shipped(),
-                (config or PipelineConfig()).unsmoothed_reach_m
+                (config or PipelineConfig()).unsmoothed_reach_m,
+                catalog
             )
         )
-
-    def prepare(self):
-        """
-        Readies the fetch's directory for this manifest, emptying it first
-        where its `manifest.json` records another.
-        """
-        Store().prepare(self.directory, self)
-
-    def read(self, path: Path) -> DataFrame:
-        """
-        Reads the samples within reach of a gauge out of one part the fetch
-        kept, one row per sample, each column named as the handbook names
-        the variable it holds, with `quality_flag` read as the name its
-        `flag_meanings` gives its value and longitude from -180 to 180.
-
-        Returns:
-            The samples in the columns `AvisoSampleSchema` declares.
-        """
-        names = [
-            *AvisoSampleSchema.held(Held.COORDINATE),
-            *AvisoSampleSchema.held(Held.VARIABLE)
-        ]
-        decoded = Subset.decoded(names, path)
-        flags   = decoded["quality_flag"].attrs
-        stacked = decoded.broadcast_like(decoded["latitude"]).stack(
-            create_index = False,
-            sample       = ("num_lines", "num_pixels")
-        )
-        samples = DataFrame(
-            {name: stacked[name].values for name in names},
-            nan_to_null = True
-        )
-        within = self.reach.near(
-            samples["latitude"].to_numpy(),
-            samples["longitude"].to_numpy()
-        )
-
-        return samples.filter(Series(within), col("time").is_not_null()).with_columns(
-            *AvisoSampleSchema.attributed(decoded.attrs),
-            longitude    = Reach.centered(col("longitude")),
-            quality_flag = col("quality_flag").replace_strict(
-                [int(value) for value in flags["flag_values"]],
-                flags["flag_meanings"].split(),
-                return_dtype = String
-            ),
-            time = col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC")
-        ).select(AvisoSampleSchema.columns())
-
-    def write(self, cores: Executor) -> AvisoSampleFrame:
-        """
-        Reads every part the directory holds into one table on `cores` and
-        writes it to `table`.
-
-        Returns:
-            One row per sample within reach of a gauge across every pass,
-            checked against `AvisoSampleSchema`.
-        """
-        samples = AvisoSampleSchema.validate(
-            concat(
-                [AvisoSampleSchema.empty(), *cores.map(self.read, self.passes)],
-                how = "vertical_relaxed"
-            )
-        )
-        samples.write_parquet(self.table)
-
-        return samples
 
 
 def tracks() -> list[int]:

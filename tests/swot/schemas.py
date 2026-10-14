@@ -21,7 +21,7 @@ from polars.testing     import assert_frame_equal
 from pydantic           import ValidationError
 from pytest             import FixtureRequest, MonkeyPatch, approx, fixture, mark, param, raises
 from requests           import HTTPError
-from threading          import get_ident
+from threading          import Event, get_ident
 from xarray             import open_dataset, open_datatree
 from xarray.testing     import assert_identical
 
@@ -101,6 +101,18 @@ def subset(data: Store) -> Subset:
     creating its directory under the test's own data root.
     """
     manifest = around()
+    manifest.prepare()
+
+    return manifest
+
+
+@fixture
+def smoothed(subset: Subset) -> Subset:
+    """
+    Builds the manifest of a fetch of the Unsmoothed file within the same
+    reach, creating its directory under the test's own data root.
+    """
+    manifest = subset.beside(Variant.UNSMOOTHED)
     manifest.prepare()
 
     return manifest
@@ -1032,19 +1044,49 @@ def test_a_pass_the_service_answers_with_a_404_downloads_whole(
 
 
 def test_stopping_a_fetch_partway_cancels_every_cut_not_yet_started(
-    archive  : Archive,
-    granules : list[Granule],
-    subset   : Subset
+    archive     : Archive,
+    granules    : list[Granule],
+    monkeypatch : MonkeyPatch,
+    subset      : Subset
 ):
     """
     Asserts that closing a fetch while its cuts still wait cancels each of
     them, keeps no part of their passes, and removes the directory the whole
     passes were downloaded into.
+
+    The last pass's download fails only once the cuts of the passes before
+    it wait on the pool, since a fetch reads the passes that land together
+    in no set order.
     """
     stalled         = Stalled()
     archive.failing = {granules[-1].name}
-    fetching        = subset.fetched(stalled, granules, threads=1)
-    granule, error  = next(fetching)
+    handed          = Event()
+
+    def download(**given: object) -> list[Path]:
+        """
+        Waits for every earlier pass's cut to reach the pool before the last
+        pass's download fails.
+        """
+        if given["granules"][0].endswith(granules[-1].name):
+            handed.wait(timeout=10)
+
+        return archive(**given)
+
+    def submit(fn: Callable, /, *args: object, **kwargs: object) -> Future:
+        """
+        Holds the cut as `Stalled` does, and marks the pool handed every
+        earlier pass's cut once it holds them all.
+        """
+        try:
+            return Stalled.submit(stalled, fn, *args, **kwargs)
+        finally:
+            if len(stalled.waiting) == len(granules) - 1:
+                handed.set()
+
+    monkeypatch.setattr(schemas, "download", download)
+    monkeypatch.setattr(stalled, "submit", submit)
+    fetching       = subset.fetched(stalled, granules, threads=1)
+    granule, error = next(fetching)
     fetching.close()
 
     assert granule == granules[-1]
@@ -1388,7 +1430,7 @@ def test_the_tracks_of_a_directory_holding_no_part_hold_no_line(
 def test_an_unsmoothed_pass_keeps_the_lines_its_strided_positions_find(
     cores       : ThreadPoolExecutor,
     monkeypatch : MonkeyPatch,
-    subset      : Subset
+    smoothed    : Subset
 ):
     """
     Asserts that an Unsmoothed pass the OPeNDAP service serves keeps, in
@@ -1398,8 +1440,6 @@ def test_an_unsmoothed_pass_keeps_the_lines_its_strided_positions_find(
     four the stand-in pass holds.
     """
     monkeypatch.setattr(Variant, "stride", property(lambda variant: 2))
-    smoothed = subset.beside(Variant.UNSMOOTHED)
-    smoothed.prepare()
     granules = listed(214, served=True, variant=Variant.UNSMOOTHED)
 
     assert dict(smoothed.fetched(cores, granules, threads=2)) == {granules[0]: None}
@@ -1413,56 +1453,58 @@ def test_an_unsmoothed_pass_keeps_the_lines_its_strided_positions_find(
     assert smoothed.read(smoothed.passes[0]).height == 12
 
 
-@mark.parametrize("expert", [True, False], ids=["expert kept", "no expert part"])
 @mark.usefixtures("archive")
 def test_an_unsmoothed_part_takes_its_corrections_from_the_nearest_expert_sample(
-    expert : bool,
-    subset : Subset
+    smoothed : Subset,
+    subset   : Subset
 ):
     """
     Asserts that each sample of an Unsmoothed part takes the terms of the
     corrections from the Expert sample of the same pass on the line nearest
     in time and the pixel nearest across the track, which on the stand-in's
-    left half swath is the pixel at the same place, and that every such term
-    stays empty where the fetch kept no Expert part of the pass.
+    left half swath is the pixel at the same place.
     """
-    smoothed = subset.beside(Variant.UNSMOOTHED)
-    smoothed.prepare()
-
-    if expert:
-        landed(listed(214)[0], subset)
-
+    landed(listed(214)[0], subset)
     samples = smoothed.read(
         landed(listed(214, variant=Variant.UNSMOOTHED)[0], smoothed)
     )
     left = samples.filter(col("ssh_karin_2") < 20)
 
     assert samples.columns == UnsmoothedSampleSchema.columns()
-    assert samples.height == 12
-    assert left.height == 6
+    assert (samples.height, left.height, samples["dac"].null_count()) == (12, 6, 0)
+    assert left["dac"].to_list() == left["cross_track_distance"].to_list()
 
-    if expert:
-        assert left["dac"].to_list() == left["cross_track_distance"].to_list()
-        assert samples["dac"].null_count() == 0
-    else:
-        assert all(
-            samples[name].null_count() == samples.height
-            for name in UnsmoothedSampleSchema.held(Held.EXPERT)
-        )
+
+@mark.usefixtures("archive")
+def test_an_unsmoothed_part_without_an_expert_part_leaves_its_corrections_empty(
+    smoothed: Subset
+):
+    """
+    Asserts that every term an Unsmoothed sample takes from the Expert file
+    stays empty where the fetch kept no Expert part of the pass.
+    """
+    carried = UnsmoothedSampleSchema.held(Held.EXPERT)
+    samples = smoothed.read(
+        landed(listed(214, variant=Variant.UNSMOOTHED)[0], smoothed)
+    )
+
+    assert (
+        samples.select(carried)
+               .null_count()
+               .row(0)
+    ) == (samples.height,) * len(carried)
 
 
 def test_the_unsmoothed_lines_are_found_once_for_each_pass(
-    cores   : ThreadPoolExecutor,
-    service : Service,
-    subset  : Subset
+    cores    : ThreadPoolExecutor,
+    service  : Service,
+    smoothed : Subset
 ):
     """
     Asserts that the positions of an Unsmoothed pass are requested once for
     each pass rather than once for each track, since the file's grid follows
     each pass's own timing, so two cycles of one pass request them twice.
     """
-    smoothed = subset.beside(Variant.UNSMOOTHED)
-    smoothed.prepare()
     passes = [
         *listed(214, served=True, variant=Variant.UNSMOOTHED),
         *listed(214, cycle_number=30, served=True, variant=Variant.UNSMOOTHED)
@@ -1475,3 +1517,46 @@ def test_the_unsmoothed_lines_are_found_once_for_each_pass(
             "/left/latitude["
         )
     ) == sorted(stem(granule) for granule in passes)
+
+
+@mark.usefixtures("archive")
+def test_an_unsmoothed_pass_crossing_none_of_the_box_keeps_both_groups_empty(
+    archive  : Archive,
+    cores    : ThreadPoolExecutor,
+    smoothed : Subset
+):
+    """
+    Asserts that an Unsmoothed pass downloaded whole whose track crosses
+    none of the box is kept with no line in either half swath, and reads as
+    no sample, so a later fetch counts it as present.
+    """
+    granules       = listed(214, variant=Variant.UNSMOOTHED)
+    archive.remote = {granules[0].name}
+
+    assert dict(smoothed.fetched(cores, granules, threads=2)) == {granules[0]: None}
+
+    with open_datatree(smoothed.passes[0], engine="h5netcdf") as kept:
+        assert [kept[side].sizes["num_lines"] for side in ("left", "right")] == [0, 0]
+
+    assert smoothed.read(smoothed.passes[0]).height == 0
+    assert smoothed.absent(Listing(granules)) == []
+
+
+@mark.usefixtures("data", "service")
+def test_a_strided_crossing_holds_its_run_inside_the_pass(
+    monkeypatch : MonkeyPatch,
+    smoothed    : Subset,
+    tmp_path    : Path
+):
+    """
+    Asserts that a run of lines found on the first strided line of an
+    Unsmoothed pass reaches back no further than the pass's first line and
+    on no further than its last, here the four lines the stand-in pass holds
+    beneath a stride of eight.
+    """
+    monkeypatch.setattr(Reach, "lines", lambda reach, latitude, longitude: range(0, 1))
+
+    assert smoothed.crossing(
+        tmp_path,
+        listed(214, served=True, variant=Variant.UNSMOOTHED)
+    ) == range(0, 4)

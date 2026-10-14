@@ -16,19 +16,21 @@ from importlib          import import_module
 from polars             import read_parquet
 from pyarrow            import ArrowInvalid
 from pytest             import CaptureFixture, MonkeyPatch, fixture, mark
-from requests           import HTTPError
+from requests           import ConnectionError as Unreachable, HTTPError
 from rich.progress      import Progress
 from rich.prompt        import Confirm
 from threading          import Barrier
 from types              import SimpleNamespace
 from unittest.mock      import MagicMock
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.frames   import KEY
-from tidemark.gauges.series   import Series
-from tidemark.pipeline.config import Variant
-from tidemark.storage.store   import Store
-from tidemark.swot.schemas    import Granule, Listing
+from tidemark.credentials.logins import AvisoLogin
+from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.frames      import KEY
+from tidemark.gauges.series      import Series
+from tidemark.pipeline.config    import Variant
+from tidemark.storage.store      import Store
+from tidemark.swot.aviso         import AvisoPass
+from tidemark.swot.schemas       import Granule, Listing
 
 type Asked     = tuple[str, bool]
 type Searching = Callable[..., None]
@@ -112,20 +114,6 @@ def listing(
     answer()
 
     return answer
-
-
-@fixture
-def threaded(monkeypatch: MonkeyPatch):
-    """
-    Settles every part a fetch keeps on threads in place of the pool of
-    processes the command opens, which serve the same calls without starting
-    a process.
-    """
-    monkeypatch.setattr(
-        import_module("tidemark.cli.fetch"),
-        "ProcessPoolExecutor",
-        ThreadPoolExecutor
-    )
 
 
 def test_fetch_fetches_each_named_gauge_and_prints_its_line_in_turn(
@@ -569,11 +557,7 @@ def large(monkeypatch: MonkeyPatch) -> Prompt:
         "stdin",
         SimpleNamespace(isatty=lambda: prompt.attached)
     )
-    monkeypatch.setattr(
-        Confirm,
-        "ask",
-        lambda prompt_text, **given: prompt.ask(prompt_text)
-    )
+    monkeypatch.setattr(Confirm, "ask", prompt.ask)
 
     return prompt
 
@@ -606,9 +590,21 @@ def test_a_large_fetch_goes_on_once_the_answer_is_yes(large: Prompt):
     assert "fetching 2 and keeping 0" in result.unwrapped
 
 
-@mark.parametrize("given", [[], ["--yes"]], ids=["refused", "answered ahead"])
+@mark.parametrize(
+    ("given", "code", "said"),
+    [
+        ([], 1, "Pass `--yes` to fetch it anyway."),
+        (["--yes"], 0, "fetching 2 and keeping 0")
+    ],
+    ids = ["refused", "answered ahead"]
+)
 @mark.usefixtures("archive", "listing", "threaded")
-def test_a_large_fetch_without_a_terminal_needs_yes(given: list[str], large: Prompt):
+def test_a_large_fetch_without_a_terminal_needs_yes(
+    code  : int,
+    given : list[str],
+    large : Prompt,
+    said  : str
+):
     """
     Asserts that a large fetch with no terminal to ask at exits 1 naming
     `--yes`, and that `--yes` fetches without asking.
@@ -616,17 +612,8 @@ def test_a_large_fetch_without_a_terminal_needs_yes(given: list[str], large: Pro
     large.attached = False
     result         = invoke("fetch", "swot", *given)
 
-    assert large.asked == []
-
-    if given:
-        assert result.code == 0
-        assert "fetching 2 and keeping 0" in result.unwrapped
-    else:
-        assert result.code == 1
-        assert result.reported.endswith(
-            "so nothing was fetched without a terminal to confirm it at. Pass `--yes` "
-            "to fetch it anyway."
-        )
+    assert (large.asked, result.code) == ([], code)
+    assert said in f"{result.reported} {result.unwrapped}"
 
 
 @mark.usefixtures("listing")
@@ -648,3 +635,28 @@ def test_a_fetch_into_a_synced_folder_is_refused(
     assert joined.startswith(f"AfileprovidersuchasiCloudDrivesyncs{data.root.parent},")
     assert f"`xattr-wcom.apple.fileprovider.ignore#P1'{data.root.parent}'`" in joined
     assert not (data.root / "swot").exists()
+
+
+@mark.usefixtures("archive", "listing", "threaded")
+def test_a_level_that_fails_to_list_leaves_the_other_fetched(monkeypatch: MonkeyPatch):
+    """
+    Asserts that `l2 l3` fetches every Level 2 pass and prints its tally
+    where AVISO's catalog does not answer, then exits 1 naming the Level
+    3 failure.
+    """
+    def unanswered(cls: type[AvisoPass], tracks: list[int]) -> list[AvisoPass]:
+        """
+        Fails as a connection the server resets does.
+        """
+        raise Unreachable("Connection reset by peer")
+
+    monkeypatch.setattr(AvisoLogin, "saved", lambda self: ("mira", "secret"))
+    monkeypatch.setattr(AvisoPass, "listed", classmethod(unanswered))
+    result = invoke("fetch", "swot", "l2", "l3")
+
+    assert result.code == 1
+    assert result.unwrapped.count("Listed 2 passes") == 2
+    assert result.reported == (
+        "AVISO's catalog could not be read (ConnectionError), so no Level 3 Unsmoothed "
+        "pass was fetched"
+    )

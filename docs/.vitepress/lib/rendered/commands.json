@@ -181,7 +181,7 @@
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
-                    "Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional while the Level 3 products are assessed. The `aviso` check in `mise doctor project` runs this mode.",
+                    "Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional, as only `tidemark fetch swot l3` reads it. The `aviso` check in `mise doctor project` runs this mode.",
                 "left"       : "Off",
                 "name"       : "--check",
                 "positional" : false,
@@ -369,7 +369,7 @@
                     "default"    : "10000",
                     "flag"       : false,
                     "help"       :
-                        "The distance in meters from a gauge within which a fetch keeps a SWOT sample of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, which bounds `radius_m` as well. The default of 10,000 meters holds every sample within the 2, 5, and 10 km radii the product comparison counted, where the 50 km of `reach_m` would keep about 200,000 samples of each pass, nearly all of them offshore.",
+                        "The distance in meters from a gauge within which a fetch keeps a SWOT sample of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, which bounds `radius_m` as well. The default of 10,000 meters holds every sample within the 10 km Vega-Gimenez and colleagues required a pass to hold valid data within, where the 50 km of `reach_m` would keep about 200,000 samples of each pass, nearly all of them offshore.",
                     "left"       : "Default `10000`",
                     "name"       : "--unsmoothed-reach-m",
                     "positional" : false,

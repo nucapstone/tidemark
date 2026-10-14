@@ -155,7 +155,7 @@ For `l2`, it lists every pass of the collection the settings name through NASA E
 
 For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on a track whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed file of a pass wherever one sits beside its forward file, and requests the lines of each that cross the box through the server's DAP2 service with the login `tidemark login aviso` saved, which only this level needs.
 
-It lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it names each file's passes, their size, and the time they take, then asks at the terminal whether to fetch them, which `--yes` answers ahead of time. A fetch of every file from nothing comes to about 25 GB and several hours, most of them spent on AVISO's Level 3 passes. It refuses outright where a file provider such as iCloud Drive syncs `data/`, which would upload every pass.
+It lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it names each file's passes, their size, and the time they take, then asks at the terminal whether to fetch them, which `--yes` answers ahead of time. A fetch of every file from nothing comes to about 24 GB and four hours, most of them spent on AVISO's Level 3 passes. It refuses outright where a file provider such as iCloud Drive syncs `data/`, which would upload every pass.
 
 Prints, for each file of each level, how many passes it listed, fetched, and kept, and how many samples it wrote and where, and exits 1 when:
 
@@ -224,7 +224,7 @@ tidemark login aviso [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional while the Level 3 products are assessed. The `aviso` check in `mise doctor project` runs this mode* |
+| `--check` | No value | Off | *Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional, as only `tidemark fetch swot l3` reads it. The `aviso` check in `mise doctor project` runs this mode* |
 
 Save an AVISO+ username and password to `~/.netrc` once, so every later request for a Level 3 file authenticates without a prompt:
 
@@ -301,7 +301,7 @@ tidemark run [OPTIONS] [ARGS...]
 | `--radius-m` | A whole number | Default `5000` | *A search radius in meters around a gauge, 5,000 meters by default* |
 | `--reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps a SWOT sample of a file on the 2 km grid, which bounds `radius_m`. The default of 50,000 meters is the radius Vega-Gimenez and colleagues settled on after testing radii out to 100 km, since the smallest differences from the gauges fell between 40 and 60 km* |
 | `--reference` | One of `ellipsoid`, `navd88` | Default `navd88` | *A height reference, NAVD 88 by default, the datum the gauge series use* |
-| `--unsmoothed-reach-m` | A whole number | Default `10000` | *The distance in meters from a gauge within which a fetch keeps a SWOT sample of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, which bounds `radius_m` as well. The default of 10,000 meters holds every sample within the 2, 5, and 10 km radii the product comparison counted, where the 50 km of `reach_m` would keep about 200,000 samples of each pass, nearly all of them offshore* |
+| `--unsmoothed-reach-m` | A whole number | Default `10000` | *The distance in meters from a gauge within which a fetch keeps a SWOT sample of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, which bounds `radius_m` as well. The default of 10,000 meters holds every sample within the 10 km Vega-Gimenez and colleagues required a pass to hold valid data within, where the 50 km of `reach_m` would keep about 200,000 samples of each pass, nearly all of them offshore* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Compute every step the analysis graph declares:

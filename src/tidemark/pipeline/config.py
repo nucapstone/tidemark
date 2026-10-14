@@ -332,7 +332,8 @@ class PipelineConfig(
     sample of a file on the 250 meter grid, meaning PO.DAAC's Level 2
     Unsmoothed file and AVISO's Level 3 Unsmoothed product, which bounds
     `radius_m` as well. The default of 10,000 meters holds every sample
-    within the 2, 5, and 10 km radii the product comparison counted, where
+    within the 10 km Vega-Gimenez and colleagues required a pass to hold
+    valid data within, where
     the 50 km of `reach_m` would keep about 200,000 samples of each pass,
     nearly all of them offshore.
     """

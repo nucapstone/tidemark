@@ -43,8 +43,8 @@ def aviso(*, check: bool = False) -> str:
                file with it, and exits 1 when AVISO rejects the one saved or
                answers with another error, or when AVISO cannot be reached
                at all or answers with a server error. A clone with no entry
-               saved passes, since the login is optional while the Level
-               3 products are assessed. The `aviso` check in `mise doctor
+               saved passes, since the login is optional, as only `tidemark
+               fetch swot l3` reads it. The `aviso` check in `mise doctor
                project` runs this mode.
 
     Examples:
