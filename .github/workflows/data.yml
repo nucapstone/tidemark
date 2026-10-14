@@ -1,0 +1,102 @@
+name        : 🌊 Data
+run-name    : 🌊 Data · ${{ inputs.version }}
+permissions : { contents: read }
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description : The version of the draft release the tars attach to, such as 0.4.0
+        required    : true
+        type        : string
+
+concurrency:
+  cancel-in-progress : false
+  group              : ${{ github.workflow }}
+
+jobs:
+  gauges:
+    name            : 🛟 Gauges
+    permissions     : { contents: read }
+    runs-on         : &ubuntu ubuntu-26.04
+    timeout-minutes : &fetching 60
+
+    steps:
+      - &checkout
+        name : Check out repository
+        uses : actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with : { persist-credentials: false }
+
+      - &provision
+        name : Provision the tools a fetch reads, restoring no cache
+        uses : $/.github/actions/provision
+        with : { restore: 'false', tools: gh python uv }
+
+      - name : Seed the NOAA stations from the release before, then fetch what every gauge lacks
+        env  : { GH_TOKEN: "${{ github.token }}" }
+        run  : mise run data:fetch:gauges
+
+      - name : Pack the NOAA stations and the gauges the ERDDAP serves
+        run  : mise run data:pack -- coops erddap
+
+      - &carry
+        name : Carry the tars to the job attaching them
+        uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with : { compression-level: 0, name: "${{ github.job }}", path: data/packs, retention-days: 1 }
+
+  swot:
+    name            : 🛰️ SWOT
+    environment     : earthdata
+    permissions     : { contents: read }
+    runs-on         : *ubuntu
+    timeout-minutes : *fetching
+
+    steps:
+      - *checkout
+
+      - *provision
+
+      - name : Seed the passes from the release before, then fetch what the store lacks
+        env  : { EARTHDATA_PASSWORD: "${{ secrets.EARTHDATA_PASSWORD }}", EARTHDATA_USERNAME: "${{ secrets.EARTHDATA_USERNAME }}", GH_TOKEN: "${{ github.token }}" }
+        run  : mise run data:fetch:swot
+
+      - name : Pack the passes
+        run  : mise run data:pack -- swot
+
+      - *carry
+
+  attach:
+    name            : 🧺 Attach
+    needs           : [gauges, swot]
+    permissions     : { contents: write }
+    runs-on         : *ubuntu
+    timeout-minutes : &timeout 15
+
+    steps:
+      - *checkout
+
+      - name : Gather the tars both fetch jobs carried
+        uses : actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with : { merge-multiple: true, path: "${{ runner.temp }}/packs" }
+
+      - name : Attach each tar the draft does not hold yet
+        env  : { GH_TOKEN: "${{ github.token }}", VERSION: "${{ inputs.version }}" }
+        run  : ./.mise/tasks/gha/attach.py "$VERSION" "$RUNNER_TEMP/packs"
+
+  gate:
+    name            : ⚓ All Clear
+    if              : always()
+    needs           : [gauges, swot, attach]
+    runs-on         : *ubuntu
+    timeout-minutes : *timeout
+
+    steps:
+      - *checkout
+
+      - name : Provision the tools the summary reads
+        uses : $/.github/actions/provision
+        with : { tools: python uv }
+
+      - name : Summarize and gate
+        env  : { NEEDS: "${{ toJSON(needs) }}" }
+        run  : mise run gha:summarize

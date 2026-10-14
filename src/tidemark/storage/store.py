@@ -80,6 +80,18 @@ class Store(BaseModel, extra="forbid"):
     root: Path = Field(default_factory=lambda: Store.repository() / "data")
 
     @property
+    def packs(self) -> Path:
+        """
+        Locates the directory `tidemark pack` writes the tar of each source
+        into.
+
+        Returns:
+            `data/packs/`, which `clean` removes with every other packed or
+            fetched directory.
+        """
+        return self.root / "packs"
+
+    @property
     def provided(self) -> Path:
         """
         Locates the directory holding the files the stakeholder shares by
@@ -214,6 +226,13 @@ class Store(BaseModel, extra="forbid"):
             it resolve the same from any working directory.
         """
         return Path.from_uri(distribution("tidemark").origin.url)
+
+    def staged(self, directory: Path, staging: Path) -> Path:
+        """
+        Places `directory`, one under `data/`, beneath `staging`, where a
+        release's tar unpacked there holds the same directory.
+        """
+        return staging / directory.relative_to(self.root)
 
 
 def to_text(value: object) -> str:

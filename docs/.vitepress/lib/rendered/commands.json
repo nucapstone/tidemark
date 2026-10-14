@@ -188,6 +188,29 @@
             "task": {"forwards": false, "name": "data:login:earthdata"}
         },
         {
+            "name": "tidemark pack",
+
+            "summary":
+                "Packs the files each source's fetch keeps under `data/` into one Zstandard tar per source in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
+
+            "usage": "tidemark pack [ARGS...]",
+
+            "options": [{
+                "accepts"    : "One of `coops`, `erddap`, `swot`, any number of times",
+                "default"    : null,
+                "flag"       : false,
+                "help"       : "The tars to write, or none for one per source.",
+                "left"       : "Optional",
+                "name"       : "PACKS",
+                "positional" : true,
+                "required"   : false,
+                "choices"    : ["coops", "erddap", "swot"],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": true, "name": "data:pack"}
+        },
+        {
             "name": "tidemark run",
 
             "summary":

@@ -19,8 +19,9 @@ from tidemark.cli.consoles       import cli
 from tidemark.cli.login          import logging_in
 from tidemark.credentials.logins import EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.ranges      import Range
 from tidemark.gauges.series      import CoopsSeries
-from tidemark.storage.store      import Store
+from tidemark.storage.releases   import Pack
 from tidemark.swot.schemas       import Listing, Subset, Tally
 
 
@@ -111,20 +112,31 @@ def gauges(
     differ, and joins the files those fetches leave into one once they span
     30 days or number 30.
 
-    Where a NOAA station holds no month yet or records another request
-    than it is fetched with, or under `--refresh`, it first prints how
-    many months it fetches from NOAA and about how long they take. Each
-    NOAA station is fetched a calendar month at a time, every station at
-    once, each request sent again after a growing wait wherever the CO-OPS
-    throttle refuses it, asking for each month the inventory lists that
-    the station lacks, that falls past its newest reading, that NOAA has
-    verified or revised since it was fetched, or, at a station NOAA still
-    operates, that is still preliminary. A terminal shows a bar for each
-    NOAA station counting its months. A NOAA station's months hold its
-    elevation above its station datum as `stnd_meters`, which the series
-    reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside
-    `sigma_meters`, the four `coops_` flags, and `verified`, which every
-    other gauge leaves empty.
+    Except under `--refresh`, it first reads the newest release the
+    repository has published through `gh`, with whichever login `gh` holds,
+    and where a NOAA station holds no month, records another request, or is
+    one NOAA still operates whose newest reading falls before the release
+    was published, downloads the release's tar of the NOAA stations, checks
+    it against the SHA-256 digest GitHub lists for it, and moves each month
+    a station lacks into place. It prints the release, how long ago it was
+    published, and how many months it seeded, or why it seeded none, as
+    where `gh` holds no login reading the private repository or the release
+    carries no such tar, and goes on to fetch.
+
+    Where a NOAA station still holds no month, records another request,
+    or is still operated with its newest reading more than a week old, or
+    under `--refresh`, it then prints how many months it fetches from NOAA
+    and about how long they take. Each NOAA station is fetched a calendar
+    month at a time, every station at once, each request sent again after
+    a growing wait wherever the CO-OPS throttle refuses it, asking for each
+    month the inventory lists that the station lacks, that falls past its
+    newest reading, that NOAA has verified or revised since it was fetched,
+    or, at a station NOAA still operates, that is still preliminary. A
+    terminal shows a bar for each NOAA station counting its months. A
+    NOAA station's months hold its elevation above its station datum as
+    `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor,
+    above mean lower low water, beside `sigma_meters`, the four `coops_`
+    flags, and `verified`, which every other gauge leaves empty.
 
     Prints one line for each gauge, every gauge fetched from the ERDDAP
     ahead of every NOAA station, each in the order the gauges were named or
@@ -162,10 +174,21 @@ def gauges(
 
     console           = cli().console
     failed: list[str] = []
-    others, noaa      = partition(
-        lambda series: isinstance(series, CoopsSeries),
-        catalog.series(*gauges)
+    others, noaa      = map(
+        list,
+        partition(
+            lambda series: isinstance(series, CoopsSeries),
+            catalog.series(*gauges)
+        )
     )
+
+    if noaa and not refresh and (
+        line := Pack.COOPS.seed(
+            lagging = lambda instant: [each for each in noaa if each.lags(instant)],
+            take    = lambda chosen, staged: sum(each.seed(staged) for each in chosen)
+        )
+    ):
+        console.print(line)
 
     with bars(console, shown=console.is_terminal) as progress:
         # The ERDDAP processes two requests at once from one address by default.
@@ -185,10 +208,11 @@ def gauges(
                 is not None
             }
 
-            if (refresh or not all(
-                series.ranges.held and Store.matches(series.directory, series.request)
-                for series in chosen
-            )) and (total := sum(map(len, chosen.values()))):
+            week = Range.now() - timedelta(weeks=1)
+
+            if (refresh or any(series.lags(week) for series in chosen)) and (
+                total := sum(map(len, chosen.values()))
+            ):
                 console.print(estimated(total))
 
             fetches |= {
@@ -216,6 +240,13 @@ def swot(*, threads: int = 64) -> int | str:
     from the first pass the collection holds to the newest, keeping every
     variable on the part of each pass within reach and writing one table of
     their samples beside them.
+
+    Where `data/swot/` lacks a pass that began before the newest release
+    the repository has published, read through `gh`, it first downloads the
+    release's tar of the passes, checks it against the SHA-256 digest GitHub
+    lists for it, and moves each part it holds of a pass the directory lacks
+    into place, printing the release, how long ago it was published, and how
+    many passes it seeded, or why it seeded none.
 
     Requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP
     service, asking for its lines that cross the box around the gauges
@@ -263,8 +294,17 @@ def swot(*, threads: int = 64) -> int | str:
         return 1
 
     subset.prepare()
-    absent  = subset.absent(listing)
     console = cli().console
+
+    if absent := subset.absent(listing):
+        if line := Pack.SWOT.seed(
+            lagging = lambda instant: [
+                granule for granule in absent if granule.start < instant
+            ],
+            take = subset.seed
+        ):
+            console.print(line)
+        absent = subset.absent(listing)
 
     if absent:
         with logging_in(EarthdataLogin) as login:

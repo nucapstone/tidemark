@@ -1,4 +1,4 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Fetch every SWOT pass within reach of a gauge through PO.DAAC's OPeNDAP service into `data/swot/`, beside the table of their samples"
+#MISE description = "Seed the SWOT passes from the newest release, then fetch every pass within reach of a gauge through PO.DAAC's OPeNDAP service into `data/swot/`, beside the table of their samples"
 
 tidemark fetch swot "$@"

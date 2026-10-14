@@ -9,7 +9,7 @@ from functools       import cache
 from matplotlib.path import Path as Outline
 from numpy           import arange, array, column_stack, meshgrid, zeros
 from pathlib         import Path
-from pydantic        import BaseModel, PlainSerializer, computed_field
+from pydantic        import BaseModel, InstanceOf, PlainSerializer, computed_field
 from re              import findall, fullmatch
 from typing          import Annotated, Literal, Self
 from xml.etree.ElementTree import Element, fromstring
@@ -52,7 +52,7 @@ class Extent(BaseModel, extra="forbid", frozen=True):
         )
 
 
-class Glyph(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True):
+class Glyph(BaseModel, extra="forbid", frozen=True):
     """
     One outline the file draws, the monogram's or a letter's, where it has
     been moved to by the translation the file gives it.
@@ -60,7 +60,7 @@ class Glyph(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True
 
     mark    : bool
     moved   : float
-    outline : Outline
+    outline : InstanceOf[Outline]
 
     @classmethod
     def read(cls, element: Element) -> Self:

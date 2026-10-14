@@ -8,20 +8,24 @@ open a network connection only when it carries the `network` mark, and the
 worker hook runs a call naming the paths it tests in one process.
 """
 
-from collections.abc    import Iterator
+from collections.abc    import Iterator, Mapping
 from common.audit       import Copy
 from common.clones      import RecordedRun, cloned
 from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
+from common.releases    import Releasing, viewed
 from common.services    import Answered, Answering, Recorded
 from common.tasks       import ManifestWriter
+from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from functools          import partial
 from netrc              import netrc
 from pathlib            import Path
 from pydantic           import BaseModel
 from pytest             import Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, fixture, mark
+from pytest_subprocess  import FakeProcess
+from shutil             import copyfile
 from syrupy.assertion   import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
@@ -34,6 +38,7 @@ from tidemark.credentials.prompts import Entered
 from tidemark.docs.inventory      import Outputs
 from tidemark.docs.outputs        import Output, Region
 from tidemark.gauges.catalog      import Catalog
+from tidemark.storage.releases    import Pack
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas
 from tidemark.swot.schedule       import Schedule
@@ -75,6 +80,16 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
     The variables naming the directories where a tool keeps its
     configuration, data, and state, which the XDG convention defines.
+    """
+
+    github: tuple[str, ...] = (
+        "GH_CONFIG_DIR", "GH_ENTERPRISE_TOKEN", "GH_HOST", "GH_REPO",
+        "GH_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GITHUB_TOKEN"
+    )
+    """
+    The variables naming a GitHub token `gh` sends, the host and the
+    repository it reaches, and the directory it reads its own login from,
+    so a `gh` a test starts holds no login and reaches no repository.
     """
 
     login: tuple[str, ...] = (
@@ -367,6 +382,64 @@ def recorded_run(
         pytestconfig.rootpath / ".gitignore",
         tmp_path_factory.mktemp("repository")
     )
+
+
+@fixture
+def released(fp: FakeProcess) -> Iterator[Releasing]:
+    """
+    Answers the `gh release view` and `gh release download` a seed runs
+    through `fp`, letting every other command run, so no case reaches
+    GitHub.
+
+    Yields:
+        A function registering, in a context stacked over every earlier
+        one so it answers first, the newest release as published `days`
+        days ago and carrying each tar `carried` names, each downloaded as
+        the file given and listed under the digest `digest` names or its
+        own, or the release as one `gh` refuses with the line `refused`
+        names. It returns the context, whose `calls` a case reads.
+    """
+    fp.allow_unregistered(True)
+
+    with ExitStack() as stack:
+
+        def answer(
+            *,
+            carried : Mapping[Pack, Path] = {},
+            days    : int                 = 2,
+            digest  : str | None          = None,
+            refused : str | None          = None
+        ) -> FakeProcess:
+            """
+            Registers the release a seed reads, as the fixture sets out.
+            """
+            process = stack.enter_context(fp.context())
+            process.allow_unregistered(True)
+
+            if refused is not None:
+                process.register(
+                    ["gh", "release", "view", fp.any()],
+                    returncode = 1,
+                    stderr     = refused
+                )
+                return process
+
+            process.register(
+                ["gh", "release", "view", fp.any()],
+                stdout = viewed(carried, days=days, digest=digest)
+            )
+            for pack, path in carried.items():
+                process.register(
+                    ["gh", "release", "download", fp.any()],
+                    callback = lambda run, path=path, name=pack.asset: copyfile(
+                        path,
+                        Path(run.args[run.args.index("--dir") + 1]) / name
+                    )
+                )
+
+            return process
+
+        yield answer
 
 
 @fixture(scope="session")

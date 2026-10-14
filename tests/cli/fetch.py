@@ -1,37 +1,47 @@
 """
 Pins the `tidemark fetch` commands, covering which gauges `gauges` fetches,
 the flags it passes each one, how many it fetches at once, and what it
-prints for each, the passes `swot` lists, downloads, and keeps, the login
-it reads or asks for and the table it writes, and the names and the answers
-each refuses.
+prints for each, the passes `swot` lists, downloads, and keeps, the login it
+reads or asks for and the table it writes, what each seeds from the newest
+release and the line naming it or why it seeded nothing, and the names and
+the answers each refuses.
 """
 
 from collections.abc    import Callable, Iterable
 from common.cli         import invoke
 from common.credentials import account, rejection, unavailable
 from common.granules    import Archive, listed
-from common.series      import saved_levels, whole_month
+from common.releases    import Releasing, tarred
+from common.series      import saved_levels, utc, whole_month
 from common.services    import Answering
 from concurrent.futures import ThreadPoolExecutor
 from importlib          import import_module
+from pathlib            import Path
 from pyarrow            import ArrowInvalid
 from pytest             import CaptureFixture, MonkeyPatch, fixture, mark, param
+from pytest_subprocess  import FakeProcess
 from requests           import HTTPError
 from rich.console       import Console
 from rich.progress      import Progress, TaskID
+from shutil             import rmtree
 from threading          import Barrier
+from time_machine       import TimeMachineFixture
 from unittest.mock      import MagicMock, Mock, call
 
-from tidemark.cli.fetch      import estimated
-from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import KEY
-from tidemark.gauges.ranges  import Range
-from tidemark.gauges.series  import CoopsSeries, ErddapSeries
-from tidemark.storage.store  import Store
-from tidemark.swot.schemas   import Granule, Listing
+from tidemark.cli.fetch        import estimated
+from tidemark.gauges.catalog   import Catalog
+from tidemark.gauges.frames    import KEY
+from tidemark.gauges.ranges    import Range
+from tidemark.gauges.series    import CoopsSeries, ErddapSeries
+from tidemark.storage.releases import Pack
+from tidemark.storage.store    import Store
+from tidemark.swot.schemas     import Granule, Listing, Subset
 
 type Asked     = tuple[str, bool]
 type Searching = Callable[..., None]
+# `UNRELEASED` is the line a NOAA fetch prints where `release` answers as `gh`
+# does for a repository with no published release.
+UNRELEASED = "Seeded no NOAA month, since gh answered release not found"
 
 
 @fixture
@@ -47,7 +57,24 @@ def archive(archive: Archive, authenticate: MagicMock, data: Store) -> Archive:
 
 
 @fixture
-def fetching(data: Store, monkeypatch: MonkeyPatch) -> list[Asked]:
+def release(released: Releasing) -> FakeProcess:
+    """
+    Answers the read of the newest release as `gh` answers for a repository
+    with no published release, which a case answering otherwise stacks its
+    own release over.
+
+    Returns:
+        The context answering it, whose `calls` a case reads.
+    """
+    return released(refused="release not found")
+
+
+@fixture
+def fetching(
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    release     : FakeProcess
+) -> list[Asked]:
     """
     Stands in for each gauge's fetch from the ERDDAP and for the months a
     NOAA station asks for and saves, so the command runs without a request
@@ -102,7 +129,8 @@ def granules() -> list[Granule]:
 def listing(
     data        : Store,
     granules    : list[Granule],
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    release     : FakeProcess
 ) -> Searching:
     """
     Answers the search with the passes given, the two in `granules` unless
@@ -333,31 +361,43 @@ def test_fetch_names_how_long_noaa_takes_before_asking_for_stations_holding_noth
     )
 
     assert result.unwrapped == (
-        "Fetching 2 months from NOAA's CO-OPS Data API, which takes about 1 minute"
+        f"{UNRELEASED} Fetching 2 months from NOAA's CO-OPS Data API, which takes "
+        "about 1 minute"
     )
 
 
 @mark.parametrize(
-    "flags, line",
+    "flags, day, line",
     [
-        param([], "", id="holding a month"),
+        param([], 7, UNRELEASED, id="a week behind"),
+        param(
+            [],
+            8,
+            f"{UNRELEASED} Fetching 1 month from NOAA's CO-OPS Data API, which takes "
+            "about 1 minute",
+            id = "past a week behind"
+        ),
         param(
             ["--refresh"],
+            2,
             "Fetching 1 month from NOAA's CO-OPS Data API, which takes about 1 minute",
             id = "refresh"
         )
     ]
 )
 @mark.usefixtures("clone", "fetching")
-def test_fetch_names_how_long_a_station_holding_a_month_takes_under_refresh_alone(
-    answering : Answering,
-    catalog   : Catalog,
-    flags     : list[str],
-    line      : str
+def test_fetch_names_how_long_a_station_takes_past_a_week_behind_or_under_refresh(
+    answering    : Answering,
+    catalog      : Catalog,
+    day          : int,
+    flags        : list[str],
+    line         : str,
+    time_machine : TimeMachineFixture
 ):
     """
-    Asserts that a fetch of a NOAA station already holding a month prints no
-    estimate unless `--refresh` asks for its whole series again.
+    Asserts that a fetch of a NOAA station NOAA still operates prints the
+    estimate once its newest reading is more than a week old, and under
+    `--refresh` whatever it holds, which also reads no release.
     """
     saved_levels(
         answering,
@@ -365,6 +405,7 @@ def test_fetch_names_how_long_a_station_holding_a_month_takes_under_refresh_alon
         catalog.series("NWLON_8418150")[0],
         ("2025-06-01 00:00", 1.0, "v")
     )
+    time_machine.move_to(utc(2025, 6, day, 0, 0, 1), tick=False)
 
     assert invoke("fetch", "gauges", *flags, "NWLON_8418150").unwrapped == line
 
@@ -386,7 +427,8 @@ def test_fetch_names_how_long_noaa_takes_where_any_station_holds_nothing(
     )
 
     assert invoke("fetch", "gauges", "NWLON_8418150", "8419317").unwrapped == (
-        "Fetching 2 months from NOAA's CO-OPS Data API, which takes about 1 minute"
+        f"{UNRELEASED} Fetching 2 months from NOAA's CO-OPS Data API, which takes "
+        "about 1 minute"
     )
 
 
@@ -411,7 +453,8 @@ def test_fetch_names_how_long_noaa_takes_once_a_station_records_another_request(
     manifest.write_text(manifest.read_text().replace('"stnd"', '"mllw"'))
 
     assert invoke("fetch", "gauges", "NWLON_8418150").unwrapped == (
-        "Fetching 1 month from NOAA's CO-OPS Data API, which takes about 1 minute"
+        f"{UNRELEASED} Fetching 1 month from NOAA's CO-OPS Data API, which takes "
+        "about 1 minute"
     )
 
 
@@ -423,7 +466,7 @@ def test_fetch_names_no_estimate_where_no_month_is_asked_for(monkeypatch: Monkey
     """
     monkeypatch.setattr(CoopsSeries, "months", lambda series, *, refresh: [])
 
-    assert invoke("fetch", "gauges", "NWLON_8418150").unwrapped == ""
+    assert invoke("fetch", "gauges", "NWLON_8418150").unwrapped == UNRELEASED
 
 
 def test_fetch_fetches_two_gauges_at_a_time(catalog: Catalog, monkeypatch: MonkeyPatch):
@@ -619,7 +662,8 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
 
     assert result.code == 0
     assert result.unwrapped.startswith(
-        "Listed 2 passes over the box around every gauge's 50 km reach, "
+        "Seeded no SWOT pass, since gh answered release not found Listed 2 passes "
+        "over the box around every gauge's 50 km reach, "
         "fetching 2 and keeping 0 from an earlier fetch, where 0 hold no "
         "sample within reach, and wrote 12 samples to"
     )
@@ -717,3 +761,130 @@ def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
         "within reach, and wrote 12 samples"
     ) in result.unwrapped
     assert archive.asked == []
+
+
+@mark.usefixtures("clone", "fetching")
+def test_fetch_seeds_the_months_a_noaa_station_lacks_from_the_newest_release(
+    answering : Answering,
+    catalog   : Catalog,
+    data      : Store,
+    released  : Releasing,
+    tmp_path  : Path
+):
+    """
+    Asserts that a fetch of a NOAA station holding nothing seeds each month
+    the newest release holds for it, prints the release, how long ago it was
+    published, and how many months it seeded, and then prints the estimate
+    for the station still more than a week behind.
+    """
+    portland = catalog.series("NWLON_8418150")[0]
+    for month in (4, 5):
+        saved_levels(
+            answering,
+            whole_month(2025, month),
+            portland,
+            (f"2025-0{month}-01 00:00", 1.0, "v")
+        )
+    tar = tarred(Pack.COOPS, portland.directory, directory=tmp_path, root=data.root)
+    rmtree(portland.directory)
+    released(carried={Pack.COOPS: tar})
+
+    assert invoke("fetch", "gauges", "NWLON_8418150").unwrapped == (
+        "Seeded 2 NOAA months from release 0.4.0, published 2 days ago Fetching 1 "
+        "month from NOAA's CO-OPS Data API, which takes about 1 minute"
+    )
+    assert portland.ranges.held == [whole_month(2025, 4), whole_month(2025, 5)]
+
+
+@mark.usefixtures("fetching")
+def test_fetch_under_refresh_reads_no_release(release: FakeProcess):
+    """
+    Asserts that a fetch under `--refresh` seeds nothing and reads no
+    release, since it asks NOAA for every month again.
+    """
+    invoke("fetch", "gauges", "--refresh", "NWLON_8418150")
+
+    assert not release.calls
+
+
+@mark.usefixtures("listing", "threaded")
+def test_fetching_seeds_each_absent_pass_the_newest_release_holds(
+    archive  : Archive,
+    data     : Store,
+    granules : list[Granule],
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that a fetch lacking a pass that began before the newest release
+    was published moves in the part the release holds of it, prints the
+    release, how long ago it was published, and how many passes it seeded,
+    and downloads nothing.
+    """
+    invoke("fetch", "swot")
+    kept = Subset.over().directory
+    released(
+        carried = {
+            Pack.SWOT: tarred(Pack.SWOT, kept, directory=tmp_path, root=data.root)
+        }
+    )
+    (kept / granules[1].name).unlink()
+    archive.asked.clear()
+
+    assert invoke("fetch", "swot").unwrapped.startswith(
+        "Seeded 1 SWOT pass from release 0.4.0, published 2 days ago Listed 2 passes"
+    )
+    assert archive.asked == []
+
+
+@mark.usefixtures("clone", "fetching")
+def test_fetch_downloads_nothing_for_a_station_newer_than_the_release(
+    answering    : Answering,
+    catalog      : Catalog,
+    released     : Releasing,
+    time_machine : TimeMachineFixture
+):
+    """
+    Asserts that a fetch of a NOAA station whose newest reading follows the
+    instant the newest release was published downloads no tar and prints no
+    seed line, the station also sitting within a week of now.
+    """
+    saved_levels(
+        answering,
+        whole_month(2025, 6),
+        catalog.series("NWLON_8418150")[0],
+        ("2025-06-01 00:00", 1.0, "v")
+    )
+    time_machine.move_to(utc(2025, 6, 3), tick=False)
+    process = released(days=5)
+
+    assert invoke("fetch", "gauges", "NWLON_8418150").unwrapped == ""
+    assert [command[:3] for command in process.calls] == [["gh", "release", "view"]]
+
+
+@mark.usefixtures("listing", "threaded")
+def test_fetching_passes_newer_than_the_release_downloads_them_from_the_archive(
+    archive  : Archive,
+    granules : list[Granule],
+    released : Releasing
+):
+    """
+    Asserts that a fetch whose absent passes all began after the newest
+    release was published takes nothing from the release and prints no seed
+    line, downloading every pass from PO.DAAC's archive.
+    """
+    released(days=1000)
+
+    assert invoke("fetch", "swot").unwrapped.startswith("Listed 2 passes")
+    assert sorted(archive.asked) == sorted(granule.name for granule in granules)
+
+
+@mark.usefixtures("fetching")
+def test_fetching_the_erddap_gauges_alone_reads_no_release(release: FakeProcess):
+    """
+    Asserts that a fetch naming only gauges the NERACOOS ERDDAP serves seeds
+    nothing and reads no release, since those gauges stay out of the seed.
+    """
+    invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "USGS_tide_Saco_ME")
+
+    assert not release.calls

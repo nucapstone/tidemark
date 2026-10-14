@@ -13,14 +13,17 @@ from common.tasks      import Lister, TaskLoader, transcribed
 from datetime          import date
 from json              import dumps
 from pathlib           import Path
-from pytest            import CaptureFixture, FixtureRequest, fixture, mark, param, raises
+from pytest            import CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from subprocess        import CalledProcessError, DEVNULL, run
 from syrupy.assertion  import SnapshotAssertion
 from task_io           import GhCall
 from types             import ModuleType
 
+from tidemark.storage.releases import Pack
+
 type Answerer = Callable[..., list[str]]
+ATTACHED      = tuple(pack.asset for pack in Pack)
 ITEMS         = [99, 64]
 NEXT          = {
     "description" : "The release that opens.\n",
@@ -34,6 +37,7 @@ RELEASED = {
     "number"      : 4,
     "title"       : "0.4"
 }
+RUNS = "https://github.com/nucapstone/tidemark/actions/runs"
 
 HELD    = {64: RELEASED, 99: None}
 RESUMED = {"milestones": (RELEASED, NEXT), "moved": (99,), "releases": (False,)}
@@ -57,23 +61,44 @@ def answered(fp: FakeProcess, listed: Lister) -> Answerer:
 
     def answer(
         *,
+        attached   : tuple[str, ...]  = ATTACHED,
         due_on     : str              = "2026-10-22T00:00:00Z",
         milestones : tuple[dict, ...] = (RELEASED,),
         moved      : tuple[int, ...]  = (),
-        releases   : tuple[bool, ...] = (True,)
+        releases   : tuple[bool, ...] = (True,),
+        watched    : int              = 0
     ) -> list[str]:
         """
         Registers the answer to each read and each write the rollover sends,
-        each release given by whether it is a draft.
+        each release given by whether it is a draft and carrying the files
+        `attached` names, beside the `🌊 Data` run started on `main` as run
+        42, whose watch exits with `watched`.
         """
         sent = []
         listed("milestones", list(milestones))
         listed(
             "releases",
             [
-                {"draft": draft, "html_url": "u", "tag_name": "0.4.0"}
+                {
+                    "assets"           : [{"name": name} for name in attached],
+                    "draft"            : draft,
+                    "html_url"         : "u",
+                    "tag_name"         : "0.4.0",
+                    "target_commitish" : "main"
+                }
                 for draft in releases
             ]
+        )
+        fp.register(
+            [
+                "gh", "workflow", "run", "data.yml",
+                "--raw-field", "version=0.4.0", "--ref", "main"
+            ],
+            stdout = f"{RUNS}/42\n"
+        )
+        fp.register(
+            ["gh", "run", "watch", "42", "--compact", "--exit-status"],
+            returncode = watched
         )
         listed(
             "issues?state=open",
@@ -162,6 +187,7 @@ def test_a_due_date_github_reads_as_another_day_stops_before_anything_moves(
     "sent, dry_run",
     [
         param({}, False, id="sent"),
+        param({"attached": ()}, False, id="attaching"),
         param({}, True, id="dry-run"),
         param({"releases": (False,)}, False, id="published"),
         param(RESUMED, False, id="opened"),
@@ -180,13 +206,14 @@ def test_the_rollover_sends_the_gh_commands_its_snapshot_holds(
     """
     Asserts that the rollover sends exactly the commands its snapshot holds,
     one per line, each write beside the body it carries. The snapshots pin
-    the reads of the open milestones, the releases, and the open issues and
-    pull requests, then the draft published, the milestone opened at noon
-    UTC a week after the released one's due date, each item moved into it
-    by number, and the released milestone closed by number, as well as a
-    dry run's reads alone and a second run that skips each step an earlier
-    run took, whether it stopped after publishing, after opening the next
-    milestone and moving one item, or after moving every item.
+    the reads of the open milestones, the releases, and the open issues
+    and pull requests, then the `🌊 Data` run started on `main` and watched
+    where the draft lacks a tar, the draft published, the milestone opened
+    at noon UTC a week after the released one's due date, each item moved
+    into it by number, and the released milestone closed by number, as well
+    as a dry run's reads alone and a second run that skips each step an
+    earlier run took, whether it stopped after publishing, after opening the
+    next milestone and moving one item, or after moving every item.
     """
     roll.main(**descriptions, dry_run=dry_run)
 
@@ -366,6 +393,18 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
                 "close 0.4 with {closing}"
             ],
             id = "resumed"
+        ),
+        param(
+            {"attached": ATTACHED[:1]},
+            None,
+            [
+                "attach erddap.tar.zst, swot.tar.zst to 0.4.0 through 🌊 Data on main, "
+                "then publish 0.4.0",
+                "open 0.5, due 2026-10-22, with {opening}",
+                "move 2 open issues and pull requests into 0.5: #99, #64",
+                "close 0.4 with {closing}"
+            ],
+            id = "attaching"
         )
     ]
 )
@@ -416,6 +455,32 @@ def test_the_next_milestone_takes_the_next_minor_line(
     )
 
 
+def test_github_naming_no_data_run_stops_before_publishing(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    fp           : FakeProcess,
+    roll         : ModuleType
+):
+    """
+    Asserts that where GitHub names no run of `🌊 Data` for the dispatch,
+    the rollover stops before it watches anything or publishes the draft.
+    The empty answer is registered before the defaults, so it is the first
+    answer the task reads.
+    """
+    fp.register(
+        [
+            "gh", "workflow", "run", "data.yml",
+            "--raw-field", "version=0.4.0", "--ref", "main"
+        ]
+    )
+    answered(attached=())
+
+    with raises(SystemExit, match="GitHub named no run of 🌊 Data"):
+        roll.main(**descriptions)
+
+    assert not writes(fp.calls)
+
+
 def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
     answered     : Answerer,
     capsys       : CaptureFixture[str],
@@ -433,30 +498,23 @@ def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
         "milestones",
         [NEXT | {"number": 10, "title": "0.10"}, RELEASED | {"title": "0.9"}]
     )
-    listed("releases", [{"draft": True, "html_url": "u", "tag_name": "0.9.0"}])
+    listed(
+        "releases",
+        [
+            {
+                "assets"           : [{"name": name} for name in ATTACHED],
+                "draft"            : True,
+                "html_url"         : "u",
+                "tag_name"         : "0.9.0",
+                "target_commitish" : "main"
+            }
+        ]
+    )
     answered()
 
     roll.main(**descriptions, dry_run=True)
 
     assert capsys.readouterr().out.splitlines()[0] == "publish 0.9.0"
-
-
-def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
-    """
-    Asserts that `mise run gha:roll` asks for confirmation before the task
-    runs, so a run with no terminal to answer it exits 1 naming the prompt.
-    The run names no description, so the task would stop on its usage before
-    reaching GitHub even without the prompt.
-    """
-    ran = run(
-        ["mise", "run", "--skip-deps", "--skip-tools", "gha:roll"],
-        capture_output = True,
-        cwd            = ROOT,
-        stdin          = DEVNULL,
-        text           = True
-    )
-
-    assert (ran.returncode, "requires confirmation" in ran.stderr) == (1, True)
 
 
 @mark.usefixtures("sent")
@@ -481,6 +539,69 @@ def test_each_finding_a_description_fails_on_is_printed(
     printed = capsys.readouterr().err
 
     assert all(f"{descriptions['closing']}:{line}:" in printed for line in (1, 2))
+
+
+@mark.parametrize(
+    "answered_with, published",
+    [
+        param(True, True, id="yes"),
+        param(False, False, id="no"),
+        param(EOFError(), False, id="no terminal")
+    ]
+)
+def test_a_failed_data_run_publishes_the_draft_without_its_tars_only_on_a_yes(
+    answered      : Answerer,
+    answered_with : bool | EOFError,
+    descriptions  : dict[str, Path],
+    fp            : FakeProcess,
+    monkeypatch   : MonkeyPatch,
+    published     : bool,
+    roll          : ModuleType
+):
+    """
+    Asserts that where the `🌊 Data` run fails, the rollover asks whether
+    to publish the draft without the tars it lacks, publishing and going
+    on only on a yes, and otherwise stopping before anything is published,
+    where no terminal answers as much as on a no.
+    """
+    def ask(prompt: str, **_: object) -> bool:
+        """
+        Answers the prompt as the case names, or raises what it names.
+        """
+        if isinstance(answered_with, EOFError):
+            raise answered_with
+        return answered_with
+
+    answered(attached=(), watched=1)
+    monkeypatch.setattr(roll.Confirm, "ask", ask)
+
+    if published:
+        roll.main(**descriptions)
+    else:
+        with raises(SystemExit, match=f"The 🌊 Data run at {RUNS}/42 failed"):
+            roll.main(**descriptions)
+
+    assert ([
+        "gh", "release", "edit", "0.4.0", "--draft=false"
+    ] in fp.calls) is published
+
+
+def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
+    """
+    Asserts that `mise run gha:roll` asks for confirmation before the task
+    runs, so a run with no terminal to answer it exits 1 naming the prompt.
+    The run names no description, so the task would stop on its usage before
+    reaching GitHub even without the prompt.
+    """
+    ran = run(
+        ["mise", "run", "--skip-deps", "--skip-tools", "gha:roll"],
+        capture_output = True,
+        cwd            = ROOT,
+        stdin          = DEVNULL,
+        text           = True
+    )
+
+    assert (ran.returncode, "requires confirmation" in ran.stderr) == (1, True)
 
 
 def writes(calls: list[list[str]]) -> list[list[str]]:

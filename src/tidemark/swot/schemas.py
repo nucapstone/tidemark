@@ -29,13 +29,14 @@ from typing                import ClassVar, Self
 from xarray                import Dataset, decode_cf, open_dataset
 from xml.etree.ElementTree import fromstring
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.schemas  import Fetched
-from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
-from tidemark.storage.store   import Request, Source, Store
-from tidemark.swot.exceptions import Unserved
-from tidemark.swot.frames     import Held, Orbit, PartSchema, SampleFrame, SampleSchema, TrackFrame, TrackSchema
+from tidemark.gauges.catalog   import Catalog
+from tidemark.gauges.schemas   import Fetched
+from tidemark.geodesy.sphere   import Position
+from tidemark.pipeline.config  import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
+from tidemark.storage.releases import Pack
+from tidemark.storage.store    import Request, Source, Store
+from tidemark.swot.exceptions  import Unserved
+from tidemark.swot.frames      import Held, Orbit, PartSchema, SampleFrame, SampleSchema, TrackFrame, TrackSchema
 
 type Track = tuple[Orbit, int]
 
@@ -610,6 +611,8 @@ class Subset(Request):
     pass again.
     """
 
+    pack: ClassVar[Pack] = Pack.SWOT
+
     reach: Reach
     """
     The gauges each pass is kept around and the distance it is kept within.
@@ -641,6 +644,18 @@ class Subset(Request):
             That directory, whether or not a fetch has created it yet.
         """
         return Store().directory(Source.SWOT) / self.short_name / self.variant
+
+    @property
+    def files(self) -> list[Path]:
+        """
+        Locates every file the fetch's directory keeps, its `manifest.json`
+        and its table where a fetch has written them and every part, which
+        `tidemark pack` packs.
+        """
+        return [
+            *filter(Path.is_file, [Store.manifest(self.directory), self.table]),
+            *self.passes
+        ]
 
     @property
     def passes(self) -> list[Path]:
@@ -1098,6 +1113,34 @@ class Subset(Request):
             longitude = Reach.centered(col("longitude")),
             time      = col("time").dt.replace_time_zone("UTC")
         ).select(SampleSchema.columns())
+
+    def seed(self, absent: Iterable[Granule], staged: Path) -> int:
+        """
+        Moves into the fetch's directory, through `keep`, the part of each
+        pass in `absent` that the release unpacked under `staged` holds,
+        where the release's `manifest.json` records this manifest.
+
+        Args:
+            absent : The passes the fetch's directory holds no part of yet,
+                     as `absent` lists them.
+            staged : The directory a release's tar of the passes was
+                     unpacked in, holding each file under its path below
+                     `data/`.
+
+        Returns:
+            How many parts it moved.
+        """
+        unpacked = Store().staged(self.directory, staged)
+
+        if not Store.matches(unpacked, self):
+            return 0
+
+        taken = [granule for granule in absent if (unpacked / granule.name).is_file()]
+
+        for granule in taken:
+            self.keep(granule, unpacked / granule.name)
+
+        return len(taken)
 
     def settled(self, granule: Granule, lines: range, path: Path) -> Path:
         """

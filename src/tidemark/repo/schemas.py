@@ -124,6 +124,16 @@ class Job(BaseModel, extra="ignore", frozen=True):
         return self.strategy.get("matrix", {}).get("include", [])
 
     @property
+    def restores(self) -> bool:
+        """
+        Tells whether the job lets the provisioning action restore a cache,
+        which it does unless it passes `restore: 'false'`.
+        """
+        return all(
+            step.get("with", {}).get("restore") != "false" for step in self.steps
+        )
+
+    @property
     def saves(self) -> bool:
         """
         Tells whether the job passes the provisioning action `save: 'true'`.

@@ -93,6 +93,8 @@ class KitCheck(Check):
     action, as the `🌊 Warm` jobs do. The mise action keys its archive by
     the subset it installed, so a subset no job saves is downloaded afresh
     on every workflow run, and a saved subset no job installs is never read.
+    A job passing `restore: 'false'` reads no archive, so the subset it
+    installs counts for neither side.
     """
 
     def scan(self) -> Iterator[Finding]:
@@ -100,7 +102,12 @@ class KitCheck(Check):
         Names the subsets the workflows install that no saving job saves,
         and the subsets a saving job saves that no job installs.
         """
-        jobs = [job for flow in self.tree.jobs.values() for job in flow.values()]
+        jobs = [
+            job
+            for flow in self.tree.jobs.values()
+            for job in flow.values()
+            if job.restores
+        ]
         installed, saved = (
             {tool for job in group for tool in job.tools}
             for group in partition(attrgetter("saves"), jobs)

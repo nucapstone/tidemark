@@ -1,8 +1,9 @@
 """
 Pins the ranges a gauge's directory keeps, covering the name a range writes
 from the instants it covers, the instants it refuses, which range covers
-another, the calendar months a NOAA fetch asks for up to now, and how many
-readings a file recording no bounds holds.
+another, the calendar months a NOAA fetch asks for up to now, how many
+readings a file recording no bounds holds, and which ranges a directory
+takes from another.
 """
 
 from common.series   import utc, whole_month
@@ -12,7 +13,7 @@ from pathlib         import Path
 from pydantic        import ValidationError
 from pytest          import mark, param, raises
 
-from tidemark.gauges.ranges   import Extent, Range
+from tidemark.gauges.ranges   import Extent, Range, Ranges
 
 
 def test_a_month_opening_at_now_is_left_out_and_the_running_one_ends_at_now():
@@ -100,4 +101,33 @@ def test_an_extent_counts_the_rows_of_a_file_recording_no_bounds(tmp_path: Path)
         first = None,
         last  = None,
         rows  = 1
+    )
+
+
+def test_taking_ranges_moves_each_one_no_held_range_covers_and_drops_what_it_covers(
+    tmp_path: Path
+):
+    """
+    Asserts that taking another directory's ranges moves in each one no
+    range held covers, as a month the station lacks or a whole month beside
+    the part of it held, leaves where it sat each one a held range covers,
+    and then removes each held range a range moved in covers.
+    """
+    mine, theirs = Ranges(directory=tmp_path / "mine"), Ranges(
+        directory = tmp_path / "theirs"
+    )
+    partial = Range(end=utc(2025, 6, 10), start=utc(2025, 6, 1))
+
+    for ranges, held in (
+        (mine, [whole_month(2025, 4), partial]),
+        (theirs, [whole_month(2025, 4), whole_month(2025, 5), whole_month(2025, 6)])
+    ):
+        ranges.directory.mkdir()
+        for covered in held:
+            (ranges.directory / covered.name).touch()
+
+    assert mine.take(theirs) == 2
+    assert (mine.held, theirs.held) == (
+        [whole_month(2025, 4), whole_month(2025, 5), whole_month(2025, 6)],
+        [whole_month(2025, 4)]
     )

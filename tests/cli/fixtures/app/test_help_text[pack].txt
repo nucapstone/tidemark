@@ -1,0 +1,20 @@
+Usage: tidemark pack [ARGS...]
+
+Packs the files each source's fetch keeps under data/ into one Zstandard tar per
+source in data/packs/, each file under its path below data/, in the order of    
+those paths and with no time, owner, or group of its own:                       
+
+ • coops.tar.zst, every NOAA station's manifest, months, and recorded monthly   
+   means                                                                        
+ • erddap.tar.zst, every other gauge's manifest and ranges                      
+ • swot.tar.zst, the SWOT fetch's manifest, every pass's part, and the table of 
+   their samples                                                                
+
+Prints one line for each tar as it is written, naming how many files and bytes  
+it holds, and exits 1, writing no later tar, where data/ holds no file of a     
+source named or a tar reaches the 2 GiB GitHub allows a release file.
+
+╭─ Arguments ──────────────────────────────────────────────────────────────────╮
+│ PACKS  The tars to write, or none for one per source. [choices: coops,       │
+│        erddap, swot]                                                         │
+╰──────────────────────────────────────────────────────────────────────────────╯

@@ -18,12 +18,13 @@ from loguru         import logger
 from pathlib        import Path
 from polars         import DataFrame, Int64, List, lit, read_parquet
 from polars.testing import assert_frame_equal
+from pydantic       import ValidationError
 from pytest         import MonkeyPatch, fixture, mark, raises
 from sqlite3        import ProgrammingError
 from threading      import Thread
 
 from tidemark.pipeline.config  import PipelineConfig
-from tidemark.pipeline.graph   import Graph, checked
+from tidemark.pipeline.graph   import Graph, Unflagged, checked
 from tidemark.pipeline.runs    import Recorder
 from tidemark.pipeline.schemas import CachedStep
 from tidemark.storage.store    import Store
@@ -188,18 +189,18 @@ def test_a_rerun_recomputes_only_what_the_disabled_fetch_forces(config: Pipeline
     assert "saved_samples" not in recomputed
 
 
-def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineConfig):
+def test_a_stand_in_for_a_schema_holds_it_and_passes_every_flag_but_inplace():
     """
-    Asserts each step brings its own opening paragraph, with the wrapping
-    closed up and the full stop dropped, so the drawing takes its words from
-    the package.
+    Asserts that the stand-in Hamilton checks a table through holds the
+    very pandera schema it wraps, writes out that schema's own text, and
+    validates a table with the `inplace` flag Hamilton sends held back.
     """
-    named = {step.name: step.says for step in Graph.over(config, MODULE).shape}
+    schema  = HeightSchema.to_schema()
+    wrapped = Unflagged(wrapped=schema)
+    table   = DataFrame({"height_m": [1.0], "station": ["NWLON_8418150"]})
 
-    assert named["granules"] == (
-        "Lists one granule name per pass, standing in for a fetch whose files "
-        "sit under `data/`"
-    )
+    assert (wrapped.wrapped is schema, str(wrapped)) == (True, str(schema))
+    assert_frame_equal(wrapped.validate(table, inplace=True), table)
 
 
 @mark.usefixtures("data")
@@ -272,6 +273,43 @@ def test_a_step_naming_config_receives_it():
     assert results["granules"] == ["PROBE_COLLECTION_000", "PROBE_COLLECTION_001"]
 
 
+def test_a_stand_in_for_a_schema_refuses_anything_but_a_pandera_schema():
+    """
+    Asserts that the stand-in refuses a value of any type but pandera's
+    `DataFrameSchema`, such as the model class the schema is built from.
+    """
+    with raises(ValidationError, match="wrapped"):
+        Unflagged(wrapped=HeightSchema)
+
+
+def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineConfig):
+    """
+    Asserts each step brings its own opening paragraph, with the wrapping
+    closed up and the full stop dropped, so the drawing takes its words from
+    the package.
+    """
+    named = {step.name: step.says for step in Graph.over(config, MODULE).shape}
+
+    assert named["granules"] == (
+        "Lists one granule name per pass, standing in for a fetch whose files "
+        "sit under `data/`"
+    )
+
+
+@mark.usefixtures("clone")
+def test_a_summary_names_the_run_a_recorded_graph_recorded(config: PipelineConfig):
+    """
+    Asserts that the line a recorded graph tallies a run with ends on that
+    run's own directory, named for the identifier Hamilton's tracker gave
+    the run.
+    """
+    graph   = Graph.over(config, recorded=True)
+    summary = graph.summary(graph.compute("stations"))
+
+    assert summary.startswith("Returned 1 of the graph's steps")
+    assert summary.endswith(f"recorded under {graph.recorder.run_directory}")
+
+
 def test_a_step_returning_a_table_no_schema_names_is_refused():
     """
     Asserts that `checked` refuses a step whose return annotation names no
@@ -297,20 +335,6 @@ def test_a_summary_names_no_record_where_the_graph_keeps_none(config: PipelineCo
     graph = Graph.over(config, MODULE)
 
     assert "recorded" not in graph.summary(graph.compute("granules"))
-
-
-@mark.usefixtures("clone")
-def test_a_summary_names_the_run_a_recorded_graph_recorded(config: PipelineConfig):
-    """
-    Asserts that the line a recorded graph tallies a run with ends on that
-    run's own directory, named for the identifier Hamilton's tracker gave
-    the run.
-    """
-    graph   = Graph.over(config, recorded=True)
-    summary = graph.summary(graph.compute("stations"))
-
-    assert summary.startswith("Returned 1 of the graph's steps")
-    assert summary.endswith(f"recorded under {graph.recorder.run_directory}")
 
 
 def test_cached_names_the_file_each_step_kept(config: PipelineConfig):
@@ -358,6 +382,21 @@ def test_compute_runs_only_the_steps_it_is_given(config: PipelineConfig):
     assert list(Graph.over(config, MODULE).compute("granules")) == ["granules"]
 
 
+@mark.usefixtures("clone")
+def test_only_a_recorded_graph_attaches_a_recorder(config: PipelineConfig):
+    """
+    Asserts that a graph leaving `recorded` unset holds no recorder and
+    runs no hook beside its steps, whereas a recorded graph runs its one
+    `Recorder`.
+    """
+    recorded = Graph.over(config, recorded=True)
+
+    assert Graph.over(config).recorder is None
+    assert Graph.over(config).adapters == []
+    assert recorded.adapters == [recorded.recorder]
+    assert isinstance(recorded.recorder, Recorder)
+
+
 def test_declared_leaves_out_the_nodes_the_check_adds(config: PipelineConfig):
     """
     Asserts that the graph names the steps a reader asks for, without the
@@ -387,21 +426,6 @@ def test_describing_the_graph_opens_no_cache(monkeypatch: MonkeyPatch, tmp_path:
     Graph.over(None, MODULE).shape
 
     assert list(tmp_path.rglob("*")) == []
-
-
-@mark.usefixtures("clone")
-def test_only_a_recorded_graph_attaches_a_recorder(config: PipelineConfig):
-    """
-    Asserts that a graph leaving `recorded` unset holds no recorder and
-    runs no hook beside its steps, whereas a recorded graph runs its one
-    `Recorder`.
-    """
-    recorded = Graph.over(config, recorded=True)
-
-    assert Graph.over(config).recorder is None
-    assert Graph.over(config).adapters == []
-    assert recorded.adapters == [recorded.recorder]
-    assert isinstance(recorded.recorder, Recorder)
 
 
 def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfig):
@@ -526,6 +550,27 @@ def test_the_settings_reach_the_graph_as_one_input(config: PipelineConfig):
     assert inputs == {"config"}
 
 
+@mark.usefixtures("data")
+def test_the_shipped_graph_draws_its_own_steps():
+    """
+    Asserts the steps the package ships reach the shape, so the site's
+    drawing follows the package rather than a list kept beside it.
+    """
+    assert {step.name: step.reads for step in Graph.over().shape} == {
+        "anchors"       : ("catalog",),
+        "catalog"       : (),
+        "counts"        : ("crossings", "stations"),
+        "crossings"     : ("stations", "tracks"),
+        "cycles"        : ("tracks",),
+        "distances"     : ("crossings",),
+        "ground_tracks" : ("distances", "tracks"),
+        "looks"         : ("crossings", "cycles"),
+        "stations"      : ("catalog",),
+        "targets"       : ("catalog",),
+        "tracks"        : ("catalog",)
+    }
+
+
 def test_the_shape_comes_back_in_name_order(config: PipelineConfig):
     """
     Asserts the steps come back sorted by name rather than in the order
@@ -551,27 +596,6 @@ def test_the_shape_names_each_step_and_what_it_reads(config: PipelineConfig):
     assert named["samples"].reads == ("granules",)
     assert named["granules"].reads == ()
     assert all(read in named for step in shape for read in step.reads)
-
-
-@mark.usefixtures("data")
-def test_the_shipped_graph_draws_its_own_steps():
-    """
-    Asserts the steps the package ships reach the shape, so the site's
-    drawing follows the package rather than a list kept beside it.
-    """
-    assert {step.name: step.reads for step in Graph.over().shape} == {
-        "anchors"       : ("catalog",),
-        "catalog"       : (),
-        "counts"        : ("crossings", "stations"),
-        "crossings"     : ("stations", "tracks"),
-        "cycles"        : ("tracks",),
-        "distances"     : ("crossings",),
-        "ground_tracks" : ("distances", "tracks"),
-        "looks"         : ("crossings", "cycles"),
-        "stations"      : ("catalog",),
-        "targets"       : ("catalog",),
-        "tracks"        : ("catalog",)
-    }
 
 
 def test_the_store_connection_closes_whichever_thread_frees_the_graph(

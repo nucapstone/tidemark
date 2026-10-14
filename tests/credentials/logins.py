@@ -14,6 +14,7 @@ from earthaccess.auth   import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure
 from os            import environ
 from pathlib       import Path
+from pydantic      import ValidationError
 from pytest        import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from rich.console  import Console
 from unittest.mock import MagicMock, call
@@ -102,23 +103,15 @@ def test_a_fetch_goes_on_once_a_source_supplies_a_login(
     assert earthdata.obtained() is None
 
 
-def test_a_rejected_credential_leaves_no_password_behind(
-    authenticate : MagicMock,
-    credential   : Credential,
-    earthdata    : EarthdataLogin
-):
+def test_a_login_holds_the_very_consoles_it_is_given(earthdata: EarthdataLogin):
     """
-    Asserts that the environment is put back even where Earthdata rejects
-    the credential, so a password never outlives the check that a later
-    process could read it from.
+    Asserts that a login keeps each console it is given as that same object,
+    so a prompt and a notice reach the consoles the app carries.
     """
-    authenticate.side_effect = rejection()
+    console, errors = Console(), Console(stderr=True)
+    login           = EarthdataLogin(console=console, error_console=errors)
 
-    with raises(Refused):
-        earthdata.check(credential)
-
-    assert "EARTHDATA_PASSWORD" not in environ
-    assert "EARTHDATA_USERNAME" not in environ
+    assert (login.console is console, login.error_console is errors) == (True, True)
 
 
 @mark.parametrize(
@@ -169,22 +162,23 @@ def test_a_fetch_refuses_a_login_it_cannot_use(
     assert refused.value.task == EarthdataLogin.task
 
 
-def test_a_rejected_credential_never_reaches_the_file(
+def test_a_rejected_credential_leaves_no_password_behind(
     authenticate : MagicMock,
     credential   : Credential,
     earthdata    : EarthdataLogin
 ):
     """
-    Asserts that a credential Earthdata rejects leaves no
-    `urs.earthdata.nasa.gov` entry behind, since `accepted` checks the
-    credential before it writes anything.
+    Asserts that the environment is put back even where Earthdata rejects
+    the credential, so a password never outlives the check that a later
+    process could read it from.
     """
     authenticate.side_effect = rejection()
 
     with raises(Refused):
-        earthdata.accepted(credential)
+        earthdata.check(credential)
 
-    assert not netrc_path().exists()
+    assert "EARTHDATA_PASSWORD" not in environ
+    assert "EARTHDATA_USERNAME" not in environ
 
 
 @mark.usefixtures("terminal")
@@ -284,6 +278,51 @@ def test_reason_reads_what_earthdata_answered_as_one_line(
     assert reason(raised) == read
 
 
+def test_a_rejected_credential_never_reaches_the_file(
+    authenticate : MagicMock,
+    credential   : Credential,
+    earthdata    : EarthdataLogin
+):
+    """
+    Asserts that a credential Earthdata rejects leaves no
+    `urs.earthdata.nasa.gov` entry behind, since `accepted` checks the
+    credential before it writes anything.
+    """
+    authenticate.side_effect = rejection()
+
+    with raises(Refused):
+        earthdata.accepted(credential)
+
+    assert not netrc_path().exists()
+
+
+@mark.usefixtures("authenticate")
+def test_the_library_reads_back_the_entry_the_command_wrote(
+    credential  : Credential,
+    earthdata   : EarthdataLogin,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `earthaccess` parses the `urs.earthdata.nasa.gov` entry
+    the login wrote and logs in from it, against a real `Auth` rather than
+    a stand-in.
+
+    Answers the token request alone, so the netrc parse, the field lookup,
+    and the login all run as the library wrote them.
+    """
+    answered = Answered(
+        body = {
+            "access_token"    : "issued",
+            "expiration_date" : f"{upcoming(60):%m/%d/%Y}"
+        }
+    )
+    monkeypatch.setattr(Auth, "_find_or_create_token", lambda self: answered)
+    read = earthdata.accepted(credential)
+
+    assert read.username == "jybbs"
+    assert read.password == "secret"
+
+
 def test_the_check_hides_a_token_and_puts_the_environment_back(
     authenticate : MagicMock,
     credential   : Credential,
@@ -320,33 +359,6 @@ def test_the_check_hides_a_token_and_puts_the_environment_back(
     assert "EARTHDATA_USERNAME" not in environ
 
 
-@mark.usefixtures("authenticate")
-def test_the_library_reads_back_the_entry_the_command_wrote(
-    credential  : Credential,
-    earthdata   : EarthdataLogin,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Asserts that `earthaccess` parses the `urs.earthdata.nasa.gov` entry
-    the login wrote and logs in from it, against a real `Auth` rather than
-    a stand-in.
-
-    Answers the token request alone, so the netrc parse, the field lookup,
-    and the login all run as the library wrote them.
-    """
-    answered = Answered(
-        body = {
-            "access_token"    : "issued",
-            "expiration_date" : f"{upcoming(60):%m/%d/%Y}"
-        }
-    )
-    monkeypatch.setattr(Auth, "_find_or_create_token", lambda self: answered)
-    read = earthdata.accepted(credential)
-
-    assert read.username == "jybbs"
-    assert read.password == "secret"
-
-
 def test_the_sources_are_read_in_order_until_one_supplies_a_login(
     authenticate : MagicMock,
     earthdata    : EarthdataLogin
@@ -362,3 +374,15 @@ def test_the_sources_are_read_in_order_until_one_supplies_a_login(
     assert authenticate.call_args_list == [
         call(strategy=source) for source in EarthdataSource
     ]
+
+
+@mark.parametrize("kind", [AvisoLogin, EarthdataLogin])
+def test_a_login_refuses_a_console_that_is_not_a_rich_console(kind: type[Login]):
+    """
+    Asserts that each login refuses a console of any type but rich's
+    `Console`, and takes its consoles by name alone.
+    """
+    with raises(ValidationError, match="console"):
+        kind(console="terminal", error_console=Console())
+    with raises(TypeError):
+        kind(Console(), Console())

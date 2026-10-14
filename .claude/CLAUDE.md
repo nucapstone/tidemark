@@ -386,16 +386,17 @@ Each worktree is the repository:
 │   │                             task /cleanup runs
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · swot) · login/
-│                                 (aviso · earthdata) · schedule), docs/ (render), gha/ (cut · lint ·
-│                                 place · prune · reuse · roll · summarize · sync/ (labels ·
-│                                 rulesets), beside task_io.py, holding the input and output the
-│                                 GitHub tasks share), lock/ (check · lift · sync), py/ (collect ·
-│                                 cover · format · lint · test), repo/ (audit · bump · tally ·
-│                                 verify), site/ (build · cover · draw · install · linkcheck · lint ·
-│                                 proof · scour · serve · test · typecheck), workspace/ (link)
+│                                 (aviso · earthdata) · pack · schedule), docs/ (render), gha/
+│                                 (attach · cut · lint · place · prune · reuse · roll · summarize ·
+│                                 sync/ (labels · rulesets), beside task_io.py, holding the input
+│                                 and output the GitHub tasks share), lock/ (check · lift · sync),
+│                                 py/ (collect · cover · format · lint · test), repo/ (audit · bump
+│                                 · tally · verify), site/ (build · cover · draw · install ·
+│                                 linkcheck · lint · proof · scour · serve · test · typecheck),
+│                                 workspace/ (link)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
-│   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
+│   │                             data.yml (🌊 Data), pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
 │   ├── actions/                  provision/action.yml, the composite every CI row installs through,
 │   │                             taking the tool subset and the package caches the row reads
 │   ├── scripts/                  summaries/, a base Jinja template for every workflow step
@@ -410,8 +411,8 @@ Each worktree is the repository:
 │   ├── labels.toml               The label registry
 │   ├── release.yml               The release-notes categories
 │   ├── rulesets/                 main.json and tags.json
-│   └── settings.toml             The merge, feature, Dependabot, secret scanning, Actions, and
-│                                 Pages settings gha:sync:rulesets sends the repository
+│   └── settings.toml             The merge, feature, Dependabot, secret scanning, Actions, Pages,
+│                                 and environment settings gha:sync:rulesets sends the repository
 ├── data/                         Fetched and stakeholder-provided inputs and the record of each
 │                                 run, gitignored past .gitkeep
 ├── docs/                         The public-facing site, plain Markdown VitePress builds into a site for
@@ -525,10 +526,11 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:browse` | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, with the settings and the revision of the code that computed each run, forwarding flags such as `--port` and stopping with a message when no run is recorded yet |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
-| | `data:fetch:gauges` | `tidemark fetch gauges`, which fetches what each gauge's water level series lacks into `data/gauges/`, from its first reading to now, a NOAA station's from NOAA's CO-OPS Data API a month at a time on its station datum, each request sent again after a growing wait wherever the CO-OPS throttle refuses it, first naming about how long those months take where a station holds none or records another request, or under `--refresh`, and every other gauge's from the NERACOOS ERDDAP, in one directory per gauge holding a file per range fetched, where naming gauges after `--` fetches those alone and `-- --refresh` fetches each whole series again |
-| | `data:fetch:swot` | `tidemark fetch swot`, which lists every SWOT pass within reach of a gauge from the first the collection holds to the newest, requests every variable on the run of lines crossing the box around every gauge's reach of each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, many at once, downloads whole from PO.DAAC's archive and cuts each pass the service does not serve, and writes the table of their samples beside them |
+| | `data:fetch:gauges` | `tidemark fetch gauges`, which fetches what each gauge's water level series lacks into `data/gauges/`, from its first reading to now, a NOAA station's first seeded with each month it lacks from the newest release the repository has published, then from NOAA's CO-OPS Data API a month at a time on its station datum, each request sent again after a growing wait wherever the CO-OPS throttle refuses it, first naming about how long those months take where a station holds none or records another request, or under `--refresh`, and every other gauge's from the NERACOOS ERDDAP, in one directory per gauge holding a file per range fetched, where naming gauges after `--` fetches those alone and `-- --refresh` fetches each whole series again |
+| | `data:fetch:swot` | `tidemark fetch swot`, which lists every SWOT pass within reach of a gauge from the first the collection holds to the newest, seeds each pass `data/swot/` lacks from the newest release the repository has published, requests every variable on the run of lines crossing the box around every gauge's reach of each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, many at once, downloads whole from PO.DAAC's archive and cuts each pass the service does not serve, and writes the table of their samples beside them |
 | | `data:login:aviso` | `tidemark login aviso`, the one-time AVISO+ login for the SWOT Level 3 products, which checks the username and password typed at its prompt against AVISO's THREDDS server and saves them to `~/.netrc` beside the Earthdata entry |
 | | `data:login:earthdata` | `tidemark login earthdata`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
+| | `data:pack` | `tidemark pack`, which packs what each source's fetch keeps under `data/` into the Zstandard tar a release carries for it, one tar each for the NOAA stations, the gauges the NERACOOS ERDDAP serves, and the SWOT passes, in `data/packs/`, or only the tars named after `--`, and refuses a tar of 2 GiB or more |
 | | `data:schedule` | `tidemark schedule`, which rebuilds the pass schedule under `src/tidemark/swot/`, one Parquet file for each table the schedule's steps compute from the passes `data/swot/` holds, and under `-- --check` reports each table a rebuild would read differently without writing |
 | `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also rewrites the footnote definitions of every tracked Markdown file that cites a study in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which builds `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
@@ -544,10 +546,11 @@ Building tasks is part of development, so an operation run by hand more than onc
 | `mise typecheck` | `site:typecheck` | `tsc` over the site's TypeScript under the strict settings `@vue/tsconfig` sets, refusing a single-file component it cannot read |
 | | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, a banned word, and a Key Changes bullet that only supports another, and holds a draft opening on frontmatter to the checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes names, declared inline in `.mise/config.toml` beside the hook task |
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, each run by the runner's own `python3`, and the workflow step summary, written through `uv run --exact --locked --script` against `summarize.py.lock` from the templates under `.github/scripts/summaries/` |
+| | `gha:attach` | Attaches each tar a directory holds to the draft release of a version where the draft does not carry it yet, run by the runner's own `python3` in the `🌊 Data` workflow |
 | | `gha:lint` | zizmor over the workflows and the composite action under `.github/`, failing on any finding, as annotations under GitHub Actions, and running its online audits wherever `GH_TOKEN`, `GITHUB_TOKEN`, or `ZIZMOR_GITHUB_TOKEN` holds a token, as the step running each `🌊 CI` row's command sets the last |
 | | `gha:reuse` | Unpacks each named coverage report a run of the deployed tree attached into a directory named for the report under `--into`, and emits each report's address as a workflow step output named for it. The runs it reads are the newest of each workflow on the head of the pull request that merged `COMMIT`, wherever that run succeeded on the same tree |
 | | `gha:place` | Places every open issue and pull request that carries no milestone in the one open milestone, and under `-- --dry-run` prints each one and places none |
-| | `gha:roll` | Publishes the draft of the open milestone of the lowest version, opens the next minor release's milestone due a week after it or on the date `-- --due` gives, moves every open issue and pull request into it, and closes the released milestone, each milestone taking the description in the file `--opening` or `--closing` names once `drafts:lint` passes it. A file not yet written is written from the released milestone's description and the run sends nothing, a run that stopped partway finishes on the next, and under `-- --dry-run` it prints those changes and sends none |
+| | `gha:roll` | Runs the `🌊 Data` workflow on the draft of the open milestone of the lowest version wherever the draft lacks a tar, watching the run and asking before publishing without them where it fails, then publishes that draft, opens the next minor release's milestone due a week after it or on the date `-- --due` gives, moves every open issue and pull request into it, and closes the released milestone, each milestone taking the description in the file `--opening` or `--closing` names once `drafts:lint` passes it. A file not yet written is written from the released milestone's description and the run sends nothing, a run that stopped partway finishes on the next, and under `-- --dry-run` it prints those changes and sends none |
 | | `gha:sync:labels`, `gha:sync:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |
 | | `hooks:sweep` | Clears the scratch one issue's sessions left under `/tmp` whatever its age, keeping an entry still in use or one a spec under the parent-level `docs/unfiled/` names, declared inline in `.mise/config.toml` and run by `/cleanup` once the issue's pull request merges |

@@ -96,7 +96,12 @@ CO-OPS limits the requests it accepts from one customer while its services are u
 
 ### The First Fetch
 
-Fetching every NOAA station's whole record from NOAA takes about 17 minutes, the waits the CO-OPS throttle sets included, whereas a rerun asks only for the months a station lacks or NOAA has changed. Where a NOAA station holds no month yet or records another request than it is fetched with, or under `-- --refresh`, the fetch first prints how many months it asks NOAA for and about how long they take at the pace of a whole fetch. Each month stays under `data/gauges/` once fetched, so a later fetch on the same clone starts from what an earlier one kept.
+Fetching every NOAA station's whole record from NOAA takes about 17 minutes, the waits the CO-OPS throttle sets included, so each weekly release carries every station's months as they stood when it was published, and a fetch first seeds from the newest one, whereas a rerun asks NOAA only for the months a station lacks or NOAA has changed.
+
+- Except under `-- --refresh`, the fetch reads the newest release through `gh`, and where a station holds no month, records another request than it is fetched with, or is still operated with its newest reading from before the release was published, it downloads the release's tar of the NOAA stations, checks it against the SHA-256 digest GitHub lists for it, and moves into place each month the station lacks, wherever the release records the request the station is fetched with.
+- The fetch names the release, how long ago it was published, and how many months it seeded, or why it seeded none, such as a `gh` holding no login that reads the private repository, and goes on to ask NOAA for what is left.
+- Where a station still holds no month, records another request, or is still operated with its newest reading more than a week old, or under `-- --refresh`, the fetch prints how many months it asks NOAA for and about how long they take at the pace of a whole fetch.
+- Each month stays under `data/gauges/` once fetched or seeded, so a later fetch on the same clone starts from what an earlier one kept.
 
 ### Two Gauges at a Time
 

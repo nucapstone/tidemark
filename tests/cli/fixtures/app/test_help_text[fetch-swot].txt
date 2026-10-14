@@ -5,6 +5,13 @@ first pass the collection holds to the newest, keeping every variable on the
 part of each pass within reach and writing one table of their samples beside    
 them.                                                                           
 
+Where data/swot/ lacks a pass that began before the newest release the          
+repository has published, read through gh, it first downloads the release's tar 
+of the passes, checks it against the SHA-256 digest GitHub lists for it, and    
+moves each part it holds of a pass the directory lacks into place, printing the 
+release, how long ago it was published, and how many passes it seeded, or why it
+seeded none.                                                                    
+
 Requests each pass data/swot/ does not hold yet from PO.DAAC's OPeNDAP service, 
 asking for its lines that cross the box around the gauges and keeping the       
 response as the pass's part, and downloads whole from PO.DAAC's archive and cuts

@@ -77,6 +77,7 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'Empty the data', subcommand: 'tidemark clean' },
   { name: 'Cite a study', subcommand: 'tidemark cite' },
   { name: 'Log in to AVISO+', subcommand: 'tidemark login aviso' },
+  { name: 'Pack the data', subcommand: 'tidemark pack' },
   { name: 'Rebuild the schedule', subcommand: 'tidemark schedule' }
 ]
 export const ANYTIME_HUE: PaletteName = 'cashmere'
@@ -150,6 +151,9 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   'tidemark login earthdata': [
     { flag: '--check', off: 'Log in to', on: 'Check the login for', turns: true },
     { lead: ' NASA Earthdata' }, { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
+  ],
+  'tidemark pack': [
+    { lead: 'Pack' }, ' each source’s files under `data/` into the tar a release carries for it.'
   ],
   'tidemark schedule': [
     { flag: '--check', off: 'Rebuild', on: 'Check', turns: true }, ' ', { lead: 'the pass schedule' },

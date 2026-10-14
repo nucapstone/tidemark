@@ -51,7 +51,12 @@ def cut(
         Registers the stdout each `gh` command returns, then imports the
         task from the worktree root and builds the draft.
         """
-        defaults = {"html_url": "https://example.invalid/r", "tag_name": "0.2.0"}
+        defaults = {
+            "html_url"         : "https://example.invalid/r",
+            "tag_name"         : "0.2.0",
+            "target_commitish" : "main",
+            "assets"           : []
+        }
         listed(
             "releases",
             [defaults | release for release in releases],

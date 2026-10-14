@@ -5,6 +5,7 @@ and how one path element becomes an outline where the file has moved it.
 """
 
 from matplotlib.path       import Path
+from pydantic              import ValidationError
 from pytest                import fixture, mark, param, raises
 from xml.etree.ElementTree import Element
 
@@ -43,6 +44,19 @@ def test_each_length_the_page_states_is_read_off_the_file(
     value the page states.
     """
     assert {reading.key: reading.value for reading in title.readings}[key] == value
+
+
+def test_a_glyph_holds_the_very_path_it_is_given():
+    """
+    Asserts that a glyph keeps the matplotlib `Path` it is given as that
+    same object, through a dump of its fields as well.
+    """
+    outline = Path([[0, 0], [1, 1]])
+    glyph   = Glyph(mark=True, moved=2.0, outline=outline)
+
+    assert (glyph.outline is outline, glyph.model_dump()["outline"] is outline) == (
+        True, True
+    )
 
 
 def test_a_length_is_written_to_a_thousandth_of_a_unit():
@@ -105,24 +119,6 @@ def test_a_path_reads_each_command_into_its_moved_outline():
     ]
 
 
-def test_a_path_without_a_translation_stays_where_it_is_drawn():
-    """
-    Asserts a letter's path carrying no transform is read in place and not
-    taken for the monogram.
-    """
-    glyph = Glyph.read(Element("path", {"d": "M1 1L4 1L4 5Z"}))
-
-    assert glyph.mark is False
-    assert glyph.moved == 0.0
-    assert Extent.around([glyph.outline]) == Extent(
-        x0 = 1,
-        x1 = 4,
-        y0 = 1,
-        y1 = 5
-    )
-    assert Extent.around([glyph.outline]).height == 4
-
-
 @mark.parametrize(
     "attributes, message",
     [
@@ -147,6 +143,24 @@ def test_a_path_this_does_not_read_is_refused(attributes: dict[str, str], messag
     """
     with raises(ValueError, match=message):
         Glyph.read(Element("path", attributes))
+
+
+def test_a_path_without_a_translation_stays_where_it_is_drawn():
+    """
+    Asserts a letter's path carrying no transform is read in place and not
+    taken for the monogram.
+    """
+    glyph = Glyph.read(Element("path", {"d": "M1 1L4 1L4 5Z"}))
+
+    assert glyph.mark is False
+    assert glyph.moved == 0.0
+    assert Extent.around([glyph.outline]) == Extent(
+        x0 = 1,
+        x1 = 4,
+        y0 = 1,
+        y1 = 5
+    )
+    assert Extent.around([glyph.outline]).height == 4
 
 
 def test_each_length_but_the_file_states_the_distance_between_its_ends(title: Title):
@@ -179,17 +193,6 @@ def test_the_letters_nearest_the_monogram_are_the_e_and_the_a(title: Title):
     assert title.nearest == (4, 5)
 
 
-def test_the_readings_run_from_the_monogram_out_to_the_file(title: Title):
-    """
-    Asserts the readings keep the order a reader meets them in, which the
-    page's list and the site's drawing both follow.
-    """
-    assert [reading.key for reading in title.readings] == [
-        "height", "span", "e", "a", "wedge",
-        "shift", "face", "margin", "file"
-    ]
-
-
 @mark.parametrize(
     "key, outlines",
     [
@@ -212,3 +215,27 @@ def test_each_length_is_read_off_the_outlines_it_measures(
     read = {reading.key: reading.outlines for reading in title.readings}
 
     assert read[key] == outlines
+
+
+@mark.parametrize(
+    "outline",
+    [param([[0, 0], [1, 1]], id="a list"), param("M0 0 1 1", id="text")]
+)
+def test_a_glyph_refuses_an_outline_that_is_not_a_matplotlib_path(outline: object):
+    """
+    Asserts that a glyph refuses an outline of any type but matplotlib's
+    `Path`, whatever shape the value has.
+    """
+    with raises(ValidationError, match="outline"):
+        Glyph(mark=False, moved=0.0, outline=outline)
+
+
+def test_the_readings_run_from_the_monogram_out_to_the_file(title: Title):
+    """
+    Asserts the readings keep the order a reader meets them in, which the
+    page's list and the site's drawing both follow.
+    """
+    assert [reading.key for reading in title.readings] == [
+        "height", "span", "e", "a", "wedge",
+        "shift", "face", "margin", "file"
+    ]

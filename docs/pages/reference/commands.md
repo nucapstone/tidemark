@@ -118,7 +118,9 @@ Fetches each gauge's water level series into `data/gauges/`, from its first read
 
 For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day from the first month that differs on, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
 
-Where a NOAA station holds no month yet or records another request than it is fetched with, or under `--refresh`, it first prints how many months it fetches from NOAA and about how long they take. Each NOAA station is fetched a calendar month at a time, every station at once, each request sent again after a growing wait wherever the CO-OPS throttle refuses it, asking for each month the inventory lists that the station lacks, that falls past its newest reading, that NOAA has verified or revised since it was fetched, or, at a station NOAA still operates, that is still preliminary. A terminal shows a bar for each NOAA station counting its months. A NOAA station's months hold its elevation above its station datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside `sigma_meters`, the four `coops_` flags, and `verified`, which every other gauge leaves empty.
+Except under `--refresh`, it first reads the newest release the repository has published through `gh`, with whichever login `gh` holds, and where a NOAA station holds no month, records another request, or is one NOAA still operates whose newest reading falls before the release was published, downloads the release's tar of the NOAA stations, checks it against the SHA-256 digest GitHub lists for it, and moves each month a station lacks into place. It prints the release, how long ago it was published, and how many months it seeded, or why it seeded none, as where `gh` holds no login reading the private repository or the release carries no such tar, and goes on to fetch.
+
+Where a NOAA station still holds no month, records another request, or is still operated with its newest reading more than a week old, or under `--refresh`, it then prints how many months it fetches from NOAA and about how long they take. Each NOAA station is fetched a calendar month at a time, every station at once, each request sent again after a growing wait wherever the CO-OPS throttle refuses it, asking for each month the inventory lists that the station lacks, that falls past its newest reading, that NOAA has verified or revised since it was fetched, or, at a station NOAA still operates, that is still preliminary. A terminal shows a bar for each NOAA station counting its months. A NOAA station's months hold its elevation above its station datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside `sigma_meters`, the four `coops_` flags, and `verified`, which every other gauge leaves empty.
 
 Prints one line for each gauge, every gauge fetched from the ERDDAP ahead of every NOAA station, each in the order the gauges were named or the catalog lists them, naming how many readings it fetched and the days its series now spans, and one line for each gauge the server refused or answered with something other than the Parquet file or the CSV table asked for, then exits 1 once every other gauge is fetched. Prints one line for each name the station catalog does not list, beside a line naming the gauges it does, and exits 1 without fetching anything.
 
@@ -152,6 +154,8 @@ mise run data:fetch:gauges -- --refresh
 ### `tidemark fetch swot`
 
 Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.
+
+Where `data/swot/` lacks a pass that began before the newest release the repository has published, read through `gh`, it first downloads the release's tar of the passes, checks it against the SHA-256 digest GitHub lists for it, and moves each part it holds of a pass the directory lacks into place, printing the release, how long ago it was published, and how many passes it seeded, or why it seeded none.
 
 Requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for its lines that cross the box around the gauges and keeping the response as the pass's part, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. Every request goes through the login `tidemark login earthdata` saved, or through that command's prompt where none is saved. The collection, the file each pass is read from, and the reach are the ones the settings name.
 
@@ -257,6 +261,36 @@ Ask which source already supplies the login, without prompting and without writi
 
 ```bash
 tidemark login earthdata --check
+```
+
+### `tidemark pack`
+
+Packs the files each source's fetch keeps under `data/` into one Zstandard tar per source in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
+
+- `coops.tar.zst`, every NOAA station's manifest, months, and recorded monthly means
+- `erddap.tar.zst`, every other gauge's manifest and ranges
+- `swot.tar.zst`, the SWOT fetch's manifest, every pass's part, and the table of their samples
+
+Prints one line for each tar as it is written, naming how many files and bytes it holds, and exits 1, writing no later tar, where `data/` holds no file of a source named or a tar reaches the 2 GiB GitHub allows a release file.
+
+```console
+tidemark pack [ARGS...]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `PACKS` | One of `coops`, `erddap`, `swot`, any number of times | Optional | *The tars to write, or none for one per source* |
+
+Pack every source's files into `data/packs/`:
+
+```bash
+mise run data:pack
+```
+
+Name the tars to write the NOAA stations' and the ERDDAP gauges' alone:
+
+```bash
+mise run data:pack -- coops erddap
 ```
 
 ### `tidemark run`

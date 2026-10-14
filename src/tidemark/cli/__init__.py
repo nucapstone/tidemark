@@ -19,6 +19,7 @@ from tidemark.cli.cite     import cite
 from tidemark.cli.clean    import clean
 from tidemark.cli.fetch    import gauges, swot
 from tidemark.cli.login    import aviso, earthdata
+from tidemark.cli.pack     import pack
 from tidemark.cli.run      import run
 from tidemark.cli.schedule import schedule
 
@@ -49,5 +50,6 @@ app.command(cite)
 app.command(clean)
 app.command(fetch)
 app.command(login)
+app.command(pack)
 app.command(run)
 app.command(schedule)

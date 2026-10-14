@@ -1,10 +1,14 @@
 name        : Provision
-description : Use mise to install the tools that `.mise/config.toml` pins, all of them or the subset `tools` names, and restore the package caches `caches` names, saving every cache again only when the `save` input is `'true'`.
+description : Use mise to install the tools that `.mise/config.toml` pins, all of them or the subset `tools` names, and restore the package caches `caches` names, restoring no cache at all when the `restore` input is `'false'` and saving every cache again only when the `save` input is `'true'`.
 
 inputs:
   caches:
     default     : ''
     description : The package caches to restore, which is `bun` alone, holding the packages Bun downloaded, or nothing for a job that installs nothing through Bun. uv's cache is left out, because `uv cache prune --ci` keeps only the wheels built from source and the package builds none, so the entry it saved held almost nothing and every row downloaded its wheels regardless.
+
+  restore:
+    default     : 'true'
+    description : When `'false'`, the action restores no cache and saves none, installing every tool afresh from the address and checksum `.mise/mise.lock` records, as the `🌊 Data` fetch jobs do, so no executable a cache holds runs in a job that reads a secret.
 
   save:
     default     : 'false'
@@ -32,6 +36,7 @@ runs:
     - name : Install mise tools
       uses : jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca
       with:
+        cache        : ${{ inputs.restore != 'false' }}
         cache_save   : ${{ inputs.save == 'true' }}
         install_args : ${{ inputs.tools }}
         version      : ${{ steps.mise.outputs.version }}
@@ -39,7 +44,7 @@ runs:
     - name  : Build the key and path of Bun's package cache
       env   : { LOCK: "${{ hashFiles('docs/bun.lock') }}" }
       id    : entry
-      if    : ${{ contains(inputs.caches, 'bun') }}
+      if    : ${{ contains(inputs.caches, 'bun') && inputs.restore != 'false' }}
       shell : bash
       run   : |
         [[ -n "$LOCK" ]] || { echo "::error::docs/bun.lock is missing, and the cache key is built from its hash"; exit 1; }

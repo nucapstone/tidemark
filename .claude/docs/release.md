@@ -26,12 +26,25 @@ Every week's release follows one path from the version bump to a published GitHu
 
 4. Once the user approves, run it without `--dry-run`. The task reads the open milestone of the lowest version as the released one (*`0.4`*), then:
 
-   - Publishes the draft of its version (*`0.4.0`*) as `🌊 Draft` left it, which lands the tag
+   - Runs the `🌊 Data` workflow where the draft of its version (*`0.4.0`*) lacks a source's tar, as `.claude/docs/ci.md` → The Data on Each Release sets out, watching the run until it ends and, where it fails, asking at its prompt whether to publish the draft without the tars it lacks, and with no terminal to answer it, publishing nothing
+   - Publishes the draft as `🌊 Draft` left it, which lands the tag
    - Opens the next minor release's milestone (*`0.5`*), due a week after the released one, or on the date `--due` gives for a week with no release
    - Moves every open issue and pull request into it by number
    - Closes the released milestone, which does not close on its own even at 100% completion
 
    It sends the due date at noon UTC, because GitHub keeps only a calendar date for `due_on`, read in a time zone behind UTC, so a midnight UTC timestamp reads back as the day before, and it stops before moving anything where GitHub reads the date back as another day. A run that stopped partway finishes on the next one, which skips each step the earlier run took rather than sending it again.
+
+## The Earthdata Environment
+
+The `🛰️ SWOT` job of `🌊 Data` logs in to NASA Earthdata with the username and password the repository's `earthdata` environment holds as secrets, so the environment is set up once before the first release that carries data, and again whenever the account's password changes:
+
+1. Run `mise run --yes gha:sync:rulesets` once the user approves, which creates the environment `.github/settings.toml` declares, with its deployment branch policy limited to `main`
+2. Set each secret from a terminal, where `gh` prompts for the value rather than reading it from the command line:
+
+   ```bash
+   gh secret set EARTHDATA_USERNAME --env earthdata --repo nucapstone/tidemark
+   gh secret set EARTHDATA_PASSWORD --env earthdata --repo nucapstone/tidemark
+   ```
 
 ## Placing an Issue in the Open Milestone
 

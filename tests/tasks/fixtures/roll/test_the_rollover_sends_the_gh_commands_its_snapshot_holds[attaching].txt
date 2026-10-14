@@ -1,0 +1,14 @@
+gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
+gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
+gh api 'repos/{owner}/{repo}/issues?state=open' --paginate --slurp
+gh workflow run data.yml --raw-field version=0.4.0 --ref main
+gh run watch 42 --compact --exit-status
+gh release edit 0.4.0 --draft=false
+gh api 'repos/{owner}/{repo}/milestones' --method POST --input -
+  {"description": "The release that opens.\n", "due_on": "2026-10-22T12:00:00Z", "title": "0.5"}
+gh api 'repos/{owner}/{repo}/issues/99' --method PATCH --silent --input -
+  {"milestone": 5}
+gh api 'repos/{owner}/{repo}/issues/64' --method PATCH --silent --input -
+  {"milestone": 5}
+gh api 'repos/{owner}/{repo}/milestones/4' --method PATCH --silent --input -
+  {"description": "The release that shipped.\n", "state": "closed"}

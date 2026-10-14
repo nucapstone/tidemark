@@ -1,0 +1,191 @@
+"""
+Pins the `gh` commands the attach task sends, covering each tar it uploads
+to the draft carrying the version, each it leaves because the draft already
+holds it, and the version no draft carries, with every `gh` command answered
+by `pytest-subprocess`, so no test reaches GitHub.
+"""
+
+import sys
+
+from common.tasks      import Lister, TaskLoader
+from pathlib           import Path
+from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
+from pytest_subprocess import FakeProcess
+from types             import ModuleType
+
+from tidemark.repo.tree import Tree
+
+
+@fixture
+def attach(load_task: TaskLoader) -> ModuleType:
+    """
+    Loads the attach task as a module.
+    """
+    return load_task(".mise/tasks/gha/attach.py")
+
+
+@fixture
+def tars(tmp_path: Path) -> Path:
+    """
+    Writes the three tars `tidemark pack` writes into one directory.
+    """
+    for name in ("coops.tar.zst", "erddap.tar.zst", "swot.tar.zst"):
+        (tmp_path / name).write_bytes(name.encode())
+
+    return tmp_path
+
+
+def test_attaching_reads_the_version_and_the_directory_from_the_command_line(
+    attach      : ModuleType,
+    monkeypatch : MonkeyPatch,
+    tars        : Path
+):
+    """
+    Asserts that the task reads the version and then the directory from its
+    command line.
+    """
+    monkeypatch.setattr(sys, "argv", ["attach.py", "0.4.0", str(tars)])
+
+    assert attach.Attachment.read() == attach.Attachment(
+        directory = tars,
+        version   = "0.4.0"
+    )
+
+
+@mark.parametrize(
+    "releases",
+    [
+        param([], id="no release"),
+        param([False], id="published")
+    ]
+)
+def test_attaching_to_a_version_no_draft_carries_uploads_nothing(
+    attach   : ModuleType,
+    fp       : FakeProcess,
+    listed   : Lister,
+    releases : list[bool],
+    tars     : Path
+):
+    """
+    Asserts that where no draft carries the version, as before the draft
+    exists or once its release is published, the task stops before it
+    uploads anything.
+    """
+    listed(
+        "releases",
+        [
+            {
+                "draft"            : draft,
+                "html_url"         : "u",
+                "tag_name"         : "0.4.0",
+                "target_commitish" : "main",
+                "assets"           : []
+            }
+            for draft in releases
+        ]
+    )
+
+    with raises(SystemExit, match="No draft carries 0.4.0"):
+        attach.Attachment(directory=tars, version="0.4.0").apply()
+
+    assert len(fp.calls) == 1
+
+
+def test_attaching_uploads_each_tar_the_draft_lacks_and_leaves_the_rest(
+    attach : ModuleType,
+    capsys : CaptureFixture[str],
+    fp     : FakeProcess,
+    listed : Lister,
+    tars   : Path
+):
+    """
+    Asserts that each tar the draft carrying the version does not hold is
+    uploaded through `gh release upload` without `--clobber`, in the order
+    of their names, and that each it already holds is left as it is, with a
+    line for each.
+    """
+    listed(
+        "releases",
+        [
+            {
+                "draft"            : True,
+                "html_url"         : "u",
+                "tag_name"         : "0.4.0",
+                "target_commitish" : "main",
+                "assets"           : [{"name": "erddap.tar.zst"}]
+            }
+        ]
+    )
+    fp.register(
+        ["gh", "release", "upload", "0.4.0", fp.any(max=1, min=1)],
+        occurrences = 2
+    )
+
+    attach.Attachment(directory=tars, version="0.4.0").apply()
+
+    assert list(fp.calls)[1:] == [
+        ["gh", "release", "upload", "0.4.0", str(tars / "coops.tar.zst")],
+        ["gh", "release", "upload", "0.4.0", str(tars / "swot.tar.zst")]
+    ]
+    assert capsys.readouterr().out.splitlines() == [
+        "attached coops.tar.zst to 0.4.0", "0.4.0 already holds erddap.tar.zst",
+        "attached swot.tar.zst to 0.4.0"
+    ]
+
+
+@mark.parametrize(
+    "job, permissions, environment, restores, secrets",
+    [
+        param("gauges", {"contents": "read"}, None, ["false"], [], id="gauges"),
+        param(
+            "swot",
+            {"contents": "read"},
+            "earthdata",
+            ["false"],
+            ["EARTHDATA_PASSWORD", "EARTHDATA_USERNAME"],
+            id = "swot"
+        ),
+        param("attach", {"contents": "write"}, None, [], [], id="attach")
+    ]
+)
+def test_each_data_job_holds_only_the_permissions_and_the_secrets_it_reads(
+    environment : str | None,
+    job         : str,
+    permissions : dict[str, str],
+    restores    : list[str],
+    secrets     : list[str]
+):
+    """
+    Asserts that each fetch job of the `🌊 Data` workflow reads `contents`
+    alone and passes the provisioning action `restore: 'false'`, that
+    the SWOT job alone runs in the `earthdata` environment and reads the
+    Earthdata username and password from its secrets, and that the job
+    attaching the tars alone holds `contents: write`, provisioning nothing.
+    """
+    declared = Tree().workflows[Path(".github/workflows/data.yml")][job]
+    steps    = declared["steps"]
+
+    assert (declared["permissions"], declared.get("environment")) == (
+        permissions, environment
+    )
+    assert [
+        step["with"]["restore"]
+        for step in steps
+        if step.get("uses") == "$/.github/actions/provision"
+    ] == restores
+    assert sorted(
+        name
+        for step in steps
+        for name, value in step.get("env", {}).items()
+        if "secrets." in value
+    ) == secrets
+
+
+def test_the_attach_job_waits_on_both_fetch_jobs():
+    """
+    Asserts that the job attaching the tars starts only once both fetch jobs
+    have finished, so it attaches every source's tar or none.
+    """
+    assert Tree().workflows[Path(".github/workflows/data.yml")]["attach"]["needs"] == [
+        "gauges", "swot"
+    ]

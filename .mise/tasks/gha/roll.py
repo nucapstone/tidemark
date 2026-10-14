@@ -1,28 +1,33 @@
 #!/usr/bin/env -S uv run --exact --locked
 # MISE confirm     = "Publish the release and roll the open work to the next milestone?"
-# MISE description = "Publish the release and roll the open work to the next milestone"
+# MISE description = "Attach the data, publish the release, and roll the open work over"
 """
 Publishes the week's release and rolls the milestones over on release day,
 as the `gha:roll` task, on the repository `gh` resolves. `Rollover` reads
-the open `Milestone` of the lowest version as the released one, the release
+the open `Milestone` of the lowest version as the released one, the draft
 carrying its version through `ListedRelease`, the next milestone where an
 earlier run already opened it, every open `Item` outside that milestone, and
-a `Description` for each milestone it changes. It then publishes the draft,
+a `Description` for each milestone it changes. It then runs the `🌊 Data`
+workflow where the draft lacks a tar a `Pack` names, publishes the draft,
 opens the next minor release's milestone, moves every open issue and pull
 request into it, and closes the released one, skipping each step an earlier
 run already took.
 """
 
-from cyclopts import App, Parameter
-from datetime import date, datetime, timedelta
-from operator import attrgetter
-from pathlib  import Path
-from pydantic import BaseModel
-from sys      import stderr
-from task_io  import GhCall, ListedRelease
-from typing   import Annotated, Self
+from contextlib  import suppress
+from cyclopts    import App, Parameter
+from datetime    import date, datetime, timedelta
+from operator    import attrgetter
+from pathlib     import Path
+from pydantic    import BaseModel
+from rich.prompt import Confirm
+from subprocess  import CalledProcessError
+from sys         import stderr
+from task_io     import GhCall, ListedRelease
+from typing      import Annotated, Self
 
-from drafts.lint import Body
+from drafts.lint               import Body
+from tidemark.storage.releases import Pack
 
 app = App(
     default_parameter = Parameter(negative=()),
@@ -156,14 +161,14 @@ class Item(BaseModel, extra="ignore", frozen=True):
 
 class Rollover(BaseModel, extra="forbid", frozen=True):
     """
-    The released milestone, whether its release is still a draft, the next
-    milestone where an earlier run opened it, the date that milestone takes,
-    every open issue and pull request outside it, and the description the
-    milestone that opens and the one that closes each take.
+    The released milestone, the draft of its release until it is published,
+    the next milestone where an earlier run opened it, the date that
+    milestone takes, every open issue and pull request outside it, and the
+    description the milestone that opens and the one that closes each take.
     """
 
     closing  : Description
-    draft    : bool
+    draft    : ListedRelease | None
     due      : date
     items    : list[int]
     opened   : Milestone | None
@@ -171,16 +176,27 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     released : Milestone
 
     @property
+    def missing(self) -> list[str]:
+        """
+        Names each tar a `Pack` names that the draft does not carry yet, and
+        none once the release is published.
+        """
+        return [
+            pack.asset
+            for pack in Pack
+            if self.draft is not None and pack.asset not in self.draft.attached
+        ]
+
+    @property
     def plan(self) -> str:
         """
         Writes each change the rollover sends, one per line, naming each
         step an earlier run already took.
         """
-        version = self.released.version
-        title   = self.released.successor
+        title = self.released.successor
         return "\n".join(
             [
-                f"publish {version}" if self.draft else f"{version} is published",
+                self.publishing,
                 (
                     f"{title} is open as milestone {self.opened.number}, due {self.due}"
                     if self.opened
@@ -192,13 +208,35 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             ]
         )
 
+    @property
+    def publishing(self) -> str:
+        """
+        Writes the step publishing the release, naming the tars the `🌊
+        Data` workflow attaches first where the draft lacks any, or that the
+        release is published already.
+        """
+        version = self.released.version
+
+        if self.draft is None:
+            return f"{version} is published"
+        if self.missing:
+            return (
+                f"attach {', '.join(self.missing)} to {version} through 🌊 Data on "
+                f"{self.draft.target_commitish}, then publish {version}"
+            )
+
+        return f"publish {version}"
+
     def apply(self):
         """
-        Publishes the draft, opens the next milestone where no earlier run
-        did, moves every open issue and pull request outside it into it by
-        number, and closes the released milestone.
+        Attaches the tars the draft lacks, as `attach` sets out, publishes
+        the draft, opens the next milestone where no earlier run did, moves
+        every open issue and pull request outside it into it by number, and
+        closes the released milestone.
         """
-        if self.draft:
+        if self.draft is not None:
+            if self.missing:
+                self.attach(self.draft)
             GhCall.of("release", "edit", self.released.version, "--draft=false").call()
 
         opened = self.opened or self.open()
@@ -216,6 +254,62 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             body   = {"description": self.closing.text, "state": "closed"},
             method = "PATCH"
         ).call()
+
+    def attach(self, draft: ListedRelease):
+        """
+        Starts the `🌊 Data` workflow on the branch the draft writes its
+        tag from, through `workflow_dispatch`, and watches the run until it
+        ends, asking where it fails whether to publish the draft without the
+        tars it lacks.
+
+        Raises:
+            SystemExit: Where GitHub names no run, or the run fails and the
+                        answer is not yes, as where no terminal answers,
+                        before the draft is published.
+        """
+        version = self.released.version
+        url     = GhCall.of(
+            "workflow",
+            "run",
+            "data.yml",
+            "--raw-field",
+            f"version={version}",
+            "--ref",
+            draft.target_commitish
+        ).output()
+
+        if not url:
+            raise SystemExit(
+                "GitHub named no run of 🌊 Data, so mise run gha:roll published "
+                "nothing."
+            )
+
+        try:
+            (
+                GhCall.of(
+                    "run",
+                    "watch",
+                    url.rsplit("/", 1)[-1],
+                    "--compact",
+                    "--exit-status"
+                )
+                      .call()
+            )
+        except CalledProcessError:
+            bare = False
+
+            with suppress(EOFError):
+                bare = Confirm.ask(
+                    f"The 🌊 Data run at {url} failed. Publish {version} without "
+                    f"{', '.join(self.missing)}?",
+                    default = False
+                )
+
+            if not bare:
+                raise SystemExit(
+                    f"The 🌊 Data run at {url} failed, so mise run gha:roll "
+                    "published nothing."
+                ) from None
 
     def open(self) -> Milestone:
         """
@@ -291,8 +385,10 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
         items = GhCall.listing("issues?state=open").entries(Item.model_validate)
         return cls(
-            closing  = Description.read(closing),
-            draft    = not any(release.published for release in releases),
+            closing = Description.read(closing),
+            draft   = None if any(
+                map(attrgetter("published"), releases)
+            ) else releases[0],
             due      = due,
             items    = [item.number for item in items if not item.within(opened)],
             opened   = opened,

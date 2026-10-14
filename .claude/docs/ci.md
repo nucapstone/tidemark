@@ -9,6 +9,7 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 | `🌊 CI` (*`ci.yml`*) | A pull request touching anything outside the directories only the site reads, and `workflow_dispatch` | *One `check` matrix holding `🪝 Lockfile`, `🦈 Audit`, `🪻 Prose`, `🤿 Suite`, and `🗝️ Workflows`, then the `⚓ All Clear` gate* |
 | `🌊 Site` (*`site.yml`*) | A pull request touching `docs/`, the site's tasks or workflow, or the pins a build reads, and `workflow_dispatch` | *One `check` matrix holding the site rows, then its own `⚓ All Clear` gate* |
 | `🌊 Draft` (*`draft.yml`*) | Every push to `main`, and `workflow_dispatch` | *One `🌊 Draft` job that creates, refreshes, or denies the draft release, then the `⚓ All Clear` gate that writes the workflow step summary* |
+| `🌊 Data` (*`data.yml`*) | `workflow_dispatch` alone, which `gha:roll` sends on the branch the week's draft writes its tag from, naming the draft's version | *A `🛟 Gauges` and a `🛰️ SWOT` job that each seed `data/` from the release before, fetch what that data lacks, and pack one Zstandard tar per source, then a `🧺 Attach` job that attaches each tar to the draft, then the `⚓ All Clear` gate* |
 | `🌊 Pages` (*`pages.yml`*) | A push to `main`, and `workflow_dispatch` | *A `🪸 Build` job that reuses each coverage report the merged pull request's runs attached on the tree it deploys, runs under coverage each suite whose report no such run holds and attaches that suite's HTML report, writes the pooled total and its history into `docs/public/`, and builds the site with VitePress, a `🚢 Pages` job that deploys the result, then the `⚓ All Clear` gate* |
 | `🌊 Warm` (*`warm.yml`*) | A push to `main` touching the composite action, the workflow itself, the mise pins and their lockfile, or `docs/bun.lock`, which are the files a cache key is built from, and `workflow_dispatch` | *A `🦪 Sweep` job that installs every tool and the site's packages so the full tool archive and Bun's cache are saved, a `🎒 Package Kit`, a `🎒 Site Kit`, and a `🎒 Workflow Kit` job that each install one tool subset and save its archive, a `🧹 Prune` job that holds `actions: write` and deletes the replaced entries, then the `⚓ All Clear` gate that writes the workflow step summary* |
 
@@ -119,8 +120,10 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 | `🦈 Audit`, `🪻 Prose`, `🤿 Suite`, every `⚓ All Clear` gate | `python uv` | *None* |
 | The site rows | `aqua:lycheeverse/lychee bun node` | `bun` |
 | `🗝️ Workflows` | `zizmor` | *None* |
+| `🛟 Gauges`, `🛰️ SWOT` | `gh python uv`, with `restore: 'false'` | *None, and no tool archive either* |
 | `🎒 Package Kit`, `🎒 Site Kit`, `🎒 Workflow Kit` | *The subset each is named for* | *None* |
 
+- The composite takes a `restore` input defaulting to `true`, which a job passes as `'false'` to install every tool afresh from the address and checksum `.mise/mise.lock` records, so `jdx/mise-action` reads and writes no archive and no package cache is restored, and the `🦈 Audit` row's kit check counts no subset such a job installs
 - The composite takes a `save` input defaulting to `false`, which becomes `cache_save` on `jdx/mise-action` and selects `actions/cache/restore` or `actions/cache` for each package cache. Every caller therefore restores whatever it finds, and only a caller passing `save: 'true'` writes anything back
 - The `caches` input names the package caches a job restores, which is `bun` alone, Bun's install cache keyed on the hash of `docs/bun.lock`. uv's cache is left out on the evidence of the store itself, in that an entry `🌊 Warm` saved held **109,949 bytes** beside a tool archive of 108 MB, because `uv cache prune --ci` keeps only the wheels built from source and the package builds none, so every row downloaded its wheels whether or not the restore ran. A dependency that builds from source would be the reason to bring it back
 - Whether Bun's cache earns its restore is unmeasured, since no workflow run of the site rows exists yet, so the first one is compared against a `workflow_dispatch` workflow run that passes no `caches`, and a tie retires it as well
@@ -135,7 +138,7 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 | **Declined** | **Because** |
 |---|---|
 | *The paid cache SKU, larger runners, or any other billed product* | The repository runs on the organization's plan and uses no paid add-on, so the per-repository cache ceiling and the seven-day eviction window are fixed constraints |
-| *A cache of executable output in a job that carries a secret* | Executable output restored into a privileged job is a code-execution path the moment a trigger change opens a write from a pull request into a privileged restore, and the repository carries no secret today, while the jobs holding a write permission (*the `🌊 Draft` cut, the `🌊 Pages` deploy, and the `🌊 Warm` prune*) restore nothing |
+| *A cache of executable output in a job that carries a secret* | Executable output restored into a privileged job is a code-execution path the moment a trigger change opens a write from a pull request into a privileged restore, so both fetch jobs of `🌊 Data`, the `🛰️ SWOT` job among them as the one job reading a secret, pass the provisioning action `restore: 'false'`, while the jobs holding a write permission (*the `🌊 Draft` cut, the `🌊 Data` attach, the `🌊 Pages` deploy, and the `🌊 Warm` prune*) restore nothing |
 | *A scheduled workflow run* | Every workflow triggers on `push`, `pull_request`, or `workflow_dispatch`, because a scheduled workflow run spends runner minutes with nothing new to check, and where periodic work would solve a problem, accept the cost and say so rather than reaching for a timer |
 
 ## Action Manifests and Pins
@@ -182,7 +185,7 @@ The things the repository needs on GitHub are written down in the repository and
 | `.github/release.yml` | The release-notes categories in priority order, so a pull request with two labels files under the earlier one | *GitHub, at `--generate-notes` time* | The same check |
 | `.github/rulesets/main.json` | Main-branch protection, meaning a pull request with squash as the only merge method, a linear history, no deletion, no force push, and `⚓ All Clear` required | *`mise run gha:sync:rulesets`, creating each ruleset by `POST` or updating it in place by name through `PUT`* | The gate check in `repo:audit` |
 | `.github/rulesets/tags.json` | Tag protection covering every tag, meaning no update and no deletion | *`mise run gha:sync:rulesets`* | |
-| `.github/settings.toml` | The repository's merge, feature, Dependabot, secret scanning, Actions, and Pages settings, under the field and endpoint names GitHub's REST API gives them | *`mise run gha:sync:rulesets`, sending every setting on every run* | |
+| `.github/settings.toml` | The repository's merge, feature, Dependabot, secret scanning, Actions, Pages, and deployment environment settings, under the field and endpoint names GitHub's REST API gives them | *`mise run gha:sync:rulesets`, sending every setting on every run* | |
 
 A ruleset file is JSON written by hand, so `docs:render` lays it out the way Prose lays out a Python literal and `repo:audit` fails one that drifts, per [`docs-site.md` → Laying Out JSON](docs-site.md#laying-out-json).
 
@@ -201,6 +204,7 @@ Two rulesets the organization owns are already active on this repository and no 
 | Dependabot | Alerts on and security updates off |
 | Secret scanning | Secret scanning and push protection off, since an organization's private repository on GitHub Team needs GitHub Secret Protection for [secret scanning](https://docs.github.com/en/code-security/secret-scanning/introduction/about-secret-scanning) and for [push protection](https://docs.github.com/en/code-security/secret-scanning/introduction/about-push-protection) |
 | Actions | Every action pinned to a commit, and a read-only workflow token that cannot approve a pull request review |
+| Environments | The `earthdata` environment, created or updated through `PUT` with each branch its policy lacks added through `POST`, whose deployment branch policy lets a job running on `main` alone read its secrets. Those secrets are the Earthdata username and password the `🛰️ SWOT` job of `🌊 Data` logs in with, set by hand through `gh secret set EARTHDATA_USERNAME --env earthdata` and `gh secret set EARTHDATA_PASSWORD --env earthdata`, since a user token expires after 60 days, per [Earthdata Login's user token page](https://urs.earthdata.nasa.gov/documentation/for_users/user_token) |
 | Pages | Built by the `🌊 Pages` workflow rather than from a branch and served at the homepage's domain with HTTPS enforced. The task updates the site through `PUT` where one exists and otherwise creates it through `POST` from its build type alone, because the [Pages API](https://docs.github.com/en/rest/pages/pages) takes the domain and the HTTPS setting only on an update |
 
 The About box on the repository's page shows Releases in its sidebar and hides Packages and Deployments, each set by hand through the gear beside About.
@@ -210,6 +214,20 @@ The About box on the repository's page shows Releases in its sidebar and hides P
 `draft.yml` runs on every push to `main`, and `gha:cut` reads the repository's releases for the version `pyproject.toml` carries, taking one of the paths below from what it finds. It creates a draft with `--generate-notes` when no release carries that version, rewrites an existing draft's whole body as the notes GitHub's release-notes endpoint generates, so the list covers every pull request merged since the last published release, and fails the workflow run naming the version bump as the fix when a published release carries it. A read that fails for any reason other than the release being absent fails the workflow run as well, because a draft reserves no tag and a second create would leave two drafts for one version.
 
 The created draft and the refreshed one both record `main` as the place the tag will be written, so publishing writes the tag at whatever `main` holds at that moment rather than at the commit the draft was made from. The script runs on the runner's own `python3` and the `gh` it carries, so the job provisions nothing. The full procedure lives at `.claude/docs/release.md`.
+
+## The Data on Each Release
+
+Each weekly release carries the data `data/` held when it was published, one Zstandard tar per source, so a fetch seeds a store from the newest release before it asks any source, and a release's results stay paired with the readings behind them. GitHub recommends attaching every file to a draft before it is published, per [Immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases), so the tars reach the draft first.
+
+1. `gha:roll` sends `workflow_dispatch` for `data.yml` on the branch the draft writes its tag from, naming the draft's version as its input, and watches the run through `gh run watch`. The dispatch names the branch rather than the tag, because the ref a dispatch names has to exist and a draft's tag lands only once the draft is published
+2. The `🛟 Gauges` job seeds the NOAA stations from the release before, fetches what every gauge lacks, and packs `coops.tar.zst` and `erddap.tar.zst`, while the `🛰️ SWOT` job does the same for the passes and `swot.tar.zst`, each holding `contents: read` alone and restoring no cache
+3. Each fetch job hands its tars to the `🧺 Attach` job as an artifact kept for one day, and that job, the one holding `contents: write`, runs `gha:attach` on the runner's own `python3`, which uploads through `gh release upload` without `--clobber` each tar the draft does not carry yet
+4. `gha:roll` publishes the draft once the run succeeds, and where it fails, asks at its prompt whether to publish the draft without the tars it lacks
+
+- A tar holds what the fetches write alone, never the stakeholder's files under `data/provided/` or the record of a run under `data/runs/`
+- A tar stays under the 2 GiB GitHub allows a [release file](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), and `tidemark pack` refuses one that reaches it
+- A rerun of `gha:roll` dispatches again only where the draft still lacks a tar, and `gha:attach` leaves each tar the draft already holds
+- A fetch reads the release through `gh`, so a clone without a login that reads the private repository prints why it seeded nothing and fetches every source whole
 
 ## Coverage Is Published, Not Committed
 

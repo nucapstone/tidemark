@@ -45,6 +45,8 @@ def written(manifest: ManifestWriter, rulesets: ModuleType) -> Path:
     settings.write_text(
         "[actions]\nenabled = true\n\n"
         "[dependabot]\nvulnerability-alerts = true\n\n"
+        '[environments.earthdata]\nbranches = ["main"]\n'
+        "deployment_branch_policy = { custom_branch_policies = true }\n\n"
         '[pages]\nbuild_type = "workflow"\n\n'
         "[repository]\nhas_wiki = false\n\n"
         '[workflow]\ndefault_workflow_permissions = "read"\n',
@@ -155,10 +157,11 @@ def test_settings_send_every_setting_in_order(
         actions    = {"enabled": True},
         dependabot = {"automated-security-fixes": False, "vulnerability-alerts": True},
         domain     = "tidemark.fyi",
-        pages      = {"build_type": "workflow", "https_enforced": True},
-        repository = {"has_wiki": False},
-        topics     = ["tides", "swot"],
-        workflow   = {"default_workflow_permissions": "read"}
+        environments = {},
+        pages        = {"build_type": "workflow", "https_enforced": True},
+        repository   = {"has_wiki": False},
+        topics       = ["tides", "swot"],
+        workflow     = {"default_workflow_permissions": "read"}
     ).apply()
 
     assert list(fp.calls) == commands
@@ -171,6 +174,67 @@ def test_settings_send_every_setting_in_order(
         f"{repository}/topics" : {"names": ["tides", "swot"]},
         repository             : {"has_wiki": False, "homepage": "tidemark.fyi"}
     }
+
+
+@mark.parametrize(
+    "listed_branches, created",
+    [
+        param([], ["main"], id="a branch it lacks"),
+        param(["main"], [], id="a branch it lists")
+    ]
+)
+def test_an_environment_takes_its_policy_and_each_branch_it_lacks(
+    created         : list[str],
+    fp              : FakeProcess,
+    listed          : Lister,
+    listed_branches : list[str],
+    rulesets        : ModuleType
+):
+    """
+    Asserts that an environment is created or updated through one `PUT`
+    carrying its deployment branch policy, and that each branch the policy
+    names that the environment does not list yet is added through a `POST`,
+    so a second run adds nothing.
+    """
+    path = f"{GhCall.repository}/environments/earthdata"
+    sent = []
+    fp.register(
+        ["gh", "api", path, "--method", "PUT", "--input", "-"],
+        stdin_callable = sent.append
+    )
+    listed(
+        "environments/earthdata/deployment-branch-policies",
+        {
+            "branch_policies" : [{"name": branch} for branch in listed_branches],
+            "total_count"     : len(listed_branches)
+        }
+    )
+    fp.register(
+        [
+            "gh", "api",
+            f"{path}/deployment-branch-policies",
+            "--method", "POST", "--input", "-"
+        ],
+        stdin_callable = sent.append
+    )
+
+    rulesets.Environment(
+        branches                 = ["main"],
+        deployment_branch_policy = {
+            "custom_branch_policies" : True,
+            "protected_branches"     : False
+        }
+    ).apply("earthdata")
+
+    assert [loads(body) for body in sent] == [
+        {
+            "deployment_branch_policy": {
+                "custom_branch_policies" : True,
+                "protected_branches"     : False
+            }
+        },
+        *({"name": branch, "type": "branch"} for branch in created)
+    ]
 
 
 def test_read_holds_each_ruleset_as_its_file_writes_it(
@@ -202,13 +266,19 @@ def test_read_holds_the_tables_beside_the_bare_domain_and_the_keywords(
     `[project].keywords` lists.
     """
     assert rulesets.Settings.read(Tree()).model_dump() == {
-        "domain"     : "tidemark.fyi",
-        "actions"    : {"enabled": True},
-        "dependabot" : {"vulnerability-alerts": True},
-        "pages"      : {"build_type": "workflow"},
-        "repository" : {"has_wiki": False},
-        "topics"     : ["tides", "swot"],
-        "workflow"   : {"default_workflow_permissions": "read"}
+        "domain"       : "tidemark.fyi",
+        "actions"      : {"enabled": True},
+        "dependabot"   : {"vulnerability-alerts": True},
+        "environments" : {
+            "earthdata": {
+                "branches"                 : ["main"],
+                "deployment_branch_policy" : {"custom_branch_policies": True}
+            }
+        },
+        "pages"        : {"build_type": "workflow"},
+        "repository"   : {"has_wiki": False},
+        "topics"       : ["tides", "swot"],
+        "workflow"     : {"default_workflow_permissions": "read"}
     }
 
 

@@ -14,7 +14,6 @@ receives those log lines and discards them.
 from abc              import ABC, abstractmethod
 from collections.abc  import Iterator
 from contextlib       import contextmanager
-from dataclasses      import dataclass
 from earthaccess      import Auth, login as authenticate
 from earthaccess.auth import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
@@ -26,6 +25,7 @@ from logging        import NullHandler, getLogger
 from netrc          import NetrcParseError
 from os             import environ
 from pathlib        import Path
+from pydantic       import BaseModel, InstanceOf
 from requests       import HTTPError, RequestException, head
 from requests.utils import get_netrc_auth
 from rich.console   import Console
@@ -41,8 +41,7 @@ from tidemark.credentials.schemas    import Credential, EarthdataAuth, Earthdata
 getLogger("earthaccess").addHandler(NullHandler())
 
 
-@dataclass(frozen=True, kw_only=True)
-class Login(ABC):
+class Login(BaseModel, ABC, extra="forbid", frozen=True):
     """
     The login to one service a fetch reads from, saved as that service's own
     entry in `~/.netrc`, which prompts through `console` and prints a notice
@@ -60,8 +59,8 @@ class Login(ABC):
       the prompt and where the entry written does not read back
     """
 
-    console       : Console
-    error_console : Console
+    console       : InstanceOf[Console]
+    error_console : InstanceOf[Console]
 
     article      : ClassVar[str]
     host         : ClassVar[str]

@@ -205,9 +205,18 @@ class ListedRelease:
     the GitHub tasks read under the names GitHub gives them.
     """
 
-    draft    : bool
-    html_url : str
-    tag_name : str
+    assets           : list[dict]
+    draft            : bool
+    html_url         : str
+    tag_name         : str
+    target_commitish : str
+
+    @property
+    def attached(self) -> set[str]:
+        """
+        Names each file the release carries.
+        """
+        return {asset["name"] for asset in self.assets}
 
     @property
     def published(self) -> bool:

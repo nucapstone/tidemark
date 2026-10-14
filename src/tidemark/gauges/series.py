@@ -18,13 +18,14 @@ from pydantic_core   import to_json
 from requests        import HTTPError
 from typing          import ClassVar, Self
 
-from tidemark.gauges.frames   import Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
-from tidemark.gauges.ranges   import ErddapRanges, Extent, Range, Ranges, Tally
-from tidemark.gauges.schemas  import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
-from tidemark.geodesy.datums  import Datum
-from tidemark.pipeline.config import Days, Identifier, Names
-from tidemark.pipeline.runs   import Revision
-from tidemark.storage.store   import Request, Source, Store
+from tidemark.gauges.frames    import Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
+from tidemark.gauges.ranges    import ErddapRanges, Extent, Range, Ranges, Tally
+from tidemark.gauges.schemas   import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
+from tidemark.geodesy.datums   import Datum
+from tidemark.pipeline.config  import Days, Identifier, Names
+from tidemark.pipeline.runs    import Revision
+from tidemark.storage.releases import Pack
+from tidemark.storage.store    import Request, Source, Store
 
 
 class CoopsRequest(Request):
@@ -395,6 +396,18 @@ class Series(BaseModel, extra="forbid", frozen=True):
         """
         return []
 
+    @property
+    def files(self) -> list[Path]:
+        """
+        Locates every file the gauge's directory keeps for its series, its
+        `manifest.json` where a fetch has written it and the file of each
+        range it holds, which `tidemark pack` packs.
+        """
+        return [
+            *filter(Path.is_file, [Store.manifest(self.directory)]),
+            *self.ranges.files
+        ]
+
     @cached_property
     def provided(self) -> Provided:
         """
@@ -512,6 +525,8 @@ class CoopsSeries(Series):
     above the station datum the catalog keeps.
     """
 
+    pack: ClassVar[Pack] = Pack.COOPS
+
     coops_id       : Identifier
     datum          : Datum
     datum_accepted : str | None   = None
@@ -535,6 +550,15 @@ class CoopsSeries(Series):
                 SeriesSchema.elevations()[self.datum]
             )
         ]
+
+    @property
+    def files(self) -> list[Path]:
+        """
+        Locates every file the station's directory keeps for its series, as
+        `Series.files` does, beside `means_file` where a fetch has recorded
+        it.
+        """
+        return [*super().files, *filter(Path.is_file, [self.means_file])]
 
     @cached_property
     def inventory(self) -> CoopsInventory:
@@ -643,6 +667,21 @@ class CoopsSeries(Series):
 
         return self.ranges.keep(month)
 
+    def lags(self, instant: datetime) -> bool:
+        """
+        Reads whether the station holds no reading, records another request
+        than it is fetched with, or is one NOAA still operates whose newest
+        reading falls before `instant`, which a station NOAA has retired
+        never does once it holds its series.
+        """
+        last = self.ranges.extent.last
+
+        return (
+            last is None
+            or not Store.matches(self.directory, self.request)
+            or (self.operating and last < instant)
+        )
+
     def months(self, *, refresh: bool = False) -> list[Range]:
         """
         Decides which calendar months of the series to ask the Data API for,
@@ -736,6 +775,38 @@ class CoopsSeries(Series):
 
         return self.counted(sum(answer.rows for answer in answers if answer))
 
+    def seed(self, staged: Path) -> int:
+        """
+        Takes into the station's directory each month the release unpacked
+        under `staged` holds for the station that no range the directory
+        holds covers, as `Ranges.take` sets out, once the directory is
+        readied for the series' request, and `means_file` where the station
+        holds none.
+
+        A release whose `manifest.json` for the station records another
+        request than the series asks with seeds nothing.
+
+        Args:
+            staged: The directory a release's tar of the NOAA stations was
+                    unpacked in, holding each file under its path below
+                    `data/`.
+
+        Returns:
+            How many months it took.
+        """
+        unpacked = Ranges(directory=self.store.staged(self.directory, staged))
+
+        if not Store.matches(unpacked.directory, self.request):
+            return 0
+
+        self.ranges.prepare(self.request)
+        means = unpacked.directory / self.means_file.name
+
+        if means.is_file() and not self.means_file.is_file():
+            means.rename(self.means_file)
+
+        return self.ranges.take(unpacked)
+
 
 class ErddapSeries(Series):
     """
@@ -743,6 +814,8 @@ class ErddapSeries(Series):
     the gauge's own dataset id, fetched whole the first time and through the
     tallies of each month and day afterward.
     """
+
+    pack: ClassVar[Pack] = Pack.ERDDAP
 
     @cached_property
     def published(self) -> ErddapRequest:
