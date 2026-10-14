@@ -116,13 +116,26 @@ def tasked() -> Callable[..., Task]:
 
     Returns:
         A function building Rich's record of a step with the total, the count
-        done, and the seconds run it is given.
+        done, the seconds run, and the fields it is given.
     """
-    def task(total: int | None, completed: int = 0, seconds: float = 0) -> Task:
+    def task(
+        total     : int | None,
+        completed : int   = 0,
+        seconds   : float = 0,
+        **fields  : object
+    ) -> Task:
         """
-        Poses a step with `total`, `completed` of it done, after `seconds`.
+        Poses a step with `total`, `completed` of it done, after `seconds`,
+        carrying `fields`.
         """
-        posed = Task(TaskID(0), "Fetching", total, completed, _get_time=lambda: seconds)
+        posed = Task(
+            TaskID(0),
+            "Fetching",
+            total,
+            completed,
+            _get_time = lambda: seconds,
+            fields    = fields
+        )
         posed.start_time = 0
         return posed
 
@@ -168,26 +181,29 @@ def test_each_kind_of_status_word_names_a_style_the_terminal_declares(
 
 
 @mark.parametrize(
-    "total, completed, shown",
+    "total, completed, fields, shown",
     [
-        param(879, 369, "369 of 879 passes", id="many"),
-        param(1, 0, "0 of 1 pass", id="one"),
-        param(1_234, 5, "    5 of 1,234 passes", id="thousands"),
-        param(None, 0, "", id="no count")
+        param(879, 369, {}, "369 of 879 passes", id="many"),
+        param(1, 0, {}, "0 of 1 pass", id="one"),
+        param(1_234, 5, {}, "    5 of 1,234 passes", id="thousands"),
+        param(1_561, 369, {"unit": Unit.MONTH}, "  369 of 1,561 months", id="own unit"),
+        param(None, 0, {}, "", id="no count")
     ]
 )
 def test_a_count_names_the_share_done_in_the_width_of_its_total(
     completed : int,
+    fields    : dict[str, Unit],
     shown     : str,
     tasked    : Callable[..., Task],
     total     : int | None
 ):
     """
-    Asserts that the count beside a bar names how much is done of the total
-    in its unit, the count right-aligned in the width of the total, and that
-    a step with no count leaves the slot empty.
+    Asserts that the count beside a bar names how much is done of the
+    total in its unit, or in the unit a step was added with, the count
+    right-aligned in the width of the total, and that a step with no count
+    leaves the slot empty.
     """
-    assert Count(Unit.PASS).render(tasked(total, completed)).plain == shown
+    assert Count(Unit.PASS).render(tasked(total, completed, **fields)).plain == shown
 
 
 @mark.parametrize(
@@ -322,24 +338,30 @@ def said(lines: Iterable[str]) -> list[str]:
 
 @mark.parametrize("width", [60, 80, 120])
 def test_a_fixed_sheet_prints_a_name_too_long_for_its_first_column_above_its_row(
-    drawn : Drawn,
-    width : int
+    catalog : Catalog,
+    drawn   : Drawn,
+    width   : int
 ):
     """
-    Asserts that a sheet printed a row at a time keeps whole each name of a
-    gauge the ERDDAP publishes, on its row where the first column holds it
-    and on a line of its own above the row where the terminal leaves that
-    column too narrow, with every fixed column whole and each row lined up
-    under the names.
+    Asserts that a sheet printed a row at a time keeps whole each name
+    of a gauge the station catalog lists and a count as large as a whole
+    fetch of every NOAA station's readings, the name on its row where the
+    first column holds it and on a line of its own above the row where the
+    terminal leaves that column too narrow, with every fixed column whole
+    and each row lined up under the names.
     """
-    names = Catalog.shipped().erddap[KEY].to_list()
+    names = catalog.stations[KEY].to_list()
     sheet = Sheet.fetches(names)
     lines = drawn(
         indented(sheet),
         *(
             indented(
                 sheet.row(
-                    Item(count=40_101, label=name, rest=("2026-04-27", "2026-10-11"))
+                    Item(
+                        count = 11_300_000,
+                        label = name,
+                        rest  = ("2026-04-27", "2026-10-11")
+                    )
                 )
             )
             for name in names
@@ -347,7 +369,7 @@ def test_a_fixed_sheet_prints_a_name_too_long_for_its_first_column_above_its_row
         width = width
     ).splitlines()
 
-    assert set(names) <= set(" ".join(lines).split())
+    assert {*names, "11,300,000"} <= set(" ".join(lines).split())
     assert {line.index("2026-10-11") for line in lines if "2026-10-11" in line} == {
         lines[0].index("to")
     }
@@ -397,6 +419,21 @@ def test_a_ledger_keeps_each_name_and_each_word_whole_on_a_narrow_terminal(
     cells = " ".join(cell.plain for item in sheet.items for cell in item.cells)
 
     assert set(cells.split()) <= set(drawn(indented(sheet), width=width).split())
+
+
+def test_a_bar_counts_each_item_toward_one_step_once_it_is_done(
+    screened: Callable[..., Screen]
+):
+    """
+    Asserts that a bar counting items toward a step yields each in order,
+    counting one more only once the item before it is done, so the step
+    counts every item once the last is done.
+    """
+    with screened().bar(Unit.MONTH) as drawn:
+        counted = drawn.counting("abc", drawn.add_task("Fetching", total=3))
+        seen    = [(item, drawn.tasks[0].completed) for item in counted]
+
+    assert (seen, drawn.tasks[0].completed) == ([("a", 0), ("b", 1), ("c", 2)], 3)
 
 
 def test_a_bar_holds_each_line_in_its_colors_and_shows_the_newest_six(

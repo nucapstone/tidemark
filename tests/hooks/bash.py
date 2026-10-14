@@ -92,6 +92,66 @@ ADVISORIES = [
         (),
         id = "shallow-fetch-after-a-pipeline-joined-to-a-cd"
     ),
+    param(
+        "cd /tmp; cd /tmp/scratch && git fetch --depth 1 origin",
+        ROOT,
+        (),
+        id = "shallow-fetch-after-an-absolute-cd-following-one-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; cd /tmp/y && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-an-absolute-cd-following-one-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; ls && cd /tmp/y && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-an-absolute-cd-chained-after-a-cd-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; cd /tmp/y && cd - && cd - && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-two-cds-back-returning-to-an-absolute-cd"
+    ),
+    param(
+        "cd /tmp/x; pushd /tmp/y && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-an-absolute-pushd-following-a-cd-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; cd ~ && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-a-cd-home-following-one-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; cd && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-a-bare-cd-following-one-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x && pushd && git stash pop",
+        ROOT,
+        (),
+        id = "stash-pop-after-a-bare-pushd-to-home"
+    ),
+    param(
+        'cd /tmp/x; cd "$HOME" && git stash pop',
+        ROOT,
+        (),
+        id = "stash-pop-after-a-cd-to-a-variable-the-hook-expands"
+    ),
+    param(
+        "cd /tmp/x; ( cd /tmp/y && git stash pop )",
+        ROOT,
+        (),
+        id = "stash-pop-in-a-subshell-after-an-absolute-cd-following-one-that-may-fail"
+    ),
     param("git checkout -b 12/x origin/main", ROOT, (), id="checkout-new-branch"),
     param("git checkout main", ROOT, (), id="checkout-switch"),
     param(
@@ -962,6 +1022,84 @@ DENIALS = [
         "stash",
         id = "stash-after-a-pushd-and-popd"
     ),
+    param(
+        "cd /tmp/x; cd y && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-relative-cd-following-one-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; true || cd /tmp/y && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-cd-the-shell-may-skip-following-one-that-may-fail"
+    ),
+    param(
+        'cd /tmp/x; cd "$S" && git stash pop',
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-cd-to-a-variable-the-hook-leaves-unexpanded"
+    ),
+    param(
+        "cd /tmp/x && cd /tmp/y; cd - && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-cd-back-following-a-cd-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; cd /tmp/y && cd - && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-cd-back-past-an-absolute-cd"
+    ),
+    param(
+        "cd /tmp/x; root=$(cd /tmp/y && pwd) && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-cd-inside-a-command-substitution"
+    ),
+    param(
+        "cd /tmp/x; cat <(cd /tmp/y && ls) && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-cd-inside-a-process-substitution"
+    ),
+    param(
+        "cd /tmp/x; ( cd /tmp/y ) && ( git stash pop )",
+        ROOT,
+        "stash",
+        id = "stash-pop-in-a-subshell-after-a-sibling-subshell-holding-a-cd"
+    ),
+    param(
+        "pushd /tmp/x; pushd /tmp/y && popd && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-popd-past-an-absolute-pushd"
+    ),
+    param(
+        "pushd /tmp/x; pushd /tmp/y; pushd && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-after-a-bare-pushd-keeping-the-mark-of-a-pushd-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; ( git stash pop )",
+        ROOT,
+        "stash",
+        id = "stash-pop-in-a-subshell-after-a-cd-that-may-fail"
+    ),
+    param(
+        "cd /tmp/x; ( cd /tmp/y ) && git stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-once-a-subshell-holding-an-absolute-cd-closes"
+    ),
+    param(
+        "cd /tmp/x; git -C y stash pop",
+        ROOT,
+        "stash",
+        id = "stash-pop-through-a-relative-C-after-a-cd-that-may-fail"
+    ),
     param("git checkout .", ROOT, "pathspec", id="pathspec-checkout-of-dot"),
     param(
         "git checkout -- .",
@@ -1143,10 +1281,18 @@ WORKSPACE_DENIALS = [
 
 
 @mark.parametrize(("command", "cwd", "deny"), DENIALS)
-def test_bash_denies_the_forbidden_forms(command: str, cwd: Path, deny: str):
+def test_bash_denies_the_forbidden_forms(
+    command     : str,
+    cwd         : Path,
+    deny        : str,
+    monkeypatch : MonkeyPatch
+):
     """
-    Pins the `[deny]` key each forbidden command form returns.
+    Pins the `[deny]` key each forbidden command form returns, with `S`
+    cleared, so the hook leaves the `$S` a case names unexpanded.
     """
+    monkeypatch.delenv("S", raising=False)
+
     assert Payload.bash(command, cwd).verdict() == Verdict(deny=deny)
 
 

@@ -1,6 +1,6 @@
 """
-Resolves the checkout a hook matches a written file against, expands a
-written word into the absolute path it names, and maps that file to the rule
+Resolves the checkout a hook matches a written file against, expands
+a written word into the path it names, and maps that file to the rule
 governing it, meaning a denial for any notebook and otherwise the advisory
 of the first pattern its place matches, for the `files` and `bash` hooks.
 It also names the directory each project skill's brief sits under, which the
@@ -100,6 +100,14 @@ class Checkout:
         """
         return self.trees.parent if self.trees else None
 
+    @staticmethod
+    def expanded(word: str | Path) -> Path:
+        """
+        Expands a leading `~` and any `$VAR` in `word` into the path it
+        names, leaving a variable this process does not hold as written.
+        """
+        return Path(expandvars(str(word))).expanduser()
+
     @classmethod
     def holding(cls, path: Path) -> Self:
         """
@@ -124,9 +132,9 @@ class Checkout:
     def resolve(cwd: Path, word: str | Path) -> Path:
         """
         Resolves `word` from `cwd` into the absolute, normalized path it
-        names, expanding a leading `~` and any `$VAR` first.
+        names once `expanded` reads it.
         """
-        return (cwd / Path(expandvars(str(word))).expanduser()).resolve()
+        return (cwd / Checkout.expanded(word)).resolve()
 
     def rule(self, path: Path) -> Verdict:
         """

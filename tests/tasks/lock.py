@@ -142,9 +142,9 @@ def test_a_failing_check_fails_the_task(
         )
     ]
 )
+@mark.usefixtures("calls")
 def test_the_task_leaves_the_lockfile_as_it_found_it(
     audited     : Copy,
-    calls       : Calls,
     held        : str,
     locking     : str,
     monkeypatch : MonkeyPatch,

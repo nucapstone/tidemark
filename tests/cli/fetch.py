@@ -6,24 +6,28 @@ it reads or asks for and the table it writes, and the names and the answers
 each refuses.
 """
 
-from collections.abc    import Callable
-from common.cli         import Step, invoke
+from collections.abc    import Callable, Iterable
+from common.cli         import CliRun, Step, invoke
 from common.credentials import account, rejection, unavailable
 from common.granules    import Archive, listed
+from common.series      import saved_levels, whole_month
+from common.services    import Answering
 from concurrent.futures import ThreadPoolExecutor
 from importlib          import import_module
 from pyarrow            import ArrowInvalid
-from pytest             import MonkeyPatch, fixture, mark
+from pytest             import MonkeyPatch, fixture, mark, param
 from re                 import escape, search
 from requests           import HTTPError
 from threading          import Barrier
-from unittest.mock      import MagicMock
+from unittest.mock      import MagicMock, Mock, call
 
+from tidemark.cli.fetch         import estimated
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import KEY
-from tidemark.gauges.series     import Extent, Fetch, Series
+from tidemark.gauges.ranges     import Extent, Range
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Series
 from tidemark.identity.logs     import pool
-from tidemark.identity.terminal import Unit
+from tidemark.identity.terminal import Notice, Unit
 from tidemark.storage.store     import Store
 from tidemark.swot.schemas      import Granule, Listing
 
@@ -32,29 +36,24 @@ type Searching = Callable[..., None]
 
 
 @fixture
-def archive(
-    archive      : Archive,
-    authenticate : MagicMock,
-    data         : Store,
-    monkeypatch  : MonkeyPatch
-) -> Archive:
+def archive(archive: Archive, authenticate: MagicMock, landing: Store) -> Archive:
     """
     Takes the stand-in for PO.DAAC's archive and points every source of a
     login at a login Earthdata accepts, with every fetch landing under the
-    test's own data root, run from the folder holding it, so the folder a
-    closing names reads `data/swot/...` on one line.
+    test's own data root.
     """
     authenticate.return_value = account(token="token")
-    monkeypatch.chdir(data.root.parent)
 
     return archive
 
 
 @fixture
-def fetching(monkeypatch: MonkeyPatch) -> list[Asked]:
+def fetching(landing: Store, monkeypatch: MonkeyPatch) -> list[Asked]:
     """
-    Stands in for each series' fetch, so the command runs without a request
-    reaching the ERDDAP.
+    Stands in for each gauge's fetch from the ERDDAP and for the months a
+    NOAA station asks for and saves, so the command runs without a request
+    reaching either service, with every fetch landing under the test's own
+    data root.
 
     Returns:
         The station and the refresh each fetch was given, in the order the
@@ -62,7 +61,7 @@ def fetching(monkeypatch: MonkeyPatch) -> list[Asked]:
     """
     asked: list[Asked] = []
 
-    def fetch(series: Series, *, refresh: bool) -> Fetch:
+    def fetch(series: ErddapSeries, *, refresh: bool) -> Fetch:
         """
         Records what `series` was fetched with and returns a fetch of it
         that added one reading.
@@ -70,7 +69,23 @@ def fetching(monkeypatch: MonkeyPatch) -> list[Asked]:
         asked.append((series.station, refresh))
         return landed(series)
 
-    monkeypatch.setattr(Series, "fetch", fetch)
+    def months(series: CoopsSeries, *, refresh: bool) -> list[Range]:
+        """
+        Records what `series` was asked with and names one month for it.
+        """
+        asked.append((series.station, refresh))
+        return [whole_month(2025, 6)]
+
+    def save(self: CoopsSeries, months: Iterable[Range]) -> Fetch:
+        """
+        Reads each month it is handed and returns a fetch of the station
+        that added one reading for each.
+        """
+        return landed(self, added=len(list(months)))
+
+    monkeypatch.setattr(CoopsSeries, "months", months)
+    monkeypatch.setattr(CoopsSeries, "save", save)
+    monkeypatch.setattr(ErddapSeries, "fetch", fetch)
 
     return asked
 
@@ -82,6 +97,20 @@ def granules() -> list[Granule]:
     any.
     """
     return listed(214, 242)
+
+
+@fixture
+def landing(data: Store, monkeypatch: MonkeyPatch) -> Store:
+    """
+    Lands every fetch under the test's own data root, run from the folder
+    holding it, so the folder a ledger names reads `data/...` on one line.
+
+    Returns:
+        `data`.
+    """
+    monkeypatch.chdir(data.root.parent)
+
+    return data
 
 
 @fixture
@@ -124,15 +153,24 @@ def threaded(monkeypatch: MonkeyPatch):
     monkeypatch.setattr(import_module("tidemark.cli.fetch"), "pool", ThreadPoolExecutor)
 
 
-def landed(series: Series) -> Fetch:
+def estimate(result: CliRun) -> str:
     """
-    Writes a fetch of `series` that added one reading to a series holding
-    none before it.
+    Reads what a gauge fetch prints above its ledger's column names, which
+    is the notice naming about how long its months from NOAA take, as one
+    line, or nothing where it prints none.
+    """
+    return result.unwrapped.partition("gauge fetched from to")[0].strip()
+
+
+def landed(series: Series, *, added: int = 1) -> Fetch:
+    """
+    Writes a fetch of `series` that added `added` readings to a series
+    holding none before it.
     """
     return Fetch(
-        added     = 1,
+        added     = added,
         directory = series.directory,
-        extent    = Extent(first=None, last=None, rows=1),
+        extent    = Extent(first=None, last=None, rows=added),
         station   = series.station
     )
 
@@ -171,50 +209,209 @@ def ledger(
 @mark.parametrize(
     "failure",
     [
-        ArrowInvalid("Parquet magic bytes not found in footer"),
-        HTTPError("502 Server Error: Bad Gateway")
-    ],
-    ids = ["not parquet", "refused"]
+        param(
+            ArrowInvalid("Parquet magic bytes not found in footer"),
+            id = "not parquet"
+        ),
+        param(HTTPError("502 Server Error: Bad Gateway"), id="refused")
+    ]
 )
+@mark.parametrize(
+    "kind, method, station",
+    [
+        param(ErddapSeries, "fetch", "USGS_tide_Saco_ME", id="erddap"),
+        param(CoopsSeries, "months", "NWLON_8418150", id="noaa")
+    ]
+)
+@mark.usefixtures("fetching")
 def test_fetch_names_a_gauge_that_failed_and_fetches_every_other(
     failure     : Exception,
-    monkeypatch : MonkeyPatch
+    kind        : type,
+    method      : str,
+    monkeypatch : MonkeyPatch,
+    station     : str
 ):
     """
     Asserts that a gauge whose fetch the server refused, or answered with a
     file that is not Parquet, is named on a failure line of its own, beside
-    the fetch that tries it again, while every gauge after it is still
-    fetched and printed, and that the command then exits 1.
+    the fetch that tries it again, while every other gauge is still fetched
+    and printed, a NOAA station's as much as one fetched from the ERDDAP,
+    and that the command then exits 1.
     """
-    def fetch(series: Series, *, refresh: bool) -> Fetch:
+    def fail(series: CoopsSeries | ErddapSeries, **_: object) -> Fetch:
         """
-        Fails the Saco gauge and fetches any other.
+        Fails the fetch of the gauge `station` names as its service did, and
+        fetches any other.
         """
-        if series.station == "USGS_tide_Saco_ME":
+        if series.station == station:
             raise failure
         return landed(series)
 
-    monkeypatch.setattr(Series, "fetch", fetch)
-    result = invoke("fetch", "gauges", "USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME")
+    monkeypatch.setattr(kind, method, fail)
+    result = invoke("fetch", "gauges", station, "Hohonu_tide_Bath_ME")
 
     assert result.code == 1
     assert result.reported == (
-        f"Failed ▌ USGS_tide_Saco_ME {failure} · mise run data:fetch:gauges -- "
-        "USGS_tide_Saco_ME"
+        f"Failed ▌ {station} {failure} · mise run data:fetch:gauges -- {station}"
     )
     assert "Fetched Hohonu_tide_Bath_ME 1" in result.unwrapped
-    assert "USGS_tide_Saco_ME" not in result.unwrapped
+    assert station not in result.unwrapped
+
+
+@mark.parametrize(
+    "months, reason",
+    [
+        param(1, "1 month to fetch, about 0:01:00", id="one"),
+        param(1561, "1,561 months to fetch, about 0:17:00", id="every station")
+    ]
+)
+def test_a_fetch_names_about_how_long_its_months_from_noaa_take(
+    months : int,
+    reason : str
+):
+    """
+    Asserts that the notice a fetch prints before asking NOAA for its months
+    names how many there are and about how long they take, at the pace a
+    whole fetch of every NOAA station measured.
+    """
+    assert estimated(months) == Notice(item="CO-OPS", reason=reason)
 
 
 @mark.usefixtures("fetching")
-def test_fetch_counts_gauges_in_its_progress_bar(opened: list[Step]):
+def test_fetch_names_how_long_noaa_takes_before_asking_for_stations_holding_nothing():
     """
-    Asserts that the bar a gauge fetch draws counts every gauge it fetches,
-    under `Fetching`.
+    Asserts that a fetch of NOAA stations holding no month prints how many
+    months it asks NOAA for and about how long they take.
     """
-    invoke("fetch", "gauges", "USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME")
+    result = invoke(
+        "fetch",
+        "gauges",
+        "NWLON_8418150",
+        "8419317",
+        "Hohonu_tide_Bath_ME"
+    )
 
-    assert opened == [("Fetching", 2, Unit.GAUGE)]
+    assert estimate(result) == "Notice ▌ CO-OPS 2 months to fetch, about 0:01:00"
+
+
+@mark.parametrize(
+    "flags, line",
+    [
+        param([], "", id="holding a month"),
+        param(
+            ["--refresh"],
+            "Notice ▌ CO-OPS 1 month to fetch, about 0:01:00",
+            id = "refresh"
+        )
+    ]
+)
+@mark.usefixtures("clone", "fetching")
+def test_fetch_names_how_long_a_station_holding_a_month_takes_under_refresh_alone(
+    answering : Answering,
+    catalog   : Catalog,
+    flags     : list[str],
+    line      : str
+):
+    """
+    Asserts that a fetch of a NOAA station already holding a month prints no
+    estimate unless `--refresh` asks for its whole series again.
+    """
+    saved_levels(
+        answering,
+        whole_month(2025, 6),
+        catalog.series("NWLON_8418150")[0],
+        ("2025-06-01 00:00", 1.0, "v")
+    )
+
+    assert estimate(invoke("fetch", "gauges", *flags, "NWLON_8418150")) == line
+
+
+@mark.usefixtures("clone", "fetching")
+def test_fetch_names_how_long_noaa_takes_where_any_station_holds_nothing(
+    answering : Answering,
+    catalog   : Catalog
+):
+    """
+    Asserts that a fetch of a NOAA station holding a month beside one
+    holding none prints the estimate for the months both ask NOAA for.
+    """
+    saved_levels(
+        answering,
+        whole_month(2025, 6),
+        catalog.series("NWLON_8418150")[0],
+        ("2025-06-01 00:00", 1.0, "v")
+    )
+
+    assert estimate(invoke("fetch", "gauges", "NWLON_8418150", "8419317")) == (
+        "Notice ▌ CO-OPS 2 months to fetch, about 0:01:00"
+    )
+
+
+@mark.usefixtures("clone", "fetching")
+def test_fetch_names_how_long_noaa_takes_once_a_station_records_another_request(
+    answering : Answering,
+    catalog   : Catalog
+):
+    """
+    Asserts that a fetch of a NOAA station holding a month under another
+    request than it is fetched with prints the estimate, since NOAA is asked
+    for the station's whole record again.
+    """
+    portland = catalog.series("NWLON_8418150")[0]
+    saved_levels(
+        answering,
+        whole_month(2025, 6),
+        portland,
+        ("2025-06-01 00:00", 1.0, "v")
+    )
+    manifest = Store.manifest(portland.directory)
+    manifest.write_text(manifest.read_text().replace('"stnd"', '"mllw"'))
+
+    assert estimate(invoke("fetch", "gauges", "NWLON_8418150")) == (
+        "Notice ▌ CO-OPS 1 month to fetch, about 0:01:00"
+    )
+
+
+@mark.usefixtures("fetching")
+def test_fetch_names_no_estimate_where_no_month_is_asked_for(monkeypatch: MonkeyPatch):
+    """
+    Asserts that a fetch of a NOAA station holding nothing prints no
+    estimate where the station asks NOAA for no month.
+    """
+    monkeypatch.setattr(CoopsSeries, "months", lambda series, *, refresh: [])
+
+    assert estimate(invoke("fetch", "gauges", "NWLON_8418150")) == ""
+
+
+@mark.parametrize(
+    "gauges, steps",
+    [
+        param(
+            ["USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME"],
+            [("Fetching", 2, Unit.GAUGE)],
+            id = "erddap"
+        ),
+        param(
+            ["Hohonu_tide_Bath_ME", "NWLON_8418150"],
+            [("Fetching", 2, Unit.GAUGE), ("Fetching", 1, Unit.MONTH)],
+            id = "noaa"
+        )
+    ]
+)
+@mark.usefixtures("fetching")
+def test_fetch_counts_gauges_and_noaa_months_in_its_progress_bar(
+    gauges : list[str],
+    opened : list[Step],
+    steps  : list[Step]
+):
+    """
+    Asserts that the bar a gauge fetch draws counts every gauge it fetches
+    under `Fetching`, beside a second row counting the months it asks NOAA
+    for wherever it asks for any.
+    """
+    invoke("fetch", "gauges", *gauges)
+
+    assert opened == steps
 
 
 def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
@@ -222,13 +419,16 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
 ):
     """
     Asserts that each gauge named on the command line is fetched once,
-    however often it is named, with the refresh the flag gives, and that the
-    row each fetch lands as prints under the column names in the order the
-    gauges were first named.
+    however often it is named, with the refresh the flag gives, a NOAA
+    station through the months it asks for, and that the row each fetch
+    lands as prints under the column names in the order the gauges were
+    first named, every gauge fetched from the ERDDAP ahead of every NOAA
+    station.
     """
     result = invoke(
         "fetch",
         "gauges",
+        "NWLON_8418150",
         "USGS_tide_Saco_ME",
         "Hohonu_tide_Bath_ME",
         "USGS_tide_Saco_ME",
@@ -236,17 +436,17 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
     )
 
     assert result.code == 0
-    assert result.errors == ""
-    assert [line.rstrip() for line in result.output.splitlines()[2:4]] == [
-        f"  Fetched   {station:<19}{' ' * 11}1"
-        for station in ("USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME")
+    assert [line.rstrip() for line in result.output.splitlines()[3:6]] == [
+        f"  Fetched   {station:<19}{' ' * 12}1"
+        for station in ("USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME", "NWLON_8418150")
     ]
     assert search(
-        r" 2 \d+:\d\d:\d\d Read tidemark\.fyi/sources/series$",
+        r" 3 \d+:\d\d:\d\d Read tidemark\.fyi/sources/series$",
         result.unwrapped
     )
     assert sorted(fetching) == [
         ("Hohonu_tide_Bath_ME", True),
+        ("NWLON_8418150", True),
         ("USGS_tide_Saco_ME", True)
     ]
 
@@ -413,39 +613,32 @@ def test_fetching_refuses_a_login_earthdata_rejects(authenticate: MagicMock):
     )
 
 
-def test_fetch_fetches_two_gauges_at_a_time(monkeypatch: MonkeyPatch):
+def test_fetch_fetches_two_gauges_at_a_time(catalog: Catalog, monkeypatch: MonkeyPatch):
     """
-    Asserts that the gauges are fetched through a pool of two workers, and
+    Asserts that the gauges fetched from the ERDDAP go through a pool of
+    two workers beside a pool of the default size for the NOAA stations, and
     that two fetches run at once, each waiting for the other to start before
     either finishes.
     """
-    sizes  = []
     paired = Barrier(2, timeout=10)
+    pools  = Mock(wraps=ThreadPoolExecutor)
 
-    class Pool(ThreadPoolExecutor):
-        """
-        A pool recording how many workers it was opened with.
-        """
-
-        def __init__(self, max_workers: int):
-            """
-            Records `max_workers` and opens the pool.
-            """
-            sizes.append(max_workers)
-            super().__init__(max_workers)
-
-    def fetch(series: Series, **_) -> Fetch:
+    def fetch(series: ErddapSeries, **_) -> Fetch:
         """
         Waits for a second fetch to join this one.
         """
         paired.wait()
         return landed(series)
 
-    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "ThreadPoolExecutor", Pool)
-    monkeypatch.setattr(Series, "fetch", fetch)
+    monkeypatch.setattr(
+        import_module("tidemark.cli.fetch"),
+        "ThreadPoolExecutor",
+        pools
+    )
+    monkeypatch.setattr(ErddapSeries, "fetch", fetch)
 
-    assert invoke("fetch", "gauges", *Catalog.shipped().erddap[KEY][:4]).code == 0
-    assert sizes == [2]
+    assert invoke("fetch", "gauges", *catalog.low_cost[KEY][:4]).code == 0
+    assert pools.call_args_list == [call(2), call()]
 
 
 @mark.usefixtures("listing", "threaded")
@@ -505,37 +698,37 @@ def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
     assert archive.asked == []
 
 
-def test_fetch_refuses_a_gauge_the_erddap_publishes_no_series_for(
-    fetching: list[Asked]
+def test_fetch_refuses_a_name_the_station_catalog_does_not_list(
+    catalog  : Catalog,
+    fetching : list[Asked]
 ):
     """
-    Asserts that a name the catalog files no ERDDAP series under, a NOAA
-    station among them, exits 1 on a failure line naming it, over the gauges
-    the ERDDAP does publish, and that nothing is fetched, not even the names
-    it knows.
+    Asserts that a name the station catalog does not list exits 1 on a
+    failure line naming it, over the gauges the catalog does list, and that
+    nothing is fetched, not even the names the catalog lists.
     """
-    result = invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_8418150")
+    result = invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_0000000")
 
     assert result.code == 1
     assert result.reported == (
-        "Failed ▌ NWLON_8418150 no series on the ERDDAP · mise run "
-        f"data:fetch:gauges -- GAUGE Gauges {' '.join(Catalog.shipped().erddap[KEY])}"
+        "Failed ▌ NWLON_0000000 not in the station catalog · mise run "
+        f"data:fetch:gauges -- GAUGE Gauges {' '.join(catalog.stations[KEY])}"
     )
     assert fetching == []
 
 
-def test_fetch_without_a_name_fetches_every_gauge_the_erddap_publishes_whole(
-    fetching: list[Asked]
+def test_fetch_without_a_name_fetches_every_gauge_the_catalog_lists(
+    catalog  : Catalog,
+    fetching : list[Asked]
 ):
     """
-    Asserts that naming no gauge fetches every gauge whose series the
-    NERACOOS ERDDAP publishes, each from its first reading and without
-    a refresh.
+    Asserts that naming no gauge fetches every gauge the station catalog
+    lists, the NOAA stations among them, each without a refresh.
     """
     invoke("fetch", "gauges")
 
     assert sorted(fetching) == [
-        (station, False) for station in sorted(Catalog.shipped().erddap[KEY])
+        (station, False) for station in sorted(catalog.stations[KEY])
     ]
 
 

@@ -30,6 +30,7 @@ dependencies    = [
     "pyyaml",
     "requests",
     "rich",
+    "tenacity",
     "xarray"
 ]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against the water levels Maine's tide gauges record."
@@ -98,6 +99,9 @@ branch    = true
 data_file = ".cache/coverage/data"
 source    = [".claude/drafts", ".claude/hooks", "src/tidemark"]
 
+[tool.hatch.build]
+dev-mode-dirs = [".mise/tasks/gha", "src"]
+
 [tool.hatch.build.targets.sdist]
 only-include = [
     ".claude",
@@ -112,8 +116,7 @@ only-include = [
 ]
 
 [tool.hatch.build.targets.wheel]
-dev-mode-dirs = [".mise/tasks/gha", "src"]
-packages      = ["src/tidemark"]
+packages = ["src/tidemark"]
 
 [tool.prose]
 target-version = "3.14"

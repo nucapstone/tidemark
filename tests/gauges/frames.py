@@ -18,6 +18,7 @@ from pytest           import mark, param, raises
 from tidemark.gauges         import frames
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import QartodFlag, SeriesSchema, TableSchema
+from tidemark.geodesy.datums import Datum
 from tidemark.swot           import frames as swot_frames
 
 
@@ -79,19 +80,48 @@ def test_a_series_holds_each_instant_to_the_microsecond_in_utc():
 
 @mark.parametrize(
     "stray",
-    [{"qartod_qc_rollup": [1, 5]}, {"navd88_feet": [0.85, 0.67]}],
-    ids = ["unknown-flag", "undeclared-column"]
+    [
+        param({"qartod_qc_rollup": [1, 5]}, id="unknown-flag"),
+        param({"coops_flat_tolerance": [0, 2]}, id="unknown-noaa-flag"),
+        param({"coops_outliers_or_inferred": [0, -1]}, id="negative-noaa-count"),
+        param({"navd88_feet": [0.85, 0.67]}, id="undeclared-column")
+    ]
 )
 def test_a_series_refuses_a_code_or_a_column_it_does_not_declare(
     stray: dict[str, list[object]]
 ):
     """
-    Asserts that a flag code outside the ones QARTOD sets and a column the
-    schema never declared both fail, so a server that starts writing either
-    raises rather than handing a later step a value it cannot read.
+    Asserts that a flag code outside the ones QARTOD or NOAA sets, a
+    negative count of outlying samples, and a column the schema never
+    declared each fail, so a server that starts writing any of them raises
+    rather than handing a later step a value it cannot read.
     """
     with raises(SchemaError):
         SeriesSchema.validate(readings(**stray))
+
+
+def test_a_series_leads_on_the_station_the_instant_and_each_elevation():
+    """
+    Asserts that a series' columns open on the station, the instant, the
+    elevation above NAVD 88, the one above mean lower low water, and the one
+    above the station datum, ahead of every flag and the rest.
+    """
+    assert SeriesSchema.columns()[:5] == [
+        "station", "time", "navd88_meters", "mllw_meters", "stnd_meters"
+    ]
+
+
+def test_each_elevation_column_names_the_datum_it_sits_on():
+    """
+    Asserts that the metadata of each elevation column names the datum its
+    heights sit above, which is how a NOAA station's series finds the column
+    its heights on the catalog's datum land in.
+    """
+    assert SeriesSchema.elevations() == {
+        Datum.MLLW : "mllw_meters",
+        Datum.NAVD : "navd88_meters",
+        Datum.STND : "stnd_meters"
+    }
 
 
 @mark.parametrize(
@@ -99,6 +129,7 @@ def test_a_series_refuses_a_code_or_a_column_it_does_not_declare(
     [
         ("anchor",    "no"),
         ("coops_id",  "84X8150"),
+        ("datum",     "NAVD88"),
         ("latitude",  12.0),
         ("longitude", 12.0),
         ("sensor",    "laser"),
@@ -107,18 +138,17 @@ def test_a_series_refuses_a_code_or_a_column_it_does_not_declare(
     ]
 )
 def test_the_schema_refuses_a_value_its_column_does_not_accept(
-    column : str,
-    value  : object
+    catalog : Catalog,
+    column  : str,
+    value   : object
 ):
     """
     Asserts that each column refuses a value outside the set it accepts, so
     a service that starts reporting something new fails the rebuild rather
     than writing the new value into the table unread.
     """
-    with raises(ValidationError):
-        Catalog(
-            stations = Catalog.shipped().stations.with_columns(lit(value).alias(column))
-        )
+    with raises(ValidationError, match=f"'{column}'"):
+        Catalog(stations=catalog.stations.with_columns(lit(value).alias(column)))
 
 
 @mark.parametrize(
@@ -140,24 +170,26 @@ def test_every_column_of_every_table_carries_a_description(column: Column):
     assert column.description
 
 
-def test_the_schema_fills_a_supplied_column_the_table_lost():
+def test_the_schema_fills_a_supplied_column_the_table_lost(catalog: Catalog):
     """
     Asserts that a column no service publishes comes back empty rather than
     absent when the file no longer carries it, so every later step reads the
     same columns whatever the file holds.
     """
-    stations = Catalog.shipped().stations.drop("survey_geoid")
+    stations = catalog.stations.drop("survey_geoid")
 
-    assert Catalog(stations=stations).stations["survey_geoid"].null_count() == 30
+    assert Catalog(stations=stations).stations["survey_geoid"].null_count() == len(
+        stations
+    )
 
 
-def test_the_schema_holds_an_empty_survey_column_as_text():
+def test_the_schema_holds_an_empty_survey_column_as_text(catalog: Catalog):
     """
     Asserts that a survey column every gauge leaves empty still reads as
     text, since `read_csv` infers an all-empty column as a float and the
     first date the stakeholder supplies would otherwise change its type.
     """
-    stations = Catalog.shipped().stations
+    stations = catalog.stations
 
     assert stations["survey_date"].dtype == String
     assert stations["survey_method"].dtype == String
@@ -166,12 +198,20 @@ def test_the_schema_holds_an_empty_survey_column_as_text():
 @mark.parametrize(
     "stray",
     [
-        lambda stations: stations.with_columns(lit(1.0).alias("sensor_navd88")),
-        lambda stations: stations.with_columns(lit("nope").alias("latitude"))
-    ],
-    ids = ["unnamed-column", "uncoercible-value"]
+        param(
+            lambda stations: stations.with_columns(lit(1.0).alias("sensor_navd88")),
+            id = "unnamed-column"
+        ),
+        param(
+            lambda stations: stations.with_columns(lit("nope").alias("latitude")),
+            id = "uncoercible-value"
+        )
+    ]
 )
-def test_the_schema_raises_what_it_cannot_coerce_or_name(stray: Callable):
+def test_the_schema_raises_what_it_cannot_coerce_or_name(
+    catalog : Catalog,
+    stray   : Callable
+):
     """
     Asserts that a column the schema never declared and a value it cannot
     coerce both fail, so a mistyped key in a service record and a service
@@ -182,10 +222,10 @@ def test_the_schema_raises_what_it_cannot_coerce_or_name(stray: Callable):
     carries, so one `except` covers the whole schema.
     """
     with raises(ValidationError):
-        Catalog(stations=stray(Catalog.shipped().stations))
+        Catalog(stations=stray(catalog.stations))
 
 
-def test_the_schema_refuses_a_noaa_row_missing_its_station_id():
+def test_the_schema_refuses_a_noaa_row_missing_its_station_id(catalog: Catalog):
     """
     Asserts that a row the CO-OPS metadata API supplied fails without the
     station id NOAA operates it under, since that id is how the station's
@@ -193,30 +233,30 @@ def test_the_schema_refuses_a_noaa_row_missing_its_station_id():
     """
     with raises(ValidationError):
         Catalog(
-            stations = Catalog.shipped().stations.with_columns(
+            stations = catalog.stations.with_columns(
                 lit(None, dtype=String).alias("coops_id")
             )
         )
 
 
-def test_the_schema_refuses_a_station_that_appears_twice():
+def test_the_schema_refuses_a_station_that_appears_twice(catalog: Catalog):
     """
     Asserts that a repeated station id fails, since every later step reads a
     gauge by that key and two rows under one key would read as one.
     """
-    stations = Catalog.shipped().stations
+    stations = catalog.stations
 
     with raises(ValidationError):
         Catalog(stations=stations.head(1).vstack(stations))
 
 
-def test_the_schema_refuses_a_transposed_position():
+def test_the_schema_refuses_a_transposed_position(catalog: Catalog):
     """
     Asserts that a longitude read into the latitude column fails, which is
     what bounding the position to Maine's extent catches rather than any
     claim that a gauge sits where the services place it.
     """
-    stations = Catalog.shipped().stations
-
     with raises(ValidationError):
-        Catalog(stations=stations.with_columns(col("longitude").alias("latitude")))
+        Catalog(
+            stations = catalog.stations.with_columns(col("longitude").alias("latitude"))
+        )

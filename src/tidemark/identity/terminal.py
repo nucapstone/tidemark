@@ -52,6 +52,16 @@ class Bar(Progress):
         self.held: list[Text] = []
         super().__init__(*columns, **settings)
 
+    def counting[T](self, items: Iterable[T], task: TaskID) -> Iterator[T]:
+        """
+        Yields each of `items`, counting one more toward the step `task`
+        names once the item before it is done, which several threads may do
+        toward one step at once.
+        """
+        for item in items:
+            yield item
+            self.advance(task)
+
     def get_renderables(self) -> Iterator[RenderableType]:
         """
         Yields the row of each step, then the newest log lines held.
@@ -197,9 +207,9 @@ class Item(BaseModel, extra="forbid", frozen=True):
 
 class Notice(BaseModel, extra="forbid", frozen=True):
     """
-    Something a command could not read or settle, naming the item and the
-    reason, which `Screen.noted` prints as one line beside a stripe in the
-    cashmere ink.
+    Something a command could not read or settle, or a long wait ahead,
+    naming the item and the reason, which `Screen.noted` prints as one line
+    beside a stripe in the cashmere ink.
     """
 
     item   : str
@@ -422,6 +432,7 @@ class Unit(Enum):
     """
 
     GAUGE   = ("gauge", "gauges")
+    MONTH   = ("month", "months")
     NODE    = ("node", "nodes")
     PASS    = ("pass", "passes")
     STATION = ("station", "stations")
@@ -442,11 +453,13 @@ class Unit(Enum):
 
 class Count(ProgressColumn):
     """
-    Writes how much of a step is done beside its total and its unit, as `369
-    of 879 passes`, the count right-aligned in the width of the total so the
-    slot holds still as it grows. The slot holds 20 cells open, a step with
-    no count leaving it empty, and `Bar` narrows it toward the count where a
-    narrow terminal leaves the row too few.
+    Writes how much of a step is done beside its total and its unit, as
+    `369 of 879 passes`, the count right-aligned in the width of the total
+    so the slot holds still as it grows. A step added with a `unit` of its
+    own counts in it, and every other step in the unit the bar counts. The
+    slot holds 20 cells open, a step with no count leaving it empty, and
+    `Bar` narrows it toward the count where a narrow terminal leaves the row
+    too few.
     """
 
     CELLS: ClassVar[int] = 20
@@ -462,11 +475,13 @@ class Count(ProgressColumn):
         """
         Writes the count, or nothing where the step has no total.
         """
-        if task.total is None or self.unit is None:
+        unit = task.fields.get("unit", self.unit)
+
+        if task.total is None or unit is None:
             return Text("")
 
         total = f"{task.total:,.0f}"
-        named = self.unit.counted(task.total)
+        named = unit.counted(task.total)
 
         return Text(f"{task.completed:>{len(total)},.0f} of {total} {named}")
 
@@ -585,12 +600,13 @@ class Sheet(BaseModel, extra="forbid", frozen=True):
         """
         Sets the names of a ledger whose rows print one at a time as each
         gauge's series lands, the first column as wide as the longest of
-        `names`, then the readings fetched, and the days of the first and
-        the newest reading the series holds.
+        `names`, then the readings fetched, wide enough for the total of a
+        whole fetch of every NOAA station, and the days of the first and the
+        newest reading the series holds.
         """
         return cls(
             heads  = ("gauge", "fetched", "from", "to"),
-            widths = (max(map(len, names)), 9, 10, 10)
+            widths = (max(map(len, names)), 10, 10, 10)
         )
 
     def row(self, item: Item, *, taken: str | None = None) -> Self:

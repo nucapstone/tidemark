@@ -1,0 +1,650 @@
+"""
+Holds the ranges a gauge's directory under `data/gauges/` keeps, one
+file for each, as `Range`, beside `Extent`, how many readings files hold,
+`Ranges`, the bookkeeping both sources share, `ErddapRanges`, the joins,
+tallies, and patches an ERDDAP gauge's ranges take, and `Tally`, the stretch
+a tally counts readings over. `tidemark fetch gauges` writes them through
+`tidemark.gauges.series`.
+"""
+
+from collections.abc import Iterable, Sequence
+from datetime        import UTC, datetime, timedelta
+from enum            import StrEnum
+from itertools       import takewhile
+from more_itertools  import consecutive_groups, minmax
+from operator        import attrgetter
+from pathlib         import Path
+from polars          import DataFrame, Expr, Int64, LazyFrame, all_horizontal, any_horizontal, col, concat, read_parquet
+from polars          import scan_parquet
+from pyarrow.parquet import read_metadata
+from pydantic        import AwareDatetime, BaseModel, model_validator
+from typing          import ClassVar, Self, TYPE_CHECKING
+from urllib.parse    import quote
+
+from tidemark.gauges.frames   import Instant, KEY, SeriesSchema
+from tidemark.pipeline.config import Days
+from tidemark.storage.store   import Request, Store
+
+if TYPE_CHECKING:
+    from tidemark.gauges.series import ErddapRequest
+
+
+class Extent(BaseModel, extra="forbid", frozen=True):
+    """
+    How many readings one or more saved files hold and the instants of
+    the first and the newest, read from the footer each Parquet file ends
+    on, which records the count of rows and, for each group of rows, the
+    smallest and the largest value of every column.
+    """
+
+    first : AwareDatetime | None
+    last  : AwareDatetime | None
+    rows  : int
+
+    @property
+    def days(self) -> tuple[str, str]:
+        """
+        Writes the days of the first and the newest reading, each empty
+        where the files hold no reading.
+        """
+        return (
+            ("", "") if self.first is None else
+            (f"{self.first:%Y-%m-%d}", f"{self.last:%Y-%m-%d}")
+        )
+
+    @classmethod
+    def read(cls, *paths: Path) -> Self:
+        """
+        Reads the footer of each of `paths`, where a group of rows whose
+        footer records no smallest or largest `time` adds its rows but no
+        instant.
+
+        Returns:
+            The extent of every reading the files hold together, with no
+            first or newest instant where they hold none.
+
+        Raises:
+            ArrowInvalid: When a file is not Parquet, such as an answer the
+                          server cut short.
+        """
+        footers = list(map(read_metadata, paths))
+        times   = [
+            footer.row_group(group).column(footer.schema.names.index("time"))
+            for footer in footers
+            for group in range(footer.num_row_groups)
+        ]
+        bounds = [
+            column.statistics
+            for column in times
+            if column.is_stats_set and column.statistics.has_min_max
+        ]
+
+        return cls(
+            first = min((bound.min for bound in bounds), default=None),
+            last  = max((bound.max for bound in bounds), default=None),
+            rows  = sum(footer.num_rows for footer in footers)
+        )
+
+
+class Range(BaseModel, extra="forbid", frozen=True):
+    """
+    The instants one query of a gauge's series covers, or one join of
+    several, from its first instant up to the instant after its last, which
+    name the file its readings are saved in.
+    """
+
+    # `epoch` is 1970-01-01, the instant ERDDAP counts every time from, which
+    # falls before the first reading of any gauge, and `stamp` is the basic format
+    # of ISO 8601, in UTC to the second.
+    epoch : ClassVar[datetime] = datetime.fromtimestamp(0, UTC)
+    stamp : ClassVar[str]      = "%Y%m%dT%H%M%SZ"
+
+    end   : AwareDatetime
+    start : AwareDatetime
+
+    @property
+    def long(self) -> bool:
+        """
+        Reads whether the range spans 30 days or more.
+        """
+        return self.end - self.start >= timedelta(days=30)
+
+    @property
+    def name(self) -> str:
+        """
+        Joins the two instants in the basic format of ISO 8601, separated
+        by the double hyphen ISO 8601-1:2019 permits in place of its usual
+        slash, which a path would read as a directory separator.
+
+        Returns:
+            The name of the file the answer is saved in, such as
+            `20260826T103000Z--20260927T134500Z.parquet`.
+        """
+        return f"{self.start:{self.stamp}}--{self.end:{self.stamp}}.parquet"
+
+    @property
+    def within(self) -> Expr:
+        """
+        Tests whether the time of each reading falls inside the range.
+        """
+        return col("time").is_between(self.start, self.end, closed="left")
+
+    def covers(self, other: Range) -> bool:
+        """
+        Reads whether this range covers every instant `other` covers.
+        """
+        return self.start <= other.start and other.end <= self.end
+
+    @classmethod
+    def from_path(cls, path: Path) -> Self | None:
+        """
+        Reads the range a saved answer's file name records.
+
+        Returns:
+            The range the name joins, or `None` where the name is not one a
+            fetch writes, such as the copy of a file macOS writes under a
+            name opening on `._`, a duplicate named with a trailing number,
+            or a name whose end falls at or before its start.
+        """
+        try:
+            start, end = (
+                datetime.strptime(instant, cls.stamp).replace(tzinfo=UTC)
+                for instant in path.stem.split("--")
+            )
+            return cls(end=end, start=start)
+        except ValueError:
+            return None
+
+    @classmethod
+    def monthly(cls, starts: Iterable[datetime], *, now: datetime) -> list[Self]:
+        """
+        Covers each calendar month opening at one of `starts`, from its
+        first instant up to the next month's, or up to `now` for the month
+        still running, leaving out a month that opens at or after `now`.
+
+        Returns:
+            One range for each month, in order.
+        """
+        return [
+            cls(**month)
+            for month in (
+                DataFrame({"start": sorted(starts)}, schema={"start": Instant})
+                .filter(col("start") < now)
+                .with_columns(
+                    end = col("start").dt.offset_by("1mo").clip(upper_bound=now)
+                )
+                .iter_rows(named=True)
+            )
+        ]
+
+    @staticmethod
+    def now() -> datetime:
+        """
+        Reads the current instant in UTC to the second, the precision a
+        range's name records it to.
+        """
+        return datetime.now(UTC).replace(microsecond=0)
+
+    @classmethod
+    def over(cls, span: Days) -> Self:
+        """
+        Covers every instant of `span`, from the start of its first day to
+        the start of the day after its last.
+
+        Returns:
+            That range.
+
+        Raises:
+            ValueError: When the span ends before the day it starts.
+        """
+        instants = span.ordered().instants
+
+        return cls(end=instants[1], start=instants[0])
+
+    def overlaps(self, other: Range) -> bool:
+        """
+        Reads whether this range and `other` share any instant.
+        """
+        return self.start < other.end and other.start < self.end
+
+    @model_validator(mode="after")
+    def the_range_ends_after_it_starts(self) -> Self:
+        """
+        Raises where the range ends at or before the instant it starts,
+        since such a range covers no instant.
+        """
+        if self.end <= self.start:
+            raise ValueError("a range ends after the instant it starts")
+
+        return self
+
+    @classmethod
+    def whole(cls, end: datetime) -> Self:
+        """
+        Covers a gauge's whole series up to `end`, from `epoch`.
+
+        Returns:
+            That range.
+        """
+        return cls(end=end, start=cls.epoch)
+
+
+class Ranges(BaseModel, extra="forbid", frozen=True):
+    """
+    The ranges of one gauge's series its directory under `data/gauges/`
+    holds, one file for each range beside the `manifest.json` naming the
+    request every range answers.
+    """
+
+    # The suffix a file is written under until it is whole.
+    incomplete: ClassVar[str] = ".part"
+
+    directory: Path
+
+    @property
+    def extent(self) -> Extent:
+        """
+        Reads how many readings the ranges hold and the instants of the
+        first and the newest.
+        """
+        return Extent.read(*self.files)
+
+    @property
+    def files(self) -> list[Path]:
+        """
+        Locates the file of each range the directory holds, in the order
+        `held` gives.
+        """
+        return [self.directory / covered.name for covered in self.held]
+
+    @property
+    def held(self) -> list[Range]:
+        """
+        Reads which ranges the directory holds from the names of the files
+        in it, leaving out every file whose name a fetch does not write,
+        including one an interrupted fetch left under a temporary name.
+
+        Returns:
+            Those ranges in the order of the instants they end on, which is
+            the order they were fetched in, and then of those they start on.
+        """
+        return sorted(
+            (
+                covered
+                for path in self.directory.glob("*.parquet")
+                if (covered := Range.from_path(path)) is not None
+            ),
+            key = attrgetter("end", "start")
+        )
+
+    @property
+    def starts(self) -> list[datetime]:
+        """
+        Lists the first instant of each range the directory holds, in the
+        order `held` gives.
+        """
+        return [covered.start for covered in self.held]
+
+    def holds(self, asked: Range) -> bool:
+        """
+        Reads whether the ranges hold any reading taken inside `asked`.
+        """
+        return not (
+            self.inside(asked)
+                .head(1)
+                .collect()
+                .is_empty()
+        )
+
+    def inside(self, wanted: Range) -> LazyFrame:
+        """
+        Reads every reading taken inside `wanted` from the ranges reaching
+        into it, as `scanned` keeps them.
+
+        Returns:
+            Those readings, not yet read from disk.
+        """
+        return self.scanned(
+            [covered for covered in self.held if covered.overlaps(wanted)]
+        ).filter(wanted.within)
+
+    def keep(self, asked: Range) -> Extent | None:
+        """
+        Keeps the answer to `asked` that `unfinished` names as a range the
+        directory holds, and removes each range that a range fetched after
+        it covers entirely, since `scanned` keeps none of its readings.
+
+        The answer is renamed only once its footer reads as Parquet, so
+        neither an interrupted fetch nor an answer cut short leaves a file
+        under a name a later fetch reads as a range. An answer holding no
+        reading is set aside where the ranges hold readings inside `asked`,
+        since those readings would otherwise read as removed.
+
+        Returns:
+            How many readings the answer holds and the instants of its first
+            and newest, or `None` where the answer was set aside.
+
+        Raises:
+            ArrowInvalid: When the answer is not Parquet.
+        """
+        partial = self.unfinished(asked)
+        answer  = Extent.read(partial)
+
+        if not answer.rows and self.holds(asked):
+            partial.unlink()
+            return None
+
+        partial.replace(self.directory / asked.name)
+        held = self.held
+
+        for order, older in enumerate(held):
+            if any(later.covers(older) for later in held[order + 1:]):
+                (self.directory / older.name).unlink()
+
+        return answer
+
+    def prepare(self, request: Request):
+        """
+        Readies the directory for `request`, which empties it where its
+        `manifest.json` is missing or records another request, and removes
+        every file an earlier fetch left under a temporary name.
+        """
+        Store.prepare(self.directory, request)
+
+        for stale in self.directory.glob(f"*{self.incomplete}"):
+            stale.unlink()
+
+    def scanned(self, ranges: Sequence[Range]) -> LazyFrame:
+        """
+        Reads the files `ranges` names as one table, keeping each reading
+        only where no range after its own in `ranges` covers its instant.
+
+        An empty series leads the table, so every column the schema declares
+        is present and an empty list of ranges reads as no reading at all.
+
+        Args:
+            ranges: The ranges to read, in the order they were fetched in.
+
+        Returns:
+            The readings, not yet read from disk.
+        """
+        return concat(
+            [
+                SeriesSchema.empty().lazy(),
+                *(
+                    scan_parquet(self.directory / covered.name).remove(
+                        self.superseded(order, ranges)
+                    )
+                    for order, covered in enumerate(ranges)
+                )
+            ],
+            how = "diagonal_relaxed"
+        ).drop(KEY)
+
+    @staticmethod
+    def superseded(order: int, ranges: Sequence[Range]) -> Expr:
+        """
+        Tests whether a reading of the range at `order` in `ranges` falls
+        inside a range after it, which `scanned` reads that instant from.
+        """
+        return any_horizontal(
+            False,
+            *(
+                later.within
+                for later in ranges[order + 1:]
+                if later.overlaps(ranges[order])
+            )
+        )
+
+    def unfinished(self, asked: Range) -> Path:
+        """
+        Names the temporary file the file of `asked` is written under until
+        it is whole.
+        """
+        return self.directory / f"{asked.name}{self.incomplete}"
+
+
+class ErddapRanges(Ranges):
+    """
+    The ranges of one gauge's series the NERACOOS ERDDAP answered with,
+    which a fetch saves, joins on disk once they are due, compares with the
+    ERDDAP's tallies, and patches day by day.
+    """
+
+    @property
+    def due(self) -> Range | None:
+        """
+        Decides whether the ranges shorter than 30 days saved since the
+        newest one spanning 30 days or more are due to be joined into
+        one, which they are once they span 30 days together or number 30,
+        bounding how many files a gauge keeps however often it is fetched.
+
+        Returns:
+            The range from the first instant those ranges cover to the last,
+            or `None` where they are not yet due.
+        """
+        recent = list(
+            takewhile(lambda covered: not covered.long, reversed(self.held))
+        )
+
+        if not recent:
+            return None
+
+        joined = Range(
+            end   = recent[0].end,
+            start = min(covered.start for covered in recent)
+        )
+
+        return joined if joined.long or len(recent) >= 30 else None
+
+    def changed(self, now: datetime, request: ErddapRequest) -> list[Range]:
+        """
+        Finds the days whose readings on the NERACOOS ERDDAP differ from the
+        ones the directory holds, comparing the tally of each month and then
+        the tally of each day from the first month that differs up to `now`,
+        so a reading that reaches the ERDDAP late or one it revises is found
+        wherever it falls.
+
+        Returns:
+            Each run of consecutive days that differ as one range, in the
+            order the runs fall, and none where every month agrees.
+
+        Raises:
+            HTTPError: When the server refuses a tally, as
+                       `ErddapRequest.tally` sets out.
+        """
+        months = self.differ(Tally.MONTH, request, Range.whole(now))
+
+        if not months:
+            return []
+
+        days = self.differ(Tally.DAY, request, Range(end=now, start=months[0]))
+
+        return [
+            Range(end=last + timedelta(days=1), start=first)
+            for first, last in map(minmax, consecutive_groups(days, datetime.toordinal))
+        ]
+
+    def differ(
+        self,
+        every   : Tally,
+        request : ErddapRequest,
+        wanted  : Range
+    ) -> list[datetime]:
+        """
+        Compares the ERDDAP's tally of each day or month of `wanted` with
+        the one the directory's readings make.
+
+        Returns:
+            The first instant of each day or month whose count, or whose mean
+            of any column `request.averaged` names, differs, in order.
+        """
+        joined = request.tally(wanted, every).join(
+            self.tally(every, request, wanted),
+            coalesce = True,
+            how      = "full",
+            on       = "time",
+            suffix   = "_held"
+        )
+        # Two means of the same readings agree to within rounding.
+        same = all_horizontal(
+            col("count").eq_missing(col("count_held")),
+            *(
+                col(name).is_close(f"{name}_held", abs_tol=1e-9, rel_tol=0).fill_null(
+                    col(name).is_null() & col(f"{name}_held").is_null()
+                )
+                for name in request.averaged
+            )
+        )
+
+        return joined.filter(~same).sort("time")["time"].to_list()
+
+    def join(self, due: Range, request: ErddapRequest):
+        """
+        Writes the readings of every range `due` covers into one file
+        named for it, keeping each reading `scanned` keeps and the columns
+        `request` asks for, and removes the ranges it replaces, asking the
+        ERDDAP for nothing.
+
+        The file is written through `write`, so an interrupted join leaves
+        every range it read in place.
+        """
+        covered = [each for each in self.held if due.covers(each)]
+        self.write(due, self.scanned(covered), request)
+
+        for each in covered:
+            if each != due:
+                (self.directory / each.name).unlink()
+
+    def patch(self, request: ErddapRequest, span: Range) -> int:
+        """
+        Asks the NERACOOS ERDDAP for every reading inside `span` again and
+        writes the answer into the files the directory holds, each reading
+        into the file `scanned` reads its instant from, so a day the ERDDAP
+        added a reading to or revised reads as it now answers, with no range
+        of its own.
+
+        Each file is rewritten through `write`. An answer holding no reading
+        is set aside, since the readings it covers would otherwise read
+        as removed.
+
+        Returns:
+            How many readings the answer holds.
+
+        Raises:
+            ArrowInvalid : When the answer is not Parquet.
+            HTTPError    : When the server refuses the query, as
+                           `ErddapRequest.save` sets out.
+            RetryError   : When the server still answers a status the
+                           session retries once its last retry has run.
+        """
+        partial = self.unfinished(span)
+        request.save(span, partial)
+
+        try:
+            # pyarrow raises `ArrowInvalid` on an answer that is not Parquet.
+            fresh = read_parquet(partial, use_pyarrow=True)
+        finally:
+            partial.unlink()
+
+        if fresh.is_empty():
+            return 0
+
+        held = self.held
+
+        for order, covered in enumerate(held):
+            if not covered.overlaps(span):
+                continue
+
+            owned = span.within & covered.within & ~self.superseded(order, held)
+            self.write(
+                covered,
+                concat(
+                    [
+                        scan_parquet(self.directory / covered.name).remove(owned),
+                        fresh.lazy().filter(owned)
+                    ],
+                    how = "diagonal_relaxed"
+                ).sort("time"),
+                request
+            )
+
+        return fresh.height
+
+    def save(self, asked: Range, request: ErddapRequest) -> Extent | None:
+        """
+        Saves the NERACOOS ERDDAP's answer to `asked`, which `request` asks
+        for, as a range the directory holds, once `prepare` has readied the
+        directory for it, as `keep` sets out.
+
+        Returns:
+            How many readings the answer holds and the instants of its first
+            and newest, or `None` where the answer was set aside.
+
+        Raises:
+            ArrowInvalid : When the answer is not Parquet.
+            HTTPError    : When the server refuses the query, as
+                           `ErddapRequest.save` sets out.
+            RetryError   : When the server still answers a status the
+                           session retries once its last retry has run.
+        """
+        self.prepare(request)
+        request.save(asked, self.unfinished(asked))
+
+        return self.keep(asked)
+
+    def tally(self, every: Tally, request: ErddapRequest, wanted: Range) -> DataFrame:
+        """
+        Counts the readings with an elevation each day or month of `wanted`
+        holds and averages there each column `request.averaged` names,
+        as the ERDDAP's `orderByCount` and `orderByMean` do, reading each
+        instant from the range `scanned` keeps it from.
+
+        Returns:
+            One row for each day or month holding a reading, its first
+            instant beside `count` and each column's mean.
+        """
+        return (
+            self.inside(wanted)
+                .with_columns(col("navd88_meters").fill_nan(None))
+                .group_by(col("time").dt.truncate(every.polars).cast(Instant))
+                .agg(
+                    *(col(name).mean() for name in request.averaged),
+                    count = col("navd88_meters").count().cast(Int64)
+                )
+                .collect()
+        )
+
+    def write(self, covered: Range, readings: LazyFrame, request: ErddapRequest):
+        """
+        Writes `readings` as the file of `covered`, carrying the columns
+        `request` asks for, under the name `unfinished` gives until the file
+        is whole and then under its own.
+        """
+        partial = self.unfinished(covered)
+        readings.select(request.variables).sink_parquet(partial)
+        partial.replace(self.directory / covered.name)
+
+
+class Tally(StrEnum):
+    """
+    The stretch of time a tally counts readings over, each named as the
+    ERDDAP's `orderBy` filters round an instant to it.
+    """
+
+    DAY   = "1day"
+    MONTH = "1month"
+
+    @property
+    def polars(self) -> str:
+        """
+        Names the same stretch as `Expr.dt.truncate` reads it.
+        """
+        return {Tally.DAY: "1d", Tally.MONTH: "1mo"}[self]
+
+    def filter(self, kind: str) -> str:
+        """
+        Writes the ERDDAP filter `kind`, such as `orderByCount`, over this
+        stretch, as the query string of an address carries it.
+        """
+        return quote(f'{kind}("time/{self}")', safe="()/")

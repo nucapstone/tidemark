@@ -1,16 +1,22 @@
 {
-    "CoopsEntry"  : {"identifier": "text", "state": "text or empty"},
-    "CoopsRoster" : {"stations": "list of `CoopsEntry`"},
+    "CoopsEntry"     : {"identifier": "text", "state": "text or empty"},
+    "CoopsInventory" : {"stretches": "list of `CoopsStretch`"},
+    "CoopsRoster"    : {"stations": "list of `CoopsEntry`"},
 
     "CoopsStation": {
+        "accepted"   : "date or empty",
+        "datums"     : "map from text to number or empty",
+        "epoch"      : "text",
         "identifier" : "text",
         "latitude"   : "number",
         "longitude"  : "number",
         "name"       : "text",
-        "retired"    : "date or empty"
+        "retired"    : "date or empty",
+        "units"      : "text"
     },
 
-    "ErddapCatalog": {"datasets": "list of `ErddapDataset`"},
+    "CoopsStretch"  : {"first": "date-time", "last": "date-time", "name": "text"},
+    "ErddapCatalog" : {"datasets": "list of `ErddapDataset`"},
 
     "ErddapDataset": {
         "identifier"  : "text",

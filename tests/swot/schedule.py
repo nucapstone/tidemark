@@ -5,26 +5,24 @@ site's schedule page reads, and the half swaths of the passes that cover
 a gauge.
 """
 
-from common.granules import STARTED, whole
-from datetime        import timedelta
-from io              import StringIO
-from math            import pi, radians
-from numpy           import array
-from polars          import col, concat
-from pydantic        import ValidationError
-from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, raises
-from rich.console    import Console
+from common.clones import RecordedRun
+from io            import StringIO
+from math          import pi, radians
+from numpy         import array
+from polars        import col, concat
+from pydantic      import ValidationError
+from pytest        import MonkeyPatch, approx, fixture, mark, raises
+from rich.console  import Console
 
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import KEY
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Screen
 from tidemark.pipeline.graph    import Graph
-from tidemark.storage.store     import Store
 from tidemark.swot              import schedule
 from tidemark.swot.frames       import Half
 from tidemark.swot.schedule     import Schedule
-from tidemark.swot.schemas      import Reach, Subset
+from tidemark.swot.schemas      import Reach
 
 
 def cells(name: str, table: str) -> list[str]:
@@ -41,32 +39,15 @@ def cells(name: str, table: str) -> list[str]:
 
 
 @fixture(scope="module")
-def revisited(tmp_path_factory: TempPathFactory) -> Schedule:
+def revisited(recorded_run: RecordedRun) -> Schedule:
     """
-    Computes the schedule once for the module, from a fetch that kept one
-    pass over the Bar Harbor gauge in two cycles a repeat period apart,
-    with the data root pointed at a directory of its own until the schedule
-    is computed.
+    Builds the schedule once for the module from the tables `recorded_run`
+    computed, over a fetch that kept one pass over the Bar Harbor gauge in
+    two cycles a repeat period apart.
     """
-    root = tmp_path_factory.mktemp("repository")
-    (root / "data").mkdir()
-
-    with MonkeyPatch.context() as patch:
-        patch.setattr(Store, "repository", classmethod(lambda cls: root))
-        subset = Subset.over()
-        subset.directory.mkdir(parents=True)
-
-        for cycle_number, started in (
-            (29, STARTED),
-            (30, STARTED + timedelta(days=21))
-        ):
-            whole(
-                subset.directory / f"cycle-{cycle_number}.nc",
-                cycle_number = cycle_number,
-                started      = started
-            )
-
-        return Schedule.computed()
+    return Schedule(
+        **{table: recorded_run.results[table] for table in Schedule.model_fields}
+    )
 
 
 def test_a_half_swath_of_a_pass_lies_abeam_its_track_on_either_side():

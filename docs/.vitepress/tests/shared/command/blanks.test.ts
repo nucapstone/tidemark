@@ -22,7 +22,7 @@ describe('what a blank reads', () => {
     { name: '--radius-m', reads: '20,000', value: '20000' },
     { name: '--radius-m', reads: '', value: '' },
     { name: '--quality-flag', reads: 'suspect', value: 'suspect' },
-    { name: 'GAUGES', reads: 'every gauge the ERDDAP serves', value: '' },
+    { name: 'GAUGES', reads: 'every gauge the station catalog lists', value: '' },
     { name: 'GAUGES', reads: 'Port Clyde', value: 'Hohonu_tide_Port_Clyde_ME' },
     { name: 'GAUGES', reads: '2 gauges', value: 'Hohonu_tide_Port_Clyde_ME  Hohonu_tide_ME_JON' },
     { name: 'KEYS', reads: 'nobody2020', value: 'nobody2020' }

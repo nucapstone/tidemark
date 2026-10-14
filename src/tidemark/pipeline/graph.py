@@ -15,7 +15,7 @@ from hamilton                 import registry
 from hamilton.caching.adapter import CachingEventType
 from hamilton.driver          import Builder, Driver, Variable
 from hamilton.function_modifiers import IS_DATA_VALIDATOR_TAG, cache, check_output
-from hamilton.io.materialization import MaterializerFactory, to
+from hamilton.io.materialization import MaterializerFactory, partial_materializer
 from importlib      import import_module
 from itertools      import chain
 from loguru         import logger
@@ -28,12 +28,12 @@ from weakref        import finalize
 
 from tidemark.identity.terminal import Computing, Item, Sheet
 from tidemark.pipeline.config   import PipelineConfig
-from tidemark.pipeline.runs     import Recorder, Run
+from tidemark.pipeline.runs     import Legible, Recorder, Run
 from tidemark.pipeline.schemas  import CachedStep, DeclaredStep
 from tidemark.storage.store     import Store
 
 # Hamilton's autoload stays off, since it imports an extension for every
-# library installed, so this module loads the polars one its checks and savers use.
+# library installed, so this module loads the polars one its checks use.
 registry.load_extension("polars")
 
 
@@ -279,12 +279,14 @@ class Graph(BaseModel, extra="forbid"):
     def saved(self) -> dict[str, MaterializerFactory]:
         """
         Pairs each table a recorded run derives from another table with the
-        saver writing it into the run's directory as Parquet.
+        saver writing it into the run's directory as Parquet, through the
+        factory Hamilton builds `to.parquet` from, given `Legible` as its
+        one writer.
         """
         tables = set(self.tables)
 
         return {
-            step.name: to.parquet(
+            step.name: partial_materializer([Legible])(
                 dependencies = [step.name],
                 file         = f"{step.name}.parquet",
                 id           = f"{step.name}_saved"

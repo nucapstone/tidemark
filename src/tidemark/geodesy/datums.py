@@ -3,7 +3,8 @@ Declares `Datum`, the vertical datums a water level request to NOAA's CO-OPS
 Data API can name its heights against.
 """
 
-from enum import StrEnum, auto
+from enum   import StrEnum, auto
+from typing import Self
 
 
 class Datum(StrEnum):
@@ -69,3 +70,24 @@ class Datum(StrEnum):
     of its water level measurements are referred, defined for that station
     alone.
     """
+
+    @property
+    def listed(self) -> str:
+        """
+        Names the datum as a station's datum table on the CO-OPS metadata
+        API lists it and as the NERACOOS ERDDAP's `datum` attribute
+        names it, which is `NAVD88` for NAVD 88 and the name the Data API
+        documents for every other datum.
+        """
+        return "NAVD88" if self is Datum.NAVD else self.name
+
+    @classmethod
+    def from_listed(cls, name: str | None) -> Self | None:
+        """
+        Reads the datum a datum table or a `datum` attribute names.
+
+        Returns:
+            The datum whose `listed` spelling is `name`, or `None` where no
+            datum is spelled that way or `name` is `None`.
+        """
+        return next((datum for datum in cls if datum.listed == name), None)
