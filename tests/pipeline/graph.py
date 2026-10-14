@@ -192,8 +192,9 @@ def test_a_rerun_recomputes_only_what_the_disabled_fetch_forces(config: Pipeline
 def test_a_stand_in_for_a_schema_holds_it_and_passes_every_flag_but_inplace():
     """
     Asserts that the stand-in Hamilton checks a table through holds the
-    very pandera schema it wraps, writes out that schema's own text, and
-    validates a table with the `inplace` flag Hamilton sends held back.
+    very pandera schema it wraps, refusing another once built, writes out
+    that schema's own text, and validates a table with the `inplace` flag
+    Hamilton sends held back.
     """
     schema  = HeightSchema.to_schema()
     wrapped = Unflagged(wrapped=schema)
@@ -201,6 +202,8 @@ def test_a_stand_in_for_a_schema_holds_it_and_passes_every_flag_but_inplace():
 
     assert (wrapped.wrapped is schema, str(wrapped)) == (True, str(schema))
     assert_frame_equal(wrapped.validate(table, inplace=True), table)
+    with raises(ValidationError, match="frozen"):
+        wrapped.wrapped = HeightSchema.to_schema()
 
 
 @mark.usefixtures("data")

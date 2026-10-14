@@ -379,10 +379,14 @@ def test_the_sources_are_read_in_order_until_one_supplies_a_login(
 @mark.parametrize("kind", [AvisoLogin, EarthdataLogin])
 def test_a_login_refuses_a_console_that_is_not_a_rich_console(kind: type[Login]):
     """
-    Asserts that each login refuses a console of any type but rich's
-    `Console`, and takes its consoles by name alone.
+    Asserts that each login refuses either console of any type but rich's
+    `Console`, takes its consoles by name alone, and keeps them once built.
     """
     with raises(ValidationError, match="console"):
         kind(console="terminal", error_console=Console())
+    with raises(ValidationError, match="error_console"):
+        kind(console=Console(), error_console="terminal")
     with raises(TypeError):
         kind(Console(), Console())
+    with raises(ValidationError, match="frozen"):
+        kind(console=Console(), error_console=Console()).console = Console()

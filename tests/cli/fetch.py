@@ -764,7 +764,7 @@ def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
 
 
 @mark.usefixtures("clone", "fetching")
-def test_fetch_seeds_the_months_a_noaa_station_lacks_from_the_newest_release(
+def test_fetch_seeds_the_months_each_noaa_station_lacks_from_the_newest_release(
     answering : Answering,
     catalog   : Catalog,
     data      : Store,
@@ -772,28 +772,37 @@ def test_fetch_seeds_the_months_a_noaa_station_lacks_from_the_newest_release(
     tmp_path  : Path
 ):
     """
-    Asserts that a fetch of a NOAA station holding nothing seeds each month
-    the newest release holds for it, prints the release, how long ago it was
-    published, and how many months it seeded, and then prints the estimate
-    for the station still more than a week behind.
+    Asserts that a fetch of two NOAA stations holding nothing seeds each
+    month the newest release holds for either, prints the release, how long
+    ago it was published, and how many months it seeded across both, and
+    then prints the estimate for the stations still more than a week behind.
     """
-    portland = catalog.series("NWLON_8418150")[0]
-    for month in (4, 5):
-        saved_levels(
-            answering,
-            whole_month(2025, month),
-            portland,
-            (f"2025-0{month}-01 00:00", 1.0, "v")
-        )
-    tar = tarred(Pack.COOPS, portland.directory, directory=tmp_path, root=data.root)
-    rmtree(portland.directory)
+    stations = catalog.series("NWLON_8413320", "NWLON_8418150")
+    for series in stations:
+        for month in (4, 5):
+            saved_levels(
+                answering,
+                whole_month(2025, month),
+                series,
+                (f"2025-0{month}-01 00:00", 1.0, "v")
+            )
+    tar = tarred(
+        Pack.COOPS,
+        *(series.directory for series in stations),
+        directory = tmp_path,
+        root      = data.root
+    )
+    for series in stations:
+        rmtree(series.directory)
     released(carried={Pack.COOPS: tar})
 
-    assert invoke("fetch", "gauges", "NWLON_8418150").unwrapped == (
-        "Seeded 2 NOAA months from release 0.4.0, published 2 days ago Fetching 1 "
-        "month from NOAA's CO-OPS Data API, which takes about 1 minute"
+    assert invoke("fetch", "gauges", "NWLON_8413320", "NWLON_8418150").unwrapped == (
+        "Seeded 4 NOAA months from release 0.4.0, published 2 days ago Fetching 2 "
+        "months from NOAA's CO-OPS Data API, which takes about 1 minute"
     )
-    assert portland.ranges.held == [whole_month(2025, 4), whole_month(2025, 5)]
+    assert [series.ranges.held for series in stations] == [
+        [whole_month(2025, 4), whole_month(2025, 5)]
+    ] * 2
 
 
 @mark.usefixtures("fetching")

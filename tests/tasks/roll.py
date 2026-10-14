@@ -37,7 +37,8 @@ RELEASED = {
     "number"      : 4,
     "title"       : "0.4"
 }
-RUNS = "https://github.com/nucapstone/tidemark/actions/runs"
+RUNS   = "https://github.com/nucapstone/tidemark/actions/runs"
+TARGET = "weekly"
 
 HELD    = {64: RELEASED, 99: None}
 RESUMED = {"milestones": (RELEASED, NEXT), "moved": (99,), "releases": (False,)}
@@ -70,9 +71,10 @@ def answered(fp: FakeProcess, listed: Lister) -> Answerer:
     ) -> list[str]:
         """
         Registers the answer to each read and each write the rollover sends,
-        each release given by whether it is a draft and carrying the files
-        `attached` names, beside the `🌊 Data` run started on `main` as run
-        42, whose watch exits with `watched`.
+        each release given by whether it is a draft, writing its tag from
+        `TARGET`, and carrying the files `attached` names, beside the `🌊
+        Data` run started on `TARGET` as run 42, whose watch exits with
+        `watched`.
         """
         sent = []
         listed("milestones", list(milestones))
@@ -84,7 +86,7 @@ def answered(fp: FakeProcess, listed: Lister) -> Answerer:
                     "draft"            : draft,
                     "html_url"         : "u",
                     "tag_name"         : "0.4.0",
-                    "target_commitish" : "main"
+                    "target_commitish" : TARGET
                 }
                 for draft in releases
             ]
@@ -92,7 +94,7 @@ def answered(fp: FakeProcess, listed: Lister) -> Answerer:
         fp.register(
             [
                 "gh", "workflow", "run", "data.yml",
-                "--raw-field", "version=0.4.0", "--ref", "main"
+                "--raw-field", "version=0.4.0", "--ref", TARGET
             ],
             stdout = f"{RUNS}/42\n"
         )
@@ -206,14 +208,15 @@ def test_the_rollover_sends_the_gh_commands_its_snapshot_holds(
     """
     Asserts that the rollover sends exactly the commands its snapshot holds,
     one per line, each write beside the body it carries. The snapshots pin
-    the reads of the open milestones, the releases, and the open issues
-    and pull requests, then the `🌊 Data` run started on `main` and watched
-    where the draft lacks a tar, the draft published, the milestone opened
-    at noon UTC a week after the released one's due date, each item moved
-    into it by number, and the released milestone closed by number, as well
-    as a dry run's reads alone and a second run that skips each step an
-    earlier run took, whether it stopped after publishing, after opening the
-    next milestone and moving one item, or after moving every item.
+    the reads of the open milestones, the releases, and the open issues and
+    pull requests, then the `🌊 Data` run started on the branch the draft
+    writes its tag from and watched where the draft lacks a tar, the draft
+    published, the milestone opened at noon UTC a week after the released
+    one's due date, each item moved into it by number, and the released
+    milestone closed by number, as well as a dry run's reads alone and a
+    second run that skips each step an earlier run took, whether it stopped
+    after publishing, after opening the next milestone and moving one item,
+    or after moving every item.
     """
     roll.main(**descriptions, dry_run=dry_run)
 
@@ -398,8 +401,8 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             {"attached": ATTACHED[:1]},
             None,
             [
-                "attach erddap.tar.zst, swot.tar.zst to 0.4.0 through 🌊 Data on main, "
-                "then publish 0.4.0",
+                "attach erddap.tar.zst, swot.tar.zst to 0.4.0 through 🌊 Data on "
+                f"{TARGET}, then publish 0.4.0",
                 "open 0.5, due 2026-10-22, with {opening}",
                 "move 2 open issues and pull requests into 0.5: #99, #64",
                 "close 0.4 with {closing}"
@@ -470,7 +473,7 @@ def test_github_naming_no_data_run_stops_before_publishing(
     fp.register(
         [
             "gh", "workflow", "run", "data.yml",
-            "--raw-field", "version=0.4.0", "--ref", "main"
+            "--raw-field", "version=0.4.0", "--ref", TARGET
         ]
     )
     answered(attached=())
@@ -564,10 +567,12 @@ def test_a_failed_data_run_publishes_the_draft_without_its_tars_only_on_a_yes(
     on only on a yes, and otherwise stopping before anything is published,
     where no terminal answers as much as on a no.
     """
-    def ask(prompt: str, **_: object) -> bool:
+    def ask(prompt: str, *, default: bool) -> bool:
         """
-        Answers the prompt as the case names, or raises what it names.
+        Answers the prompt as the case names, or raises what it names, once
+        the prompt is found to answer no on an empty reply.
         """
+        assert default is False
         if isinstance(answered_with, EOFError):
             raise answered_with
         return answered_with

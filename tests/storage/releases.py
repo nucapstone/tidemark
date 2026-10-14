@@ -12,7 +12,7 @@ from hashlib         import sha256
 from os              import utime
 from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark, param, raises
-from tarfile         import open as opened
+from tarfile         import OutsideDestinationError, TarInfo, open as opened
 
 from tidemark.storage.exceptions import Oversized, Unseeded
 from tidemark.storage.releases   import Asset, Pack, Release
@@ -127,9 +127,11 @@ def test_a_tar_holds_each_file_under_its_path_below_data_in_the_same_bytes_each_
 ):
     """
     Asserts that a tar holds each file under its path below the store's
-    root, in the order of those paths and with no time, owner, or group of
-    its own, so packing the same files again writes the same bytes.
+    root, in the order of those paths, with no time, owner, or group of its
+    own, and with the permissions a file only its owner writes takes, so
+    packing the same files again writes the same bytes.
     """
+    (station / "means.parquet").chmod(0o755)
     first = tarred(
         Pack.COOPS,
         station,
@@ -192,6 +194,29 @@ def test_a_release_gh_refuses_names_the_first_line_it_answered(
         Release.newest()
 
     assert str(stopped.value) == line
+
+
+def test_a_tar_of_the_largest_file_github_attaches_is_written(
+    monkeypatch : MonkeyPatch,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that the largest tar written is one byte under the 2 GiB GitHub
+    allows a release file, and that a tar of exactly that size is written
+    without a refusal.
+    """
+    assert Release.largest == 2 * 1024**3 - 1
+
+    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    monkeypatch.setattr(Release, "largest", written.stat().st_size)
+
+    assert tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "again",
+        root      = tmp_path / "data"
+    ).is_file()
 
 
 def test_a_tar_past_the_largest_file_github_attaches_is_refused(
@@ -332,3 +357,26 @@ def test_unpacking_a_tar_the_release_lacks_or_that_differs_moves_nothing(
             raise AssertionError("the block ran")
 
     assert not any(root.iterdir())
+
+
+def test_unpacking_a_tar_naming_a_path_outside_its_staging_directory_is_refused(
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that a tar holding an entry whose path climbs out of the staging
+    directory is refused while it is unpacked, even where it reads as the
+    digest GitHub lists, writing nothing under the root and leaving no
+    staging directory behind.
+    """
+    tar = tmp_path / Pack.COOPS.asset
+    with opened(tar, "w:zst") as packed:
+        packed.addfile(TarInfo("../escaped"))
+    released(carried={Pack.COOPS: tar})
+    root = tmp_path / "store"
+
+    with raises(OutsideDestinationError):
+        with Release.newest().unpacked(Pack.COOPS, root):
+            raise AssertionError("the block ran")
+
+    assert list(root.iterdir()) == []

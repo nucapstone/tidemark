@@ -49,7 +49,8 @@ def test_each_length_the_page_states_is_read_off_the_file(
 def test_a_glyph_holds_the_very_path_it_is_given():
     """
     Asserts that a glyph keeps the matplotlib `Path` it is given as that
-    same object, through a dump of its fields as well.
+    same object, through a dump of its fields as well, and refuses another
+    once built.
     """
     outline = Path([[0, 0], [1, 1]])
     glyph   = Glyph(mark=True, moved=2.0, outline=outline)
@@ -57,6 +58,8 @@ def test_a_glyph_holds_the_very_path_it_is_given():
     assert (glyph.outline is outline, glyph.model_dump()["outline"] is outline) == (
         True, True
     )
+    with raises(ValidationError, match="frozen"):
+        glyph.outline = Path([[0, 0], [2, 2]])
 
 
 def test_a_length_is_written_to_a_thousandth_of_a_unit():

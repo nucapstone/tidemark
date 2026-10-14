@@ -2,7 +2,9 @@
 Pins the `gh` commands the attach task sends, covering each tar it uploads
 to the draft carrying the version, each it leaves because the draft already
 holds it, and the version no draft carries, with every `gh` command answered
-by `pytest-subprocess`, so no test reaches GitHub.
+by `pytest-subprocess`, so no test reaches GitHub. It also pins the jobs of
+the `🌊 Data` workflow that runs the task, the tars they pack, and the cache
+the provisioning action restores for them.
 """
 
 import sys
@@ -13,7 +15,8 @@ from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param,
 from pytest_subprocess import FakeProcess
 from types             import ModuleType
 
-from tidemark.repo.tree import Tree
+from tidemark.repo.tree        import Tree
+from tidemark.storage.releases import Pack
 
 
 @fixture
@@ -189,3 +192,33 @@ def test_the_attach_job_waits_on_both_fetch_jobs():
     assert Tree().workflows[Path(".github/workflows/data.yml")]["attach"]["needs"] == [
         "gauges", "swot"
     ]
+
+
+def test_the_fetch_jobs_pack_the_tar_of_every_source_a_release_carries():
+    """
+    Asserts that the fetch jobs of the `🌊 Data` workflow pack, between
+    them, the tar of every `Pack`, the ERDDAP gauges' included.
+    """
+    jobs   = Tree().workflows[Path(".github/workflows/data.yml")]
+    packed = [
+        name
+        for job in ("gauges", "swot")
+        for step in jobs[job]["steps"]
+        if step.get("run", "").startswith("mise run data:pack -- ")
+        for name in step["run"].removeprefix("mise run data:pack -- ").split()
+    ]
+
+    assert sorted(packed) == sorted(pack.value for pack in Pack)
+
+
+def test_the_provisioning_action_restores_no_cache_where_its_restore_is_false():
+    """
+    Asserts that the provisioning action turns the mise action's `cache` off
+    wherever its `restore` input is `'false'`, as each `🌊 Data` fetch job
+    passes it.
+    """
+    steps = Tree().parsed(".github/actions/provision/action.yml")["runs"]["steps"]
+
+    assert [
+        step["with"]["cache"] for step in steps if "mise-action" in step.get("uses", "")
+    ] == ["${{ inputs.restore != 'false' }}"]

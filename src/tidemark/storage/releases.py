@@ -161,7 +161,7 @@ class Pack(StrEnum):
         path = directory / self.asset
         directory.mkdir(exist_ok=True, parents=True)
 
-        # Level 10 packs the gauges 12% smaller than zstd's default of 3, in seconds.
+        # Level 10 packs the ERDDAP gauges 12% smaller than zstd's default of 3.
         with opened(path, "w:zst", level=10) as tar:
             for file in sorted(files):
                 tar.add(file, arcname=file.relative_to(root), filter=self.normalized)

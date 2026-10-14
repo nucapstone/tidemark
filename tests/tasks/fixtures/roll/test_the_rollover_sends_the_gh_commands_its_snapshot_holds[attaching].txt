@@ -1,7 +1,7 @@
 gh api 'repos/{owner}/{repo}/milestones' --paginate --slurp
 gh api 'repos/{owner}/{repo}/releases' --paginate --slurp
 gh api 'repos/{owner}/{repo}/issues?state=open' --paginate --slurp
-gh workflow run data.yml --raw-field version=0.4.0 --ref main
+gh workflow run data.yml --raw-field version=0.4.0 --ref weekly
 gh run watch 42 --compact --exit-status
 gh release edit 0.4.0 --draft=false
 gh api 'repos/{owner}/{repo}/milestones' --method POST --input -

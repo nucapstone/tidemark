@@ -1358,9 +1358,10 @@ def test_a_seed_moves_in_the_part_of_each_absent_pass_the_release_holds(
 ):
     """
     Asserts that a seed moves into the fetch's directory the part the
-    unpacked release holds of each pass the directory lacks, leaving out a
-    pass the release holds no part of, and moves nothing where the release's
-    `manifest.json` records another request.
+    unpacked release holds of each pass the directory lacks, leaving none of
+    them behind in the release and leaving out a pass the release holds no
+    part of, and moves nothing where the release's `manifest.json` records
+    another request.
     """
     staged = tmp_path / "staged" / subset.directory.relative_to(data.root)
     staged.mkdir(parents=True)
@@ -1372,3 +1373,6 @@ def test_a_seed_moves_in_the_part_of_each_absent_pass_the_release_holds(
 
     assert subset.seed(granules, tmp_path / "staged") == (0 if other else 2)
     assert subset.absent(granules) == (granules if other else granules[2:])
+    assert [granule for granule in granules if (staged / granule.name).is_file()] == (
+        granules[:2] if other else []
+    )
