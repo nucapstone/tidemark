@@ -23,6 +23,15 @@ const matchedBy = (selector: Selector): Matched[] => selector.flatMap(part =>
     ? [{ name: part.name, value: part.operation?.value }]
     : nestedIn(part).flatMap(matchedBy))
 
+/**
+ * Every attribute a `:not()` in a selector asks an element to lack, beside the
+ * value it asks for.
+ */
+const negatedBy = (selector: Selector): Matched[] => selector.flatMap(part =>
+  part.type === 'pseudo-class' && part.kind === 'not'
+    ? nestedIn(part).flatMap(matchedBy)
+    : nestedIn(part).flatMap(negatedBy))
+
 // A bare `:host` carries a null selector list where lightningcss types the field as an array.
 const nestedIn = (part: SelectorComponent): Selector[] =>
   'selectors' in part ? (part.selectors as Selector[] | null) ?? [] : []
@@ -74,6 +83,14 @@ export class StyleRule {
    */
   get attributes(): Matched[] {
     return this.selectors.flatMap(matchedBy)
+  }
+
+  /**
+   * Every attribute a `:not()` in a selector of the rule asks an element to
+   * lack, beside the value it asks for.
+   */
+  get lacked(): Matched[] {
+    return this.selectors.flatMap(negatedBy)
   }
 
   /**

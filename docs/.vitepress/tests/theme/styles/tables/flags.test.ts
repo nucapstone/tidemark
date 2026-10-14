@@ -30,8 +30,15 @@ describe('the card’s top rule', () => {
   it('draws two lines where no test graded the reading, and hatches between them where there is no reading', () => {
     expect(SHEET.rules.filter(rule => rule.names('tm-flags-card'))
       .filter(rule => rule.attributes.length > 0)
-      .map(rule => [rule.attributes.map(({ value }) => value), rule.declared.map(({ name }) => name)]))
-      .toStrictEqual([[['graded'], ['border-block', 'background']], [['missing'], ['background']]])
+      .map(rule => [
+        rule.attributes.map(({ value }) => value),
+        rule.lacked.map(({ value }) => value),
+        rule.declared.map(({ name, reads }) => [name, reads])
+      ]))
+      .toStrictEqual([
+        [['graded'], ['graded'], [['border-block', ['--tm-flag']], ['background', []]]],
+        [['missing'], [], [['background', ['--tm-flag']]]]
+      ])
   })
 })
 
