@@ -261,7 +261,7 @@ tidemark login earthdata --check
 
 Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens.
 
-Closes on the run's directory beside the time the command took, over a ledger counting the steps it computed, the steps it read back from the cache, and the tables it saved into the run's directory.
+Closes on the run's directory beside the time the command took, over a ledger counting the steps it computed and the tables it saved into the run's directory.
 
 Prints a failure line for each name the graph declares no step for, over a line listing the steps it does declare, and exits 1 without computing or recording anything.
 

@@ -45,9 +45,8 @@ from tidemark.identity.terminal import (
     linked,
     relative
 )
-from tidemark.pipeline.graph import Graph
-from tidemark.swot.schedule  import Schedule
-from tidemark.swot.schemas   import Subset, Tally
+from tidemark.swot.schedule import Schedule
+from tidemark.swot.schemas  import Subset, Tally
 
 
 @fixture(scope="module")
@@ -377,11 +376,6 @@ def test_a_fixed_sheet_prints_a_name_too_long_for_its_first_column_above_its_row
             lambda: Sheet.counts(
                 [
                     Item(count=12, label="computed", rest=("step",)),
-                    Item(
-                        count = 3,
-                        label = "read back",
-                        rest  = ("step", f"from {relative(Graph.destination())}")
-                    ),
                     Item(count=4, label="saved", rest=("table",))
                 ]
             ),

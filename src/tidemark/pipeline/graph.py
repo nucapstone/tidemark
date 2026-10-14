@@ -26,7 +26,7 @@ from pydantic       import BaseModel, InstanceOf
 from typing         import Any, Self, get_args, get_type_hints
 from weakref        import finalize
 
-from tidemark.identity.terminal import Computing, Item, Sheet, relative
+from tidemark.identity.terminal import Computing, Item, Sheet
 from tidemark.pipeline.config   import PipelineConfig
 from tidemark.pipeline.runs     import Recorder, Run
 from tidemark.pipeline.schemas  import CachedStep, DeclaredStep
@@ -360,22 +360,19 @@ class Graph(BaseModel, extra="forbid"):
 
     def ledger(self, results: Mapping[str, object]) -> Sheet:
         """
-        Counts what a run returned as the ledger `tidemark run` closes
-        on, meaning the steps it computed, the steps it read back from the
-        cache, and the tables it saved into the run's own directory.
+        Counts what a run returned as the ledger `tidemark run` closes on,
+        meaning the steps it computed and the tables it saved into the run's
+        own directory.
 
         Args:
             results: What `compute` returned, under each step's name.
         """
-        computed = len(set(self.executed) & set(results))
-
         return Sheet.counts(
             [
-                Item(count=computed, label="computed", rest=("step",)),
                 Item(
-                    count = len(results) - computed,
-                    label = "read back",
-                    rest  = ("step", f"from {relative(self.destination())}")
+                    count = len(set(self.executed) & set(results)),
+                    label = "computed",
+                    rest  = ("step",)
                 ),
                 Item(
                     count = len(self.saved.keys() & results.keys()),

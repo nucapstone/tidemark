@@ -23,7 +23,7 @@ from sqlite3        import ProgrammingError
 from threading      import Thread
 
 from tidemark.identity.schemas  import Terminal
-from tidemark.identity.terminal import Item, Screen, Sheet, relative
+from tidemark.identity.terminal import Item, Screen, Sheet
 from tidemark.pipeline.config   import PipelineConfig
 from tidemark.pipeline.graph    import Graph, checked
 from tidemark.pipeline.runs     import Recorder
@@ -176,22 +176,19 @@ def test_a_recorded_run_writes_each_table_it_derives_into_its_directory(
     assert_frame_equal(read_parquet(directory / "counts.parquet"), results["counts"])
 
 
-def test_a_ledger_counts_the_steps_a_run_computed_and_read_back(config: PipelineConfig):
+def test_a_ledger_counts_the_steps_a_run_computed_and_the_tables_it_saved(
+    config: PipelineConfig
+):
     """
     Asserts that the ledger of a run over one step counts that step as
-    computed, none as read back from the cache it names, and no table saved,
-    since a graph leaving `recorded` unset keeps no record to save into.
+    computed and no table saved, since a graph leaving `recorded` unset
+    keeps no record to save into.
     """
     graph = Graph.over(config, MODULE)
 
     assert graph.ledger(graph.compute("granules")) == Sheet.counts(
         [
             Item(count=1, label="computed", rest=("step",)),
-            Item(
-                count = 0,
-                label = "read back",
-                rest  = ("step", f"from {relative(Graph.destination())}")
-            ),
             Item(count=0, label="saved", rest=("table",))
         ]
     )
