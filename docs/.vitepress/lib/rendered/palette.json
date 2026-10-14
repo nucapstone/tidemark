@@ -438,69 +438,6 @@
         }
     },
 
-    "properties": {
-        "apricot"        : "#e8876f",
-        "apricot-deep"   : "#8a4e3f",
-        "apricot-ink"    : "#bb6c58",
-        "apricot-shown"  : "light-dark(var(--tm-apricot-ink), var(--tm-apricot))",
-        "apricot-text"   : "light-dark(var(--tm-apricot-deep), var(--tm-apricot))",
-        "cashmere"       : "#e3c3a3",
-        "cashmere-deep"  : "#5c4e40",
-        "cashmere-ink"   : "#7f6c59",
-        "cashmere-shown" : "light-dark(var(--tm-cashmere-ink), var(--tm-cashmere))",
-        "cashmere-text"  : "light-dark(var(--tm-cashmere-deep), var(--tm-cashmere))",
-        "celadon"        : "#8cc5a3",
-        "celadon-deep"   : "#364f40",
-        "celadon-ink"    : "#4c6d59",
-        "celadon-shown"  : "light-dark(var(--tm-celadon-ink), var(--tm-celadon))",
-        "celadon-text"   : "light-dark(var(--tm-celadon-deep), var(--tm-celadon))",
-        "chambray"       : "#7db3e0",
-        "cited"          : "light-dark(var(--tm-toronto-night), var(--tm-ground))",
-        "dark"           : "#1a1a1a",
-        "dark-lift"      : "#232323",
-        "dark-sink"      : "#0e0e0e",
-        "deep"           : "light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale))",
-        "elevated"       : "light-dark(var(--tm-ground), var(--tm-dark-lift))",
-        "eureka"         : "#e8c840",
-        "grid"           : "#535353",
-        "ground"         : "#f2f1ee",
-        "ground-lift"    : "#f8f8f6",
-        "ink"            : "light-dark(var(--tm-dark), var(--tm-ground))",
-        "link"           : "light-dark(var(--tm-toronto), var(--tm-toronto-mid))",
-        "muted"          : "#999999",
-        "muted-ink"      : "#848484",
-        "muted-lift"     : "#a3a3a3",
-        "muted-shown"    : "light-dark(var(--tm-muted-ink), var(--tm-muted))",
-        "page"           : "light-dark(var(--tm-ground), var(--tm-dark))",
-        "quiet"          : "light-dark(var(--tm-grid), var(--tm-muted-lift))",
-        "raised"         : "light-dark(var(--tm-ground-lift), var(--tm-dark-lift))",
-
-        "rule":
-            "light-dark(color-mix(in srgb, var(--tm-muted) 40%, transparent), color-mix(in srgb, var(--tm-muted) 30%, transparent))",
-
-        "seacaller"       : "#4b8488",
-        "seacaller-lift"  : "#78a2a5",
-        "seacaller-shown" : "light-dark(var(--tm-seacaller), var(--tm-seacaller-lift))",
-        "sheer"           : "color-mix(in srgb, var(--tm-raised) 75%, transparent)",
-        "sunken"          : "light-dark(var(--tm-ground-lift), var(--tm-dark-sink))",
-
-        "tint":
-            "light-dark(color-mix(in srgb, var(--tm-link) 14%, transparent), color-mix(in srgb, var(--tm-link) 16%, transparent))",
-
-        "toronto"       : "#5069ad",
-        "toronto-deep"  : "#37497b",
-        "toronto-haze"  : "#8792ac",
-        "toronto-mid"   : "#7c91c4",
-        "toronto-night" : "#1f2a4b",
-        "toronto-pale"  : "#9babd3",
-        "toronto-shown" : "light-dark(var(--tm-toronto-deep), var(--tm-toronto-mid))",
-        "ube"           : "#8a80cb",
-        "ube-ink"       : "#5a5387",
-        "ube-lift"      : "#9e97d5",
-        "ube-shown"     : "light-dark(var(--tm-ube-ink), var(--tm-ube-lift))",
-        "ube-text"      : "light-dark(var(--tm-ube-ink), var(--tm-ube-lift))"
-    },
-
     "ramp_steps": {
         "apricot-deep": {
             "color" : "apricot",

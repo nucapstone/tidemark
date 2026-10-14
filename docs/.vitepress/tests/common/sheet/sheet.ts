@@ -62,6 +62,17 @@ export class Sheet {
   }
 
   /**
+   * Every length, stroke width, and time a declaration writes out rather than
+   * reads, beside the property writing it, leaving out the custom properties
+   * the site declares its values as, which is where each one is written out.
+   */
+  get literals(): string[] {
+    return this.rules.flatMap(rule => rule.declared)
+      .filter(declared => !declared.name.startsWith('--tm-'))
+      .flatMap(declared => declared.literals.map(literal => `${declared.name}: ${literal}`))
+  }
+
+  /**
    * Every custom property a declaration reads.
    */
   get reads(): Set<string> {
@@ -134,6 +145,14 @@ export class Sheet {
   fallbacksOf(name: string): [string, string[]][] {
     return this.rules.flatMap(rule => rule.declared.flatMap(declared => declared.fallbacksOf(name))
       .flatMap(ground => rule.classes.map((named): [string, string[]] => [named, ground])))
+  }
+
+  /**
+   * The rules the cascade layer `name` holds, as a sheet of their own.
+   */
+  layer(name: string): Sheet {
+    return new Sheet(this.written.flatMap(rule =>
+      rule.type === 'layer-block' && rule.value.name?.join('.') === name ? rule.value.rules : []))
   }
 
   /**

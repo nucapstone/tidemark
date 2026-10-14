@@ -2,6 +2,16 @@ import { formatHex8 }                                         from 'culori'
 import type { Declaration, RGBColor, TokenOrValue, Variable } from 'lightningcss'
 
 /**
+ * A length as `valuesIn` writes one, a number beside a unit that measures a
+ * distance, which the parser gives a stroke width written as a bare number.
+ */
+const LENGTH = /^-?[\d.]+(?:px|r?em|ex|ch|lh|vw|vh|vmin|vmax|cq[iwhb])$/u
+/**
+ * A length or a time of nothing, which needs no declared value.
+ */
+const ZERO = /^-?[0.]+[a-z]*$/u
+
+/**
  * The bare number a declaration sets, such as an opacity, a whole number the
  * parser types as an integer, such as a `z-index`, or a count a custom property
  * sets as its one token, to the thousandth, since the parser holds one in single
@@ -139,7 +149,8 @@ export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, typ
  * under beside what its value holds, meaning the custom properties it reads,
  * its literal times, its lengths, keywords, and numeric font weights, its
  * colors, the bare numbers it holds at any depth, a percentage it sets, the
- * bare number it sets, and whether it runs an animation for good.
+ * bare number it sets, whether it runs an animation for good, and every
+ * length, stroke width, and time it writes out rather than reads.
  */
 export class Declared {
   readonly amount  : number | undefined
@@ -170,6 +181,15 @@ export class Declared {
     this.times   = literalTimes(setting.value)
     this.unset   = leftUnset(setting)
     this.values  = typeof setting.value === 'string' ? [setting.value] : valuesIn(setting.value)
+  }
+
+  /**
+   * Every length, stroke width, and time the declaration writes out rather
+   * than reads from a custom property, apart from a zero, which needs no
+   * declared value.
+   */
+  get literals(): string[] {
+    return [...this.values.filter(value => LENGTH.test(value)), ...this.times].filter(value => !ZERO.test(value))
   }
 
   /**

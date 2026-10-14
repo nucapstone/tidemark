@@ -254,12 +254,13 @@ class Layout(Output):
     def tracked(cls, rendered: Iterable[Output]) -> list[Self]:
         """
         Builds one for every JSON file git tracks that none of `rendered`
-        writes from a declaration.
+        writes from a declaration, leaving out a file a tool writes whole,
+        which `.gitattributes` marks as generated.
         """
         written = {output.page for output in rendered}
         return [
             cls(name="layout", page=page)
-            for page in Output.listed("*.json")
+            for page in Output.listed(":(attr:!linguist-generated)*.json")
             if page not in written
         ]
 

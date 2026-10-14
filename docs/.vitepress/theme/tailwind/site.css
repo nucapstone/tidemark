@@ -1,0 +1,12 @@
+/* The sheet the site's utilities are built from, which sets the order of the cascade layers, takes
+   Tailwind's theme and utilities without its preflight, since VitePress keeps the base styles, and
+   builds a utility only from the values the site declares and the classes its components carry. */
+@layer theme, base, legacy, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import '../../lib/rendered/values.css' layer(theme);
+@import '../../lib/rendered/theme.css';
+@import './shapes.css';
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+@source '../components/identity/faces.ts';

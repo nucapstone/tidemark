@@ -4,7 +4,7 @@ import * as head                     from './lib/config/head.ts'
 import { buildNav, buildSidebar }    from './lib/config/navigation.ts'
 import { pageData }                  from './lib/config/page-data.ts'
 import { buildPlates, plateModules } from './lib/config/plates.ts'
-import { stylesheets }               from './lib/config/stylesheets.ts'
+import { layered, stylesheets }      from './lib/config/stylesheets.ts'
 import { markdownRules }             from './lib/markdown/rules.ts'
 import { PAGES_DIR, SITE_TITLE }     from './lib/shared/site/constants.ts'
 import { projectFacts }              from './lib/shared/site/manifest.ts'
@@ -39,7 +39,7 @@ export default defineConfig({
   },
 
   vite: {
-    plugins   : [stylesheets(), plateModules(plates)],
+    plugins   : [...layered(), stylesheets(), plateModules(plates)],
     publicDir : paths.publicDir(import.meta.url)
   }
 })

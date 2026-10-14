@@ -115,16 +115,19 @@ The `site:` group builds, serves, and checks the VitePress site under `docs/`, c
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise build` | `site:build` | *Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys* |
+| `mise compare` | `site:compare` | *Compare every page's computed styles and every committed drawing with the site a base commit builds, in Chromium* |
 | `mise run site:cover` | `site:cover` | *Run the site suite under coverage, failing below the 95% thresholds* |
 | `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/ from the module that draws it* |
+| `mise run site:fetch:chromium` | `site:fetch:chromium` | *Fetch the Chromium build the site's comparison reads its pages in, into .cache/playwright/browsers* |
 | `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
 | `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
-| `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint`, as annotations under GitHub Actions* |
-| `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it* |
+| `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline it holds them to, as annotations under GitHub Actions* |
+| `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it, and every utility and drawing for a length or a time no declared value supplies* |
 | `mise scour` | `site:scour` | *Scour the site for unused files, exports, and dependencies and for import cycles* |
 | `mise serve` | `site:serve` | *Serve docs/ with hot reloading for local editing* |
 | `mise run site:test` | `site:test` | *Run the site suite with `vitest`, forwarding any further arguments* |
 | `mise typecheck` | `site:typecheck` | *Type-check the site's TypeScript with `tsc`, refusing a single-file component* |
+| `mise weigh` | `site:weigh` | *Weigh the built site's JavaScript and CSS against the budget they are held to* |
 
 <!-- /tidemark-tasks-site -->
 

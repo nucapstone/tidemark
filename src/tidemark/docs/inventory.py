@@ -19,6 +19,7 @@ from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import StationSchema
 from tidemark.identity.schemas  import Report
+from tidemark.identity.values   import Values
 from tidemark.pipeline.graph    import Graph
 from tidemark.repo.schemas      import Citation
 from tidemark.repo.tree         import Tree
@@ -56,6 +57,7 @@ class Outputs(RootModel[list[Output]]):
                   where the caller already holds one.
         """
         identity = Identity()
+        values   = Values.shipped()
         records  = Records.documented()
         tasks    = Tasks(tree=tree)
         commands = cache(lambda: Commands.read(app, tasks.invocations(app)))
@@ -89,6 +91,21 @@ class Outputs(RootModel[list[Output]]):
                 name  = "palette",
                 page  = RENDERED / "palette.json",
                 value = lambda: identity.palette.model_dump()
+            ),
+            Document(
+                name     = "properties",
+                page     = RENDERED / "values.css",
+                rendered = lambda: values.stylesheet
+            ),
+            Document(
+                name     = "theme",
+                page     = RENDERED / "theme.css",
+                rendered = lambda: values.tailwind
+            ),
+            Document.json(
+                name  = "values",
+                page  = RENDERED / "values.json",
+                value = lambda: values.model_dump()
             ),
             Document.json(
                 name  = "positions",

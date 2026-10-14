@@ -1,0 +1,487 @@
+"""
+Holds `Values`, every design value the site and the charts read beside
+the palette's colors, which `Values.shipped()` declares: the type sizes,
+the spacing steps, the radii, the stroke weights, the surfaces, the glide
+and every duration and pause, and the parameters of the shape language.
+`docs:render` writes them out for the site as custom properties, as a
+manifest the site imports, and as the theme Tailwind builds its utilities
+from, so each value is declared once.
+"""
+
+from collections.abc import Mapping
+from pydantic        import AfterValidator, BaseModel, Field, PositiveFloat, PositiveInt, computed_field
+from typing          import Annotated, ClassVar, NamedTuple, Self
+
+from tidemark.identity.schemas import Palette, Percent
+
+type Scale = Annotated[
+    list[PositiveInt | PositiveFloat], Field(min_length=1), AfterValidator(ascending)
+]
+
+
+def ascending(steps: list[float]) -> list[float]:
+    """
+    Raises where `steps` fall out of ascending order or repeat a value,
+    since two steps holding one value would take one name.
+    """
+    if steps != sorted(set(steps)):
+        raise ValueError(f"the steps {steps} do not ascend once each")
+    return steps
+
+
+class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    How long each kind of motion on the site runs, in milliseconds, which a
+    reader who prefers reduced motion takes as one millisecond each.
+    """
+
+    compute: PositiveInt = 720
+    """
+    How long each step a run of the analysis graph reaches computes, while
+    a ring runs once round its box.
+    """
+
+    enter: PositiveInt = 300
+    """
+    How long a widget's new layer fades in over where it trades one layer
+    for another.
+    """
+
+    fade: PositiveInt = 200
+    """
+    How long a panel, a step of the analysis graph, a card's edge, or a
+    mark or a tile the splash strip's key dims takes to fade.
+    """
+
+    fill: PositiveInt = 700
+    """
+    How long water takes to rise through a key panel, uncovering the words
+    beneath it.
+    """
+
+    hover: PositiveInt = 150
+    """
+    How long a citation mark or a gauge's seat takes to take its color under
+    the pointer.
+    """
+
+    lag: PositiveInt = 60
+    """
+    How much later a widget's new layer starts to fade in than its old one
+    starts to fade out, so the old words clear before the new ones settle.
+    """
+
+    miss: PositiveInt = 1300
+    """
+    How long the miss on the orbit a missing address shows takes to draw in
+    on its mark.
+    """
+
+    move: PositiveInt = 180
+    """
+    How long a card, a gauge, or a key's name takes to move or grow into
+    place.
+    """
+
+    pulse: PositiveInt = 1100
+    """
+    How long a reading's ring on the orbit a missing address shows takes to
+    spread from its station.
+    """
+
+    settle: PositiveInt = 480
+    """
+    How long a value a widget shows, such as a meter's fill and the ratio it
+    reads, takes to glide to its new place.
+    """
+
+    shake: PositiveInt = 320
+    """
+    How long a name the analysis graph does not declare shakes on its
+    command line.
+    """
+
+    travel: PositiveInt = 900
+    """
+    How long the dashes along a lit path of the analysis graph take to
+    travel the path once, over and over.
+    """
+
+    type: PositiveInt = 28
+    """
+    How long the analysis graph's command line takes to type each letter of
+    a step's name.
+    """
+
+    zoom: PositiveInt = 680
+    """
+    How long the ring map takes to zoom in on a picked gauge and back out to
+    the whole network.
+    """
+
+
+class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    How long the site waits before it acts, in milliseconds, which a reader
+    who prefers reduced motion keeps whole, since a wait moves nothing.
+    """
+
+    glossary: PositiveInt = 250
+    """
+    How long a glossary card stays up once the reader leaves it, so a
+    pointer crossing the gap onto the card keeps it open.
+    """
+
+    key: PositiveInt = 150
+    """
+    How long the pointer rests on a key's row before its panel opens, so a
+    pointer crossing the key opens nothing.
+    """
+
+    run: PositiveInt = 1800
+    """
+    How long a run of the analysis graph holds its last step before the
+    graph comes back to rest.
+    """
+
+    station: PositiveInt = 200
+    """
+    How long a gauge's card stays up once the reader leaves it.
+    """
+
+    step: PositiveInt = 200
+    """
+    How long a step's card on the analysis graph stays up once the reader
+    leaves it.
+    """
+
+    strip: PositiveInt = 90
+    """
+    How long an entry of the splash strip's key stays lit once the pointer
+    leaves it, so a pointer crossing the gap onto the next entry never
+    lights the whole drawing between them.
+    """
+
+
+class Scaled(NamedTuple):
+    """
+    The field one scale's steps are declared in, beside the unit each step
+    takes.
+    """
+
+    field : str
+    unit  : str
+
+
+class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The parameters of the shape language every drawing and widget shares,
+    meaning the dashes its lines break into, how much a reached gauge grows,
+    how much a half swath covers, and how strongly each tinted band takes
+    its color.
+    """
+
+    dashes: dict[str, str] = {
+        "bench"   : "2 3",
+        "datum"   : "8 5",
+        "dotted"  : "1.5 3.5",
+        "gap"     : "2 2.5",
+        "track"   : "2 7",
+        "unknown" : "5 4"
+    }
+    """
+    Each dash pattern a line breaks into, as the dash and the gap it
+    repeats, under the mark it was drawn for.
+    """
+
+    grown: PositiveFloat = 1.32
+    """
+    How much a gauge grows about its own center as a reader reaches it,
+    which the gauge map's pins and the network cycle's held gauge take
+    alike.
+    """
+
+    half: float = Field(default=0.2, gt=0, lt=1)
+    """
+    How much of what lies beneath it a half swath covers, so one to four
+    laid over one another cover 20, 36, 49, and 59% of the water.
+    """
+
+    tints: dict[str, Percent] = {"band": 24, "card": 16, "land": 38}
+    """
+    How much of its color a tinted band lays over the ground beneath it,
+    under the shape it tints, meaning a survey's band, a card's band, and
+    the land beneath the shore.
+    """
+
+
+class Surfaces(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The edges and the shadows a surface on the site is drawn with.
+    """
+
+    hairline: str = "1px solid var(--tm-rule)"
+    """
+    The edge a frame draws.
+    """
+
+    lift: str = "0 18px 38px -22px rgb(0 0 0 / 0.55)"
+    """
+    The shadow a surface raised over the page casts, a card, a menu, or the
+    command line.
+    """
+
+    rise: str = "0 10px 22px -16px rgb(0 0 0 / 0.5)"
+    """
+    The shadow a tile casts while it lifts under the pointer.
+    """
+
+    well: str = "inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 1px 0 0 var(--tm-rule)"
+    """
+    The shadow a card's foot sinks into.
+    """
+
+    @property
+    def shadows(self) -> dict[str, str]:
+        """
+        Gathers each surface drawn as a shadow, under its name.
+        """
+        return self.model_dump(exclude={"hairline"})
+
+
+class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    Every design value the site and the charts read beside the palette's
+    colors, each scale's steps named for the values they hold.
+    """
+
+    containers: Scale
+    """
+    The widths in pixels at which a widget lays itself out anew, read by a
+    container query as the width of the box the widget sits in.
+    """
+
+    leadings: Scale
+    """
+    The line heights words are set at, as multiples of their size.
+    """
+
+    radii: Scale
+    """
+    The radii in pixels a corner is rounded to.
+    """
+
+    sizes: Scale
+    """
+    The type sizes in pixels words are set at.
+    """
+
+    spaces: Scale
+    """
+    The spacing steps in pixels that set a gap, a padding, a margin, or an
+    offset.
+    """
+
+    strokes: Scale
+    """
+    The stroke weights in pixels a line is drawn at, whether a mark's
+    stroke, a border, an outline, or a ring.
+    """
+
+    durations: Durations = Field(default_factory=Durations)
+    """
+    How long each kind of motion runs.
+    """
+
+    glide: tuple[float, float, float, float] = (0.32, 0.72, 0, 1)
+    """
+    The site's glide, the four points of the cubic Bézier every transition
+    and every value a widget eases between follows.
+    """
+
+    palette: Palette = Field(default_factory=Palette.shipped, exclude=True)
+    """
+    The palette whose colors and roles the site's custom properties and
+    Tailwind's color utilities read.
+    """
+
+    pauses: Pauses = Field(default_factory=Pauses)
+    """
+    How long the site waits before it acts.
+    """
+
+    shapes: Shapes = Field(default_factory=Shapes)
+    """
+    The parameters of the shape language.
+    """
+
+    surfaces: Surfaces = Field(default_factory=Surfaces)
+    """
+    The edges and the shadows a surface is drawn with.
+    """
+
+    scaled: ClassVar[dict[str, Scaled]] = {
+        "container" : Scaled("containers", "px"),
+        "leading"   : Scaled("leadings", ""),
+        "radius"    : Scaled("radii", "px"),
+        "space"     : Scaled("spaces", "px"),
+        "stroke"    : Scaled("strokes", "px"),
+        "text"      : Scaled("sizes", "px")
+    }
+    """
+    The field holding each scale, under the name its custom properties open
+    on, beside the unit each of its steps takes.
+    """
+
+    themed: ClassVar[dict[str, str]] = {
+        "border-width"   : "stroke",
+        "leading"        : "leading",
+        "outline-offset" : "space",
+        "outline-width"  : "stroke",
+        "radius"         : "radius",
+        "ring-width"     : "stroke",
+        "spacing"        : "space",
+        "stroke-width"   : "stroke",
+        "text"           : "text"
+    }
+    """
+    The scale each of Tailwind's theme namespaces reads its steps from.
+    """
+
+    @property
+    def eased(self) -> str:
+        """
+        Writes the glide as the timing function a stylesheet reads.
+        """
+        return f"cubic-bezier({', '.join(f'{point:g}' for point in self.glide)})"
+
+    @property
+    def stylesheet(self) -> str:
+        """
+        Writes the stylesheet declaring every custom property in
+        `properties` on the root, then each duration as one millisecond
+        for a reader who prefers reduced motion, so each transition a sheet
+        times from them lands at once whatever selector sets it, while every
+        pause holds.
+        """
+        declared = {f"--tm-{name}": value for name, value in self.properties.items()}
+        reduced  = {f"--tm-time-{name}": "1ms" for name, _ in self.durations}
+        return (
+            ruled(declared, ":root")
+            + "\n@media (prefers-reduced-motion: reduce) {\n"
+            + ruled(reduced, ":root", depth=1)
+            + "}\n"
+        )
+
+    @property
+    def tailwind(self) -> str:
+        """
+        Writes the theme Tailwind builds its utilities from, which clears
+        every default and maps each of Tailwind's theme variables onto the
+        custom property holding its value, inline so a utility reads that
+        property itself, the bare border, outline, and ring among them,
+        which take the hairline's stroke. A container query reads no custom
+        property, so each container width is written as its value.
+        """
+        palette = self.palette
+        timed   = dict(self.durations)
+        mapped  = (
+            {f"color-{name}": name for name in [*palette.colors, *palette.roles.every]}
+            | {f"dash-{name}": f"dash-{name}" for name in self.shapes.dashes}
+            | dict.fromkeys(
+                ["default-border-width", "default-outline-width", "default-ring-width"],
+                "stroke-1"
+            )
+            | {"ease-glide": "glide"}
+            | {f"shadow-{name}": name for name in self.surfaces.shadows}
+            | {f"tint-{name}": f"tint-{name}" for name in self.shapes.tints}
+            | {f"transition-duration-{name}": f"time-{name}" for name in timed}
+            | {
+                f"{key}-{value:g}": f"{scale}-{value:g}"
+                for key, scale in self.themed.items()
+                for value in self.steps(scale)
+            }
+        )
+        declared = (
+            {"--*": "initial"}
+            | {f"--{key}": f"var(--tm-{escaped(name)})" for key, name in mapped.items()}
+            | {f"--container-{width:g}": f"{width:g}px" for width in self.containers}
+        )
+        return ruled(declared, "@theme inline")
+
+    @computed_field
+    @property
+    def properties(self) -> dict[str, str]:
+        """
+        Writes the value of every custom property the site declares on its
+        root, under its name after `--tm-`, meaning each palette color and
+        role as `Palette.properties` writes it, each scale's steps, each
+        surface, each dash and tint the shape language reads, the glide, and
+        each duration and pause. The dump carries it, so a committed drawing
+        declares the values its rules read.
+        """
+        shapes = self.shapes
+        return (
+            self.palette.properties
+            | {
+                f"{scale}-{value:g}": f"{value:g}{scaled.unit}"
+                for scale, scaled in self.scaled.items()
+                for value in self.steps(scale)
+            }
+            | dict(self.surfaces)
+            | {f"dash-{name}": dash for name, dash in shapes.dashes.items()}
+            | {f"tint-{name}": f"{share}%" for name, share in shapes.tints.items()}
+            | {
+                "glide" : self.eased,
+                "grown" : f"{shapes.grown:g}",
+                "half"  : f"{shapes.half:g}"
+            }
+            | {f"time-{name}": f"{ms}ms" for name, ms in self.durations}
+            | {f"pause-{name}": f"{ms}ms" for name, ms in self.pauses}
+        )
+
+    @classmethod
+    def shipped(cls) -> Self:
+        """
+        Declares every design value the project sets beside its palette, the
+        one place each is written down.
+        """
+        return cls(
+            containers = [460],
+            leadings   = [1, 1.05, 1.25, 1.4, 1.55],
+            radii      = [1, 2, 3, 4, 5, 6, 8, 10, 12],
+            sizes      = [11, 11.5, 12, 13, 14, 15, 16, 20, 21, 24, 27],
+            spaces     = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 24],
+            strokes    = [
+                0.75, 0.9, 1, 1.15, 1.2, 1.25, 1.5, 1.6,
+                1.75, 2, 2.25, 2.5, 3, 3.25, 4, 9
+            ]
+        )
+
+    def steps(self, scale: str) -> list[float]:
+        """
+        Reads the steps of the scale whose custom properties open on
+        `scale`.
+        """
+        return getattr(self, self.scaled[scale].field)
+
+
+def escaped(name: str) -> str:
+    """
+    Writes `name` as a custom property's name holds it, each point escaped,
+    since a scale's step is named for the value it holds, as in `1.75`.
+    """
+    return name.replace(".", r"\.")
+
+
+def ruled(declared: Mapping[str, str], selector: str, depth: int = 0) -> str:
+    """
+    Writes a rule under `selector` declaring each property in `declared`
+    beside its value, nested `depth` levels deep, each name's points
+    escaped.
+    """
+    indent = "  " * depth
+    lines  = "".join(
+        f"{indent}  {escaped(name)}: {value};\n" for name, value in declared.items()
+    )
+    return f"{indent}{selector} {{\n{lines}{indent}}}\n"

@@ -78,6 +78,16 @@ interface Roles {
 }
 
 /**
+ * How the faces' widget sizes its sample, at the declared type size `size`
+ * where the card leaves it room and at `fit` hundredths of the card's width
+ * below that, so the widest face still sets the sample on one line.
+ */
+interface Sample {
+  fit  : number
+  size : number
+}
+
+/**
  * The series widget, meaning the full chart the pen draws every series on and
  * the small chart each series' switch carries, both on the chart ground. Each
  * chart spans `reach` meters either side of zero over `hours` hours, and each
@@ -152,6 +162,7 @@ interface Title {
  */
 interface Widgets {
   emblems : Resizing
+  faces   : Sample
   palette : Palette
   roles   : Roles
   series  : Series
@@ -159,7 +170,8 @@ interface Widgets {
 }
 
 export const WIDGETS: Widgets = {
-  emblems: { gain: { height: 1, width: 2 }, steps: { height: 2, width: 20 } },
+  emblems : { gain: { height: 1, width: 2 }, steps: { height: 2, width: 20 } },
+  faces   : { fit: 4.6, size: 27 },
 
   palette: {
     drain : { at: 0.34, length: 1450 },

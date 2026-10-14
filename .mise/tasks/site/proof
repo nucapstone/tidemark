@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "proof"
 #MISE depends     = ["site:build"]
-#MISE description = "Check every drawing in the built site against the sheet the build serves beside it"
+#MISE description = "Check every drawing in the built site against the sheet the build serves beside it, and every utility and drawing for a length or a time no declared value supplies"
 #MISE dir         = "docs"
 
 node --input-type=module <<'NODE'
@@ -9,14 +9,17 @@ import { readFileSync } from "node:fs"
 import { globSync }     from "tinyglobby"
 
 import { PLATE_MARK, SLOTS }                             from "./.vitepress/lib/shared/drawing/paint.ts"
+import { themedCss }                                     from "./.vitepress/lib/shared/drawing/sheet.ts"
 import { elementsIn, figured, marksIn, nested, stylesIn } from "./.vitepress/tests/common/markup.ts"
 import { Sheet }                                         from "./.vitepress/tests/common/sheet/sheet.ts"
 
-const under = (suffix) => globSync(`**/*${suffix}`, { absolute: true, cwd: ".vitepress/dist" })
+const under = (suffix, cwd = ".vitepress/dist") => globSync(`**/*${suffix}`, { absolute: true, cwd })
   .map((file) => readFileSync(file, "utf8"))
 
-const sheet = Sheet.read(under(".css").join(""))
-const pages = under(".html")
+const sheet   = Sheet.read(under(".css").join(""))
+const pages   = under(".html")
+const drawn   = [await themedCss(), ...under(".svg", "pages/figures").flatMap(stylesIn)]
+const written = [sheet.layer("utilities"), ...drawn.map((css) => Sheet.read(css))].flatMap((read) => read.literals)
 
 const painted = sheet.classes
 const carried = new Set(
@@ -41,6 +44,9 @@ if (unset.length > 0) {
 if (queried.size > 0) {
   faults.push("a scheme query paints " + [...queried].join(", ") + ", which follows the desktop scheme")
 }
+if (written.length > 0) {
+  faults.push("a utility or a drawing writes " + [...new Set(written)].join(", ") + ", which no --tm-* value supplies")
+}
 if (pages.some((page) => elementsIn(page).some(figured))) {
   faults.push("a page reaches a drawing through an image, which reads the desktop scheme")
 }
@@ -53,5 +59,5 @@ if (faults.length > 0) {
   process.exit(1)
 }
 
-console.log("🪟 " + carried.size + " marks served, every one painted by the sheet beside them.")
+console.log("🪟 " + carried.size + " marks served, every one painted by the sheet beside them, and every length and time read from a declared value.")
 NODE

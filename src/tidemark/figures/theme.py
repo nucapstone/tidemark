@@ -24,11 +24,11 @@ from tidemark.identity.schemas import Palette
 
 class Chrome(BaseModel, extra="forbid", frozen=True):
     """
-    The width of each mark the site's drawings set, in points on a chart
-    one plate wide, which is one unit on a drawing. Each field is named for
-    the mark `docs/.vitepress/lib/shared/drawing/paint.ts` declares the same
-    width on, meaning the rail an axis stands on, the ring a marker draws,
-    the short and the long tick of the ladder, and the trace a line draws.
+    The width of each mark the site's drawings set, in points on a chart one
+    plate wide, which is one unit on a drawing. Each field is named for the
+    mark `docs/.vitepress/lib/shared/drawing/paint.css` sets the same stroke
+    on, meaning the rail an axis stands on, the ring a marker draws, the
+    short and the long tick of the ladder, and the trace a line draws.
     """
 
     rail     : float = 1.0
@@ -40,7 +40,7 @@ class Chrome(BaseModel, extra="forbid", frozen=True):
     @property
     def marks(self) -> dict[str, float]:
         """
-        Renames each field for the mark `paint.ts` declares its width on, an
+        Renames each field for the mark `paint.css` sets its stroke on, an
         underscore written as a hyphen, which is how `repo:audit` holds the
         two together.
 
@@ -65,7 +65,7 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     fallback: Literal["mono", "serif"]
     """
     The stack of the reader's own faces the site sets while the face loads,
-    named as `paint.ts` names it.
+    named as `faces.ts` names it.
     """
 
     family: str

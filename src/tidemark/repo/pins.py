@@ -113,7 +113,7 @@ class ParityCheck(Check):
     spells out.
 
     Each width the chart theme's `Chrome` record declares is compared with
-    the width `paint.ts` gives the mark it is named for, and the theme's
+    the stroke `paint.css` gives the mark it is named for, and the theme's
     plate width with the width `schemas.ts` gives a drawing's plate, because
     the theme writes those numbers in Python where the drawings write them
     in TypeScript. The runner image each job names is compared with the
@@ -394,22 +394,22 @@ class ParityCheck(Check):
     @property
     def widths(self) -> list[Parity]:
         """
-        Pairs each width the chart theme's `Chrome` record declares with
-        the width `paint.ts` gives the mark it is named for, and the theme's
+        Pairs each width the chart theme's `Chrome` record declares with the
+        stroke `paint.css` gives the mark it is named for, and the theme's
         plate width with the width `schemas.ts` gives a drawing's plate.
         """
         theme = Theme()
-        paint = self.tree.read("docs/.vitepress/lib/shared/drawing/paint.ts")
+        paint = self.tree.read("docs/.vitepress/lib/shared/drawing/paint.css")
 
         return [
             *(
                 Parity(
-                    label = f"src/tidemark/figures/theme.py Chrome {mark} ↔ paint.ts "
+                    label = f"src/tidemark/figures/theme.py Chrome {mark} ↔ paint.css "
                     f"{mark}",
                     left  = f"{width:g}",
                     right = self.extract(
-                        message = f"paint.ts gives the {mark} mark no width",
-                        pattern = rf"(?m)^\s*'?{mark}'?\s*: outline\('\w+', ([\d.]+)",
+                        message = f"paint.css gives the {mark} mark no width",
+                        pattern = rf"(?m)^@utility tr-{mark} [^}}]*?stroke-([\d.]+)",
                         text    = paint
                     ),
                     subject = f"{mark} width"

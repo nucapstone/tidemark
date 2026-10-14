@@ -1,12 +1,30 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["site:install"]
-#MISE description = "Lint the site's TypeScript and Vue with `oxlint`, as annotations under GitHub Actions"
+#MISE description = "Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline it holds them to, as annotations under GitHub Actions"
 
 format=default
 [[ -z "${GITHUB_ACTIONS:-}" ]] || format=github
+baseline=docs/.vitepress/stylelint-suppressions.json
+sheets='docs/.vitepress/{lib,theme}/**/*.css'
+
+export NODE_OPTIONS="--disable-warning=ExperimentalWarning"
 
 docs/node_modules/.bin/oxlint \
   --config docs/.vitepress/.oxlintrc.json \
   --format "$format" \
   "$@" \
   docs/.vitepress
+
+docs/node_modules/.bin/stylelint \
+  --config docs/.vitepress/.stylelintrc.json \
+  --suppress-location "$baseline" \
+  "$sheets"
+docs/node_modules/.bin/stylelint \
+  --config docs/.vitepress/.stylelintrc.json \
+  --suppress \
+  --suppress-location "$baseline" \
+  "$sheets"
+git diff --exit-code -- "$baseline" || {
+  echo "The sheets carry fewer problems than $baseline held, so commit it as the lint rewrote it" >&2
+  exit 1
+}

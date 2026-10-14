@@ -164,12 +164,6 @@ export const LADDERS     = source.ladders as Record<DeclaredName, readonly Palet
 export const MEANINGS    = source.meanings as readonly Meaning[]
 export const NAMES       = source.names as Record<PaletteName, string>
 export const PALETTE     = source.colors as Record<PaletteName, string>
-/**
- * The value of every custom property the site declares on its root, a color's
- * hex or a role's value written against the properties it names, as
- * `Palette.properties` in `tidemark.identity.schemas` writes each one.
- */
-const PROPERTIES         = source.properties as Record<string, string>
 export const RAMP_STEPS  = source.ramp_steps as Record<RampStepName, Rung>
 /**
  * What each declared color is for, under the color.
@@ -211,14 +205,6 @@ export const TRANSLUCENT = source.roles.translucent as Record<TranslucentName, M
 export const USES        = source.uses as Record<PaletteName, readonly string[]>
 
 const property = (name: string): string => `--tm-${name}`
-
-/**
- * Writes every custom property the palette declares onto the root.
- */
-export function paletteCss(properties: Readonly<Record<string, string>> = PROPERTIES): string {
-  const lines = Object.entries(properties).map(([name, value]) => `  ${property(name)}: ${value};`)
-  return `:root {\n${lines.join('\n')}\n}\n`
-}
 
 /**
  * Every role's custom property as `scheme` alone sets it, which a part of a

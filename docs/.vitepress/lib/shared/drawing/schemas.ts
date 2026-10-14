@@ -1,3 +1,5 @@
+import values from '../../rendered/values.json' with { type: 'json' }
+
 import type { Length, Mark } from './paint.ts'
 
 export type Along = readonly [first: number, each: number]
@@ -182,10 +184,10 @@ export const GAUGE: Gauge     = {
   post     : { at: 62, to: 96 }
 }
 /**
- * How much of what lies beneath it a half swath covers, so one to four laid
- * over one another cover 20, 36, 49, and 59% of the water.
+ * How much of what lies beneath it a half swath covers, as `Shapes.half` in
+ * `tidemark.identity.values` declares it.
  */
-export const HALF = 0.2
+export const HALF = values.shapes.half
 export const PLATE: Plate = {
   height : 300,
   inset  : 14,

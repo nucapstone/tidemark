@@ -1,0 +1,178 @@
+"""
+Pins what the design values guarantee, meaning that each scale's custom
+properties carry the step they are named for in its unit, that a scale
+out of order is refused, that the site's stylesheet declares every value
+and takes each duration to a millisecond for a reader who prefers reduced
+motion, and that the theme Tailwind builds from clears every default and
+reads only the properties the stylesheet declares.
+"""
+
+from pydantic import ValidationError
+from pytest   import fixture, mark, param, raises
+from re       import findall
+
+from tidemark.identity.values import Durations, Pauses, Values, ruled
+
+SHIPPED = Values.shipped()
+
+
+@fixture(scope="module")
+def theme() -> str:
+    """
+    Writes the theme Tailwind builds its utilities from once for the module.
+    """
+    return SHIPPED.tailwind
+
+
+@mark.parametrize(
+    "name, value",
+    [
+        param("space-4", "4px", id="space"),
+        param("stroke-1.75", "1.75px", id="fractional-stroke"),
+        param("text-11.5", "11.5px", id="fractional-size"),
+        param("leading-1.25", "1.25", id="unitless-leading"),
+        param("radius-5", "5px", id="radius"),
+        param("container-460", "460px", id="container"),
+        param("time-fade", "200ms", id="duration"),
+        param("pause-key", "150ms", id="pause"),
+        param("dash-datum", "8 5", id="dash"),
+        param("tint-band", "24%", id="tint"),
+        param("glide", "cubic-bezier(0.32, 0.72, 0, 1)", id="glide"),
+        param("hairline", "1px solid var(--tm-rule)", id="surface"),
+        param("toronto", "#5069ad", id="palette-color")
+    ]
+)
+def test_each_value_is_declared_under_the_name_its_property_takes(
+    name  : str,
+    value : str
+):
+    """
+    Asserts each declared value reaches the site's root under the name
+    its custom property takes after `--tm-`, a scale's step written in the
+    scale's unit beside the palette's own colors and roles.
+    """
+    assert SHIPPED.properties[name] == value
+
+
+@mark.parametrize(
+    "steps",
+    [param([2, 1], id="descending"), param([1, 1], id="repeated")]
+)
+def test_a_scale_out_of_ascending_order_is_refused(steps: list[int]):
+    """
+    Asserts a scale whose steps fall out of order or repeat a value is
+    refused, since two steps holding one value would take one name.
+    """
+    with raises(ValidationError, match=r"spaces\n.*do not ascend once each"):
+        Values(**SHIPPED.model_dump(exclude={"properties"}) | {"spaces": steps})
+
+
+@mark.parametrize("model", [Durations, Pauses])
+def test_a_time_of_nothing_is_refused(model: type[Durations | Pauses]):
+    """
+    Asserts every duration and every pause runs for some time, since a
+    transition of nothing would read as no transition at all.
+    """
+    with raises(ValidationError, match="greater than 0"):
+        model(**{next(iter(model.model_fields)): 0})
+
+
+def test_a_rule_nests_its_declarations_one_level_beneath_its_selector():
+    """
+    Asserts a rule written inside another indents its selector, each of its
+    declarations, and its closing brace by its depth, escaping each name.
+    """
+    assert ruled(
+        {"--a.5": "1"},
+        ":root",
+        depth = 1
+    ) == "  :root {\n    --a\\.5: 1;\n  }\n"
+
+
+def test_a_shadow_is_every_surface_but_the_hairline():
+    """
+    Asserts the shadows the theme maps are the surfaces drawn as a shadow,
+    leaving out the hairline, which a border draws.
+    """
+    assert SHIPPED.surfaces.shadows.keys() == {"lift", "rise", "well"}
+
+
+def test_reduced_motion_takes_every_duration_to_a_millisecond_and_keeps_every_pause():
+    """
+    Asserts a reader who prefers reduced motion takes each duration as one
+    millisecond, so a transition lands at once, while every pause holds.
+    """
+    _, reduced = SHIPPED.stylesheet.split("@media (prefers-reduced-motion: reduce)")
+
+    assert findall(r"--tm-([\w-]+): 1ms;", reduced) == [
+        f"time-{name}" for name in Durations.model_fields
+    ]
+
+
+@mark.parametrize(
+    "key, read",
+    [
+        param("spacing-4", "var(--tm-space-4)", id="spacing"),
+        param("text-11\\.5", "var(--tm-text-11\\.5)", id="escaped-size"),
+        param("stroke-width-1\\.75", "var(--tm-stroke-1\\.75)", id="stroke"),
+        param("ring-width-1", "var(--tm-stroke-1)", id="ring-from-strokes"),
+        param("default-border-width", "var(--tm-stroke-1)", id="bare-border"),
+        param("transition-duration-fade", "var(--tm-time-fade)", id="duration"),
+        param("ease-glide", "var(--tm-glide)", id="glide"),
+        param("shadow-rise", "var(--tm-rise)", id="shadow"),
+        param("color-ink", "var(--tm-ink)", id="role"),
+        param("container-460", "460px", id="container-as-its-width")
+    ]
+)
+def test_the_theme_maps_each_namespace_onto_its_declared_value(
+    key   : str,
+    read  : str,
+    theme : str
+):
+    """
+    Asserts each of Tailwind's theme variables reads the custom property
+    holding its value, apart from a container width, which a container query
+    reads as written.
+    """
+    assert f"  --{key}: {read};\n" in theme
+
+
+def test_the_dump_carries_every_property_and_leaves_the_palette_out():
+    """
+    Asserts the manifest the site imports carries each property a committed
+    drawing declares, and leaves the palette to the file written for it.
+    """
+    dumped = SHIPPED.model_dump()
+
+    assert dumped["properties"] == SHIPPED.properties
+    assert "palette" not in dumped
+
+
+def test_the_stylesheet_declares_every_value_on_the_root():
+    """
+    Asserts the stylesheet declares each custom property `properties` holds
+    on the root, a point in a step's name escaped.
+    """
+    root, _ = SHIPPED.stylesheet.split("\n@media")
+
+    assert findall(r"--tm-([\w\\.-]+):", root) == [
+        name.replace(".", "\\.") for name in SHIPPED.properties
+    ]
+
+
+def test_the_theme_clears_every_default_before_it_maps_a_value(theme: str):
+    """
+    Asserts the theme opens on clearing every default Tailwind ships inline,
+    so a declared value is the only utility Tailwind builds.
+    """
+    assert theme.startswith("@theme inline {\n  --*: initial;\n")
+
+
+def test_the_theme_reads_only_values_the_stylesheet_declares(theme: str):
+    """
+    Asserts every custom property the theme reads is one the stylesheet
+    declares, so no utility reads a value nothing sets.
+    """
+    assert set(findall(r"var\(--tm-([\w\\.-]+)\)", theme)) - {
+        name.replace(".", "\\.") for name in SHIPPED.properties
+    } == set()

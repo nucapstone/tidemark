@@ -49,8 +49,10 @@ jobs:
         include:
           - name  : 🎒 Package Kit
             tools : python uv
-          - name  : 🎒 Site Kit
-            tools : aqua:lycheeverse/lychee bun node
+          - caches  : bun playwright
+            command : mise run site:fetch:chromium
+            name    : 🎒 Site Kit
+            tools   : aqua:lycheeverse/lychee bun node
           - name  : 🎒 Workflow Kit
             tools : zizmor
 
@@ -59,7 +61,11 @@ jobs:
 
       - name : Install the subset and save its archive
         uses : $/.github/actions/provision
-        with : { save: 'true', tools: "${{ matrix.tools }}" }
+        with : { caches: "${{ matrix.caches }}", save: 'true', tools: "${{ matrix.tools }}" }
+
+      - name : Fill the package caches the subset's rows restore
+        if   : ${{ matrix.command }}
+        run  : ${{ matrix.command }}
 
   prune:
     name            : 🧹 Prune

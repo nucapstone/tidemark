@@ -250,8 +250,8 @@ from tidemark.repo.pins import ParityCheck
         param(
             Altered(
                 check       = ParityCheck,
-                path        = "docs/.vitepress/lib/shared/drawing/paint.ts",
-                pattern     = r"(trace\s+: outline\('trace', )2\.5",
+                path        = "docs/.vitepress/lib/shared/drawing/paint.css",
+                pattern     = r"(@utility tr-trace \{\n  @apply pen-trace stroke-)2\.5",
                 replacement = r"\g<1>3",
                 subject     = "trace width"
             ),
