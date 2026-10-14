@@ -141,7 +141,7 @@ Each figure is committed under `docs/pages/figures/` at a name that starts with 
 ![Water level at Portland across the August passes](../figures/portland_pass_matchup.png)
 ```
 
-The interpretation paragraph under the embed follows `writing-style.md` → Results Prose, and the task or subcommand that regenerates the figure is named in the sentence before it, so a reader goes from the picture to the command in one line.
+The interpretation paragraph under the embed follows `writing-style.md` → Results Prose, and the task or subcommand that regenerates the figure is named in the sentence before it, so a reader goes from the picture to the command in one line. A figure drawing a Level 3 value names in its caption the product, AVISO as producer, CNES as licensor, the DOI, and the license, and says the data were modified, as `swot-data.md` → The AVISO License sets out.
 
 ## Common Mistakes to Avoid
 

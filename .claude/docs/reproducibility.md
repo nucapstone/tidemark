@@ -137,6 +137,7 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 | **Source** | **Arrives Through** | **Credential** | **Lands Under** |
 |---|---|---|---|
 | SWOT granules | `earthaccess`, with `mise run data:login:earthdata` checking a typed credential against Earthdata and then writing the `urs.earthdata.nasa.gov` entry itself at the path `earthaccess.auth.netrc_path()` returns, so later fetches skip the prompt | *A free NASA Earthdata account, read from `EARTHDATA_TOKEN`, the `EARTHDATA_USERNAME` and `EARTHDATA_PASSWORD` pair, or `~/.netrc` in that order, never entering the repository, the `[env]` block, or a task file* | `data/` through a fetch task |
+| SWOT Level 3 files | AVISO's THREDDS server through `pydap`'s DAP2 client, with `mise run data:login:aviso` checking a typed credential against the server and writing the `tds-odatis.aviso.altimetry.fr` entry of `~/.netrc`, which `requests` reads on every request | *A free AVISO+ account, optional, since only `mise run data:fetch:swot l3` reads it, never entering the repository* | `data/` through a fetch task, never committed, under the AVISO License as `swot-data.md` → The AVISO License sets out |
 | The gauge series | The NERACOOS ERDDAP through `erddapy` where a station publishes there, or the stakeholder's files placed by hand at the path the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page names | *None, or the stakeholder's handoff* | `data/`, never committed, with that page saying how to obtain a provided file and where to place it |
 | The NOAA station metadata | The CO-OPS Data API, read by `mise run data:catalog` into the station catalog | *None* | `src/tidemark/gauges/` |
 
@@ -161,7 +162,7 @@ A README instruction is a command a reader pastes, so it is exact. A link from t
 | **Never Committed** | **Why** | **Mechanism** |
 |---|---|---|
 | A notebook | The class rules `.ipynb` files out for projects | *Prototyping happens in a scratch file under a `mktemp -d` directory, and the answer lands as a function* |
-| Data | GitHub warns at 50 MB and blocks a file over 100 MB, and a stakeholder's series must never sit in history | *`data/` is gitignored past its `.gitkeep` and filled by tasks and by the record `tidemark run` keeps* |
+| Data | GitHub warns at 50 MB and blocks a file over 100 MB, a stakeholder's series must never sit in history, and the AVISO License forbids sharing a Level 3 file unmodified through a platform meant for onward distribution | *`data/` is gitignored past its `.gitkeep` and filled by tasks and by the record `tidemark run` keeps* |
 | A credential | The Earthdata login belongs to the reader | *The file `earthaccess.auth.netrc_path()` names, or an environment variable the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page names, with `.dodsrc` and `.urs_cookies` gitignored because `earthaccess` writes both under the home directory and copies the first into the working directory on Windows* |
 | Build output and caches | A rerun regenerates them | *`.venv/` and `.cache/` are gitignored from the first commit* |
 | A paper's PDF | The DOI its entry in `docs/references.bib` carries resolves to the publisher's page, and a paywalled paper's license bars redistributing it | *The parent-level `docs/papers/`, outside every clone, so no ignore rule is needed* |

@@ -8,9 +8,10 @@ and writes the table of their samples beside them.
 
 The DUACS Level 3 handbook (SALP-MU-P-EA-23629-CLS, Issue 3.2) names the
 product's variables, its quality flag, and the `forward` and `reproc`
-directories it is served from, and the AVISO License forbids sharing the
-files this fetch keeps in their original form through any public platform,
-which is why they live under `data/` alone.
+directories it is served from, and §3.2 of the AVISO License forbids sharing
+the original files through a platform meant for onward distribution, such
+as a web portal, a public API, or a cloud store, which is why the parts this
+fetch keeps live under `data/` alone.
 """
 
 from collections.abc       import Iterable, Iterator

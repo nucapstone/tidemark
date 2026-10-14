@@ -199,6 +199,7 @@ No formatter reads the sheets under `theme/styles/` either, so their form is kep
 - A page addresses two readers at once, the stakeholder who wants the finding and a general reader who wants the story, so it opens on what the result means before it names the product, the datum, or the statistic that produced it
 - The sentence before a figure carrying a measured result names the task that regenerates it, so a reader can go from the picture to the command in one line, whereas a schematic says plainly that it draws no result, per `plotting.md` → Sharing the Drawings’ Voice
 - A page never carries a result the repository cannot reproduce from a fresh clone
+- A page never carries a Level 3 value itself, only a figure or a statistic computed from one, credited as `swot-data.md` → The AVISO License sets out
 - A page answers questions about *Tidemark* alone, never teaching SWOT processing, geodesy, or the Python stack in general, so it names the product *Tidemark* reads, the correction it applies, and the reference it moves heights onto, and links the canonical documentation for anything a reader would learn from that documentation rather than from here
 - A page under `docs/` is cited from a PR body by its tracked path, which the lint leaves alone because `git ls-files` returns it
 
