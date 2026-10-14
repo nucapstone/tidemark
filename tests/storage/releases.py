@@ -128,8 +128,8 @@ def test_a_tar_holds_each_file_under_its_path_below_data_in_the_same_bytes_each_
     """
     Asserts that a tar holds each file under its path below the store's
     root, in the order of those paths, with no time, owner, or group of its
-    own, and with the permissions a file only its owner writes takes, so
-    packing the same files again writes the same bytes.
+    own, and with mode `0o644` whatever mode the file holds, so packing the
+    same files again writes the same bytes.
     """
     (station / "means.parquet").chmod(0o755)
     first = tarred(

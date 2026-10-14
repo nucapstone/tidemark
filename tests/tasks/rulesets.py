@@ -46,7 +46,8 @@ def written(manifest: ManifestWriter, rulesets: ModuleType) -> Path:
         "[actions]\nenabled = true\n\n"
         "[dependabot]\nvulnerability-alerts = true\n\n"
         '[environments.earthdata]\nbranches = ["main"]\n'
-        "deployment_branch_policy = { custom_branch_policies = true }\n\n"
+        "deployment_branch_policy = "
+        "{ custom_branch_policies = true, protected_branches = false }\n\n"
         '[pages]\nbuild_type = "workflow"\n\n'
         "[repository]\nhas_wiki = false\n\n"
         '[workflow]\ndefault_workflow_permissions = "read"\n',
@@ -168,7 +169,10 @@ def test_settings_send_every_setting_in_order(
         environments = {
             "earthdata": rulesets.Environment(
                 branches                 = ["main"],
-                deployment_branch_policy = {"custom_branch_policies": True}
+                deployment_branch_policy = {
+                    "custom_branch_policies" : True,
+                    "protected_branches"     : False
+                }
             )
         },
         pages      = {"build_type": "workflow", "https_enforced": True},
@@ -189,7 +193,10 @@ def test_settings_send_every_setting_in_order(
         f"{repository}/topics": {"names": ["tides", "swot"]},
 
         f"{repository}/{earthdata}": {
-            "deployment_branch_policy": {"custom_branch_policies": True}
+            "deployment_branch_policy": {
+                "custom_branch_policies" : True,
+                "protected_branches"     : False
+            }
         },
 
         f"{repository}/{policies}" : {"name": "main", "type": "branch"},
@@ -293,7 +300,10 @@ def test_read_holds_the_tables_beside_the_bare_domain_and_the_keywords(
         "environments" : {
             "earthdata": {
                 "branches"                 : ["main"],
-                "deployment_branch_policy" : {"custom_branch_policies": True}
+                "deployment_branch_policy" : {
+                    "custom_branch_policies" : True,
+                    "protected_branches"     : False
+                }
             }
         },
         "pages"        : {"build_type": "workflow"},

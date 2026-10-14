@@ -94,9 +94,9 @@ class Pack(StrEnum):
     @staticmethod
     def normalized(entry: TarInfo) -> TarInfo:
         """
-        Clears the time, the owner, and the group of one entry, and gives
-        it the permissions a file only its owner writes takes, so the same
-        files always pack into the same bytes.
+        Clears the time, the owner, and the group of one entry, and gives it
+        mode `0o644` whatever mode its file holds, so the same files always
+        pack into the same bytes.
         """
         # A deep copy also copies the open tar the entry points back to, which raises.
         return entry.replace(
