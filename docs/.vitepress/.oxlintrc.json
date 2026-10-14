@@ -10,6 +10,14 @@
 
     "jsPlugins" : ["eslint-plugin-better-tailwindcss"],
     "options"   : {"reportUnusedDisableDirectives": "deny"},
+
+    "overrides": [{
+        "files" : ["theme/components/identity/faces.ts"],
+        "rules" : {
+            "better-tailwindcss/no-unknown-classes": ["error", {"ignore": ["^tm-"]}]
+        }
+    }],
+
     "plugins": ["import", "oxc", "promise", "typescript", "unicorn", "vitest", "vue"],
 
     "rules": {
@@ -38,13 +46,12 @@
                             "A motion utility runs only for a reader who has not asked for less motion",
 
                         "pattern":
-                            "^(?!(?:[\\w@-]+:)*motion-safe:)(?:[\\w@-]+:)*(?:animate|transition)(?:-|$)"
+                            "^(?!(?:[^:]+:)*motion-safe:)(?:[^:]+:)*(?:animate|transition)(?:-|$)"
                     }
                 ]
             }
         ],
 
-        "better-tailwindcss/no-unknown-classes": ["error", {"ignore": ["^tm-"]}],
         "import/extensions"           : ["error", "always", {"ignorePackages": true}],
         "import/no-unassigned-import" : ["error", {"allow": ["**/*.css"]}],
 
@@ -57,7 +64,30 @@
     "settings": {
         "better-tailwindcss": {
             "cwd"        : "docs",
-            "entryPoint" : ".vitepress/theme/tailwind/site.css"
+            "entryPoint" : ".vitepress/theme/tailwind/site.css",
+            "selectors"  : [
+                {
+                    "kind"  : "callee",
+                    "name"  : "^tv$",
+                    "match" : [
+                        {"type": "strings"},
+                        {
+                            "path" : "^(?:base|slots.*|variants.*)$",
+                            "type" : "objectValues"
+                        },
+                        {
+                            "path" :
+                                "^compound(?:Slots|Variants)\\[\\d+\\]\\.class(?:Name)?.*$",
+                            "type" : "objectValues"
+                        }
+                    ]
+                },
+                {
+                    "kind"  : "callee",
+                    "name"  : "^h$",
+                    "match" : [{"path": "^class$", "type": "objectValues"}]
+                }
+            ]
         }
     }
 }

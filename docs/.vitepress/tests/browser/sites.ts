@@ -81,7 +81,8 @@ export const BASE         = new Site(path.join(process.env.TIDEMARK_BASE ?? '', 
 export const HEAD         = new Site(docsDir(import.meta.url), 5182)
 export const SCHEMES      = ['light', 'dark'] as const
 /**
- * One width inside each of the bands VitePress lays a page out in, from a phone
- * to a screen wide enough for the outline beside the page.
+ * One width inside each band a page is laid out in, where the site's sheets and
+ * VitePress's split at 40, 48, 60, 80, and 90rem, from a phone to a screen as
+ * wide as the layout grows.
  */
-export const WIDTHS       = [390, 768, 1024, 1440] as const
+export const WIDTHS       = [390, 700, 768, 1024, 1366, 1440] as const

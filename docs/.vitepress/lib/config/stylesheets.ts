@@ -38,9 +38,9 @@ export const layered = (): PluginOption[] => [tailwindcss(), legacyLayer()]
  * Wraps every stylesheet the build reads in the `legacy` cascade layer except
  * `ENTRY`, the sheet declaring the order of the layers, so the default theme's,
  * KaTeX's, the generated sheets, and the theme's own keep their cascade among
- * themselves, and each utility outranks every rule among them. A sheet's
- * leading `@import` statements stay ahead of the block, each importing into
- * the same layer.
+ * themselves, and each utility outranks every rule among them but one marked
+ * `!important`. A sheet's leading `@import` statements stay ahead of the
+ * block, each importing into the same layer.
  */
 export function legacyLayer(): Plugin {
   return {

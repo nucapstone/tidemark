@@ -118,7 +118,7 @@ export default {
 
 Inside an aligned group the explicit form stays, so an entry never collapses to the shorthand and a parameter never drops its annotation, because one compact row among aligned rows breaks the block the alignment exists to make. An inline object type separates its members with commas rather than semicolons, matching the value literals it types.
 
-Wherever code iterates over an object's keys, their order is the order the output is written in, so a key moves there only once that output is checked. `svg.el` writes an attribute object's keys in order, and `sheetOf` in `lib/shared/drawing/sheet.ts` writes the tones of `LENGTHS` into the drawings' sheet in order, so sorting either changes the bytes of the committed drawings, which `mise draw` then writes again, with a look at each render confirming the pictures unchanged.
+Wherever code iterates over an object's keys, their order is the order the output is written in, so a key moves there only once that output is checked. `svg.el` writes an attribute object's keys in order, so sorting them changes the bytes of the committed drawings, which `mise draw` then writes again, with a look at each render confirming the pictures unchanged, whereas the drawings' sheet comes out in the order Tailwind sorts its utilities.
 
 ---
 
@@ -279,7 +279,7 @@ A suite reads as one expression over a table of cases rather than as copied bloc
 - [ ] A relative import of three or more symbols becomes a namespace import
 - [ ] Import bands run node builtins, then packages, then relative modules, each band aligning on its own, and a side-effect import never moves
 - [ ] Object entries on one row sort ahead of entries spanning rows, each group by key, and a group of one takes no padding before its colon
-- [ ] Moving a key that `svg.el` or the drawings' sheet writes out is followed by `mise draw` and a look at each render
+- [ ] Moving a key that `svg.el` writes out is followed by `mise draw` and a look at each render
 - [ ] Interface members list required before optional, each group by name, and an inline object type separates its members with commas
 - [ ] A run of bindings aligns its `=`, a wrapped binding closing the run and a lone binding unpadded
 - [ ] A signature that fits sits on one line, and one past the budget breaks one parameter per line with its colons and defaults aligned and the return type on its own line
