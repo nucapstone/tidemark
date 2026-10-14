@@ -3,27 +3,18 @@ Pins that the audit lists every check the package declares, runs each over
 its one tree, and gathers every finding in the order the checks run.
 """
 
-from collections.abc import Iterator
-from common.audit    import Copy
-from importlib       import import_module
-from inspect         import isabstract
-from pkgutil         import iter_modules
-from pytest          import MonkeyPatch
+from common.audit   import Copy
+from common.classes import descendants
+from importlib      import import_module
+from inspect        import isabstract
+from pkgutil        import iter_modules
+from pytest         import MonkeyPatch
 
 from tidemark              import repo
 from tidemark.repo.audit   import Audit
 from tidemark.repo.checks  import Check
 from tidemark.repo.emblems import EmblemCheck
 from tidemark.repo.labels  import LabelCheck
-
-
-def descendants(kind: type) -> Iterator[type]:
-    """
-    Walks every class extending `kind`, at any depth beneath it.
-    """
-    for child in kind.__subclasses__():
-        yield child
-        yield from descendants(child)
 
 
 def test_the_audit_gathers_each_finding_in_the_order_its_checks_run(

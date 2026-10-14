@@ -44,10 +44,22 @@
                         "name"   : "coops_id"
                     },
                     {
-                        "filled" : "The ERDDAP",
+                        "filled" : "The ERDDAP and CO-OPS",
                         "holds"  :
-                            "The vertical datum this gauge's water levels are measured from, meaning the surface that counts as zero height",
+                            "The vertical datum this gauge's water levels are read on, meaning the surface that counts as zero height",
                         "name"   : "datum"
+                    },
+                    {
+                        "filled" : "CO-OPS",
+                        "holds"  :
+                            "The date CO-OPS accepted the NOAA station's datum heights, which stays empty on a gauge NOAA does not operate",
+                        "name"   : "datum_accepted"
+                    },
+                    {
+                        "filled" : "CO-OPS",
+                        "holds"  :
+                            "The years the NOAA station's tidal datums average over, which stays empty on a gauge NOAA does not operate",
+                        "name"   : "datum_epoch"
                     },
                     {
                         "filled" : "The previous table",
@@ -68,9 +80,21 @@
                         "name"   : "longitude"
                     },
                     {
+                        "filled" : "CO-OPS",
+                        "holds"  :
+                            "The height of mean lower low water in meters above the NOAA station's station datum",
+                        "name"   : "mllw_stnd_m"
+                    },
+                    {
                         "filled" : "The ERDDAP and CO-OPS",
                         "holds"  : "The place the gauge sits",
                         "name"   : "name"
+                    },
+                    {
+                        "filled" : "CO-OPS",
+                        "holds"  :
+                            "The height of NAVD 88 in meters above the NOAA station's station datum, which stays empty where the station has no NAVD 88 tie",
+                        "name"   : "navd88_stnd_m"
                     },
                     {
                         "filled" : "The ERDDAP and CO-OPS",
@@ -141,8 +165,11 @@
             }]
         },
         {
-            "heading" : "The Gauge Series",
-            "held"    : "Fetched from the NERACOOS ERDDAP into `data/gauges/`",
+            "heading": "The Gauge Series",
+
+            "held":
+                "Fetched from the NERACOOS ERDDAP and NOAA CO-OPS into `data/gauges/`",
+
             "holds" : "Every water level a gauge has published, with its quality flags",
             "key"   : "series",
             "name"  : "Each gauge's series",
@@ -152,54 +179,112 @@
             "ships" : false,
             "side"  : "gauge",
             "title" : "The Gauge Series",
-            "built" : ["ERDDAP"],
+            "built" : ["ERDDAP", "CO-OPS"],
             "runs"  : ["mise run data:fetch:gauges"],
-            "tables": [{
-                "anchor"  : "the-gauge-series",
-                "heading" : "The Gauge Series",
-                "row"     : "A reading at a gauge",
-                "schema"  : "SeriesSchema",
-                "columns" : [
-                    {
-                        "holds" :
-                            "Which gauge a row is about, named as the station catalog files it",
-                        "name"  : "station"
-                    },
-                    {
-                        "holds" : "The instant the reading was taken, in UTC",
-                        "name"  : "time"
-                    },
-                    {
-                        "holds" :
-                            "The water surface elevation the network publishes, in meters above NAVD 88",
-                        "name"  : "navd88_meters"
-                    },
-                    {
-                        "holds" :
-                            "The QARTOD flag the flat line test set on the reading",
-                        "name"  : "navd88_meters_qartod_flat_line_test"
-                    },
-                    {
-                        "holds" :
-                            "The QARTOD flag the gross range test set on the reading",
-                        "name"  : "navd88_meters_qartod_gross_range_test"
-                    },
-                    {
-                        "holds" :
-                            "The QARTOD flag the rate of change test set on the reading",
-                        "name"  : "navd88_meters_qartod_rate_of_change_test"
-                    },
-                    {
-                        "holds" : "The QARTOD flag the spike test set on the reading",
-                        "name"  : "navd88_meters_qartod_spike_test"
-                    },
-                    {
-                        "holds" :
-                            "The aggregate QARTOD flag, which summarizes the four tests' flags on the reading",
-                        "name"  : "qartod_qc_rollup"
-                    }
-                ]
-            }]
+
+            "tables": [
+                {
+                    "anchor"  : "the-gauge-series",
+                    "heading" : "The Gauge Series",
+                    "row"     : "A reading at a gauge",
+                    "schema"  : "SeriesSchema",
+                    "columns" : [
+                        {
+                            "holds" :
+                                "Which gauge a row is about, named as the station catalog files it",
+                            "name"  : "station"
+                        },
+                        {
+                            "holds" : "The instant the reading was taken, in UTC",
+                            "name"  : "time"
+                        },
+                        {
+                            "holds" :
+                                "The water surface elevation in meters above NAVD 88, as the network publishes it or, at a NOAA station, as worked out from its elevation above the station datum",
+                            "name"  : "navd88_meters"
+                        },
+                        {
+                            "holds" :
+                                "The water surface elevation of a NOAA station without a NAVD 88 tie, in meters above mean lower low water, worked out from its elevation above the station datum",
+                            "name"  : "mllw_meters"
+                        },
+                        {
+                            "holds" :
+                                "The water surface elevation a NOAA station publishes, in meters above its station datum",
+                            "name"  : "stnd_meters"
+                        },
+                        {
+                            "holds" :
+                                "The NOAA flag set to 1 where the reading exceeded the flat tolerance limit",
+                            "name"  : "coops_flat_tolerance"
+                        },
+                        {
+                            "holds" :
+                                "The NOAA flag set to 1 where the reading exceeded the maximum or the minimum water level height expected at the station",
+                            "name"  : "coops_height_limit"
+                        },
+                        {
+                            "holds" :
+                                "How many of the one-second samples behind a preliminary NOAA reading fall outside three standard deviations of their mean, or on a verified one, 1 where NOAA inferred the value",
+                            "name"  : "coops_outliers_or_inferred"
+                        },
+                        {
+                            "holds" :
+                                "The NOAA flag set to 1 where the reading exceeded the rate of change tolerance limit",
+                            "name"  : "coops_rate_of_change"
+                        },
+                        {
+                            "holds" :
+                                "The QARTOD flag the flat line test set on the reading",
+                            "name"  : "navd88_meters_qartod_flat_line_test"
+                        },
+                        {
+                            "holds" :
+                                "The QARTOD flag the gross range test set on the reading",
+                            "name"  : "navd88_meters_qartod_gross_range_test"
+                        },
+                        {
+                            "holds" :
+                                "The QARTOD flag the rate of change test set on the reading",
+                            "name"  : "navd88_meters_qartod_rate_of_change_test"
+                        },
+                        {
+                            "holds" :
+                                "The QARTOD flag the spike test set on the reading",
+                            "name"  : "navd88_meters_qartod_spike_test"
+                        },
+                        {
+                            "holds" :
+                                "The aggregate QARTOD flag, which summarizes the four tests' flags on the reading",
+                            "name"  : "qartod_qc_rollup"
+                        },
+                        {
+                            "holds" :
+                                "The standard deviation of the one-second samples behind a NOAA reading, in meters",
+                            "name"  : "sigma_meters"
+                        },
+                        {
+                            "holds" :
+                                "Whether the agency has verified the reading, which stays empty where the gauge's source publishes no such status",
+                            "name"  : "verified"
+                        }
+                    ]
+                },
+                {
+                    "anchor"  : "means-parquet",
+                    "heading" : "`means.parquet`",
+                    "row"     : "A month at a NOAA station",
+                    "schema"  : "MeansSchema",
+                    "columns" : [
+                        {
+                            "holds" :
+                                "The month's mean sea level, in meters above the station datum",
+                            "name"  : "msl"
+                        },
+                        {"holds": "The month's first instant, in UTC", "name": "time"}
+                    ]
+                }
+            ]
         },
         {
             "heading": "The Samples",

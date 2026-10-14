@@ -85,7 +85,7 @@ describe('what a column holds across the gauges', () => {
   })
 
   it('paints the gauges a column leaves empty in the empty hue', () => {
-    expect(catalog.valuesOf('datum').values.at(-1)).toMatchObject({ hue: CATALOG.hues.empty, value: null })
+    expect(catalog.valuesOf('retired').values.at(-1)).toMatchObject({ hue: CATALOG.hues.empty, value: null })
   })
 
   it.each([

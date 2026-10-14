@@ -42,13 +42,13 @@ const near = (selector: string): Box => selector === '.tm-clone-shelf' ? new DOM
 
 describe('the wires into a place', () => {
   it('runs one wire from a service down to the middle of the tile it alone feeds, landing on a port', () => {
-    expect(fed('series', at(), false)).toStrictEqual([{
-      d    : 'M50 220 C50 275, 50 265, 50 320',
-      from : 'ERDDAP',
-      id   : 'series-ERDDAP',
-      kind : 'series',
-      port : [50, 320],
-      side : 'gauge'
+    expect(fed('samples', at(), false)).toStrictEqual([{
+      d    : 'M430 220 C430 275, 350 265, 350 320',
+      from : 'PO.DAAC',
+      id   : 'samples-PO.DAAC',
+      kind : 'samples',
+      port : [350, 320],
+      side : 'satellite'
     }])
   })
 
@@ -84,7 +84,7 @@ describe('the wires into a place on a phone', () => {
   it('draws no wire into a place the stage has not drawn, nor from a service or a place it has not', () => {
     expect([
       fed('series', at('.tm-clone-tile[data-node="series"]'), false),
-      fed('series', at('[data-node="ERDDAP"]'), false),
+      fed('samples', at('[data-node="PO.DAAC"]'), false),
       fed('schedule', at('.tm-clone-tile[data-node="samples"] .tm-clone-well'), false)
     ]).toStrictEqual([[], [], []])
   })

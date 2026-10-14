@@ -30,9 +30,9 @@ describe('the ledger’s rows', () => {
   })
 
   test('gathers columns sharing a stem into one compound chip, the stem set once', () => {
-    const compound = placed().get('.tm-catalog-compound')
-    expect([compound.get('.tm-catalog-stem').text(), compound.findAll('.tm-catalog-chip-name').map(name => name.text())])
-      .toStrictEqual(['survey_', ['date', 'frame', 'geoid', 'method', 'uncertainty_m']])
+    expect(placed().findAll('.tm-catalog-compound').map(compound =>
+      [compound.get('.tm-catalog-stem').text(), compound.findAll('.tm-catalog-chip-name').map(name => name.text())]))
+      .toStrictEqual([['datum_', ['accepted', 'epoch']], ['survey_', ['date', 'frame', 'geoid', 'method', 'uncertainty_m']]])
   })
 
   test.each(catalog.COLUMNS.map(column => [column.name, catalog.emptied(column.name)] as const))(
@@ -137,8 +137,9 @@ describe('the ledger reading a gauge', () => {
 
   test('marks a chip whose column the gauge leaves empty', async () => {
     const figure = placed()
+    const empty  = catalog.COLUMNS.find(column => catalog.valueAt(PORTLAND, column.name) === null)!.name
     await dotOf(figure, PORTLAND).trigger('pointerenter')
-    expect([chipOf(figure, 'datum').classes('tm-catalog-chip-none'), chipOf(figure, 'datum').get('.tm-catalog-chip-line').text()])
+    expect([chipOf(figure, empty).classes('tm-catalog-chip-none'), chipOf(figure, empty).get('.tm-catalog-chip-line').text()])
       .toStrictEqual([true, 'empty'])
   })
 

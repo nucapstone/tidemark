@@ -2,10 +2,10 @@
 import { describe, expect } from 'vitest'
 import { nextTick }         from 'vue'
 
-import { GROUPS, filledBy } from '../../../../lib/shared/catalog/catalog.ts'
-import { CATALOG }          from '../../../../lib/shared/catalog/schemas.ts'
-import { Inspection }       from '../../../../theme/components/catalog/inspection.ts'
-import { test }             from '../../../common/mounting.ts'
+import { COLUMNS, GROUPS, filledBy } from '../../../../lib/shared/catalog/catalog.ts'
+import { CATALOG }                   from '../../../../lib/shared/catalog/schemas.ts'
+import { Inspection }                from '../../../../theme/components/catalog/inspection.ts'
+import { test }                      from '../../../common/mounting.ts'
 
 /**
  * The names of the columns the place `filled` fills.
@@ -57,7 +57,7 @@ describe('showing a column', () => {
   test('lets the lit value go once the card shows another column', async () => {
     const inspection = new Inspection()
     inspection.lit.value = 1
-    inspection.hold('vendor')
+    inspection.hold(COLUMNS.find(column => column.name !== inspection.shown.value)!.name)
     await nextTick()
     expect(inspection.lit.value).toBeNull()
   })

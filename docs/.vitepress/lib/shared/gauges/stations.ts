@@ -19,13 +19,13 @@ export interface Names {
 export interface Station {
   anchor    : boolean
   datum     : string | null
-  erddap    : boolean
   latitude  : number
   longitude : number
   name      : string
   operator  : string
   retired   : string | null
   sensor    : string | null
+  source    : string
   station   : string
   vendor    : string | null
 }

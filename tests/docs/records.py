@@ -44,6 +44,9 @@ ANSWERED = [
     and not model.__subclasses__()
     and (model.__module__ == schemas.__name__ or model in (Granule, OpendapPass))
 ]
+# `DOCUMENTED` holds every record the records page documents, built once for every
+# case that reads it.
+DOCUMENTED = Records.documented()
 
 
 @fixture(scope="module")
@@ -89,6 +92,11 @@ def tabled(identity: Identity, name: str) -> str:
             {"type": "array", "items": {"$ref": "#/$defs/CoopsEntry"}},
             "list of `CoopsEntry`",
             id = "list-of-records"
+        ),
+        param(
+            {"type": "object", "additionalProperties": {"type": "number"}},
+            "map from text to number",
+            id = "map"
         )
     ]
 )
@@ -111,7 +119,7 @@ def test_a_record_no_service_answers_with_takes_no_section(model: type[BaseModel
     is not among the records the page documents, since a reader never meets
     it on its own.
     """
-    assert model not in {record.model for record in Records.documented().records}
+    assert model not in {record.model for record in DOCUMENTED.records}
 
 
 @mark.parametrize(
@@ -127,19 +135,18 @@ def test_every_field_of_a_record_a_service_answers_with_reaches_its_section(
     model : type[BaseModel]
 ):
     """
-    Asserts each field of a record the catalog or a SWOT fetch reads a
-    service's response through has a row in that record's section of the
-    page, beside the type `fields`, which the front page reads, names for
-    it.
+    Asserts each field of a record a service's response is read through has
+    a row in that record's section of the page, beside the type `fields`,
+    which the front page reads, names for it.
     """
-    (record,) = [one for one in Records.documented().records if one.model is model]
+    (record,) = [one for one in DOCUMENTED.records if one.model is model]
 
     assert f"| `{field}` | {record.fields[field]} |" in record.section
 
 
 @mark.parametrize(
     "record",
-    [param(record, id=record.model.__name__) for record in Records.documented().records]
+    [param(record, id=record.model.__name__) for record in DOCUMENTED.records]
 )
 def test_the_fields_name_every_field_each_documented_record_declares(record: Record):
     """
@@ -154,10 +161,8 @@ def test_the_fields_name_each_documented_record_in_order():
     Asserts that `fields`, which the front page reads, names every record
     the reference documents, in the same order.
     """
-    documented = Records.documented()
-
-    assert list(documented.fields) == [
-        record.model.__name__ for record in documented.records
+    assert list(DOCUMENTED.fields) == [
+        record.model.__name__ for record in DOCUMENTED.records
     ]
 
 
@@ -314,10 +319,8 @@ def test_the_region_heads_each_documented_record_once_in_order():
     of every record the reference documents once, in the order they are
     documented.
     """
-    documented = Records.documented()
-
-    assert findall(r"^### `(.+)`$", documented.sections, MULTILINE) == [
-        record.model.__name__ for record in documented.records
+    assert findall(r"^### `(.+)`$", DOCUMENTED.sections, MULTILINE) == [
+        record.model.__name__ for record in DOCUMENTED.records
     ]
 
 

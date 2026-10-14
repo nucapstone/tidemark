@@ -81,7 +81,7 @@
             "name": "tidemark fetch gauges",
 
             "summary":
-                "Fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, from its first reading to now, two gauges at a time.",
+                "Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP two at a time.",
 
             "usage": "tidemark fetch gauges [OPTIONS] [ARGS...]",
 
@@ -91,7 +91,7 @@
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "The catalog keys of the gauges to fetch, or none for every gauge whose series the NERACOOS ERDDAP publishes.",
+                        "The catalog keys of the gauges to fetch, or none for every gauge the station catalog lists.",
                     "left"       : "Optional",
                     "name"       : "GAUGES",
                     "positional" : true,
@@ -321,7 +321,7 @@
                     "flag"    : false,
 
                     "help":
-                        "A height reference, NAVD 88 by default, the datum the gauge series use.",
+                        "A height reference, NAVD 88 by default, the datum every gauge series uses but Bar Harbor's, which sits on mean lower low water.",
 
                     "left"       : "Default `navd88`",
                     "name"       : "--reference",
@@ -330,9 +330,11 @@
                     "choices"    : ["ellipsoid", "navd88"],
 
                     "readings": {
-                        "ellipsoid" :
+                        "ellipsoid":
                             "The WGS 84 ellipsoid, which the SWOT product reports its own heights above.",
-                        "navd88"    : "NAVD 88, the datum the gauge series use."
+
+                        "navd88":
+                            "NAVD 88, the datum every gauge series uses but Bar Harbor's."
                     }
                 },
                 {

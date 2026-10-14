@@ -94,7 +94,7 @@ describe('reaching a place or a service', () => {
     const figure = placed()
     await nodeOf(figure, 'series').trigger('focus')
     expect(figure.findAll('.tm-clone-tile:not(.tm-clone-dim), .tm-clone-chip:not(.tm-clone-dim)').map(node => node.attributes('data-node')))
-      .toStrictEqual(['ERDDAP', 'series'])
+      .toStrictEqual([...holdingOf('series').built, 'series'])
     await nodeOf(figure, 'series').trigger('blur')
     await after(PAUSES.reach)
     expect(figure.findAll('.tm-clone-dim')).toStrictEqual([])

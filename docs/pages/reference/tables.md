@@ -13,11 +13,15 @@ Every table holding the data ***Tidemark*** keeps is checked against a schema wh
 | `station` | *The key every step reads a gauge by* | The ERDDAP and CO-OPS |
 | `anchor` | *Whether an agency has already established this gauge's vertical reference* | The operator |
 | `coops_id` | *The NOAA station id, which stays empty on a gauge NOAA does not operate* | CO-OPS |
-| `datum` | *The vertical datum this gauge's water levels are measured from, meaning the surface that counts as zero height* | The ERDDAP |
+| `datum` | *The vertical datum this gauge's water levels are read on, meaning the surface that counts as zero height* | The ERDDAP and CO-OPS |
+| `datum_accepted` | *The date CO-OPS accepted the NOAA station's datum heights, which stays empty on a gauge NOAA does not operate* | CO-OPS |
+| `datum_epoch` | *The years the NOAA station's tidal datums average over, which stays empty on a gauge NOAA does not operate* | CO-OPS |
 | `hohonu` | *The Hohonu dashboard station the sensor type is read from, which stays empty where a gauge has none* | The previous table |
 | `latitude` | *Where the gauge sits in degrees north, inside Maine's extent* | The ERDDAP and CO-OPS |
 | `longitude` | *Where the gauge sits in degrees east, inside Maine's extent* | The ERDDAP and CO-OPS |
+| `mllw_stnd_m` | *The height of mean lower low water in meters above the NOAA station's station datum* | CO-OPS |
 | `name` | *The place the gauge sits* | The ERDDAP and CO-OPS |
+| `navd88_stnd_m` | *The height of NAVD 88 in meters above the NOAA station's station datum, which stays empty where the station has no NAVD 88 tie* | CO-OPS |
 | `operator` | *Who runs the gauge* | The ERDDAP and CO-OPS |
 | `retired` | *The date NOAA removed the station, which stays empty while it operates* | CO-OPS |
 | `sensor` | *How the gauge measures the distance to the water, by ultrasound or by radar, which stays empty where the Hohonu dashboard names no sensor* | The Hohonu dashboard |
@@ -34,7 +38,7 @@ Every table holding the data ***Tidemark*** keeps is checked against a schema wh
 
 ## The Gauge Series
 
-Each gauge's series holds one row per reading under `data/gauges/`, as [The Gauge Series](../sources/series.md) sets out. `mise run docs:render` writes its columns from `SeriesSchema`, and the codes a flag column holds from `QartodFlag`, each named as the NERACOOS ERDDAP names it.
+Each gauge's series holds one row per reading under `data/gauges/`, as [The Gauge Series](../sources/series.md) sets out. `mise run docs:render` writes its columns from `SeriesSchema`, the codes a QARTOD column holds from `QartodFlag`, each named as the NERACOOS ERDDAP names it, and the monthly means a NOAA station's fetch records from `MeansSchema`.
 
 <!-- tidemark-tables-series -->
 
@@ -42,12 +46,20 @@ Each gauge's series holds one row per reading under `data/gauges/`, as [The Gaug
 |---|---|
 | `station` | *Which gauge a row is about, named as the station catalog files it* |
 | `time` | *The instant the reading was taken, in UTC* |
-| `navd88_meters` | *The water surface elevation the network publishes, in meters above NAVD 88* |
+| `navd88_meters` | *The water surface elevation in meters above NAVD 88, as the network publishes it or, at a NOAA station, as worked out from its elevation above the station datum* |
+| `mllw_meters` | *The water surface elevation of a NOAA station without a NAVD 88 tie, in meters above mean lower low water, worked out from its elevation above the station datum* |
+| `stnd_meters` | *The water surface elevation a NOAA station publishes, in meters above its station datum* |
+| `coops_flat_tolerance` | *The NOAA flag set to 1 where the reading exceeded the flat tolerance limit* |
+| `coops_height_limit` | *The NOAA flag set to 1 where the reading exceeded the maximum or the minimum water level height expected at the station* |
+| `coops_outliers_or_inferred` | *How many of the one-second samples behind a preliminary NOAA reading fall outside three standard deviations of their mean, or on a verified one, 1 where NOAA inferred the value* |
+| `coops_rate_of_change` | *The NOAA flag set to 1 where the reading exceeded the rate of change tolerance limit* |
 | `navd88_meters_qartod_flat_line_test` | *The QARTOD flag the flat line test set on the reading* |
 | `navd88_meters_qartod_gross_range_test` | *The QARTOD flag the gross range test set on the reading* |
 | `navd88_meters_qartod_rate_of_change_test` | *The QARTOD flag the rate of change test set on the reading* |
 | `navd88_meters_qartod_spike_test` | *The QARTOD flag the spike test set on the reading* |
 | `qartod_qc_rollup` | *The aggregate QARTOD flag, which summarizes the four tests' flags on the reading* |
+| `sigma_meters` | *The standard deviation of the one-second samples behind a NOAA reading, in meters* |
+| `verified` | *Whether the agency has verified the reading, which stays empty where the gauge's source publishes no such status* |
 
 | **Code** | **Meaning** |
 |---|---|
@@ -56,6 +68,15 @@ Each gauge's series holds one row per reading under `data/gauges/`, as [The Gaug
 | 3 | *Suspect* |
 | 4 | *Fail* |
 | 9 | *Missing* |
+
+### `means.parquet`
+
+The verified monthly mean water levels NOAA's CO-OPS Data API gives for one NOAA station, one row per month, which `means.parquet` in the station's directory records.
+
+| **Column** | **Holds** |
+|---|---|
+| `msl` | *The month's mean sea level, in meters above the station datum* |
+| `time` | *The month's first instant, in UTC* |
 
 <!-- /tidemark-tables-series -->
 

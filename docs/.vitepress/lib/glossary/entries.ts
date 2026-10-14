@@ -161,8 +161,9 @@ export const GLOSSARY: Record<string, Entry> = {
 
   NERACOOS: {
     aliases    : ['Northeastern Regional Association of Coastal Ocean Observing Systems'],
-    definition : 'The regional observing association that publishes the Maine gauge series this '
-               + 'project reads, serving them through an ERDDAP server.',
+    definition : 'The regional observing association that publishes the series of the Maine '
+               + 'low-cost gauges and the USGS gauges this project reads, serving them through an '
+               + 'ERDDAP server.',
     href       : pageRoute('sources', 'stations'),
     source     : { said: 'Visit NERACOOS', url: 'https://neracoos.org/' }
   },

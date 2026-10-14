@@ -74,7 +74,7 @@ export const GAUGES = gauges.STATIONS.length
  * Every gauge the ERDDAP lists, and every station CO-OPS lists, which the card
  * counts apart.
  */
-const LISTED = Map.groupBy(gauges.STATIONS, station => station.erddap ? 'erddap' : 'coops')
+const LISTED = Map.groupBy(gauges.STATIONS, station => station.source)
 /**
  * Every gauge's row, under the gauge's key, as the catalog writes each cell.
  */
@@ -234,4 +234,4 @@ export const valuesOf = (name: string): Values => VALUES.get(name)!
  * ERDDAP lists hold it and how many of the CO-OPS stations.
  */
 export const whoHolds = (name: string): string =>
-  holders(tally(LISTED.get('erddap')!, name), tally(LISTED.get('coops')!, name))
+  holders(tally(LISTED.get('neracoos')!, name), tally(LISTED.get('coops')!, name))

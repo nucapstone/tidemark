@@ -68,7 +68,7 @@ mise doctor project
 
 Each source's files go into a directory of their own under `data/`, which git ignores, so neither what a fetch writes nor a file shared by hand enters the repository. **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** lists every check and how to save the logins, and **[Data Sources](https://tidemark.fyi/sources/)** names where each kind of data lands.
 
-`tidemark run` computes every step of the analysis, and a flag changes one setting for that run. Each run records its settings, the revision of the code that computed it, and each table derived from another under `data/runs/`, which `mise run data:browse` opens. **[The Analysis Graph](https://tidemark.fyi/methods/graph)** sets out how a step is declared, where each setting is written down, and what each run records.
+`tidemark run` computes every step of the analysis, and a flag changes one setting for that run. Each run records its settings and the revision of the code that computed it, and saves each table derived from another, under `data/runs/`, which `mise run data:browse` opens. **[The Analysis Graph](https://tidemark.fyi/methods/graph)** sets out how a step is declared, where each setting is written down, and what each run records.
 
 ---
 

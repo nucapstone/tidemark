@@ -9,7 +9,9 @@ from pytest import fixture, mark, param
 from tidemark.docs.holdings    import Holding, Holdings, anchored
 from tidemark.docs.outputs     import Region, Table
 from tidemark.docs.records     import Columns
-from tidemark.gauges.frames    import SeriesSchema, StationSchema, TableSchema
+from tidemark.gauges.catalog   import Catalog
+from tidemark.gauges.frames    import MeansSchema, SeriesSchema, StationSchema, TableSchema
+from tidemark.gauges.series    import CoopsSeries
 from tidemark.pipeline.schemas import DeclaredStep
 from tidemark.swot.schedule    import Schedule
 
@@ -107,7 +109,7 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
         ),
         param(
             "series",
-            "Fetched from the NERACOOS ERDDAP into `data/gauges/` by "
+            "Fetched from the NERACOOS ERDDAP and NOAA CO-OPS into `data/gauges/` by "
             "`mise run data:fetch:gauges`",
             id = "fetched"
         ),
@@ -187,6 +189,22 @@ def test_the_overview_table_links_each_kind_beside_its_columns():
     ]
 
 
+def test_the_series_is_built_from_every_service_supplying_a_row_of_the_catalog(
+    catalog: Catalog
+):
+    """
+    Asserts the services the gauge series is built from are those whose
+    `source` the shipped station table writes on its rows, so a gauge whose
+    row one of them supplied reads its series from that service.
+    """
+    supplying = [one for one in SHIPPED.publishers if one.source]
+
+    assert holding("series").built == [one.key for one in supplying]
+    assert {one.source for one in supplying} == set(
+        catalog.stations["source"].unique()
+    )
+
+
 @mark.parametrize("table", Schedule.model_fields)
 def test_the_schedule_section_heads_each_shipped_table_by_its_file(
     scheduled : str,
@@ -206,15 +224,21 @@ def test_the_schedule_section_heads_each_shipped_table_by_its_file(
     assert columns == Columns(model=schema).table
 
 
-def test_the_series_section_closes_on_each_flag_code_beside_its_meaning():
+def test_the_series_section_sets_each_flag_code_beside_its_meaning_above_the_means():
     """
     Asserts the gauge series' section sets out the series' columns, then
     each code a QARTOD flag column holds in order, named as the NERACOOS
-    ERDDAP's `flag_meanings` attribute names it.
+    ERDDAP's `flag_meanings` attribute names it, then the monthly means a
+    NOAA station's fetch records, under the file holding them.
     """
-    columns, flags = holding("series").sections().split("\n\n")
+    columns, flags, heading, said, means = holding("series").sections().split("\n\n")
 
-    assert columns == Columns(model=SeriesSchema).table
+    assert (columns, heading, said, means) == (
+        Columns(model=SeriesSchema).table,
+        f"{'#' * 3} `{CoopsSeries.means_name}`",
+        DeclaredStep.summarized(MeansSchema.__doc__) + ".",
+        Columns(model=MeansSchema).table
+    )
     assert Table.read(flags).rows == [
         ["1", "*Good*"],
         ["2", "*Unknown*"],

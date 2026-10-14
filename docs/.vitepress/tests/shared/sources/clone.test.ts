@@ -35,6 +35,7 @@ describe('the sides of the comparison', () => {
 describe('what a service feeds', () => {
   it.each([
     { key: 'ERDDAP',  said: 'A fetch reads each gauge\'s series from it, and a rebuild of the station catalog reads it.' },
+    { key: 'CO-OPS',  said: 'A fetch reads each gauge\'s series from it, and a rebuild of the station catalog reads it.' },
     { key: 'Hohonu',  said: 'A rebuild of the station catalog reads it.' },
     { key: 'PO.DAAC', said: 'A fetch reads the SWOT samples from it.' }
   ])('says what $key feeds as “$said”', ({ key, said }) => {
@@ -43,7 +44,8 @@ describe('what a service feeds', () => {
 
   it.each([
     { key: 'ERDDAP', runs: ['mise run data:fetch:gauges'] },
-    { key: 'CO-OPS', runs: ['mise run data:catalog -- --check'] }
+    { key: 'CO-OPS', runs: ['mise run data:fetch:gauges'] },
+    { key: 'Hohonu', runs: ['mise run data:catalog -- --check'] }
   ])('runs the fetch of the data fetched from $key, or the check of what is built from it', ({ key, runs }) => {
     expect(clone.runsOf(PUBLISHERS.find(publisher => publisher.key === key)!)).toStrictEqual(runs)
   })

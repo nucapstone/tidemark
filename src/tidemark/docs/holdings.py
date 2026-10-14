@@ -15,10 +15,21 @@ from pydantic    import BaseModel
 from re          import findall
 from typing      import ClassVar, Literal, Self
 
-from tidemark.docs.outputs      import Region, Table
-from tidemark.docs.records      import Columns
-from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.frames     import KEY, QartodFlag, SeriesSchema, StationSchema, TableSchema, catalog_key
+from tidemark.docs.outputs   import Region, Table
+from tidemark.docs.records   import Columns
+from tidemark.gauges.catalog import Catalog
+from tidemark.gauges.frames     import (
+    COOPS,
+    KEY,
+    MeansSchema,
+    NERACOOS,
+    QartodFlag,
+    SeriesSchema,
+    StationSchema,
+    TableSchema,
+    catalog_key
+)
+from tidemark.gauges.series     import CoopsSeries
 from tidemark.pipeline.promises import Promises
 from tidemark.pipeline.schemas  import DeclaredStep
 from tidemark.storage.store     import Source, Store
@@ -52,8 +63,8 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 
     file: str | None = None
     """
-    The file the package ships the table in, where the table is one of
-    several a kind of data keeps, each under a heading of its own.
+    The file the table is kept in, where the table is one of several a kind
+    of data keeps, each under a heading of its own.
     """
 
     @property
@@ -119,6 +130,13 @@ class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     login: str | None = None
     """
     The task that saves that login.
+    """
+
+    source: str | None = None
+    """
+    The `source` the station table writes on each row the service supplies,
+    where it supplies rows, whose gauge's series a fetch reads from the same
+    service.
     """
 
 
@@ -440,7 +458,9 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
     def shipped(cls) -> Self:
         """
         Declares every kind of data the project keeps, the gauge's side
-        first, and each service one of them is built from.
+        first, and each service one of them is built from, each gauge's
+        series read from the service that supplied its row of the station
+        table, as `Catalog.series` reads it.
         """
         rows = {
             "counts"        : "A gauge, counting the passes that cover it",
@@ -452,6 +472,32 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         scheduled = [
             Kept(file=Schedule.destination(table).name, model=schema, row=rows[table])
             for table, schema in Schedule.schemas().items()
+        ]
+        publishers = [
+            Publisher(
+                key    = "ERDDAP",
+                name   = "the NERACOOS ERDDAP",
+                source = NERACOOS,
+                stamp  = "Public ERDDAP"
+            ),
+            Publisher(
+                key    = "CO-OPS",
+                name   = "NOAA CO-OPS",
+                source = COOPS,
+                stamp  = "Public API"
+            ),
+            Publisher(
+                key   = "Hohonu",
+                name  = "the Hohonu dashboard",
+                stamp = "Public dashboard"
+            ),
+            Publisher(
+                account = "a free NASA Earthdata login",
+                key     = "PO.DAAC",
+                login   = "data:login:earthdata",
+                name    = "PO.DAAC",
+                stamp   = "Free account"
+            )
         ]
         return cls(
             holdings = [
@@ -471,7 +517,9 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     task   = "data:catalog"
                 ),
                 Holding(
-                    built   = ["ERDDAP"],
+                    built = [
+                        publisher.key for publisher in publishers if publisher.source
+                    ],
                     heading = "The Gauge Series",
                     holds   = (
                         "Every water level a gauge has published, with its quality "
@@ -482,11 +530,18 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     page   = Path("docs/pages/sources/series.md"),
                     place  = Store().directory(Source.GAUGES),
                     side   = "gauge",
-                    tables = [Kept(
-                        codes = QartodFlag,
-                        model = SeriesSchema,
-                        row   = "A reading at a gauge"
-                    )],
+                    tables = [
+                        Kept(
+                            codes = QartodFlag,
+                            model = SeriesSchema,
+                            row   = "A reading at a gauge"
+                        ),
+                        Kept(
+                            file  = CoopsSeries.means_name,
+                            model = MeansSchema,
+                            row   = "A month at a NOAA station"
+                        )
+                    ],
                     task = "data:fetch:gauges"
                 ),
                 Holding(
@@ -523,26 +578,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     task   = "data:schedule"
                 )
             ],
-            publishers = [
-                Publisher(
-                    key   = "ERDDAP",
-                    name  = "the NERACOOS ERDDAP",
-                    stamp = "Public ERDDAP"
-                ),
-                Publisher(key="CO-OPS", name="NOAA CO-OPS", stamp="Public API"),
-                Publisher(
-                    key   = "Hohonu",
-                    name  = "the Hohonu dashboard",
-                    stamp = "Public dashboard"
-                ),
-                Publisher(
-                    account = "a free NASA Earthdata login",
-                    key     = "PO.DAAC",
-                    login   = "data:login:earthdata",
-                    name    = "PO.DAAC",
-                    stamp   = "Free account"
-                )
-            ]
+            publishers = publishers
         )
 
 

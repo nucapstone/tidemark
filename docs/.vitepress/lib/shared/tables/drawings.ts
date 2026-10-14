@@ -107,6 +107,14 @@ export const ROWS: Readonly<Record<string, string>> = {
     one([82, 48])
   ]),
 
+  MeansSchema: row([
+    ...seaIn(ROW, level, 3),
+    svg.el('path', { class: of('rail'), d: svg.level(22, 8, ROW[2] - 8) }),
+    svg.el('path', { class: of('tick-top'), d: svg.ticks([40, 120], 12, 20) }),
+    svg.el('path', { class: of('known'), d: svg.level(60, 40, 120) }),
+    one([80, 60])
+  ]),
+
   SampleSchema: svg.scoped(row([
     svg.el('defs', {}, [beamWash(2, level(80))]),
     svg.el('path', { class: of('swath'), d: `M80 2 L26 ${ROW[3]} H134 Z`, fill: filled('beam') }),

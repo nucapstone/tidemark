@@ -1,7 +1,7 @@
 /**
  * The steps `tidemark fetch gauges` can take for one gauge, each in the lane
  * where its work happens and in the words its box reads, with code set off in
- * backticks, as `Series.fetch` in `tidemark.gauges.series` takes them.
+ * backticks, as `ErddapSeries.fetch` in `tidemark.gauges.series` takes them.
  */
 export type Icon = (typeof ICONS)[number]
 
