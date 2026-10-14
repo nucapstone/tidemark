@@ -644,8 +644,18 @@
     ],
 
     "publishers": [
-        {"key": "ERDDAP", "name": "the NERACOOS ERDDAP", "stamp": "Public ERDDAP"},
-        {"key": "CO-OPS", "name": "NOAA CO-OPS", "stamp": "Public API"},
+        {
+            "key"    : "ERDDAP",
+            "name"   : "the NERACOOS ERDDAP",
+            "source" : "neracoos",
+            "stamp"  : "Public ERDDAP"
+        },
+        {
+            "key"    : "CO-OPS",
+            "name"   : "NOAA CO-OPS",
+            "source" : "coops",
+            "stamp"  : "Public API"
+        },
         {"key": "Hohonu", "name": "the Hohonu dashboard", "stamp": "Public dashboard"},
         {"key": "PO.DAAC", "name": "PO.DAAC", "stamp": "Free account"}
     ]

@@ -96,8 +96,8 @@ class Granule(Retrieved):
     )
     """
     The address PO.DAAC's OPeNDAP service answers for the pass at, which
-    the UMM record lists among its `RelatedUrls` as the `OPENDAP DATA`
-    entry, and empty where it lists none.
+    the UMM record lists among its `RelatedUrls` as the `USE SERVICE API`
+    entry with the subtype `OPENDAP DATA`, and empty where it lists none.
     """
 
     pass_number: int = Field(
@@ -112,8 +112,8 @@ class Granule(Retrieved):
         )
     )
     """
-    The pass within its cycle, which the UMM record spells `Pass` under its
-    `Track`.
+    The pass within its cycle, which the UMM record spells `Pass` in the
+    first of the `Passes` under its `Track`.
     """
 
     start: datetime = Field(

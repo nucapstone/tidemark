@@ -60,15 +60,18 @@ def holding(key: str) -> Holding:
     [
         param("The Station Catalog", "the-station-catalog", id="words"),
         param("`counts.parquet`", "counts-parquet", id="file"),
+        param("Café Tides", "cafe-tides", id="accent"),
+        param("2026 Passes", "_2026-passes", id="digit"),
         param("`ground_tracks.parquet`", "ground-tracks-parquet", id="underscored"),
         param("Gauges and Gaps", "gauges-and-gaps", id="lowered")
     ]
 )
 def test_a_heading_takes_the_anchor_the_site_gives_it(anchor: str, heading: str):
     """
-    Asserts a heading's anchor joins its words with hyphens in lower case,
-    reading a backtick, a period, and an underscore as breaks between words,
-    as VitePress does.
+    Asserts a heading's anchor drops its accents and joins its words with
+    hyphens in lower case, reading a backtick, a period, and an underscore
+    as breaks between words and setting an underscore ahead of a leading
+    digit, as VitePress does.
     """
     assert anchored(heading) == anchor
 
@@ -98,19 +101,22 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
 
 
 @mark.parametrize(
-    "key, held",
+    "key, held, said",
     [
         param(
             "catalog",
-            "Ships with the clone in `src/tidemark/gauges/`, and "
-            "`mise run data:catalog -- --check` compares it with the NERACOOS ERDDAP, "
-            "NOAA CO-OPS, and the Hohonu dashboard",
+            "Ships with the clone in `src/tidemark/gauges/`, rebuilt by "
+            "`mise run data:catalog`, and `mise run data:catalog -- --check` compares "
+            "it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard",
+            "Ships with the clone in `src/tidemark/gauges/`, and its check compares it "
+            "with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard",
             id = "shipped"
         ),
         param(
             "series",
             "Fetched from the NERACOOS ERDDAP and NOAA CO-OPS into `data/gauges/` by "
             "`mise run data:fetch:gauges`",
+            "Fetched from the NERACOOS ERDDAP and NOAA CO-OPS into `data/gauges/`",
             id = "fetched"
         ),
         param(
@@ -118,24 +124,31 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
             "Fetched from PO.DAAC into `data/swot/` by `mise run data:fetch:swot`, "
             "with a free NASA Earthdata login, which "
             "`mise run data:login:earthdata` saves",
+            "Fetched from PO.DAAC into `data/swot/`, with a free NASA Earthdata login",
             id = "logged-in"
         ),
         param(
             "schedule",
-            "Ships with the clone in `src/tidemark/swot/`, and "
-            "`mise run data:schedule -- --check` compares it with the SWOT samples the "
-            "clone has fetched",
+            "Ships with the clone in `src/tidemark/swot/`, rebuilt by "
+            "`mise run data:schedule`, and `mise run data:schedule -- --check` "
+            "compares it with the SWOT samples the clone has fetched",
+            "Ships with the clone in `src/tidemark/swot/`, and its check compares it "
+            "with the SWOT samples the clone has fetched",
             id = "built-from-fetched"
         )
     ]
 )
-def test_each_kind_of_data_says_how_a_clone_holds_it(held: str, key: str):
+def test_each_kind_of_data_says_how_a_clone_holds_it(held: str, key: str, said: str):
     """
-    Asserts a kind of data the package ships names its directory and the
-    check comparing it with what it is built from, and a kind a fetch writes
-    names the service, the directory, the fetch, and any login it needs.
+    Asserts a kind of data the package ships names its directory, the
+    rebuild, and the check comparing it with what it is built from, and a
+    kind a fetch writes names the service, the directory, the fetch, and any
+    login it needs, each sentence set above those commands leaving them out.
     """
-    assert SHIPPED.held(holding(key)) == held
+    assert (
+        SHIPPED.held(holding(key)),
+        SHIPPED.held(holding(key), commanded=False)
+    ) == (held, said)
 
 
 @mark.parametrize(
@@ -161,6 +174,45 @@ def test_each_kind_of_data_runs_its_check_or_its_login_and_fetch(
     assert SHIPPED.runs(holding(key)) == runs
 
 
+def test_every_region_the_data_tables_page_carries_is_one_holdings_writes():
+    """
+    Asserts the regions `Holdings.regions` writes into the data tables page
+    are those whose markers the page carries, so no section keeps columns
+    `docs:render` no longer writes.
+    """
+    assert sorted(
+        region.name.removeprefix(SHIPPED.prefix)
+        for region in SHIPPED.regions()
+        if region.page == SHIPPED.page
+    ) == Region.named(SHIPPED.page, SHIPPED.prefix)
+
+
+def test_the_document_carries_where_each_kind_sits_and_the_commands_it_runs(
+    document: dict
+):
+    """
+    Asserts the document gives each kind of data its directory, the commands
+    a reader runs for it, whether the package ships it, and the sentence
+    the fresh-clone figure sets above those commands, beside each service's
+    stamp.
+    """
+    assert [
+        (one["place"], one["runs"], one["ships"], one["held"])
+        for one in document["holdings"]
+    ] == [
+        (
+            held.directory,
+            SHIPPED.runs(held),
+            held.ships,
+            SHIPPED.held(held, commanded=False)
+        )
+        for held in SHIPPED.holdings
+    ]
+    assert [one["stamp"] for one in document["publishers"]] == [
+        one.stamp for one in SHIPPED.publishers
+    ]
+
+
 def test_the_document_names_the_columns_every_join_runs_on(document: dict):
     """
     Asserts the document names the gauge's key and the two numbers naming a
@@ -182,6 +234,10 @@ def test_the_overview_table_links_each_kind_beside_its_columns():
     assert [row[0] for row in rows] == [
         "[The station catalog](stations.md)", "[Each gauge's series](series.md)",
         "[The SWOT samples](swot.md)", "[The pass schedule](../methods/schedule.md)"
+    ]
+    assert [row[1] for row in rows] == ["Gauge", "Gauge", "Satellite", "Satellite"]
+    assert [row[2] for row in rows] == [
+        f"*{SHIPPED.held(one)}*" for one in SHIPPED.holdings
     ]
     assert [row[-1] for row in rows] == [
         f"[{one.heading}](../reference/tables.md#{one.anchor})"

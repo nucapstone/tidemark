@@ -423,7 +423,7 @@ Each worktree is the repository:
 │   │   │                         reading waits on a survey of its sensor
 │   │   ├── sources/              A section, an index.md overview opening on the data the project
 │   │   │                         keeps beside stations.md, coverage.md, series.md, and swot.md,
-│   │   │                         where each kind of data comes from and who holds the rest
+│   │   │                         where each kind of data comes from and how the project fetches it
 │   │   ├── related-work/         A section, an index.md overview beside one page per error source,
 │   │   │                         how other teams measured and worked around it
 │   │   ├── methods/              A section, an index.md overview beside graph.md and schedule.md,

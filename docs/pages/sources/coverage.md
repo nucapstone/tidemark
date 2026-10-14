@@ -37,7 +37,7 @@ Which key a NOAA station takes follows from whether NOAA still operates it.
 - A station NOAA operates takes `NWLON_<id>`, the id the NERACOOS ERDDAP uses for the dataset it serves that station under, so a NOAA row and a low-cost row read alike. The catalog builds that key rather than reading the dataset back, since the mirror publishes its height under a different variable name and names no datum at all.
 - A station NOAA has removed takes its bare station id, because that server carries no dataset for a station it no longer receives.
 
-Each station's series comes from the CO-OPS Data API rather than from that mirror, held on the station datum, and is read on the datum the station's table on the metadata API supports. Every table but Bar Harbor's lists NAVD 88, Wells's among them, putting those stations' heights above NAVD 88, whereas Bar Harbor's lists no NAVD 88 tie, so its heights are read above mean lower low water and never enter an NAVD 88 column. Beside each height the series carries `stnd_meters`, `sigma_meters`, the four `coops_` flags, and `verified`, as [A NOAA Station's Reading](series.md#a-noaa-station-s-reading) sets out.
+Each station's series comes from the CO-OPS Data API rather than from that mirror, held on the station datum, and is read on the datum the station's table on the metadata API supports. Every table but Bar Harbor's lists NAVD 88, Wells's among them, putting those stations' heights above NAVD 88, whereas Bar Harbor's lists no NAVD 88 tie, so its heights are read above mean lower low water and never enter an NAVD 88 column. Beside each height the series carries columns of its own, which [The Gauge Series](../reference/tables.md#the-gauge-series) lists.
 
 ## Reading the Sensor Type
 

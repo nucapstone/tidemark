@@ -3,6 +3,7 @@ import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                        from 'vitest'
 
 import { HOLDINGS, JOINS, TOLD, type Kept } from '../../../../lib/shared/holdings.ts'
+import { ROWS }                             from '../../../../lib/shared/tables/drawings.ts'
 import { joins }                            from '../../../../lib/shared/tables/tables.ts'
 import { DataKey }                          from '../../../../theme/components/tables/keyed.ts'
 import { pointing, test }                   from '../../../common/mounting.ts'
@@ -18,6 +19,19 @@ const markOf = (cell: DOMWrapper<Element>): string | null => cell.element.queryS
  * nothing.
  */
 const marksOf = (table: Kept): (string | null)[] => JOINS.map(join => joins(table, join) ? `joins on ${join}` : null)
+
+/**
+ * Where each of the `count` rows set right after `element` leads.
+ */
+function rowsAfter(element: Element, count: number): string[] {
+  const rows: string[] = []
+  let next = element.nextElementSibling
+  while (rows.length < count && next) {
+    rows.push(next.getAttribute('href')!)
+    next = next.nextElementSibling
+  }
+  return rows
+}
 
 /**
  * The key and its index on the page itself, where a press anywhere reaches the
@@ -58,12 +72,24 @@ describe('the index of every table', () => {
       .toStrictEqual(several.map(holding => `${holding.heading}${holding.tables.length} tables`))
   })
 
+  test('sets each kind’s heading directly above the tables it gathers', () => {
+    const several = HOLDINGS.filter(holding => holding.tables.length > 1)
+    expect(placed().findAll('.tm-keyed-group').map((group, at) => rowsAfter(group.element, several[at]!.tables.length)))
+      .toStrictEqual(several.map(holding => holding.tables.map(table => `#${table.anchor}`)))
+  })
+
+  test('draws what one row of each table stands for beside its name', () => {
+    const drawn = placed().findAll('.tm-keyed-row .tm-keyed-thumb').map(thumb => thumb.element.innerHTML)
+    const fresh = TABLES.map(table => Object.assign(document.createElement('span'), { innerHTML: ROWS[table.schema]! }).innerHTML)
+    expect(drawn).toStrictEqual(fresh)
+  })
+
   test('marks each join a table carries, read out as the join it is, and leaves the rest blank', () => {
     const key = placed()
     expect(key.findAll('.tm-keyed-row').map(row => row.findAll('.tm-keyed-cell').map(markOf))).toStrictEqual(TABLES.map(marksOf))
   })
 
-  test('breaks a file’s name only after a full stop or an underscore', () => {
+  test('breaks a file’s name only after a period or an underscore', () => {
     const named = placed().findAll('.tm-keyed-title code').map(code => code.html())
     expect(named).toContain('<code>ground_<wbr>tracks.<wbr>parquet</code>')
   })

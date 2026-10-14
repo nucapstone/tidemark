@@ -6,10 +6,10 @@ A page in this section says where each kind of data the comparison reads comes f
 
 | **Data** | **Side** | **How a Clone Holds It** | **Columns** |
 |---|---|---|---|
-| [The station catalog](stations.md) | Gauge | *Ships with the clone in `src/tidemark/gauges/`, and `mise run data:catalog -- --check` compares it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard* | [The Station Catalog](../reference/tables.md#the-station-catalog) |
+| [The station catalog](stations.md) | Gauge | *Ships with the clone in `src/tidemark/gauges/`, rebuilt by `mise run data:catalog`, and `mise run data:catalog -- --check` compares it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard* | [The Station Catalog](../reference/tables.md#the-station-catalog) |
 | [Each gauge's series](series.md) | Gauge | *Fetched from the NERACOOS ERDDAP and NOAA CO-OPS into `data/gauges/` by `mise run data:fetch:gauges`* | [The Gauge Series](../reference/tables.md#the-gauge-series) |
 | [The SWOT samples](swot.md) | Satellite | *Fetched from PO.DAAC into `data/swot/` by `mise run data:fetch:swot`, with a free NASA Earthdata login, which `mise run data:login:earthdata` saves* | [The Samples](../reference/tables.md#the-samples) |
-| [The pass schedule](../methods/schedule.md) | Satellite | *Ships with the clone in `src/tidemark/swot/`, and `mise run data:schedule -- --check` compares it with the SWOT samples the clone has fetched* | [The Pass Schedule](../reference/tables.md#the-pass-schedule) |
+| [The pass schedule](../methods/schedule.md) | Satellite | *Ships with the clone in `src/tidemark/swot/`, rebuilt by `mise run data:schedule`, and `mise run data:schedule -- --check` compares it with the SWOT samples the clone has fetched* | [The Pass Schedule](../reference/tables.md#the-pass-schedule) |
 
 <!-- /tidemark-holdings -->
 

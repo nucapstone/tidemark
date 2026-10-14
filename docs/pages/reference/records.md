@@ -128,8 +128,8 @@ One pass as the listing NASA Earthdata returns describes it, read from the UMM r
 | `crid` | text | *The composite release identifier naming the processing software and inputs that produced the pass, which the UMM record lists among its `Identifiers` under the type `CRID`* |
 | `cycle_number` | whole number | *The cycle the pass belongs to, which the UMM record spells `Cycle` under its `Track`* |
 | `end` | date and time | *The last instant the pass covers, in UTC, which the UMM record spells `EndingDateTime`* |
-| `opendap` | text or empty | *The address PO.DAAC's OPeNDAP service answers for the pass at, which the UMM record lists among its `RelatedUrls` as the `OPENDAP DATA` entry, and empty where it lists none* |
-| `pass_number` | whole number | *The pass within its cycle, which the UMM record spells `Pass` under its `Track`* |
+| `opendap` | text or empty | *The address PO.DAAC's OPeNDAP service answers for the pass at, which the UMM record lists among its `RelatedUrls` as the `USE SERVICE API` entry with the subtype `OPENDAP DATA`, and empty where it lists none* |
+| `pass_number` | whole number | *The pass within its cycle, which the UMM record spells `Pass` in the first of the `Passes` under its `Track`* |
 | `start` | date and time | *The first instant the pass covers, in UTC, which the UMM record spells `BeginningDateTime`* |
 | `url` | text | *The address the pass's file downloads from in PO.DAAC's archive, which the UMM record lists among its `RelatedUrls` as the `GET DATA` entry served over HTTPS* |
 

@@ -12,8 +12,9 @@ from itertools   import pairwise
 from markdown_it import MarkdownIt
 from pathlib     import Path
 from pydantic    import BaseModel
-from re          import findall
+from re          import findall, sub
 from typing      import ClassVar, Literal, Self
+from unicodedata import normalize
 
 from tidemark.docs.outputs   import Region, Table
 from tidemark.docs.records   import Columns
@@ -33,7 +34,7 @@ from tidemark.gauges.series     import CoopsSeries
 from tidemark.pipeline.promises import Promises
 from tidemark.pipeline.schemas  import DeclaredStep
 from tidemark.storage.store     import Source, Store
-from tidemark.swot.frames       import PassSchema, SampleSchema
+from tidemark.swot.frames       import Half, PassSchema, SampleSchema
 from tidemark.swot.schedule     import Schedule
 
 type Side = Literal["gauge", "satellite"]
@@ -336,7 +337,10 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
             ],
 
             "publishers": [
-                publisher.model_dump(include={"key", "name", "stamp"})
+                publisher.model_dump(
+                    exclude_none = True,
+                    include      = {"key", "name", "source", "stamp"}
+                )
                 for publisher in self.publishers
             ]
         }
@@ -370,23 +374,24 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
     def held(self, holding: Holding, commanded: bool = True) -> str:
         """
         Says how a clone comes to hold `holding`, naming the directory it
-        sits in and what it is built from, beside the check that compares
-        data the package ships with a rebuild, or the fetch that writes the
-        rest and the login it needs.
+        sits in and what it is built from, beside the command that rebuilds
+        data the package ships and the check that compares it with a
+        rebuild, or the fetch that writes the rest and the login it needs.
 
         Args:
             holding   : The kind of data the sentence is about.
             commanded : Whether the sentence names the command behind the
-                        check, the fetch, and the login, which a sentence
-                        set above those commands leaves out.
+                        rebuild, the check, the fetch, and the login, which
+                        a sentence set above those commands leaves out.
         """
         built = Promises.listed([self.names[key] for key in holding.built])
         place = f"`{holding.directory}`"
         if holding.ships:
-            check = f"`{holding.check}`" if commanded else "its check"
+            check   = f"`{holding.check}`" if commanded else "its check"
+            rebuilt = f", rebuilt by `{holding.command}`," if commanded else ","
             return (
-                f"Ships with the clone in {place}, and {check} compares it with "
-                f"{built}"
+                f"Ships with the clone in {place}{rebuilt} and {check} compares it "
+                f"with {built}"
             )
         fetch  = f" by `{holding.command}`" if commanded else ""
         logins = [
@@ -465,7 +470,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         rows = {
             "counts"        : "A gauge, counting the passes that cover it",
             "cycles"        : "A cycle of the 21-day orbit",
-            "distances"     : "A gauge and a pass whose track runs within 60 km",
+            "distances"     :
+                f"A gauge and a pass whose track runs within {Half.OUTER / 1000:g} km",
             "ground_tracks" : "A line of a pass's nadir track",
             "looks"         : "A cycle of a pass over a gauge"
         }
@@ -584,11 +590,15 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
 
 def anchored(heading: str) -> str:
     """
-    Names the anchor the site gives a section headed `heading`, which
-    VitePress makes by joining with a hyphen each run of the heading's
-    characters between its spaces and its punctuation, in lower case.
+    Names the anchor the site gives a section headed `heading`, as VitePress
+    slugs a heading, meaning its accents and control characters dropped,
+    each run of its characters between its spaces and its punctuation joined
+    by a hyphen, an underscore set ahead of a leading digit, and the whole
+    in lower case.
     """
-    return (
-        "-".join(findall(r"[^\s~`!@#$%^&*()\-_+=[\]{}|\\;:\"'“”‘’<>,.?/]+", heading))
-           .lower()
-    )
+    bare = sub(r"[\u0300-\u036f\x00-\x1f]", "", normalize("NFKD", heading))
+    return sub(
+        r"^(\d)",
+        r"_\1",
+        "-".join(findall(r"[^\s~`!@#$%^&*()\-_+=[\]{}|\\;:\"'“”‘’<>,.?/]+", bare))
+    ).lower()

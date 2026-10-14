@@ -1,7 +1,7 @@
-import { type Column, holdingOf } from '../holdings.ts'
-import * as gauges                from '../gauges/stations.ts'
-import { inWords }                from '../listed.ts'
-import { CATALOG, type Place }    from './schemas.ts'
+import { type Column, PUBLISHERS, holdingOf } from '../holdings.ts'
+import * as gauges                            from '../gauges/stations.ts'
+import { inWords }                            from '../listed.ts'
+import { CATALOG, type Place }                from './schemas.ts'
 
 /**
  * One value a gauge's row holds in a column, as the catalog writes it.
@@ -72,9 +72,10 @@ export const COLUMNS: readonly Filled[] = holdingOf('catalog').tables[0]!.column
 export const GAUGES = gauges.STATIONS.length
 /**
  * Every gauge the ERDDAP lists, and every station CO-OPS lists, which the card
- * counts apart.
+ * counts apart, each under the key of the service whose `source` its row
+ * carries.
  */
-const LISTED = Map.groupBy(gauges.STATIONS, station => station.source)
+const LISTED = Map.groupBy(gauges.STATIONS, station => PUBLISHERS.find(one => one.source === station.source)!.key)
 /**
  * Every gauge's row, under the gauge's key, as the catalog writes each cell.
  */
@@ -234,4 +235,4 @@ export const valuesOf = (name: string): Values => VALUES.get(name)!
  * ERDDAP lists hold it and how many of the CO-OPS stations.
  */
 export const whoHolds = (name: string): string =>
-  holders(tally(LISTED.get('neracoos')!, name), tally(LISTED.get('coops')!, name))
+  holders(tally(LISTED.get('ERDDAP')!, name), tally(LISTED.get('CO-OPS')!, name))

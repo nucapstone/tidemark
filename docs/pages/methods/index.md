@@ -14,4 +14,4 @@ A page in this section sets out what ***Tidemark*** computes from the data, the 
 
 [The Pass Schedule](schedule.md) sets out which SWOT passes cover each gauge, where across the swath each gauge sits, and which gauges one pass number alone covers.
 
-[Reproducing the Work](../reproduce/index.md) takes a reader from an empty directory to a machine that fetches the data and runs the comparison, and in [Tables by Name](../reference/index.md) a reader looks up each column and field these pages name.
+[Reproducing the Work](../reproduce/index.md) takes a reader from an empty directory to a machine that fetches the data and runs the comparison, and [Tables by Name](../reference/index.md) says what a column, a field, an option, a task, or a color is, looked up by its name.
