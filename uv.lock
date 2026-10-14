@@ -2156,6 +2156,7 @@ dependencies = [
     { name = "pyyaml" },
     { name = "requests" },
     { name = "rich" },
+    { name = "tenacity" },
     { name = "xarray" },
 ]
 
@@ -2202,6 +2203,7 @@ requires-dist = [
     { name = "pyyaml" },
     { name = "requests" },
     { name = "rich" },
+    { name = "tenacity" },
     { name = "xarray" },
 ]
 

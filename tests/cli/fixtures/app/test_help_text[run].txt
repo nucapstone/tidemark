@@ -49,7 +49,8 @@ anything.
 │                              differences from the gauges fell between 40 and │
 │                              60 km. [default: 50000]                         │
 │ --reference CHOICE           A height reference, NAVD 88 by default, the     │
-│                              datum the gauge series use. [choices:           │
+│                              datum every gauge series uses but Bar Harbor's, │
+│                              which sits on mean lower low water. [choices:   │
 │                              ellipsoid, navd88] [default: navd88]            │
 │ --unsmoothed-reach-m INT     The distance in meters from a gauge within      │
 │                              which a fetch keeps a SWOT sample of a file on  │

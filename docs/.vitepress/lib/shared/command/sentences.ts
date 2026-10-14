@@ -86,7 +86,7 @@ export const ANYTIME_HUE: PaletteName = 'cashmere'
  */
 export const LISTS: Readonly<Record<string, List>> = {
   KEYS     : { empty: 'a study', noun: 'study', nouns: 'studies' },
-  GAUGES : { empty: 'every gauge the ERDDAP serves', noun: 'gauge', nouns: 'gauges' },
+  GAUGES   : { empty: 'every gauge the station catalog lists', noun: 'gauge', nouns: 'gauges' },
   LEVELS   : { empty: 'Level 2', noun: 'level', nouns: 'levels' },
   STEPS    : { empty: 'every step', noun: 'step', nouns: 'steps' }
 }

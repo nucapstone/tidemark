@@ -1,0 +1,103 @@
+"""
+Pins the ranges a gauge's directory keeps, covering the name a range writes
+from the instants it covers, the instants it refuses, which range covers
+another, the calendar months a NOAA fetch asks for up to now, and how many
+readings a file recording no bounds holds.
+"""
+
+from common.series   import utc, whole_month
+from common.services import erddap_readings
+from datetime        import datetime
+from pathlib         import Path
+from pydantic        import ValidationError
+from pytest          import mark, param, raises
+
+from tidemark.gauges.ranges   import Extent, Range
+
+
+def test_a_month_opening_at_now_is_left_out_and_the_running_one_ends_at_now():
+    """
+    Asserts that the months a NOAA station asks for leave out one opening at
+    the instant they are built, which an inventory listing a reading at that
+    instant would name, and end the running month at that instant.
+    """
+    now = utc(2025, 6, 1)
+
+    assert Range.monthly([utc(2025, 5, 1), now], now=now) == [whole_month(2025, 5)]
+    assert Range.monthly([utc(2025, 5, 1)], now=utc(2025, 5, 20)) == [
+        Range(end=utc(2025, 5, 20), start=utc(2025, 5, 1))
+    ]
+
+
+def test_a_range_is_named_for_the_instants_it_covers_in_basic_iso_8601():
+    """
+    Asserts that a range's file name joins its two instants in the basic
+    format of ISO 8601 with a double hyphen, and that the name reads back as
+    the same range.
+    """
+    covered = Range(end=utc(2026, 9, 27, 13, 45), start=utc(2026, 8, 26, 10, 30))
+
+    assert covered.name == "20260826T103000Z--20260927T134500Z.parquet"
+    assert Range.from_path(Path(covered.name)) == covered
+
+
+@mark.parametrize(
+    "end",
+    [param((2025, 6, 1), id="at"), param((2025, 5, 31), id="before")]
+)
+def test_a_range_refuses_an_end_at_or_before_its_start(end: tuple[int, ...]):
+    """
+    Asserts that a range ending at or before the instant it starts is
+    refused, since it covers no instant.
+    """
+    with raises(ValidationError, match="a range ends after the instant it starts"):
+        Range(end=utc(*end), start=utc(2025, 6, 1))
+
+
+@mark.parametrize(
+    "start, end, covered",
+    [
+        param((2025, 6, 1), (2025, 6, 3), True, id="itself"),
+        param((2025, 6, 1, 6), (2025, 6, 2), True, id="inside"),
+        param((2025, 5, 31), (2025, 6, 3), False, id="earlier"),
+        param((2025, 6, 2), (2025, 6, 4), False, id="later")
+    ]
+)
+def test_a_range_covers_another_only_where_it_covers_every_instant_of_it(
+    covered : bool,
+    end     : tuple[int, ...],
+    start   : tuple[int, ...]
+):
+    """
+    Asserts that the range from 2025-06-01 up to 2025-06-03 covers another
+    only where that one starts no earlier and ends no later.
+    """
+    assert Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)).covers(
+        Range(end=utc(*end), start=utc(*start))
+    ) is covered
+
+
+def test_a_range_refuses_an_instant_without_a_time_zone():
+    """
+    Asserts that a range refuses an instant carrying no time zone, since its
+    file name writes every instant as UTC.
+    """
+    with raises(ValidationError):
+        Range(end=datetime(2025, 6, 3), start=utc(2025, 6, 1))
+
+
+def test_an_extent_counts_the_rows_of_a_file_recording_no_bounds(tmp_path: Path):
+    """
+    Asserts that a file whose footer records no smallest or largest time
+    adds its rows to the extent but no instant.
+    """
+    erddap_readings([0.2], [0]).write_parquet(
+        tmp_path / "unbounded.parquet",
+        statistics = False
+    )
+
+    assert Extent.read(tmp_path / "unbounded.parquet") == Extent(
+        first = None,
+        last  = None,
+        rows  = 1
+    )

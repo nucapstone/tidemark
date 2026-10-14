@@ -1,10 +1,10 @@
 """
 Resolves each source's directory under the repository's `data/` from any
 working directory, and records in each fetched directory the `Request` that
-filled it. A fetch whose request differs from the recorded one empties the
-directory first. `tidemark clean`, which the `data:clean` task runs, removes
-everything under `data/` except the stakeholder's files and the record of
-each run.
+filled it. A fetch whose request differs from the recorded one, the two
+compared as parsed JSON, empties the directory first. `tidemark clean`,
+which the `data:clean` task runs, removes everything under `data/` except
+the stakeholder's files and the record of each run.
 """
 
 from datetime           import date
@@ -13,6 +13,7 @@ from importlib.metadata import distribution
 from json               import dumps
 from pathlib            import Path
 from pydantic           import BaseModel, Field, ValidationError
+from pydantic_core      import from_json
 from shutil             import rmtree
 from subprocess         import run
 from sys                import platform
@@ -31,6 +32,19 @@ class Request(BaseModel, extra="forbid", frozen=True, strict=True):
     `Request` too, as `Reach` does inside `Subset`.
     """
 
+    @property
+    def manifest(self) -> str:
+        """
+        Writes the fields the request dumps as JSON with sorted keys, so the
+        same request writes the same text on every fetch, a value JSON has
+        no type for passing through `to_text`, which refuses a set.
+
+        Raises:
+            TypeError: When the request holds a `set` or another value that
+                       is neither a JSON type nor a date.
+        """
+        return dumps(self.model_dump(), default=to_text, indent=2, sort_keys=True)
+
     @classmethod
     def recorded(cls, directory: Path) -> Self | None:
         """
@@ -38,8 +52,7 @@ class Request(BaseModel, extra="forbid", frozen=True, strict=True):
 
         Returns:
             That request, or `None` where the directory holds no
-            `manifest.json` or one this record cannot read, either of which
-            `Store.prepare` treats as a different request.
+            `manifest.json` or one this record cannot read.
         """
         try:
             return cls.model_validate_json(Store.manifest(directory).read_bytes())
@@ -54,7 +67,6 @@ class Source(StrEnum):
     other member holding what a fetch wrote.
     """
 
-    COOPS    = auto()
     GAUGES   = auto()
     PROVIDED = auto()
     SWOT     = auto()
@@ -171,19 +183,42 @@ class Store(BaseModel, extra="forbid"):
         """
         return directory / "manifest.json"
 
-    def prepare(self, directory: Path, request: Request):
+    @staticmethod
+    def matches(directory: Path, request: Request) -> bool:
+        """
+        Reads whether the `manifest.json` of `directory` records `request`,
+        comparing the JSON the manifest parses to with the JSON the request
+        writes, so a manifest written with other spacing, another order of
+        keys, or a trailing newline still matches, and a field a request
+        leaves out of its manifest, such as the gauges of a `Reach`, plays
+        no part.
+
+        Returns:
+            Whether the two match, which they do not where the directory
+            holds no `manifest.json` or one that is not JSON.
+
+        Raises:
+            TypeError: When `request` holds a value `Request.manifest`
+                       refuses.
+        """
+        try:
+            recorded = from_json(Store.manifest(directory).read_bytes())
+        except (FileNotFoundError, ValueError):
+            recorded = None
+
+        return recorded == from_json(request.manifest)
+
+    @staticmethod
+    def prepare(directory: Path, request: Request):
         """
         Readies `directory` for the fetch `request` describes, removing the
-        directory first when its `manifest.json` is missing or records a
-        different request.
+        directory first when `matches` reads its `manifest.json` as missing
+        or as recording a different request.
 
-        It then writes the fields of `request` there as JSON with sorted
-        keys, so the same request writes the same text on every fetch. A
-        fetch that calls this before writing therefore finds the files an
-        earlier fetch of the same request left, including a partial one.
-
-        A value JSON has no type for passes through `to_text`, which refuses
-        a set.
+        It then writes `Request.manifest` there, so a manifest that records
+        the same request in other text is rewritten as the request writes
+        it. A fetch that calls this before writing therefore finds the files
+        an earlier fetch of the same request left, including a partial one.
 
         Args:
             directory : A fetched directory under `data/`, such as a
@@ -197,20 +232,12 @@ class Store(BaseModel, extra="forbid"):
                        is neither a JSON type nor a date, before anything in
                        `directory` is removed.
         """
-        manifest = Store.manifest(directory)
-        text     = dumps(
-            request.model_dump(),
-            default   = to_text,
-            indent    = 2,
-            sort_keys = True
-        )
+        if not Store.matches(directory, request):
+            if directory.exists():
+                rmtree(directory)
+            directory.mkdir(parents=True)
 
-        if manifest.is_file() and manifest.read_text(encoding="utf-8") == text:
-            return
-        if directory.exists():
-            rmtree(directory)
-        directory.mkdir(parents=True)
-        manifest.write_text(text, encoding="utf-8")
+        Store.manifest(directory).write_text(request.manifest, encoding="utf-8")
 
     @classmethod
     def repository(cls) -> Path:
