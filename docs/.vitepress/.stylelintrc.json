@@ -1,26 +1,20 @@
 {
-    "ignoreFiles"    : ["lib/rendered/**"],
-    "plugins"        : ["stylelint-declaration-strict-value"],
-    "referenceFiles" : [
-        "lib/rendered/values.css",
-        "theme/styles/tokens.css",
+    "ignoreFiles" : ["lib/rendered/**"],
+    "plugins"     : ["stylelint-declaration-strict-value"],
+
+    "referenceFiles": [
+        "lib/rendered/values.css", "theme/styles/tokens.css",
         "../node_modules/vitepress/dist/client/theme-default/styles/vars.css"
     ],
 
     "rules": {
         "color-no-hex"                 : true,
         "no-unknown-custom-properties" : true,
-        "unit-disallowed-list"         : [
-            ["px", "rem", "em", "ms", "s"],
-            {"ignoreMediaFeatureNames": {"rem": ["width"]}}
-        ],
 
         "scale-unlimited/declaration-strict-value": [
             [
-                "/color$/",
-                "fill",
-                "stroke",
-                "stroke-dasharray",
+                "/color$/", "fill",
+                "stroke", "stroke-dasharray",
                 "/^(animation|transition)-(delay|duration|timing-function)$/",
                 "line-height",
                 "/radius$/",
@@ -35,9 +29,15 @@
             ],
             {
                 "ignoreValues": [
-                    "0", "auto", "currentColor", "inherit", "initial", "none", "normal", "transparent", "unset"
+                    "0", "auto", "currentColor", "inherit", "initial",
+                    "none", "normal", "transparent", "unset"
                 ]
             }
+        ],
+
+        "unit-disallowed-list": [
+            ["px", "rem", "em", "ms", "s"],
+            {"ignoreMediaFeatureNames": {"rem": ["width"]}}
         ]
     }
 }
