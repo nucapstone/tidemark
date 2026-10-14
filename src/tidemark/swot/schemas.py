@@ -282,18 +282,6 @@ class Listing(RootModel[list[Granule]]):
         """
         return len(self.root)
 
-    @property
-    def served(self) -> dict[Track, list[Granule]]:
-        """
-        Groups the listed passes whose UMM record names an address on
-        PO.DAAC's OPeNDAP service by the track each was flown along, keeping
-        the order of the listing within each track.
-        """
-        return map_reduce(
-            (granule for granule in self if granule.opendap is not None),
-            attrgetter("track")
-        )
-
     @classmethod
     def searched(cls, subset: Subset) -> Self:
         """
@@ -875,10 +863,9 @@ class Subset(Request):
 
     def crossing(self, scratch: Path, served: Sequence[Granule]) -> range:
         """
-        Finds the run of lines crossing the box on the track every pass in
-        `served` was flown along, from the positions the service answers
-        with for the first of them it serves, since every pass on one track
-        crosses the box on the same lines.
+        Finds the run of lines crossing the box that every pass in `served`
+        shares, as `lookup` groups them, from the positions the service
+        answers with for the first of them it serves.
 
         The positions are those of every pixel 2 km apart on every line 2 km
         apart, as `Variant.stride` sets for the file, so the run reaches one
@@ -1133,6 +1120,15 @@ class Subset(Request):
         """
         return part.move(self.directory / granule.name)
 
+    def lookup(self, granule: Granule) -> Track | str:
+        """
+        Names the lookup of the lines crossing the box that `granule` waits
+        on, which is its track on a file whose grid `Variant.fixed` holds
+        in place, since every pass on one track then crosses the box on the
+        same lines, and the pass itself on any other file.
+        """
+        return granule.track if self.variant.fixed else granule.name
+
     @classmethod
     def over(
         cls,
@@ -1371,8 +1367,9 @@ class Subset(Request):
         scratch   : Path
     ) -> dict[Future, Granule]:
         """
-        Submits the lookup of the lines crossing the box on each track the
-        served passes in `granules` were flown along to `downloads`, and
+        Submits each lookup of the lines crossing the box that the passes in
+        `granules` the service serves wait on to `downloads`, one for each
+        key `lookup` names, keeping the order of `granules` within each, and
         then every pass, so each lookup starts ahead of the passes waiting
         on it.
 
@@ -1380,14 +1377,17 @@ class Subset(Request):
             Each pass's request beside the pass.
         """
         crossings = {
-            track: downloads.submit(self.crossing, scratch, passes)
-            for track, passes in Listing(granules).served.items()
+            key: downloads.submit(self.crossing, scratch, passes)
+            for key, passes in map_reduce(
+                (granule for granule in granules if granule.opendap is not None),
+                self.lookup
+            ).items()
         }
 
         return {
             downloads.submit(
                 self.downloaded,
-                crossings.get(granule.track),
+                crossings.get(self.lookup(granule)),
                 granule,
                 scratch
             ): granule

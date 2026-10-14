@@ -199,6 +199,21 @@ class Variant(StrEnum):
     WINDWAVE   = "WindWave"
 
     @property
+    def fixed(self) -> bool:
+        """
+        Tells whether every pass on one track holds the same lines in a
+        file of this kind. JPL D-56407 samples the files on the 2 km grid
+        on a geographically fixed grid aligned to the reference ground track
+        (§3.4.2), whereas it ties the Unsmoothed file's grid to KaRIn's
+        timing and the spacecraft's ephemeris, which vary from one pass to
+        another, and leaves out the gaps at a granule's ends (§3.4.3), so
+        the line crossing one place shifts from one cycle to the next, by a
+        few lines on most tracks and by 247 between cycles 52 and 53 of pass
+        285.
+        """
+        return self is not Variant.UNSMOOTHED
+
+    @property
     def granules(self) -> str:
         """
         Spells the pattern the name of every file of this kind matches,
@@ -213,9 +228,9 @@ class Variant(StrEnum):
         Names the path of each group a file of this kind holds its variables
         in, joined to a variable's name with `/` to give the variable's
         own path. JPL D-56407 lays the Unsmoothed file out as the two half
-        swaths, `left` and `right`, each holding every variable over the
-        same lines, and the other three files hold every variable at the
-        root, whose path is empty.
+        swaths, `left` and `right`, each on a grid of its own that can
+        differ slightly from the other's (§3.2, §3.4.3), and the other three
+        files hold every variable at the root, whose path is empty.
         """
         return ("/left", "/right") if self is Variant.UNSMOOTHED else ("",)
 

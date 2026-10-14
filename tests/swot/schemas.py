@@ -1449,3 +1449,29 @@ def test_an_unsmoothed_part_takes_its_corrections_from_the_nearest_expert_sample
             samples[name].null_count() == samples.height
             for name in UnsmoothedSampleSchema.held(Held.EXPERT)
         )
+
+
+def test_the_unsmoothed_lines_are_found_once_for_each_pass(
+    cores   : ThreadPoolExecutor,
+    service : Service,
+    subset  : Subset
+):
+    """
+    Asserts that the positions of an Unsmoothed pass are requested once for
+    each pass rather than once for each track, since the file's grid follows
+    each pass's own timing, so two cycles of one pass request them twice.
+    """
+    smoothed = subset.beside(Variant.UNSMOOTHED)
+    smoothed.prepare()
+    passes = [
+        *listed(214, served=True, variant=Variant.UNSMOOTHED),
+        *listed(214, cycle_number=30, served=True, variant=Variant.UNSMOOTHED)
+    ]
+
+    dict(smoothed.fetched(cores, passes, threads=2))
+
+    assert sorted(
+        name for name, constraint in service.asked if constraint.startswith(
+            "/left/latitude["
+        )
+    ) == sorted(stem(granule) for granule in passes)
