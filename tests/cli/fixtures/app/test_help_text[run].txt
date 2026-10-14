@@ -41,15 +41,26 @@ anything.
 │ --radius-m INT               A search radius in meters around a gauge, 5,000 │
 │                              meters by default. [default: 5000]              │
 │ --reach-m INT                The distance in meters from a gauge within      │
-│                              which a fetch keeps a SWOT sample, which bounds │
-│                              radius_m. The default of 50,000 meters is the   │
-│                              radius Vega-Gimenez and colleagues settled on   │
-│                              after testing radii out to 100 km, since the    │
-│                              smallest differences from the gauges fell       │
-│                              between 40 and 60 km. [default: 50000]          │
+│                              which a fetch keeps a SWOT sample of a file on  │
+│                              the 2 km grid, which bounds radius_m. The       │
+│                              default of 50,000 meters is the radius          │
+│                              Vega-Gimenez and colleagues settled on after    │
+│                              testing radii out to 100 km, since the smallest │
+│                              differences from the gauges fell between 40 and │
+│                              60 km. [default: 50000]                         │
 │ --reference CHOICE           A height reference, NAVD 88 by default, the     │
 │                              datum the gauge series use. [choices:           │
 │                              ellipsoid, navd88] [default: navd88]            │
+│ --unsmoothed-reach-m INT     The distance in meters from a gauge within      │
+│                              which a fetch keeps a SWOT sample of a file on  │
+│                              the 250 meter grid, meaning PO.DAAC's Level 2   │
+│                              Unsmoothed file and AVISO's Level 3 Unsmoothed  │
+│                              product, which bounds radius_m as well. The     │
+│                              default of 10,000 meters holds every sample     │
+│                              within the 2, 5, and 10 km radii the product    │
+│                              comparison counted, where the 50 km of reach_m  │
+│                              would keep about 200,000 samples of each pass,  │
+│                              nearly all of them offshore. [default: 10000]   │
 │ --verbose                    Print the log lines the analysis steps write to │
 │                              standard error. [default: False]                │
 ╰──────────────────────────────────────────────────────────────────────────────╯

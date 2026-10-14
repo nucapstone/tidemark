@@ -14,6 +14,8 @@ from json               import dumps
 from pathlib            import Path
 from pydantic           import BaseModel, Field, ValidationError
 from shutil             import rmtree
+from subprocess         import run
+from sys                import platform
 from typing             import Self
 
 
@@ -90,6 +92,41 @@ class Store(BaseModel, extra="forbid"):
             `data/provided/`.
         """
         return self.root / "runs"
+
+    @property
+    def synced(self) -> Path | None:
+        """
+        Finds the folder a file provider such as iCloud Drive syncs that
+        holds `root`, reading the extended attributes macOS sets on each
+        folder from `root` up through `xattr`, where the nearest folder
+        carrying `com.apple.fileprovider.ignore#P` is left out of the sync
+        and the nearest carrying `com.apple.file-provider-domain-id` is the
+        folder a provider syncs.
+
+        Returns:
+            That folder, or `None` where no provider syncs `root`, a folder
+            above it is left out of the sync, or the system is not macOS.
+        """
+        if platform != "darwin":
+            return None
+
+        for folder in (self.root, *self.root.parents):
+            if not folder.exists():
+                continue
+
+            names = run(
+                ["/usr/bin/xattr", str(folder)],
+                capture_output = True,
+                check          = False,
+                text           = True
+            ).stdout.split()
+
+            if "com.apple.fileprovider.ignore#P" in names:
+                return None
+            if "com.apple.file-provider-domain-id" in names:
+                return folder
+
+        return None
 
     def clean(self):
         """

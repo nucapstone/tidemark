@@ -9,9 +9,11 @@ from datetime      import UTC, date, datetime
 from pathlib       import Path
 from pydantic      import ValidationError
 from pydantic_core import from_json
-from pytest        import Config, TempPathFactory, mark, param, raises
+from pytest        import Config, MonkeyPatch, TempPathFactory, mark, param, raises
+from types         import SimpleNamespace
 
 from tidemark.pipeline.config import Box, Span
+from tidemark.storage         import store
 from tidemark.storage.store   import Request, Source, Store
 
 
@@ -342,3 +344,50 @@ def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):
     """
     assert data.provided == data.root / "provided"
     assert data.runs     == data.root / "runs"
+
+
+@mark.parametrize(
+    ("marked", "system", "found"),
+    [
+        ({"synced": "com.apple.file-provider-domain-id"}, "darwin", "synced"),
+        (
+            {
+                "synced"      : "com.apple.file-provider-domain-id",
+                "synced/kept" : "com.apple.fileprovider.ignore#P"
+            },
+            "darwin", None
+        ),
+        ({}, "darwin", None),
+        ({"synced": "com.apple.file-provider-domain-id"}, "linux", None)
+    ],
+    ids = ["synced", "left out of the sync", "no provider", "not macOS"]
+)
+def test_the_store_finds_the_folder_a_file_provider_syncs(
+    found       : str | None,
+    marked      : dict[str, str],
+    monkeypatch : MonkeyPatch,
+    system      : str,
+    tmp_path    : Path
+):
+    """
+    Asserts that the store names the nearest folder above its root carrying
+    the attribute a file provider such as iCloud Drive sets, unless a nearer
+    folder carries the attribute leaving it out of the sync, and that it
+    reads no attribute on a system other than macOS.
+    """
+    root = tmp_path / "synced" / "kept" / "data"
+    root.parent.mkdir(parents=True)
+
+    def listed(argv: list[str], **given: object) -> SimpleNamespace:
+        """
+        Answers `xattr` with the attribute `marked` sets on the folder it
+        names, and none on any other.
+        """
+        folder = Path(argv[-1]).relative_to(tmp_path, walk_up=True).as_posix()
+
+        return SimpleNamespace(stdout=marked.get(folder, ""))
+
+    monkeypatch.setattr(store, "platform", system)
+    monkeypatch.setattr(store, "run", listed)
+
+    assert Store(root=root).synced == (found and tmp_path / found)

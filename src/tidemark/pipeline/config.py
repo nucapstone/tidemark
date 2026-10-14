@@ -9,7 +9,7 @@ ends before it starts.
 """
 
 from datetime          import UTC, date, datetime, time, timedelta
-from enum              import StrEnum, auto
+from enum              import StrEnum, auto, nonmember
 from polars            import Expr, String, col
 from pydantic          import AfterValidator, Field, StringConstraints, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
@@ -188,11 +188,13 @@ class Variant(StrEnum):
     Description`, JPL D-56407, describes four files for every pass, meaning
     Basic and WindWave on a grid of 2 km, Expert on the same grid holding
     everything the other two hold beside the terms of each correction, and
-    Unsmoothed on a grid of about 250 meters.
+    Unsmoothed on a grid of about 250 meters. `SPACING` holds the 2 km in
+    meters.
     """
 
     BASIC      = "Basic"
     EXPERT     = "Expert"
+    SPACING    = nonmember(2_000)
     UNSMOOTHED = "Unsmoothed"
     WINDWAVE   = "WindWave"
 
@@ -203,7 +205,38 @@ class Variant(StrEnum):
         which opens on `SWOT_L2_LR_SSH_` and this kind's own spelling, so a
         search of a collection holding all four kinds lists this one alone.
         """
-        return f"SWOT_L2_LR_SSH_{self}_*"
+        return self.named()
+
+    @property
+    def groups(self) -> tuple[str, ...]:
+        """
+        Names the path of each group a file of this kind holds its variables
+        in, joined to a variable's name with `/` to give the variable's
+        own path. JPL D-56407 lays the Unsmoothed file out as the two half
+        swaths, `left` and `right`, each holding every variable over the
+        same lines, and the other three files hold every variable at the
+        root, whose path is empty.
+        """
+        return ("/left", "/right") if self is Variant.UNSMOOTHED else ("",)
+
+    @property
+    def stride(self) -> int:
+        """
+        Counts the lines and the pixels of a file of this kind that span
+        the 2 km of the coarser grid, which is one on that grid and eight on
+        the Unsmoothed file's grid of 250 meters, so that a fetch reads the
+        positions of every pass on the same 2 km spacing.
+        """
+        return 8 if self is Variant.UNSMOOTHED else 1
+
+    def named(self, *fields: str) -> str:
+        """
+        Spells the pattern the name of every file of this kind matches whose
+        name carries `fields` after this kind's own spelling, such as the
+        cycle and the pass, each joined by `_` as the file's own name joins
+        them.
+        """
+        return "_".join(["SWOT_L2_LR_SSH", self, *fields, "*"])
 
 
 class PipelineConfig(
@@ -267,7 +300,7 @@ class PipelineConfig(
     reach_m: Meters = 50_000
     """
     The distance in meters from a gauge within which a fetch keeps a SWOT
-    sample, which bounds `radius_m`. The default
+    sample of a file on the 2 km grid, which bounds `radius_m`. The default
     of 50,000 meters is the radius Vega-Gimenez and colleagues settled on
     after testing radii out to 100 km, since the smallest differences from
     the gauges fell between 40 and 60 km.
@@ -276,6 +309,17 @@ class PipelineConfig(
     reference: Reference = Reference.NAVD88
     """
     A height reference, NAVD 88 by default, the datum the gauge series use.
+    """
+
+    unsmoothed_reach_m: Meters = 10_000
+    """
+    The distance in meters from a gauge within which a fetch keeps a SWOT
+    sample of a file on the 250 meter grid, meaning PO.DAAC's Level 2
+    Unsmoothed file and AVISO's Level 3 Unsmoothed product, which bounds
+    `radius_m` as well. The default of 10,000 meters holds every sample
+    within the 2, 5, and 10 km radii the product comparison counted, where
+    the 50 km of `reach_m` would keep about 200,000 samples of each pass,
+    nearly all of them offshore.
     """
 
     @classmethod
@@ -328,10 +372,10 @@ class PipelineConfig(
         Raises where the search radius reaches past the distance the fetch
         keeps a sample within, since the fetch keeps no sample beyond it.
         """
-        if self.radius_m > self.reach_m:
+        if self.radius_m > (reach := min(self.reach_m, self.unsmoothed_reach_m)):
             raise ValueError(
                 f"a search radius of {self.radius_m} m reaches past the "
-                f"{self.reach_m} m a fetch keeps around each gauge"
+                f"{reach} m a fetch keeps around each gauge"
             )
 
         return self

@@ -8,26 +8,27 @@ whereas the pass schedule reads the nadir track of each pass back through
 `Subset` and measures each gauge from it on the sphere `Reach` declares.
 """
 
-from collections.abc       import Callable, Iterable, Iterator, Sequence
-from concurrent.futures    import Executor, FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from contextlib            import contextmanager, suppress
-from datetime              import datetime
-from earthaccess           import __auth__, download, search_data
-from functools             import cache
-from h5netcdf              import File
-from more_itertools        import map_reduce
-from numpy                 import array, cos, degrees, flatnonzero, ndarray, radians, zeros
-from operator              import attrgetter
-from pathlib               import Path
-from polars                import DataFrame, Expr, Int64, Series, String, col, concat
-from pydantic              import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
-from requests              import HTTPError, Response, Session
-from requests.adapters     import HTTPAdapter, Retry
-from resource              import RLIMIT_NOFILE, getrlimit, setrlimit
-from shutil                import rmtree
-from typing                import ClassVar, Self
-from xarray                import Dataset, decode_cf, open_dataset
-from xml.etree.ElementTree import fromstring
+from collections.abc    import Callable, Iterable, Iterator, Sequence, Sized
+from concurrent.futures import Executor, FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from contextlib         import contextmanager, suppress
+from datetime           import datetime
+from earthaccess        import __auth__, download, search_data
+from enum               import StrEnum
+from functools          import cache
+from h5netcdf           import File
+from more_itertools     import map_reduce
+from numpy              import array, concatenate, cos, degrees, flatnonzero, ndarray, radians, zeros
+from operator           import attrgetter
+from pathlib            import Path
+from polars             import DataFrame, Expr, Int64, Series, String, col, concat
+from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
+from requests           import HTTPError, Response, Session
+from requests.adapters  import HTTPAdapter, Retry
+from resource           import RLIMIT_NOFILE, getrlimit, setrlimit
+from shutil             import rmtree
+from typing             import ClassVar, Self, TYPE_CHECKING
+from xarray             import Dataset, decode_cf, open_datatree
+from xml.etree.ElementTree import Element, fromstring
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.schemas  import Fetched
@@ -36,6 +37,10 @@ from tidemark.pipeline.config import Box, Identifier, Latitude, Longitude, Meter
 from tidemark.storage.store   import Request, Source, Store
 from tidemark.swot.exceptions import Unserved
 from tidemark.swot.frames     import Held, Orbit, PartSchema, SampleFrame, SampleSchema, TrackFrame, TrackSchema
+from tidemark.swot.frames     import UnsmoothedSampleFrame, UnsmoothedSampleSchema
+
+if TYPE_CHECKING:
+    from tidemark.swot.aviso import AvisoSubset
 
 type Track = tuple[Orbit, int]
 
@@ -248,6 +253,17 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         return Orbit.flown(self.cycle_number), self.pass_number
 
 
+class Level(StrEnum):
+    """
+    Names a level of SWOT product a fetch keeps, `L2` for PO.DAAC's Level
+    2 low rate sea surface height and `L3` for AVISO's Level 3 Unsmoothed
+    product, each reached with a login of its own.
+    """
+
+    L2 = "l2"
+    L3 = "l3"
+
+
 class Listing(RootModel[list[Granule]]):
     """
     The file to read for every pass a search lists over the box of a
@@ -304,7 +320,8 @@ class Listing(RootModel[list[Granule]]):
 class OpendapPass(Fetched):
     """
     One pass as PO.DAAC's OPeNDAP service describes it in its DAP4 metadata
-    response, its DMR, which names every variable the pass holds.
+    response, its DMR, which names every dimension and every variable the
+    pass holds, at the root or within a group.
 
     Every request goes through the session the calling thread holds, as
     every record's does, and a request the service answers with a 404 raises
@@ -317,6 +334,12 @@ class OpendapPass(Fetched):
         status_forcelist = set(Fetched.retries.status_forcelist) - {500}
     )
 
+    sizes: dict[str, int]
+    """
+    The size of every dimension the DMR names, under the dimension's path,
+    such as `/num_lines` at the root or `/left/num_lines` within a group.
+    """
+
     url: str
     """
     The address the service answers for the pass at, which the pass's UMM
@@ -325,8 +348,20 @@ class OpendapPass(Fetched):
 
     variables: tuple[str, ...]
     """
-    Every variable the DMR names, in the order it names them.
+    The path of every variable the DMR names, in the order it names them.
     """
+
+    @property
+    def groups(self) -> list[str]:
+        """
+        Names the path of each group holding a `num_lines` dimension, empty
+        for the root, in the order the DMR names them.
+        """
+        return [
+            path.removesuffix("/num_lines")
+            for path in self.sizes
+            if path.endswith("/num_lines")
+        ]
 
     @classmethod
     def answered(cls, url: str, **params: str) -> Response:
@@ -358,34 +393,85 @@ class OpendapPass(Fetched):
     def constraint(self, lines: range) -> str:
         """
         Writes the DAP4 constraint naming every variable the DMR names on
-        `lines`, which slices the shared `num_lines` dimension once, as DAP4
-        sets out for a shared dimension, and then names each variable, since
-        the service refuses a constraint naming none.
+        `lines`, which slices the `num_lines` dimension of each group once,
+        every slice ahead of the first variable, as DAP4 sets out for a
+        shared dimension and as the service refuses otherwise, and then
+        names each variable, since the service refuses a constraint naming
+        none.
         """
+        sliced = f"num_lines=[{lines.start}:{lines[-1]}]"
+
         return ";".join(
-            [
-                f"/num_lines=[{lines.start}:{lines[-1]}]",
-                *(f"/{name}" for name in self.variables)
-            ]
+            [*(f"{group}/{sliced}" for group in self.groups), *self.variables]
         )
+
+    @classmethod
+    def declared(cls, element: Element, group: str = "") -> Iterator[tuple[str, Element]]:
+        """
+        Walks the elements beneath `element` of a DMR, descending into each
+        group it holds, where `group` is the path of `element` itself.
+
+        Yields:
+            The path of each element other than a group, beside the element.
+        """
+        for child in element:
+            path = f"{group}/{child.get('name')}"
+
+            if child.tag.rpartition("}")[2] == "Group":
+                yield from cls.declared(child, path)
+            else:
+                yield path, child
 
     @classmethod
     def described(cls, url: str) -> Self:
         """
         Reads the DMR the service answers for the pass at `url`, whose
-        variables are every element beneath the dataset other than the
-        dimensions and the global attributes.
+        variables are every element beneath the dataset and its groups other
+        than the dimensions and the attributes.
 
         Returns:
-            The pass, naming each variable its DMR names.
+            The pass, naming each dimension and each variable its DMR names.
         """
+        declared = [
+            (path, element.tag.rpartition("}")[2], element)
+            for path, element in cls.declared(
+                fromstring(cls.answered(f"{url}.dmr").content)
+            )
+        ]
+
         return cls(
+            sizes = {
+                path: int(element.get("size"))
+                for path, tag, element in declared
+                if tag == "Dimension"
+            },
             url       = url,
             variables = tuple(
-                element.get("name")
-                for element in fromstring(cls.answered(f"{url}.dmr").content)
-                if element.tag.rpartition("}")[2] not in ("Attribute", "Dimension")
+                path
+                for path, tag, _ in declared
+                if tag not in ("Attribute", "Dimension")
             )
+        )
+
+    def located(self, path: Path, stride: int) -> Path:
+        """
+        Writes the service's NetCDF-4 response holding the latitude and the
+        longitude of every `stride`th pixel of every `stride`th line of each
+        group to `path`, from the first line and the first pixel on.
+
+        Returns:
+            `path`, once the response is written.
+        """
+        return self.written(
+            ";".join(
+                f"{group}/{name}"
+                f"[0:{stride}:{self.sizes[f'{group}/num_lines'] - 1}]"
+                f"[0:{stride}:{self.sizes[f'{group}/num_pixels'] - 1}]"
+                for group in self.groups
+                for name in ("latitude", "longitude")
+            ),
+            path,
+            self.url
         )
 
     @staticmethod
@@ -596,6 +682,12 @@ class Reach(Request):
 
         return near
 
+    def widened(self, meters: float) -> Self:
+        """
+        Builds the reach around the same gauges extended by `meters`.
+        """
+        return self.model_copy(update={"meters": self.meters + meters})
+
 
 class Subset(Request):
     """
@@ -643,6 +735,28 @@ class Subset(Request):
         return Store().directory(Source.SWOT) / self.short_name / self.variant
 
     @property
+    def kind(self) -> str:
+        """
+        Names the file the fetch keeps the way a line `tidemark fetch swot`
+        prints does, such as `Level 2 Expert`.
+        """
+        return f"Level 2 {self.variant}"
+
+    @property
+    def pace(self) -> tuple[float, float]:
+        """
+        Estimates what one pass's part costs, from the parts of three passes
+        of cycle 54 fetched within the default reaches, 1.3 MB in 11 seconds
+        on one connection for a file on the 2 km grid and 15 MB in 25
+        seconds for the Unsmoothed file.
+
+        Returns:
+            The megabytes the part takes beside the seconds one request
+            spends fetching it.
+        """
+        return (15, 25) if self.variant is Variant.UNSMOOTHED else (1.3, 11)
+
+    @property
     def passes(self) -> list[Path]:
         """
         Lists every pass the directory holds a part of.
@@ -652,6 +766,18 @@ class Subset(Request):
             then by pass.
         """
         return sorted(self.directory.glob("*.nc"))
+
+    @property
+    def schema(self) -> type[SampleSchema | UnsmoothedSampleSchema]:
+        """
+        Names the schema the samples of the fetch's file are read into,
+        `UnsmoothedSampleSchema` for the Unsmoothed file and `SampleSchema`
+        for every other.
+        """
+        if self.variant is Variant.UNSMOOTHED:
+            return UnsmoothedSampleSchema
+
+        return SampleSchema
 
     @property
     def search(self) -> dict[str, object]:
@@ -695,12 +821,69 @@ class Subset(Request):
             if not (self.directory / granule.name).is_file()
         ]
 
+    def beside(self, variant: Variant) -> Self:
+        """
+        Builds the manifest of a fetch of the file `variant` names for every
+        pass this one lists, within the same reach.
+        """
+        return self.model_copy(update={"variant": variant})
+
+    def carried(self, path: Path, samples: DataFrame) -> DataFrame:
+        """
+        Joins to each of `samples`, read out of the Unsmoothed part at
+        `path`, every column `UnsmoothedSampleSchema` takes from the Expert
+        file of the same pass, as the Expert sample nearest it gives them.
+
+        The nearest Expert sample is the one on the Expert line measured
+        nearest in time to the sample's own line, and along that line the
+        one nearest it across the track, so each sample takes the terms
+        of the 2 km pixel holding it. The Expert part is read from the
+        directory of a fetch of the Expert file within the same reach, and
+        where it holds no part of the pass, every such column stays empty.
+
+        Returns:
+            `samples`, beside those columns.
+        """
+        expert = self.beside(Variant.EXPERT).model_copy(
+            update = {"reach": self.reach.widened(Variant.SPACING)}
+        )
+        cycle, number = path.name.split("_")[5:7]
+        found   = sorted(expert.directory.glob(Variant.EXPERT.named(cycle, number)))
+        nearest = (expert.read(found[-1]) if found else SampleSchema.empty()).select(
+            "cross_track_distance",
+            *UnsmoothedSampleSchema.held(Held.EXPERT),
+            line = col("time")
+        )
+
+        return samples.sort("time").join_asof(
+            (
+                nearest.select("line")
+                       .unique()
+                       .sort("line")
+            ),
+            coalesce = False,
+            left_on  = "time",
+            right_on = "line",
+            strategy = "nearest"
+        ).sort("cross_track_distance").join_asof(
+            nearest.sort("cross_track_distance"),
+            by               = "line",
+            check_sortedness = False,
+            on               = "cross_track_distance",
+            strategy         = "nearest"
+        ).drop("line")
+
     def crossing(self, scratch: Path, served: Sequence[Granule]) -> range:
         """
-        Finds the run of lines crossing the box on the track every pass
-        in `served` was flown along, from every pixel of every line of the
-        first of them whose positions the service answers with, since every
-        pass on one track crosses the box on the same lines.
+        Finds the run of lines crossing the box on the track every pass in
+        `served` was flown along, from the positions the service answers
+        with for the first of them it serves, since every pass on one track
+        crosses the box on the same lines.
+
+        The positions are those of every pixel 2 km apart on every line 2 km
+        apart, as `Variant.stride` sets for the file, so the run reaches one
+        stride before the first line holding a pixel inside the box and one
+        stride past the last, short of each end of the pass.
 
         Args:
             scratch : The directory the positions are written into.
@@ -708,7 +891,7 @@ class Subset(Request):
                       service.
 
         Returns:
-            The run, as `Reach.lines` finds it.
+            The run, as `Reach.lines` finds it on the full grid.
 
         Raises:
             OSError  : The last failure where a pass the service serves
@@ -717,15 +900,14 @@ class Subset(Request):
             Unserved : When the service serves none of the passes.
         """
         failure = None
+        stride  = self.variant.stride
 
         for granule in served:
             try:
-                positions = self.decoded(
-                    ("latitude", "longitude"),
-                    OpendapPass.written(
-                        "/latitude;/longitude",
-                        scratch / f"positions-{granule.name}",
-                        granule.opendap
+                described = OpendapPass.described(granule.opendap)
+                found     = self.reach.lines(
+                    *self.positions(
+                        described.located(scratch / f"positions-{granule.name}", stride)
                     )
                 )
             except Unserved:
@@ -733,10 +915,12 @@ class Subset(Request):
             except OSError as error:
                 failure = error
             else:
-                return self.reach.lines(
-                    positions["latitude"].values,
-                    positions["longitude"].values
-                )
+                total = described.sizes[f"{described.groups[0]}/num_lines"]
+
+                return range(
+                    max(found.start * stride - stride + 1, 0),
+                    min(found.stop * stride, total)
+                ) if found else found
 
         raise failure or Unserved(
             f"PO.DAAC's OPeNDAP service serves no pass on the track of {served[0].name}"
@@ -747,11 +931,11 @@ class Subset(Request):
         Writes the part of the pass at `whole` that lies within reach of a
         gauge beside it, and removes the file it was cut from.
 
-        The part keeps every variable, stored as the product stores it, on
-        the run of lines `Reach.lines` finds crossing the box around the
-        gauges, compressed as the product's own files are, with deflate at
-        level 4 and the byte shuffle. A pass with no such line is written
-        holding none, so a later fetch counts it as present.
+        The part keeps every group and every variable, stored as the product
+        stores it, on the run of lines `Reach.lines` finds crossing the box
+        around the gauges, compressed as the product's own files are, with
+        deflate at level 4 and the byte shuffle. A pass with no such line is
+        written holding none, so a later fetch counts it as present.
 
         Args:
             granule : The pass `whole` holds.
@@ -759,30 +943,28 @@ class Subset(Request):
                       crosses none of the box, as `downloaded` wrote it.
 
         Returns:
-            The part, named for the pass's file after `part-`, in the directory the
-            whole pass sat in.
+            The part, named for the pass's file after `part-`, in the
+            directory the whole pass sat in.
         """
         part       = whole.with_name(f"part-{granule.name}")
         compressed = {"compression": "gzip", "compression_opts": 4, "shuffle": True}
 
-        with open_dataset(
+        with open_datatree(
             whole,
             decode_times   = False,
             engine         = "h5netcdf",
             mask_and_scale = False
         ) as stored:
-            positions = decode_cf(stored[["latitude", "longitude"]])
-            kept      = stored.isel(
-                num_lines = self.reach.lines(
-                    positions["latitude"].values,
-                    positions["longitude"].values
-                )
+            kept = stored.isel(
+                missing_dims = "ignore",
+                num_lines    = self.reach.lines(*self.positions(whole))
             ).load()
 
-        for variable in kept.variables.values():
-            variable.encoding = (
-                compressed if variable.size and variable.dtype.kind in "fiu" else {}
-            )
+        for node in kept.subtree:
+            for variable in node.variables.values():
+                variable.encoding = (
+                    compressed if variable.size and variable.dtype.kind in "fiu" else {}
+                )
 
         kept.to_netcdf(part, engine="h5netcdf")
         whole.unlink()
@@ -790,21 +972,21 @@ class Subset(Request):
         return part
 
     @staticmethod
-    def decoded(names: Iterable[str], path: Path) -> Dataset:
+    def decoded(names: Iterable[str], path: Path, group: str = "") -> Dataset:
         """
-        Reads the variables `names` lists out of one part a fetch kept,
-        beside the part's own global attributes, through `h5netcdf`, and
-        decodes each one through `xarray.decode_cf` as the product describes
-        it, so a fill value reads as missing and a packed integer as the
-        value it stands for.
+        Reads the variables `names` lists out of the group at `group` of
+        one part a fetch kept, the root by default, beside the part's own
+        global attributes, through `h5netcdf`, and decodes each one through
+        `xarray.decode_cf` as the product describes it, so a fill value
+        reads as missing and a packed integer as the value it stands for.
         """
         with File(path, "r") as part:
             stored = Dataset(
                 {
                     name: (
-                        part.variables[name].dimensions,
-                        part.variables[name][...],
-                        dict(part.variables[name].attrs)
+                        (variable := part[f"{group}/{name}"]).dimensions,
+                        variable[...],
+                        dict(variable.attrs)
                     )
                     for name in names
                 },
@@ -955,28 +1137,38 @@ class Subset(Request):
     def over(
         cls,
         catalog : Catalog | None        = None,
-        config  : PipelineConfig | None = None
+        config  : PipelineConfig | None = None,
+        variant : Variant | None        = None
     ) -> Self:
         """
-        Builds the manifest of a fetch of the collection and the file
-        `config` names, keeping each pass within the reach `config` names of
-        every gauge `catalog` holds.
+        Builds the manifest of a fetch of the collection `config` names
+        and of the file `variant` names, keeping each pass within the reach
+        `config` names for that file of every gauge `catalog` holds, which
+        is `unsmoothed_reach_m` for the Unsmoothed file and `reach_m` for
+        every other.
 
         Args:
             catalog : The gauges, or nothing to take the catalog the package
                       ships.
             config  : The settings, or nothing to take the default each
                       setting declares.
+            variant : The file, or nothing to take the one `config` names.
 
         Returns:
             The manifest.
         """
         settings = config or PipelineConfig()
+        chosen   = variant or settings.collection_variant
+        meters   = (
+            settings.unsmoothed_reach_m
+            if chosen is Variant.UNSMOOTHED
+            else settings.reach_m
+        )
 
         return cls(
-            reach      = Reach.around(catalog or Catalog.shipped(), settings.reach_m),
+            reach      = Reach.around(catalog or Catalog.shipped(), meters),
             short_name = settings.collection_short_name,
-            variant    = settings.collection_variant,
+            variant    = chosen,
             version    = settings.collection_version
         )
 
@@ -1015,6 +1207,27 @@ class Subset(Request):
         if soft < wanted:
             setrlimit(RLIMIT_NOFILE, (min(wanted, hard), hard))
 
+    def positions(self, path: Path) -> tuple[ndarray, ndarray]:
+        """
+        Reads the latitude and the longitude of every pixel `path` holds,
+        laying the groups `Variant.groups` names for the file side by side,
+        so each row holds every pixel of one line across both half swaths of
+        an Unsmoothed file.
+
+        Returns:
+            The latitudes and the longitudes in decimal degrees, one row per
+            line.
+        """
+        groups = [
+            self.decoded(("latitude", "longitude"), path, group)
+            for group in self.variant.groups
+        ]
+
+        return (
+            concatenate([group["latitude"].values for group in groups], axis=1),
+            concatenate([group["longitude"].values for group in groups], axis=1)
+        )
+
     def prepare(self):
         """
         Readies the fetch's directory for this manifest, emptying it first
@@ -1042,28 +1255,51 @@ class Subset(Request):
     def read(self, path: Path) -> DataFrame:
         """
         Reads the samples within reach of a gauge out of one part the fetch
-        kept, one row per sample, with each column named as the product
-        names what it holds.
+        kept, one row per sample across every group `Variant.groups` names
+        for the file, with each column named as the product names what it
+        holds.
 
-        The part is read through `h5netcdf` and decoded through
-        `xarray.decode_cf`, taking only the variables the table holds.
-        Samples beyond reach, positions the product filled with nothing,
-        and lines carrying no instant are left out, and longitude is read
-        from 0 to 360 degrees as -180 to 180. Each quality mask is read back
-        as an integer, because decoding turns a mask whose fill value the
-        product declares into floating point, so a mask the product filled
-        stays empty.
+        Each group is read as `sampled` reads it, and the samples of an
+        Unsmoothed part take the columns its file leaves out from the Expert
+        file through `carried`.
 
         Args:
             path: A part the fetch kept.
 
         Returns:
-            The samples in the columns `SampleSchema` declares, beside the pass's cycle,
-            pass, and CRID and the ellipsoid its heights are measured above, each read
-            from the file's own global attributes.
+            The samples in the columns `schema` declares.
         """
-        names = [*SampleSchema.held(Held.COORDINATE), *SampleSchema.held(Held.VARIABLE)]
-        decoded = self.decoded(names, path)
+        names   = [*self.schema.held(Held.COORDINATE), *self.schema.held(Held.VARIABLE)]
+        samples = concat(
+            [
+                self.sampled(self.decoded(names, path, group), names)
+                for group in self.variant.groups
+            ]
+        )
+
+        if self.schema.held(Held.EXPERT):
+            samples = self.carried(path, samples)
+
+        return samples.select(self.schema.columns())
+
+    def sampled(self, decoded: Dataset, names: Sequence[str]) -> DataFrame:
+        """
+        Reads the samples within reach of a gauge out of the variables
+        `names` lists of one group of a part, as `decoded` reads them.
+
+        Samples beyond reach, positions the product filled with nothing,
+        and lines carrying no instant are left out, longitude is read from
+        0 to 360 degrees as -180 to 180, and each instant is held to the
+        microsecond the table declares. Each quality mask is read back as an
+        integer, because decoding turns a mask whose fill value the product
+        declares into floating point, so a mask the product filled stays
+        empty.
+
+        Returns:
+            One row per sample, beside the pass's cycle, pass, and CRID and
+            the ellipsoid its heights are measured above, each read from the
+            file's own global attributes, and the quality band of each mask.
+        """
         stacked = decoded.stack(create_index=False, sample=("num_lines", "num_pixels"))
         samples = DataFrame(
             {name: stacked[name].values for name in names},
@@ -1074,19 +1310,18 @@ class Subset(Request):
             for name in names
             if "flag_values" in decoded[name].attrs
         }
-
         within = self.reach.near(
             samples["latitude"].to_numpy(),
             samples["longitude"].to_numpy()
         )
 
         return samples.filter(Series(within), col("time").is_not_null()).with_columns(
-            *SampleSchema.attributed(decoded.attrs),
+            *self.schema.attributed(decoded.attrs),
             *(
                 Quality.banded(flag).alias(band)
-                for band, flag in SampleSchema.bands().items()
+                for band, flag in self.schema.bands().items()
             ),
-            *(col(flag).cast(Int64) for flag in SampleSchema.bands().values()),
+            *(col(flag).cast(Int64) for flag in self.schema.bands().values()),
             *(
                 col(name).replace_strict(
                     attrs["flag_values"],
@@ -1096,15 +1331,15 @@ class Subset(Request):
                 for name, attrs in flags.items()
             ),
             longitude = Reach.centered(col("longitude")),
-            time      = col("time").dt.replace_time_zone("UTC")
-        ).select(SampleSchema.columns())
+            time      = col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC")
+        )
 
     def settled(self, granule: Granule, lines: range, path: Path) -> Path:
         """
         Makes the part of `granule` out of the file `downloaded` wrote at
         `path`, keeping a response of the service as it stands once it opens
-        holding as many lines as `lines`, and cutting the file where `lines`
-        holds none.
+        holding as many lines as `lines` in every group, and cutting the
+        file where `lines` holds none.
 
         Returns:
             The part, in the directory `path` sat in.
@@ -1112,17 +1347,18 @@ class Subset(Request):
         Raises:
             OSError    : When the file does not open, as a response cut
                          short does not.
-            ValueError : When the response holds another number of lines.
+            ValueError : When a group of the response holds another number
+                         of lines.
         """
         if not lines:
             return self.cut(granule, path)
 
         with File(path, "r") as response:
-            held = response.dimensions["num_lines"].size
+            held = [response[f"{group}/time"].shape[0] for group in self.variant.groups]
 
-        if held != len(lines):
+        if mismatched := [count for count in held if count != len(lines)]:
             raise ValueError(
-                f"The response for {granule.name} holds {held:,} lines where "
+                f"The response for {granule.name} holds {mismatched[0]:,} lines where "
                 f"{len(lines):,} were requested"
             )
 
@@ -1221,16 +1457,16 @@ class Subset(Request):
 
         return Path(path)
 
-    def write(self, cores: Executor) -> SampleFrame:
+    def write(self, cores: Executor) -> SampleFrame | UnsmoothedSampleFrame:
         """
         Reads every part the directory holds into one table, reading the
         parts on `cores` at once, and writes the table to `table`.
 
         Returns:
             One row per sample within reach of a gauge across every pass,
-            checked against `SampleSchema`.
+            checked against `schema`.
         """
-        samples = self.gathered(cores, self.read, SampleSchema)
+        samples = self.gathered(cores, self.read, self.schema)
         samples.write_parquet(self.table)
 
         return samples
@@ -1312,11 +1548,11 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def counted(
         cls,
         *,
-        absent  : Sequence[Granule],
-        failed  : Sequence[Granule],
-        listing : Listing,
-        samples : SampleFrame,
-        subset  : Subset
+        absent  : Sized,
+        failed  : Sized,
+        listing : Sized,
+        samples : DataFrame,
+        subset  : Subset | AvisoSubset
     ) -> Self:
         """
         Counts what a fetch of `subset` did, from the passes `listing`
