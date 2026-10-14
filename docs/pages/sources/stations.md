@@ -14,51 +14,13 @@ Every request a thread sends goes through that thread's one session, which names
 
 ## The Columns
 
-<!-- tidemark-stations -->
-
-| **Column** | **Holds** | **Filled From** |
-|---|---|---|
-| `station` | *The key every step reads a gauge by* | The ERDDAP and CO-OPS |
-| `anchor` | *Whether an agency has already established this gauge's vertical reference* | The operator |
-| `coops_id` | *The NOAA station id, which stays empty on a gauge NOAA does not operate* | CO-OPS |
-| `datum` | *The vertical datum this gauge's water levels are measured from, meaning the surface that counts as zero height* | The ERDDAP |
-| `hohonu` | *The Hohonu dashboard station the sensor type is read from, which stays empty where a gauge has none* | The previous table |
-| `latitude` | *Where the gauge sits in degrees north, inside Maine's extent* | The ERDDAP and CO-OPS |
-| `longitude` | *Where the gauge sits in degrees east, inside Maine's extent* | The ERDDAP and CO-OPS |
-| `name` | *The place the gauge sits* | The ERDDAP and CO-OPS |
-| `operator` | *Who runs the gauge* | The ERDDAP and CO-OPS |
-| `retired` | *The date NOAA removed the station, which stays empty while it operates* | CO-OPS |
-| `sensor` | *How the gauge measures the distance to the water, by ultrasound or by radar, which stays empty where the Hohonu dashboard names no sensor* | The Hohonu dashboard |
-| `sensor_navd88_m` | *The surveyed elevation of the sensor in meters above NAVD 88, empty where the table carries no survey* | The previous table |
-| `source` | *Which service supplied the row, either the NERACOOS ERDDAP or NOAA CO-OPS* | The ERDDAP and CO-OPS |
-| `survey_date` | *The date the survey ran, empty where the table carries no survey* | The previous table |
-| `survey_frame` | *The reference frame the survey worked in, empty where the table carries no survey* | The previous table |
-| `survey_geoid` | *The geoid model the survey read its height above sea level from, empty where the table carries no survey* | The previous table |
-| `survey_method` | *How the survey established the elevation, empty where the table carries no survey* | The previous table |
-| `survey_uncertainty_m` | *The vertical uncertainty the survey reports in meters, empty where the table carries no survey* | The previous table |
-| `vendor` | *The maker of a low-cost gauge or the operator of a gauge from another network, read from the dataset id's prefix* | The ERDDAP |
-
-<!-- /tidemark-stations -->
-
-Several columns carry a value, whichever service a row came from, since every gauge needs a key, a place name, a position, and an operator. The columns no service publishes read out of the table a rebuild is about to replace, which is how a gauge's Hohonu station and the stakeholder's survey values survive one. `datum` and `vendor` come from the ERDDAP alone, so both stay empty on a row that reached the table from CO-OPS.
+[The Station Catalog](../reference/tables.md#the-station-catalog) lists every column the table carries beside the service that fills it. Several columns carry a value, whichever service a row came from, since every gauge needs a key, a place name, a position, and an operator. The columns no service publishes read out of the table a rebuild is about to replace, which is how a gauge's Hohonu station and the stakeholder's survey values survive one. `datum` and `vendor` come from the ERDDAP alone, so both stay empty on a row that reached the table from CO-OPS.
 
 ## Rebuilding the Table
 
-The package ships the catalog rather than fetching it, since every step looks a gauge up by the one key the table indexes it under. Rebuild it from the services:
+The package ships the catalog rather than fetching it, since every step looks a gauge up by the one key the table indexes it under. `mise run data:catalog` rebuilds it from the services, and [The Command Line](../reference/commands.md#tidemark-catalog) sets out `tidemark catalog`, the subcommand behind that task, with the check that reads the same services without writing anything. A rebuild makes around fifty requests over the shared session, reading the ERDDAP's search, its dataset listing, and the CO-OPS station listing once each, then one page per gauge for the datum, one per mapped gauge for the sensor, and one per NOAA station.
 
-```bash
-mise run data:catalog
-```
-
-Read the same services without writing anything:
-
-```bash
-mise run data:catalog -- --check
-```
-
-The check prints every station the live answer adds, drops, or changes, and exits 1 when anything differs. A rebuild makes around fifty requests over the shared session, reading the ERDDAP's search, its dataset listing, and the CO-OPS station listing once each, then one page per gauge for the datum, one per mapped gauge for the sensor, and one per NOAA station. [The Command Line](../reference/commands.md#tidemark-catalog) describes the `tidemark catalog` subcommand behind both commands.
-
-Both modes print a notice for anything the services left unread, and a notice is information rather than a failure, so a rebuild writes the table, whatever it found:
+A rebuild and a check both print a notice for anything the services left unread, and a notice is information rather than a failure, so a rebuild writes the table, whatever it found:
 
 - A gauge maps to no Hohonu station, so its sensor type stays unread.
 - A gauge's dashboard station lists no sensor at all.

@@ -56,7 +56,7 @@ describe('what the front page’s sections read from the repository', () => {
     expect(address).not.toMatch(/[:/]/u)
   })
 
-  it('opens the Reproduce section on the code block it is handed', () => {
+  it('opens Reproducing the Work on the code block it is handed', () => {
     expect(setup).toBe(block)
   })
 })

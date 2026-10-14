@@ -1,0 +1,567 @@
+{
+    "holdings": [
+        {
+            "heading": "The Station Catalog",
+
+            "held":
+                "Ships with the clone in `src/tidemark/gauges/`, and its check compares it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard",
+
+            "holds":
+                "Where each gauge sits, who runs it, and what measures the water there",
+
+            "key"   : "catalog",
+            "name"  : "The station catalog",
+            "named" : "the station catalog",
+            "page"  : "sources/stations.md",
+            "place" : "src/tidemark/gauges/",
+            "ships" : true,
+            "side"  : "gauge",
+            "title" : "Inside the Station Catalog",
+            "built" : ["ERDDAP", "CO-OPS", "Hohonu"],
+            "runs"  : ["mise run data:catalog -- --check"],
+
+            "tables": [{
+                "anchor"  : "the-station-catalog",
+                "heading" : "The Station Catalog",
+                "row"     : "A gauge",
+                "schema"  : "StationSchema",
+                "columns" : [
+                    {
+                        "filled" : "The ERDDAP and CO-OPS",
+                        "holds"  : "The key every step reads a gauge by",
+                        "name"   : "station"
+                    },
+                    {
+                        "filled" : "The operator",
+                        "holds"  :
+                            "Whether an agency has already established this gauge's vertical reference",
+                        "name"   : "anchor"
+                    },
+                    {
+                        "filled" : "CO-OPS",
+                        "holds"  :
+                            "The NOAA station id, which stays empty on a gauge NOAA does not operate",
+                        "name"   : "coops_id"
+                    },
+                    {
+                        "filled" : "The ERDDAP",
+                        "holds"  :
+                            "The vertical datum this gauge's water levels are measured from, meaning the surface that counts as zero height",
+                        "name"   : "datum"
+                    },
+                    {
+                        "filled" : "The previous table",
+                        "holds"  :
+                            "The Hohonu dashboard station the sensor type is read from, which stays empty where a gauge has none",
+                        "name"   : "hohonu"
+                    },
+                    {
+                        "filled" : "The ERDDAP and CO-OPS",
+                        "holds"  :
+                            "Where the gauge sits in degrees north, inside Maine's extent",
+                        "name"   : "latitude"
+                    },
+                    {
+                        "filled" : "The ERDDAP and CO-OPS",
+                        "holds"  :
+                            "Where the gauge sits in degrees east, inside Maine's extent",
+                        "name"   : "longitude"
+                    },
+                    {
+                        "filled" : "The ERDDAP and CO-OPS",
+                        "holds"  : "The place the gauge sits",
+                        "name"   : "name"
+                    },
+                    {
+                        "filled" : "The ERDDAP and CO-OPS",
+                        "holds"  : "Who runs the gauge",
+                        "name"   : "operator"
+                    },
+                    {
+                        "filled" : "CO-OPS",
+                        "holds"  :
+                            "The date NOAA removed the station, which stays empty while it operates",
+                        "name"   : "retired"
+                    },
+                    {
+                        "filled" : "The Hohonu dashboard",
+                        "holds"  :
+                            "How the gauge measures the distance to the water, by ultrasound or by radar, which stays empty where the Hohonu dashboard names no sensor",
+                        "name"   : "sensor"
+                    },
+                    {
+                        "filled" : "The previous table",
+                        "holds"  :
+                            "The surveyed elevation of the sensor in meters above NAVD 88, empty where the table carries no survey",
+                        "name"   : "sensor_navd88_m"
+                    },
+                    {
+                        "filled" : "The ERDDAP and CO-OPS",
+                        "holds"  :
+                            "Which service supplied the row, either the NERACOOS ERDDAP or NOAA CO-OPS",
+                        "name"   : "source"
+                    },
+                    {
+                        "filled" : "The previous table",
+                        "holds"  :
+                            "The date the survey ran, empty where the table carries no survey",
+                        "name"   : "survey_date"
+                    },
+                    {
+                        "filled" : "The previous table",
+                        "holds"  :
+                            "The reference frame the survey worked in, empty where the table carries no survey",
+                        "name"   : "survey_frame"
+                    },
+                    {
+                        "filled" : "The previous table",
+                        "holds"  :
+                            "The geoid model the survey read its height above sea level from, empty where the table carries no survey",
+                        "name"   : "survey_geoid"
+                    },
+                    {
+                        "filled" : "The previous table",
+                        "holds"  :
+                            "How the survey established the elevation, empty where the table carries no survey",
+                        "name"   : "survey_method"
+                    },
+                    {
+                        "filled" : "The previous table",
+                        "holds"  :
+                            "The vertical uncertainty the survey reports in meters, empty where the table carries no survey",
+                        "name"   : "survey_uncertainty_m"
+                    },
+                    {
+                        "filled" : "The ERDDAP",
+                        "holds"  :
+                            "The maker of a low-cost gauge or the operator of a gauge from another network, read from the dataset id's prefix",
+                        "name"   : "vendor"
+                    }
+                ]
+            }]
+        },
+        {
+            "heading" : "The Gauge Series",
+            "held"    : "Fetched from the NERACOOS ERDDAP into `data/gauges/`",
+            "holds" : "Every water level a gauge has published, with its quality flags",
+            "key"   : "series",
+            "name"  : "Each gauge's series",
+            "named" : "each gauge's series",
+            "page"  : "sources/series.md",
+            "place" : "data/gauges/",
+            "ships" : false,
+            "side"  : "gauge",
+            "title" : "The Gauge Series",
+            "built" : ["ERDDAP"],
+            "runs"  : ["mise run data:fetch:gauges"],
+            "tables": [{
+                "anchor"  : "the-gauge-series",
+                "heading" : "The Gauge Series",
+                "row"     : "A reading at a gauge",
+                "schema"  : "SeriesSchema",
+                "columns" : [
+                    {
+                        "holds" :
+                            "Which gauge a row is about, named as the station catalog files it",
+                        "name"  : "station"
+                    },
+                    {
+                        "holds" : "The instant the reading was taken, in UTC",
+                        "name"  : "time"
+                    },
+                    {
+                        "holds" :
+                            "The water surface elevation the network publishes, in meters above NAVD 88",
+                        "name"  : "navd88_meters"
+                    },
+                    {
+                        "holds" :
+                            "The QARTOD flag the flat line test set on the reading",
+                        "name"  : "navd88_meters_qartod_flat_line_test"
+                    },
+                    {
+                        "holds" :
+                            "The QARTOD flag the gross range test set on the reading",
+                        "name"  : "navd88_meters_qartod_gross_range_test"
+                    },
+                    {
+                        "holds" :
+                            "The QARTOD flag the rate of change test set on the reading",
+                        "name"  : "navd88_meters_qartod_rate_of_change_test"
+                    },
+                    {
+                        "holds" : "The QARTOD flag the spike test set on the reading",
+                        "name"  : "navd88_meters_qartod_spike_test"
+                    },
+                    {
+                        "holds" :
+                            "The aggregate QARTOD flag, which summarizes the four tests' flags on the reading",
+                        "name"  : "qartod_qc_rollup"
+                    }
+                ]
+            }]
+        },
+        {
+            "heading": "The Samples",
+
+            "held":
+                "Fetched from PO.DAAC into `data/swot/`, with a free NASA Earthdata login",
+
+            "holds":
+                "The sea surface heights of every SWOT pass within reach of a gauge",
+
+            "key"   : "samples",
+            "name"  : "The SWOT samples",
+            "named" : "the SWOT samples",
+            "page"  : "sources/swot.md",
+            "place" : "data/swot/",
+            "ships" : false,
+            "side"  : "satellite",
+            "title" : "The Satellite Passes",
+            "built" : ["PO.DAAC"],
+            "runs"  : ["mise run data:login:earthdata", "mise run data:fetch:swot"],
+
+            "tables": [{
+                "anchor"  : "the-samples",
+                "heading" : "The Samples",
+                "row"     : "A SWOT sample within reach of a gauge",
+                "schema"  : "SampleSchema",
+                "columns" : [
+                    {
+                        "holds": "Which repeat of SWOT's ground track a row comes from",
+                        "name": "cycle_number"
+                    },
+                    {
+                        "holds" :
+                            "Which pass a row comes from, a number it keeps every cycle",
+                        "name"  : "pass_number"
+                    },
+                    {
+                        "holds" :
+                            "The surface type a map built from MODIS and GlobCover gives the sample",
+                        "name"  : "ancillary_surface_classification_flag"
+                    },
+                    {
+                        "holds" :
+                            "The composite release identifier naming the processing software and inputs that produced the pass",
+                        "name"  : "crid"
+                    },
+                    {
+                        "holds" :
+                            "The distance in meters from the satellite's nadir track, negative on its left side",
+                        "name"  : "cross_track_distance"
+                    },
+                    {
+                        "holds" :
+                            "The dynamic atmospheric correction in meters, the sea surface's response to air pressure and wind",
+                        "name"  : "dac"
+                    },
+                    {
+                        "holds" :
+                            "The distance in meters along the surface to the nearest coast",
+                        "name"  : "distance_to_coast"
+                    },
+                    {
+                        "holds" : "Whether ice is likely at the sample",
+                        "name"  : "dynamic_ice_flag"
+                    },
+                    {
+                        "holds" :
+                            "The flattening of the ellipsoid every height is measured above",
+                        "name"  : "ellipsoid_flattening"
+                    },
+                    {
+                        "holds" :
+                            "The equatorial radius in meters of the ellipsoid every height is measured above",
+                        "name"  : "ellipsoid_semi_major_axis"
+                    },
+                    {
+                        "holds" :
+                            "The crossover correction in meters, which the product computes and adds to no height",
+                        "name"  : "height_cor_xover"
+                    },
+                    {
+                        "holds" : "The quality of the crossover correction",
+                        "name"  : "height_cor_xover_qual"
+                    },
+                    {
+                        "holds" : "The coherent internal tide in meters",
+                        "name"  : "internal_tide_hret"
+                    },
+                    {
+                        "holds" : "Where the sample sits in degrees north",
+                        "name"  : "latitude"
+                    },
+                    {
+                        "holds" :
+                            "The load tide in meters, whose short-period part `ocean_tide_fes` already includes",
+                        "name"  : "load_tide_fes"
+                    },
+                    {
+                        "holds" :
+                            "Where the sample sits in degrees east, from -180 to 180",
+                        "name"  : "longitude"
+                    },
+                    {
+                        "holds" : "The mean sea surface in meters above the ellipsoid",
+                        "name"  : "mean_sea_surface_cnescls"
+                    },
+                    {
+                        "holds" :
+                            "The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide",
+                        "name"  : "ocean_tide_fes"
+                    },
+                    {
+                        "holds" :
+                            "The long-period tide in meters that the equilibrium tide leaves out",
+                        "name"  : "ocean_tide_non_eq"
+                    },
+                    {"holds": "The pole tide in meters", "name": "pole_tide"},
+                    {
+                        "holds" : "Whether rain is likely at the sample",
+                        "name"  : "rain_flag"
+                    },
+                    {
+                        "holds" : "The solid Earth tide in meters",
+                        "name"  : "solid_earth_tide"
+                    },
+                    {
+                        "holds" :
+                            "The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by the radiometer and for the sea state bias by the product's first correction",
+                        "name"  : "ssh_karin"
+                    },
+                    {
+                        "holds" :
+                            "The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by a weather model and for the sea state bias by the product's second correction",
+                        "name"  : "ssh_karin_2"
+                    },
+                    {
+                        "holds" :
+                            "The bit mask naming what lowered the quality of `ssh_karin_2`",
+                        "name"  : "ssh_karin_2_qual"
+                    },
+                    {
+                        "holds" : "The quality band `ssh_karin_2_qual` falls in",
+                        "name"  : "ssh_karin_2_quality"
+                    },
+                    {
+                        "holds" :
+                            "The bit mask naming what lowered the quality of `ssh_karin`",
+                        "name"  : "ssh_karin_qual"
+                    },
+                    {
+                        "holds" : "The quality band `ssh_karin_qual` falls in",
+                        "name"  : "ssh_karin_quality"
+                    },
+                    {
+                        "holds" :
+                            "The one-sigma random error in meters of either sea surface height",
+                        "name"  : "ssh_karin_uncert"
+                    },
+                    {
+                        "holds" : "The significant wave height in meters",
+                        "name"  : "swh_karin"
+                    },
+                    {
+                        "holds" :
+                            "The bit mask naming what lowered the quality of `swh_karin`",
+                        "name"  : "swh_karin_qual"
+                    },
+                    {
+                        "holds" : "The quality band `swh_karin_qual` falls in",
+                        "name"  : "swh_karin_quality"
+                    },
+                    {
+                        "holds" : "The instant the sample was measured at, in UTC",
+                        "name"  : "time"
+                    }
+                ]
+            }]
+        },
+        {
+            "heading": "The Pass Schedule",
+
+            "held":
+                "Ships with the clone in `src/tidemark/swot/`, and its check compares it with the SWOT samples the clone has fetched",
+
+            "holds":
+                "Which passes cover each gauge, when, and how far across the swath",
+
+            "key"   : "schedule",
+            "name"  : "The pass schedule",
+            "named" : "the pass schedule",
+            "page"  : "methods/schedule.md",
+            "place" : "src/tidemark/swot/",
+            "ships" : true,
+            "side"  : "satellite",
+            "title" : "The Pass Schedule",
+            "built" : ["samples"],
+            "runs"  : ["mise run data:schedule -- --check"],
+
+            "tables": [
+                {
+                    "anchor"  : "counts-parquet",
+                    "heading" : "`counts.parquet`",
+                    "row"     : "A gauge, counting the passes that cover it",
+                    "schema"  : "CountSchema",
+                    "columns" : [
+                        {
+                            "holds" :
+                                "Which gauge a row is about, named as the station catalog files it",
+                            "name"  : "station"
+                        },
+                        {
+                            "holds" :
+                                "Each pass number whose swath covers the gauge, in order",
+                            "name"  : "pass_numbers"
+                        },
+                        {
+                            "holds" : "The passes whose swath covered the gauge",
+                            "name"  : "passes"
+                        },
+                        {
+                            "holds" :
+                                "The passes whose swath covered the gauge in an average cycle, empty where no pass of the 21-day orbit covers any gauge",
+                            "name"  : "passes_per_cycle"
+                        },
+                        {
+                            "holds" :
+                                "Whether one pass number alone covers the gauge, which holds it at one distance across the swath in every cycle",
+                            "name"  : "single_pass_number"
+                        }
+                    ]
+                },
+                {
+                    "anchor"  : "cycles-parquet",
+                    "heading" : "`cycles.parquet`",
+                    "row"     : "A cycle of the 21-day orbit",
+                    "schema"  : "CycleSchema",
+                    "columns" : [
+                        {
+                            "holds" :
+                                "Which repeat of SWOT's ground track a row comes from",
+                            "name"  : "cycle_number"
+                        },
+                        {
+                            "holds" :
+                                "The instant the first pass of the cycle began, in UTC",
+                            "name"  : "start"
+                        }
+                    ]
+                },
+                {
+                    "anchor"  : "distances-parquet",
+                    "heading" : "`distances.parquet`",
+                    "row"     : "A gauge and a pass whose track runs within 60 km",
+                    "schema"  : "DistanceSchema",
+                    "columns" : [
+                        {
+                            "holds" :
+                                "Which gauge a row is about, named as the station catalog files it",
+                            "name"  : "station"
+                        },
+                        {
+                            "holds" :
+                                "The median distance in meters of the gauge from the pass's nadir track over the cycles the fetch kept, negative on its left side",
+                            "name"  : "cross_track_distance"
+                        },
+                        {
+                            "holds" :
+                                "The half swath the gauge falls in, left or right of the track, empty where the gauge sits in the gap beneath the satellite",
+                            "name"  : "half_swath"
+                        },
+                        {
+                            "holds" :
+                                "Which pass a row comes from, a number it keeps every cycle",
+                            "name"  : "pass_number"
+                        }
+                    ]
+                },
+                {
+                    "anchor"  : "ground-tracks-parquet",
+                    "heading" : "`ground_tracks.parquet`",
+                    "row"     : "A line of a pass's nadir track",
+                    "schema"  : "GroundTrackSchema",
+                    "columns" : [
+                        {
+                            "holds" :
+                                "Where the point beneath the satellite sat in degrees north",
+                            "name"  : "latitude"
+                        },
+                        {
+                            "holds" :
+                                "Where the point beneath the satellite sat in degrees east, from -180 to 180",
+                            "name"  : "longitude"
+                        },
+                        {
+                            "holds" :
+                                "Which pass a row comes from, a number it keeps every cycle",
+                            "name"  : "pass_number"
+                        },
+                        {
+                            "holds" :
+                                "The direction the satellite flew over the ground, in degrees clockwise from true north",
+                            "name"  : "velocity_heading"
+                        }
+                    ]
+                },
+                {
+                    "anchor"  : "looks-parquet",
+                    "heading" : "`looks.parquet`",
+                    "row"     : "A cycle of a pass over a gauge",
+                    "schema"  : "LookSchema",
+                    "columns" : [
+                        {
+                            "holds" :
+                                "Which gauge a row is about, named as the station catalog files it",
+                            "name"  : "station"
+                        },
+                        {
+                            "holds" :
+                                "Which repeat of SWOT's ground track a row comes from",
+                            "name"  : "cycle_number"
+                        },
+                        {
+                            "holds" :
+                                "Which pass a row comes from, a number it keeps every cycle",
+                            "name"  : "pass_number"
+                        },
+                        {
+                            "holds" :
+                                "Whether the fetched passes hold the look, meaning a crossing of that cycle whose swath covers the gauge",
+                            "name"  : "seen"
+                        },
+                        {
+                            "holds" :
+                                "The instant the pass crossed the gauge wherever the fetched passes hold that crossing, or the instant it was due to otherwise, in UTC",
+                            "name"  : "time"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+
+    "joins": [
+        {
+            "holds" :
+                "Which gauge a row is about, named as the station catalog files it",
+            "name"  : "station"
+        },
+        {
+            "holds" : "Which repeat of SWOT's ground track a row comes from",
+            "name"  : "cycle_number"
+        },
+        {
+            "holds" : "Which pass a row comes from, a number it keeps every cycle",
+            "name"  : "pass_number"
+        }
+    ],
+
+    "publishers": [
+        {"key": "ERDDAP", "name": "the NERACOOS ERDDAP", "stamp": "Public ERDDAP"},
+        {"key": "CO-OPS", "name": "NOAA CO-OPS", "stamp": "Public API"},
+        {"key": "Hohonu", "name": "the Hohonu dashboard", "stamp": "Public dashboard"},
+        {"key": "PO.DAAC", "name": "PO.DAAC", "stamp": "Free account"}
+    ]
+}

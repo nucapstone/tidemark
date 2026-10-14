@@ -49,28 +49,28 @@ describe('each section’s drawing', () => {
     expect(ids.filter(id => !id.endsWith('-reading'))).toStrictEqual([])
   })
 
-  test('sets the Background plate as the sum the section is built on, each letter in its own hue', () => {
+  test('sets the Gauges and Surveys plate as the sum the section rests on, each letter in its hue', () => {
     const formula = plated(0).get('.tm-reading-background .tm-sum')
     expect(formula.attributes('aria-label')).toBe('z equals h plus d')
     expect(formula.findAll('i').map(term => [term.text(), term.classes().at(-1)]))
       .toStrictEqual([['z', 'tr-tone-z'], ['h', 'tr-tone-h'], ['d', 'tr-tone-d']])
   })
 
-  test('loads the analysis graph for the Methods plate', async () => {
+  test('loads the analysis graph for The Computation plate', async () => {
     const plate = plated(3)
     await vi.dynamicImportSettled()
     await nextTick()
     expect(plate.get('.tm-reading-methods').html()).toContain('tm-dag-step')
   })
 
-  test('sets the Reference plate as the record its section opens on, field by field', () => {
+  test('sets the Tables by Name plate as the record its section opens on, field by field', () => {
     const record = plated(4).get('.tm-reading-record')
     expect(record.get('b').text()).toBe('CoopsStation')
     expect(record.findAll('dt').map(field => field.text()))
       .toStrictEqual(['identifier', 'latitude', 'longitude', 'name', 'retired'])
   })
 
-  test('sets the Reproduce plate as its setup page’s code block, copied as every block is', () => {
+  test('sets the Reproducing the Work plate as its setup page’s code block, copied as any block is', () => {
     const block = plated(5).get('.tm-reading-terminal > [class*="language-"]')
     const shown = FRONT.setup.slice(FRONT.setup.indexOf('<pre')).replaceAll(/<[^>]+>/gu, '').trim()
     expect(block.find('button.copy + .lang + pre.shiki').exists()).toBe(true)

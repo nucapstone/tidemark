@@ -66,7 +66,7 @@ mise doctor project
 
 `mise trust tidemark` marks the clone's own `.mise/config.toml` as a file mise may read, and `mise -C tidemark install` installs the tools it pins, before the shell enters the clone, so mise puts `uv` and the `tidemark` script under `.mise/bin` on the path as soon as `cd` runs, even when the block is pasted whole. The script runs the command through `uv run --exact --locked`, which builds `.venv` from `uv.lock` first, so the package needs no install step of its own. `mise doctor project` then prints a success or a failure for each thing a clone needs beyond the tools, naming the command that supplies whatever is missing or the status page to read when a service is down. On a machine that has not saved a login yet, the one check still failing is `earthdata`, which passes once `mise run data:login:earthdata` saves a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login. The [AVISO+](https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html) login for the SWOT Level 3 products, which `mise run data:login:aviso` saves, is optional while those products are assessed.
 
-Each source's files go into a directory of their own under `data/`, which git ignores, so neither what a fetch writes nor a file shared by hand enters the repository. **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** lists every check, how to save the login, and where each source's files go.
+Each source's files go into a directory of their own under `data/`, which git ignores, so neither what a fetch writes nor a file shared by hand enters the repository. **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** lists every check and how to save the logins, and **[Data Sources](https://tidemark.fyi/sources/)** names where each kind of data lands.
 
 `tidemark run` computes every step of the analysis, and a flag changes one setting for that run. Each run records its settings, the revision of the code that computed it, and each table derived from another under `data/runs/`, which `mise run data:browse` opens. **[The Analysis Graph](https://tidemark.fyi/methods/graph)** sets out how a step is declared, where each setting is written down, and what each run records.
 
@@ -97,12 +97,12 @@ Each section of the [site](https://tidemark.fyi/) opens on a page summarizing wh
 
 | **Section** | **What It Covers** |
 |---|---|
-| **[Background](https://tidemark.fyi/background/)** | *Why a gauge's reading is unusable until its sensor has been surveyed, and what a satellite could change* |
-| **[Sources](https://tidemark.fyi/sources/)** | *Which service publishes each input, and what that service leaves unanswered* |
-| **[Related Work](https://tidemark.fyi/related-work/)** | *How other teams measured and worked around each place an error enters the comparison* |
-| **[Methods](https://tidemark.fyi/methods/)** | *How the comparison is computed, and why each part of it is built the way it is* |
-| **[Reference](https://tidemark.fyi/reference/)** | *Every subcommand, every task, what each service's response carries, and the palette, the faces, and the marks* |
-| **[Reproduce](https://tidemark.fyi/reproduce/)** | *The path from an empty directory to a machine ready to fetch the data* |
+| **[Gauges and Surveys](https://tidemark.fyi/background/)** | *Why a gauge's reading is unusable until its sensor has been surveyed, and what a satellite could change* |
+| **[Data Sources](https://tidemark.fyi/sources/)** | *Where each kind of data the comparison reads comes from, and what the project keeps of it and how it fetches it* |
+| **[Prior Studies](https://tidemark.fyi/related-work/)** | *How other teams have measured and worked around each place an error can enter the comparison* |
+| **[The Computation](https://tidemark.fyi/methods/)** | *What the project computes from the data, the pass schedule included, and why each step is built the way it is* |
+| **[Tables by Name](https://tidemark.fyi/reference/)** | *What a column, a field, an option, a task, or a color is, looked up by its name in a table written from its declaration* |
+| **[Reproducing the Work](https://tidemark.fyi/reproduce/)** | *How a reader gets from an empty directory to a machine that fetches the data and runs the comparison, and what a change passes before it reaches the main branch* |
 
 ---
 

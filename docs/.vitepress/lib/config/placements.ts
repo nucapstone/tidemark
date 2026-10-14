@@ -1,6 +1,6 @@
 import type { Opening, Placement } from '../shared/site/content-schemas.ts'
-import { FRONT_PAGE }               from '../shared/site/constants.ts'
-import { sectionPage }              from '../shared/site/routes.ts'
+import { FRONT_PAGE }              from '../shared/site/constants.ts'
+import { sectionPage }             from '../shared/site/routes.ts'
 
 export const FIGURE   = 'TidemarkFigure'
 /**
@@ -19,8 +19,11 @@ export const IDENTITY = [
 export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('reference', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
   [sectionPage('reference', 'identity')] : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
+  [sectionPage('reference', 'tables')]   : [{ after: 'The Data Tables', draw: 'keyed' }],
   [sectionPage('sources', 'coverage')]   : [{ after: 'The Two Filters', draw: 'coast' }],
+  [sectionPage('sources', 'index')]      : [{ draw: 'clone', region: 'holdings' }],
   [sectionPage('sources', 'series')]     : [{ after: 'What a Gauge Keeps', draw: 'lanes', wraps: true }],
+  [sectionPage('sources', 'stations')]   : [{ after: 'The Columns', draw: 'catalog' }],
 
   [sectionPage('background', 'network')]: [
     { after: 'Distance and Survey',   draw: 'identity' },

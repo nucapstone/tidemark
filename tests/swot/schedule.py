@@ -9,7 +9,7 @@ from common.granules import STARTED, whole
 from datetime        import timedelta
 from math            import pi, radians
 from numpy           import array
-from polars          import col, concat
+from polars          import col, concat, read_parquet
 from pydantic        import ValidationError
 from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, raises
 
@@ -262,6 +262,18 @@ def test_every_pass_that_covers_a_gauge_takes_both_half_swaths():
     schedule = Schedule.shipped()
 
     assert len(schedule.swaths) == 2 * schedule.covering.len()
+
+
+@mark.parametrize("table", Schedule.model_fields)
+def test_schemas_names_the_schema_each_shipped_table_is_checked_against(table: str):
+    """
+    Asserts the schema `schemas` names for each table accepts the file the
+    package ships it in, so the data tables page lists the columns that
+    check holds the shipped file to.
+    """
+    shipped = read_parquet(Schedule.destination(table))
+
+    assert Schedule.schemas()[table].validate(shipped).equals(shipped)
 
 
 def test_the_document_draws_every_gauge_the_counts_hold():

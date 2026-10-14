@@ -30,8 +30,8 @@ export function frontPage(metaUrl: string, setup: string): PageData['frontmatter
     hero: {
       tagline : TAGLINE,
       actions : [
-        { link: pageRoute('background', 'network'), text: 'Read the Background', theme: 'brand' },
-        { link: pageRoute('reproduce', 'clone'),    text: 'Reproduce the Work',  theme: 'alt'   }
+        { link: pageRoute('background', 'network'), text: 'Start With Gauges and Surveys', theme: 'brand' },
+        { link: pageRoute('reproduce', 'clone'),    text: 'Reproduce the Work',            theme: 'alt'   }
       ]
     }
   }
@@ -57,7 +57,7 @@ export function withFrontPage(
 }
 
 /**
- * Renders the code block the Reproduce plate shows, the setup page's first,
+ * Renders the code block the `reproduce` plate shows, the setup page's first,
  * exactly as the site renders every code block, with its highlighting, its
  * label, and its copy button, through a renderer `rendering` releases after.
  *

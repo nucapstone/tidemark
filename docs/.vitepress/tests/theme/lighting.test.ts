@@ -2,10 +2,10 @@
 import { DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                   from 'vitest'
 
-import * as strip                from '../../../../../lib/shared/front/strip/strip.ts'
-import { PAUSES }                from '../../../../../lib/shared/timing.ts'
-import { Marquee }               from '../../../../../theme/components/front/strip/marquee.ts'
-import { after, focusing, test } from '../../../../common/mounting.ts'
+import * as strip                          from '../../lib/shared/front/strip/strip.ts'
+import { PAUSES }                          from '../../lib/shared/timing.ts'
+import { Marquee }                         from '../../theme/components/front/strip/marquee.ts'
+import { after, focusing, pointing, test } from '../common/mounting.ts'
 
 /**
  * The events a finger's touch ends on, where a tap lifts off where it landed
@@ -27,15 +27,6 @@ const lit = (): (string | undefined)[] => [
   found('figure').attributes('data-lit'),
   ...[...document.querySelectorAll<HTMLElement>('.tm-key-lit')].map(one => one.dataset.entry)
 ]
-
-/**
- * A pointer of `kind` crossing onto what `selector` finds, then waiting as long
- * as the strip waits to settle.
- */
-const pointing = async (selector: string, kind = 'mouse'): Promise<void> => {
-  await found(selector).trigger('pointerover', { pointerType: kind })
-  await after(PAUSES.strip)
-}
 
 /**
  * The strip on the page itself, where a press anywhere reaches the window.
@@ -60,7 +51,7 @@ const touching = async (selector: string, finger: keyof typeof ENDINGS = 'taps')
   if (spot.element.closest('figcaption')) {
     await found('figcaption').trigger('pointerleave', { pointerType: 'touch' })
   }
-  await after(PAUSES.strip)
+  await after(PAUSES.tile)
 }
 describe('pointing at the drawing', () => {
   test.each([
@@ -84,7 +75,7 @@ describe('lighting an entry with a mouse or a pen that hovers', () => {
     placed()
     await pointing(tile('h'))
     await found('.tm-key-tiles').trigger('pointerover', { pointerType: 'mouse' })
-    await after(PAUSES.strip - 1)
+    await after(PAUSES.tile - 1)
     expect(found('figure').attributes('data-lit')).toBe('h')
     await pointing(tile('z'))
     expect(lit()).toStrictEqual(['z', 'z'])
@@ -101,7 +92,7 @@ describe('lighting an entry with a mouse or a pen that hovers', () => {
     placed()
     await pointing(tile('pass'), kind)
     await found('figcaption').trigger('pointerleave', { pointerType: kind })
-    await after(PAUSES.strip - 1)
+    await after(PAUSES.tile - 1)
     expect(found('figure').attributes('data-lit')).toBe('pass')
     await after(1)
     expect(lit()).toStrictEqual([undefined])

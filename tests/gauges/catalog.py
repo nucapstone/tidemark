@@ -390,9 +390,9 @@ def test_the_positions_read_an_empty_or_blank_text_cell_as_null():
 def test_the_positions_set_out_every_gauge_by_name_with_no_empty_text():
     """
     Asserts that `positions` lists every gauge in the shipped table in the
-    order of their names, that the first entry carries the station, the
-    name, the position, the operator, and the anchor flag, and that no value
-    in any entry is an empty string.
+    order of their names, that each entry carries every column the table
+    carries beside the flag naming a gauge the ERDDAP publishes, and that no
+    value in any entry is an empty string.
     """
     catalog   = Catalog.shipped()
     positions = catalog.positions
@@ -403,9 +403,7 @@ def test_the_positions_set_out_every_gauge_by_name_with_no_empty_text():
         .to_list()
     )
     assert all(value != "" for gauge in positions for value in gauge.values())
-    assert {
-        "anchor", "latitude", "longitude", "name", "operator", "station"
-    } <= positions[0].keys()
+    assert positions[0].keys() == {*StationSchema.columns(), "erddap"}
 
 
 def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines():

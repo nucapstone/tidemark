@@ -1,5 +1,6 @@
 import type { DefaultTheme } from 'vitepress'
 
+import { clonedOf, withClone }   from '../../lib/config/clone.ts'
 import { frontPage, setupBlock } from '../../lib/config/front-page.ts'
 import { buildSidebar }          from '../../lib/config/navigation.ts'
 import { pagesDir }              from '../../lib/shared/site/paths.ts'
@@ -15,10 +16,20 @@ export interface Site {
 }
 
 /**
+ * The commands the figure of a fresh clone shows, rendered once as the
+ * configuration renders them.
+ */
+export const cloned = await clonedOf(import.meta.url, pagesDir(import.meta.url))
+/**
  * The setup page's first code block, rendered once as the configuration
  * renders it.
  */
 export const setup = await setupBlock(pagesDir(import.meta.url))
+/**
+ * The frontmatter the configuration gives the Data Sources overview, which
+ * carries the commands its figure of a fresh clone shows.
+ */
+export const overview = withClone({ frontmatter: {}, relativePath: 'sources/index.md' }, cloned)!.frontmatter!
 
 export async function built(): Promise<Site> {
   return {

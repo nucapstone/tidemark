@@ -37,7 +37,7 @@ const turnsOf = (kit: Kit): number[] => lettersOf(kit)
 
 describe('the section card', () => {
   it('names the section’s place between rules over the title, counted against every section', () => {
-    expect(WORDS[0]).toBe('SOURCES · SECTION 02 OF 06')
+    expect(WORDS[0]).toBe(`${SOURCES.label.toUpperCase()} · SECTION 02 OF 06`)
   })
 
   it('sets the page’s title beneath the breadcrumb, a line at a time', () => {

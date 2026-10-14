@@ -52,14 +52,16 @@ export const DURATIONS = {
  * opens once the pointer has rested on its row for `key`, so a pointer
  * crossing the key opens nothing, and a glossary card or a gauge's card
  * stays up for `glossary` or `station` once the reader leaves it, so a pointer
- * crossing the gap onto the card keeps it open. An entry of the splash strip's
- * key stays lit for `strip` once the pointer leaves it, so a pointer crossing
- * the gap onto the next entry never lights the whole drawing between them. A
+ * crossing the gap onto the card keeps it open. An entry of a key set out in
+ * tiles stays lit for `tile` once the pointer leaves it, so a pointer crossing
+ * the gap onto the next tile never lights the whole drawing between them. A
  * step's card on the analysis graph stays up for `step` once the reader leaves
  * it, and a run on that graph holds its last step for `run` before the graph
- * comes back to rest.
+ * comes back to rest. A place, a step, or a column a reader points at in one of
+ * the data pages' widgets stays shown for `reach` once the pointer leaves it,
+ * so a pointer crossing the gap onto the next never flips the widget back.
  */
-export const PAUSES    = { glossary: 250, key: 150, run: 1800, station: 200, step: 200, strip: 90 } as const
+export const PAUSES    = { glossary: 250, key: 150, reach: 160, run: 1800, station: 200, step: 200, tile: 90 } as const
 
 /**
  * How far a motion easing out along the fourth power has come a share `u` of

@@ -9,7 +9,7 @@ const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowLeft: -1, A
  * Where `key` lands a choice resting at `at` among `count` options, the arrow
  * keys wrapping at either end, or nothing for a key that moves no choice.
  */
-function landing(key: string, at: number, count: number): number | undefined {
+export function landing(key: string, at: number, count: number): number | undefined {
   if (key === 'Home') return 0
   if (key === 'End') return count - 1
   const step = STEPS[key]

@@ -30,7 +30,7 @@ Two datasets sit at Machias, `Hohonu_tide_Machias_radar` and `Hohonu_tide_Machia
 
 ## The NOAA Stations
 
-The CO-OPS listing returns every Maine water level station NOAA still operates, meaning Eastport, Cutler Farris Wharf, Bar Harbor, Portland, and Seavey Island, and `mise run data:catalog -- --check` reports the day NOAA adds or removes one. The listing never returns Wells, which NOAA removed on 2022-08-03, yet the low-cost network's own history reaches back past that date, so the catalog requests Wells by station id and records the removal date the API reports.
+The CO-OPS listing returns every Maine water level station NOAA still operates, meaning Eastport, Cutler Farris Wharf, Bar Harbor, Portland, and Seavey Island, and the catalog's [check](../reference/commands.md#tidemark-catalog) reports the day NOAA adds or removes one. The listing never returns Wells, which NOAA removed on 2022-08-03, yet the low-cost network's own history reaches back past that date, so the catalog requests Wells by station id and records the removal date the API reports.
 
 Which key a NOAA station takes follows from whether NOAA still operates it.
 

@@ -1,8 +1,9 @@
-import { disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
-import type { DetachedWindowAPI }                from 'happy-dom'
-import { test as base, vi }                      from 'vitest'
-import { nextTick }                              from 'vue'
+import { DOMWrapper, disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
+import type { DetachedWindowAPI }                            from 'happy-dom'
+import { test as base, vi }                                  from 'vitest'
+import { nextTick }                                          from 'vue'
 
+import { PAUSES }    from '../../lib/shared/timing.ts'
 import { useMotion } from '../../theme/motion.ts'
 
 /**
@@ -71,6 +72,15 @@ export async function focusing(selector?: string): Promise<void> {
   if (found) found.focus()
   else (document.activeElement as HTMLElement | null)?.blur()
   await nextTick()
+}
+
+/**
+ * A pointer of `kind` crossing onto what `selector` finds on the page, then
+ * waiting as long as a key waits to settle on the tile it reaches.
+ */
+export async function pointing(selector: string, kind = 'mouse'): Promise<void> {
+  await new DOMWrapper(document.querySelector(selector)!).trigger('pointerover', { pointerType: kind })
+  await after(PAUSES.tile)
 }
 
 /**

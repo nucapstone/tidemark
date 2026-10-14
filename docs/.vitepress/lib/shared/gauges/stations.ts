@@ -63,6 +63,14 @@ export const sites = (given: readonly Station[] = STATIONS): Station[][] =>
   [...Map.groupBy(given, station =>
     JSON.stringify([station.name, station.latitude, station.longitude])).values()]
 
+/**
+ * Every place a pin stands for, under each gauge standing there, so a pin for
+ * two sensors on one pier carries both. It is built from `sites` as the module
+ * loads, so it sits below that function.
+ */
+export const SITE_OF: ReadonlyMap<string, readonly Station[]> =
+  new Map(sites().flatMap(site => site.map(one => [one.station, site] as const)))
+
 export const standingOf = (station: Pick<Station, 'anchor'>): Standing => station.anchor ? 'anchor' : 'target'
 
 /**

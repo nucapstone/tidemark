@@ -21,7 +21,7 @@ const OPENING                   = 'The catalog’s opening words.'
 const PAGES = {
   front    : { description: '', relativePath: 'index.md', title: SITE_TITLE },
   missing  : notFoundPageData,
-  overview : { description: `${SECTIONS[1].asks}?`, relativePath: 'sources/index.md', title: 'Sources' },
+  overview : { description: `${SECTIONS[1].asks}?`, relativePath: 'sources/index.md', title: SECTIONS[1].label },
   page     : {
     description  : OPENING,
     relativePath : 'sources/stations.md',

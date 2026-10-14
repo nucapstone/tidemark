@@ -18,15 +18,17 @@ vi.mock('vitepress', async original => ({
   withBase : (path: string) => `/under${path}`
 }))
 
-import { SOURCES }          from '../../../lib/config/sources.ts'
-import { OPENINGS }         from '../../../lib/shared/site/content-schemas.ts'
-import * as paint           from '../../../lib/shared/drawing/paint.ts'
-import { opening }          from '../../../theme/components/openings.ts'
-import { type Site, built } from '../../common/front.ts'
-import { test }             from '../../common/mounting.ts'
-import { Sheet }            from '../../common/sheet/sheet.ts'
+import { SOURCES }                    from '../../../lib/config/sources.ts'
+import { OPENINGS }                   from '../../../lib/shared/site/content-schemas.ts'
+import * as paint                     from '../../../lib/shared/drawing/paint.ts'
+import { opening }                    from '../../../theme/components/openings.ts'
+import { type Site, built, overview } from '../../common/front.ts'
+import { test }                       from '../../common/mounting.ts'
+import { Sheet }                      from '../../common/sheet/sheet.ts'
 
 Object.assign(site, await built())
+// The figure of a fresh clone reads the overview's own frontmatter, which the front page's lacks.
+Object.assign(site.frontmatter, overview)
 
 const drawn = (named: string): VueWrapper => mount({ render: () => opening(named) })
 

@@ -4,6 +4,7 @@ import { contoursAt, inkAt } from '../../../../lib/shared/front/contours.ts'
 import { DEPTHS }            from '../../../../lib/shared/front/schemas.ts'
 import { WIDGETS }           from '../../../../lib/shared/identity/schemas.ts'
 import * as palette          from '../../../../lib/shared/palette.ts'
+import { SECTIONS }          from '../../../../lib/shared/site/registries.ts'
 import { MARKS }             from '../../../marks.ts'
 
 /**
@@ -90,10 +91,11 @@ function painter(lit: Role): Painter {
 }
 
 /**
- * The page's sidebar, a section's name above two pages in quiet text.
+ * The page's sidebar, the name of the section of lookup tables above two of its
+ * pages in quiet text.
  */
 const side = ({ ground, words }: Painter): VNode => ground('surface', 'tm-mock-side', 'sunken', [
-  h('b', {}, 'Reference'),
+  h('b', {}, SECTIONS.find(section => section.slug === 'reference')!.label),
   words('quiet', 'Commands'),
   words('quiet', 'Identity')
 ])

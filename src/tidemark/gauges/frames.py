@@ -55,7 +55,10 @@ def catalog_key() -> Any:
     station catalog files it under, which every table about one gauge
     carries.
     """
-    return Field(description="The key the station catalog files the gauge under")
+    return Field(
+        description =
+            "Which gauge a row is about, named as the station catalog files it"
+    )
 
 
 def flagged(test: str) -> Any:

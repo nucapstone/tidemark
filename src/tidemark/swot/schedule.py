@@ -13,11 +13,11 @@ from numpy               import ndarray, radians
 from pathlib             import Path
 from polars              import DataFrame, Series, col, concat_list, format, lit, read_parquet, when
 from pydantic            import BaseModel
-from typing              import Self
+from typing              import Self, get_args
 
 from tidemark.docs.outputs    import Table
 from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.frames   import KEY
+from tidemark.gauges.frames   import KEY, TableSchema
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import Graph
@@ -203,6 +203,20 @@ class Schedule(BaseModel, extra="forbid"):
             catalog.stations.select(KEY, "name"),
             on = KEY
         ).sort("name", KEY)
+
+    @classmethod
+    def schemas(cls) -> dict[str, type[TableSchema]]:
+        """
+        Names the schema each table the package ships is checked against,
+        read off the annotation of the field holding the table.
+
+        Returns:
+            Each schema, under the name of the table it checks.
+        """
+        return {
+            table: get_args(field.annotation)[0]
+            for table, field in cls.model_fields.items()
+        }
 
     @classmethod
     def shipped(cls) -> Self:

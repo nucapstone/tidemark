@@ -13,11 +13,11 @@ from typing          import Self
 from tidemark.citations.schemas import Bibliography
 from tidemark.cli               import app
 from tidemark.docs.commands     import Commands
+from tidemark.docs.holdings     import Holdings
 from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Output, Region
-from tidemark.docs.records      import Columns, Identity, Records
+from tidemark.docs.records      import Identity, Records
 from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
 from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.frames     import StationSchema
 from tidemark.identity.schemas  import Report
 from tidemark.pipeline.graph    import Graph
 from tidemark.repo.schemas      import Citation
@@ -55,6 +55,7 @@ class Outputs(RootModel[list[Output]]):
             tree: The checkout the task reference reads its listing through,
                   where the caller already holds one.
         """
+        holdings = Holdings.shipped()
         identity = Identity()
         records  = Records.documented()
         tasks    = Tasks(tree=tree)
@@ -69,6 +70,11 @@ class Outputs(RootModel[list[Output]]):
                 name  = "authors",
                 page  = RENDERED / "authors.json",
                 value = lambda: Citation.read(tree).listed
+            ),
+            Document.json(
+                name  = "kept",
+                page  = RENDERED / "holdings.json",
+                value = lambda: holdings.document
             ),
             Document.json(
                 name  = "fields",
@@ -141,6 +147,7 @@ class Outputs(RootModel[list[Output]]):
                 page     = Path("docs/pages/reference/records.md"),
                 rendered = lambda: records.sections
             ),
+            *holdings.regions(),
             *Region.each(
                 Path("docs/pages/methods/schedule.md"),
                 "schedule-",
@@ -148,11 +155,6 @@ class Outputs(RootModel[list[Output]]):
                     "looks" : lambda: Schedule.shipped().tally(Catalog.shipped()),
                     "sides" : lambda: Schedule.shipped().sides(Catalog.shipped())
                 }
-            ),
-            Region(
-                name     = "stations",
-                page     = Path("docs/pages/sources/stations.md"),
-                rendered = lambda: Columns(model=StationSchema).table
             ),
             *tasks.regions()
         ]

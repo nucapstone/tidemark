@@ -29,9 +29,21 @@ interface Headed {
 }
 
 /**
+ * What the Data Sources overview's figure of a fresh clone reads from the
+ * repository as the site builds, meaning the command that clones the
+ * repository and the commands for each kind of data and each service, under
+ * the name each is filed by, as the site renders a code block, which the
+ * configuration sets on the overview's frontmatter under `CLONE_KEY`.
+ */
+export interface Cloned {
+  blocks : Readonly<Record<string, string>>
+  clone  : string
+}
+
+/**
  * What the front page's own sections read from the repository as the site
  * builds, meaning the address the site publishes at and the code block the
- * Reproduce section opens on as the site renders it, which the configuration
+ * `reproduce` section opens on as the site renders it, which the configuration
  * sets on the page's frontmatter under `FRONT_KEY`.
  */
 export interface Front {
@@ -74,9 +86,10 @@ export interface Source {
   title  : string
 }
 
+export const CLONE_KEY = 'clone'
 export const FRONT_KEY = 'front'
 export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'reading-order', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
-  'calendar', 'command-line', 'lanes', 'promises', 'cycle'
+  'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed'
 ] as const

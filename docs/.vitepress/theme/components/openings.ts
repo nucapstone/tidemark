@@ -30,6 +30,16 @@ const AnalysisGraph = defineAsyncComponent(async () => (await import('./analysis
  */
 const Calendar = defineAsyncComponent(async () => (await import('./schedule/calendar/calendar.ts')).Calendar)
 /**
+ * The Station Catalog's figure, loaded only on the page that carries it, since
+ * it draws the coast and reads every column the catalog writes.
+ */
+const StationCatalog = defineAsyncComponent(async () => (await import('./catalog/catalog.ts')).StationCatalog)
+/**
+ * The figure of a fresh clone, loaded only on the Data Sources overview, since
+ * it draws each instrument and wires every kind of data to its services.
+ */
+const FreshClone = defineAsyncComponent(async () => (await import('./sources/clone.ts')).FreshClone)
+/**
  * The command panel, loaded only on the page that carries it, since it reads
  * every subcommand the command reference holds.
  */
@@ -49,6 +59,11 @@ const Faces   = defineAsyncComponent(async () => (await import('./identity/faces
  * them.
  */
 const FetchLanes = defineAsyncComponent(async () => (await import('./gauges/lanes/lanes.ts')).FetchLanes)
+/**
+ * The data tables page's key and index, loaded only on that page, since it
+ * draws what one row of every table stands for.
+ */
+const DataKey = defineAsyncComponent(async () => (await import('./tables/keyed.ts')).DataKey)
 /**
  * The network's cycle, loaded apart from the theme, since it carries the pass
  * schedule it plays.
@@ -88,6 +103,8 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   anchors         : anchors,
   cadence         : ways.cadence,
   calendar        : ({ words }) => h(Calendar, null, { default: words }),
+  catalog         : () => h(StationCatalog),
+  clone           : ({ words }) => h(FreshClone, null, { default: words }),
   coast           : () => h(CoastMap),
   'command-line'  : () => h(CommandLine),
   cycle           : () => h(NetworkCycle),
@@ -96,6 +113,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   graph           : () => h(AnalysisGraph),
   identity        : ways.identity,
   inputs          : ({ words }) => inputs(words),
+  keyed           : () => h(DataKey),
   lanes           : ({ words }) => h(FetchLanes, null, { default: words }),
   palette         : ({ words }) => h(Palette, null, { default: words }),
   promises        : () => h(TablePromises),

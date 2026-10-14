@@ -1,8 +1,8 @@
 """
 Pins the files `docs:render` writes, meaning the footnotes of every tracked
-Markdown file, the paths the site imports each document from, the page
-the identity tables sit on, the pin table and the notes it keeps, and the
-documents written from the package's own records.
+Markdown file, the paths the site imports each document from, the pages the
+identity and the data tables sit on, the pin table and the notes it keeps,
+and the documents written from the package's own records.
 """
 
 from common.graphs import built
@@ -12,6 +12,7 @@ from pydantic_core import from_json
 from pytest        import fixture, mark, param
 from subprocess    import check_output
 
+from tidemark.docs.holdings    import Holdings
 from tidemark.docs.outputs     import Document, Footnotes, Layout, Output, Table
 from tidemark.docs.records     import Identity
 from tidemark.docs.repository  import Pins
@@ -141,6 +142,7 @@ def test_the_graph_document_writes_the_steps_the_package_declares(
         param("faces", "faces.json", id="faces"),
         param("fields", "records.json", id="fields"),
         param("graph", "graph.json", id="graph"),
+        param("kept", "holdings.json", id="kept"),
         param("palette", "palette.json", id="palette"),
         param("positions", "stations.json", id="positions"),
         param("studies", "studies.json", id="studies"),
@@ -160,14 +162,22 @@ def test_an_output_carries_the_file_the_site_reads(
     assert pages[name] == Path("docs/.vitepress/lib/rendered", file)
 
 
-def test_the_identity_regions_sit_on_the_identity_page(pages: dict[str, Path]):
+@mark.parametrize(
+    "regioned",
+    [param(Holdings.shipped(), id="tables"), param(Identity(), id="identity")]
+)
+def test_each_page_of_regions_carries_every_region_named_for_it(
+    pages    : dict[str, Path],
+    regioned : Holdings | Identity
+):
     """
-    Asserts every identity region sits on the one page in the Reference
-    section, so each table stands beside the prose that explains it.
+    Asserts every region named under a page's prefix sits on that one page
+    in Tables by Name, so each table stands beside the prose that explains
+    it.
     """
     assert {
-        page for name, page in pages.items() if name.startswith(Identity.prefix)
-    } == {Identity().page}
+        page for name, page in pages.items() if name.startswith(regioned.prefix)
+    } == {regioned.page}
 
 
 def test_the_palette_file_carries_every_color_the_record_declares(

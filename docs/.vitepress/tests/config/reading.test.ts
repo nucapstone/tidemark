@@ -59,7 +59,7 @@ describe('a parsed page', () => {
   it('counts the words of its prose, headings, lists, and tables, and none of its code blocks', () => {
     const text = '# One Two\n\nthree, four’s `five`.\n\n```bash\nsix seven\n```\n\n'
                + '| eight |\n|---|\n| nine-ten |'
-    expect(parsed(text, 'sources/stations.md').words).toBe(7)
+    expect(parsed(text, 'sources/swot.md').words).toBe(7)
   })
 
   it.each([
@@ -67,12 +67,12 @@ describe('a parsed page', () => {
     { minutes: 3, rate: 3 },
     { minutes: 2, rate: 7 }
   ])('takes $minutes minutes at $rate words a minute, and never less than one', ({ minutes, rate }) => {
-    const page = parsed('# One Two\n\nthree four five six seven eight nine', 'sources/stations.md')
+    const page = parsed('# One Two\n\nthree four five six seven eight nine', 'sources/swot.md')
     expect(page.minutes({ ...READING, rate })).toBe(minutes)
   })
 
   it('takes a minute to read a page holding nothing but code', () => {
-    expect(parsed('```bash\ntidemark run\n```', 'sources/stations.md').minutes()).toBe(1)
+    expect(parsed('```bash\ntidemark run\n```', 'sources/swot.md').minutes()).toBe(1)
   })
 
   it('lists each block in the page’s order, leaving out a heading deeper than three levels', () => {
@@ -111,11 +111,11 @@ describe('a parsed page’s opening', () => {
     { opening: 'Words after.', text: '# T\n\n![A drawing](../figures/error_sources.svg)\n\nWords after.' }
   ])('opens on its first paragraph’s words, with no link, citation mark, or emphasis: $opening',
     ({ opening, text }) => {
-      expect(parsed(text, 'sources/stations.md').opening).toBe(opening)
+      expect(parsed(text, 'sources/swot.md').opening).toBe(opening)
     })
 
   it('stops where it holds no paragraph to open on', () => {
-    expect(() => parsed('# T\n\n- a list', 'sources/stations.md').opening).toThrow('holds no paragraph')
+    expect(() => parsed('# T\n\n- a list', 'sources/swot.md').opening).toThrow('holds no paragraph')
   })
 
   it('reads the opening of every page in a section but its overview, under the file each is built from',
@@ -154,7 +154,7 @@ describe('where the plate’s drawing stands on a parsed page', () => {
 
   it('lights only the first table under the record’s heading', () => {
     const text = '# T\n\n### `CoopsStation`\n\n| a |\n|---|\n| b |\n\n| c |\n|---|\n| d |'
-    expect(parsed(text, 'sources/stations.md').blocks({ page: 'records', record: 'CoopsStation' })
+    expect(parsed(text, 'sources/swot.md').blocks({ page: 'records', record: 'CoopsStation' })
       .map(block => Boolean(block.lit))).toStrictEqual([false, false, true, false])
   })
 })

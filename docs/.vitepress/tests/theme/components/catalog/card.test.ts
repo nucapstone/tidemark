@@ -1,0 +1,188 @@
+// @vitest-environment happy-dom
+import { type DOMWrapper }  from '@vue/test-utils'
+import { describe, expect } from 'vitest'
+
+import * as catalog                       from '../../../../lib/shared/catalog/catalog.ts'
+import { CATALOG }                        from '../../../../lib/shared/catalog/schemas.ts'
+import { ColumnChart }                    from '../../../../theme/components/catalog/chart.ts'
+import { MACHIAS, chipOf, dotOf, placed } from '../../../common/catalog.ts'
+import { browser, test }                  from '../../../common/mounting.ts'
+
+/**
+ * What a row of the card's key reads, its value or the word naming its gauges,
+ * beside how many gauges hold it.
+ */
+const keyedAs = (row: DOMWrapper<Element>): string[] =>
+  [row.find('.tm-catalog-value').exists() ? row.get('.tm-catalog-value').text() : row.get('.tm-catalog-none').text(), row.get('.tm-catalog-number').text()]
+
+/**
+ * What the card's key reads for `one`, a value of the column picked.
+ */
+const keying = (one: catalog.Value): string[] => [one.value ?? 'Empty', String(one.stations.length)]
+
+/**
+ * How a dot in the row reads `station` out, with what it holds in the column
+ * `name`.
+ */
+const readOut = (name: string) => (station: string): string => `${catalog.placeOf(station)}, ${catalog.valueAt(station, name) ?? 'empty'}`
+
+describe('the card’s band', () => {
+  test('names every column in one stack, showing the picked one beside the places filling it', async () => {
+    const figure = placed()
+    await chipOf(figure, 'station').trigger('click')
+    const names = figure.findAll('.tm-catalog-name')
+    const shown = names.find(name => !name.attributes('inert'))!
+    expect([names.length, shown.get('.tm-catalog-column').text(), shown.findAll('.tm-catalog-from-one').map(one => one.text())])
+      .toStrictEqual([catalog.COLUMNS.length, 'station', ['ERDDAP', 'CO-OPS']])
+  })
+
+  test.each(['station', 'retired', 'survey_date'])('rings every gauge around how many hold %s', async name => {
+    const figure = placed()
+    await chipOf(figure, name).trigger('click')
+    expect([
+      figure.findAll('.tm-catalog-arc').length,
+      figure.findAll('.tm-catalog-arc.tm-catalog-hollow').length,
+      figure.get('.tm-catalog-ring-number').text(),
+      figure.get('.tm-catalog-count').attributes('aria-label')
+    ]).toStrictEqual([
+      catalog.GAUGES,
+      catalog.GAUGES - catalog.heldBy(name),
+      String(catalog.heldBy(name)),
+      `${catalog.heldBy(name)} of the ${catalog.GAUGES} gauges hold a value`
+    ])
+  })
+})
+
+describe('the card’s key', () => {
+  test('sets a row out for each value, counting the gauges holding it, empty last', async () => {
+    const figure = placed()
+    await chipOf(figure, 'sensor').trigger('click')
+    expect(figure.findAll('.tm-catalog-key-row').map(keyedAs)).toStrictEqual(catalog.valuesOf('sensor').values.map(keying))
+  })
+
+  test('names a value of its own at nearly every gauge as such', async () => {
+    const figure = placed()
+    await chipOf(figure, 'station').trigger('click')
+    expect(figure.get('.tm-catalog-key-row').text()).toContain('A value of its own')
+  })
+
+  test.each([
+    { event: 'pointerenter', leave: 'pointerleave' },
+    { event: 'focus',        leave: 'blur'         }
+  ])('lights a value on $event and dims every other, letting it go on $leave', async ({ event, leave }) => {
+    const figure = placed()
+    await chipOf(figure, 'sensor').trigger('click')
+    const [first] = figure.findAll('.tm-catalog-key-row')
+    await first!.trigger(event)
+    expect(figure.findAll('.tm-catalog-key-row').map(row => row.classes('tm-catalog-off'))).toStrictEqual([false, true, true])
+    expect(figure.findAll('.tm-catalog-run').map(run => run.classes('tm-catalog-off'))).toStrictEqual([false, true, true])
+    await first!.trigger(leave)
+    expect(figure.findAll('.tm-catalog-off')).toStrictEqual([])
+  })
+
+  test('lights a value from its run along the bar, each run as long as its share of the gauges', async () => {
+    const figure = placed()
+    await chipOf(figure, 'sensor').trigger('click')
+    const runs = figure.findAll('.tm-catalog-run')
+    expect(runs.map(run => (run.element as HTMLElement).style.flexGrow)).toStrictEqual(catalog.valuesOf('sensor').values.map(one => String(one.stations.length)))
+    await runs[1]!.trigger('pointerenter')
+    expect(figure.findAll('.tm-catalog-key-row').map(row => row.classes('tm-catalog-off'))).toStrictEqual([true, false, true])
+    await runs[1]!.trigger('pointerleave')
+    expect(figure.findAll('.tm-catalog-off')).toStrictEqual([])
+  })
+})
+
+describe('the row of gauges along the coast', () => {
+  test('sets a dot out for every gauge from west to east, read out with what it holds', async () => {
+    const figure = placed()
+    await chipOf(figure, 'datum').trigger('click')
+    expect(figure.findAll('.tm-catalog-gauge').map(dot => dot.attributes('aria-label')))
+      .toStrictEqual(catalog.ALONG.map(readOut('datum')))
+  })
+
+  test('names the chart’s towns beneath their dots, the ones at either end set inward', () => {
+    const towns = placed().findAll('.tm-catalog-row-town')
+    expect(towns.map(town => town.text())).toStrictEqual(CATALOG.towns.toSorted((one, two) => catalog.ALONG.indexOf(one.station) - catalog.ALONG.indexOf(two.station)).map(town => town.text))
+    expect([towns[0]!.classes('tm-catalog-row-start'), towns.at(-1)!.classes('tm-catalog-row-end')]).toStrictEqual([false, true])
+  })
+
+  test('grows the dots of every sensor on the pier a reader points at, and fades the rest', async () => {
+    const figure = placed()
+    await dotOf(figure, MACHIAS[0]!).trigger('pointerenter')
+    expect(figure.findAll('.tm-catalog-here.tm-catalog-gauge')).toHaveLength(MACHIAS.length)
+    expect(figure.get('.tm-catalog-along').classes()).toContain('tm-catalog-focusing')
+    await dotOf(figure, MACHIAS[0]!).trigger('pointerleave')
+    expect(figure.findAll('.tm-catalog-here')).toStrictEqual([])
+  })
+
+  test('holds a gauge pressed, and lets it go on a second press', async () => {
+    const figure = placed()
+    const dot    = dotOf(figure, 'NWLON_8410140')
+    await dot.trigger('click')
+    expect([dot.attributes('aria-pressed'), figure.get('.tm-catalog-held-stamp').text()]).toStrictEqual(['true', 'Held'])
+    await dot.trigger('click')
+    expect([dot.attributes('aria-pressed'), figure.find('.tm-catalog-held-stamp').exists()]).toStrictEqual(['false', false])
+  })
+
+  test('lets a pier go on a press of either of its sensors once one is held', async () => {
+    const figure = placed()
+    await dotOf(figure, MACHIAS[0]!).trigger('click')
+    expect(figure.findAll('.tm-catalog-gauge[aria-pressed="true"]')).toHaveLength(MACHIAS.length)
+    await dotOf(figure, MACHIAS[1]!).trigger('click')
+    expect(figure.findAll('.tm-catalog-gauge[aria-pressed="true"]')).toStrictEqual([])
+  })
+
+  test('points at a gauge the keyboard’s focus stops on, and at none once it leaves', async () => {
+    const figure = placed()
+    await dotOf(figure, 'NWLON_8410140').trigger('focus')
+    expect(figure.get('.tm-catalog-town-name').text()).toBe('Eastport')
+    await dotOf(figure, 'NWLON_8410140').trigger('blur')
+    expect(figure.find('.tm-catalog-town-name').exists()).toBe(false)
+  })
+})
+
+describe('the card’s foot', () => {
+  test('says which gauges hold the column at rest', async () => {
+    const figure = placed()
+    await chipOf(figure, 'retired').trigger('click')
+    expect(figure.get('.tm-catalog-foot').text()).toBe(catalog.whoHolds('retired'))
+  })
+
+  test('names the gauge in focus beside what each sensor there holds, or the word empty', async () => {
+    const figure = placed()
+    await chipOf(figure, 'sensor').trigger('click')
+    await dotOf(figure, MACHIAS[0]!).trigger('pointerenter')
+    expect(figure.get('.tm-catalog-foot').text()).toBe(`${catalog.placeOf(MACHIAS[0]!)}radarultrasonic`)
+    await chipOf(figure, 'retired').trigger('click')
+    expect(figure.get('.tm-catalog-foot').text()).toBe(`${catalog.placeOf(MACHIAS[0]!)}emptyempty`)
+  })
+
+  test('sets a value of its own at nearly every gauge apart from a value many gauges share', async () => {
+    const figure = placed()
+    await chipOf(figure, 'station').trigger('click')
+    await dotOf(figure, 'NWLON_8410140').trigger('pointerenter')
+    expect(figure.find('.tm-catalog-foot .tm-catalog-said').text()).toBe('NWLON_8410140')
+  })
+})
+
+describe('the card’s chart', () => {
+  test('draws the chart for the column shown at the plate’s full width on a desktop', async () => {
+    const figure = placed()
+    await chipOf(figure, 'vendor').trigger('click')
+    expect(figure.getComponent(ColumnChart).props()).toMatchObject({ column: 'vendor', height: CATALOG.chart.wide, width: CATALOG.chart.full })
+  })
+
+  test('draws the chart shorter on a phone', () => {
+    browser().setViewport({ width: 390 })
+    expect(placed().getComponent(ColumnChart).props('height')).toBe(CATALOG.chart.narrow)
+  })
+
+  test('points at and holds the gauge the chart reports', async () => {
+    const figure = placed()
+    const chart  = figure.getComponent(ColumnChart)
+    chart.vm.$emit('point', 'NWLON_8418150')
+    chart.vm.$emit('pin', 'NWLON_8410140')
+    await figure.vm.$nextTick()
+    expect(chart.props()).toMatchObject({ focus: 'NWLON_8418150', pinned: 'NWLON_8410140' })
+  })
+})

@@ -10,8 +10,8 @@ import * as sketches              from '../../../../lib/shared/drawing/sketches.
 import { sum }                    from '../../network/ways.ts'
 
 /**
- * The analysis graph as the Methods plate shows it, loaded only once a reader
- * reaches that section.
+ * The analysis graph as the `methods` plate shows it, loaded only once a
+ * reader reaches that section.
  */
 const Graphed = defineAsyncComponent(async () => {
   const drawn = await sketches.graphSketch()

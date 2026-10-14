@@ -1,16 +1,18 @@
 # The Service Records
 
-Every request ***Tidemark*** sends to a public service is answered in that service's own shape, and the package reads each answer through a typed record, a [Pydantic](https://docs.pydantic.dev/) model that names the fields it expects and refuses a response that lacks one. A service that renames a field therefore stops a rebuild with an error naming the field, rather than writing an empty column into the [station table](../sources/stations.md).
+Every request ***Tidemark*** sends to a public service is answered in that service's own shape, and the package reads each answer through a typed record, a [Pydantic](https://docs.pydantic.dev/) model that names the fields it expects and refuses a response that lacks one. A service that renames a field therefore stops a rebuild or a fetch with an error naming the field, rather than writing an empty column into a [table](tables.md) the package keeps.
 
-Each service that answers the catalog reads through a record of its own, and [Inside the Station Catalog](../sources/stations.md#the-services) says what each one is for.
+Each service the station catalog or the SWOT fetch reads answers through a record of its own, and [Inside the Station Catalog](../sources/stations.md#the-services) and [The Satellite Passes](../sources/swot.md) say what each one is for.
 
 | **Service** | **Records** | **Documented At** |
 |---|---|---|
 | The NERACOOS ERDDAP | `ErddapCatalog`, `ErddapDataset`, `ErddapVariables` | The [ERDDAP documentation](https://data.neracoos.org/erddap/information.html) on its `allDatasets` table and its `info` responses |
 | NOAA CO-OPS | `CoopsRoster`, `CoopsEntry`, `CoopsStation` | The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/) |
 | The Hohonu dashboard | `HohonuStation`, `HohonuSensor` | No published interface, since the record reads the data a station's [dashboard page](https://dashboard.hohonu.io/) embeds |
+| NASA Earthdata's search | `Granule` | The [CMR Search API](https://cmr.earthdata.nasa.gov/search/site/docs/search/api.html) on the UMM record it returns for each granule |
+| PO.DAAC's OPeNDAP service | `OpendapPass` | The [DAP4 specification](https://opendap.github.io/dap4-specification/DAP4.html) on the metadata response it answers for each pass |
 
-A record keeps only the fields the catalog reads and ignores the rest of a response, so a service that adds a field changes nothing here. Where a service spells a field differently from the name the package gives it, the meaning says so, because that spelling is what a reader will find in the raw response.
+A record keeps only the fields the package reads and ignores the rest of a response, so a service that adds a field changes nothing here. Where a service spells a field differently from the name the package gives it, the meaning says so, because that spelling is what a reader will find in the raw response.
 
 ## The Records
 
@@ -93,5 +95,29 @@ One gauge's sensors and position as the Hohonu dashboard holds them, which is th
 | `latitude` | number | *Where the gauge sits in degrees north* |
 | `longitude` | number | *Where the gauge sits in degrees east* |
 | `sensors` | list of `HohonuSensor` | *Every sensor installed at the gauge, which the page data spells `installation_sensors`* |
+
+### `Granule`
+
+One pass as the listing NASA Earthdata returns describes it, read from the UMM record `earthaccess.search_data` hands back for each granule.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `counter` | whole number | *The product counter, which rises each time the archive makes the pass's file again under the same CRID, and which the UMM record names `ProductCounter` among its `Identifiers`* |
+| `crid` | text | *The composite release identifier naming the processing software and inputs that produced the pass, which the UMM record lists among its `Identifiers` under the type `CRID`* |
+| `cycle_number` | whole number | *The cycle the pass belongs to, which the UMM record spells `Cycle` under its `Track`* |
+| `end` | date and time | *The last instant the pass covers, in UTC, which the UMM record spells `EndingDateTime`* |
+| `opendap` | text or empty | *The address PO.DAAC's OPeNDAP service answers for the pass at, which the UMM record lists among its `RelatedUrls` as the `OPENDAP DATA` entry, and empty where it lists none* |
+| `pass_number` | whole number | *The pass within its cycle, which the UMM record spells `Pass` under its `Track`* |
+| `start` | date and time | *The first instant the pass covers, in UTC, which the UMM record spells `BeginningDateTime`* |
+| `url` | text | *The address the pass's file downloads from in PO.DAAC's archive, which the UMM record lists among its `RelatedUrls` as the `GET DATA` entry served over HTTPS* |
+
+### `OpendapPass`
+
+One pass as PO.DAAC's OPeNDAP service describes it in its DAP4 metadata response, its DMR, which names every variable the pass holds.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `url` | text | *The address the service answers for the pass at, which the pass's UMM record names* |
+| `variables` | list of text | *Every variable the DMR names, in the order it names them* |
 
 <!-- /tidemark-records -->

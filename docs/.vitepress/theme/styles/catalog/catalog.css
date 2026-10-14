@@ -1,0 +1,750 @@
+/* The figure, the ledger, the card, and the card's body each stack their parts in one column as wide
+   as the figure. */
+.tm-catalog,
+.tm-catalog-ledgered,
+.tm-catalog-card,
+.tm-catalog-body {
+  display               : grid;
+  grid-template-columns : minmax(0, 1fr);
+}
+
+/* The Station Catalog's figure, its ledger of every column over the card setting the picked one out. */
+.tm-catalog {
+  gap    : 22px;
+  margin : 22px 0 6px;
+}
+
+.tm-catalog-glyph {
+  width  : 15px;
+  height : 15px;
+  stroke : currentColor;
+}
+
+/* The ledger: one column of rows, a place's head beside its columns, the columns either service
+   fills in a row of their own between the two services. */
+.tm-catalog-ledgered { gap: 8px; }
+
+.tm-catalog-ledger {
+  display               : grid;
+  grid-template-columns : 152px minmax(0, 1fr);
+  grid-auto-rows        : minmax(40px, auto);
+  column-gap            : 14px;
+  row-gap               : 2px;
+  align-items           : center;
+  padding               : 8px 0;
+  border-block          : var(--tm-hairline);
+}
+
+.tm-catalog-head {
+  grid-row      : var(--tm-catalog-row);
+  grid-column   : 1;
+  display       : flex;
+  align-items   : center;
+  gap           : 8px;
+  height        : 32px;
+  padding       : 0 10px 0 8px;
+  border-radius : 6px;
+  color         : var(--vp-c-text-1);
+  text-align    : left;
+  cursor        : pointer;
+  transition    : background var(--tm-time-hover) var(--tm-glide);
+
+  .tm-catalog-glyph { color: var(--vp-c-text-2); }
+
+  &:hover { background: var(--vp-c-bg-soft); }
+}
+
+.tm-catalog-head-lit {
+  background: color-mix(in oklch, var(--tm-toronto-shown) 14%, var(--vp-c-bg));
+
+  .tm-catalog-glyph { color: var(--tm-link); }
+}
+
+.tm-catalog-head-name {
+  font-family : var(--tm-font-display);
+  font-size   : 16px;
+  line-height : 1.2;
+  white-space : nowrap;
+}
+
+.tm-catalog-head-count {
+  margin-left          : auto;
+  font-family          : var(--vp-font-family-mono);
+  font-size            : 13px;
+  color                : var(--vp-c-text-2);
+  font-variant-numeric : tabular-nums;
+}
+
+/* A bracket down the heads joins the two services to the row between them. */
+.tm-catalog-bracket {
+  grid-row      : var(--tm-catalog-rows);
+  grid-column   : 1;
+  justify-self  : end;
+  align-self    : stretch;
+  width         : 9px;
+  margin        : 22px -9px 22px 0;
+  border        : 1.5px solid var(--vp-c-divider);
+  border-left   : 0;
+  border-radius : 0 8px 8px 0;
+  transition    : border-color var(--tm-time-hover) var(--tm-glide);
+}
+
+.tm-catalog-bracket-lit { border-color: var(--tm-toronto-shown); }
+
+.tm-catalog-either {
+  grid-row     : var(--tm-catalog-row);
+  grid-column  : 1;
+  justify-self : end;
+  margin-right : 8px;
+  color        : var(--vp-c-text-2);
+  transition   : color var(--tm-time-hover) var(--tm-glide);
+}
+
+.tm-catalog-either-lit { color: var(--tm-link); }
+
+.tm-catalog-cell {
+  grid-row      : var(--tm-catalog-row);
+  grid-column   : 2;
+  display       : flex;
+  flex-wrap     : wrap;
+  align-items   : center;
+  gap           : 6px;
+  min-width     : 0;
+  padding       : 4px 8px;
+  border-radius : 8px;
+  transition    : background var(--tm-time-hover) var(--tm-glide);
+}
+
+.tm-catalog-cell-lit { background: color-mix(in oklch, var(--tm-toronto-shown) 8%, transparent); }
+
+.tm-catalog-shared { padding-left: 16px; }
+
+/* Each column as code over a second line, its share of the gauges at rest, or the value the gauge in
+   focus holds, which never widens the chip. */
+.tm-catalog-chip {
+  display       : inline-grid;
+  justify-items : start;
+  gap           : 1px;
+  padding       : 2px 6px 3px;
+  border        : var(--tm-hairline);
+  border-radius : 5px;
+  background    : var(--vp-c-bg);
+  text-align    : left;
+  cursor        : pointer;
+  transition    : border-color var(--tm-time-hover) var(--tm-glide), background var(--tm-time-hover) var(--tm-glide);
+
+  &:is(:hover, .tm-catalog-chip-shown, .tm-catalog-chip-picked) { border-color: var(--tm-toronto-shown); }
+}
+
+.tm-catalog-chip-picked { background: color-mix(in oklch, var(--tm-toronto-shown) 14%, var(--vp-c-bg)); }
+
+.tm-catalog-chip-empty { border-style: dashed; }
+
+.vp-doc .tm-catalog-chip-name {
+  padding     : 0;
+  background  : none;
+  font-size   : 12.5px;
+  line-height : 16px;
+  color       : var(--vp-c-text-1);
+}
+
+.vp-doc .tm-catalog-chip-picked .tm-catalog-chip-name { color: var(--tm-link); }
+
+.vp-doc .tm-catalog-chip-empty:not(.tm-catalog-chip-picked) .tm-catalog-chip-name { color: var(--vp-c-text-2); }
+
+.tm-catalog-chip-line {
+  width                : 0;
+  min-width            : 100%;
+  height               : 12px;
+  overflow             : hidden;
+  font-family          : var(--vp-font-family-mono);
+  font-size            : 11px;
+  line-height          : 12px;
+  white-space          : nowrap;
+  text-overflow        : ellipsis;
+  color                : var(--vp-c-text-2);
+  font-variant-numeric : tabular-nums;
+}
+
+.tm-catalog-reading-row .tm-catalog-chip-line { color: var(--vp-c-text-1); }
+
+.tm-catalog-reading-row .tm-catalog-chip-none .tm-catalog-chip-line {
+  font-family : var(--vp-font-family-base);
+  font-style  : italic;
+  color       : var(--vp-c-text-2);
+}
+
+/* At rest, the second line is a bar of the column's share of the gauges. */
+.tm-catalog-chip-meter {
+  position  : relative;
+  width     : 0;
+  min-width : 100%;
+  height    : 12px;
+
+  &::before,
+  &::after {
+    content       : '';
+    position      : absolute;
+    top           : 5px;
+    left          : 0;
+    height        : 3px;
+    border-radius : 2px;
+  }
+
+  &::before {
+    right      : 0;
+    background : var(--vp-c-divider);
+  }
+
+  &::after {
+    width      : calc(var(--tm-catalog-share) * 100%);
+    background : var(--tm-toronto-shown);
+    transition : width var(--tm-time-fade) var(--tm-glide);
+  }
+}
+
+/* A compound chip: the stem its columns share set once and quiet, and each ending a chip beside it. */
+.tm-catalog-compound {
+  display       : inline-flex;
+  align-items   : stretch;
+  gap           : 3px;
+  padding       : 2px 2px 2px 0;
+  border-radius : 6px;
+  box-shadow    : inset 0 0 0 1px var(--vp-c-divider);
+
+  > .tm-catalog-chip:not(:hover, .tm-catalog-chip-shown, .tm-catalog-chip-picked) { border-color: transparent; }
+}
+
+.vp-doc .tm-catalog-stem {
+  align-self : center;
+  padding    : 0 0 0 7px;
+  background : none;
+  font-size  : 12.5px;
+  color      : var(--vp-c-text-2);
+}
+
+/* The line under the ledger saying where the chips' second line reads from. */
+.vp-doc .tm-catalog-reading {
+  display     : flex;
+  align-items : baseline;
+  gap         : 8px;
+  height      : 30px;
+  margin      : 0;
+  overflow    : hidden;
+  white-space : nowrap;
+
+  .tm-caps { color: var(--vp-c-text-2); }
+
+  b {
+    font-family : var(--tm-font-display);
+    font-size   : 17px;
+    font-weight : 400;
+  }
+}
+
+/* The card: the column and its places on the band beside the ring of gauges, the sentence, the chart,
+   and the row of gauges in the body, and the reading in the well at its foot. */
+.tm-catalog-card { --tm-card-hue: var(--tm-toronto-shown); }
+
+.tm-catalog-band {
+  display               : grid;
+  grid-template-columns : minmax(0, 1fr) auto;
+  align-items           : center;
+  gap                   : 16px;
+  padding               : 10px 22px;
+}
+
+.tm-catalog-names .tm-stack-layer { align-content: center; }
+
+.vp-doc .tm-catalog-name {
+  display     : flex;
+  flex-wrap   : wrap;
+  align-items : baseline;
+  gap         : 4px 14px;
+  margin      : 0;
+}
+
+.vp-doc .tm-catalog-column {
+  padding     : 0;
+  background  : none;
+  font-size   : 19px;
+  font-weight : 500;
+  line-height : 1.3;
+  color       : var(--tm-link);
+}
+
+.tm-catalog-from {
+  display   : inline-flex;
+  flex-wrap : wrap;
+  gap       : 4px 12px;
+  font-size : 14px;
+  color     : var(--vp-c-text-2);
+}
+
+.tm-catalog-from-one {
+  display     : inline-flex;
+  align-items : center;
+  gap         : 4px;
+  color       : var(--vp-c-text-1);
+
+  .tm-catalog-glyph {
+    width  : 13px;
+    height : 13px;
+  }
+}
+
+/* The ring: a segment per gauge, the number holding a value trimmed to its figures' own height so it
+   stands in the ring's true middle. */
+.vp-doc .tm-catalog-count {
+  display     : flex;
+  align-items : center;
+  gap         : 12px;
+  margin      : 0;
+}
+
+.tm-catalog-count-words {
+  line-height : 1.35;
+  text-align  : right;
+  color       : var(--vp-c-text-2);
+}
+
+.tm-catalog-ring {
+  position    : relative;
+  display     : grid;
+  place-items : center;
+  width       : 54px;
+  height      : 54px;
+
+  svg {
+    position : absolute;
+    inset    : 0;
+    width    : 100%;
+    height   : 100%;
+  }
+}
+
+.tm-catalog-arc {
+  fill         : none;
+  stroke       : var(--tm-catalog-hue);
+  stroke-width : 5.5;
+
+  &.tm-catalog-hollow { stroke: color-mix(in srgb, var(--tm-muted-shown) 30%, transparent); }
+}
+
+.tm-catalog-ring-number {
+  position             : relative;
+  font                 : 400 18px/1 var(--tm-font-display);
+  font-variant-numeric : lining-nums tabular-nums;
+  text-box             : trim-both cap alphabetic;
+}
+
+.tm-catalog-body {
+  gap     : 14px;
+  padding : 14px 22px 16px;
+}
+
+.tm-catalog-says .tm-stack-layer { align-content: start; }
+
+.vp-doc .tm-catalog-lead {
+  margin      : 0;
+  font-size   : 16px;
+  line-height : 1.55;
+}
+
+/* The chart, framed as the Gauges and Gaps page frames its own, with the values set on the sea. */
+.tm-catalog-frame {
+  position      : relative;
+  overflow      : hidden;
+  border        : var(--tm-hairline);
+  border-radius : 8px;
+}
+
+.tm-catalog-plate { position: relative; }
+
+/* The chart keeps the height it is drawn at while its frame's width is first measured, so the card
+   never moves as the chart redraws to the frame. */
+.tm-catalog-plate .tm-coast-plate svg { height: 100%; }
+
+.tm-catalog-sea {
+  position      : absolute;
+  right         : 2.5%;
+  bottom        : 8%;
+  display       : grid;
+  gap           : 10px;
+  width         : min(42%, 236px);
+  padding       : 12px 12px 8px;
+  border        : var(--tm-hairline);
+  border-radius : 6px;
+  background    : color-mix(in srgb, var(--vp-c-bg) 90%, transparent);
+}
+
+/* The values as one bar, a run per value as long as its share of the gauges, an empty run hatched. */
+.tm-catalog-bar {
+  display : flex;
+  gap     : 3px;
+  height  : 8px;
+}
+
+.tm-catalog-run {
+  flex-basis    : 0;
+  min-width     : 5px;
+  border-radius : 3px;
+  background    : var(--tm-catalog-hue);
+  transition    : opacity var(--tm-time-fade) var(--tm-glide);
+
+  &.tm-catalog-hollow {
+    background : repeating-linear-gradient(-45deg, color-mix(in srgb, var(--tm-quiet) 30%, transparent) 0 2px, transparent 2px 6px);
+    box-shadow : inset 0 0 0 1px color-mix(in srgb, var(--tm-quiet) 45%, transparent);
+  }
+}
+
+.tm-catalog-off { opacity: 0.3; }
+
+/* The key: a row per value with its swatch and how many gauges hold it, each lighting its own gauges,
+   and the gauge in focus lighting its row. */
+.vp-doc .tm-catalog-key {
+  display    : grid;
+  gap        : 1px;
+  margin     : 0;
+  padding    : 0;
+  list-style : none;
+
+  li { margin: 0; }
+}
+
+.tm-catalog-key-row {
+  display       : flex;
+  align-items   : center;
+  gap           : 8px;
+  width         : 100%;
+  padding       : 2px 4px;
+  border-radius : 5px;
+  text-align    : left;
+  cursor        : pointer;
+  transition    : opacity var(--tm-time-fade) var(--tm-glide), background var(--tm-time-fade) var(--tm-glide);
+
+  &:hover,
+  &.tm-catalog-here { background: color-mix(in srgb, var(--tm-catalog-hue) 12%, transparent); }
+
+  &.tm-catalog-off { opacity: 0.4; }
+}
+
+:is(.tm-catalog-head, .tm-catalog-chip, .tm-catalog-key-row):focus-visible {
+  outline        : 2px solid var(--tm-link);
+  outline-offset : 1px;
+}
+
+.tm-catalog-swatch {
+  flex          : none;
+  width         : 11px;
+  height        : 11px;
+  border-radius : 50%;
+  background    : var(--tm-catalog-hue);
+}
+
+.tm-catalog-hollow:is(.tm-catalog-swatch, .tm-catalog-gauge) {
+  background : var(--vp-c-bg);
+  box-shadow : inset 0 0 0 1px var(--tm-muted-shown);
+}
+
+.tm-catalog-value {
+  font          : 400 13px/1.4 var(--vp-font-family-mono);
+  color         : var(--vp-c-text-1);
+  overflow-wrap : anywhere;
+}
+
+.tm-catalog-number {
+  margin-left          : auto;
+  font                 : 400 13px/1.4 var(--vp-font-family-mono);
+  color                : var(--vp-c-text-2);
+  font-variant-numeric : tabular-nums;
+}
+
+.tm-catalog-said {
+  font-size   : 14px;
+  line-height : 1.4;
+}
+
+.tm-catalog-none {
+  font-size   : 14px;
+  line-height : 1.4;
+  color       : var(--vp-c-text-2);
+}
+
+/* Every gauge in a row along the coast, west to east, each in the hue of what it holds. */
+.tm-catalog-along {
+  display : grid;
+  gap     : 6px;
+}
+
+.vp-doc .tm-catalog-caption {
+  display     : flex;
+  align-items : center;
+  gap         : 10px;
+  margin      : 0;
+  color       : var(--vp-c-text-2);
+}
+
+.tm-catalog-rule {
+  flex       : 1;
+  border-top : 1px dashed var(--vp-c-divider);
+}
+
+.vp-doc .tm-catalog-row {
+  display           : grid;
+  grid-auto-columns : minmax(0, 1fr);
+  grid-auto-flow    : column;
+  margin            : 0;
+  padding           : 0 0 18px;
+  list-style        : none;
+}
+
+.vp-doc .tm-catalog-spot {
+  position      : relative;
+  display       : grid;
+  justify-items : center;
+  margin        : 0;
+}
+
+.tm-catalog-gauge {
+  width         : 13px;
+  height        : 13px;
+  border-radius : 50%;
+  background    : var(--tm-catalog-hue);
+  box-shadow    : 0 0 0 1.5px var(--vp-c-bg);
+  cursor        : pointer;
+  transition    : transform var(--tm-time-move) var(--tm-glide), opacity var(--tm-time-fade) var(--tm-glide), box-shadow var(--tm-time-fade) var(--tm-glide);
+
+  &.tm-catalog-off { opacity: 0.25; }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-link);
+    outline-offset : 2px;
+  }
+}
+
+/* The gauge in focus grows as the site grows a gauge whose card is open and takes a ring in the ink,
+   and every other dot and town fades. */
+.tm-catalog-focusing :is(.tm-catalog-gauge:not(.tm-catalog-here), .tm-catalog-row-town:not(.tm-catalog-row-here)) { opacity: 0.2; }
+
+.tm-catalog-gauge.tm-catalog-here {
+  transform  : scale(var(--tm-grown));
+  box-shadow : 0 0 0 1.5px var(--vp-c-bg), 0 0 0 3px var(--vp-c-text-1);
+}
+
+/* A town's name stands under its gauge, the ones near either end set inward so none runs past the row. */
+.tm-catalog-row-town {
+  position    : absolute;
+  top         : 18px;
+  left        : 50%;
+  translate   : -50% 0;
+  font-size   : 10px;
+  white-space : nowrap;
+  color       : var(--vp-c-text-2);
+  transition  : opacity var(--tm-time-fade) var(--tm-glide);
+}
+
+.tm-catalog-row-start {
+  left      : 0;
+  translate : 0;
+}
+
+.tm-catalog-row-end {
+  right     : 0;
+  left      : auto;
+  translate : 0;
+}
+
+.tm-catalog-row-here { color: var(--vp-c-text-1); }
+
+/* The foot, saying who holds the column or what the gauge in focus holds, in the room of two lines and
+   the gap between them, since a gauge's longest name wraps. */
+.tm-catalog-foot {
+  padding    : 12px 22px 10px;
+  border-top : var(--tm-hairline);
+}
+
+.vp-doc .tm-catalog-reading-line {
+  display       : flex;
+  flex-wrap     : wrap;
+  align-items   : baseline;
+  align-content : start;
+  gap           : 4px 8px;
+  min-height    : calc(2lh + 4px);
+  margin        : 0;
+  font-size     : 15px;
+  line-height   : 1.5;
+  color         : var(--vp-c-text-2);
+
+  .tm-catalog-swatch { align-self: center; }
+}
+
+.tm-catalog-town-name {
+  font  : 400 17px/1.3 var(--tm-font-display);
+  color : var(--vp-c-text-1);
+}
+
+.tm-catalog-held-stamp {
+  align-self   : center;
+  margin-right : 2px;
+  padding      : 3px 5px 2px;
+  font-size    : 9.5px;
+}
+
+/* A pin the column leaves empty keeps a hollow, broken seat and a quiet mark, and a pin holding a value
+   fills its seat in that value's hue with its mark knocked out of it. */
+.tm-catalog-plate .tm-pin {
+  --tr-stand  : var(--tm-muted);
+  --tr-accent : var(--tm-muted);
+  --tr-ground : var(--vp-c-bg);
+  transition  : opacity var(--tm-time-fade) var(--tm-glide);
+
+  .tm-pin-seat {
+    fill                       : var(--vp-c-bg);
+    stroke                     : var(--tm-muted);
+    stroke-dasharray           : 2.6 2.2;
+    stroke-width               : 1;
+    transition-delay           : calc(var(--tm-catalog-sweep, 0) * var(--tm-time-settle));
+    transition-duration        : var(--tm-time-fade);
+    transition-property        : fill, stroke;
+    transition-timing-function : var(--tm-glide);
+  }
+}
+
+.tm-catalog-plate .tm-catalog-held {
+  --tr-stand  : var(--vp-c-bg);
+  --tr-accent : var(--vp-c-bg);
+  --tr-ground : var(--tm-catalog-hue);
+
+  .tm-pin-seat {
+    fill             : var(--tm-catalog-hue);
+    stroke           : var(--tm-catalog-ring);
+    stroke-dasharray : none;
+  }
+}
+
+.tm-catalog-plate .tm-catalog-split .tm-pin-seat { stroke-width: 3; }
+
+.tm-catalog-plate .tm-catalog-dim { opacity: 0.22; }
+
+/* A gauge a reader holds wears a ring in the link's hue, and the gauge in focus one in the ink. */
+.tm-catalog-plate .tm-catalog-pinned .tm-pin-seat {
+  stroke           : var(--tm-link);
+  stroke-width     : 2.6;
+  stroke-dasharray : none;
+  paint-order      : stroke;
+}
+
+.tm-catalog-plate .tm-pin[data-open] .tm-pin-seat {
+  stroke           : var(--vp-c-text-1);
+  stroke-width     : 2.4;
+  stroke-dasharray : none;
+  paint-order      : stroke;
+}
+
+.tm-catalog-plate .tm-catalog-faded { opacity: 0.2; }
+
+/* A town the chart names, drawn beneath its pins in the small capitals, haloed in the page's ground, and
+   the gauge in focus named in the ink a size up. */
+.tm-catalog-town {
+  font-family     : var(--vp-font-family-mono);
+  font-size       : 10.5px;
+  letter-spacing  : 0.12em;
+  text-transform  : uppercase;
+  fill            : var(--vp-c-text-2);
+  stroke          : var(--vp-c-bg);
+  stroke-width    : 3px;
+  stroke-linejoin : round;
+  paint-order     : stroke;
+  pointer-events  : none;
+  transition      : opacity var(--tm-time-fade) var(--tm-glide);
+}
+
+.tm-catalog-focus {
+  font-size   : 12px;
+  font-weight : 600;
+  fill        : var(--vp-c-text-1);
+}
+
+@media (width < 40rem) {
+  .tm-catalog-ledger {
+    grid-template-columns : minmax(0, 1fr);
+    grid-auto-rows        : auto;
+  }
+
+  :is(.tm-catalog-head, .tm-catalog-cell, .tm-catalog-either) {
+    grid-column : 1;
+    grid-row    : auto;
+  }
+
+  .tm-catalog-head { justify-self: stretch; }
+
+  .tm-catalog-either {
+    justify-self : start;
+    margin       : 4px 0 0 12px;
+  }
+
+  .tm-catalog-cell { padding-left: 30px; }
+
+  .tm-catalog-bracket { display: none; }
+
+  .tm-catalog-compound { flex-wrap: wrap; }
+
+  /* The line under the ledger wraps onto a second line it keeps room for, and a place's name holds to
+     one, cut short where it runs long. */
+  .vp-doc .tm-catalog-reading {
+    flex-wrap     : wrap;
+    align-content : center;
+    gap           : 0 8px;
+    height        : 44px;
+    white-space   : normal;
+
+    b {
+      max-width     : 100%;
+      overflow      : hidden;
+      white-space   : nowrap;
+      text-overflow : ellipsis;
+    }
+  }
+
+  .tm-catalog-band {
+    gap     : 10px;
+    padding : 10px 15px;
+  }
+
+  .tm-catalog-count-words { display: none; }
+
+  .tm-catalog-body { padding: 12px 15px 14px; }
+
+  .tm-catalog-sea {
+    position      : static;
+    width         : auto;
+    min-height    : 112px;
+    margin        : 8px 12px 12px;
+    padding       : 0;
+    border        : 0;
+    background    : none;
+    align-content : start;
+  }
+
+  .tm-catalog-foot { padding: 10px 15px; }
+
+  .tm-catalog-gauge {
+    width  : 8px;
+    height : 8px;
+  }
+
+  .tm-catalog-row-town { display: none; }
+
+  .vp-doc .tm-catalog-row { padding-bottom: 4px; }
+
+  /* A held gauge's name shares the stamp's line, cut short where it runs long, so the foot keeps its two lines. */
+  .tm-catalog-pointed .tm-catalog-town-name {
+    flex          : 1 1 0;
+    min-width     : 0;
+    max-width     : 100%;
+    overflow      : hidden;
+    white-space   : nowrap;
+    text-overflow : ellipsis;
+  }
+}

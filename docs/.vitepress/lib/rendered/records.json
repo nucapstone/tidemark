@@ -20,12 +20,26 @@
         "title"       : "text"
     },
 
-    "ErddapVariables" : {"columns": "list of text", "rows": "list of list of text"},
-    "HohonuSensor"    : {"sensor_type": "text"},
+    "ErddapVariables": {"columns": "list of text", "rows": "list of list of text"},
+
+    "Granule": {
+        "counter"      : "whole number",
+        "crid"         : "text",
+        "cycle_number" : "whole number",
+        "end"          : "date and time",
+        "opendap"      : "text or empty",
+        "pass_number"  : "whole number",
+        "start"        : "date and time",
+        "url"          : "text"
+    },
+
+    "HohonuSensor": {"sensor_type": "text"},
 
     "HohonuStation": {
         "latitude"  : "number",
         "longitude" : "number",
         "sensors"   : "list of `HohonuSensor`"
-    }
+    },
+
+    "OpendapPass": {"url": "text", "variables": "list of text"}
 }

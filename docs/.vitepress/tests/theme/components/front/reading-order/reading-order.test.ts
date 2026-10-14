@@ -113,7 +113,7 @@ describe('the reading order', () => {
     expect(rungs.map(rung => rung.attributes('href')))
       .toStrictEqual(SECTIONS.map(section => `/under${openerOf(site.sidebar, section.slug).link}`))
     expect(rungs[0]!.text())
-      .toBe(`Background${SECTIONS[0].asks}${openerOf(site.sidebar, 'background').title}`)
+      .toBe(`${SECTIONS[0].label}${SECTIONS[0].asks}${openerOf(site.sidebar, 'background').title}`)
   })
 
   test('paints each section’s number beside its rung, where a screen reader leaves it to the list', () => {

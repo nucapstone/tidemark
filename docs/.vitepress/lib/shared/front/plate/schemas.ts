@@ -91,8 +91,8 @@ export interface Shape {
 export const HEADING_KINDS = ['h1', 'h2', 'h3'] as const
 /**
  * Where each section's plate drawing stands on its page, which the plate's
- * locator lights and the Reference and Reproduce plates read their record and
- * their code block from.
+ * locator lights and the `reference` and `reproduce` plates read their record
+ * and their code block from.
  */
 export const PLATES = {
   background     : { figure: 'identity', page: 'network' },

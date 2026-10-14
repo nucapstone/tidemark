@@ -6,21 +6,11 @@ Each gauge the NERACOOS ERDDAP publishes records the water beneath it, one readi
 
 Every reading pairs the instant it was taken, in UTC, with the water surface elevation the network publishes for it, in meters above the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml) (*NAVD 88*), which the ERDDAP names `navd88_meters` on every gauge the catalog fetches. The USGS gauges read every six minutes and the Greenstream gauges every six or fifteen, whereas a Hohonu gauge reads anywhere from every half minute to every twelve minutes, and one gauge's step can change partway through its series, so each reading carries its own instant rather than sitting on a fixed step.
 
-Beside each elevation sit the flags the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests set, one column for each of the gross range, rate of change, spike, and flat line tests, and an aggregate flag summarizing the four. A flag is a code, which the ERDDAP's own attributes pair with a name:
-
-| **Code** | **Meaning** |
-|---|---|
-| 1 | *Good* |
-| 2 | *Unknown* |
-| 3 | *Suspect* |
-| 4 | *Failing* |
-| 9 | *Missing* |
-
-The gauge at Scarborough and the USGS gauges publish no flags at all.
+Beside each elevation sit the flags the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests set, one column for each of the gross range, rate of change, spike, and flat line tests, and an aggregate flag summarizing the four. A flag is a code, which the ERDDAP's own attributes pair with a name, and [The Gauge Series](../reference/tables.md#the-gauge-series) lists every column a series carries beside the name of each code. The gauge at Scarborough and the USGS gauges publish no flags at all.
 
 ## Fetching the Series
 
-`mise run data:fetch:gauges` fetches every gauge's whole series from the NERACOOS ERDDAP, from its first reading to now, as the [Parquet response](https://data.neracoos.org/erddap/tabledap/documentation.html) the ERDDAP answers with through [erddapy](https://ioos.github.io/erddapy/). Naming gauges after `--` fetches those alone, and `-- --refresh` fetches each whole series again.
+`mise run data:fetch:gauges` fetches every gauge's whole series from the NERACOOS ERDDAP, from its first reading to now, as the [Parquet response](https://data.neracoos.org/erddap/tabledap/documentation.html) the ERDDAP answers with through [erddapy](https://ioos.github.io/erddapy/). [The Command Line](../reference/commands.md#tidemark-fetch-gauges) sets out `tidemark fetch gauges`, the subcommand behind that task, with its options for fetching named gauges alone and for fetching each whole series again.
 
 ### What a Gauge Keeps
 

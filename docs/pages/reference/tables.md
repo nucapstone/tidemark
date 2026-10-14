@@ -1,0 +1,167 @@
+# The Data Tables
+
+Every table holding the data ***Tidemark*** keeps is checked against a schema wherever the package reads or writes it, and that schema declares each column once, with the sentence saying what the column holds. This page sets those columns out by name, one section for each kind of data the [Data Sources](../sources/index.md) overview names, whereas that overview says where the data in each table comes from.
+
+## The Station Catalog
+
+`src/tidemark/gauges/stations.parquet` holds one row per gauge, and [Inside the Station Catalog](../sources/stations.md) sets out which service fills which of its columns. `mise run docs:render` writes the table below from `StationSchema`, beside the service that fills each column.
+
+<!-- tidemark-tables-catalog -->
+
+| **Column** | **Holds** | **Filled From** |
+|---|---|---|
+| `station` | *The key every step reads a gauge by* | The ERDDAP and CO-OPS |
+| `anchor` | *Whether an agency has already established this gauge's vertical reference* | The operator |
+| `coops_id` | *The NOAA station id, which stays empty on a gauge NOAA does not operate* | CO-OPS |
+| `datum` | *The vertical datum this gauge's water levels are measured from, meaning the surface that counts as zero height* | The ERDDAP |
+| `hohonu` | *The Hohonu dashboard station the sensor type is read from, which stays empty where a gauge has none* | The previous table |
+| `latitude` | *Where the gauge sits in degrees north, inside Maine's extent* | The ERDDAP and CO-OPS |
+| `longitude` | *Where the gauge sits in degrees east, inside Maine's extent* | The ERDDAP and CO-OPS |
+| `name` | *The place the gauge sits* | The ERDDAP and CO-OPS |
+| `operator` | *Who runs the gauge* | The ERDDAP and CO-OPS |
+| `retired` | *The date NOAA removed the station, which stays empty while it operates* | CO-OPS |
+| `sensor` | *How the gauge measures the distance to the water, by ultrasound or by radar, which stays empty where the Hohonu dashboard names no sensor* | The Hohonu dashboard |
+| `sensor_navd88_m` | *The surveyed elevation of the sensor in meters above NAVD 88, empty where the table carries no survey* | The previous table |
+| `source` | *Which service supplied the row, either the NERACOOS ERDDAP or NOAA CO-OPS* | The ERDDAP and CO-OPS |
+| `survey_date` | *The date the survey ran, empty where the table carries no survey* | The previous table |
+| `survey_frame` | *The reference frame the survey worked in, empty where the table carries no survey* | The previous table |
+| `survey_geoid` | *The geoid model the survey read its height above sea level from, empty where the table carries no survey* | The previous table |
+| `survey_method` | *How the survey established the elevation, empty where the table carries no survey* | The previous table |
+| `survey_uncertainty_m` | *The vertical uncertainty the survey reports in meters, empty where the table carries no survey* | The previous table |
+| `vendor` | *The maker of a low-cost gauge or the operator of a gauge from another network, read from the dataset id's prefix* | The ERDDAP |
+
+<!-- /tidemark-tables-catalog -->
+
+## The Gauge Series
+
+Each gauge's series holds one row per reading under `data/gauges/`, as [The Gauge Series](../sources/series.md) sets out. `mise run docs:render` writes its columns from `SeriesSchema`, and the codes a flag column holds from `QartodFlag`, each named as the NERACOOS ERDDAP names it.
+
+<!-- tidemark-tables-series -->
+
+| **Column** | **Holds** |
+|---|---|
+| `station` | *Which gauge a row is about, named as the station catalog files it* |
+| `time` | *The instant the reading was taken, in UTC* |
+| `navd88_meters` | *The water surface elevation the network publishes, in meters above NAVD 88* |
+| `navd88_meters_qartod_flat_line_test` | *The QARTOD flag the flat line test set on the reading* |
+| `navd88_meters_qartod_gross_range_test` | *The QARTOD flag the gross range test set on the reading* |
+| `navd88_meters_qartod_rate_of_change_test` | *The QARTOD flag the rate of change test set on the reading* |
+| `navd88_meters_qartod_spike_test` | *The QARTOD flag the spike test set on the reading* |
+| `qartod_qc_rollup` | *The aggregate QARTOD flag, which summarizes the four tests' flags on the reading* |
+
+| **Code** | **Meaning** |
+|---|---|
+| 1 | *Good* |
+| 2 | *Unknown* |
+| 3 | *Suspect* |
+| 4 | *Fail* |
+| 9 | *Missing* |
+
+<!-- /tidemark-tables-series -->
+
+## The Samples
+
+`samples.parquet` holds one row per SWOT sample within reach of a gauge, beside the passes under `data/swot/`, as [The Samples Table](../sources/swot.md#the-samples-table) sets out. `mise run docs:render` writes its columns from `SampleSchema`.
+
+<!-- tidemark-tables-samples -->
+
+| **Column** | **Holds** |
+|---|---|
+| `cycle_number` | *Which repeat of SWOT's ground track a row comes from* |
+| `pass_number` | *Which pass a row comes from, a number it keeps every cycle* |
+| `ancillary_surface_classification_flag` | *The surface type a map built from MODIS and GlobCover gives the sample* |
+| `crid` | *The composite release identifier naming the processing software and inputs that produced the pass* |
+| `cross_track_distance` | *The distance in meters from the satellite's nadir track, negative on its left side* |
+| `dac` | *The dynamic atmospheric correction in meters, the sea surface's response to air pressure and wind* |
+| `distance_to_coast` | *The distance in meters along the surface to the nearest coast* |
+| `dynamic_ice_flag` | *Whether ice is likely at the sample* |
+| `ellipsoid_flattening` | *The flattening of the ellipsoid every height is measured above* |
+| `ellipsoid_semi_major_axis` | *The equatorial radius in meters of the ellipsoid every height is measured above* |
+| `height_cor_xover` | *The crossover correction in meters, which the product computes and adds to no height* |
+| `height_cor_xover_qual` | *The quality of the crossover correction* |
+| `internal_tide_hret` | *The coherent internal tide in meters* |
+| `latitude` | *Where the sample sits in degrees north* |
+| `load_tide_fes` | *The load tide in meters, whose short-period part `ocean_tide_fes` already includes* |
+| `longitude` | *Where the sample sits in degrees east, from -180 to 180* |
+| `mean_sea_surface_cnescls` | *The mean sea surface in meters above the ellipsoid* |
+| `ocean_tide_fes` | *The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide* |
+| `ocean_tide_non_eq` | *The long-period tide in meters that the equilibrium tide leaves out* |
+| `pole_tide` | *The pole tide in meters* |
+| `rain_flag` | *Whether rain is likely at the sample* |
+| `solid_earth_tide` | *The solid Earth tide in meters* |
+| `ssh_karin` | *The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by the radiometer and for the sea state bias by the product's first correction* |
+| `ssh_karin_2` | *The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by a weather model and for the sea state bias by the product's second correction* |
+| `ssh_karin_2_qual` | *The bit mask naming what lowered the quality of `ssh_karin_2`* |
+| `ssh_karin_2_quality` | *The quality band `ssh_karin_2_qual` falls in* |
+| `ssh_karin_qual` | *The bit mask naming what lowered the quality of `ssh_karin`* |
+| `ssh_karin_quality` | *The quality band `ssh_karin_qual` falls in* |
+| `ssh_karin_uncert` | *The one-sigma random error in meters of either sea surface height* |
+| `swh_karin` | *The significant wave height in meters* |
+| `swh_karin_qual` | *The bit mask naming what lowered the quality of `swh_karin`* |
+| `swh_karin_quality` | *The quality band `swh_karin_qual` falls in* |
+| `time` | *The instant the sample was measured at, in UTC* |
+
+<!-- /tidemark-tables-samples -->
+
+## The Pass Schedule
+
+The package ships the pass schedule under `src/tidemark/swot/`, one Parquet file for each table, as [The Pass Schedule](../methods/schedule.md) sets out. `mise run docs:render` writes each table's section below from the schema the schedule checks that table against, and the sentence beneath its heading from the schema's docstring.
+
+<!-- tidemark-tables-schedule -->
+
+### `counts.parquet`
+
+The counts table, one row for each gauge the station catalog holds, counting the passes of the 21-day orbit whose swath covers it.
+
+| **Column** | **Holds** |
+|---|---|
+| `station` | *Which gauge a row is about, named as the station catalog files it* |
+| `pass_numbers` | *Each pass number whose swath covers the gauge, in order* |
+| `passes` | *The passes whose swath covered the gauge* |
+| `passes_per_cycle` | *The passes whose swath covered the gauge in an average cycle, empty where no pass of the 21-day orbit covers any gauge* |
+| `single_pass_number` | *Whether one pass number alone covers the gauge, which holds it at one distance across the swath in every cycle* |
+
+### `cycles.parquet`
+
+The cycles table, one row for each cycle of the 21-day orbit from the first the fetch kept a pass from to the last, naming the instant the cycle began.
+
+| **Column** | **Holds** |
+|---|---|
+| `cycle_number` | *Which repeat of SWOT's ground track a row comes from* |
+| `start` | *The instant the first pass of the cycle began, in UTC* |
+
+### `distances.parquet`
+
+The distances table, one row for each gauge and each pass of the 21-day orbit whose nadir track runs within 60 km of it, naming how far across the swath the gauge sits and which half swath holds it.
+
+| **Column** | **Holds** |
+|---|---|
+| `station` | *Which gauge a row is about, named as the station catalog files it* |
+| `cross_track_distance` | *The median distance in meters of the gauge from the pass's nadir track over the cycles the fetch kept, negative on its left side* |
+| `half_swath` | *The half swath the gauge falls in, left or right of the track, empty where the gauge sits in the gap beneath the satellite* |
+| `pass_number` | *Which pass a row comes from, a number it keeps every cycle* |
+
+### `ground_tracks.parquet`
+
+The ground tracks table, one row for each line of the nadir track of every pass whose track runs within 60 km of a gauge, in the order the satellite flew them, read from the cycle the fetch kept the most lines of that pass from.
+
+| **Column** | **Holds** |
+|---|---|
+| `latitude` | *Where the point beneath the satellite sat in degrees north* |
+| `longitude` | *Where the point beneath the satellite sat in degrees east, from -180 to 180* |
+| `pass_number` | *Which pass a row comes from, a number it keeps every cycle* |
+| `velocity_heading` | *The direction the satellite flew over the ground, in degrees clockwise from true north* |
+
+### `looks.parquet`
+
+The looks table, one row for each cycle of each pass whose swath covers a gauge, from the first crossing the fetch kept to the last, naming when the pass crossed the gauge or was due to and whether the fetched passes hold the look.
+
+| **Column** | **Holds** |
+|---|---|
+| `station` | *Which gauge a row is about, named as the station catalog files it* |
+| `cycle_number` | *Which repeat of SWOT's ground track a row comes from* |
+| `pass_number` | *Which pass a row comes from, a number it keeps every cycle* |
+| `seen` | *Whether the fetched passes hold the look, meaning a crossing of that cycle whose swath covers the gauge* |
+| `time` | *The instant the pass crossed the gauge wherever the fetched passes hold that crossing, or the instant it was due to otherwise, in UTC* |
+
+<!-- /tidemark-tables-schedule -->

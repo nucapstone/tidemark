@@ -141,17 +141,9 @@ The task prompts for a username and password, offering the username the `tds-oda
 
 ## The Data Directory
 
-Each source's files, and the record of each run, sit in their own directory under `data/`, which git ignores, so nothing a fetch writes, the stakeholder shares, or a run records enters the repository.
-
-| **Source** | **Directory** | **How It Arrives** |
-|---|---|---|
-| SWOT, through [NASA Earthdata](https://search.earthdata.nasa.gov/) | `data/swot/` | *`mise run data:fetch:swot` from PO.DAAC's OPeNDAP service, every pass within reach of a gauge, asking for the login above once where none is saved, as [The Satellite Passes](../sources/swot.md) sets out* |
-| The [GMRI](https://gmri.org/) and [NERACOOS](https://neracoos.org/) gauge network | `data/gauges/` | *`mise run data:fetch:gauges` from the public [ERDDAP](https://data.neracoos.org/erddap/), every gauge's water level series, as [The Gauge Series](../sources/series.md) sets out* |
-| The station catalog | `src/tidemark/gauges/stations.parquet` | *Shipped in the package and rebuilt by `mise run data:catalog` from the services [The Service Records](../reference/records.md) lists, as [Inside the Station Catalog](../sources/stations.md) explains* |
-| The pass schedule | `src/tidemark/swot/` | *Shipped in the package and rebuilt by `mise run data:schedule` from the passes `data/swot/` holds, as [The Pass Schedule](../methods/schedule.md) explains* |
-| The stakeholder | `data/provided/` | *Requested from the authors and placed by hand, a gauge's series under `data/provided/gauges/`, named for the gauge, in the form [A Series the Stakeholder Provides](../sources/series.md#a-series-the-stakeholder-provides) sets out* |
-| The record of each run | `data/runs/` | *Written by every `tidemark run`, as [The Record of Each Run](../methods/graph.md#the-record-of-each-run) explains* |
+Each source's files, and the record of each run, sit in their own directory under `data/`, which git ignores, so nothing a fetch writes, the stakeholder shares, or a run records enters the repository. The [Data Sources](../sources/index.md) overview names where each kind of data is kept and the command that fetches it or checks it against a rebuild.
 
 - Each fetch records the request that filled its directory in a `manifest.json` there, so a rerun of the same request fetches only what its directory lacks, whereas a changed request empties the directory before the fetch writes.
-- `mise run data:catalog -- --check` and `mise run data:schedule -- --check` each report how far a rebuild would differ from what the package ships, without writing anything.
-- `mise run data:clean` removes everything under `data/` except `data/provided/` and `data/runs/`, after a confirmation prompt, and `mkdir -p data/provided` creates the stakeholder's directory in a fresh clone.
+- A file the stakeholder shares is requested from the authors and placed by hand under `data/provided/`, a gauge's series under `data/provided/gauges/` named for the gauge, in the form [A Series the Stakeholder Provides](../sources/series.md#a-series-the-stakeholder-provides) sets out. In a fresh clone, `mkdir -p data/provided` creates that directory.
+- Every `tidemark run` records its settings, the revision of the code, and its tables under `data/runs/`, as [The Record of Each Run](../methods/graph.md#the-record-of-each-run) explains.
+- `mise run data:clean` removes everything under `data/` except `data/provided/` and `data/runs/`, after a confirmation prompt.

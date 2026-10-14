@@ -1,8 +1,21 @@
-# Sources
+# Data Sources
 
-Every comparison ***Tidemark*** makes rests on data another organization publishes, so a page in this section follows one input back to the service that provides it and names what the project reads from that service, whereas the [front page](../index.md) lists the sources side by side.
+A page in this section says where each kind of data the comparison reads comes from, and what ***Tidemark*** keeps of it and how it fetches it. The table below names each kind the project keeps, the side of the comparison it serves, how a clone comes to hold it and where, and the section of [The Data Tables](../reference/tables.md) that lists its columns, written from the declaration in `tidemark.docs.holdings` by `mise run docs:render`.
 
-[Inside the Station Catalog](stations.md) follows the station table the package ships back to the services behind each of its columns, and sets out what every column holds and how a rebuild writes it.
+<!-- tidemark-holdings -->
+
+| **Data** | **Side** | **How a Clone Holds It** | **Columns** |
+|---|---|---|---|
+| [The station catalog](stations.md) | Gauge | *Ships with the clone in `src/tidemark/gauges/`, and `mise run data:catalog -- --check` compares it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard* | [The Station Catalog](../reference/tables.md#the-station-catalog) |
+| [Each gauge's series](series.md) | Gauge | *Fetched from the NERACOOS ERDDAP into `data/gauges/` by `mise run data:fetch:gauges`* | [The Gauge Series](../reference/tables.md#the-gauge-series) |
+| [The SWOT samples](swot.md) | Satellite | *Fetched from PO.DAAC into `data/swot/` by `mise run data:fetch:swot`, with a free NASA Earthdata login, which `mise run data:login:earthdata` saves* | [The Samples](../reference/tables.md#the-samples) |
+| [The pass schedule](../methods/schedule.md) | Satellite | *Ships with the clone in `src/tidemark/swot/`, and `mise run data:schedule -- --check` compares it with the SWOT samples the clone has fetched* | [The Pass Schedule](../reference/tables.md#the-pass-schedule) |
+
+<!-- /tidemark-holdings -->
+
+## The Pages
+
+[Inside the Station Catalog](stations.md) follows the station table the package ships back to the services behind each of its columns, and sets out how a rebuild writes it.
 
 [Gauges and Gaps](coverage.md) sets out which gauges reach the table, what each one is there to do, how the catalog reads what measures the water at it, and the one column no service can fill.
 
@@ -10,4 +23,4 @@ Every comparison ***Tidemark*** makes rests on data another organization publish
 
 [The Satellite Passes](swot.md) follows each SWOT pass near a gauge from PO.DAAC into one table of samples, covering which passes are kept, what each one keeps, how they are fetched, and how a sample differs from the Level 3 height AVISO builds from the same pass.
 
-The [Reference](../reference/index.md) section lists each service's response as a lookup table, one row per field, for a reader who already knows which service they are asking about.
+[Tables by Name](../reference/index.md) says what a column, a field, an option, a task, or a color is, looked up by its name in a table written from its declaration.

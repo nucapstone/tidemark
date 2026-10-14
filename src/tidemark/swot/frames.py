@@ -120,7 +120,7 @@ def cycled() -> Any:
     holds as a global attribute.
     """
     return sourced(
-        description = "The number of the cycle",
+        description = "Which repeat of SWOT's ground track a row comes from",
         kind        = Held.ATTRIBUTE
     )
 
@@ -165,7 +165,7 @@ def numbered() -> Any:
     holds as a global attribute.
     """
     return sourced(
-        description = "The number of the pass within its cycle",
+        description = "Which pass a row comes from, a number it keeps every cycle",
         kind        = Held.ATTRIBUTE
     )
 

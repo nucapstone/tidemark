@@ -10,7 +10,7 @@ and `Catalog.assembled` builds it again from the services, which is what
 from importlib.resources import files
 from itertools           import chain
 from pathlib             import Path
-from polars              import col, from_dicts, read_parquet, struct, when
+from polars              import String, col, from_dicts, read_parquet, struct, when
 from pydantic            import BaseModel
 from typing              import Self
 
@@ -78,29 +78,18 @@ class Catalog(BaseModel, extra="forbid"):
     @property
     def positions(self) -> list[dict[str, object]]:
         """
-        Lists every gauge the way the site reads it, naming what each
-        one is, where it sits, who runs it, whether an agency has already
-        established its vertical reference, and whether the NERACOOS ERDDAP
-        publishes its series, which is what `tidemark fetch gauges` reads.
-        Every position keeps its full precision, and an empty or blank
-        `datum` or `retired` becomes null.
+        Lists every gauge the way the site reads it, meaning every column
+        the table carries beside whether the NERACOOS ERDDAP publishes the
+        gauge's series, which is what `tidemark fetch gauges` reads. Every
+        position keeps its full precision, and an empty or blank string
+        becomes null.
 
         Returns:
             One entry per gauge, in the order of their names.
         """
-        return self.stations.sort("name").select(
-            "anchor",
+        return self.stations.sort("name").with_columns(
             (col("source") == NERACOOS).alias("erddap"),
-            "latitude",
-            "longitude",
-            "name",
-            "operator",
-            "station",
-            "sensor",
-            "vendor",
-            when(col("datum", "retired").str.strip_chars() != "").then(
-                col("datum", "retired")
-            )
+            when(col(String).str.strip_chars() != "").then(col(String))
         ).to_dicts()
 
     @property

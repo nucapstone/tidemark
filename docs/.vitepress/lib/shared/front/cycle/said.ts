@@ -1,5 +1,5 @@
 import { nameOf, type Mark }               from '../../gauges/stations.ts'
-import { listed }                          from '../../listed.ts'
+import { inWords, listed }                 from '../../listed.ts'
 import { type Place, sitting }             from '../../schedule/schedule.ts'
 import type { Cycle }                      from './cycle.ts'
 import type { Flight }                     from './flight.ts'
@@ -64,7 +64,6 @@ export interface Words {
  */
 const FIGURE_SPACE = '\u2007'
 const ORDINALS     = ['first', 'second', 'third', 'fourth'] as const
-const WORDS        = ['no', 'one', 'two', 'three', 'four'] as const
 
 const cellOf = (place: Place, on: boolean): Cell => ({ anchor: place.kind === 'anchor', on })
 
@@ -111,7 +110,7 @@ function told(place: Place): string {
   const covering = place.numbers.length
   const kind     = nameOf(place.kind)
   if (covering === 0) return `${kind} · in the gap of every pass`
-  return `${kind} · covered by ${WORDS[covering]} ${noun(covering, 'pass', 'passes')}`
+  return `${kind} · covered by ${inWords(covering)} ${noun(covering, 'pass', 'passes')}`
        + ` · ${place.perCycle.toFixed(2)} a cycle`
 }
 
@@ -232,7 +231,7 @@ export class Said {
       day       : `Every ${network.days} days`,
       label     : 'Passes',
       last      : listed(network.most.map(place => place.title)),
-      lastAs    : `Most covered · ${WORDS[most.numbers.length]} rings`,
+      lastAs    : `Most covered · ${inWords(most.numbers.length)} rings`,
       lit       : network.ringed.map(() => spec.settled),
       next      : flown(network.flights[0]!),
       nextAs    : 'First pass',

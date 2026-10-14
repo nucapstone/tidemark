@@ -28,16 +28,16 @@ describe('buildNav', () => {
 describe('buildSidebar', () => {
   test('keys one group per section, its overview leading the pages it holds', async ({ checkout }) => {
     const { metaUrl } = checkout({
-      'docs/pages/sources/index.md'    : '# Sources\n',
+      'docs/pages/sources/index.md'    : '# Data Sources\n',
       'docs/pages/sources/stations.md' : '# Where the Data Comes From\n'
     })
-    const built = await buildSidebar(pagesDir(metaUrl), [{ label: 'Sources', slug: 'sources' }])
+    const built = await buildSidebar(pagesDir(metaUrl), [{ label: 'Data Sources', slug: 'sources' }])
     expect(built).toStrictEqual({
       '/sources/': {
         base  : '/sources/',
         items : [{
           items : [{ link: '/', text: 'Overview' }, { link: 'stations', text: 'Where the Data Comes From' }],
-          text  : 'Sources'
+          text  : 'Data Sources'
         }]
       }
     })
@@ -46,11 +46,11 @@ describe('buildSidebar', () => {
   test('orders the error sources as the drawing numbers them rather than by name', async ({ checkout }) => {
     const { metaUrl } = checkout({
       'docs/pages/related-work/errors.md' : titled('The Four Error Sources'),
-      'docs/pages/related-work/index.md'  : titled('Related Work'),
+      'docs/pages/related-work/index.md'  : titled('Prior Studies'),
       ...Object.fromEntries(FOCUSES.map(focus =>
         [`docs/pages/related-work/${focus}.md`, titled(`The ${focus} Page`)]))
     })
-    const built = await buildSidebar(pagesDir(metaUrl), [{ label: 'Related Work', slug: 'related-work' }])
+    const built = await buildSidebar(pagesDir(metaUrl), [{ label: 'Prior Studies', slug: 'related-work' }])
     expect(listed(built, '/related-work/')).toStrictEqual(['/', ALL_SOURCES, ...FOCUSES])
   })
 
@@ -62,12 +62,12 @@ describe('buildSidebar', () => {
     expect(after).not.toBe(before)
   })
 
-  test('orders the site’s own Related Work pages as the drawing numbers them', async () => {
+  test('orders the site’s own Prior Studies pages as the drawing numbers them', async () => {
     expect(listed(await buildSidebar(pages), '/related-work/'))
       .toStrictEqual(['/', ALL_SOURCES, ...FOCUSES])
   })
 
-  test('leads Sources with the catalog, since the gauges page opens by pointing back to it', async () => {
+  test('leads Data Sources with the catalog, since the gauges page opens by pointing back to it', async () => {
     expect(listed(await buildSidebar(pages), '/sources/'))
       .toStrictEqual(['/', 'stations', 'coverage', 'series', 'swot'])
   })

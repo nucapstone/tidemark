@@ -1,8 +1,8 @@
 """
 Pins the records of what the package declares, covering the plain words
 each field's type is written in on the records page, each service record's
-section and fields, the station table's columns, and each table of the
-identity page.
+section and fields, the columns of each table the data tables page sets out,
+and each table of the identity page.
 """
 
 from common.tables import tabulated
@@ -11,16 +11,38 @@ from pydantic      import BaseModel
 from pytest        import fixture, mark, param
 from re            import MULTILINE, findall
 
+from tidemark.docs.holdings import Holdings
 from tidemark.docs.records  import Attribute, Columns, Identity, Record, Records
 from tidemark.gauges        import schemas
-from tidemark.gauges.frames import StationSchema
+from tidemark.gauges.frames import StationSchema, TableSchema
+from tidemark.swot          import schemas as swot
+from tidemark.swot.schemas  import Granule, OpendapPass
 
-# `RECORDS` holds every record `tidemark.gauges.schemas` declares, base records among
-# them.
+# `RECORDS` holds every record `tidemark.gauges.schemas` and `tidemark.swot.schemas`
+# declare, the base records and the requests a SWOT fetch builds rather than reads
+# among them.
 RECORDS = [
     model
-    for _, model in getmembers(schemas, isclass)
-    if issubclass(model, BaseModel) and model.__module__ == schemas.__name__
+    for module in (schemas, swot)
+    for _, model in getmembers(module, isclass)
+    if issubclass(model, BaseModel) and model.__module__ == module.__name__
+]
+
+# `KEPT` holds the schema of every table `Holdings.shipped` declares.
+KEPT = [
+    kept.model
+    for holding in Holdings.shipped().holdings
+    for kept in holding.tables
+]
+
+# `ANSWERED` holds the records a service answers with, every gauge record carrying
+# fields that no other record extends beside the two a SWOT fetch reads.
+ANSWERED = [
+    model
+    for model in RECORDS
+    if model.model_fields
+    and not model.__subclasses__()
+    and (model.__module__ == schemas.__name__ or model in (Granule, OpendapPass))
 ]
 
 
@@ -54,6 +76,11 @@ def tabled(identity: Identity, name: str) -> str:
         param({"type": "string"}, "text", id="text"),
         param({"format": "date", "type": "string"}, "date", id="format"),
         param(
+            {"format": "date-time", "type": "string"},
+            "date and time",
+            id = "date-time"
+        ),
+        param(
             {"anyOf": [{"type": "number"}, {"type": "null"}]},
             "number or empty",
             id = "union"
@@ -75,17 +102,14 @@ def test_a_json_schema_type_reads_in_plain_words(expected: str, schema: dict):
 
 @mark.parametrize(
     "model",
-    [
-        param(model, id=model.__name__)
-        for model in RECORDS
-        if model.__subclasses__() or not model.model_fields
-    ]
+    [param(model, id=model.__name__) for model in RECORDS if model not in ANSWERED]
 )
-def test_a_base_record_reaches_the_page_with_no_section(model: type[BaseModel]):
+def test_a_record_no_service_answers_with_takes_no_section(model: type[BaseModel]):
     """
-    Asserts that a record another extends, or one declaring no field, is not
-    among the records the page documents, since a reader never meets it on
-    its own.
+    Asserts that a record another extends, one declaring no field, or one
+    the SWOT fetch builds rather than reads, such as the request it records,
+    is not among the records the page documents, since a reader never meets
+    it on its own.
     """
     assert model not in {record.model for record in Records.documented().records}
 
@@ -94,19 +118,19 @@ def test_a_base_record_reaches_the_page_with_no_section(model: type[BaseModel]):
     ("model", "field"),
     [
         param(model, field, id=f"{model.__name__}.{field}")
-        for model in RECORDS
-        if model.model_fields and not model.__subclasses__()
+        for model in ANSWERED
         for field in model.model_fields
     ]
 )
-def test_every_field_of_a_record_no_other_extends_reaches_its_section(
+def test_every_field_of_a_record_a_service_answers_with_reaches_its_section(
     field : str,
     model : type[BaseModel]
 ):
     """
-    Asserts each field of a record the catalog reads a response through has
-    a row in that record's section of the page, beside the type `fields`,
-    which the front page reads, names for it.
+    Asserts each field of a record the catalog or a SWOT fetch reads a
+    service's response through has a row in that record's section of the
+    page, beside the type `fields`, which the front page reads, names for
+    it.
     """
     (record,) = [one for one in Records.documented().records if one.model is model]
 
@@ -274,6 +298,16 @@ def test_the_palette_tables_leave_out_the_hues_only_a_label_wears(identity: Iden
     assert rows["| `chambray`"].endswith("| *A cool accent and a chart series* |")
 
 
+def test_the_records_page_sets_the_gauge_services_records_first():
+    """
+    Asserts every record the gauge services answer with comes ahead of the
+    records the SWOT fetch reads, so each service's records sit together.
+    """
+    modules = [record.model.__module__ for record in Records.documented().records]
+
+    assert modules == sorted(modules, key=[schemas.__name__, swot.__name__].index)
+
+
 def test_the_region_heads_each_documented_record_once_in_order():
     """
     Asserts the region the records page carries sets out the section
@@ -287,14 +321,52 @@ def test_the_region_heads_each_documented_record_once_in_order():
     ]
 
 
-def test_the_station_table_names_every_column_with_its_prose():
+@mark.parametrize(
+    "model, headers",
+    [
+        param(
+            model,
+            "| **Column** | **Holds** |"
+            + (" **Filled From** |" if model is StationSchema else ""),
+            id = model.__name__
+        )
+        for model in KEPT
+    ]
+)
+def test_each_table_lists_every_column_beside_what_it_holds(
+    headers : str,
+    model   : type[TableSchema]
+):
     """
-    Asserts the table carries one row per declared column beneath its two
-    header rows, in the order the table writes them, and that no cell is
-    empty, since an empty cell reads to a visitor as an omission.
+    Asserts a table carries one row per declared column beneath its header
+    rows, in the order the table writes them, with no empty cell, since an
+    empty cell reads to a visitor as an omission. The table adds the service
+    that fills each column only where its schema names one, as the station
+    table's schema does.
     """
     tabulated(
-        headers  = "| **Column** | **Holds** | **Filled From** |",
-        keys     = StationSchema.columns(),
-        rendered = Columns(model=StationSchema).table
+        headers  = headers,
+        keys     = model.columns(),
+        rendered = Columns(model=model).table
     )
+
+
+@mark.parametrize(
+    "model, filled",
+    [param(model, model is StationSchema, id=model.__name__) for model in KEPT]
+)
+def test_the_listed_columns_name_the_service_wherever_the_schema_names_one(
+    filled : bool,
+    model  : type[TableSchema]
+):
+    """
+    Asserts the columns the site reads come in the order the table writes
+    them, each naming the service that fills it wherever the schema names
+    one, which the station table's schema does for every column and no other
+    schema does for any.
+    """
+    listed = Columns(model=model).listed
+
+    assert [column["name"] for column in listed] == model.columns()
+    assert {"filled" in column for column in listed} == {filled}
+

@@ -30,7 +30,7 @@ from xarray                import Dataset, decode_cf, open_dataset
 from xml.etree.ElementTree import fromstring
 
 from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.schemas  import Fetched
+from tidemark.gauges.schemas  import Fetched, Retrieved
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
 from tidemark.storage.store   import Request, Source, Store
@@ -40,7 +40,7 @@ from tidemark.swot.frames     import Held, Orbit, PartSchema, SampleFrame, Sampl
 type Track = tuple[Orbit, int]
 
 
-class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
+class Granule(Retrieved):
     """
     One pass as the listing NASA Earthdata returns describes it, read from
     the UMM record `earthaccess.search_data` hands back for each granule.
@@ -51,7 +51,8 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     )
     """
     The product counter, which rises each time the archive makes the pass's
-    file again under the same CRID.
+    file again under the same CRID, and which the UMM record names
+    `ProductCounter` among its `Identifiers`.
     """
 
     crid: str = Field(
@@ -59,7 +60,8 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     )
     """
     The composite release identifier naming the processing software and
-    inputs that produced the pass.
+    inputs that produced the pass, which the UMM record lists among its
+    `Identifiers` under the type `CRID`.
     """
 
     cycle_number: int = Field(
@@ -72,7 +74,8 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The cycle the pass belongs to.
+    The cycle the pass belongs to, which the UMM record spells `Cycle`
+    under its `Track`.
     """
 
     end: datetime = Field(
@@ -84,15 +87,17 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The last instant the pass covers, in UTC.
+    The last instant the pass covers, in UTC, which the UMM record spells
+    `EndingDateTime`.
     """
 
     opendap: str | None = Field(
         validation_alias = AliasPath("umm", "RelatedUrls")
     )
     """
-    The address PO.DAAC's OPeNDAP service answers for the pass at, or
-    `None` where the pass's UMM record names none.
+    The address PO.DAAC's OPeNDAP service answers for the pass at, which
+    the UMM record lists among its `RelatedUrls` as the `OPENDAP DATA`
+    entry, and empty where it lists none.
     """
 
     pass_number: int = Field(
@@ -107,7 +112,8 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The pass within its cycle.
+    The pass within its cycle, which the UMM record spells `Pass` under its
+    `Track`.
     """
 
     start: datetime = Field(
@@ -119,14 +125,17 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The first instant the pass covers, in UTC.
+    The first instant the pass covers, in UTC, which the UMM record spells
+    `BeginningDateTime`.
     """
 
     url: str = Field(
         validation_alias = AliasPath("umm", "RelatedUrls")
     )
     """
-    The address the pass's file downloads from in PO.DAAC's archive.
+    The address the pass's file downloads from in PO.DAAC's archive, which
+    the UMM record lists among its `RelatedUrls` as the `GET DATA` entry
+    served over HTTPS.
     """
 
     @field_validator("counter", mode="before")

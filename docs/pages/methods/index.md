@@ -1,6 +1,6 @@
-# Methods
+# The Computation
 
-A page in this section sets out how ***Tidemark*** computes its comparison and why each part of it is built the way it is, for a reader who has followed the problem and the inputs, and now wants the reasoning behind the code. The [Sources](../sources/index.md) section says what the project reads, whereas a page here says what it does with those readings.
+A page in this section sets out what ***Tidemark*** computes from the data, the pass schedule included, and why each step is built the way it is, for a reader who has followed the problem and the data and now wants the reasoning behind the code. [Data Sources](../sources/index.md) says where each kind of data comes from, whereas a page here says what the project computes from it.
 
 [The Analysis Graph](graph.md) takes each part of that in turn:
 
@@ -14,4 +14,4 @@ A page in this section sets out how ***Tidemark*** computes its comparison and w
 
 [The Pass Schedule](schedule.md) sets out which SWOT passes cover each gauge, where across the swath each gauge sits, and which gauges one pass number alone covers.
 
-The [Reproduce](../reproduce/index.md) section covers running any of this on a fresh machine, and the [Reference](../reference/index.md) section holds the field-by-field tables these pages refer to.
+[Reproducing the Work](../reproduce/index.md) takes a reader from an empty directory to a machine that fetches the data and runs the comparison, and in [Tables by Name](../reference/index.md) a reader looks up each column and field these pages name.
