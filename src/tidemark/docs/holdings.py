@@ -2,11 +2,10 @@
 Holds `Holdings`, each kind of data the project keeps beside the services
 it is built from. `docs:render` writes them into the table the Data Sources
 overview opens on, into one section of the data tables page for each kind,
-and into the file the site's drawings of a fresh clone, of the tables, and
-of the station catalog read.
+and into the file the site's drawings of a fresh clone, of the tables, of
+the codes a QARTOD column holds, and of the station catalog read.
 """
 
-from enum        import IntEnum
 from functools   import cached_property
 from itertools   import pairwise
 from markdown_it import MarkdownIt
@@ -56,10 +55,10 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     names it.
     """
 
-    codes: type[IntEnum] | None = None
+    codes: list[QartodFlag] = []
     """
-    The codes a flag column of the table holds, each named as the enum
-    names its member, where the table carries such columns.
+    The codes a QARTOD column of the table holds in the order of the codes,
+    and none where the table carries no such column.
     """
 
     file: str | None = None
@@ -67,6 +66,48 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     The file the table is kept in, where the table is one of several a kind
     of data keeps, each under a heading of its own.
     """
+
+    flagged: ClassVar[str] = "flags"
+    """
+    The name of the region the table's codes sit in, which the data tables
+    page sets its scale of the codes over.
+    """
+
+    @property
+    def coded(self) -> list[str]:
+        """
+        Writes the region setting out each code a QARTOD column of the
+        table holds, in the order of the codes, beside the word the NERACOOS
+        ERDDAP names it by and the manual's name and definition for it,
+        between a line saying which columns hold the codes and the manual's
+        citation, or nothing where the table holds no codes.
+        """
+        return [
+            Region.marker(self.flagged),
+            "Each QARTOD column above holds one of these codes on every reading of a "
+            "gauge whose dataset publishes it.",
+            str(
+                Table(
+                    headers = [
+                        "Code", "Meaning", "Manual's Name", "Manual's Definition"
+                    ],
+                    rows = [
+                        [
+                            str(flag.value),
+                            f"*{flag.meaning}*",
+                            flag.manual,
+                            f'*"{flag.says}"*'
+                        ]
+                        for flag in self.codes
+                    ]
+                )
+            ),
+            "The manual's name and definition for each code are quoted from Table 2 "
+            "of the [Manual for Real-Time Oceanographic Data Quality Control "
+            "Flags](https://doi.org/10.25923/w8y6-d298), version 1.2, which the U.S. "
+            "Integrated Ocean Observing System published in 2020.",
+            Region.marker(self.flagged, closing=True)
+        ] if self.codes else []
 
     @property
     def heading(self) -> str | None:
@@ -79,27 +120,16 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     @property
     def section(self) -> str:
         """
-        Writes the table's columns, then each code a flag column holds
-        beside the name the enum gives it, in the order of the codes.
-        A table kept in a file of its own opens under that file as its
-        heading, on the sentence its schema's docstring opens on.
+        Writes the table's columns, then the region of the codes a QARTOD
+        column holds, where the table carries such columns. A table kept
+        in a file of its own opens under that file as its heading, on the
+        sentence its schema's docstring opens on.
         """
         headed = [
             f"{'#' * 3} {self.heading}",
             f"{DeclaredStep.summarized(self.model.__doc__)}."
         ] if self.heading else []
-        coded = [
-            str(
-                Table(
-                    headers = ["Code", "Meaning"],
-                    rows    = [
-                        [str(code.value), f"*{code.name.capitalize()}*"]
-                        for code in sorted(self.codes)
-                    ]
-                )
-            )
-        ] if self.codes else []
-        return "\n\n".join([*headed, Columns(model=self.model).table, *coded])
+        return "\n\n".join([*headed, Columns(model=self.model).table, *self.coded])
 
 
 class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -296,10 +326,10 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
     def document(self) -> dict[str, object]:
         """
         Gathers what the site's drawings read, meaning each kind of data
-        with the commands a reader runs for it and each table it is kept
-        as, named by its schema beside its columns, each service one of them
-        is built from, and the columns the tables join on, each beside what
-        it holds.
+        with the commands a reader runs for it and each table it is kept as,
+        named by its schema beside its columns and the codes a QARTOD column
+        of it holds, each service one of them is built from, and the columns
+        the tables join on, each beside what it holds.
         """
         return {
             "holdings": [
@@ -320,6 +350,16 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     "tables"  : [
                         {
                             "anchor"  : anchored(heading),
+                            "codes"   : [
+                                {
+                                    "code"    : flag.value,
+                                    "grading" : flag.grading,
+                                    "manual"  : flag.manual,
+                                    "meaning" : flag.meaning,
+                                    "says"    : flag.says
+                                }
+                                for flag in kept.codes
+                            ],
                             "columns" : Columns(model=kept.model).listed,
                             "heading" : heading,
                             "row"     : kept.row,
@@ -538,7 +578,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     side   = "gauge",
                     tables = [
                         Kept(
-                            codes = QartodFlag,
+                            codes = sorted(QartodFlag),
                             model = SeriesSchema,
                             row   = "A reading at a gauge"
                         ),

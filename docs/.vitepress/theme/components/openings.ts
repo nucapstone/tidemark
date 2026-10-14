@@ -65,6 +65,11 @@ const FetchLanes = defineAsyncComponent(async () => (await import('./gauges/lane
  */
 const DataKey = defineAsyncComponent(async () => (await import('./tables/keyed.ts')).DataKey)
 /**
+ * The scale of the codes a QARTOD column holds, loaded only on the data tables
+ * page, since it carries the manual's definition of every code.
+ */
+const FlagScale = defineAsyncComponent(async () => (await import('./tables/flags.ts')).FlagScale)
+/**
  * The network's cycle, loaded apart from the theme, since it carries the pass
  * schedule it plays.
  */
@@ -110,6 +115,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   cycle           : () => h(NetworkCycle),
   emblems         : ({ words }) => h(Emblems, null, { default: words }),
   faces           : ({ words }) => h(Faces, null, { default: words }),
+  flags           : ({ words }) => h(FlagScale, null, { default: words }),
   graph           : () => h(AnalysisGraph),
   identity        : ways.identity,
   inputs          : ({ words }) => inputs(words),

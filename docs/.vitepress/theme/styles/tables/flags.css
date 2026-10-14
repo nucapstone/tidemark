@@ -1,0 +1,249 @@
+/* The codes a QARTOD column holds as one scale above a card setting out the code a reader reaches,
+   each code in the state color the palette declares for it, the success state for Pass, the
+   warning state for Suspect, the critical state for Fail, and the quiet ink where no test graded
+   the reading. */
+.tm-flags {
+  --tm-flag-1 : var(--tm-celadon);
+  --tm-flag-2 : var(--tm-quiet);
+  --tm-flag-3 : var(--tm-eureka);
+  --tm-flag-4 : var(--tm-apricot);
+  --tm-flag-9 : var(--tm-quiet);
+
+  margin: 24px 0 8px;
+}
+
+.vp-doc .tm-flags-figure {
+  display : grid;
+  gap     : 14px;
+  margin  : 0 0 14px;
+}
+
+/* The groups abreast, each as wide as the codes it holds. */
+.tm-flags-scale {
+  display               : grid;
+  grid-template-columns : repeat(var(--tm-flags-codes), minmax(0, 1fr));
+  gap                   : 12px;
+}
+
+.tm-flags-group {
+  display       : grid;
+  grid-column   : span var(--tm-flags-span);
+  align-content : start;
+  gap           : 8px;
+  min-width     : 0;
+}
+
+.vp-doc .tm-flags-label {
+  margin : 0;
+  color  : var(--vp-c-text-2);
+}
+
+.tm-flags-stops {
+  display           : grid;
+  grid-auto-flow    : column;
+  grid-auto-columns : minmax(0, 1fr);
+  gap               : 4px;
+  padding           : 4px;
+  border-radius     : 12px;
+  background        : var(--vp-c-bg-soft);
+  box-shadow        : inset 0 0 0 1px var(--vp-c-divider);
+}
+
+/* The band under the codes a test grades a reading with runs through their state colors, so the
+   scale from Pass to Fail reads before a word does. */
+.tm-flags-group[data-grading='graded'] .tm-flags-stops {
+  position: relative;
+
+  &::after {
+    content       : '';
+    position      : absolute;
+    right         : 14px;
+    bottom        : 4px;
+    left          : 14px;
+    height        : 4px;
+    border-radius : 2px;
+    background    : var(--tm-flags-band);
+  }
+}
+
+.tm-flags-stop {
+  display                    : grid;
+  justify-items              : start;
+  gap                        : 6px;
+  min-width                  : 0;
+  padding                    : 10px 12px 14px;
+  border                     : 0;
+  border-radius              : 9px;
+  background                 : transparent;
+  color                      : var(--vp-c-text-2);
+  text-align                 : left;
+  cursor                     : pointer;
+  transition-duration        : var(--tm-time-hover);
+  transition-property        : background, box-shadow, color;
+  transition-timing-function : var(--tm-glide);
+
+  &:hover {
+    background : color-mix(in srgb, var(--tm-flag) 16%, var(--vp-c-bg));
+    color      : var(--vp-c-text-1);
+  }
+
+  &.tm-flags-shown {
+    background : var(--tm-raised);
+    color      : var(--vp-c-text-1);
+    box-shadow : 0 2px 8px -4px color-mix(in srgb, var(--tm-ink) 40%, transparent), inset 0 0 0 1.5px var(--tm-flag);
+  }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-link);
+    outline-offset : 2px;
+  }
+}
+
+.tm-flags-word {
+  display     : flex;
+  align-items : center;
+  gap         : 7px;
+  min-width   : 0;
+
+  .tm-caps {
+    overflow      : hidden;
+    white-space   : nowrap;
+    text-overflow : ellipsis;
+  }
+}
+
+/* A code's mark: a disc, a ring where no test graded the reading, and a hatched ring where there is
+   no reading, so no code is told apart by its color alone. */
+.tm-flags-mark {
+  display       : inline-block;
+  flex          : none;
+  width         : 12px;
+  height        : 12px;
+  border-radius : 50%;
+  background    : var(--tm-flag);
+
+  &[data-grading='ungraded'] {
+    background : none;
+    box-shadow : inset 0 0 0 1.75px var(--tm-flag);
+  }
+
+  &[data-grading='missing'] {
+    background : repeating-linear-gradient(135deg, var(--tm-flag) 0 1.25px, transparent 1.25px 3.5px);
+    box-shadow : inset 0 0 0 1.5px var(--tm-flag);
+  }
+}
+
+.tm-flags-numeral {
+  font                 : 400 30px/1 var(--tm-font-display);
+  font-variant-numeric : lining-nums tabular-nums;
+  color                : var(--vp-c-text-1);
+}
+
+/* The card, every code laid in one stack so it holds one height whichever code shows, under a rule
+   across its top drawn as the shown code's mark is drawn: solid where a test graded the reading,
+   two lines where none did, and two lines hatched between them where there is no reading. */
+.tm-flags-card {
+  position      : relative;
+  overflow      : hidden;
+  border-radius : 12px;
+  background    : var(--tm-raised);
+  box-shadow    : inset 0 0 0 1px var(--vp-c-divider);
+
+  &::before {
+    content    : '';
+    position   : absolute;
+    z-index    : 1;
+    inset      : 0 0 auto;
+    box-sizing : border-box;
+    height     : 8px;
+    background : var(--tm-flag);
+  }
+
+  &:not([data-grading='graded'])::before {
+    background   : none;
+    border-block : 2px solid var(--tm-flag);
+  }
+
+  &[data-grading='missing']::before {
+    background: repeating-linear-gradient(135deg, var(--tm-flag) 0 1.5px, transparent 1.5px 5px);
+  }
+}
+
+/* A code set out as a dictionary sets an entry, its mark hanging in a gutter of its own, centered on
+   the headword's capitals, so the headword, the manual's name, and the definition share one left
+   edge. */
+.tm-flags-entry {
+  display               : grid;
+  grid-template-columns : auto minmax(0, 1fr);
+  gap                   : 6px 12px;
+  padding               : 24px 22px 18px;
+
+  > :not(.tm-flags-mark) { grid-column: 2; }
+
+  .tm-flags-mark {
+    grid-row   : 1;
+    align-self : center;
+    width      : 16px;
+    height     : 16px;
+  }
+}
+
+.vp-doc .tm-flags-term {
+  margin               : 0;
+  font                 : 400 25px/1 var(--tm-font-display);
+  font-variant-numeric : lining-nums;
+  color                : var(--vp-c-text-1);
+  text-box             : trim-both cap alphabetic;
+}
+
+.vp-doc .tm-flags-name {
+  margin : 2px 0 0;
+  color  : var(--vp-c-text-2);
+}
+
+.vp-doc .tm-flags-says {
+  margin      : 8px 0 0;
+  padding-top : 12px;
+  border-top  : var(--tm-hairline);
+  color       : var(--vp-c-text-1);
+  font-size   : 17px;
+  line-height : 1.55;
+  text-wrap   : pretty;
+}
+
+/* The section's own words beneath the card, the line naming the columns that hold the codes over
+   the manual's citation. */
+.tm-flags-foot {
+  display : grid;
+  gap     : 4px;
+
+  .vp-doc & p {
+    margin      : 0;
+    color       : var(--vp-c-text-2);
+    font-size   : 14px;
+    line-height : 1.5;
+  }
+
+  .vp-doc & .tm-flags-cited p { font-size: 13px; }
+}
+
+/* On a phone the codes no test graded share a row beneath the graded ones, and the card's entry
+   takes less padding and a narrower gap, its mark still hanging in the gutter. */
+@media (width < 40rem) {
+  .tm-flags-scale { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .tm-flags-group {
+    grid-column: span 1;
+
+    &[data-grading='graded'] { grid-column: 1 / -1; }
+  }
+
+  .tm-flags-stop { padding: 8px 8px 12px; }
+
+  .tm-flags-stop .tm-flags-numeral { font-size: 24px; }
+
+  .tm-flags-entry {
+    column-gap : 10px;
+    padding    : 20px 16px 16px;
+  }
+}

@@ -6,11 +6,11 @@ the site's drawings read, and the anchor each section's heading takes.
 
 from pytest import fixture, mark, param
 
-from tidemark.docs.holdings    import Holding, Holdings, anchored
+from tidemark.docs.holdings    import Holding, Holdings, Kept, anchored
 from tidemark.docs.outputs     import Region, Table
 from tidemark.docs.records     import Columns
 from tidemark.gauges.catalog   import Catalog
-from tidemark.gauges.frames    import MeansSchema, SeriesSchema, StationSchema, TableSchema
+from tidemark.gauges.frames    import MeansSchema, QartodFlag, SeriesSchema, StationSchema, TableSchema
 from tidemark.gauges.series    import CoopsSeries
 from tidemark.pipeline.schemas import DeclaredStep
 from tidemark.swot.schedule    import Schedule
@@ -188,6 +188,25 @@ def test_every_region_the_data_tables_page_carries_is_one_holdings_writes():
     ) == Region.named(SHIPPED.page, SHIPPED.prefix)
 
 
+def test_the_codes_sit_inside_the_series_region_of_the_data_tables_page(
+    tables_page: str
+):
+    """
+    Asserts the data tables page carries the region of the codes inside the
+    gauge series' region, which the site sets its scale of the codes over.
+    """
+    marks = [
+        Region.marker(f"{SHIPPED.prefix}series"),
+        Region.marker(Kept.flagged),
+        Region.marker(Kept.flagged, closing=True),
+        Region.marker(f"{SHIPPED.prefix}series", closing=True)
+    ]
+
+    at = [tables_page.index(mark) for mark in marks]
+
+    assert at == sorted(at)
+
+
 def test_the_document_carries_where_each_kind_sits_and_the_commands_it_runs(
     document: dict
 ):
@@ -246,22 +265,6 @@ def test_the_overview_table_links_each_kind_beside_its_columns():
     ]
 
 
-def test_the_series_is_built_from_every_service_supplying_a_row_of_the_catalog(
-    catalog: Catalog
-):
-    """
-    Asserts the services the gauge series is built from are those whose
-    `source` the shipped station table writes on its rows, so a gauge whose
-    row one of them supplied reads its series from that service.
-    """
-    supplying = [one for one in SHIPPED.publishers if one.source]
-
-    assert holding("series").built == [one.key for one in supplying]
-    assert {one.source for one in supplying} == set(
-        catalog.stations["source"].unique()
-    )
-
-
 @mark.parametrize("table", Schedule.model_fields)
 def test_the_schedule_section_heads_each_shipped_table_by_its_file(
     scheduled : str,
@@ -281,27 +284,91 @@ def test_the_schedule_section_heads_each_shipped_table_by_its_file(
     assert columns == Columns(model=schema).table
 
 
+def test_the_series_is_built_from_every_service_supplying_a_row_of_the_catalog(
+    catalog: Catalog
+):
+    """
+    Asserts the services the gauge series is built from are those whose
+    `source` the shipped station table writes on its rows, so a gauge whose
+    row one of them supplied reads its series from that service.
+    """
+    supplying = [one for one in SHIPPED.publishers if one.source]
+
+    assert holding("series").built == [one.key for one in supplying]
+    assert {one.source for one in supplying} == set(
+        catalog.stations["source"].unique()
+    )
+
+
 def test_the_series_section_sets_each_flag_code_beside_its_meaning_above_the_means():
     """
     Asserts the gauge series' section sets out the series' columns, then
-    each code a QARTOD flag column holds in order, named as the NERACOOS
-    ERDDAP's `flag_meanings` attribute names it, then the monthly means a
-    NOAA station's fetch records, under the file holding them.
+    the region of the codes a QARTOD flag column holds, each in order, named
+    as the NERACOOS ERDDAP's `flag_meanings` attribute names it beside the
+    manual's name and quoted definition, between the line naming the columns
+    that hold them and the manual's citation, then the monthly means a NOAA
+    station's fetch records, under the file holding them.
     """
-    columns, flags, heading, said, means = holding("series").sections().split("\n\n")
+    columns, opens, held, flags, cited, closes, heading, said, means = holding(
+        key = "series"
+    ).sections().split("\n\n")
+    rows = Table.read(flags).rows
 
-    assert (columns, heading, said, means) == (
+    assert (columns, opens, closes, heading, said, means) == (
         Columns(model=SeriesSchema).table,
+        Region.marker(Kept.flagged),
+        Region.marker(Kept.flagged, closing=True),
         f"{'#' * 3} `{CoopsSeries.means_name}`",
         DeclaredStep.summarized(MeansSchema.__doc__) + ".",
         Columns(model=MeansSchema).table
     )
-    assert Table.read(flags).rows == [
-        ["1", "*Good*"],
-        ["2", "*Unknown*"],
-        ["3", "*Suspect*"],
-        ["4", "*Fail*"],
-        ["9", "*Missing*"]
+    assert [row[:3] for row in rows] == [
+        ["1", "*Good*", "Pass"],
+        ["2", "*Unknown*", "Not evaluated"],
+        ["3", "*Suspect*", "Suspect or Of High Interest"],
+        ["4", "*Fail*", "Fail"],
+        ["9", "*Missing*", "Missing data"]
+    ]
+    assert [row[3] for row in rows] == [f'*"{flag.says}"*' for flag in sorted(
+        QartodFlag
+    )]
+    assert held.startswith("Each QARTOD column above")
+    assert "(https://doi.org/10.25923/w8y6-d298), version 1.2," in cited
+
+
+@mark.parametrize(
+    "model",
+    [param(
+        kept.model,
+        id = kept.model.__name__
+    ) for one in SHIPPED.holdings for kept in one.tables]
+)
+def test_the_document_sets_out_the_codes_only_a_table_with_flag_columns_holds(
+    document : dict,
+    model    : type[TableSchema]
+):
+    """
+    Asserts the document gives each table the codes its QARTOD columns hold,
+    each with the word the NERACOOS ERDDAP names it by, the manual's name
+    and definition, and whether a test graded the reading, and gives every
+    table carrying no such column none.
+    """
+    [codes] = [
+        table["codes"]
+        for one in document["holdings"]
+        for table in one["tables"]
+        if table["schema"] == model.__name__
+    ]
+
+    assert codes == [
+        {
+            "code"    : flag.value,
+            "grading" : flag.grading,
+            "manual"  : flag.manual,
+            "meaning" : flag.meaning,
+            "says"    : flag.says
+        }
+        for flag in (sorted(QartodFlag) if model is SeriesSchema else [])
     ]
 
 

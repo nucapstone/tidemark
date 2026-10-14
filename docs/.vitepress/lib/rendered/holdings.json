@@ -25,6 +25,7 @@
                 "heading" : "The Station Catalog",
                 "row"     : "A gauge",
                 "schema"  : "StationSchema",
+                "codes"   : [],
                 "columns" : [
                     {
                         "filled" : "The ERDDAP and CO-OPS",
@@ -188,7 +189,50 @@
                     "heading" : "The Gauge Series",
                     "row"     : "A reading at a gauge",
                     "schema"  : "SeriesSchema",
-                    "columns" : [
+
+                    "codes": [
+                        {
+                            "code"    : 1,
+                            "grading" : "graded",
+                            "manual"  : "Pass",
+                            "meaning" : "Good",
+                            "says"    :
+                                "Data have passed critical real-time quality control tests and are deemed adequate for use as preliminary data."
+                        },
+                        {
+                            "code"    : 2,
+                            "grading" : "ungraded",
+                            "manual"  : "Not evaluated",
+                            "meaning" : "Unknown",
+                            "says"    :
+                                "Data have not been QC-tested, or the information on quality is not available."
+                        },
+                        {
+                            "code"    : 3,
+                            "grading" : "graded",
+                            "manual"  : "Suspect or Of High Interest",
+                            "meaning" : "Suspect",
+                            "says"    :
+                                "Data are considered to be either suspect or of high interest to data providers and users. They are flagged suspect to draw further attention to them by operators."
+                        },
+                        {
+                            "code"    : 4,
+                            "grading" : "graded",
+                            "manual"  : "Fail",
+                            "meaning" : "Fail",
+                            "says"    :
+                                "Data are considered to have failed one or more critical real-time QC checks. If they are disseminated at all, it should be readily apparent that they are not of acceptable quality."
+                        },
+                        {
+                            "code"    : 9,
+                            "grading" : "missing",
+                            "manual"  : "Missing data",
+                            "meaning" : "Missing",
+                            "says"    : "Data are missing; used as a placeholder."
+                        }
+                    ],
+
+                    "columns": [
                         {
                             "holds" :
                                 "Which gauge a row is about, named as the station catalog files it",
@@ -275,6 +319,7 @@
                     "heading" : "`means.parquet`",
                     "row"     : "A month at a NOAA station",
                     "schema"  : "MeansSchema",
+                    "codes"   : [],
                     "columns" : [
                         {
                             "holds" :
@@ -311,6 +356,7 @@
                 "heading" : "The Samples",
                 "row"     : "A SWOT sample within reach of a gauge",
                 "schema"  : "SampleSchema",
+                "codes"   : [],
                 "columns" : [
                     {
                         "holds": "Which repeat of SWOT's ground track a row comes from",
@@ -489,6 +535,7 @@
                     "heading" : "`counts.parquet`",
                     "row"     : "A gauge, counting the passes that cover it",
                     "schema"  : "CountSchema",
+                    "codes"   : [],
                     "columns" : [
                         {
                             "holds" :
@@ -521,6 +568,7 @@
                     "heading" : "`cycles.parquet`",
                     "row"     : "A cycle of the 21-day orbit",
                     "schema"  : "CycleSchema",
+                    "codes"   : [],
                     "columns" : [
                         {
                             "holds" :
@@ -539,6 +587,7 @@
                     "heading" : "`distances.parquet`",
                     "row"     : "A gauge and a pass whose track runs within 60 km",
                     "schema"  : "DistanceSchema",
+                    "codes"   : [],
                     "columns" : [
                         {
                             "holds" :
@@ -567,6 +616,7 @@
                     "heading" : "`ground_tracks.parquet`",
                     "row"     : "A line of a pass's nadir track",
                     "schema"  : "GroundTrackSchema",
+                    "codes"   : [],
                     "columns" : [
                         {
                             "holds" :
@@ -595,6 +645,7 @@
                     "heading" : "`looks.parquet`",
                     "row"     : "A cycle of a pass over a gauge",
                     "schema"  : "LookSchema",
+                    "codes"   : [],
                     "columns" : [
                         {
                             "holds" :

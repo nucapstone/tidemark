@@ -38,7 +38,7 @@ Every table holding the data ***Tidemark*** keeps is checked against a schema wh
 
 ## The Gauge Series
 
-Each gauge's series holds one row per reading under `data/gauges/`, as [The Gauge Series](../sources/series.md) sets out. `mise run docs:render` writes its columns from `SeriesSchema`, the codes a QARTOD column holds from `QartodFlag`, each named as the NERACOOS ERDDAP names it, and the monthly means a NOAA station's fetch records from `MeansSchema`.
+Each gauge's series holds one row per reading under `data/gauges/`, as [The Gauge Series](../sources/series.md) sets out. `mise run docs:render` writes its columns from `SeriesSchema`, the codes a QARTOD column holds from `QartodFlag`, each named as the NERACOOS ERDDAP names it beside the name and the definition the manual on QARTOD's flags gives it, and the monthly means a NOAA station's fetch records from `MeansSchema`.
 
 <!-- tidemark-tables-series -->
 
@@ -61,13 +61,21 @@ Each gauge's series holds one row per reading under `data/gauges/`, as [The Gaug
 | `sigma_meters` | *The standard deviation of the one-second samples behind a NOAA reading, in meters* |
 | `verified` | *Whether the agency has verified the reading, which stays empty where the gauge's source publishes no such status* |
 
-| **Code** | **Meaning** |
-|---|---|
-| 1 | *Good* |
-| 2 | *Unknown* |
-| 3 | *Suspect* |
-| 4 | *Fail* |
-| 9 | *Missing* |
+<!-- tidemark-flags -->
+
+Each QARTOD column above holds one of these codes on every reading of a gauge whose dataset publishes it.
+
+| **Code** | **Meaning** | **Manual's Name** | **Manual's Definition** |
+|---|---|---|---|
+| 1 | *Good* | Pass | *"Data have passed critical real-time quality control tests and are deemed adequate for use as preliminary data."* |
+| 2 | *Unknown* | Not evaluated | *"Data have not been QC-tested, or the information on quality is not available."* |
+| 3 | *Suspect* | Suspect or Of High Interest | *"Data are considered to be either suspect or of high interest to data providers and users. They are flagged suspect to draw further attention to them by operators."* |
+| 4 | *Fail* | Fail | *"Data are considered to have failed one or more critical real-time QC checks. If they are disseminated at all, it should be readily apparent that they are not of acceptable quality."* |
+| 9 | *Missing* | Missing data | *"Data are missing; used as a placeholder."* |
+
+The manual's name and definition for each code are quoted from Table 2 of the [Manual for Real-Time Oceanographic Data Quality Control Flags](https://doi.org/10.25923/w8y6-d298), version 1.2, which the U.S. Integrated Ocean Observing System published in 2020.
+
+<!-- /tidemark-flags -->
 
 ### `means.parquet`
 

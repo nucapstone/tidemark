@@ -38,6 +38,7 @@ import './styles/schedule/ring.css'
 import './styles/schedule/calendar.css'
 import './styles/catalog/catalog.css'
 import './styles/tables/keyed.css'
+import './styles/tables/flags.css'
 import './styles/sources/clone.css'
 import './styles/orbit/not-found.css'
 

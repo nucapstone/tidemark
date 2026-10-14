@@ -1,6 +1,21 @@
 import rendered from '../rendered/holdings.json' with { type: 'json' }
 
 /**
+ * One code a QARTOD column holds, meaning its number, the word the NERACOOS
+ * ERDDAP names it by, the name the U.S. IOOS manual on QARTOD's flags gives
+ * it, and the manual's definition of it, beside what it says of the reading it
+ * sits beside, which is that a test graded the reading, that no test graded
+ * it, or that there is no reading.
+ */
+export interface Code {
+  code    : number
+  grading : string
+  manual  : string
+  meaning : string
+  says    : string
+}
+
+/**
  * One column of a table the project keeps, meaning its name, what it holds,
  * and the service that fills it wherever the table's schema names one.
  */
@@ -38,11 +53,13 @@ export interface Holding {
 
 /**
  * One table a kind of data is kept as, meaning the anchor and the heading of
- * its section of the data tables page, its columns, what one of its rows
- * stands for, and the schema it is checked against.
+ * its section of the data tables page, the codes a QARTOD column of it holds,
+ * its columns, what one of its rows stands for, and the schema it is checked
+ * against.
  */
 export interface Kept {
   anchor  : string
+  codes   : readonly Code[]
   columns : readonly Column[]
   heading : string
   row     : string
@@ -80,6 +97,10 @@ export const TOLD: ReadonlyMap<string, string> = new Map(rendered.joins.map(join
  * The columns the tables join on, the gauge's key first.
  */
 export const JOINS: readonly string[] = [...TOLD.keys()]
+/**
+ * Every code a QARTOD column holds, in the order of the codes.
+ */
+export const CODES: readonly Code[] = HOLDINGS.flatMap(({ tables }) => tables.flatMap(({ codes }) => codes))
 /**
  * The key of every kind of data the project keeps, which tells a kind of data
  * from a service one is built from.
