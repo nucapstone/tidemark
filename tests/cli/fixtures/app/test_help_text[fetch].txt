@@ -7,7 +7,7 @@ Fetches what each source publishes into its directory under data/.
 │         first reading to now, every NOAA station's from NOAA's CO-OPS Data   │
 │         API and every other gauge's from the NERACOOS ERDDAP two at a time.  │
 │ swot    Fetches every SWOT pass within reach of a gauge in the station       │
-│         catalog, from the first pass the collection holds to the newest,     │
-│         keeping every variable on the part of each pass within reach and     │
-│         writing one table of their samples beside them.                      │
+│         catalog at each level named, keeping the part of each pass within    │
+│         reach and writing one table of each file's samples beside its        │
+│         passes.                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
