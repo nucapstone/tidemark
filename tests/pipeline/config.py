@@ -205,7 +205,7 @@ def test_falls_back_to_the_defaults_without_a_file():
     assert config.radius_m              == 5000
     assert config.reach_m               == 50_000
     assert config.reference             is Reference.NAVD88
-    assert config.unsmoothed_reach_m    == 10_000
+    assert config.unsmoothed_reach_m    == 50_000
 
 
 @mark.usefixtures("data")

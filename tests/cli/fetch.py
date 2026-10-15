@@ -607,7 +607,7 @@ def test_fetching_counts_passes_in_its_progress_bar(
     ]
 
 
-@mark.usefixtures("archive", "listing")
+@mark.usefixtures("archive", "listing", "threaded")
 def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     data     : Store,
     granules : list[Granule]
@@ -632,9 +632,9 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
         "sample within reach, and wrote 12 samples to"
     )
     assert lines[1].startswith(
-        "2 passes over the box around every gauge's 10 km reach, fetching 2 and "
+        "2 passes over the box around every gauge's 50 km reach, fetching 2 and "
         "keeping 0 from an earlier fetch, where 0 hold no sample within reach, and "
-        "wrote 20 samples to"
+        "wrote 24 samples to"
     )
 
     for variant in (Variant.EXPERT, Variant.UNSMOOTHED):
@@ -677,7 +677,7 @@ def test_fetching_refuses_when_earthdata_lists_no_pass(
     assert result.reported == (
         "NASA Earthdata lists no Level 2 Expert pass over the box around every "
         "gauge's 50 km reach NASA Earthdata lists no Level 2 Unsmoothed pass over the "
-        "box around every gauge's 10 km reach"
+        "box around every gauge's 50 km reach"
     )
     assert not (data.root / "swot").exists()
 
@@ -800,11 +800,31 @@ def test_a_large_fetch_asks_first_and_fetches_nothing_on_no(data: Store, large: 
     """
     assert invoke("fetch", "swot").code == 0
     assert " ".join(" ".join(large.asked).split()) == (
-        "Level 2 Expert: 2 passes, about 0.0 GB, at least 0:00:11 at 64 requests at "
-        "once Level 2 Unsmoothed: 2 passes, about 0.0 GB, at least 0:00:25 at 64 "
+        "Level 2 Expert: 2 passes, about 0.0 GB, at least 0:00:18 at 64 requests at "
+        "once Level 2 Unsmoothed: 2 passes, about 0.0 GB, at least 0:00:27 at 64 "
         f"requests at once Fetch about 0.0 GB over at least 0.0 hours into {data.root}?"
     )
     assert not list(data.root.rglob("*.nc"))
+
+
+@mark.usefixtures("archive", "listing", "threaded")
+def test_a_large_fetch_declined_leaves_what_another_fetch_kept(
+    data  : Store,
+    large : Prompt
+):
+    """
+    Asserts that an answer of no leaves in place a directory whose manifest
+    records another fetch, which the fetch would have emptied had it gone
+    on, and that the prompt counts every listed pass as missing from it.
+    """
+    kept = data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
+    kept.mkdir(parents=True)
+    (kept / "manifest.json").write_text('{"reach": "another"}')
+    (kept / "part.nc").write_bytes(b"a part another fetch kept")
+
+    assert invoke("fetch", "swot").code == 0
+    assert "Level 2 Expert: 2 passes" in " ".join(" ".join(large.asked).split())
+    assert sorted(path.name for path in kept.iterdir()) == ["manifest.json", "part.nc"]
 
 
 @mark.usefixtures("archive", "listing", "threaded")
@@ -853,7 +873,7 @@ def test_a_fetch_into_a_synced_folder_is_refused(
     """
     Asserts that a fetch whose data root a file provider such as iCloud
     Drive syncs exits 1 before listing a pass, naming the folder and the
-    attribute that leaves it out of the sync.
+    attribute that leaves the data folder alone out of the sync.
     """
     monkeypatch.setattr(Store, "synced", property(lambda store: store.root.parent))
     result = invoke("fetch", "swot")
@@ -862,7 +882,7 @@ def test_a_fetch_into_a_synced_folder_is_refused(
 
     assert result.code == 1
     assert joined.startswith(f"AfileprovidersuchasiCloudDrivesyncs{data.root.parent},")
-    assert f"`xattr-wcom.apple.fileprovider.ignore#P1'{data.root.parent}'`" in joined
+    assert f"`xattr-wcom.apple.fileprovider.ignore#P1'{data.root}'`" in joined
     assert not (data.root / "swot").exists()
 
 

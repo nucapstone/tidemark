@@ -14,27 +14,31 @@ as a web portal, a public API, or a cloud store, which is why the parts this
 fetch keeps live under `data/` alone.
 """
 
-from collections.abc       import Iterable, Iterator
-from concurrent.futures    import ThreadPoolExecutor, as_completed
-from functools             import cache
-from numpy                 import asarray, column_stack, ndarray, radians
-from pathlib               import Path
-from pydap.client          import open_url
-from pydap.model           import BaseType, DatasetType
-from requests              import Session
-from requests.adapters     import HTTPAdapter
-from requests.utils        import get_netrc_auth
-from typing                import ClassVar, Literal, Self
-from xarray                import Dataset, Variable
+from collections.abc    import Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from functools          import cache
+from io                 import BytesIO
+from numpy              import asarray, ndarray
+from pathlib            import Path
+from pydap.handlers.dap import unpack_dap2_data
+from pydap.lib          import StreamReader
+from pydap.model        import BaseType, DatasetType
+from pydap.parsers.das  import add_attributes, parse_das
+from pydap.parsers.dds  import dds_to_dataset
+from requests           import Session
+from requests.adapters  import HTTPAdapter
+from requests.utils     import get_netrc_auth
+from typing             import ClassVar, Literal, Self
+from xarray             import Dataset, Variable
 from xml.etree.ElementTree import fromstring
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.schemas  import Fetched
-from tidemark.pipeline.config import Identifier, PipelineConfig
+from tidemark.pipeline.config import Identifier, PipelineConfig, Variant
 from tidemark.storage.store   import Source, Store
 from tidemark.swot.frames     import AvisoSampleSchema, Orbit
 from tidemark.swot.schedule   import Schedule
-from tidemark.swot.schemas    import Parts, Reach
+from tidemark.swot.schemas    import Parts, Reach, Window
 
 THREDDS = "{http://www.unidata.ucar.edu/namespaces/thredds/InvCatalog/v1.0}"
 XLINK   = "{http://www.w3.org/1999/xlink}href"
@@ -49,7 +53,12 @@ class AvisoPass(Fetched):
 
     Every request carries the `tds-odatis.aviso.altimetry.fr` entry
     in `~/.netrc`, which `tidemark login aviso` saves, read through
-    `requests.utils.get_netrc_auth`, the lookup `requests` itself runs.
+    `requests.utils.get_netrc_auth`, the lookup `requests` itself runs, and
+    goes through the calling thread's session over HTTPS alone, with pydap
+    decoding each answer. `pydap.client.open_url` is never called, because
+    pydap sends a request through a session of its own, which takes only a
+    bearer token from the one it is given and retries a failed connection
+    over plain HTTP, where `requests` would send the login unencrypted.
     """
 
     folder: ClassVar[str] = (
@@ -103,6 +112,33 @@ class AvisoPass(Fetched):
         """
         return Orbit.flown(self.cycle_number)
 
+    def boxed(self, reach: Reach, remote: DatasetType) -> Window:
+        """
+        Finds the lines and the pixels of `remote` holding every sample
+        within `reach` of a gauge, as `Reach.windowed` finds them from the
+        position of every pixel `Variant.stride` sets apart for the 250
+        meter grid on every line as far apart, which one request reads.
+
+        Returns:
+            The window, whose pixels sit under the root's empty path.
+        """
+        lines, width = remote["latitude"].shape
+        stride       = Variant.UNSMOOTHED.stride
+        positions    = self.requested(
+            [
+                f"{name}[0:{stride}:{lines - 1}][0:{stride}:{width - 1}]"
+                for name in ("latitude", "longitude")
+            ],
+            remote
+        )
+
+        return reach.windowed(
+            *(self.decoded(positions[name]) for name in ("latitude", "longitude")),
+            stride,
+            {"": width},
+            lines = lines
+        )
+
     @classmethod
     def catalogued(cls, path: str) -> list[str]:
         """
@@ -125,58 +161,48 @@ class AvisoPass(Fetched):
         ]
 
     @staticmethod
-    def copied(lines: slice, variable: BaseType) -> Variable:
+    def copied(variable: BaseType) -> Variable:
         """
-        Copies `variable` on `lines` as the product stores it, its packed
-        integers beside the scale and the fill value that decode them, with
-        a variable lacking the `num_lines` dimension copied whole.
+        Copies `variable` as the product stores it, its packed integers
+        beside the scale and the fill value that decode them, compressed as
+        the product's own files are, with deflate at level 4 and the byte
+        shuffle, where it holds numbers.
         """
-        dimensions = tuple(variable.dims)
         attributes = dict(variable.attributes)
         fill       = attributes.pop("_FillValue", None)
-        values     = variable[
-            tuple(lines if name == "num_lines" else slice(None) for name in dimensions)
-        ]
+        data       = asarray(variable.data)
 
         return Variable(
-            dimensions,
-            asarray(values.data),
+            tuple(variable.dims),
+            data,
             attributes,
-            encoding = {} if fill is None else {"_FillValue": fill}
-        )
-
-    @staticmethod
-    def crossing(reach: Reach, remote: DatasetType) -> slice:
-        """
-        Finds the run of lines of `remote` whose edge or middle pixels sit
-        within half a degree of latitude of `reach`'s box, a margin covering
-        a slanted swath whose pixels between those columns reach the box
-        first, as `Reach.lines` finds a run on a reach widened by it.
-
-        Returns:
-            The run, empty where no line comes near the box.
-        """
-        width   = remote["latitude"].shape[1]
-        columns = (0, width // 2, width - 1)
-        found   = reach.widened(Reach.RADIUS * radians(0.5)).lines(
-            *(
-                column_stack(
-                    [AvisoPass.decoded(column, remote[name]) for column in columns]
-                )
-                for name in ("latitude", "longitude")
+            encoding = ({} if fill is None else {"_FillValue": fill}) | (
+                {"compression": "gzip", "compression_opts": 4, "shuffle": True}
+                if data.dtype.kind in "fiu"
+                else {}
             )
         )
 
-        return slice(found.start, found.stop)
-
     @staticmethod
-    def decoded(column: int, variable: BaseType) -> ndarray:
+    def decoded(variable: BaseType) -> ndarray:
         """
-        Reads one column of `variable` and applies the scale it declares.
+        Reads `variable` and applies the scale it declares.
         """
-        scale = variable.attributes.get("scale_factor", 1)
+        return asarray(variable.data) * variable.attributes.get("scale_factor", 1)
 
-        return asarray(variable[:, column].data).ravel() * scale
+    def described(self) -> DatasetType:
+        """
+        Reads the pass's DDS and DAS from the server's DAP2 service, which
+        name the shape and the dimensions of every variable beside the
+        attributes of each and of the file.
+
+        Returns:
+            The pass's variables, holding no data.
+        """
+        remote = dds_to_dataset(self.answered(f"{self.address}.dds").text)
+        add_attributes(remote, parse_das(self.answered(f"{self.address}.das").text))
+
+        return remote
 
     @classmethod
     def listed(cls, tracks: Iterable[int]) -> list[Self]:
@@ -244,38 +270,74 @@ class AvisoPass(Fetched):
 
         return session
 
+    def requested(self, clauses: Iterable[str], remote: DatasetType) -> DatasetType:
+        """
+        Reads the variables `clauses` name, each beside the slice it takes,
+        in one request to the server's DAP2 service, decoding the `.dods`
+        answer through pydap and giving each variable the attributes
+        `remote` describes it with.
+
+        The `.dods` answer is requested through the calling thread's session
+        rather than through `pydap.client.open_dods_url`, which reads a
+        `body` that a `requests` response does not carry.
+
+        Returns:
+            The variables, holding the data the slices name.
+        """
+        description, data = self.answered(
+            f"{self.address}.dods?{','.join(clauses)}"
+        ).content.split(b"\nData:\n", 1)
+        answer      = dds_to_dataset(description.decode("ascii"))
+        answer.data = unpack_dap2_data(StreamReader(BytesIO(data)), answer)
+
+        for name in answer.keys():
+            answer[name].attributes = dict(remote[name].attributes)
+
+        return answer
+
     def subset(self, names: Iterable[str], path: Path, reach: Reach) -> Path:
         """
-        Writes the lines of the pass that cross `reach`'s box, holding each
+        Writes the lines and the pixels of the pass holding every sample
+        within `reach` of a gauge, as `boxed` finds them, holding each
         variable in `names` as the product stores it, to `path`, beside the
         cycle, the pass, and the product version as global attributes.
 
-        The lines are found from three columns of pixels, the two swath
-        edges and the middle, widened by the margin `Reach.lines` leaves
-        none of, so every line holding a pixel inside the box is kept.
+        Every variable is read in one request on those lines and pixels, or
+        on the first line and pixel where the pass comes within reach of no
+        gauge, of which the part keeps no line, so a later fetch counts the
+        pass as present.
 
         Returns:
-            `path`, once the part is written, holding no line where the pass
-            crosses none of the box.
+            `path`, once the part is written.
         """
-        remote = open_url(
-            self.address,
-            protocol = "dap2",
-            session  = self.connection()
+        remote = self.described()
+        found  = self.boxed(reach, remote)
+        asked  = found.asked
+        answer = self.requested(
+            [
+                name + "".join(
+                    f"[{run.start}:{run[-1]}]"
+                    for run in (
+                        asked.lines if dimension == "num_lines" else asked.pixels[""]
+                        for dimension in remote[name].dims
+                    )
+                )
+                for name in names
+            ],
+            remote
         )
-        lines  = self.crossing(reach=reach, remote=remote)
-        stored = Dataset(
-            {name: self.copied(lines=lines, variable=remote[name]) for name in names},
+
+        Dataset(
+            {name: self.copied(answer[name]) for name in names},
             attrs = {
                 "cycle_number"    : self.cycle_number,
                 "pass_number"     : self.pass_number,
-                "product_version" : str(
-                    remote.attributes["product_version"]
-                )
+                "product_version" : str(remote.attributes["product_version"])
             }
+        ).isel(num_lines=slice(None if found.lines else 0)).to_netcdf(
+            path,
+            engine = "h5netcdf"
         )
-
-        stored.to_netcdf(path, engine="h5netcdf")
 
         return path
 
@@ -289,14 +351,12 @@ class AvisoSubset(Parts):
 
     kind: ClassVar[str] = "Level 3 Unsmoothed"
 
-    pace: ClassVar[tuple[float, float]] = (22, 121)
+    pace: ClassVar[tuple[float, float]] = (13, 115)
     """
-    The megabytes one pass's part takes beside the seconds one request
-    spends fetching it, measured on cycle 52, pass 270 within the default
-    reach of 10 km.
+    The megabytes one pass's request downloads beside the seconds it spends
+    fetching them, measured on cycle 52, pass 270 within the default reach
+    of 50 km, which its part holds in about 2.2 MB once compressed.
     """
-
-    threads: ClassVar[int] = 4
 
     version: Identifier = "3.0"
     """
@@ -328,33 +388,35 @@ class AvisoSubset(Parts):
         Fetches each of `passes` into a `.partial` directory inside the
         fetch's own, `threads` requests at once, moving each part into place
         through `keep` once it is whole, so a failed request leaves nothing
-        under the pass's own name and stopping partway leaves nothing at
-        all.
+        under the pass's own name and stopping partway cancels every pass
+        not yet started and leaves nothing at all.
 
         Yields:
             Each pass beside `None` once its part sits in the directory, or
             beside the error that stopped it.
         """
-        names = AvisoSampleSchema.stored()
-
-        with self.partial() as scratch, ThreadPoolExecutor(threads) as workers:
+        with self.partial() as scratch:
+            workers = ThreadPoolExecutor(threads)
             pending = {
                 workers.submit(
                     found.subset,
-                    names,
+                    self.variables,
                     scratch / found.name,
                     self.reach
                 ): found
                 for found in passes
             }
 
-            for future in as_completed(pending):
-                found = pending[future]
+            try:
+                for future in as_completed(pending):
+                    found = pending[future]
 
-                if future.exception() is None:
-                    self.keep(found, future.result())
+                    if future.exception() is None:
+                        self.keep(found, future.result())
 
-                yield found, future.exception()
+                    yield found, future.exception()
+            finally:
+                workers.shutdown(cancel_futures=True)
 
     @classmethod
     def over(

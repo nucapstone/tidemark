@@ -11,7 +11,7 @@ pass back through `Subset` and measures each gauge from it on the sphere
 """
 
 from abc                import abstractmethod
-from collections.abc    import Callable, Iterable, Iterator, Sequence, Sized
+from collections.abc    import Callable, Collection, Iterable, Iterator, Mapping, Sequence, Sized
 from concurrent.futures import Executor, FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib         import contextmanager, suppress
 from datetime           import datetime
@@ -19,18 +19,19 @@ from earthaccess        import __auth__, download, search_data
 from enum               import StrEnum
 from functools          import cache
 from h5netcdf           import File
+from itertools          import repeat
 from more_itertools     import map_reduce
-from numpy              import array, cos, degrees, flatnonzero, ndarray, radians, zeros
+from numpy              import array, cos, cumsum, degrees, flatnonzero, ndarray, radians, split, zeros
 from operator           import attrgetter
 from pathlib            import Path
-from polars             import DataFrame, Expr, Int64, Series, String, col, concat
+from polars             import DataFrame, Expr, Int64, Series, String, col, concat, scan_parquet
 from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
 from requests           import HTTPError, Response, Session
 from requests.adapters  import HTTPAdapter, Retry
 from resource           import RLIMIT_NOFILE, getrlimit, setrlimit
 from shutil             import rmtree
-from typing             import ClassVar, Protocol, Self
-from xarray             import Dataset, concat as combined, decode_cf, open_datatree
+from typing             import ClassVar, NamedTuple, Protocol, Self
+from xarray             import DataTree, Dataset, concat as combined, decode_cf, open_datatree
 from xml.etree.ElementTree import Element, fromstring
 
 from tidemark.gauges.catalog  import Catalog
@@ -318,6 +319,36 @@ class Listing(RootModel[list[Granule]]):
         return cls(sorted(newest.values(), key=attrgetter("start")))
 
 
+class Window(NamedTuple):
+    """
+    The lines of a pass and the pixels of each of its groups holding every
+    sample within reach of a gauge, as `Reach.windowed` finds them.
+    """
+
+    lines: range
+    """
+    The run of lines, which every group shares.
+    """
+
+    pixels: Mapping[str, range]
+    """
+    The run of pixels of each group, under the group's path, which is empty
+    for the root.
+    """
+
+    @property
+    def asked(self) -> Self:
+        """
+        Gives the window a request names, holding the first line or pixel
+        in place of each run holding none, since a DAP slice names one at
+        least.
+        """
+        return Window(
+            self.lines or range(1),
+            {group: run or range(1) for group, run in self.pixels.items()}
+        )
+
+
 class OpendapPass(Fetched):
     """
     One pass as PO.DAAC's OPeNDAP service describes it in its DAP4 metadata
@@ -391,19 +422,28 @@ class OpendapPass(Fetched):
 
             raise
 
-    def constraint(self, lines: range) -> str:
+    def constraint(self, names: Collection[str], window: Window) -> str:
         """
-        Writes the DAP4 constraint naming every variable the DMR names on
-        `lines`, which slices the `num_lines` dimension of each group once,
-        every slice ahead of the first variable, as DAP4 sets out for a
-        shared dimension and as the service refuses otherwise, and then
-        names each variable, since the service refuses a constraint naming
-        none.
-        """
-        sliced = f"num_lines=[{lines.start}:{lines[-1]}]"
+        Writes the DAP4 constraint naming each variable the DMR names whose
+        own name `names` lists, on the lines and the pixels of `window`.
 
+        It slices the `num_lines` and the `num_pixels` dimension of each
+        group once, every slice ahead of the first variable, as DAP4 sets
+        out for a shared dimension and as the service refuses otherwise, so
+        a variable without pixels, such as `time`, takes its lines alone.
+        """
         return ";".join(
-            [*(f"{group}/{sliced}" for group in self.groups), *self.variables]
+            [
+                *(
+                    f"{group}/{dimension}=[{run.start}:{run[-1]}]"
+                    for group, pixels in window.pixels.items()
+                    for dimension, run in (
+                        ("num_lines", window.lines),
+                        ("num_pixels", pixels)
+                    )
+                ),
+                *(path for path in self.variables if path.rpartition("/")[2] in names)
+            ]
         )
 
     @classmethod
@@ -499,15 +539,15 @@ class OpendapPass(Fetched):
 
         return session
 
-    def subset(self, lines: range, path: Path) -> Path:
+    def subset(self, names: Collection[str], path: Path, window: Window) -> Path:
         """
-        Writes the service's NetCDF-4 response holding every variable the
-        DMR names on `lines` to `path`.
+        Writes the service's NetCDF-4 response holding each variable `names`
+        lists on `window` to `path`, as `constraint` names them.
 
         Returns:
             `path`, once the response is written.
         """
-        return self.written(self.constraint(lines), path, self.url)
+        return self.written(self.constraint(names, window), path, self.url)
 
     @classmethod
     def written(cls, constraint: str, path: Path, url: str) -> Path:
@@ -643,24 +683,6 @@ class Reach(Request):
             & (east <= box.east)
         )
 
-    def lines(self, latitude: ndarray, longitude: ndarray) -> range:
-        """
-        Finds the run of lines of a pass that crosses `box`, from the first
-        line holding a pixel `covers` marks to the last. A response from
-        PO.DAAC's OPeNDAP service can hold one run alone, since the service
-        refuses the disjoint runs DAP4 allows.
-
-        Args:
-            latitude  : Latitudes in decimal degrees, one row per line.
-            longitude : Longitudes in decimal degrees, in the same shape.
-
-        Returns:
-            The run, holding no line where no pixel sits inside the box.
-        """
-        crossing = flatnonzero(self.covers(latitude, longitude).any(axis=1))
-
-        return range(crossing[0], crossing[-1] + 1) if crossing.size else range(0)
-
     def near(self, latitude: ndarray, longitude: ndarray) -> ndarray:
         """
         Marks each position within `meters` of a gauge, reading the
@@ -689,11 +711,97 @@ class Reach(Request):
 
         return near
 
+    @staticmethod
+    def run(marked: ndarray) -> range:
+        """
+        Finds the run from the first position `marked` holds to the last.
+
+        Returns:
+            The run, holding none where `marked` holds no position.
+        """
+        found = flatnonzero(marked)
+
+        return range(found[0], found[-1] + 1) if found.size else range(0)
+
+    @staticmethod
+    def spread(found: range, stride: int, total: int) -> range:
+        """
+        Reads a run `found` on positions `stride` apart back onto the full
+        grid of `total` lines or pixels, reaching one stride before its
+        first and one past its last, held inside the grid, so a line or a
+        pixel between two positions read is kept.
+
+        Returns:
+            The run on the full grid, empty where `found` is.
+        """
+        if not found:
+            return found
+
+        return range(
+            max(found.start * stride - stride + 1, 0),
+            min(found.stop * stride, total)
+        )
+
     def widened(self, meters: float) -> Self:
         """
         Builds the reach around the same gauges extended by `meters`.
         """
         return self.model_copy(update={"meters": self.meters + meters})
+
+    def windowed(
+        self,
+        latitude  : ndarray,
+        longitude : ndarray,
+        stride    : int,
+        widths    : Mapping[str, int],
+        *,
+        lines     : int,
+        boxed     : bool = False
+    ) -> Window:
+        """
+        Finds the window of a pass holding every sample within reach of
+        a gauge, from the positions of every `stride`th pixel on every
+        `stride`th line, with the pixels of each group laid side by side.
+
+        A position counts where it sits within the reach widened by
+        `Variant.SPACING`, which keeps a sample of the 250 meter grid
+        lying between two positions read and the 2 km pixel a sample at the
+        reach's edge takes its corrections from. Under `boxed`, the lines
+        run instead from the first holding a position inside `box` to the
+        last, as `covers` marks them. Each run reaches one stride past its
+        first and its last position, as `spread` reads it. A response from
+        PO.DAAC's OPeNDAP service can hold one run alone on each dimension,
+        since the service refuses the disjoint runs DAP4 allows.
+
+        Args:
+            latitude  : Latitudes in decimal degrees, one row per line read.
+            longitude : Longitudes in decimal degrees, in the same shape.
+            stride    : The lines and the pixels of the full grid one
+                        position read stands for.
+            widths    : The pixels each group holds on the full grid, under
+                        the group's path, in the order the groups are laid
+                        side by side.
+            lines     : The lines the full grid holds.
+            boxed     : Whether the lines are those crossing `box`.
+
+        Returns:
+            The window on the full grid.
+        """
+        near  = self.widened(Variant.SPACING).near(latitude, longitude)
+        lined = self.covers(latitude, longitude) if boxed else near
+        read  = [len(range(0, width, stride)) for width in widths.values()]
+
+        return Window(
+            self.spread(self.run(lined.any(axis=1)), stride, lines),
+            {
+                group: self.spread(self.run(columns), stride, width)
+                for (group, width), columns in zip(
+                    widths.items(),
+                    split(near.any(axis=0), cumsum(read)[:-1]),
+                    strict = True
+                )
+            }
+        )
 
 
 class Parts(Request):
@@ -737,8 +845,8 @@ class Parts(Request):
     @abstractmethod
     def pace(self) -> tuple[float, float]:
         """
-        Estimates the megabytes one pass's part takes beside the seconds one
-        request spends fetching it.
+        Estimates the megabytes one pass's request downloads beside the
+        seconds it spends fetching them.
         """
 
     @property
@@ -771,13 +879,18 @@ class Parts(Request):
 
     def absent[T: Named](self, listing: Iterable[T]) -> list[T]:
         """
-        Separates out the passes of `listing` the fetch's directory does not
-        hold a part of yet.
+        Separates out the passes of `listing` the fetch's directory does
+        not hold a part of yet, which is every one of them where its
+        `manifest.json` records another fetch, since `prepare` then empties
+        the directory, which this leaves as it stands.
 
         Returns:
             Each listed pass whose part is missing, which is what the fetch
             still requests.
         """
+        if not Store.matches(self.directory, self):
+            return list(listing)
+
         return [
             found for found in listing if not (self.directory / found.name).is_file()
         ]
@@ -966,19 +1079,57 @@ class Parts(Request):
             time      = col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC")
         )
 
-    def write(self, cores: Executor) -> DataFrame:
+    def staged(self, path: Path, scratch: Path) -> int:
         """
-        Reads every part the directory holds into one table, reading the
-        parts on `cores` at once, and writes the table to `table`.
+        Reads the samples of the part at `path` through `read`, checks
+        them against `schema`, widening a type the part holds narrower than
+        `schema` declares, and writes them into `scratch` under the part's
+        name.
 
         Returns:
-            One row per sample within reach of a gauge across every pass,
-            checked against `schema`.
+            How many samples the part holds.
         """
-        samples = self.gathered(cores, self.read, self.schema)
-        samples.write_parquet(self.table)
+        samples = self.schema.validate(
+            concat([self.schema.empty(), self.read(path)], how="vertical_relaxed")
+        )
+        samples.write_parquet(scratch / f"{path.stem}.parquet")
 
-        return samples
+        return samples.height
+
+    @computed_field
+    @property
+    def variables(self) -> list[str]:
+        """
+        Names every variable a part keeps, the ones `schema` reads, which
+        the manifest records, so a table reading another variable empties
+        the directory and the next fetch requests every pass again.
+        """
+        return sorted(self.schema.stored())
+
+    def write(self, cores: Executor) -> list[int]:
+        """
+        Reads every part the directory holds on `cores` at once, each into
+        a file of its own inside the `.partial` directory, and streams those
+        files in the order of `passes` into the table at `table`, so no more
+        than one part's samples sit in memory in any one process.
+
+        Returns:
+            How many samples each part holds, in the order of `passes`.
+        """
+        with self.partial() as scratch:
+            counts = list(
+                cores.map(self.staged, self.passes, repeat(scratch), chunksize=16)
+            )
+            concat(
+                [
+                    self.schema.empty().lazy(),
+                    *(scan_parquet(
+                        scratch / f"{path.stem}.parquet"
+                    ) for path in self.passes)
+                ]
+            ).sink_parquet(self.table)
+
+        return counts
 
 
 class Subset(Parts):
@@ -986,12 +1137,12 @@ class Subset(Parts):
     What a SWOT fetch keeps, written as the `manifest.json` of the directory
     it fills beside one part per pass and the table of their samples.
 
-    Each part holds every variable on the run of lines of a pass that
-    crosses the box around the gauges, as PO.DAAC's OPeNDAP service writes
-    it, or cut from the whole pass PO.DAAC's archive serves wherever the
-    service does not serve the pass. A reach of another distance, or a gauge
-    past the box, empties the directory, and the next fetch fetches every
-    pass again.
+    Each part holds the variables `variables` names on the window of a
+    pass holding every sample within reach of a gauge, as PO.DAAC's OPeNDAP
+    service writes it, or cut from the whole pass PO.DAAC's archive serves
+    wherever the service does not serve the pass. A reach of another
+    distance, a gauge past the box, or a table reading another variable
+    empties the directory, and the next fetch fetches every pass again.
     """
 
     short_name: Identifier
@@ -1040,16 +1191,18 @@ class Subset(Parts):
     @property
     def pace(self) -> tuple[float, float]:
         """
-        Estimates what one pass's part costs, from the parts of three passes
-        of cycle 54 fetched within the default reaches, 1.3 MB in 11 seconds
-        on one connection for a file on the 2 km grid and 15 MB in 25
-        seconds for the Unsmoothed file.
+        Estimates what one pass's request costs within the default reaches
+        of 50 km, timed on cycle 52, pass 7 on one connection at 18 seconds
+        for the Expert file and 27 for the Unsmoothed file. Its size is the
+        mean across every pass, 0.2 MB for the Expert file and 3.7 MB for
+        the Unsmoothed, from the window of each Expert part fetched and the
+        bytes a sample of each file's response takes.
 
         Returns:
-            The megabytes the part takes beside the seconds one request
-            spends fetching it.
+            The megabytes the request downloads beside the seconds it spends
+            fetching them.
         """
-        return (15, 25) if self.variant is Variant.UNSMOOTHED else (1.3, 11)
+        return (3.7, 27) if self.variant is Variant.UNSMOOTHED else (0.2, 18)
 
     @property
     def schema(self) -> type[SampleSchema | UnsmoothedSampleSchema]:
@@ -1138,16 +1291,15 @@ class Subset(Parts):
             strategy         = "nearest"
         ).drop("line")
 
-    def crossing(self, scratch: Path, served: Sequence[Granule]) -> range:
+    def crossing(self, scratch: Path, served: Sequence[Granule]) -> Window:
         """
-        Finds the run of lines crossing the box that every pass in `served`
-        shares, as `lookup` groups them, from the positions the service
-        answers with for the first of them it serves.
+        Finds the window holding every sample within reach of a gauge that
+        every pass in `served` shares, as `lookup` groups them, from the
+        positions the service answers with for the first of them it serves.
 
         The positions are those of every pixel 2 km apart on every line 2 km
-        apart, as `Variant.stride` sets for the file, so the run reaches one
-        stride before the first line holding a pixel inside the box and one
-        stride past the last, short of each end of the pass.
+        apart, as `Variant.stride` sets for the file, which `windowed` reads
+        back onto the full grid of each group.
 
         Args:
             scratch : The directory the positions are written into.
@@ -1155,7 +1307,7 @@ class Subset(Parts):
                       the service.
 
         Returns:
-            The run, as `Reach.lines` finds it on the full grid.
+            The window, as `windowed` finds it.
 
         Raises:
             OSError  : The last failure where a pass the service serves
@@ -1169,22 +1321,23 @@ class Subset(Parts):
         for granule in served:
             try:
                 described = OpendapPass.described(granule.opendap)
-                found     = self.reach.lines(
-                    *self.positions(
-                        described.located(scratch / f"positions-{granule.name}", stride)
-                    )
+                positions = self.positions(
+                    described.located(scratch / f"positions-{granule.name}", stride)
                 )
             except Unserved:
                 continue
             except OSError as error:
                 failure = error
             else:
-                total = described.sizes[f"{described.groups[0]}/num_lines"]
-
-                return range(
-                    max(found.start * stride - stride + 1, 0),
-                    min(found.stop * stride, total)
-                ) if found else found
+                return self.windowed(
+                    *positions,
+                    stride,
+                    {
+                        group: described.sizes[f"{group}/num_pixels"]
+                        for group in self.variant.groups
+                    },
+                    lines = described.sizes[f"{self.variant.groups[0]}/num_lines"]
+                )
 
         raise failure or Unserved(
             f"PO.DAAC's OPeNDAP service serves no pass on the track of {served[0].name}"
@@ -1195,11 +1348,11 @@ class Subset(Parts):
         Writes the part of the pass at `whole` that lies within reach of a
         gauge beside it, and removes the file it was cut from.
 
-        The part keeps every group and every variable, stored as the product
-        stores it, on the run of lines `Reach.lines` finds crossing the box
-        around the gauges, compressed as the product's own files are, with
-        deflate at level 4 and the byte shuffle. A pass with no such line is
-        written holding none, so a later fetch counts it as present.
+        The part keeps each variable `variables` names in every group,
+        stored as the product stores it, on the window `windowed` finds,
+        compressed as the product's own files are, with deflate at level 4
+        and the byte shuffle. A pass with no such line is written holding
+        none, so a later fetch counts it as present.
 
         Args:
             granule : The pass `whole` holds.
@@ -1212,6 +1365,7 @@ class Subset(Parts):
         """
         part       = whole.with_name(f"part-{granule.name}")
         compressed = {"compression": "gzip", "compression_opts": 4, "shuffle": True}
+        latitude, longitude = self.positions(whole)
 
         with open_datatree(
             whole,
@@ -1219,9 +1373,30 @@ class Subset(Parts):
             engine         = "h5netcdf",
             mask_and_scale = False
         ) as stored:
-            kept = stored.isel(
-                missing_dims = "ignore",
-                num_lines    = self.reach.lines(*self.positions(whole))
+            window = self.windowed(
+                latitude,
+                longitude,
+                1,
+                {
+                    group: stored[group or "/"].sizes["num_pixels"]
+                    for group in self.variant.groups
+                },
+                lines = latitude.shape[0]
+            )
+            kept = DataTree.from_dict(
+                {
+                    node.path: (dataset := node.to_dataset(inherit=False)).drop_vars(
+                        set(dataset.variables).difference(self.variables)
+                    ).isel(
+                        missing_dims = "ignore",
+                        num_lines    = window.lines,
+                        num_pixels   = window.pixels.get(
+                            node.path.rstrip("/"),
+                            slice(None)
+                        )
+                    )
+                    for node in stored.subtree
+                }
             ).load()
 
         for node in kept.subtree:
@@ -1237,43 +1412,42 @@ class Subset(Parts):
 
     def downloaded(
         self,
-        crossing : Future[range] | None,
+        crossing : Future[Window] | None,
         granule  : Granule,
         scratch  : Path
-    ) -> tuple[range, Path]:
+    ) -> tuple[Path, Window]:
         """
         Fetches one pass into `scratch` through PO.DAAC's OPeNDAP service
         wherever the pass's UMM record names an address there, and whole
         from PO.DAAC's archive otherwise.
 
-        The service's response holds every variable the pass's DMR names
-        on the run of lines `crossing` finds for it, or on the pass's first
-        line where that run holds none. A pass the service answers with a
-        404, or one whose lookup the service serves no pass of, downloads
-        whole.
+        The service's response holds each variable `variables` names on the
+        window `crossing` finds for the pass, as `Window.asked` names it. A
+        pass the service answers with a 404, or one whose lookup the service
+        serves no pass of, downloads whole.
 
         Args:
-            crossing : The lookup `Subset.crossing` runs for the lines
-                       crossing the box that the pass waits on, as `lookup`
-                       names it, or `None` where no pass sharing it names
-                       an address.
+            crossing : The lookup `Subset.crossing` runs for the window the
+                       pass waits on, as `lookup` names it, or `None` where
+                       no pass sharing it names an address.
             granule  : The pass to fetch, none of it present yet.
             scratch  : The directory the pass is written into.
 
         Returns:
-            The run of lines the file holds as the part keeps them, which holds
-            none where `cut` makes the part out of the file, beside the file.
+            The file, beside the window it holds as the part keeps it, which
+            holds no line where `cut` makes the part out of the file.
         """
         if granule.opendap is not None:
             with suppress(Unserved):
-                lines = crossing.result()
+                window = crossing.result()
 
-                return lines, OpendapPass.described(granule.opendap).subset(
-                    lines or range(1),
-                    scratch / granule.name
-                )
+                return OpendapPass.described(granule.opendap).subset(
+                    self.variables,
+                    scratch / granule.name,
+                    window.asked
+                ), window
 
-        return range(0), self.whole(granule, scratch)
+        return self.whole(granule, scratch), Window(range(0), {})
 
     def fetched(
         self,
@@ -1287,7 +1461,7 @@ class Subset(Parts):
         settles each on `cores` as it lands, and moves each part into place
         through `keep`.
 
-        The run of lines crossing the box is found once for each lookup
+        The window within reach of a gauge is found once for each lookup
         `lookup` names, before any pass waiting on it is requested. Parts
         are settled on processes, because h5py holds one lock per process
         across every HDF5 call and would run cuts on threads one at a time.
@@ -1344,10 +1518,10 @@ class Subset(Parts):
 
     def lookup(self, granule: Granule) -> Track | str:
         """
-        Names the lookup of the lines crossing the box that `granule` waits
-        on, which is its track on a file whose grid `Variant.fixed` holds
-        in place, since every pass on one track then crosses the box on the
-        same lines, and the pass itself on any other file.
+        Names the lookup of the window that `granule` waits on, which is
+        its track on a file whose grid `Variant.fixed` holds in place, since
+        every pass on one track then crosses the box on the same lines, and
+        the pass itself on any other file.
         """
         return granule.track if self.variant.fixed else granule.name
 
@@ -1428,12 +1602,12 @@ class Subset(Parts):
 
         return sides["latitude"].values, sides["longitude"].values
 
-    def settled(self, granule: Granule, lines: range, path: Path) -> Path:
+    def settled(self, granule: Granule, path: Path, window: Window) -> Path:
         """
         Makes the part of `granule` out of the file `downloaded` wrote at
         `path`, keeping a response of the service as it stands once it opens
-        holding as many lines as `lines` in every group, and cutting the
-        file where `lines` holds none.
+        holding as many lines as `window` in every group, and cutting the
+        file where `window` holds no line.
 
         Returns:
             The part, in the directory `path` sat in.
@@ -1444,16 +1618,16 @@ class Subset(Parts):
             ValueError : When a group of the response holds another number
                          of lines.
         """
-        if not lines:
+        if not window.lines:
             return self.cut(granule, path)
 
         with File(path, "r") as response:
             held = [response[f"{group}/time"].shape[0] for group in self.variant.groups]
 
-        if mismatched := [count for count in held if count != len(lines)]:
+        if mismatched := [count for count in held if count != len(window.lines)]:
             raise ValueError(
                 f"The response for {granule.name} holds {mismatched[0]:,} lines where "
-                f"{len(lines):,} were requested"
+                f"{len(window.lines):,} were requested"
             )
 
         return path
@@ -1465,7 +1639,7 @@ class Subset(Parts):
         scratch   : Path
     ) -> dict[Future, Granule]:
         """
-        Submits each lookup of the lines crossing the box that the passes in
+        Submits each lookup of the window within reach that the passes in
         `granules` the service serves wait on to `downloads`, one for each
         key `lookup` names, keeping the order of `granules` within each, and
         then every pass, so each lookup starts ahead of the passes waiting
@@ -1536,6 +1710,16 @@ class Subset(Parts):
         """
         return self.gathered(cores, self.track, TrackSchema)
 
+    @computed_field
+    @property
+    def variables(self) -> list[str]:
+        """
+        Names every variable a part keeps, the ones `schema` reads beside
+        the ones `TrackSchema` reads off the nadir track, which the manifest
+        records.
+        """
+        return sorted({*self.schema.stored(), *TrackSchema.held(Held.VARIABLE)})
+
     def whole(self, granule: Granule, scratch: Path) -> Path:
         """
         Downloads the whole of one pass from PO.DAAC's archive into
@@ -1554,6 +1738,30 @@ class Subset(Parts):
         )
 
         return Path(path)
+
+    def windowed(
+        self,
+        latitude  : ndarray,
+        longitude : ndarray,
+        stride    : int,
+        widths    : Mapping[str, int],
+        *,
+        lines     : int
+    ) -> Window:
+        """
+        Finds the window of a pass a part keeps, as `Reach.windowed` finds
+        it from the positions it is given, where a part of a file on the 2
+        km grid keeps every line crossing the box, since the pass schedule
+        reads the nadir track off that file across the whole box.
+        """
+        return self.reach.windowed(
+            latitude,
+            longitude,
+            stride,
+            widths,
+            boxed = self.variant.stride == 1,
+            lines = lines
+        )
 
 
 class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -1635,27 +1843,25 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         absent  : Sized,
         failed  : Sized,
         listing : Sized,
-        samples : DataFrame,
+        samples : Sequence[int],
         subset  : Parts
     ) -> Self:
         """
         Counts what a fetch of `subset` did, from the passes `listing`
-        named, the ones it found `absent`, the ones that `failed`, and the
-        `samples` it wrote.
+        named, the ones it found `absent`, the ones that `failed`, and how
+        many `samples` it wrote of each part.
 
         Returns:
             The tally, where a listed pass that failed counts toward neither
             the empty passes nor the kept ones.
         """
-        passes = samples.select("cycle_number", "pass_number").n_unique()
-
         return cls(
-            empty   = len(listing) - len(failed) - passes,
+            empty   = len(listing) - len(failed) - sum(map(bool, samples)),
             failed  = len(failed),
             fetched = len(absent) - len(failed),
             kept    = len(listing) - len(absent),
             listed  = len(listing),
             reach   = subset.reach,
-            samples = samples.height,
+            samples = sum(samples),
             table   = subset.table
         )

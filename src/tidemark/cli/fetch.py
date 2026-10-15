@@ -260,8 +260,8 @@ class Planned:
     @property
     def gigabytes(self) -> float:
         """
-        Estimates the gigabytes the missing parts take, at the size per part
-        `pace` gives.
+        Estimates the gigabytes fetching the missing parts downloads, at the
+        size per request `pace` gives.
         """
         return len(self.absent) * self.subset.pace[0] / 1000
 
@@ -307,8 +307,8 @@ def swot(
         int,
         Parameter(
             help = (
-                "How many requests to PO.DAAC's OPeNDAP service are in flight at "
-                "once."
+                "How many requests to PO.DAAC's OPeNDAP service or AVISO's DAP2 "
+                "service are in flight at once."
             )
         )
     ] = 64,
@@ -330,29 +330,31 @@ def swot(
     For `l2`, it lists every pass of the collection the settings name
     through NASA Earthdata, from the first the collection holds to the
     newest, requests each pass `data/swot/` does not hold yet from PO.DAAC's
-    OPeNDAP service, asking for its lines that cross the box around the
-    gauges, and downloads whole from PO.DAAC's archive and cuts each pass
-    the service does not serve. It fetches the file the settings name first,
-    the Expert file by default, within `reach_m` of a gauge, and then the
-    Unsmoothed file within `unsmoothed_reach_m`, whose samples take the
-    terms of each correction from the Expert sample nearest them. Every
-    request goes through the login `tidemark login earthdata` saved, or
-    through that command's prompt where none is saved.
+    OPeNDAP service, asking for the lines and the pixels within reach of
+    a gauge of each variable its table reads, and downloads whole from
+    PO.DAAC's archive and cuts each pass the service does not serve. It
+    fetches the file the settings name first, the Expert file by default,
+    within `reach_m` of a gauge, and then the Unsmoothed file within
+    `unsmoothed_reach_m`, whose samples take the terms of each correction
+    from the Expert sample nearest them. Every request goes through the
+    login `tidemark login earthdata` saved, or through that command's prompt
+    where none is saved.
 
     For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on
     a track whose swath covers a gauge from AVISO's THREDDS catalog, taking
     the reprocessed file of a pass wherever one sits beside its forward
-    file, and requests the lines of each that cross the box through the
-    server's DAP2 service with the login `tidemark login aviso` saved, which
-    only this level needs.
+    file, and requests the lines and the pixels of each within reach through
+    the server's DAP2 service with the login `tidemark login aviso` saved,
+    which only this level needs.
 
     It lists every file before it requests any pass, and where the passes
     still missing come to a gigabyte or more, it names each file's passes,
-    their size, and the time they take, then asks at the terminal whether to
-    fetch them, which `--yes` answers ahead of time. A fetch of every file
-    from nothing comes to about 24 GB and four hours, most of them spent on
-    AVISO's Level 3 passes. It refuses outright where a file provider such
-    as iCloud Drive syncs `data/`, which would upload every pass.
+    their size, and the time they take, then asks at the terminal whether
+    to fetch them, which `--yes` answers ahead of time, and empties
+    no directory before the answer. A fetch of every file from nothing
+    downloads about 9 GB, most of it the Level 3 passes. It refuses outright
+    where a file provider such as iCloud Drive syncs `data/`, which would
+    upload every pass.
 
     Prints, for each file of each level, how many passes it listed, fetched,
     and kept, and how many samples it wrote and where, and exits 1 when:
@@ -404,12 +406,13 @@ def swot(
         cli().error_console.print(
             f"A file provider such as iCloud Drive syncs {folder}, which holds "
             f"{Store().root}, so nothing was fetched, since the sync would upload "
-            "every pass. Leave the clone out of the sync with `xattr -w "
-            f"com.apple.fileprovider.ignore#P 1 '{folder}'`, or clone outside it."
+            "every pass. Leave the data folder out of the sync with `xattr -w "
+            f"com.apple.fileprovider.ignore#P 1 '{Store().root}'`, or clone outside "
+            "it."
         )
         return 1
 
-    listings = {Level.L2: partial(level2, threads), Level.L3: level3}
+    listings = {Level.L2: partial(level2, threads), Level.L3: partial(level3, threads)}
     listed   = [
         plan
         for level in Level
@@ -470,9 +473,10 @@ def declined(planned: list[Planned], yes: bool) -> int | None:
 
 def fetched(plan: Planned) -> int | str:
     """
-    Fetches every pass `plan` lacks, settling each Level 2 part on a pool
-    of processes, and writes the file's samples table from every part its
-    directory holds.
+    Fetches every pass `plan` lacks into the file's directory, which
+    `Parts.prepare` empties first where its manifest records another fetch,
+    settling each Level 2 part on a pool of processes, and writes the file's
+    samples table from every part the directory holds.
 
     Returns:
         The tally line, or 1 where every pass failed to fetch or a pass
@@ -483,6 +487,8 @@ def fetched(plan: Planned) -> int | str:
 
     if plan.absent and plan.login is not None:
         plan.login()
+
+    subset.prepare()
 
     with ProcessPoolExecutor() as cores:
         with bars(console, shown=bool(plan.absent) and console.is_terminal) as progress:
@@ -556,14 +562,14 @@ def level2(threads: int) -> Iterator[Planned | int]:
             yield 1
             continue
 
-        subset.prepare()
         yield Planned(subset.absent(listing), listing, login, subset, threads)
 
 
-def level3() -> Iterator[Planned | int]:
+def level3(threads: int) -> Iterator[Planned | int]:
     """
     Lists every pass of AVISO's SWOT Level 3 Unsmoothed product on a track
-    whose swath covers a gauge, which `swot` runs for `l3`.
+    whose swath covers a gauge, which `swot` runs for `l3`, to be fetched
+    `threads` requests at once.
 
     Yields:
         The plan of the file, or 1 where the catalog lists no pass or does
@@ -595,5 +601,4 @@ def level3() -> Iterator[Planned | int]:
         yield 1
         return
 
-    subset.prepare()
-    yield Planned(subset.absent(listing), listing, None, subset, AvisoSubset.threads)
+    yield Planned(subset.absent(listing), listing, None, subset, threads)

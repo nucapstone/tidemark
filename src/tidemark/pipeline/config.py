@@ -333,16 +333,15 @@ class PipelineConfig(
     but Bar Harbor's, which sits on mean lower low water.
     """
 
-    unsmoothed_reach_m: Meters = 10_000
+    unsmoothed_reach_m: Meters = 50_000
     """
     The distance in meters from a gauge within which a fetch keeps a SWOT
     sample of a file on the 250 meter grid, meaning PO.DAAC's Level 2
     Unsmoothed file and AVISO's Level 3 Unsmoothed product, which bounds
-    `radius_m` as well. The default of 10,000 meters holds every sample
-    within the 10 km Vega-Gimenez and colleagues required a pass to hold
-    valid data within, where
-    the 50 km of `reach_m` would keep about 200,000 samples of each pass,
-    nearly all of them offshore.
+    `radius_m` as well. The default of 50,000 meters is the radius
+    Vega-Gimenez and colleagues took their median within for this product as
+    for the 2 km one, where a pass counted only if it held valid data within
+    10 km.
     """
 
     @classmethod

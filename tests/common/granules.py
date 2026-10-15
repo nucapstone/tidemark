@@ -458,23 +458,23 @@ def packed(
 
 
 def requested(constraint: str, *, clipped: bool) -> tuple[
-    dict[str, slice], dict[str, list[str]], dict[str, dict[str, slice]]
+    dict[str, dict[str, slice]], dict[str, list[str]], dict[str, dict[str, slice]]
 ]:
     """
-    Reads a DAP4 constraint into the line slice it gives each group's
-    `num_lines`, the variables it names in each group, and the strided
+    Reads a DAP4 constraint into the slice it gives each group's `num_lines`
+    and `num_pixels`, the variables it names in each group, and the strided
     lines and pixels it gives a group's variables, ending each line slice
     one line short where `clipped` is set. A constraint either slices the
-    `num_lines` of each group and then names its variables, or names each
-    variable beside a slice of its own lines and pixels, as a request for
-    the positions does.
+    shared dimensions of each group and then names its variables, or names
+    each variable beside a slice of its own lines and pixels, as a request
+    for the positions does.
 
     Returns:
         The three mappings, each keyed by the group's path.
     """
-    lines : dict[str, slice]            = {}
-    names : dict[str, list[str]]        = {}
-    cells : dict[str, dict[str, slice]] = {}
+    shared : dict[str, dict[str, slice]] = {}
+    names  : dict[str, list[str]]        = {}
+    cells  : dict[str, dict[str, slice]] = {}
 
     for clause in constraint.split(";"):
         path, _, bounds = clause.partition("=")
@@ -482,8 +482,11 @@ def requested(constraint: str, *, clipped: bool) -> tuple[
         group, _, name  = path.rpartition("/")
 
         if bounds:
-            first, last  = map(int, bounds.strip("[]").split(":"))
-            lines[group] = slice(first, last + (not clipped))
+            first, last = map(int, bounds.strip("[]").split(":"))
+            shared.setdefault(group, {})[name] = slice(
+                first,
+                last + 1 - (clipped and name == "num_lines")
+            )
         else:
             names.setdefault(group, []).append(name)
 
@@ -499,7 +502,7 @@ def requested(constraint: str, *, clipped: bool) -> tuple[
                 )
             }
 
-    return lines, names, cells
+    return shared, names, cells
 
 
 def result(
@@ -636,12 +639,12 @@ def served(
         if short:
             return b"not a NetCDF file"
 
-        lines, names, cells = requested(constraint, clipped=clipped)
+        shared, names, cells = requested(constraint, clipped=clipped)
 
         answer = DataTree.from_dict(
             {
                 group or "/": stored[group or "/"].dataset[chosen].isel(
-                    cells.get(group, {"num_lines": lines.get(group, slice(None))}),
+                    cells.get(group, shared.get(group, {})),
                     missing_dims = "ignore"
                 ).load()
                 for group, chosen in names.items()
