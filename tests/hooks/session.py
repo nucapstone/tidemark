@@ -1,12 +1,16 @@
 """
 Pins what `hooks.session` adds when a session starts, how it names a missing
 entry where the `.claude` above the checkout holds no linked agents or
-skills, and how it resets the ledger of shown advisories.
+skills, how it resets the ledger of shown advisories, and how it records a
+clear and names the handoff files a clear or a compaction leaves to read.
 """
 
-from common.hooks import Payload
+from common.hooks import Payload, Project
+from os           import utime
 from pathlib      import Path
-from pytest       import MonkeyPatch, mark
+from pytest       import MonkeyPatch, mark, param
+from re           import fullmatch
+from time         import time
 
 from hooks.paths    import Checkout
 from hooks.protocol import Verdict
@@ -101,3 +105,145 @@ def test_session_names_no_entry_in_a_plain_clone(
     )
 
     assert Payload.session().verdict() == Verdict(advice=("session",))
+
+
+@mark.usefixtures("linked")
+def test_a_clear_records_its_time_the_transcript_it_left_and_the_title(
+    project: Project
+):
+    """
+    Pins the record a clear writes under the new session id, naming the
+    other transcript last written within a minute of the clear, as the one
+    the clear left behind.
+    """
+    left = project.logged("old.jsonl", {"type": "user"})
+    project.started("clear").verdict()
+    at, previous, title = (project.folder / "clears" / "s2").read_text().splitlines()
+
+    assert (
+        bool(fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", at)),
+        previous, title
+    ) == (True, str(left.resolve()), "tidemark")
+
+
+@mark.parametrize(
+    ("title", "label", "named"),
+    [
+        param("tidemark", "This session's handoff file", ["tidemark"], id="titled"),
+        param("", "The unread files", ["other", "tidemark"], id="untitled")
+    ]
+)
+@mark.usefixtures("linked")
+def test_a_clear_names_the_files_it_left_to_read(
+    label   : str,
+    named   : list[str],
+    project : Project,
+    title   : str
+):
+    """
+    Pins that a clear names the session's own handoff file where the session
+    carries a title, and every current file where it carries none, leaving
+    out a previous generation.
+    """
+    for name in ("other", "tidemark"):
+        project.handed(name, "2000-01-01T00:00:00Z")
+
+    (project.folder / "tidemark.prev.md").touch()
+    listed = ", ".join(f"`{project.folder / name}.md`" for name in named)
+
+    assert project.started("clear", title).verdict() == Verdict(
+        advice  = ("session", "handoff-clear"),
+        details = {"handoff-clear": f"{label}: {listed}."}
+    )
+
+
+@mark.parametrize(
+    ("written", "previous", "said"),
+    [
+        param(
+            "",
+            True,
+            "The last clear left the previous transcript `{}`.",
+            id = "no-file-and-a-previous-transcript"
+        ),
+        param(
+            "",
+            False,
+            "No previous transcript is recorded for the last clear.",
+            id = "no-file-and-no-previous-transcript"
+        ),
+        param(
+            "2999-01-01T00:00:00Z",
+            False,
+            "No previous transcript is recorded for the last clear.",
+            id = "only-a-file-written-after-the-clear"
+        )
+    ]
+)
+@mark.usefixtures("linked")
+def test_a_clear_leaving_no_file_to_read_is_lost(
+    previous : bool,
+    project  : Project,
+    said     : str,
+    written  : str
+):
+    """
+    Pins that a clear made before this session wrote any handoff file, or
+    after its only file was written, adds `handoff-lost` beside the previous
+    transcript recorded at the clear, or a sentence saying none was.
+    """
+    if written:
+        project.handed("tidemark", written)
+
+    left = project.logged("old.jsonl", {"type": "user"}).resolve() if previous else None
+
+    assert project.started("clear").verdict() == Verdict(
+        advice  = ("session", "handoff-lost"),
+        details = {"handoff-lost": said.format(left)}
+    )
+
+
+@mark.usefixtures("linked")
+def test_a_compaction_names_the_session_s_own_file(project: Project):
+    """
+    Pins that a compaction points the session back at its own handoff file,
+    whatever time the file was written, and records no clear.
+    """
+    written = project.handed("tidemark", "2999-01-01T00:00:00Z")
+    verdict = project.started("compact").verdict()
+
+    assert (verdict, (project.folder / "clears").exists()) == (
+        Verdict(
+            advice  = ("session", "handoff-compact"),
+            details = {"handoff-compact": f"This session's handoff file: `{written}`."}
+        ),
+        False
+    )
+
+
+@mark.parametrize("source", ["startup", "resume", "compact"])
+@mark.usefixtures("linked")
+def test_a_start_with_no_file_to_name_adds_no_handoff_advisory(
+    project : Project,
+    source  : str
+):
+    """
+    Pins that a fresh start, a resume, and a compaction with no file of the
+    session's add nothing about a handoff, since only a clear can lose one.
+    """
+    assert project.started(source).verdict() == Verdict(advice=("session",))
+
+
+@mark.usefixtures("linked")
+def test_a_start_removes_each_clear_recorded_more_than_a_week_ago(project: Project):
+    """
+    Pins that every start removes the clears recorded more than a week ago
+    and keeps the recent ones.
+    """
+    stale = project.cleared("old", "2000-01-01T00:00:00Z")
+    fresh = project.cleared("new", "2026-10-16T12:00:00Z")
+    month = time() - 30 * 86400
+    utime(stale, (month, month))
+    project.started("startup").verdict()
+
+    assert (stale.exists(), fresh.exists()) == (False, True)

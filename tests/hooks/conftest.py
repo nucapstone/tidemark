@@ -2,10 +2,11 @@
 Defines the fixtures the hook tests share, covering the checkout the hooks
 resolve a written file against, the workspace above a posed worktree and the
 linked `.claude` directory it carries, a directory outside every checkout,
-and the free space the disk advisory reads.
+the free space the disk advisory reads, and the project folder holding a
+session's transcript and the handoff folder beside it.
 """
 
-from common.hooks import SCRATCH
+from common.hooks import Project, SCRATCH
 from pathlib      import Path
 from pytest       import FixtureRequest, MonkeyPatch, fixture
 from types        import SimpleNamespace
@@ -47,6 +48,19 @@ def linked(workspace: Path) -> Path:
         (workspace / ".claude" / piece).mkdir(parents=True)
 
     return workspace
+
+
+@fixture
+def project(tmp_path: Path) -> Project:
+    """
+    Lays out a folder in a posed Claude Code directory for the project,
+    holding this session's empty transcript, for the handoff cases.
+    """
+    root = tmp_path / "projects" / "-tidemark"
+    root.mkdir(parents=True)
+    (root / "own.jsonl").touch()
+
+    return Project(root)
 
 
 @fixture(scope="session")
