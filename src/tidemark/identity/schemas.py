@@ -22,8 +22,8 @@ from typing import Annotated, ClassVar, Literal, Self
 # `DIGITS` holds the six lowercase hex digits a color is written in, which a
 # label's color takes bare. `SCHEMES` lists each scheme a role carries a value
 # for, the light one first as `light-dark()` takes them. `NIGHT` names the
-# palette color each class of a mark's night takes, which every mark fills
-# alike beside its own monogram, letters, and halo.
+# palette color each class and gradient stop of a mark's night takes, which
+# every mark fills alike beside its own monogram, letters, and halo.
 type Hex     = Annotated[str, StringConstraints(pattern=f"^#{DIGITS}$")]
 type Percent = Annotated[int, Field(gt=0, lt=100)]
 type Scheme  = Literal["dark", "light"]
@@ -183,8 +183,8 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def painted(self, colors: dict[str, str]) -> dict[str, str]:
         """
-        Looks up the hex each class the emblem's file paints takes in
-        `colors`, which holds every palette color under its name.
+        Looks up the hex each of the emblem's fills takes in `colors`, which
+        holds every palette color under its name.
         """
         return {name: colors[color] for name, color in self.fills.items()}
 

@@ -92,6 +92,38 @@ def test_the_shimmer_lies_beneath_the_horizon_brightest_first(shimmer: Shimmer):
     assert max(streaks) <= 1
 
 
+@mark.parametrize("path", list(Palette.shipped().emblems))
+def test_each_mark_colors_only_the_classes_its_drawing_paints(
+    files : dict[str, Element],
+    path  : str
+):
+    """
+    Asserts each mark's sheet colors every class its drawing paints but the
+    night's, which takes its gradients, and no class it leaves unpainted.
+    """
+    drawn = files[path]
+
+    assert set(findall(r"\.(\w)\{", drawn.find(f"{{{SVG}}}style").text)) == {
+        element.get("class") for element in drawn.iter() if element.get("class")
+    } - {"n"}
+
+
+@mark.parametrize("path", list(Marks().tiles))
+def test_each_tile_runs_its_horizon_from_edge_to_edge(marks: Marks, path: str):
+    """
+    Asserts each tile's horizon crosses it from edge to edge, running as far
+    above its line as below it, by the share of the monogram's height the
+    water declares.
+    """
+    tile = marks.tiles[path]
+    lit  = tile.lit(marks.monogram, marks.water)
+    half = marks.water.flat * tile.mark / marks.monogram.ratio
+
+    assert lit.line.bounds == approx(
+        (0, lit.horizon - half, tile.across, lit.horizon + half)
+    )
+
+
 def test_a_path_naming_neither_the_title_nor_a_tile_raises(marks: Marks):
     """
     Asserts the marks draw nothing under a path they hold no drawing for,

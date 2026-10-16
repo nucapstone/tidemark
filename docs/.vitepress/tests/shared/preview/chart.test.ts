@@ -25,9 +25,11 @@ describe('the base card', () => {
   })
 
   it('sets the title in the card’s own tones, leaving out the strip of night it stands on', () => {
-    const sheet = decoded(WORDMARK)
-    expect(['g', 'k', 'n'].map(name => sheet.includes(`.${name}{fill:none}`))).toStrictEqual([true, true, true])
-    expect(sheet).toContain(`.w{fill:${TONES.ink}}`)
+    const { ink, pale } = TONES
+    expect(decoded(WORDMARK)).toContain(
+      `.g{fill:none}.h{fill:${pale}}.k{fill:none}.m{fill:${pale}}.n{fill:none}.o{fill:${pale}}.r{fill:${pale}}`
+        + `.w{fill:${ink}}`
+    )
   })
 
   it('grounds the card in the land’s color', () => {
