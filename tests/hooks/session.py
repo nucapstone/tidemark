@@ -209,6 +209,21 @@ def test_a_compaction_names_the_session_s_own_file(project: Project):
     )
 
 
+@mark.usefixtures("linked")
+def test_a_clear_names_the_session_s_own_file_whenever_written(project: Project):
+    """
+    Pins that a clear names the session's own handoff file whatever time
+    its `Written` row holds, leaving the choice between reading the file and
+    rebuilding it to the skill.
+    """
+    written = project.handed("tidemark", "2999-01-01T00:00:00Z")
+
+    assert project.started("clear").verdict() == Verdict(
+        advice  = ("session", "handoff-clear"),
+        details = {"handoff-clear": f"This session's handoff file: `{written}`."}
+    )
+
+
 @mark.parametrize("source", ["startup", "resume", "compact"])
 @mark.usefixtures("linked")
 def test_a_start_with_no_file_to_name_adds_no_handoff_advisory(
@@ -230,10 +245,10 @@ def test_a_start_removes_each_clear_recorded_more_than_a_week_ago(project: Proje
     """
     stale = project.cleared("old", "2000-01-01T00:00:00Z")
     fresh = project.cleared("new", "2026-10-16T12:00:00Z")
-    month = time() - 30 * 86400
-    days  = time() - 3 * 86400
-    utime(stale, (month, month))
-    utime(fresh, (days, days))
+    older = time() - 8 * 86400
+    newer = time() - 6 * 86400
+    utime(stale, (older, older))
+    utime(fresh, (newer, newer))
     project.started("startup").verdict()
 
     assert (stale.exists(), fresh.exists()) == (False, True)

@@ -84,11 +84,12 @@ The table below sets out what a bare `/clear` keeps and drops of this session's 
 | **State** | **Across a Clear** |
 |---|---|
 | `session_id` and `transcript_path` | *Both change, so the hooks record the clear under the new id and find the folder beside the new transcript* |
+| The transcript itself | *Is never renamed, in that the old `<old id>.jsonl` keeps its name and stops at the clear while a new `<new id>.jsonl` starts beside it, so the clear record's previous transcript is the one way the next context finds the old one* |
 | The session's name | *Carries over, so the next context finds the file by the same name, per [Manage context within a session](https://code.claude.com/docs/en/sessions#manage-context-within-a-session)* |
 | The task list | *Comes back empty, so the file carries every open item* |
 | A background subagent that finished before the clear | *Belongs to the previous session, whose subagents resume only by resuming that session, per [Resume subagents](https://code.claude.com/docs/en/sub-agents#resume-subagents), so Read relaunches it from the brief the file records and, for a build, from its `.cache/build/<N>.json` log* |
 | A running workflow or timer | *May stop, so the file records each one beside the schedule or the brief that starts it again* |
-| The previous transcript | *Stays in the folder beside the new one and those of other live sessions, its last write falling at the clear, so the hooks record the newest other transcript last written within a minute of the clear on either side, and Rebuild below names it for the user to confirm before reading from it* |
+| The previous transcript | *Stays in the folder beside the new one and those of other live sessions, its last write falling at the clear, so the hooks record the newest other transcript last written within a minute of the clear on either side, which Read below finds through the clear record and Rebuild below names for the user to confirm before reading from it* |
 
 ## Write
 
@@ -96,7 +97,7 @@ The table below sets out what a bare `/clear` keeps and drops of this session's 
 2. Move each lasting fact into an existing memory topic file, editing it on a tight anchor per `.claude/CLAUDE.md` → Tending the Memory Bank, and add a line to the `MEMORY.md` index only where no topic file fits
 3. Record the running agents and timers that `ListAgents` and `CronList` report, and each workflow this session launched, each agent row carrying the brief that would relaunch it or the path of its log
 4. Copy every open item of the task list into the task table, each with its subject, its status, and its description, where the session carries the task tools
-5. Rewrite the file from state verified in this turn, writing the whole file through the Write tool to `<folder>/.<name>.md.tmp`, a name the hooks never list as a handoff file, and then moving it over `<name>.md`, so no reader sees a partly written file:
+5. Rewrite the file from state verified in this turn, writing the whole file through the Write tool to `<folder>/.<name>.md.tmp`, a name the hooks never list as a handoff file, after reading any copy an unfinished run left there, since the Write tool overwrites only a file this context has read, and then moving it over `<name>.md`, so no reader sees a partly written file:
 
    ```bash
    mv "<folder>/.<name>.md.tmp" "<folder>/<name>.md"
@@ -125,7 +126,7 @@ A clear made before this session wrote any handoff file leaves no file to read b
 
 ## Read
 
-1. Check every row against its live source before acting on it, meaning `gh` for an issue, a pull request, or a check, `git -C` for a `HEAD` or a branch, `ListAgents` for an agent, `CronList` for a timer, and `test -e` for a path
+1. Check every row against its live source before acting on it, meaning `gh` for an issue, a pull request, or a check, `git -C` for a `HEAD` or a branch, `ListAgents` for an agent, `CronList` for a timer, `test -e` for a path, and the previous transcript the hooks report from the clear record for anything the file names as said before the clear
 2. Turn each row that cannot be checked into a question for the user rather than acting on it
 3. Start again each timer the file records that `CronList` no longer reports, from the schedule the file records, and relaunch each agent `ListAgents` no longer reports from its brief, a build from its `.cache/build/<N>.json` log, rather than resuming it
 4. Recreate each row of the task table through `TaskCreate`, with its subject and description, and set its status through `TaskUpdate`, where the session carries those tools

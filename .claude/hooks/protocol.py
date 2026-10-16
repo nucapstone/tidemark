@@ -612,7 +612,7 @@ class Advice:
     of the clone, and `workspace` holds those for a file in the untracked
     material beside a bare clone's worktrees. `scratch` holds the limits
     `hooks.sweep` reads, and `repeated` lists the advisories a reply carries
-    every time they apply, since the ledger never counts them.
+    every time they apply, whether or not the ledger has recorded them.
     """
 
     anywhere  : tuple[Rule, ...]
