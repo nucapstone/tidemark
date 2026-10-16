@@ -13,7 +13,7 @@ The table below names each kind of data the project keeps, the side of the compa
 | [The station catalog](stations.md) | Gauge | *Ships with the clone in `src/tidemark/gauges/`, rebuilt by `mise run data:catalog`, and `mise run data:catalog -- --check` compares it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard* |
 | [Each gauge's series](series.md) | Gauge | *Fetched from the NERACOOS ERDDAP and NOAA CO-OPS into `data/gauges/` by `mise run data:fetch:gauges`* |
 | [The SWOT passes](swot.md) | Satellite | *Fetched from PO.DAAC into `data/swot/` by `mise run data:fetch:swot`, with a free NASA Earthdata login, which `mise run data:login:earthdata` saves* |
-| [The pass schedule](../methods/schedule.md) | Satellite | *Ships with the clone in `src/tidemark/swot/` as tables computed from the SWOT passes the clone has fetched, rebuilt by `mise run data:schedule`, and `mise run data:schedule -- --check` compares them with a rebuild* |
+| [The pass schedule](../methods/schedule.md) | Satellite | *Ships with the clone in `src/tidemark/swot/` as tables computed from the SWOT passes a fetch keeps, rebuilt by `mise run data:schedule`, and `mise run data:schedule -- --check` compares them with a rebuild* |
 
 <!-- /tidemark-holdings -->
 

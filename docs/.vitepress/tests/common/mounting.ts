@@ -66,6 +66,19 @@ export async function asking(wanted: 'no-preference' | 'reduce'): Promise<void> 
 }
 
 /**
+ * Stands the page on a device whose pointer only touches, or on one that
+ * hovers where `touches` says not, as the `(hover: none)` query a widget asks
+ * reads it.
+ */
+export function touching(touches = true): void {
+  const matching = window.matchMedia.bind(window)
+  vi.spyOn(window, 'matchMedia').mockImplementation(query => {
+    const list = matching(query)
+    return query === '(hover: none)' ? Object.defineProperty(list, 'matches', { value: touches }) : list
+  })
+}
+
+/**
  * Moves the keyboard's focus onto what `selector` finds on the page, or off
  * whatever holds it where none is given, and waits for the page to answer.
  */

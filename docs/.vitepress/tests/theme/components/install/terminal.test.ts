@@ -5,7 +5,7 @@ import { nextTick }               from 'vue'
 
 import * as replay                         from '../../../../lib/shared/install/replay.ts'
 import { InstallTerminal }                 from '../../../../theme/components/install/terminal.ts'
-import { after, asking, seeing, test }     from '../../../common/mounting.ts'
+import { after, asking, seeing, test, touching } from '../../../common/mounting.ts'
 
 /**
  * The terminal mounted on the screen, replaying `from` the command it names.
@@ -75,6 +75,13 @@ describe('the install’s terminal', () => {
     await terminal.get('.tm-install-waiting').trigger('click')
     expect(terminal.emitted('used')).toHaveLength(1)
     expect(terminal.find('.tm-install-waiting').exists()).toBe(false)
+  })
+
+  test('asks a reader on a device that only touches to tap the waiting command', async () => {
+    touching()
+    const terminal = await shown()
+    await waiting(terminal)
+    expect(terminal.get('.tm-install-hint').text()).toBe('Tap to run')
   })
 
   test('leaves Return alone while no command waits', async () => {

@@ -481,10 +481,10 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         """
         Names each service and each kind of data in the form it takes
         partway through a sentence, under the key it is filed by, a kind of
-        data a clone fetches named as what the clone has fetched.
+        data a clone fetches named as what a fetch keeps.
         """
         return {publisher.key: publisher.name for publisher in self.publishers} | {
-            holding.key: f"{holding.named} the clone has fetched"
+            holding.key: f"{holding.named} a fetch keeps"
             for holding in self.holdings
         }
 

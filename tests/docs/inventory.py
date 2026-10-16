@@ -10,10 +10,11 @@ from common.hooks  import MISE
 from pathlib       import Path
 from pydantic_core import from_json
 from pytest        import fixture, mark, param
+from re            import escape, findall
 from subprocess    import check_output
 
 from tidemark.docs.holdings    import Holding, Holdings
-from tidemark.docs.outputs     import Document, Footnotes, Layout, Output, Table
+from tidemark.docs.outputs     import Document, Footnotes, Layout, Output, Region, Table
 from tidemark.docs.records     import Identity
 from tidemark.docs.repository  import Pins
 from tidemark.identity.schemas import Palette
@@ -67,6 +68,30 @@ def test_each_kind_of_data_lists_its_columns_on_the_page_explaining_it(
         f"{Holding.prefix}{name}": held.page
         for held in Holdings.shipped().holdings
         for name in [held.key, *held.derived]
+    }
+
+
+def test_every_region_a_page_marks_is_written_onto_that_page(
+    outputs: tuple[Output, ...]
+):
+    """
+    Asserts each region a page under `docs/pages/` marks is one the task
+    writes onto that page, so a region dropped from its declaration fails
+    here rather than leaving the page's table as it last stood.
+    """
+    marker  = escape(Region.marker("@")).replace("@", "([a-z-]+)")
+    tracked = check_output(
+        ["git", "ls-files", "docs/pages/*.md"],
+        encoding = "utf-8"
+    ).splitlines()
+    marked = {
+        (name, Path(page))
+        for page in tracked
+        for name in findall(marker, Path(page).read_text(encoding="utf-8"))
+    }
+
+    assert marked <= {
+        (output.name, output.page) for output in outputs if isinstance(output, Region)
     }
 
 

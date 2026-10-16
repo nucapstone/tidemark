@@ -493,7 +493,7 @@
         },
         {
             "held":
-                "Ships with the clone in `src/tidemark/swot/` as tables computed from the SWOT passes the clone has fetched, and its check compares them with a rebuild",
+                "Ships with the clone in `src/tidemark/swot/` as tables computed from the SWOT passes a fetch keeps, and its check compares them with a rebuild",
 
             "holds":
                 "Which passes cover each gauge, when, and how far across the swath",

@@ -122,10 +122,10 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
         param(
             "schedule",
             "Ships with the clone in `src/tidemark/swot/` as tables computed from the "
-            "SWOT passes the clone has fetched, rebuilt by `mise run data:schedule`, "
+            "SWOT passes a fetch keeps, rebuilt by `mise run data:schedule`, "
             "and `mise run data:schedule -- --check` compares them with a rebuild",
             "Ships with the clone in `src/tidemark/swot/` as tables computed from the "
-            "SWOT passes the clone has fetched, and its check compares them with a "
+            "SWOT passes a fetch keeps, and its check compares them with a "
             "rebuild",
             id = "computed"
         )

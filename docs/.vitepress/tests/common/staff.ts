@@ -2,6 +2,7 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { vi }                     from 'vitest'
 
 import { FirstSoundings } from '../../theme/components/front/first-soundings/first-soundings.ts'
+import { touching }       from './mounting.ts'
 
 /**
  * Where the page lays the staff's datum, the row each section stands on a
@@ -51,17 +52,13 @@ export function running(tick: (now: number) => void, from: number, frames: numbe
  * line `LINE` tall, with each frame it requests held back until `tick` runs it
  * at a moment the test names, on a device that hovers unless `touching`.
  */
-export function staffed(touching = false): { staff: VueWrapper, tick: (now: number) => void, top: () => number } {
+export function staffed(touches = false): { staff: VueWrapper, tick: (now: number) => void, top: () => number } {
   let next: FrameRequestCallback | undefined
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => {
     next = run
     return 1
   })
-  const matching = window.matchMedia.bind(window)
-  vi.spyOn(window, 'matchMedia').mockImplementation(query => {
-    const list = matching(query)
-    return query === '(hover: none)' ? Object.defineProperty(list, 'matches', { value: touching }) : list
-  })
+  touching(touches)
   document.head.insertAdjacentHTML('beforeend', `<style>.tm-soundings-asks { line-height: ${LINE}px }</style>`)
   laying()
   const staff = mount(FirstSoundings, { attachTo: document.body })

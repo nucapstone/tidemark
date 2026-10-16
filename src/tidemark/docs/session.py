@@ -1,10 +1,12 @@
 """
 Holds `Session`, the fresh install the Install the Toolchain section of
 `docs/pages/reproduce/clone.md` sets out, as a Mac's terminal prints it at
-80 columns, which `docs:render` writes for the terminal the site replays it
-in. The commands are the page's own, the help is the one the app prints, the
-tools `mise install` names are the ones `.mise/config.toml` pins, and every
-other line is as one install printed it on a Mac with nothing cached.
+80 columns, which `docs:render` writes for the terminal the site replays
+it in. The commands are the page's own, the help is the one the app prints,
+the tools `mise install` names are the ones `.mise/config.toml` pins, the
+clone's lines are as a clone from a local copy of the repository printed
+them, and every other line is as one install printed it on a Mac with
+nothing cached.
 """
 
 from markdown_it  import MarkdownIt
@@ -171,7 +173,8 @@ class Session(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     }
     """
     What each command of the block printed on one install on a Mac with
-    nothing cached, under the command, beside how long it took. The tools
+    nothing cached, the clone's lines as a clone from a local copy of the
+    repository printed them, under the command, beside how long it took. The tools
     `mise install` names and the help `tidemark` prints are read from the
     repository instead.
     """

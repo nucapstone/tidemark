@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect }       from 'vitest'
+import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
 import { faceOf }               from '../../../../lib/shared/drawing/schemas.ts'
@@ -119,6 +119,16 @@ describe('the water as a reader moves it', () => {
     frames(2)
     expect(easing).not.toStrictEqual(['z ', 'd 16%', 'h 84%'])
     expect(barred(switched)).toStrictEqual(['z ', 'd 16%', 'h 84%'])
+  })
+
+  test('asks for no further frame once the water has settled', async () => {
+    const switched = placed()
+    await nextTick()
+    await switched.get('[role="slider"]').trigger('keydown', { key: 'End' })
+    frames(2)
+    const asked = vi.mocked(requestAnimationFrame).mock.calls.length
+    frames(1)
+    expect(vi.mocked(requestAnimationFrame).mock.calls.length).toBe(asked)
   })
 
   test('lands at once wherever the switch is set aside', async () => {

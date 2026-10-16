@@ -166,6 +166,11 @@ describe('a drawing standing in its section by what the section holds', () => {
       .toThrow('no code block opening on git clone')
   })
 
+  it('takes no code block from a later section', () => {
+    expect(() => md.parse('## Install\n\nNone.\n\n## Later\n\n```bash\ngit clone x\n```\n', { relativePath: 'fenced.md' }))
+      .toThrow('no code block opening on git clone')
+  })
+
   it('stands where its section embedded the frame it opens on, dropping that frame’s paragraph', () => {
     const text = '## Orbit\n\nBefore it.\n\n![The sum](../figures/measurement_sum.svg)\n\nAfter it.\n'
     expect(md.render(text, { relativePath: 'rested.md' }).split('</h2>\n')[1])

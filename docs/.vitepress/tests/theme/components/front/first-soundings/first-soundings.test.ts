@@ -78,14 +78,15 @@ describe('reaching for a rung with the keyboard', () => {
     { from: 1, key: 'ArrowDown', to: 'Background' },
     { from: 3, key: 'ArrowUp',   to: 'Reproduce'  },
     { from: 0, key: 'ArrowDown', to: 'Background' },
-    { from: 1, key: 'End',       to: 'Reproduce'  },
-    { from: 2, key: 'Home',      to: 'Background' }
+    { from: 0, key: 'End',       to: 'Reproduce'  },
+    { from: 3, key: 'Home',      to: 'Background' }
   ])('moves the water from rung $from to $to on $key, the focus going with it', async ({ from, key, to }) => {
     const { staff } = staffed()
     await staff.findAll('.tm-soundings-rung')[from]!.trigger('focus')
     await staff.findAll('.tm-soundings-rung')[from]!.trigger('keydown', { key })
     expect(lit(staff)).toStrictEqual([to])
-    expect(document.activeElement?.textContent).toContain(to)
+    expect(document.activeElement)
+      .toBe(staff.findAll('.tm-soundings-rung').find(rung => rung.text().startsWith(to))!.element)
   })
 
   test('leaves a key that moves no rung to the browser', async () => {
@@ -98,11 +99,14 @@ describe('reaching for a rung with the keyboard', () => {
 })
 
 describe('reaching for a rung with a pointer', () => {
-  test('answers a pointer resting on a rung once it has rested for the dwell', async () => {
+  test.each([
+    { moving: 'straight down',                       to: { clientX: 10, clientY: 20 } },
+    { moving: 'more steeply than it moves rightward', to: { clientX: 11, clientY: 30 } }
+  ])('answers a pointer moving $moving on a rung once it has rested for the dwell', async ({ to }) => {
     const { staff } = staffed()
     const rung      = staff.findAll('.tm-soundings-rung')[1]!
     await rung.trigger('mousemove', { clientX: 10, clientY: 10 })
-    await rung.trigger('mousemove', { clientX: 10, clientY: 20 })
+    await rung.trigger('mousemove', to)
     vi.advanceTimersByTime(RISE.dwell * 1000 - 1)
     const before = lit(staff)
     vi.advanceTimersByTime(1)
