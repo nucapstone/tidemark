@@ -73,7 +73,7 @@ class Halo(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 
 class Monogram(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True):
     """
-    The monogram, a lowercase serif m whose three arches end in wave crests,
+    The monogram, a lowercase serif m whose three stems end in wave crests,
     as the outline `monogram.svg` holds with the gaps the tracing left
     between its strokes cut out, in its own units from the top left of its
     box.
@@ -140,8 +140,9 @@ class Shimmer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     reach: PositiveFloat = 0.9
     """
-    How far the streaks reach either side of the light, as a share of how
-    far the section cards' first shimmer reached.
+    How far the streaks reach either side of the light, as a share of a
+    spread of 22 sixty-eighths of the monogram's height at the horizon,
+    widening by 210 more by `full` below it.
     """
 
     seed: int = 23
@@ -510,6 +511,12 @@ class Water(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     line thinning to a point at either end, and the halo risen round it.
     """
 
+    flat: PositiveFloat = 0.012
+    """
+    How far the horizon runs above and below its line where it crosses a
+    tile from edge to edge, in the monogram's heights.
+    """
+
     halo: Halo = Halo()
     """
     The ring risen round the light.
@@ -637,7 +644,8 @@ class Tile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 
     halo: bool
     """
-    Whether the halo rises round the light, which leaves the smallest mark.
+    Whether the halo rises round the light, which the smallest mark leaves
+    out.
     """
 
     horizon: PositiveFloat
@@ -669,17 +677,16 @@ class Tile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         """
         horizon = self.down * self.horizon
         tall    = self.mark / monogram.ratio
-        # 0.012 is half the horizon's thickness on a tile, in the monogram's heights.
         return Lit(
             across  = self.across,
             down    = self.down,
             halo    = water.halo if self.halo else None,
             horizon = horizon,
             line    = Shape.band(
-                bottom = horizon + tall * 0.012,
+                bottom = horizon + tall * water.flat,
                 left   = 0,
                 right  = self.across,
-                top    = horizon - tall * 0.012
+                top    = horizon - tall * water.flat
             ),
             mark = monogram.placed(
                 foot = horizon + water.sunk * tall,
@@ -834,11 +841,11 @@ class Marks(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True
         path  : str
     ) -> str:
         """
-        Writes one mark's file, its sheet coloring each class the palette
-        color its emblem's fills name, and the window drawn beneath what
-        `inked` lights, each a class beside its outline and the translation
-        that moves it, where the outline needs one. The window's gradients
-        and its blur are named for the file.
+        Writes one mark's file, its sheet coloring each class the drawing
+        paints in the palette color its emblem's fills name, and the window
+        drawn beneath what `inked` lights, each a class beside its outline
+        and the translation that moves it, where the outline needs one. The
+        window's gradients and its blur are named for the file.
         """
         hexes = self.palette.emblems[path].painted(self.palette.colors)
         root  = Element(
@@ -846,15 +853,20 @@ class Marks(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True
             viewBox = f"0 0 {tenths(lit.across)} {tenths(lit.down)}",
             xmlns   = SVG
         )
-        SubElement(root, "style").text = "".join(
-            f".{name}{{fill:{hexed}}}" for name, hexed in sorted(hexes.items())
-        )
         window = lit.drawn(hexes=hexes, into=root, scope=PurePath(path).stem)
         for name, outline, moved in inked:
             placed = {} if moved is None else {
                 "transform": f"translate({tenths(moved[0])} {tenths(moved[1])})"
             }
             SubElement(window, "path", {"class": name, "d": outline.d, **placed})
+        painted    = {element.get("class") for element in root.iter()}
+        sheet      = Element("style")
+        sheet.text = "".join(
+            f".{name}{{fill:{hexed}}}"
+            for name, hexed in sorted(hexes.items())
+            if name in painted
+        )
+        root.insert(0, sheet)
         return f"{tostring(root, encoding='unicode')}\n"
 
 

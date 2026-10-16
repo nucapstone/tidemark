@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { PALETTE }                             from '../../../lib/shared/palette.ts'
 import { baseCard }                            from '../../../lib/shared/preview/chart.ts'
 import { Plot }                                from '../../../lib/shared/preview/plot.ts'
-import { PREVIEW }                             from '../../../lib/shared/preview/schemas.ts'
+import { PREVIEW, TONES }                      from '../../../lib/shared/preview/schemas.ts'
 import title                                   from '../../../lib/rendered/title.json' with { type: 'json' }
 import { TAGLINE }                             from '../../../lib/shared/site/constants.ts'
 import { KIT, decoded, laid, setting, worded } from '../../common/preview.ts'
@@ -22,6 +22,12 @@ describe('the base card', () => {
     const plot = new Plot(SPEC)
     expect(decoded(LAID[1]!)).toContain(plot.water)
     expect(decoded(LAID[1]!)).toContain(plot.crosses.join(''))
+  })
+
+  it('sets the title in the card’s own tones, leaving out the strip of night it stands on', () => {
+    const sheet = decoded(WORDMARK)
+    expect(['g', 'k', 'n'].map(name => sheet.includes(`.${name}{fill:none}`))).toStrictEqual([true, true, true])
+    expect(sheet).toContain(`.w{fill:${TONES.ink}}`)
   })
 
   it('grounds the card in the land’s color', () => {

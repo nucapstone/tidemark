@@ -157,8 +157,9 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     fills: dict[str, str]
     """
-    The palette color each class the emblem's file paints takes, each named
-    as `Palette.colors` names it.
+    The palette color each part of the emblem's file takes, under the class
+    the part paints in or, for a stop of its night's gradients, the key the
+    stop is drawn from, each color named as `Palette.colors` names it.
     """
 
     size: Sizing
@@ -172,13 +173,11 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     Where the emblem appears.
     """
 
-    @computed_field
     @property
     def colors(self) -> list[str]:
         """
-        Gathers the palette colors the emblem's fills take, each once and
-        in alphabetical order. The dump carries them, so the site lists them
-        without reading the fills again.
+        Gathers the palette colors the emblem's fills take, each once and in
+        alphabetical order.
         """
         return sorted(set(self.fills.values()))
 
@@ -1310,10 +1309,9 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                         shown = 32,
                         side  = "height"
                     ),
-                    surface = "The home screen of a phone the site is added to, a "
-                    "browser's favorites, and the link previews that skip the SVG "
-                    "favicon, as the apple-touch-icon.png the build draws from it at "
-                    "180 pixels"
+                    surface = "The home screen of a phone the site is added to and a "
+                    "browser's favorites, as the apple-touch-icon.png the build draws "
+                    "from it at 180 pixels"
                 ),
 
                 "docs/public/favicon.svg": Emblem(

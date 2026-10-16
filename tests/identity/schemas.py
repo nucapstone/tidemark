@@ -404,7 +404,7 @@ def test_each_description_sits_on_its_own_field():
     assert "files it under a token" in described["Color"]["name"]
     assert "marks on the site" in described["Color"]["purpose"]
     assert "draws" in described["Emblem"]["carries"]
-    assert "class the emblem's file paints" in described["Emblem"]["fills"]
+    assert "stop of its night's gradients" in described["Emblem"]["fills"]
     assert "appears" in described["Emblem"]["surface"]
     assert "sizes it" in described["Emblem"]["size"]
     assert "smallest" in described["Sizing"]["least"]

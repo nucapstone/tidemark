@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import title                                              from '../../../lib/rendered/title.json' with { type: 'json' }
 import { sectionCard }                                    from '../../../lib/shared/preview/halo.ts'
 import { Kit }                                            from '../../../lib/shared/preview/kit.ts'
 import { PREVIEW }                                        from '../../../lib/shared/preview/schemas.ts'
@@ -36,6 +37,17 @@ const turnsOf = (kit: Kit): number[] => lettersOf(kit)
   .map(element => markup.numbersOf(String(element.props.style!.transform))[0]!)
 
 describe('the section card', () => {
+  it('stands the risen drawing’s zero on the horizon at the card’s middle, at the title’s scale', () => {
+    const scale          = SPEC.mark / title.monogram.wide
+    const [x, y, across] = KIT.risen.box
+    const hue            = SOURCES.hue
+    expect(decoded(MONOGRAM)).toContain(KIT.risen.inked)
+    expect(decoded(MONOGRAM)).toContain(`.h{fill:${hue}}.m{fill:${hue}}.r{fill:${hue}}`)
+    expect([MONOGRAM.props.style!.left, MONOGRAM.props.style!.top, MONOGRAM.props.width])
+      .toStrictEqual([PREVIEW.width / 2 + x * scale, SPEC.horizon + y * scale, across * scale])
+    expect(title.monogram.tall * scale).toBeCloseTo(68, 0)
+  })
+
   it('names the section’s place between rules over the title, counted against every section', () => {
     expect(WORDS[0]).toBe('SOURCES · SECTION 02 OF 06')
   })

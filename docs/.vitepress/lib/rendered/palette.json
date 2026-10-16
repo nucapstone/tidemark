@@ -77,11 +77,6 @@
             "surface":
                 "The navigation bar of every page, where it stands for the site's name",
 
-            "colors": [
-                "dark", "ground", "toronto-deep",
-                "toronto-mid", "toronto-night", "toronto-pale"
-            ],
-
             "fills": {
                 "d" : "toronto-deep",
                 "g" : "toronto-mid",
@@ -108,11 +103,6 @@
             "surface":
                 "The front page, the README, the base preview card, and the benchmark disk the team is stamped on, which sets the name in the disk's own tones without the halo",
 
-            "colors": [
-                "dark", "ground", "toronto-deep",
-                "toronto-mid", "toronto-night", "toronto-pale"
-            ],
-
             "fills": {
                 "d" : "toronto-deep",
                 "g" : "toronto-mid",
@@ -138,12 +128,7 @@
                 "The monogram lit inside its halo on a square of the night, which a phone rounds",
 
             "surface":
-                "The home screen of a phone the site is added to, a browser's favorites, and the link previews that skip the SVG favicon, as the apple-touch-icon.png the build draws from it at 180 pixels",
-
-            "colors": [
-                "dark", "ground", "toronto-deep",
-                "toronto-mid", "toronto-night", "toronto-pale"
-            ],
+                "The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels",
 
             "fills": {
                 "d" : "toronto-deep",
@@ -169,11 +154,6 @@
                 "The monogram lit on a square of the night, its shimmer cut to what holds at 16 pixels",
 
             "surface": "The browser tab",
-
-            "colors": [
-                "dark", "ground", "toronto-deep",
-                "toronto-mid", "toronto-night", "toronto-pale"
-            ],
 
             "fills": {
                 "d" : "toronto-deep",

@@ -139,14 +139,14 @@ Every mark is drawn as outlined paths, rather than as text, so each one renders 
 |---|---|---|---|
 | `docs/assets/logo.svg` | The monogram lit on a window of the section cards' night, inside its halo and above its shimmer | *The navigation bar of every page, where it stands for the site's name* | `dark` `#1a1a1a`, `ground` `#f2f1ee`, `toronto-deep` `#37497b`, `toronto-mid` `#7c91c4`, `toronto-night` `#1f2a4b`, `toronto-pale` `#9babd3` |
 | `docs/assets/title.svg` | The name on its own strip of the night, the monogram lit as its m inside its halo and above its shimmer | *The front page, the README, the base preview card, and the benchmark disk the team is stamped on, which sets the name in the disk's own tones without the halo* | `dark` `#1a1a1a`, `ground` `#f2f1ee`, `toronto-deep` `#37497b`, `toronto-mid` `#7c91c4`, `toronto-night` `#1f2a4b`, `toronto-pale` `#9babd3` |
-| `docs/assets/touch.svg` | The monogram lit inside its halo on a square of the night, which a phone rounds | *The home screen of a phone the site is added to, a browser's favorites, and the link previews that skip the SVG favicon, as the apple-touch-icon.png the build draws from it at 180 pixels* | `dark` `#1a1a1a`, `ground` `#f2f1ee`, `toronto-deep` `#37497b`, `toronto-mid` `#7c91c4`, `toronto-night` `#1f2a4b`, `toronto-pale` `#9babd3` |
+| `docs/assets/touch.svg` | The monogram lit inside its halo on a square of the night, which a phone rounds | *The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels* | `dark` `#1a1a1a`, `ground` `#f2f1ee`, `toronto-deep` `#37497b`, `toronto-mid` `#7c91c4`, `toronto-night` `#1f2a4b`, `toronto-pale` `#9babd3` |
 | `docs/public/favicon.svg` | The monogram lit on a square of the night, its shimmer cut to what holds at 16 pixels | *The browser tab* | `dark` `#1a1a1a`, `ground` `#f2f1ee`, `toronto-deep` `#37497b`, `toronto-mid` `#7c91c4`, `toronto-night` `#1f2a4b`, `toronto-pale` `#9babd3` |
 
 <!-- /tidemark-identity-emblems -->
 
 ### Title Measurements
 
-The title sets the word *Tidemark* in Young Serif and puts the monogram, the lowercase serif m whose three arches end in wave crests, in place of the face's own m. Each length below is measured from `title.svg` itself in its own units, which set the face at a type size of 200. The drawing leaves the file's night and its colors behind, setting the monogram in Toronto and the letters in Toronto Haze so each guide reads against the page:
+The title sets the word *Tidemark* in Young Serif and puts the monogram, the lowercase serif m whose three stems end in wave crests, in place of the face's own m. Each length below is measured from `title.svg` itself in its own units, which set the face at a type size of 200. The drawing leaves the file's night and its colors behind, setting the monogram in Toronto and the letters in Toronto Haze so each guide reads against the page:
 
 <!-- tidemark-identity-title -->
 
