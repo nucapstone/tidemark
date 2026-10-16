@@ -22,6 +22,8 @@ Every message to the user while this skill runs follows `.claude/docs/writing-st
 
 On every run, `.claude/hooks/skills.py` adds a line to the `/handoff` expansion naming the folder that holds the handoff files and this session's transcript and session id. It then names what was recorded at this session's last clear, meaning its UTC time, the previous transcript, and the session's title, or that no clear or no previous transcript is recorded. The line also gives the `Written` time of the file named for that title, or of each current file where the clear recorded no title, listing a file that carries none as having none. Picking the mode and writing the header therefore need no read of the transcript or of the file. Both times take the form `date -u +%Y-%m-%dT%H:%M:%SZ` prints, so comparing them as strings orders them.
 
+Where the expansion carries no such line, the shell sits in a worktree whose branch predates `/handoff`, since `hook.sh` routes each payload to the checkout holding the shell's working directory, so `cd` to the directory holding every worktree and ask the user to type `/handoff` again before writing anything.
+
 The comparison reads the `Written` row rather than the file's modification time, because only a full rewrite sets that row. An edit made after the clear, such as one a peer's message prompts before the second `/handoff`, moves the modification time but not the `Written` row, so the mode stays `read`.
 
 ## The Handoff File
