@@ -92,7 +92,7 @@ Every other PR body is drafted in this conversation following the template at `.
 - Title mirrors the filed issue's title verbatim behind an `[N]` prefix. No 🌊 in the title, because the wave lives in the body's Quick Summary anchor instead
 - Labels mirror the filed issue's labels unless scope has genuinely changed, passing as one `--label` flag apiece
 - Single `---` dividers separate sections
-- Section anchors run in order 🌊 Quick Summary, 🗺️ Key Changes, 🔭 Implementation Notes (*optional*), 🪢 Related Issues
+- Section anchors run in order 🌊 Quick Summary, 🗺️ Key Changes, 🔭 Implementation Notes (*optional*), ⚓ Files to Review (*written once the pull request has its number, per Step 7*), 🪢 Related Issues
 - All sub-headers (*`##`, `###`, `####`*) use title case
 - Key Changes bullets use active present-tense verbs (*"Adds", "Wires", "Fetches", "Plots"*), with a blank line between each bullet so they render as separate visual blocks, naming the function, file, column, or task each one touches, and carrying only the changes `.claude/docs/pr-template.md` → Choosing the Key Changes keeps, so a test, a helper rename, or an instruction-file edit is named inside the bullet of the change it supports, and each bullet is one sentence that stops at the change and its effect
 - Quick Summary opener varies the verb. Do not open with *"Lands"*. Prefer the verb from the issue-spec title (*`Stand up` becomes "Stands up", `Build` becomes "Builds", `Wire` becomes "Wires"*). If the issue verb doesn't fit, reach for *"Introduces"*, *"Ships"*, *"Delivers"*, *"Establishes"*, or *"Brings online"*
@@ -163,7 +163,7 @@ Lead with what the recipe itself does not carry:
 4. Any reversal from an earlier position in the conversation, such as a drafted note dropped once a Key Changes bullet absorbed what it carried
 5. Where the build ran under `--no-user`, every entry in its log as one numbered list, each decision beside the options the build weighed and the one it took, each contradiction with the findings behind it, and each merge note, so the user reverses any entry through `/commit` before choosing **Push and open the PR**
 
-Then show the recipe in two parts, the push and the create call reading the linted scratch file from Step 6:
+Then show the recipe in three parts, the push, the create call reading the linted scratch file from Step 6, and the edit writing the ⚓ Files to Review section from the number the create call returns, per `.claude/docs/git-workflow.md` → Opening the PR, which every pull request takes, the weekly bump included:
 
 ```bash
 cd ~/Documents/Projects/tidemark/worktrees/<NN>-<slug> && git push origin <NN>/<slug>
@@ -200,7 +200,19 @@ gh pr view <N> --repo nucapstone/tidemark \
   --json closingIssuesReferences,headRefOid,mergeStateStatus,mergeable,reviewDecision,statusCheckRollup
 ```
 
-## Step 8: Post-Merge Cleanup
+## Step 8: Refresh the Data Cheat Sheet
+
+The team's Data Cheat Sheet is a claude.ai artifact at https://claude.ai/artifact/6cFdL3dM7gsWDounSWQZAQ, setting out where each piece of the data comes from, the command that fetches it, and the open issues that bring in the rest. Once the user reports the PR merged, read the sheet through the Artifact tool's `read` action at that address. Where the read names this account a writer, bring the sheet up to date with what the merge changed in its data picture. Where it names no writer or cannot open the sheet, as from an account other than the one holding it, write the update the sheet would have taken into the session's handoff file instead, the file named for the session in the `handoff` folder beside its transcript, created where none exists, as one open item listing each change, so the session that next reaches the sheet applies it.
+
+The sheet holds the data picture and nothing else, so an update stays inside what it already sets out:
+
+- A data source, a folder under `data/`, the command that writes it, or an item's gap the merge changed
+- The state of each open issue the sheet lists, read live through `gh`, so an issue the merge closed leaves the open work and its data joins what is on disk to use
+- The commit on `main` and the date the sheet says it was checked against, moved to the merge
+
+A merge that changes none of these, such as a change to tooling, the site's design, or the instruction files, leaves the sheet as it stands and adds nothing to the handoff file. An update never adds a section, restyles the page, or describes anything outside the data, and it republishes to the same address through the Artifact tool's `url`, keeping the title and every link the team shares.
+
+## Step 9: Post-Merge Cleanup
 
 The PR now lives on GitHub awaiting review and squash-merge, which the user handles. This skill does not end at the open PR. Once the user reports the PR merged (*"merged", "this is on main now", "cleanup", or similar*), invoke the `cleanup` skill with this issue number to remove the worktree and delete the local branch:
 
