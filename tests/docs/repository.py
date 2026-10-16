@@ -1,7 +1,7 @@
 """
 Pins the records of what the repository declares for itself, covering the
 table of the checks `mise doctor project` runs, the label table, the pin
-table, and the task reference beside the command line each task runs.
+table, and the tasks page beside the command line each task runs.
 """
 
 from collections.abc   import Callable
@@ -19,7 +19,7 @@ from tidemark.docs.repository import Doctor, Labels, Pins, Tasks
 from tidemark.repo.schemas    import Task
 from tidemark.repo.tree       import Tree
 
-# `PAGE` is the task reference page at the repository root.
+# `PAGE` is the tasks page at the repository root.
 PAGE          = ROOT / Tasks().page
 type Declarer = Callable[[dict[str, dict]], Tree]
 

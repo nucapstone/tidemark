@@ -421,21 +421,23 @@ Each worktree is the repository:
 │   │   ├── index.md              The front page
 │   │   ├── background/           A section, an index.md overview beside network.md, why a gauge's
 │   │   │                         reading waits on a survey of its sensor
-│   │   ├── sources/              A section, an index.md overview opening on the data the project
-│   │   │                         keeps beside stations.md, coverage.md, series.md, and swot.md,
-│   │   │                         where each kind of data comes from and how the project fetches it
-│   │   ├── related-work/         A section, an index.md overview beside one page per error source,
+│   │   ├── inputs/               A section, an index.md overview opening on the data the project
+│   │   │                         keeps beside stations.md, gaps.md, series.md, and swot.md, where
+│   │   │                         each kind of data comes from and how the project fetches it
+│   │   ├── studies/              A section, an index.md overview beside one page per error source,
 │   │   │                         how other teams measured and worked around it
 │   │   ├── methods/              A section, an index.md overview beside graph.md and schedule.md,
 │   │   │                         what the project computes from the data and why each step is
 │   │   │                         built that way
-│   │   ├── reference/            A section of lookup tables, an index.md overview beside
-│   │   │                         commands.md, identity.md, records.md, tables.md, and tasks.md,
-│   │   │                         every subcommand, every color and mark, every service response,
-│   │   │                         every column of each table the project keeps, and every task
-│   │   ├── reproduce/            A section, an index.md overview beside clone.md and gates.md, the
-│   │   │                         path from a clone to a machine that runs the comparison, and
-│   │   │                         what a change passes before it reaches main
+│   │   ├── schemas/              A section of lookup tables, an index.md overview beside tables.md
+│   │   │                         and records.md, every column of each table the project keeps and
+│   │   │                         every field of each service response
+│   │   ├── reproduce/            A section, an index.md overview beside clone.md, commands.md,
+│   │   │                         tasks.md, and gates.md, the path from a clone to a machine that
+│   │   │                         runs the comparison, every subcommand and every task, and what a
+│   │   │                         change passes before it reaches main
+│   │   ├── identity/             A section holding one page, index.md, every color, face, and mark
+│   │   │                         the site and the charts set
 │   │   └── figures/              The committed drawings the pages embed, each written by mise
 │   │                             draw and pinned by a snapshot
 │   ├── classroom/                Markdown a 🐟 classroom issue brings in, outside pages/, so

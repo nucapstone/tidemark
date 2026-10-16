@@ -17,6 +17,7 @@ from tidemark.docs.holdings     import Holdings
 from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Output, Region
 from tidemark.docs.records      import Identity, Records
 from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
+from tidemark.docs.session      import Session
 from tidemark.gauges.catalog    import Catalog
 from tidemark.identity.schemas  import Report
 from tidemark.pipeline.graph    import Graph
@@ -52,11 +53,13 @@ class Outputs(RootModel[list[Output]]):
         by the first output that needs it.
 
         Args:
-            tree: The checkout the task reference reads its listing through,
-                  where the caller already holds one.
+            tree: The checkout the task page reads its listing through and
+                  the pins are read from, where the caller already holds
+                  one.
         """
         holdings = Holdings.shipped()
         identity = Identity()
+        pins     = Pins.read(tree)
         records  = Records.documented()
         tasks    = Tasks(tree=tree)
         commands = cache(lambda: Commands.read(app, tasks.invocations(app)))
@@ -75,11 +78,6 @@ class Outputs(RootModel[list[Output]]):
                 name  = "kept",
                 page  = RENDERED / "holdings.json",
                 value = lambda: holdings.document
-            ),
-            Document.json(
-                name  = "fields",
-                page  = RENDERED / "records.json",
-                value = lambda: records.fields
             ),
             Document.json(
                 name  = "faces",
@@ -107,6 +105,11 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: Schedule.shipped().document
             ),
             Document.json(
+                name  = "session",
+                page  = RENDERED / "session.json",
+                value = lambda: Session.shipped(pins=pins).model_dump()
+            ),
+            Document.json(
                 name  = "studies",
                 page  = RENDERED / "studies.json",
                 value = lambda: Bibliography.shipped().listed
@@ -128,7 +131,7 @@ class Outputs(RootModel[list[Output]]):
             ),
             Region(
                 name     = "commands",
-                page     = Path("docs/pages/reference/commands.md"),
+                page     = Path("docs/pages/reproduce/commands.md"),
                 rendered = lambda: commands().sections
             ),
             *identity.regions(),
@@ -140,12 +143,17 @@ class Outputs(RootModel[list[Output]]):
             Noted(
                 name     = "pins",
                 page     = Path(".claude/CLAUDE.md"),
-                rendered = lambda notes: Pins.read(tree).table(notes)
+                rendered = pins.table
             ),
             Region(
                 name     = "records",
-                page     = Path("docs/pages/reference/records.md"),
+                page     = records.page,
                 rendered = lambda: records.sections
+            ),
+            Region(
+                name     = "services",
+                page     = records.page,
+                rendered = lambda: holdings.services
             ),
             *holdings.regions(),
             *Region.each(

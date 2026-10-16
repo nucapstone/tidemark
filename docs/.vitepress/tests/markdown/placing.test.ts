@@ -4,7 +4,7 @@ import { FIGURE, IDENTITY, PLACED } from '../../lib/config/placements.ts'
 import { placeFigures }             from '../../lib/markdown/placing.ts'
 import { markdownRules }            from '../../lib/markdown/rules.ts'
 import type { Piece }               from '../../lib/markdown/tokens.ts'
-import { OPENINGS }                 from '../../lib/shared/site/content-schemas.ts'
+import { OPENINGS, type Opening }   from '../../lib/shared/site/content-schemas.ts'
 import { FRONT_PAGE }               from '../../lib/shared/site/constants.ts'
 import { sectionPage }              from '../../lib/shared/site/routes.ts'
 import { PAGES, markdownOf }        from '../common/pages.ts'
@@ -12,20 +12,24 @@ import { renderer }                 from '../common/renderer.ts'
 
 // A region the page at `region.md` carries, which the rule places a drawing over beside the site's own pages.
 const REGION     = 'identity-palette'
+// A drawing standing at the end of its section and one taking its section's words in, each on a page of its own.
+const closing    = { page: 'closing.md', placement: { after: 'Closing', draw: 'coast' } } as const
+const wrapping   = { page: 'wrapping.md', placement: { after: 'Wrapping', draw: 'lanes', wraps: true } } as const
 const md         = await renderer(site => {
-  placeFigures(site, { ...PLACED, 'region.md': [{ draw: 'team', region: REGION }] })
+  placeFigures(site, {
+    ...PLACED,
+    [closing.page]  : [closing.placement],
+    [wrapping.page] : [wrapping.placement],
+    'fenced.md'     : [{ after: 'Install', draw: 'install', fence: 'git clone' }],
+    'region.md'     : [{ draw: 'team', region: REGION }],
+    'rested.md'     : [{ after: 'Orbit', draw: 'establish', rests: 'measurement_sum' }],
+    'ringed.md'     : [{ draw: 'ring', region: 'sides', rests: 'network_map' }]
+  })
 })
 const PLACEMENTS = Object.entries(PLACED).flatMap(([page, placed]) =>
   placed.map(placement => ({ page, placement })))
-// Every drawing placed beside a section, where the section's heading is what the rule reads.
-const HEADED   = PLACEMENTS.flatMap(({ page, placement }) => placement.after === undefined ? [] : [{
-  page,
-  placement: { ...placement, after: placement.after }
-}])
-const closing  = HEADED.find(one => !one.placement.wraps)!
-const wrapping = HEADED.find(one => one.placement.wraps)!
 
-const drawnAt = (tokens: readonly Piece[], draw = closing.placement.draw): number =>
+const drawnAt = (tokens: readonly Piece[], draw: Opening = closing.placement.draw): number =>
   tokens.findIndex(token => token.content.startsWith(`<${FIGURE} name="${draw}"`))
 
 const headed = (tokens: readonly Piece[], title: string): number =>
@@ -92,7 +96,7 @@ describe('two drawings in one section, and a drawing around one', () => {
   })
 
   it('takes a section’s words inside a drawing that wraps them, leaving the heading outside', () => {
-    const titles = [...HEADED.filter(one => one.page === wrapping.page).map(one => one.placement.after), 'After']
+    const titles = [wrapping.placement.after, 'After']
     const tokens = parsed(wrapping.page, ...titles)
     const opens  = drawnAt(tokens, wrapping.placement.draw)
     const next   = titles[titles.indexOf(wrapping.placement.after) + 1]!
@@ -110,7 +114,7 @@ describe('two drawings in one section, and a drawing around one', () => {
 
 describe('the identity page’s widgets', () => {
   it('sets a widget over every region the page carries, and a region under every widget', () => {
-    const regions = [...markdownOf('reference/identity.md').matchAll(/<!-- tidemark-identity-([a-z]+) -->/gu)]
+    const regions = [...markdownOf('identity/index.md').matchAll(/<!-- tidemark-identity-([a-z]+) -->/gu)]
       .map(([, name]) => name)
     expect(regions).toStrictEqual([...IDENTITY])
   })
@@ -139,9 +143,46 @@ describe('a drawing over a region', () => {
   })
 })
 
+/**
+ * The kind of each token `text` parses to on the page `relativePath`, a tag
+ * the rule writes standing as its own words.
+ */
+const kinds = (relativePath: string, text: string): string[] =>
+  md.parse(text, { relativePath }).map(token => token.type === 'html_block' ? token.content.trim() : token.type)
+
+describe('a drawing standing in its section by what the section holds', () => {
+  it('stands after the code block opening on its fence, past the list annotating the block', () => {
+    const tokens = kinds('fenced.md', '## Install\n\n```bash\ngit clone x\n```\n\n1. One note\n\nAfter it.\n')
+    expect(tokens.indexOf(`<${FIGURE} name="install" />`)).toBe(tokens.indexOf('ordered_list_close') + 1)
+  })
+
+  it('stands right after a code block that no list annotates', () => {
+    const tokens = kinds('fenced.md', '## Install\n\n```bash\ngit clone x\n```\n\nAfter it.\n')
+    expect(tokens[tokens.indexOf('fence') + 1]).toBe(`<${FIGURE} name="install" />`)
+  })
+
+  it('stops the build where its section holds no code block opening on its fence', () => {
+    expect(() => md.parse('## Install\n\n```bash\nmise install\n```\n', { relativePath: 'fenced.md' }))
+      .toThrow('no code block opening on git clone')
+  })
+
+  it('stands where its section embedded the frame it opens on, dropping that frame’s paragraph', () => {
+    const text = '## Orbit\n\nBefore it.\n\n![The sum](../figures/measurement_sum.svg)\n\nAfter it.\n'
+    expect(md.render(text, { relativePath: 'rested.md' }).split('</h2>\n')[1])
+      .toBe(`<p>Before it.</p>\n<${FIGURE} name="establish" />\n<p>After it.</p>\n`)
+  })
+
+  it('drops the frame a region’s drawing opens on wherever the page embeds it, keeping the words around', () => {
+    const text = 'Before it.\n\n![The network](../figures/network_map.svg)\n\nAfter it.\n\n'
+               + '<!-- tidemark-sides -->\n\nA table.\n\n<!-- /tidemark-sides -->\n'
+    expect(kinds('ringed.md', text).filter(kind => kind.startsWith('para'))).toHaveLength(6)
+    expect(md.render(text, { relativePath: 'ringed.md' })).not.toContain('network_map')
+  })
+})
+
 describe('the rule placing each drawing', () => {
   it('leaves a page that names no drawing exactly as the renderer handed it over', () => {
-    expect(drawnAt(parsed('reproduce/clone.md', closing.placement.after))).toBe(-1)
+    expect(drawnAt(parsed('reproduce/gates.md', closing.placement.after))).toBe(-1)
   })
 
   it('stops the build where a page no longer has the section its drawing goes in', () => {

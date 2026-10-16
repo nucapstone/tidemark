@@ -15,9 +15,9 @@ import { WRITTEN }          from '../common/sheet/written.ts'
  * names, beside the opaque ground it takes wherever the surface is unset.
  */
 const FRAMES = {
-  'tm-reading-record'   : ['--tr-ground'],
-  'tm-reading-sketch'   : ['--tr-ground'],
-  'tm-reading-terminal' : ['--vp-code-block-bg']
+  'tm-soundings-address' : ['--tr-ground'],
+  'tm-soundings-browser' : ['--tr-ground'],
+  'tm-soundings-window'  : ['--tr-ground']
 } as const
 /**
  * Every surface the front page lays over the water, by the class its rule
@@ -174,14 +174,6 @@ describe('the sheer surface', () => {
   })
 
   it.each([
-    { names: ['tm-reading-sketch', 'tr-plate'], sets: 'background' },
-    { names: ['tm-reading-sketch', 'tr-paper'], sets: 'fill'       },
-    { names: ['tm-reading-terminal'],           sets: 'background' }
-  ])('clears the ground laid last under $names', ({ names, sets }) => {
-    expect(SHEETS.declaredFor(...names)[sets]?.reads).toStrictEqual([])
-  })
-
-  it.each([
     { names: ['tm-input-title', 'a'],      reads: '--vp-c-brand-2',     sets: 'an input title’s link'      },
     { names: ['tm-stamp'],                 reads: '--tm-cashmere-text', sets: 'a stamp’s words'            },
     { names: ['tm-sum-op'],                reads: '--vp-c-text-2',      sets: 'a sum’s operators'          }
@@ -217,8 +209,8 @@ describe('the frames standing on the sheer surface', () => {
 
 describe('where the sheer surface begins and ends', () => {
   it.each([
-    'tm-input', 'tm-key-tile', 'tm-key-tiles', 'tm-reading', 'tm-reading-held', 'tm-reading-plate',
-    'tm-reading-staff', 'tm-strip', 'tm-team', 'tm-team-disk', 'tm-team-partners'
+    'tm-input', 'tm-key-tile', 'tm-key-tiles', 'tm-soundings', 'tm-soundings-held', 'tm-soundings-panel',
+    'tm-soundings-staff', 'tm-strip', 'tm-team', 'tm-team-disk', 'tm-team-partners'
   ])('lays no surface of its own under %s, which stands on the bubble or the band beneath it', widget => {
     expect(laid).not.toContain(widget)
   })

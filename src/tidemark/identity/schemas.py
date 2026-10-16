@@ -1210,6 +1210,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     "partly covered"
                 ),
 
+                "heath": Color(
+                    hex     = "#c08597",
+                    purpose = "The shell's pink the docs label wears, and a chart "
+                    "series"
+                ),
+
                 "seacaller": Color(
                     hex     = "#4b8488",
                     purpose = "The deep teal, a chart series, and the moment a reading "
@@ -1233,11 +1239,6 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "darkest-forest": Color(
                     hex     = "#233112",
                     purpose = "The forest night behind the sparkles"
-                ),
-
-                "heath": Color(
-                    hex     = "#c08597",
-                    purpose = "The shell's pink"
                 ),
 
                 "titan-white": Color(
@@ -1392,7 +1393,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     "ube"      : Text(dark="ube-lift", light="ube-ink")
                 }
             ),
-            series = ["toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"]
+            series = [
+                "toronto", "cashmere", "celadon", "ube",
+                "chambray", "seacaller", "heath"
+            ]
         )
 
     @staticmethod

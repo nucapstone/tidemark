@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import * as preview     from '../../../lib/shared/preview/preview.ts'
-import { PREVIEW }      from '../../../lib/shared/preview/schemas.ts'
-import { SITE_TITLE }   from '../../../lib/shared/site/constants.ts'
-import { KIT, SOURCES } from '../../common/preview.ts'
+import * as preview    from '../../../lib/shared/preview/preview.ts'
+import { PREVIEW }     from '../../../lib/shared/preview/schemas.ts'
+import { SITE_TITLE }  from '../../../lib/shared/site/constants.ts'
+import { KIT, SECOND } from '../../common/preview.ts'
 
 const BASE    = new preview.Previewed(SITE_TITLE)
-const SECTION = new preview.Previewed('The Gauge Series', SOURCES)
+const SECTION = new preview.Previewed('The Gauge Series', SECOND)
 
 /**
  * How wide and how tall a PNG declares itself in its header.
@@ -28,7 +28,7 @@ describe('a preview card', () => {
   it.each([
     { says: [SITE_TITLE, 'wordmark', KIT.facts.host, KIT.facts.version], shown: BASE },
     {
-      says  : ['The Gauge Series', `${SOURCES.label} section`, 'section 2 of 6', KIT.facts.host, KIT.facts.version],
+      says  : ['The Gauge Series', `${SECOND.label} section`, `section 2 of ${SECOND.total}`, KIT.facts.host, KIT.facts.version],
       shown : SECTION
     }
   ])('describes what $shown.title’s card shows', ({ says, shown }) => {

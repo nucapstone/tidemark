@@ -71,7 +71,7 @@ class Attribute(BaseModel, extra="forbid", frozen=True):
             case _: return named[self.declared["type"]]
 
 
-class Columns(BaseModel, extra="forbid", frozen=True):
+class Columns(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The columns of a table the package writes, in the order the frame
     schema's `columns` lists them, the key first, each beside what it holds
@@ -79,6 +79,15 @@ class Columns(BaseModel, extra="forbid", frozen=True):
     """
 
     model: type[TableSchema]
+    """
+    The schema the table is checked against.
+    """
+
+    joined: dict[str, str] = {}
+    """
+    What each column the tables join on holds in the written table, by the
+    column's name, in place of its own description.
+    """
 
     @property
     def listed(self) -> list[dict[str, str]]:
@@ -105,18 +114,20 @@ class Columns(BaseModel, extra="forbid", frozen=True):
     @property
     def table(self) -> str:
         """
-        Writes one row per column, naming what it holds and, where the
-        schema names one, the service that fills it.
+        Writes one row per column, naming what it holds, or what `joined`
+        gives a column the tables join on, and, where the schema names one,
+        the service that fills it.
         """
         listed = self.listed
         filled = any("filled" in column for column in listed)
+        told   = {column["name"]: column["holds"] for column in listed} | self.joined
         return str(
             Table(
                 headers = ["Column", "Holds", *(["Filled From"] if filled else [])],
                 rows    = [
                     [
                         f"`{column['name']}`",
-                        f"*{Table.cell(column['holds'])}*",
+                        f"*{Table.cell(told[column['name']])}*",
                         *([column["filled"]] if filled else [])
                     ]
                     for column in listed
@@ -137,7 +148,7 @@ class Identity(BaseModel, extra="forbid", frozen=True):
     """
 
     faces   : Faces   = Field(default_factory=Faces)
-    page    : Path    = Path("docs/pages/reference/identity.md")
+    page    : Path    = Path("docs/pages/identity/index.md")
     palette : Palette = Field(default_factory=Palette.shipped)
     title   : Title   = Field(default_factory=Title.measured)
 
@@ -357,7 +368,7 @@ class Record(BaseModel, extra="forbid", frozen=True):
         )
 
 
-class Records(BaseModel, extra="forbid", frozen=True):
+class Records(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     Every service record the site documents, the gauge services' records
     first, each module's in the alphabetical order `inspect.getmembers`
@@ -365,14 +376,14 @@ class Records(BaseModel, extra="forbid", frozen=True):
     """
 
     records: list[Record]
+    """
+    Each record the records page sets out.
+    """
 
-    @property
-    def fields(self) -> dict[str, dict[str, str]]:
-        """
-        Names each record's fields beside the type each holds, which
-        `docs:render` writes to the JSON file the front page reads.
-        """
-        return {record.model.__name__: record.fields for record in self.records}
+    page: Path = Path("docs/pages/data/records.md")
+    """
+    The page that sets the records out.
+    """
 
     @property
     def sections(self) -> str:

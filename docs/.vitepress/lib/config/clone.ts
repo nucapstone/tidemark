@@ -1,6 +1,6 @@
 import type { PageData } from 'vitepress'
 
-import { RUNS }                   from '../shared/sources/clone.ts'
+import { RUNS }                   from '../shared/data/clone.ts'
 import { CLONE_KEY, type Cloned } from '../shared/site/content-schemas.ts'
 import { projectFacts }           from '../shared/site/manifest.ts'
 import { PLACED }                 from './placements.ts'

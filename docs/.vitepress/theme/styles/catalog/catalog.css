@@ -351,7 +351,8 @@
   line-height : 1.55;
 }
 
-/* The chart, framed as the Gauges and Gaps page frames its own, with the values set on the sea. */
+/* The chart, framed as the coast map under The Two Filters frames its own, with the values set on the
+   sea. */
 .tm-catalog-frame {
   position      : relative;
   overflow      : hidden;
@@ -589,6 +590,45 @@
   margin-right : 2px;
   padding      : 3px 5px 2px;
   font-size    : 9.5px;
+}
+
+/* A compact card sets its chart beside a column holding the bar, the key a value to a row, and the
+   foot, which stands at the column's foot in a well of its own, so the card stands about half the
+   height of the page's own. Its key rows light under a pointer alone, so they take no pointer cursor. */
+.tm-catalog-compact {
+  .tm-catalog-band { padding: 8px 14px; }
+
+  .tm-catalog-body {
+    grid-template-columns : minmax(0, 1.45fr) minmax(0, 1fr);
+    gap                   : 12px;
+    padding               : 10px 12px;
+  }
+
+  .tm-catalog-key-row { cursor: default; }
+}
+
+.tm-catalog-aside {
+  display        : flex;
+  flex-direction : column;
+  gap            : 8px;
+  min-width      : 0;
+
+  .tm-catalog-bar { margin-top: 2px; }
+}
+
+.vp-doc .tm-catalog-aside .tm-catalog-foot {
+  margin-top    : auto;
+  padding       : 6px 9px;
+  border        : var(--tm-hairline);
+  border-radius : 6px;
+
+  .tm-catalog-reading-line {
+    min-height  : 3lh;
+    font-size   : 14px;
+    line-height : 1.45;
+  }
+
+  .tm-catalog-town-name { font-size: 16px; }
 }
 
 /* A pin the column leaves empty keeps a hollow, broken seat and a quiet mark, and a pin holding a value

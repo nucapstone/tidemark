@@ -91,13 +91,13 @@ function painter(lit: Role): Painter {
 }
 
 /**
- * The page's sidebar, the name of the section of lookup tables above two of its
- * pages in quiet text.
+ * The page's sidebar, the name of the section that sets out the data above two
+ * of its pages in quiet text.
  */
 const side = ({ ground, words }: Painter): VNode => ground('surface', 'tm-mock-side', 'sunken', [
-  h('b', {}, SECTIONS.find(section => section.slug === 'reference')!.label),
-  words('quiet', 'Commands'),
-  words('quiet', 'Identity')
+  h('b', {}, SECTIONS.find(section => section.slug === 'data')!.label),
+  words('quiet', 'Gauge Series'),
+  words('quiet', 'Service Records')
 ])
 
 /**

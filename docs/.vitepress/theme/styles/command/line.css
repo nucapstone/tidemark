@@ -222,7 +222,6 @@
   .tm-command-open & { visibility: hidden; }
 
   .tm-command & code {
-    padding          : 0;
     background-color : transparent;
     color            : var(--vp-c-text-1);
     font             : 12px var(--vp-font-family-mono);
@@ -240,10 +239,12 @@
   font-size     : 0.6rem;
 }
 
-.tm-command .tm-command-task-line {
+.tm-command div.tm-command-block .tm-command-task-line {
   flex        : 1 1 auto;
   min-width   : 0;
+  padding     : 0;
   overflow    : hidden;
+  text-indent : 0;
   white-space : nowrap;
 }
 

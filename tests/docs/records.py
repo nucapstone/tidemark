@@ -1,8 +1,8 @@
 """
 Pins the records of what the package declares, covering the plain words
 each field's type is written in on the records page, each service record's
-section and fields, the columns of each table the data tables page sets out,
-and each table of the identity page.
+section and fields, the columns of each table the Data pages set out, and
+each table of the identity page.
 """
 
 from common.tables import tabulated
@@ -12,10 +12,12 @@ from pytest        import fixture, mark, param
 from re            import MULTILINE, findall
 
 from tidemark.docs.holdings import Holdings
+from tidemark.docs.outputs  import Table
 from tidemark.docs.records  import Attribute, Columns, Identity, Record, Records
 from tidemark.gauges        import schemas
 from tidemark.gauges.frames import StationSchema, TableSchema
 from tidemark.swot          import schemas as swot
+from tidemark.swot.frames   import TrackSchema
 from tidemark.swot.schemas  import Granule, OpendapPass
 
 # `RECORDS` holds every record `tidemark.gauges.schemas` and `tidemark.swot.schemas`
@@ -156,14 +158,20 @@ def test_the_fields_name_every_field_each_documented_record_declares(record: Rec
     assert record.fields.keys() == record.model.model_fields.keys()
 
 
-def test_the_fields_name_each_documented_record_in_order():
+def test_a_column_the_tables_join_on_takes_the_words_joined_gives_it():
     """
-    Asserts that `fields`, which the front page reads, names every record
-    the reference documents, in the same order.
+    Asserts a written table sets the words `joined` gives a column the
+    tables join on in place of that column's own description, and leaves
+    every other column described as its schema declares it.
     """
-    assert list(DOCUMENTED.fields) == [
-        record.model.__name__ for record in DOCUMENTED.records
-    ]
+    columns = Columns(joined={"pass_number": "A shared key"}, model=TrackSchema)
+
+    assert {row[0]: row[1] for row in Table.read(columns.table).rows} == {
+        f"`{column['name']}`": "*A shared key*"
+        if column["name"] == "pass_number"
+        else f"*{column['holds']}*"
+        for column in columns.listed
+    }
 
 
 def test_the_identity_faces_table_links_each_face_and_its_package(identity: Identity):
@@ -313,17 +321,6 @@ def test_the_records_page_sets_the_gauge_services_records_first():
     assert modules == sorted(modules, key=[schemas.__name__, swot.__name__].index)
 
 
-def test_the_region_heads_each_documented_record_once_in_order():
-    """
-    Asserts the region the records page carries sets out the section
-    of every record the reference documents once, in the order they are
-    documented.
-    """
-    assert findall(r"^### `(.+)`$", DOCUMENTED.sections, MULTILINE) == [
-        record.model.__name__ for record in DOCUMENTED.records
-    ]
-
-
 @mark.parametrize(
     "model, headers",
     [
@@ -373,3 +370,13 @@ def test_the_listed_columns_name_the_service_wherever_the_schema_names_one(
     assert [column["name"] for column in listed] == model.columns()
     assert {"filled" in column for column in listed} == {filled}
 
+
+def test_the_region_heads_each_documented_record_once_in_order():
+    """
+    Asserts the region the records page carries sets out the section
+    of every record the reference documents once, in the order they are
+    documented.
+    """
+    assert findall(r"^### `(.+)`$", DOCUMENTED.sections, MULTILINE) == [
+        record.model.__name__ for record in DOCUMENTED.records
+    ]

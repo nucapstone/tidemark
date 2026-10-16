@@ -4,7 +4,7 @@ This plan covers how we reach the goal in [`proposal.md`](proposal.md), includin
 
 ## Approach
 
-Each time a Surface Water and Ocean Topography (*SWOT*) pass crosses a gauge, the satellite measures the height of the water, *h*, and the gauge measures its distance down to the water, *d*. Once the two readings are matched in time and place, and put on the same vertical datum, the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml) (*NAVD 88*), they add up to the sensor's elevation, *z*. A single pass is noisy, though, because every gauge on that pass shares the satellite's error. That error follows a known pattern across the swath, the strip of water the satellite measures on each pass, and it is mostly a tilt and an offset[^dibarboure2022][^ubelmann2024], as **[The Satellite’s Reading](https://tidemark.fyi/related-work/satellite)** describes. So, rather than estimate each gauge on its own, we fit every gauge and every pass together in one linear model:
+Each time a Surface Water and Ocean Topography (*SWOT*) pass crosses a gauge, the satellite measures the height of the water, *h*, and the gauge measures its distance down to the water, *d*. Once the two readings are matched in time and place, and put on the same vertical datum, the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml) (*NAVD 88*), they add up to the sensor's elevation, *z*. A single pass is noisy, though, because every gauge on that pass shares the satellite's error. That error follows a known pattern across the swath, the strip of water the satellite measures on each pass, and it is mostly a tilt and an offset[^dibarboure2022][^ubelmann2024], as **[The Satellite’s Reading](https://tidemark.fyi/studies/satellite)** describes. So, rather than estimate each gauge on its own, we fit every gauge and every pass together in one linear model:
 
 $$
 h + d = z + a + b\,x + \varepsilon
@@ -15,7 +15,7 @@ $$
 - $x$ is how far across the swath the gauge sits
 - $\varepsilon$ is everything else, including the smaller parts of the satellite's error, each 6 cm or less before correction, and the part of it that changes from pass to pass averages down over the 51 to 213 passes each covered gauge has seen so far
 
-The NOAA stations and the USGS gauges, whose elevations an agency has already established, act as anchors. They fix the overall level and pin down the offset and the tilt of every pass that crosses one, and a gauge that two passes both cross carries that information on to a pass that misses every anchor. An error that stays fixed at a single gauge, such as a mistake in converting its readings to NAVD 88, ends up in that gauge's elevation, as **[Taking the Sources Together](https://tidemark.fyi/related-work/errors#taking-the-sources-together)** explains.
+The NOAA stations and the USGS gauges, whose elevations an agency has already established, act as anchors. They fix the overall level and pin down the offset and the tilt of every pass that crosses one, and a gauge that two passes both cross carries that information on to a pass that misses every anchor. An error that stays fixed at a single gauge, such as a mistake in converting its readings to NAVD 88, ends up in that gauge's elevation, as **[Taking the Sources Together](https://tidemark.fyi/studies/errors#taking-the-sources-together)** explains.
 
 We then check the result in two steps:
 
@@ -35,7 +35,7 @@ Emma Morse is the team lead. Each of us leads the area our background suits best
 ### Emma Morse, Methods and Literature
 
 - **Leads**: The estimation method, the literature review, which she shares with Kaylee, and reading the results
-- **Work so far**: Led the literature review on [#1](https://github.com/nucapstone/tidemark/issues/1), adding the Lake Léman study of what an outlier filter is worth, and is bringing the Severn Estuary findings to **[Related Work](https://tidemark.fyi/related-work/)** in [#64](https://github.com/nucapstone/tidemark/issues/64) and a shared guide to SWOT's Level 3 corrections and quality flags in [#65](https://github.com/nucapstone/tidemark/issues/65)
+- **Work so far**: Led the literature review on [#1](https://github.com/nucapstone/tidemark/issues/1), adding the Lake Léman study of what an outlier filter is worth, and is bringing the Severn Estuary findings to **[Studies](https://tidemark.fyi/studies/)** in [#64](https://github.com/nucapstone/tidemark/issues/64) and a shared guide to SWOT's Level 3 corrections and quality flags in [#65](https://github.com/nucapstone/tidemark/issues/65)
 - **Background**: Training in physics and computer science, and years of professional data engineering, which suit the statistical modeling, the vertical datums, and the data quality the estimate depends on
 
 ### James Parkington, Pipeline and Site
@@ -116,7 +116,7 @@ The published levels move no more than a few centimeters against NOAA's gauge at
 ## Site Plans
 
 - The site at [tidemark.fyi](https://tidemark.fyi/) is built from the repository's `docs/` folder with [VitePress](https://vitepress.dev/) and deployed through [GitHub Pages](https://docs.github.com/en/pages) on every merge to `main` that passes the checks in **[Before a Change Lands](https://tidemark.fyi/reproduce/gates)**. A Pages site is public even when the repository is private.
-- **[Background](https://tidemark.fyi/background/)**, **[Sources](https://tidemark.fyi/sources/)**, **[Related Work](https://tidemark.fyi/related-work/)**, **[Methods](https://tidemark.fyi/methods/)**, **[Reference](https://tidemark.fyi/reference/)**, and **[Reproduce](https://tidemark.fyi/reproduce/)** each open with a summary page, and each analysis stage adds a findings page when its release lands.
+- **[Background](https://tidemark.fyi/background/)**, **[Data](https://tidemark.fyi/data/)**, **[Studies](https://tidemark.fyi/studies/)**, **[Methods](https://tidemark.fyi/methods/)**, and **[Reproduce](https://tidemark.fyi/reproduce/)** each open with a summary page, and each analysis stage adds a findings page when its release lands.
 - The front page will lead with the network map and, from 0.3, the first figure comparing SWOT with the gauges. Every figure on the site is redrawn by a task from a fresh clone.
 
 [^dibarboure2022]: Dibarboure et al. 2022. "Data-Driven Calibration Algorithm and Pre-Launch Performance Simulations for the SWOT Mission." *Remote Sensing* 14(23): 6070. <https://doi.org/10.3390/rs14236070>

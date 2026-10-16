@@ -249,8 +249,8 @@ def test_every_pass_that_covers_a_gauge_takes_both_half_swaths():
 def test_schemas_names_the_schema_each_shipped_table_is_checked_against(table: str):
     """
     Asserts the schema `schemas` names for each table accepts the file the
-    package ships it in, so the data tables page lists the columns that
-    check holds the shipped file to.
+    package ships it in, so the schedule's page lists the columns that check
+    holds the shipped file to.
     """
     shipped = read_parquet(Schedule.destination(table))
 

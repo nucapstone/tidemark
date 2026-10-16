@@ -21,10 +21,10 @@ const OPENING                   = 'The catalog’s opening words.'
 const PAGES = {
   front    : { description: '', relativePath: 'index.md', title: SITE_TITLE },
   missing  : notFoundPageData,
-  overview : { description: `${SECTIONS[1].asks}?`, relativePath: 'sources/index.md', title: SECTIONS[1].label },
+  overview : { description: `${SECTIONS[1].asks}?`, relativePath: 'data/index.md', title: SECTIONS[1].label },
   page     : {
     description  : OPENING,
-    relativePath : 'sources/stations.md',
+    relativePath : 'data/stations.md',
     title        : 'Inside the Station Catalog'
   }
 } as const
@@ -105,8 +105,8 @@ describe('fontPreloads', () => {
 describe('the preview tags in a page’s head', () => {
   it.each([
     { card: 'index.png',            page: PAGES.front    },
-    { card: 'sources/index.png',    page: PAGES.overview },
-    { card: 'sources/stations.png', page: PAGES.page     },
+    { card: 'data/index.png',    page: PAGES.overview },
+    { card: 'data/stations.png', page: PAGES.page     },
     { card: 'index.png',            page: PAGES.missing  }
   ])('name $page.relativePath by its own title and the card $card, the site’s name beside them',
     ({ card, page }) => {
@@ -145,15 +145,15 @@ describe('the preview tags in a page’s head', () => {
   it('describe the card in the same alternative text to every reader of a card', () => {
     const tags = tagsOf(PAGES.page)
     expect(tags['og:image:alt']).toBe(tags['twitter:image:alt'])
-    expect(tags['og:image:alt']).toContain('section 2 of 6')
+    expect(tags['og:image:alt']).toContain(`section 2 of ${SECTIONS.length}`)
   })
 })
 
 describe('the address and the structured data in a page’s head', () => {
   it.each([
     { address: homepage,                                   page: PAGES.front    },
-    { address: new URL('sources/', homepage).href,         page: PAGES.overview },
-    { address: new URL('sources/stations', homepage).href, page: PAGES.page     },
+    { address: new URL('data/', homepage).href,         page: PAGES.overview },
+    { address: new URL('data/stations', homepage).href, page: PAGES.page     },
     { address: undefined,                                  page: PAGES.missing  }
   ])('give $page.relativePath the address $address as its og:url and its canonical link alike',
     ({ address, page }) => {
@@ -161,8 +161,8 @@ describe('the address and the structured data in a page’s head', () => {
     })
 
   it.each([
-    { address: 'sources/',         card: 'sources/index.png',    page: PAGES.overview },
-    { address: 'sources/stations', card: 'sources/stations.png', page: PAGES.page     }
+    { address: 'data/',         card: 'data/index.png',    page: PAGES.overview },
+    { address: 'data/stations', card: 'data/stations.png', page: PAGES.page     }
   ])('describe $page.relativePath to a search engine as an article of the site',
     ({ address, card, page }) => {
       expect(linkedOf(page)).toStrictEqual([{
@@ -193,13 +193,13 @@ describe('writing the cards the pages named', () => {
     for (const page of Object.values(PAGES)) headOf(page, previews)
     await previews.write('dist')
     expect([...write.mock.calls[0]![1].keys()].toSorted())
-      .toStrictEqual(['index.png', 'sources/index.png', 'sources/stations.png'])
+      .toStrictEqual(['data/index.png', 'data/stations.png', 'index.png'])
   })
 
   it('stops the build where a page names a card the build did not write', async () => {
     const previews = previewed()
     vi.spyOn(Cards.prototype, 'write').mockResolvedValue()
     headOf(PAGES.page, previews)
-    await expect(previews.write('dist')).rejects.toThrow('sources/stations.md')
+    await expect(previews.write('dist')).rejects.toThrow('data/stations.md')
   })
 })

@@ -1,9 +1,11 @@
 """
 Holds `Holdings`, each kind of data the project keeps beside the services
-it is built from. `docs:render` writes them into the table the Data Sources
-overview opens on, into one section of the data tables page for each kind,
-and into the file the site's drawings of a fresh clone, of the tables, of
-the codes a QARTOD column holds, and of the station catalog read.
+it is built from. `docs:render` writes them into the table the Data overview
+opens on and the columns the tables join on beneath it, into the columns of
+each table on the page explaining each kind, into the services the records
+page sets out, and into the file the site's drawings of a fresh clone, of
+the join columns, of the codes a QARTOD column holds, and of the station
+catalog read.
 """
 
 from functools   import cached_property
@@ -29,30 +31,39 @@ from tidemark.gauges.frames     import (
     TableSchema,
     catalog_key
 )
+from tidemark.gauges.schemas import (
+    CoopsEntry,
+    CoopsInventory,
+    CoopsRoster,
+    CoopsStation,
+    CoopsStretch,
+    ErddapCatalog,
+    ErddapDataset,
+    ErddapVariables,
+    HohonuSensor,
+    HohonuStation,
+    Retrieved
+)
 from tidemark.gauges.series     import CoopsSeries
 from tidemark.pipeline.promises import Promises
 from tidemark.pipeline.schemas  import DeclaredStep
 from tidemark.storage.store     import Source, Store
-from tidemark.swot.frames       import Half, PassSchema, SampleSchema
+from tidemark.swot.frames       import PassSchema, SampleSchema, TrackSchema
 from tidemark.swot.schedule     import Schedule
+from tidemark.swot.schemas      import Granule, OpendapPass
 
 type Side = Literal["gauge", "satellite"]
 
 
 class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One table the project keeps, beside what one of its rows stands for.
+    One table the project keeps, or one a step derives from the data on
+    every run without keeping it.
     """
 
     model: type[TableSchema]
     """
     The schema the table is checked against.
-    """
-
-    row: str
-    """
-    What one row of the table stands for, as the index of the data tables
-    names it.
     """
 
     codes: Annotated[list[QartodFlag], AfterValidator(sorted)] = []
@@ -69,45 +80,44 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 
     flagged: ClassVar[str] = "flags"
     """
-    The name of the region the table's codes sit in, which the data tables
-    page sets its scale of the codes over.
+    The name of the region the table's codes sit in, which the site sets its
+    scale of the codes over.
     """
 
     @property
-    def coded(self) -> list[str]:
+    def coded(self) -> str:
         """
-        Writes the region setting out each code a QARTOD column of the
-        table holds, in the order of the codes, beside the word the NERACOOS
-        ERDDAP names it by and the manual's name and definition for it,
-        between a line saying which columns hold the codes and the manual's
-        citation, or nothing where the table holds no codes.
+        Writes each code a QARTOD column of the table holds, in the order
+        of the codes, beside the word the NERACOOS ERDDAP names it by and
+        the manual's name and definition for it, between a line saying which
+        columns hold the codes and the manual's citation.
         """
-        return [
-            Region.marker(self.flagged),
-            "Each QARTOD column above holds one of these codes on every reading of a "
-            "gauge whose dataset publishes it.",
-            str(
-                Table(
-                    headers = [
-                        "Code", "Meaning", "Manual's Name", "Manual's Definition"
-                    ],
-                    rows = [
-                        [
-                            str(flag.value),
-                            f"*{flag.meaning}*",
-                            flag.manual,
-                            f'*"{flag.says}"*'
+        return "\n\n".join(
+            [
+                "Each QARTOD column holds one of these codes on every reading of a "
+                "gauge whose dataset publishes it.",
+                str(
+                    Table(
+                        headers = [
+                            "Code", "Meaning", "Manual's Name", "Manual's Definition"
+                        ],
+                        rows = [
+                            [
+                                str(flag.value),
+                                f"*{flag.meaning}*",
+                                flag.manual,
+                                f'*"{flag.says}"*'
+                            ]
+                            for flag in self.codes
                         ]
-                        for flag in self.codes
-                    ]
-                )
-            ),
-            "The manual's name and definition for each code are quoted from Table 2 "
-            "of the [Manual for Real-Time Oceanographic Data Quality Control "
-            "Flags](https://doi.org/10.25923/w8y6-d298), version 1.2, which the U.S. "
-            "Integrated Ocean Observing System published in 2020.",
-            Region.marker(self.flagged, closing=True)
-        ] if self.codes else []
+                    )
+                ),
+                "The manual's name and definition for each code are quoted from Table "
+                "2 of the [Manual for Real-Time Oceanographic Data Quality Control "
+                "Flags](https://doi.org/10.25923/w8y6-d298), version 1.2, which the "
+                "U.S. Integrated Ocean Observing System published in 2020."
+            ]
+        )
 
     @property
     def heading(self) -> str | None:
@@ -117,25 +127,47 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         """
         return self.file and f"`{self.file}`"
 
-    @property
-    def section(self) -> str:
+    def flags(self, page: Path) -> list[Region]:
         """
-        Writes the table's columns, then the region of the codes a QARTOD
-        column holds, where the table carries such columns. A table kept
-        in a file of its own opens under that file as its heading, on the
-        sentence its schema's docstring opens on.
+        Builds the region of `page` setting out the codes a QARTOD column of
+        the table holds, or none where the table carries no such column.
+        """
+        return [Region(name=self.flagged, page=page, rendered=lambda: self.coded)] if (
+            self.codes
+        ) else []
+
+    def region(self, joined: dict[str, str], name: str, page: Path) -> Region:
+        """
+        Builds the region of `page` named `name` that lists the table's
+        columns, each column the tables join on holding what `joined` gives
+        it.
+        """
+        return Region(name=name, page=page, rendered=lambda: self.section(joined))
+
+    def section(self, joined: dict[str, str]) -> str:
+        """
+        Writes the table's columns, each column the tables join on holding
+        what `joined` gives it. A table kept in a file of its own opens
+        under that file as its heading, on the sentence its schema's
+        docstring opens on.
         """
         headed = [
             f"{'#' * 3} {self.heading}",
             f"{DeclaredStep.summarized(self.model.__doc__)}."
         ] if self.heading else []
-        return "\n\n".join([*headed, Columns(model=self.model).table, *self.coded])
+        return "\n\n".join([*headed, Columns(joined=joined, model=self.model).table])
 
 
 class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     One service outside the project that publishes something a kind of data
-    is built from.
+    is built from, beside the records the package reads its answers through.
+    """
+
+    documented: str
+    """
+    Where the service documents what those records read, as the records
+    page links it.
     """
 
     key: str
@@ -146,6 +178,11 @@ class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     name: str
     """
     The service's name in the form it takes partway through a sentence.
+    """
+
+    records: list[type[Retrieved]]
+    """
+    Each record the package reads one of the service's answers through.
     """
 
     stamp: str
@@ -170,24 +207,42 @@ class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     service.
     """
 
+    @property
+    def opening(self) -> str:
+        """
+        Names the service in the form it takes opening a sentence or a row
+        of a table.
+        """
+        return self.name[:1].upper() + self.name[1:]
+
+    @property
+    def row(self) -> list[str]:
+        """
+        Writes the service's row of the records page's table of services,
+        naming each record the package reads its answers through, linked to
+        the record's section, beside where the service documents them.
+        """
+        return [
+            self.opening,
+            ", ".join(
+                f"[`{record.__name__}`](#{anchored(record.__name__)})"
+                for record in self.records
+            ),
+            self.documented
+        ]
+
 
 class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     One kind of data the project keeps, meaning the side of the comparison
-    it serves, what it is built from, where a clone keeps it, and the pages
-    that explain it and list its columns.
+    it serves, what it is built from, where a clone keeps it, and the page
+    that explains it and lists its columns.
     """
 
     built: list[str]
     """
     What the data is built from, each a service by its short name or
     another kind of data by its key.
-    """
-
-    heading: str
-    """
-    The heading of the section of the data tables page that lists its
-    columns.
     """
 
     holds: str
@@ -202,12 +257,13 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     name: str
     """
-    The kind of data's name, as the Data Sources overview names it.
+    The kind of data's name, as the Data overview names it.
     """
 
     page: Path
     """
-    The page that explains the data.
+    The page that explains the data and lists the columns of each table it
+    is kept as.
     """
 
     place: Path
@@ -230,13 +286,18 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The task that fetches or builds the data.
     """
 
-    @property
-    def anchor(self) -> str:
-        """
-        Names the section of the data tables page that lists the data's
-        columns by the anchor the site gives its heading.
-        """
-        return anchored(self.heading)
+    derived: dict[str, Kept] = {}
+    """
+    Each table a step derives from the data on every run without keeping
+    it, under the name of the region of the data's page that lists its
+    columns after `prefix`.
+    """
+
+    prefix: ClassVar[str] = "tables-"
+    """
+    What the name of the region listing the columns of a table on the
+    data's page opens on.
+    """
 
     @property
     def check(self) -> str:
@@ -259,15 +320,6 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Writes the directory a clone keeps the data in, closed by a slash.
         """
         return f"{self.place.relative_to(Store.repository()).as_posix()}/"
-
-    @property
-    def headed(self) -> list[tuple[str, Kept]]:
-        """
-        Pairs each table the data is kept as with the heading its section
-        takes, which is the file the table sits in where the data keeps
-        several, and the data's own heading otherwise.
-        """
-        return [(kept.heading or self.heading, kept) for kept in self.tables]
 
     @property
     def named(self) -> str:
@@ -297,12 +349,32 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             if opening.type == "heading_open" and opening.tag == "h1"
         )
 
-    def sections(self) -> str:
+    def regions(self, joined: dict[str, str]) -> list[Region]:
         """
-        Writes the columns of every table the data is kept as, for the
-        section of the data tables page that lists them.
+        Builds the regions of the page that explains the data, meaning the
+        columns of every table it is kept as, the codes a QARTOD column of
+        one of them holds, and the columns of each table a step derives from
+        it, each column the tables join on holding what `joined` gives it.
         """
-        return "\n\n".join(kept.section for kept in self.tables)
+        return [
+            Region(
+                name     = f"{self.prefix}{self.key}",
+                page     = self.page,
+                rendered = lambda: self.sections(joined)
+            ),
+            *(region for kept in self.tables for region in kept.flags(self.page)),
+            *(
+                kept.region(joined, f"{self.prefix}{name}", self.page)
+                for name, kept in self.derived.items()
+            )
+        ]
+
+    def sections(self, joined: dict[str, str]) -> str:
+        """
+        Writes the columns of every table the data is kept as, each column
+        the tables join on holding what `joined` gives it.
+        """
+        return "\n\n".join(kept.section(joined) for kept in self.tables)
 
 
 class Holdings(BaseModel, extra="forbid", frozen=True):
@@ -311,16 +383,16 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
     beside each service one of them is built from.
     """
 
-    prefix: ClassVar[str] = "tables-"
-    """
-    What the name of each region the data tables page carries opens with.
-    """
-
     holdings   : list[Holding]
     publishers : list[Publisher]
 
-    overview : Path = Path("docs/pages/sources/index.md")
-    page     : Path = Path("docs/pages/reference/tables.md")
+    overview: Path = Path("docs/pages/data/index.md")
+
+    shared: ClassVar[str] = "The Shared Key"
+    """
+    The heading of the overview's section setting out the columns the
+    tables join on.
+    """
 
     @property
     def document(self) -> dict[str, object]:
@@ -334,22 +406,20 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         return {
             "holdings": [
                 {
-                    "built"   : holding.built,
-                    "heading" : holding.heading,
-                    "held"    : self.held(holding, commanded=False),
-                    "holds"   : holding.holds,
-                    "key"     : holding.key,
-                    "name"    : holding.name,
-                    "page"    : holding.page.relative_to("docs/pages").as_posix(),
-                    "named"   : holding.named,
-                    "place"   : holding.directory,
-                    "runs"    : self.runs(holding),
-                    "ships"   : holding.ships,
-                    "side"    : holding.side,
-                    "title"   : holding.title,
-                    "tables"  : [
+                    "built"  : holding.built,
+                    "held"   : self.held(holding, commanded=False),
+                    "holds"  : holding.holds,
+                    "key"    : holding.key,
+                    "name"   : holding.name,
+                    "page"   : holding.page.relative_to("docs/pages").as_posix(),
+                    "named"  : holding.named,
+                    "place"  : holding.directory,
+                    "runs"   : self.runs(holding),
+                    "ships"  : holding.ships,
+                    "side"   : holding.side,
+                    "title"  : holding.title,
+                    "tables" : [
                         {
-                            "anchor"  : anchored(heading),
                             "codes"   : [
                                 {
                                     "code"    : flag.value,
@@ -361,20 +431,15 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                                 for flag in kept.codes
                             ],
                             "columns" : Columns(model=kept.model).listed,
-                            "heading" : heading,
-                            "row"     : kept.row,
                             "schema"  : kept.model.__name__
                         }
-                        for heading, kept in holding.headed
+                        for kept in holding.tables
                     ]
                 }
                 for holding in self.holdings
             ],
 
-            "joins": [
-                {"holds": catalog_key().description, "name": KEY},
-                *Columns(model=PassSchema).listed
-            ],
+            "joins": self.joins,
 
             "publishers": [
                 publisher.model_dump(
@@ -384,6 +449,32 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 for publisher in self.publishers
             ]
         }
+
+    @property
+    def joins(self) -> list[dict[str, str]]:
+        """
+        Lists the columns the tables join on, the gauge's key first, each
+        beside what it holds wherever it joins one table to another.
+        """
+        return [
+            {"holds": catalog_key().description, "name": KEY},
+            *Columns(model=PassSchema).listed
+        ]
+
+    @property
+    def keys(self) -> str:
+        """
+        Writes one row per column the tables join on, beside what it holds.
+        """
+        return str(
+            Table(
+                headers = ["Column", "Holds"],
+                rows    = [
+                    [f"`{join['name']}`", f"*{Table.cell(join['holds'])}*"]
+                    for join in self.joins
+                ]
+            )
+        )
 
     @property
     def names(self) -> dict[str, str]:
@@ -398,18 +489,39 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         }
 
     @property
-    def table(self) -> str:
+    def services(self) -> str:
         """
-        Writes one row per kind of data, linking the page that explains it
-        and the section that lists its columns, beside the side it serves
-        and how a clone comes to hold it.
+        Writes one row per service a kind of data is built from, naming each
+        record the package reads its answers through, linked to the record's
+        section of the records page, beside where the service documents what
+        those records read.
         """
         return str(
             Table(
-                headers = ["Data", "Side", "How a Clone Holds It", "Columns"],
+                headers = ["Service", "Records", "Documented At"],
+                rows    = [publisher.row for publisher in self.publishers]
+            )
+        )
+
+    @property
+    def table(self) -> str:
+        """
+        Writes one row per kind of data, linking the page that explains it,
+        beside the side it serves and how a clone comes to hold it.
+        """
+        return str(
+            Table(
+                headers = ["Data", "Side", "How a Clone Holds It"],
                 rows    = [self.row(holding) for holding in self.holdings]
             )
         )
+
+    def computed(self, holding: Holding) -> bool:
+        """
+        Tells whether `holding` is computed from another kind of data the
+        project keeps, rather than built from the services that publish it.
+        """
+        return any(other.key in holding.built for other in self.holdings)
 
     def held(self, holding: Holding, commanded: bool = True) -> str:
         """
@@ -429,6 +541,11 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         if holding.ships:
             check   = f"`{holding.check}`" if commanded else "its check"
             rebuilt = f", rebuilt by `{holding.command}`," if commanded else ","
+            if self.computed(holding):
+                return (
+                    f"Ships with the clone in {place} as tables computed from {built}"
+                    f"{rebuilt} and {check} compares them with a rebuild"
+                )
             return (
                 f"Ships with the clone in {place}{rebuilt} and {check} compares it "
                 f"with {built}"
@@ -441,10 +558,19 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         ]
         return "".join([f"Fetched from {built} into {place}{fetch}", *logins])
 
+    def joined(self, page: Path) -> dict[str, str]:
+        """
+        Points each column the tables join on at the overview's section
+        setting them out, through a link written from `page`.
+        """
+        link = self.overview.relative_to(page.parent, walk_up=True).as_posix()
+        said = f"A [shared key]({link}#{anchored(self.shared)}) the tables join on"
+        return {join["name"]: said for join in self.joins}
+
     def linked(self, page: Path) -> str:
         """
-        Writes the link the Data Sources overview takes to `page`, relative
-        to the overview itself.
+        Writes the link the Data overview takes to `page`, relative to the
+        overview itself.
         """
         return page.relative_to(self.overview.parent, walk_up=True).as_posix()
 
@@ -460,30 +586,29 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
 
     def regions(self) -> list[Region]:
         """
-        Builds the region the Data Sources overview opens on, then one
-        region of the data tables page per kind of data, each holding the
-        columns of every table that kind is kept as.
+        Builds the regions the Data overview opens on, the kinds of data and
+        the columns the tables join on, then the regions of each page that
+        explains a kind of data.
         """
         return [
             Region(name="holdings", page=self.overview, rendered=lambda: self.table),
-            *Region.each(
-                self.page,
-                self.prefix,
-                {holding.key: holding.sections for holding in self.holdings}
+            Region(name="joins", page=self.overview, rendered=lambda: self.keys),
+            *(
+                region
+                for holding in self.holdings
+                for region in holding.regions(self.joined(holding.page))
             )
         ]
 
     def row(self, holding: Holding) -> list[str]:
         """
         Writes the overview's row for `holding`, linking the page that
-        explains it and the section of the data tables page that lists its
-        columns.
+        explains it.
         """
         return [
             f"[{holding.name}]({self.linked(holding.page)})",
             holding.side.capitalize(),
-            f"*{self.held(holding)}*",
-            f"[{holding.heading}]({self.linked(self.page)}#{holding.anchor})"
+            f"*{self.held(holding)}*"
         ]
 
     def runs(self, holding: Holding) -> list[str]:
@@ -507,111 +632,117 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         series read from the service that supplied its row of the station
         table, as `Catalog.series` reads it.
         """
-        rows = {
-            "counts"        : "A gauge, counting the passes that cover it",
-            "cycles"        : "A cycle of the 21-day orbit",
-            "distances"     :
-                f"A gauge and a pass whose track runs within {Half.OUTER / 1000:g} km",
-            "ground_tracks" : "A line of a pass's nadir track",
-            "looks"         : "A cycle of a pass over a gauge"
-        }
         scheduled = [
-            Kept(file=Schedule.destination(table).name, model=schema, row=rows[table])
+            Kept(file=Schedule.destination(table).name, model=schema)
             for table, schema in Schedule.schemas().items()
         ]
         publishers = [
             Publisher(
-                key    = "ERDDAP",
-                name   = "the NERACOOS ERDDAP",
-                source = NERACOOS,
-                stamp  = "Public ERDDAP"
+                documented = (
+                    "The [ERDDAP documentation](https://data.neracoos.org/erddap/"
+                    "information.html) on its `allDatasets` table and its `info` "
+                    "responses"
+                ),
+                key     = "ERDDAP",
+                name    = "the NERACOOS ERDDAP",
+                records = [ErddapCatalog, ErddapDataset, ErddapVariables],
+                source  = NERACOOS,
+                stamp   = "Public ERDDAP"
             ),
             Publisher(
-                key    = "CO-OPS",
-                name   = "NOAA CO-OPS",
+                documented = (
+                    "The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/"
+                    "mdapi/prod/), and the [CO-OPS web services](https://opendap."
+                    "co-ops.nos.noaa.gov/axis/) listing the Water Level/Met Data "
+                    "Inventory the last two read"
+                ),
+                key     = "CO-OPS",
+                name    = "NOAA CO-OPS",
+                records = [
+                    CoopsRoster, CoopsEntry, CoopsStation, CoopsInventory, CoopsStretch
+                ],
                 source = COOPS,
                 stamp  = "Public API"
             ),
             Publisher(
-                key   = "Hohonu",
-                name  = "the Hohonu dashboard",
-                stamp = "Public dashboard"
+                documented = (
+                    "No published interface, since the record reads the data a "
+                    "station's [dashboard page](https://dashboard.hohonu.io/) embeds"
+                ),
+                key     = "Hohonu",
+                name    = "the Hohonu dashboard",
+                records = [HohonuStation, HohonuSensor],
+                stamp   = "Public dashboard"
             ),
             Publisher(
-                account = "a free NASA Earthdata login",
+                account    = "a free NASA Earthdata login",
+                documented = (
+                    "The [CMR Search API](https://cmr.earthdata.nasa.gov/search/site/"
+                    "docs/search/api.html) on the UMM record NASA Earthdata's search "
+                    "returns for each granule, and the [DAP4 specification]"
+                    "(https://opendap.github.io/dap4-specification/DAP4.html) on the "
+                    "metadata response PO.DAAC's OPeNDAP service answers for each pass"
+                ),
                 key     = "PO.DAAC",
                 login   = "data:login:earthdata",
                 name    = "PO.DAAC",
+                records = [Granule, OpendapPass],
                 stamp   = "Free account"
             )
         ]
         return cls(
             holdings = [
                 Holding(
-                    built   = ["ERDDAP", "CO-OPS", "Hohonu"],
-                    heading = "The Station Catalog",
-                    holds   = (
+                    built = ["ERDDAP", "CO-OPS", "Hohonu"],
+                    holds = (
                         "Where each gauge sits, who runs it, and what measures the "
                         "water there"
                     ),
                     key    = "catalog",
                     name   = "The station catalog",
-                    page   = Path("docs/pages/sources/stations.md"),
+                    page   = Path("docs/pages/data/stations.md"),
                     place  = Catalog.destination().parent,
                     side   = "gauge",
-                    tables = [Kept(model=StationSchema, row="A gauge")],
+                    tables = [Kept(model=StationSchema)],
                     task   = "data:catalog"
                 ),
                 Holding(
                     built = [
                         publisher.key for publisher in publishers if publisher.source
                     ],
-                    heading = "The Gauge Series",
-                    holds   = (
+                    holds = (
                         "Every water level a gauge has published, with its quality "
                         "flags"
                     ),
                     key    = "series",
                     name   = "Each gauge's series",
-                    page   = Path("docs/pages/sources/series.md"),
+                    page   = Path("docs/pages/data/series.md"),
                     place  = Store().directory(Source.GAUGES),
                     side   = "gauge",
                     tables = [
-                        Kept(
-                            codes = list(QartodFlag),
-                            model = SeriesSchema,
-                            row   = "A reading at a gauge"
-                        ),
-                        Kept(
-                            file  = CoopsSeries.means_name,
-                            model = MeansSchema,
-                            row   = "A month at a NOAA station"
-                        )
+                        Kept(codes=list(QartodFlag), model=SeriesSchema),
+                        Kept(file=CoopsSeries.means_name, model=MeansSchema)
                     ],
                     task = "data:fetch:gauges"
                 ),
                 Holding(
-                    built   = ["PO.DAAC"],
-                    heading = "The Samples",
-                    holds   = (
+                    built = ["PO.DAAC"],
+                    holds = (
                         "The sea surface heights of every SWOT pass within reach of a "
                         "gauge"
                     ),
-                    key    = "samples",
-                    name   = "The SWOT samples",
-                    page   = Path("docs/pages/sources/swot.md"),
-                    place  = Store().directory(Source.SWOT),
-                    side   = "satellite",
-                    tables = [Kept(
-                        model = SampleSchema,
-                        row   = "A SWOT sample within reach of a gauge"
-                    )],
-                    task = "data:fetch:swot"
+                    key     = "passes",
+                    name    = "The SWOT passes",
+                    page    = Path("docs/pages/data/swot.md"),
+                    place   = Store().directory(Source.SWOT),
+                    derived = {"tracks": Kept(model=TrackSchema)},
+                    side    = "satellite",
+                    tables  = [Kept(model=SampleSchema)],
+                    task    = "data:fetch:swot"
                 ),
                 Holding(
-                    built   = ["samples"],
-                    heading = "The Pass Schedule",
-                    holds   = (
+                    built = ["passes"],
+                    holds = (
                         "Which passes cover each gauge, when, and how far across the "
                         "swath"
                     ),

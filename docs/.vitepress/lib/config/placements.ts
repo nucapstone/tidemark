@@ -17,17 +17,30 @@ export const IDENTITY = [
  * suite. Two drawings in one section follow each other in the order listed.
  */
 export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
-  [sectionPage('reference', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
-  [sectionPage('reference', 'identity')] : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
-  [sectionPage('sources', 'coverage')]   : [{ after: 'The Two Filters', draw: 'coast' }],
-  [sectionPage('sources', 'index')]      : [{ draw: 'clone', region: 'holdings' }],
-  [sectionPage('sources', 'series')]     : [{ after: 'What a Gauge Keeps', draw: 'lanes', wraps: true }],
-  [sectionPage('sources', 'stations')]   : [{ after: 'The Columns', draw: 'catalog' }],
+  [sectionPage('identity', 'index')]     : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
+  [sectionPage('reproduce', 'clone')]    : [{ after: 'Install the Toolchain', draw: 'install', fence: 'git clone' }],
+  [sectionPage('reproduce', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
+
+  [sectionPage('data', 'index')]: [
+    { draw: 'clone', region: 'holdings' },
+    { draw: 'keyed', region: 'joins'    }
+  ],
+
+  [sectionPage('data', 'series')]: [
+    { draw: 'flags', region: 'flags'                         },
+    { after: 'What a Gauge Keeps', draw: 'lanes', wraps: true }
+  ],
+
+  [sectionPage('data', 'stations')]: [
+    { after: 'The Two Filters', draw: 'coast'    },
+    { draw: 'catalog', region: 'tables-catalog' }
+  ],
 
   [sectionPage('background', 'network')]: [
-    { after: 'Distance and Survey',   draw: 'identity' },
-    { after: 'Distance and Survey',   draw: 'cadence'  },
-    { after: 'The Height From Orbit', draw: 'anchors'  }
+    { after: 'Distance and Survey',   draw: 'identity'                            },
+    { after: 'Distance and Survey',   draw: 'cadence'                             },
+    { after: 'The Height From Orbit', draw: 'establish', rests: 'measurement_sum' },
+    { after: 'The Height From Orbit', draw: 'anchors'                             }
   ],
 
   [sectionPage('methods', 'graph')]: [
@@ -40,15 +53,10 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
     { draw: 'ring',     region: 'schedule-sides', rests: 'network_map' }
   ],
 
-  [sectionPage('reference', 'tables')]: [
-    { after: 'The Data Tables', draw: 'keyed' },
-    { draw: 'flags', region: 'flags' }
-  ],
-
   [FRONT_PAGE]: [
-    { after: 'The Network',   draw: 'cycle',         rests: 'network_cycle' },
-    { after: 'Reading Order', draw: 'reading-order'                         },
-    { after: 'The Data',      draw: 'inputs',        wraps: true            },
-    { after: 'The Team',      draw: 'team',          wraps: true            }
+    { after: 'The Network',     draw: 'cycle',           rests: 'network_cycle' },
+    { after: 'First Soundings', draw: 'first-soundings'                         },
+    { after: 'The Data',        draw: 'inputs',          wraps: true            },
+    { after: 'The Team',        draw: 'team',            wraps: true            }
   ]
 }

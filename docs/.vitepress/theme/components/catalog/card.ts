@@ -137,15 +137,17 @@ const hollow = (one: catalog.Value): string[] => one.value === null ? ['tm-catal
 /**
  * The key: a row per value with its swatch and how many gauges hold it, each
  * lighting its gauges, and the row of the value the gauge in focus holds lit.
+ * A compact card's rows light under a pointer alone, since its chart's pins
+ * already take the keyboard.
  */
-function key(inspection: Inspection, focus: Focus): VNode {
+function key(inspection: Inspection, focus: Focus, compact: boolean): VNode {
   const shown            = inspection.shown.value
   const { each, values } = catalog.valuesOf(shown)
-  return h('ul', { 'aria-label': `What ${shown} holds across the gauges`, 'class': 'tm-catalog-key' }, values.map((one, index) => h('li', {}, h('button', {
+  return h('ul', { 'aria-label': `What ${shown} holds across the gauges`, 'class': 'tm-catalog-key' }, values.map((one, index) => h('li', {}, h(compact ? 'span' : 'button', {
     ...reaches(inspection.lit, index),
     class : ['tm-catalog-key-row', { 'tm-catalog-here': one.stations.some(station => focus.has(station)), 'tm-catalog-off': unlit(index, inspection) }],
     style : { '--tm-catalog-hue': one.hue },
-    type  : 'button'
+    type  : compact ? undefined : 'button'
   }, [
     h('span', { 'aria-hidden': 'true', 'class': ['tm-catalog-swatch', ...hollow(one)] }),
     one.value === null || each
@@ -200,35 +202,58 @@ const unlit = (index: number, inspection: Inspection): boolean => inspection.lit
  * the well at its foot. A gauge pointed at or held, on the chart or in the row,
  * stands out from everything else: it grows and is named on the chart, its dot
  * grows in the row, its value lights in the key, and every other gauge, dot,
- * and town fades.
+ * and town fades. A screen reader hears the gauge a reader holds, by name.
+ *
+ * A `compact` card leaves out the column's sentence and the row along the
+ * coast, since the chart's pins already stand for each gauge, and sets the
+ * chart beside a column holding the bar, the key, and the foot, so it fits a
+ * frame smaller than the page's column.
  */
 export const RingCard = defineComponent({
   name  : 'RingCard',
-  props : { inspection: { required: true, type: Object as PropType<Inspection> } },
+  props : {
+    compact    : { default: false, type: Boolean },
+    inspection : { required: true, type: Object as PropType<Inspection> }
+  },
 
-  setup({ inspection }) {
-    const frame     = ref<HTMLElement>()
-    const narrow    = useMediaQuery('(width < 40rem)')
-    const { width } = useElementSize(frame)
-    const focus     = computed<Focus>(() => new Set(catalog.siteOf(inspection.gauge.value)))
+  setup(props) {
+    const { compact, inspection } = props
+    const frame                   = ref<HTMLElement>()
+    const narrow                  = useMediaQuery('(width < 40rem)')
+    const { width }               = useElementSize(frame)
+    const focus                   = computed<Focus>(() => new Set(catalog.siteOf(inspection.gauge.value)))
 
-    return () => h('div', { 'aria-live': 'polite', 'class': 'tm-card tm-catalog-card' }, [
-      band(inspection.shown.value),
-      h('div', { class: 'tm-catalog-body' }, [
-        h(Stack, { class: 'tm-catalog-says', shown: inspection.shown.value }, () => catalog.COLUMNS.map(column => h('p', { class: 'tm-catalog-lead', key: column.name }, `${column.holds}.`))),
-        h('div', { class: 'tm-catalog-frame', ref: frame }, [h(ColumnChart, {
-          column  : inspection.shown.value,
-          focus   : inspection.gauge.value,
-          height  : narrow.value ? CATALOG.chart.narrow : CATALOG.chart.wide,
-          lit     : inspection.lit.value,
-          onPin   : (station: string | null) => { inspection.pinned.value = station },
-          onPoint : (station: string | null) => { inspection.pointed.value = station },
-          pinned  : inspection.pinned.value,
-          width   : width.value || CATALOG.chart.full
-        }, () => [h('div', { class: 'tm-catalog-sea' }, [bar(inspection), key(inspection, focus.value)])])]),
-        along(inspection, focus.value)
-      ]),
-      foot(inspection)
-    ])
+    const chart = (height: number, sea: VNode[]): VNode => h('div', { class: 'tm-catalog-frame', ref: frame }, [h(ColumnChart, {
+      column  : inspection.shown.value,
+      focus   : inspection.gauge.value,
+      height  : height,
+      lit     : inspection.lit.value,
+      onPin   : (station: string | null) => { inspection.pinned.value = station },
+      onPoint : (station: string | null) => { inspection.pointed.value = station },
+      pinned  : inspection.pinned.value,
+      width   : width.value || CATALOG.chart.full
+    }, () => sea)])
+    const held = (): VNode => h('p', { 'aria-live': 'polite', 'class': 'visually-hidden' },
+      inspection.pinned.value ? `${catalog.placeOf(inspection.pinned.value)} held` : '')
+
+    return () => compact
+      ? h('div', { class: 'tm-card tm-catalog-card tm-catalog-compact' }, [
+        band(inspection.shown.value),
+        h('div', { class: 'tm-catalog-body' }, [
+          chart(CATALOG.chart.compact, []),
+          h('div', { class: 'tm-catalog-aside' }, [bar(inspection), key(inspection, focus.value, true), foot(inspection)])
+        ]),
+        held()
+      ])
+      : h('div', { class: 'tm-card tm-catalog-card' }, [
+        band(inspection.shown.value),
+        h('div', { class: 'tm-catalog-body' }, [
+          h(Stack, { class: 'tm-catalog-says', shown: inspection.shown.value }, () => catalog.COLUMNS.map(column => h('p', { class: 'tm-catalog-lead', key: column.name }, `${column.holds}.`))),
+          chart(narrow.value ? CATALOG.chart.narrow : CATALOG.chart.wide, [h('div', { class: 'tm-catalog-sea' }, [bar(inspection), key(inspection, focus.value, false)])]),
+          along(inspection, focus.value)
+        ]),
+        foot(inspection),
+        held()
+      ])
   }
 })

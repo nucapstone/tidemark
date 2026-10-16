@@ -1,8 +1,8 @@
 """
 Pins the files `docs:render` writes, meaning the footnotes of every tracked
 Markdown file, the paths the site imports each document from, the pages the
-identity and the data tables sit on, the pin table and the notes it keeps,
-and the documents written from the package's own records.
+identity and each table's columns sit on, the pin table and the notes it
+keeps, and the documents written from the package's own records.
 """
 
 from common.graphs import built
@@ -12,7 +12,7 @@ from pydantic_core import from_json
 from pytest        import fixture, mark, param
 from subprocess    import check_output
 
-from tidemark.docs.holdings    import Holdings
+from tidemark.docs.holdings    import Holding, Holdings
 from tidemark.docs.outputs     import Document, Footnotes, Layout, Output, Table
 from tidemark.docs.records     import Identity
 from tidemark.docs.repository  import Pins
@@ -53,6 +53,23 @@ def named(name: str, outputs: tuple[Output, ...]) -> Output:
     return next(output for output in outputs if output.name == name)
 
 
+def test_each_kind_of_data_lists_its_columns_on_the_page_explaining_it(
+    pages: dict[str, Path]
+):
+    """
+    Asserts every region listing a table's columns sits on the page that
+    explains the kind of data the table belongs to, so each table stands
+    beside the prose that explains it.
+    """
+    assert {
+        name: page for name, page in pages.items() if name.startswith(Holding.prefix)
+    } == {
+        f"{Holding.prefix}{name}": held.page
+        for held in Holdings.shipped().holdings
+        for name in [held.key, *held.derived]
+    }
+
+
 def test_every_tracked_json_file_is_rendered_or_laid_out_once(
     outputs: tuple[Output, ...]
 ):
@@ -84,20 +101,6 @@ def test_every_tracked_markdown_file_takes_its_footnotes(outputs: tuple[Output, 
     assert [note.page for note in notes] == list(map(Path, tracked))
 
 
-def test_the_authors_document_names_each_author_beside_their_profile(
-    outputs: tuple[Output, ...]
-):
-    """
-    Asserts the document the site stamps round the team's disk lists every
-    author the citation names, in its order, each by the name and the
-    profile address the site reads and nothing besides.
-    """
-    assert from_json(named("authors", outputs).rendered()) == [
-        {"name": author.name, "profile": author.profile}
-        for author in Citation.read().authors
-    ]
-
-
 @mark.parametrize("step", built().declared)
 def test_each_step_the_graph_document_writes_carries_every_field(
     drawn : dict[str, dict],
@@ -124,15 +127,18 @@ def test_each_step_the_graph_document_writes_reads_only_declared_steps(
     assert set(drawn[step]["reads"]) <= drawn.keys()
 
 
-def test_the_graph_document_writes_the_steps_the_package_declares(
-    drawn: dict[str, dict]
+def test_the_authors_document_names_each_author_beside_their_profile(
+    outputs: tuple[Output, ...]
 ):
     """
-    Asserts the graph document writes every step the package declares, in
-    name order, so the site's drawing follows a step being added or removed
-    without anything else changing.
+    Asserts the document the site stamps round the team's disk lists every
+    author the citation names, in its order, each by the name and the
+    profile address the site reads and nothing besides.
     """
-    assert list(drawn) == [step.name for step in built().shape]
+    assert from_json(named("authors", outputs).rendered()) == [
+        {"name": author.name, "profile": author.profile}
+        for author in Citation.read().authors
+    ]
 
 
 @mark.parametrize(
@@ -140,7 +146,6 @@ def test_the_graph_document_writes_the_steps_the_package_declares(
     [
         param("authors", "authors.json", id="authors"),
         param("faces", "faces.json", id="faces"),
-        param("fields", "records.json", id="fields"),
         param("graph", "graph.json", id="graph"),
         param("kept", "holdings.json", id="kept"),
         param("palette", "palette.json", id="palette"),
@@ -162,22 +167,25 @@ def test_an_output_carries_the_file_the_site_reads(
     assert pages[name] == Path("docs/.vitepress/lib/rendered", file)
 
 
-@mark.parametrize(
-    "regioned",
-    [param(Holdings.shipped(), id="tables"), param(Identity(), id="identity")]
-)
-def test_each_page_of_regions_carries_every_region_named_for_it(
-    pages    : dict[str, Path],
-    regioned : Holdings | Identity
+def test_the_graph_document_writes_the_steps_the_package_declares(
+    drawn: dict[str, dict]
 ):
     """
-    Asserts every region named under a page's prefix sits on that one page
-    in Tables by Name, so each table stands beside the prose that explains
-    it.
+    Asserts the graph document writes every step the package declares, in
+    name order, so the site's drawing follows a step being added or removed
+    without anything else changing.
+    """
+    assert list(drawn) == [step.name for step in built().shape]
+
+
+def test_the_identity_page_carries_every_region_named_for_it(pages: dict[str, Path]):
+    """
+    Asserts every region named under the identity page's prefix sits on that
+    one page, so each table stands beside the prose that explains it.
     """
     assert {
-        page for name, page in pages.items() if name.startswith(regioned.prefix)
-    } == {regioned.page}
+        page for name, page in pages.items() if name.startswith(Identity.prefix)
+    } == {Identity().page}
 
 
 def test_the_palette_file_carries_every_color_the_record_declares(

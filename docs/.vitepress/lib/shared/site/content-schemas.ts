@@ -1,3 +1,5 @@
+import type { Plates } from '../front/plate/schemas.ts'
+
 /**
  * One word the site explains the first time a page uses it, so a reader meets
  * the vocabulary without leaving the sentence they are in.
@@ -15,21 +17,23 @@ export interface Entry {
 
 /**
  * Which drawing sits inside a page, at the end of the section headed `after`,
- * or around that section's own words where it `wraps` them, so the drawing
- * lays those words out beside itself. Where the section also embeds the
- * committed drawing the widget opens on, `rests` names it, and the renderer
- * drops that image, since the widget draws it.
+ * after the code block of that section opening on `fence` and the list
+ * annotating it, or around that section's own words where it `wraps` them, so
+ * the drawing lays those words out beside itself. Where the section also
+ * embeds the committed drawing the widget opens on, `rests` names it, and the
+ * renderer sets the widget in that image's place, since the widget draws it.
  */
 interface Headed {
   after   : string
   draw    : Opening
+  fence?  : string
   region? : never
   rests?  : string
   wraps?  : boolean
 }
 
 /**
- * What the Data Sources overview's figure of a fresh clone reads from the
+ * What the Data overview's figure of a fresh clone reads from the
  * repository as the site builds, meaning the command that clones the
  * repository and the commands for each kind of data and each service, under
  * the name each is filed by, as the site renders a code block, which the
@@ -42,13 +46,13 @@ export interface Cloned {
 
 /**
  * What the front page's own sections read from the repository as the site
- * builds, meaning the address the site publishes at and the code block the
- * `reproduce` section opens on as the site renders it, which the configuration
- * sets on the page's frontmatter under `FRONT_KEY`.
+ * builds, meaning the address the site publishes at and the plate of each
+ * section First Soundings stands on its staff, which the configuration sets on
+ * the page's frontmatter under `FRONT_KEY`.
  */
 export interface Front {
   address : string
-  setup   : string
+  plates  : Plates
 }
 
 export type Opening = (typeof OPENINGS)[number]
@@ -69,6 +73,7 @@ interface Regioned {
   draw    : Opening
   region  : string
   after?  : never
+  fence?  : never
   rests?  : string
   wraps?  : never
 }
@@ -89,7 +94,8 @@ export interface Source {
 export const CLONE_KEY = 'clone'
 export const FRONT_KEY = 'front'
 export const OPENINGS  = [
-  'two-ways', 'identity', 'coast', 'graph', 'sources', 'reading-order', 'inputs', 'team',
+  'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
-  'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags'
+  'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags',
+  'establish', 'install'
 ] as const

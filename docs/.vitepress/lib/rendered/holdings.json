@@ -1,8 +1,6 @@
 {
     "holdings": [
         {
-            "heading": "The Station Catalog",
-
             "held":
                 "Ships with the clone in `src/tidemark/gauges/`, and its check compares it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard",
 
@@ -12,7 +10,7 @@
             "key"   : "catalog",
             "name"  : "The station catalog",
             "named" : "the station catalog",
-            "page"  : "sources/stations.md",
+            "page"  : "data/stations.md",
             "place" : "src/tidemark/gauges/",
             "ships" : true,
             "side"  : "gauge",
@@ -21,9 +19,6 @@
             "runs"  : ["mise run data:catalog -- --check"],
 
             "tables": [{
-                "anchor"  : "the-station-catalog",
-                "heading" : "The Station Catalog",
-                "row"     : "A gauge",
                 "schema"  : "StationSchema",
                 "codes"   : [],
                 "columns" : [
@@ -166,8 +161,6 @@
             }]
         },
         {
-            "heading": "The Gauge Series",
-
             "held":
                 "Fetched from the NERACOOS ERDDAP and NOAA CO-OPS into `data/gauges/`",
 
@@ -175,7 +168,7 @@
             "key"   : "series",
             "name"  : "Each gauge's series",
             "named" : "each gauge's series",
-            "page"  : "sources/series.md",
+            "page"  : "data/series.md",
             "place" : "data/gauges/",
             "ships" : false,
             "side"  : "gauge",
@@ -185,10 +178,7 @@
 
             "tables": [
                 {
-                    "anchor"  : "the-gauge-series",
-                    "heading" : "The Gauge Series",
-                    "row"     : "A reading at a gauge",
-                    "schema"  : "SeriesSchema",
+                    "schema": "SeriesSchema",
 
                     "codes": [
                         {
@@ -315,9 +305,6 @@
                     ]
                 },
                 {
-                    "anchor"  : "means-parquet",
-                    "heading" : "`means.parquet`",
-                    "row"     : "A month at a NOAA station",
                     "schema"  : "MeansSchema",
                     "codes"   : [],
                     "columns" : [
@@ -332,18 +319,16 @@
             ]
         },
         {
-            "heading": "The Samples",
-
             "held":
                 "Fetched from PO.DAAC into `data/swot/`, with a free NASA Earthdata login",
 
             "holds":
                 "The sea surface heights of every SWOT pass within reach of a gauge",
 
-            "key"   : "samples",
-            "name"  : "The SWOT samples",
-            "named" : "the SWOT samples",
-            "page"  : "sources/swot.md",
+            "key"   : "passes",
+            "name"  : "The SWOT passes",
+            "named" : "the SWOT passes",
+            "page"  : "data/swot.md",
             "place" : "data/swot/",
             "ships" : false,
             "side"  : "satellite",
@@ -352,9 +337,6 @@
             "runs"  : ["mise run data:login:earthdata", "mise run data:fetch:swot"],
 
             "tables": [{
-                "anchor"  : "the-samples",
-                "heading" : "The Samples",
-                "row"     : "A SWOT sample within reach of a gauge",
                 "schema"  : "SampleSchema",
                 "codes"   : [],
                 "columns" : [
@@ -510,10 +492,8 @@
             }]
         },
         {
-            "heading": "The Pass Schedule",
-
             "held":
-                "Ships with the clone in `src/tidemark/swot/`, and its check compares it with the SWOT samples the clone has fetched",
+                "Ships with the clone in `src/tidemark/swot/` as tables computed from the SWOT passes the clone has fetched, and its check compares them with a rebuild",
 
             "holds":
                 "Which passes cover each gauge, when, and how far across the swath",
@@ -526,14 +506,11 @@
             "ships" : true,
             "side"  : "satellite",
             "title" : "The Pass Schedule",
-            "built" : ["samples"],
+            "built" : ["passes"],
             "runs"  : ["mise run data:schedule -- --check"],
 
             "tables": [
                 {
-                    "anchor"  : "counts-parquet",
-                    "heading" : "`counts.parquet`",
-                    "row"     : "A gauge, counting the passes that cover it",
                     "schema"  : "CountSchema",
                     "codes"   : [],
                     "columns" : [
@@ -564,9 +541,6 @@
                     ]
                 },
                 {
-                    "anchor"  : "cycles-parquet",
-                    "heading" : "`cycles.parquet`",
-                    "row"     : "A cycle of the 21-day orbit",
                     "schema"  : "CycleSchema",
                     "codes"   : [],
                     "columns" : [
@@ -583,9 +557,6 @@
                     ]
                 },
                 {
-                    "anchor"  : "distances-parquet",
-                    "heading" : "`distances.parquet`",
-                    "row"     : "A gauge and a pass whose track runs within 60 km",
                     "schema"  : "DistanceSchema",
                     "codes"   : [],
                     "columns" : [
@@ -612,9 +583,6 @@
                     ]
                 },
                 {
-                    "anchor"  : "ground-tracks-parquet",
-                    "heading" : "`ground_tracks.parquet`",
-                    "row"     : "A line of a pass's nadir track",
                     "schema"  : "GroundTrackSchema",
                     "codes"   : [],
                     "columns" : [
@@ -641,9 +609,6 @@
                     ]
                 },
                 {
-                    "anchor"  : "looks-parquet",
-                    "heading" : "`looks.parquet`",
-                    "row"     : "A cycle of a pass over a gauge",
                     "schema"  : "LookSchema",
                     "codes"   : [],
                     "columns" : [

@@ -1,9 +1,9 @@
-import { type SlotsType, type VNode, defineComponent, h, shallowRef } from 'vue'
+import { type VNode, defineComponent, h, shallowRef } from 'vue'
 
-import { CODES, type Code }        from '../../../lib/shared/holdings.ts'
-import { Stack }                   from '../../controls/stack.ts'
-import { aroundTable, everyValue } from '../../controls/values.ts'
-import { Reach }                   from '../../reaching.ts'
+import { CODES, type Code }               from '../../../lib/shared/holdings.ts'
+import { Stack }                          from '../../controls/stack.ts'
+import { WORDS, aroundTable, everyValue } from '../../controls/values.ts'
+import { Reach }                          from '../../reaching.ts'
 
 /**
  * Every code gathered by what it says of a reading, the groups in the order of
@@ -105,7 +105,7 @@ const tinted = (one: Code): Record<string, string> => ({ '--tm-flag': hue(one) }
  */
 export const FlagScale = defineComponent({
   name  : 'FlagScale',
-  slots : Object as SlotsType<{ default?: () => VNode[] }>,
+  slots : WORDS,
 
   setup(_, { slots }) {
     const reach = new Reach(shallowRef(CODES[0]!))

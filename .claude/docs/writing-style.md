@@ -340,7 +340,7 @@ A message to the user answers them rather than demonstrating thoroughness, so it
 
 Prose that reaches GitHub from outside the site's own pages links the site wherever it names one of those pages or sections, so a reader reaches the documentation from wherever the project mentions it. That covers the README, `CONTRIBUTING.md`, a PR body, an issue spec, a milestone's tidings, and the instruction files.
 
-- A page's title or a section's heading is written as a bold link to its address on `tidemark.fyi` (*`**[The Gauge Series](https://tidemark.fyi/sources/series)**`, `**[On Windows](https://tidemark.fyi/reproduce/clone#on-windows)**`*), and a section of the site links its folder (*`**[The Computation](https://tidemark.fyi/methods/)**`*)
+- A page's title or a section's heading is written as a bold link to its address on `tidemark.fyi` (*`**[The Gauge Series](https://tidemark.fyi/inputs/series)**`, `**[On Windows](https://tidemark.fyi/reproduce/clone#on-windows)**`*), and a section of the site links its folder (*`**[Methods](https://tidemark.fyi/methods/)**`*)
 - A PR body or an issue describing a change to a page or a section names it this way rather than through its file path alone, and a page the change adds is linked at the address it takes once the change merges
 - A file path stays in backticks beside the link rather than inside it
 - A page on the site links another page with a plain relative link, since the site's own pages are the documentation

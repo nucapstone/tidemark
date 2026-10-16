@@ -103,8 +103,9 @@ class DeclaredStep(BaseModel, extra="forbid", frozen=True):
         """
         Joins the opening paragraph of `docstring` into one line without
         its closing period, which the site's drawing shows for a step, the
-        records page opens each record's section on, and the data tables
-        page writes for each column and each table of the pass schedule.
+        records page opens each record's section on, and each page listing
+        a table's columns writes for each column and each table of the pass
+        schedule.
 
         The split is on the blank line the formatter leaves after the
         summary rather than on a period, which an abbreviation inside the

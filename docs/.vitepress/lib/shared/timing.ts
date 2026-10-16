@@ -59,9 +59,14 @@ export const DURATIONS = {
  * it, and a run on that graph holds its last step for `run` before the graph
  * comes back to rest. A place, a step, or a column a reader points at in one of
  * the data pages' widgets stays shown for `reach` once the pointer leaves it,
- * so a pointer crossing the gap onto the next never flips the widget back.
+ * so a pointer crossing the gap onto the next never flips the widget back. A
+ * rung of First Soundings that a pointer crosses on its way to the window
+ * beside the staff raises the water only once the pointer has rested on it for
+ * `aim`, so a sweep across the rungs toward the window leaves the lit one lit.
  */
-export const PAUSES    = { glossary: 250, key: 150, reach: 160, run: 1800, station: 200, step: 200, tile: 90 } as const
+export const PAUSES    = {
+  aim: 450, glossary: 250, key: 150, reach: 160, run: 1800, station: 200, step: 200, tile: 90
+} as const
 
 /**
  * How far a motion easing out along the fourth power has come a share `u` of

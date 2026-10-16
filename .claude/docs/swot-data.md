@@ -2,13 +2,13 @@
 
 This reference condenses the parts of AVISO's [DUACS Level-3 SWOT KaRIn User Handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) (*SALP-MU-P-EA-23629-CLS, Issue 3.2, product version 3.0*) that bear on comparing SWOT with a coastal gauge, so every teammate and every agent reads the variables, the corrections, and the quality flags the same way. It is read before any work that filters, corrects, or recombines a SWOT height, and before any prose that describes the Level 3 product a study read. Each statement names the handbook section or table it summarizes, and the few that rest on another source, such as JPL's Level 2 product description or the samples table's columns in `src/tidemark/swot/frames.py`, say so.
 
-*Tidemark* itself reads the Level 2 product, and **[The Satellite Passes](https://tidemark.fyi/sources/swot)** at `docs/pages/sources/swot.md` sets out which file, which passes, and which columns. This file covers the Level 3 product AVISO builds from the same Level 2 low rate product, in its Version C baselines up to cycle 32, pass 223, and in Version D after it, because the Severn Estuary studies the method draws on read it, and because the handbook's editing names the variables a coastal selection reads.
+*Tidemark* itself reads the Level 2 product, and **[The Satellite Passes](https://tidemark.fyi/inputs/swot)** at `docs/pages/inputs/swot.md` sets out which file, which passes, and which columns. This file covers the Level 3 product AVISO builds from the same Level 2 low rate product, in its Version C baselines up to cycle 32, pass 223, and in Version D after it, because the Severn Estuary studies the method draws on read it, and because the handbook's editing names the variables a coastal selection reads.
 
 ## Two Levels of One Measurement
 
 | **Level** | **Product** | **What It Reports** |
 |---|---|---|
-| Level 2 | `SWOT_L2_LR_SSH`, from PO.DAAC, the product *Tidemark* fetches | *Heights above the ellipsoid, with each correction and a quality flag per height as variables of their own, as `docs/pages/sources/swot.md` sets out* |
+| Level 2 | `SWOT_L2_LR_SSH`, from PO.DAAC, the product *Tidemark* fetches | *Heights above the ellipsoid, with each correction and a quality flag per height as variables of their own, as `docs/pages/inputs/swot.md` sets out* |
 | Level 3 | `SWOT_L3_LR_SSH`, from AVISO, built from Level 2 (*§2.1*) | *A sea surface height anomaly with the corrections applied, calibrated against the nadir altimeters, edited to one quality value per pixel, and offered denoised as a separate variable* |
 
 The handbook lists what Level 3 adds over Level 2 as research-grade upgrades, a multi-mission calibration consistent with the other altimeters, an experimental noise mitigation for the anomaly's derivatives, a ready-made editing procedure with KaRIn and the nadir altimeter blended into one image, and optional layers that can be blended with Level 2 fields (*§1*).

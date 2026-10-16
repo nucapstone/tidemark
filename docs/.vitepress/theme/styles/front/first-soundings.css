@@ -1,0 +1,393 @@
+/* First Soundings stands each section on a tide staff read upward from its datum, beside a browser's
+   window open on whichever one a reader reaches for, each in a bubble of half the column, as the first
+   two cards under The Data stand. A section's name and its number share one line, set a clearance
+   below the section's graduation, and the datum's label stands its own clearance below the datum. */
+.tm-soundings {
+  --tm-soundings-ink    : var(--tm-cashmere-text);
+  --tm-soundings-frame  : color-mix(in srgb, var(--tm-soundings-ink) 50%, transparent);
+  --tm-soundings-hair   : color-mix(in srgb, var(--tm-soundings-frame) 70%, transparent);
+  --tm-soundings-chrome : color-mix(in srgb, var(--tm-soundings-ink) 7%, transparent);
+  --tm-soundings-caps   : calc(0.7rem * 1.75);
+  --tm-soundings-clear  : 5px;
+  display               : grid;
+  grid-template-columns : repeat(2, minmax(0, 1fr));
+  gap                   : 16px;
+  margin-top            : 1.5rem;
+}
+
+.tm-soundings-staff {
+  position       : relative;
+  display        : flex;
+  flex-direction : column;
+}
+
+.tm-soundings-ladder,
+.tm-soundings-water {
+  position       : absolute;
+  left           : 0;
+  overflow       : visible;
+  pointer-events : none;
+}
+
+.tm-soundings-ladder {
+  top    : 0;
+  width  : 100%;
+  height : 100%;
+}
+
+.tm-soundings-body { fill: color-mix(in srgb, var(--tr-trace) 10%, transparent); }
+
+.tm-soundings-line {
+  fill            : none;
+  stroke          : var(--tr-trace);
+  stroke-width    : 2;
+  stroke-linejoin : round;
+}
+
+.tm-soundings-under {
+  fill           : none;
+  stroke         : var(--tr-trace);
+  stroke-width   : 1;
+  stroke-opacity : 0.28;
+}
+
+.vp-doc .tm-soundings-rungs {
+  display        : flex;
+  flex-direction : column-reverse;
+  margin         : 0;
+  padding        : 0;
+  list-style     : none;
+}
+
+/* Each section's row keeps its name, its question, and its link close, and stands whole lines of its
+   question tall, which `useRising` rounds it up to and spreads to the window's height. */
+.vp-doc .tm-soundings-row {
+  position : relative;
+  margin   : 0;
+  padding  : var(--tm-soundings-clear) 12px 10px 76px;
+}
+
+/* Each section's number stands in the staff's gutter on the line its name is set on, in the display
+   face at the questions' size, as a tide staff's figures are painted, and the lit one takes the
+   water's own color, as a staff is read where the water stands. */
+.tm-soundings-number {
+  position             : absolute;
+  top                  : var(--tm-soundings-clear);
+  left                 : 26px;
+  width                : 36px;
+  font                 : 400 19px / var(--tm-soundings-caps) var(--tm-font-display);
+  font-variant-numeric : lining-nums tabular-nums;
+  text-align           : right;
+  color                : var(--vp-c-text-2);
+  transition           : color var(--tm-time-fade) var(--tm-glide);
+}
+
+.tm-soundings-on .tm-soundings-number { color: var(--tr-deep); }
+
+/* Each section's graduation runs along its top edge in the ladder's sand, over its number, and the
+   lit one takes the waterline's color and weight. */
+.tm-soundings-graduation {
+  fill                       : none;
+  stroke                     : var(--tr-sand);
+  stroke-width               : 1;
+  transition-duration        : var(--tm-time-fade);
+  transition-property        : stroke, stroke-width;
+  transition-timing-function : var(--tm-glide);
+
+  &.tm-soundings-on {
+    stroke       : var(--tr-trace);
+    stroke-width : 1.5;
+  }
+}
+
+.vp-doc .tm-soundings-rung {
+  display         : flex;
+  flex-direction  : column;
+  gap             : 1px;
+  color           : var(--vp-c-text-1);
+  font-weight     : 400;
+  text-decoration : none;
+
+  .tm-caps {
+    line-height : var(--tm-soundings-caps);
+    color       : var(--vp-c-text-2);
+    transition  : color var(--tm-time-fade) var(--tm-glide);
+  }
+
+  &:hover { color: var(--vp-c-text-1); }
+
+  &:hover .tm-soundings-opens {
+    text-decoration       : underline;
+    text-underline-offset : 3px;
+  }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-soundings-ink);
+    outline-offset : 4px;
+    border-radius  : 3px;
+  }
+}
+
+.vp-doc :is(.tm-soundings-on, .tm-soundings-row:hover) .tm-caps { color: var(--tm-soundings-ink); }
+
+/* A question breaks into lines of even length. */
+.tm-soundings-asks {
+  max-width : 34em;
+  font      : italic 400 15px/1.45 var(--vp-font-family-base);
+  text-wrap : balance;
+}
+
+/* The links step back to the quieter ink with the arrow keeping First Soundings', and the lit row
+   and the row under the pointer lift theirs, the arrow stepping forward. */
+.tm-soundings-opens {
+  margin-top  : 3px;
+  font-size   : 14px;
+  font-weight : 500;
+  color       : var(--vp-c-text-2);
+  transition  : color var(--tm-time-fade) var(--tm-glide);
+
+  :is(.tm-soundings-on, .tm-soundings-row:hover) & { color: var(--tm-soundings-ink); }
+
+  :is(.tm-soundings-row:hover, .tm-soundings-rung:focus-visible) &::after { translate: 3px 0; }
+}
+
+/* A link to the page a section opens on, on its rung or in the window's status bar, ends on First
+   Soundings' arrow, which steps forward as a reader reaches for it. */
+:is(.tm-soundings-opens, .tm-soundings-go)::after {
+  content     : '→' / '';
+  display     : inline-block;
+  margin-left : 0.3em;
+  color       : var(--tm-soundings-ink);
+  transition  : translate var(--tm-time-hover) var(--tm-glide);
+}
+
+.vp-doc .tm-soundings-datum {
+  margin      : 0;
+  padding     : 10px 0 0 76px;
+  line-height : var(--tm-soundings-caps);
+}
+
+/* The window stands on the staff's datum, a browser's frame on the bubble's own surface, its chrome a
+   shade of First Soundings' ink. */
+.tm-soundings-panel {
+  display         : flex;
+  flex-direction  : column;
+  justify-content : flex-end;
+  min-width       : 0;
+}
+
+.tm-soundings-browser {
+  display        : flex;
+  flex-direction : column;
+  overflow       : hidden;
+  border         : 1px solid var(--tm-soundings-frame);
+  border-radius  : 10px;
+  background     : var(--tm-on-sheer, var(--tr-ground));
+}
+
+/* The toolbar holds the window's three buttons, quiet rings since the window is the page's own, and
+   the address field with the page's minutes stamped at its end. */
+.tm-soundings-toolbar {
+  display     : flex;
+  align-items : center;
+  gap         : 12px;
+  padding     : 6px 7px 6px 12px;
+  background  : var(--tm-soundings-chrome);
+}
+
+.tm-soundings-lights {
+  display : inline-flex;
+  flex    : none;
+  gap     : 6px;
+
+  i {
+    width         : 10px;
+    height        : 10px;
+    border-radius : 50%;
+    box-shadow    : inset 0 0 0 1.25px var(--tm-soundings-frame);
+  }
+}
+
+.tm-soundings-field {
+  flex      : 1;
+  min-width : 0;
+}
+
+.vp-doc .tm-soundings-address {
+  display       : flex;
+  align-items   : center;
+  gap           : 7px;
+  height        : 32px;
+  margin        : 0;
+  padding       : 0 5px 0 11px;
+  border-radius : 8px;
+  font          : 14px/1.3 var(--vp-font-family-mono);
+  color         : var(--vp-c-text-2);
+  background    : var(--tm-on-sheer, var(--tr-ground));
+  box-shadow    : inset 0 0 0 1px var(--tm-soundings-hair);
+}
+
+.tm-soundings-lock {
+  flex   : none;
+  width  : 12px;
+  height : 12px;
+  fill   : none;
+  stroke : currentColor;
+}
+
+.tm-soundings-path {
+  flex          : 1;
+  min-width     : 0;
+  overflow      : hidden;
+  white-space   : nowrap;
+  text-overflow : ellipsis;
+}
+
+.tm-soundings-host { color: var(--vp-c-text-1); }
+
+.tm-soundings-minutes {
+  flex    : none;
+  padding : 4px 6px 3px;
+}
+
+/* The bookmarks bar sets the section's other pages as stamps, each a link to its page. */
+.tm-soundings-marks {
+  border-block : 1px solid var(--tm-soundings-hair);
+  background   : var(--tm-soundings-chrome);
+}
+
+.tm-soundings-marked {
+  display     : flex;
+  flex-wrap   : wrap;
+  align-items : center;
+  gap         : 6px;
+  min-height  : 34px;
+  padding     : 5px 12px;
+}
+
+.vp-doc .tm-soundings-mark {
+  padding         : 4px 7px 3px;
+  text-decoration : none;
+  color           : var(--tm-soundings-ink);
+  transition      : background var(--tm-time-hover) var(--tm-glide);
+
+  &:hover { background: color-mix(in srgb, var(--tm-soundings-ink) 14%, transparent); }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-soundings-ink);
+    outline-offset : 2px;
+  }
+}
+
+.tm-soundings-alone { color: var(--vp-c-text-2); }
+
+/* The window stands at one height, which every section's feature fits inside, each centered in it, so
+   the staff beside it never grows as a reader moves between rungs. A layer set aside is hidden once
+   it has faded, so nothing in it stands over the one shown. */
+.tm-soundings-window {
+  display    : flex;
+  height     : 22.5rem;
+  overflow   : hidden;
+  background : var(--tm-on-sheer, var(--tr-ground));
+
+  > .tm-stack { flex: 1; }
+}
+
+.tm-soundings-layers > .tm-stack-layer {
+  min-width : 0;
+
+  &:not(.tm-stack-now) {
+    visibility : hidden;
+    transition : opacity var(--tm-time-fade) var(--tm-glide), visibility var(--tm-time-fade) step-end;
+  }
+}
+
+.tm-soundings-layer {
+  display         : flex;
+  flex-direction  : column;
+  justify-content : center;
+  height          : 100%;
+  min-width       : 0;
+}
+
+/* A feature stands in the window on the window's own ground, so a card drops its own frame there. */
+.vp-doc .tm-soundings-window :is(.tm-card, .tm-dag-frame) {
+  margin        : 0;
+  border        : 0;
+  border-radius : 0;
+  box-shadow    : none;
+}
+
+.tm-soundings-live { padding: 12px 14px; }
+
+.vp-doc .tm-soundings-graph .tm-dag-frame {
+  max-width     : 23rem;
+  margin-inline : auto;
+}
+
+.vp-doc .tm-soundings-caption {
+  margin      : 8px 2px 0;
+  font-size   : 14px;
+  line-height : 1.45;
+  text-align  : center;
+  text-wrap   : pretty;
+  color       : var(--vp-c-text-2);
+}
+
+/* The status bar says what to do in the window in quiet ink until a reader holds something there,
+   then sets the link drawn as a button in First Soundings' ink, the bar keeping one height either way. */
+.tm-soundings-status {
+  display     : flex;
+  align-items : center;
+  min-width   : 0;
+  min-height  : 36px;
+  padding     : 0 12px;
+  border-top  : 1px solid var(--tm-soundings-hair);
+  background  : var(--tm-soundings-chrome);
+}
+
+.vp-doc .tm-soundings-hint {
+  margin        : 0;
+  overflow      : hidden;
+  font-size     : 14px;
+  line-height   : 1.4;
+  white-space   : nowrap;
+  text-overflow : ellipsis;
+  color         : var(--vp-c-text-2);
+}
+
+.vp-doc .tm-soundings-go {
+  max-width       : 100%;
+  overflow        : hidden;
+  padding         : 3px 14px;
+  border-radius   : 999px;
+  font-size       : 14px;
+  font-weight     : 500;
+  line-height     : 1.4;
+  white-space     : nowrap;
+  text-overflow   : ellipsis;
+  text-decoration : none;
+  color           : var(--tm-soundings-ink);
+  background      : color-mix(in srgb, var(--tm-soundings-ink) 12%, transparent);
+  box-shadow      : inset 0 0 0 1px var(--tm-soundings-frame);
+  transition      : background var(--tm-time-hover) var(--tm-glide);
+
+  &:hover { background: color-mix(in srgb, var(--tm-soundings-ink) 20%, transparent); }
+
+  &:hover::after { translate: 3px 0; }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-soundings-ink);
+    outline-offset : 2px;
+  }
+}
+
+/* A tablet sets the window under the staff, since half its width leaves the features too narrow. */
+@media (width < 60rem) {
+  .tm-soundings { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* A phone sets the window aside, since the rungs already carry every question and link. */
+@media (width < 48rem) {
+  .tm-soundings-panel { display: none; }
+}

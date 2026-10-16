@@ -125,7 +125,7 @@ class Pins(BaseModel, extra="forbid", frozen=True):
 
 class Tasks(BaseModel, extra="forbid", frozen=True):
     """
-    The task reference, read as the listing mise keeps rather than as the
+    The tasks page, read as the listing mise keeps rather than as the
     reference mise renders, so `docs:render` decides the shape the page
     takes. The listing is read through `tree` where one is given, and taken
     from mise afresh otherwise.
@@ -136,7 +136,7 @@ class Tasks(BaseModel, extra="forbid", frozen=True):
     What the name of each region the page carries opens with.
     """
 
-    page : Path        = Path("docs/pages/reference/tasks.md")
+    page : Path        = Path("docs/pages/reproduce/tasks.md")
     tree : Tree | None = None
 
     @cached_property

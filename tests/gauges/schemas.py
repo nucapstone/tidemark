@@ -853,7 +853,7 @@ def test_each_description_sits_on_the_field_it_documents(
     spelling the service itself gives that field. The formatter reorders a
     record's fields without moving the attribute docstrings beneath them, so
     every description can shift onto the field beside it, and `docs:render`
-    would then rewrite the reference page from the shifted declarations,
+    would then rewrite the records page from the shifted declarations,
     leaving no drift for `repo:audit` to report.
     """
     assert says in record.model_fields[field].description

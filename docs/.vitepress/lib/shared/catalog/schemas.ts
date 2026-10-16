@@ -3,16 +3,18 @@ import { swatch }    from '../palette.ts'
 
 /**
  * The chart the Station Catalog's card draws, `narrow` tall on a phone's
- * column and `wide` tall on a desktop's, its pins scaled down in proportion
- * on a plate narrower than `full`, so the gauges around Portland stay apart.
+ * column, `wide` tall on a desktop's, and `compact` tall on a compact card,
+ * its pins scaled down in proportion on a plate narrower than `full`, so the
+ * gauges around Portland stay apart.
  * A gauge in focus is named `away` times as far off its pin as a town is,
  * since the site grows the gauge in focus by about that much.
  */
 export interface Chart {
-  away   : number
-  full   : number
-  narrow : number
-  wide   : number
+  away    : number
+  compact : number
+  full    : number
+  narrow  : number
+  wide    : number
 }
 
 /**
@@ -28,10 +30,10 @@ export interface Hues {
 }
 
 /**
- * One place a rebuild fills the catalog's columns from, named as the Data
- * Tables page names it where a column is filled from that place alone, beside
- * the short name the ledger's row takes and the icon the fetch's lanes draw for
- * that kind of place.
+ * One place a rebuild fills the catalog's columns from, named as the
+ * catalog's table of columns names it where a column is filled from that place
+ * alone, beside the short name the ledger's row takes and the icon the fetch's
+ * lanes draw for that kind of place.
  */
 export interface Place {
   filled : string
@@ -72,7 +74,7 @@ export const CATALOG: {
   ring   : Ring
   towns  : readonly Town[]
 } = {
-  chart : { away: 1.4, full: 430, narrow: 300, wide: 440 },
+  chart : { away: 1.4, compact: 206, full: 430, narrow: 300, wide: 440 },
   ring  : { gap: 3.2, r: 19, size: 48 },
 
   hues: {

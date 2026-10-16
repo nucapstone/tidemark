@@ -26,8 +26,7 @@ export interface Column {
 }
 
 /**
- * One kind of data the project keeps, meaning what it is built from, the
- * heading of the section of the data tables page that lists its columns, how a
+ * One kind of data the project keeps, meaning what it is built from, how a
  * clone comes to hold it and where, what it holds, its name in the form it
  * takes opening a sentence and partway through one, the page that explains it
  * and that page's title, the commands a reader runs for it, whether the
@@ -36,7 +35,6 @@ export interface Column {
  */
 export interface Holding {
   built   : readonly string[]
-  heading : string
   held    : string
   holds   : string
   key     : string
@@ -52,17 +50,12 @@ export interface Holding {
 }
 
 /**
- * One table a kind of data is kept as, meaning the anchor and the heading of
- * its section of the data tables page, the codes a QARTOD column of it holds,
- * its columns, what one of its rows stands for, and the schema it is checked
- * against.
+ * One table a kind of data is kept as, meaning the codes a QARTOD column of it
+ * holds, its columns, and the schema it is checked against.
  */
-export interface Kept {
-  anchor  : string
+interface Kept {
   codes   : readonly Code[]
   columns : readonly Column[]
-  heading : string
-  row     : string
   schema  : string
 }
 

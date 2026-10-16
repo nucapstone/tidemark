@@ -17,11 +17,13 @@ export class Inspection extends Reach<string> {
    */
   readonly gauge = computed(() => this.pointed.value ?? this.pinned.value)
   /**
-   * The index of the value lit in the card's key, cleared whenever the column shown changes.
+   * The index of the value lit in the card's key, cleared whenever the column
+   * shown changes.
    */
   readonly lit = ref<number | null>(null)
   /**
-   * The place open in the ledger, named as the Data Tables page names it.
+   * The place open in the ledger, named as the catalog's table of columns
+   * names it.
    */
   readonly opened = ref(CATALOG.places[0]!.filled)
   /**

@@ -9,7 +9,7 @@ import { CATALOG, type Place }                from './schemas.ts'
 type Cell = boolean | number | string | null
 
 /**
- * One column of the catalog, as the Data Tables page lists it, beside each
+ * One column of the catalog, as its table of columns lists it, beside each
  * place a rebuild fills it from, which is two for a column either service
  * fills.
  */
