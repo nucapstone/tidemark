@@ -1,9 +1,10 @@
 """
 Adds `handoff-50` once the context fills half of the window and `handoff-60`
 once it fills 60 percent, reading the input token counts of the last
-assistant message from the tail of the session's transcript. Claude Code
-sends `UserPromptSubmit` for a typed prompt, a scheduled wakeup, and a
-message from another session alike, so each of them reaches this check.
+assistant message from the tail of the session's transcript. Claude
+Code sends `UserPromptSubmit` for a typed prompt, a scheduled wakeup, a
+background subagent reporting back, and a message from another session
+alike, so each of them reaches this check.
 
 Claude Code documents no format for a transcript's lines, stating under
 "Where transcripts are stored" at https://code.claude.com/docs/en/sessions
@@ -32,10 +33,9 @@ class Fill:
     reports, meaning its fresh, cache-read, and cache-creation counts
     summed.
 
-    `window` is the 1M-token context the current Opus models
-    run with by default, per "Opus 4.x and 1M context" at
-    https://code.claude.com/docs/en/model-config, and `tail` is how many
-    bytes from the transcript's end a read covers.
+    `window` is the 1M-token context Opus 4.7 and later run with by default,
+    per "Extended context" at https://code.claude.com/docs/en/model-config,
+    and `tail` is how many bytes from the transcript's end a read covers.
     """
 
     tokens: int

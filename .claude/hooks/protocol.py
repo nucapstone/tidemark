@@ -222,9 +222,10 @@ class Request:
     `expansion` reads as a slash command by default, because Claude Code
     sends that field only for an expansion that is something else. `title`
     is the name `--name` or `/rename` gives the session, and `transcript`
-    joins `transcript_path` to `cwd`, since `hook.sh` starts the hook inside
-    the checkout rather than where the session works, and is `None` for a
-    payload naming no transcript.
+    is the path `transcript_path` names joined to `cwd`, which leaves the
+    absolute path Claude Code sends as it stands and reads a relative one
+    against the session's directory rather than the hook's, and is `None`
+    for a payload naming no transcript.
     """
 
     agent      : str         = "main"
@@ -347,21 +348,6 @@ class Handoff:
             return None
 
         return self.transcript.resolve().parent / "handoff"
-
-    def kept(self, session: str, title: str) -> list[Path]:
-        """
-        Lists the handoff files the last clear of `session` left to
-        read back, meaning every current file where `title` is empty and
-        otherwise the file of the session titled `title`, left out where
-        its `Written` time follows the time recorded for that clear. A file
-        carrying no `Written` row counts as predating the clear.
-        """
-        cleared = self.recorded(session).at
-
-        if not title or not cleared:
-            return self.titled(title)
-
-        return [path for path in self.titled(title) if self.stamp(path) <= cleared]
 
     @classmethod
     def of(cls, request: Request) -> Self:
@@ -552,26 +538,15 @@ class Verdict:
     deny    : str | None      = None
     details : dict[str, str]  = field(default_factory=dict, hash=False)
 
-    @property
-    def counted(self) -> tuple[str, ...]:
-        """
-        Lists the advisories this verdict carries that the ledger counts,
-        leaving out each key `advice.toml` lists under `repeated`.
-        """
-        repeated = Advice.declared().repeated
-
-        return tuple(key for key in self.advice if key not in repeated)
-
     def delivered(self, request: Request) -> dict | None:
         """
         Prints this verdict's reply as the JSON Claude Code reads, then
-        records every advisory it carries other than a `repeated` one as
-        received and returns the reply, so a failure writing the reply
-        leaves the advisory to show again.
+        records every advisory it carries as received and returns the reply,
+        so a failure writing the reply leaves the advisory to show again.
         """
         if (reply := self.reply(request)) is not None:
             print(dumps(reply))
-            Ledger.of(request).record(self.counted)
+            Ledger.of(request).record(self.advice)
 
         return reply
 
@@ -602,7 +577,7 @@ class Verdict:
         add and recording nothing either way.
         """
         advice = Advice.declared()
-        unseen = Ledger.of(request).unseen(self.counted)
+        unseen = Ledger.of(request).unseen(self.advice)
 
         if self.deny:
             decided = {

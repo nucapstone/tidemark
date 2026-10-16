@@ -10,6 +10,8 @@ from datetime     import UTC, datetime, timedelta
 from os           import utime
 from pathlib      import Path
 from pytest       import MonkeyPatch, mark, param, raises
+from time_machine import TimeMachineFixture
+from zoneinfo     import ZoneInfo
 
 from hooks.protocol import Advice, Clear, Handoff, Rule, Verdict
 
@@ -38,10 +40,29 @@ def test_a_clear_record_that_cannot_be_read_is_empty(tmp_path: Path):
     assert Clear.read(tmp_path / "absent") == Clear()
 
 
+def test_a_clear_records_its_time_in_utc(
+    project      : Project,
+    time_machine : TimeMachineFixture
+):
+    """
+    Pins that a clear records its time in UTC whatever the local zone, since
+    the skill compares it as text with a `Written` time `date -u` printed.
+    """
+    time_machine.move_to(
+        datetime(2026, 10, 16, 8, tzinfo=ZoneInfo("America/New_York")),
+        tick = False
+    )
+    handoff = Handoff(project.transcript)
+    handoff.record("s2", "tidemark")
+
+    assert handoff.recorded("s2").at == "2026-10-16T12:00:00Z"
+
+
 def test_a_repeated_advisory_shows_on_every_reply():
     """
     Pins that an advisory `advice.toml` lists under `repeated` reaches every
-    reply, while the ledger still drops a counted one it carries beside it.
+    reply, while the ledger still drops an ordinary one it carries beside
+    it.
     """
     texts = Advice.declared().context
     shown = [Payload.from_agent().context("handoff", "commit") for _ in range(2)]
@@ -129,20 +150,6 @@ def test_reply_denies_with_the_reason_from_advice():
     }
 
 
-def test_reply_joins_advisories_under_the_payload_event():
-    """
-    Pins the shape of added context, its event, and the order of its texts.
-    """
-    context   = Advice.declared().context
-    expansion = Payload({"hook_event_name": "UserPromptExpansion"})
-    assert expansion.reply(Verdict(advice=("skill", "session"))) == {
-        "hookSpecificOutput": {
-            "additionalContext" : f"{context['skill']} {context['session']}",
-            "hookEventName"     : "UserPromptExpansion"
-        }
-    }
-
-
 @mark.parametrize(
     "outcomes",
     [{}, {"advice": "commit", "deny": "push"}],
@@ -175,17 +182,18 @@ def test_a_payload_field_that_is_not_a_string_is_rejected(body: dict):
         Payload(body).request
 
 
-def test_reply_records_nothing_until_the_caller_delivers_it():
+def test_reply_joins_advisories_under_the_payload_event():
     """
-    Pins that building a reply leaves the ledger untouched, so a caller that
-    only inspects one does not consume the advisory, and that `delivered` is
-    what marks it.
+    Pins the shape of added context, its event, and the order of its texts.
     """
-    verdict = Verdict(advice=("commit",))
-    built   = [Payload.from_agent().reply(verdict) for _ in range(2)]
-    marked  = Payload.from_agent().context("commit")
-
-    assert (built[0] == built[1] is not None, marked is not None) == (True, True)
+    context   = Advice.declared().context
+    expansion = Payload({"hook_event_name": "UserPromptExpansion"})
+    assert expansion.reply(Verdict(advice=("skill", "session"))) == {
+        "hookSpecificOutput": {
+            "additionalContext" : f"{context['skill']} {context['session']}",
+            "hookEventName"     : "UserPromptExpansion"
+        }
+    }
 
 
 @mark.parametrize(
@@ -205,9 +213,10 @@ def test_a_transcript_path_reads_against_the_session_s_directory(
     transcript : Path | None
 ):
     """
-    Pins that the payload's transcript joins its own `cwd`, since the hook
-    runs inside the checkout rather than where the session works, and that a
-    payload naming none carries none.
+    Pins that the payload's transcript joins its own `cwd`, which keeps
+    an absolute path as it stands and reads a relative one against the
+    session's directory rather than the hook's, and that a payload naming
+    none carries none.
     """
     body = {"cwd": "/work", "session_title": "tidemark"} | (
         {"transcript_path": logged} if logged else {}
@@ -241,6 +250,19 @@ def test_a_clear_record_reads_back_as_written(clear: Clear, text: str, tmp_path:
     assert (Clear.read(path), clear.body) == (clear, text)
 
 
+def test_reply_records_nothing_until_the_caller_delivers_it():
+    """
+    Pins that building a reply leaves the ledger untouched, so a caller that
+    only inspects one does not consume the advisory, and that `delivered` is
+    what marks it.
+    """
+    verdict = Verdict(advice=("commit",))
+    built   = [Payload.from_agent().reply(verdict) for _ in range(2)]
+    marked  = Payload.from_agent().context("commit")
+
+    assert (built[0] == built[1] is not None, marked is not None) == (True, True)
+
+
 def test_reply_repeats_a_denial():
     """
     Pins that every blocked call carries its reason.
@@ -254,28 +276,6 @@ def test_reply_returns_nothing_for_an_empty_verdict():
     Pins that a verdict with nothing to say prints nothing.
     """
     assert Payload.from_agent().reply(Verdict()) is None
-
-
-def test_reply_shows_each_advisory_once_per_session_and_agent():
-    """
-    Pins that a repeated advisory is dropped within one agent's session,
-    while a subagent and a new session each see it once.
-    """
-    shown = [
-        Payload.from_agent().context("commit"),
-        Payload.from_agent().context("commit"),
-        Payload.from_agent().context("commit", "skill"),
-        Payload.from_agent(agent_id="a1").context("commit"),
-        Payload.from_agent(session_id="s2").context("commit")
-    ]
-    texts = Advice.declared().context
-    assert shown == [
-        texts["commit"],
-        None,
-        texts["skill"],
-        texts["commit"],
-        texts["commit"]
-    ]
 
 
 @mark.parametrize(
@@ -303,40 +303,6 @@ def test_the_written_time_reads_from_the_header_table(
     path.write_text(f"| Header | Value |\n|---|---|\n{rows}\n", encoding="utf-8")
 
     assert Handoff.stamp(path) == stamp
-
-
-@mark.parametrize(
-    ("title", "cleared", "kept"),
-    [
-        param(
-            "tidemark",
-            "2026-10-16T12:00:00Z",
-            ["tidemark"],
-            id = "written-before-the-clear"
-        ),
-        param("tidemark", "2026-10-16T10:00:00Z", [], id="written-after-the-clear"),
-        param("tidemark", "", ["tidemark"], id="no-clear-recorded"),
-        param("", "2026-10-16T12:00:00Z", ["other", "tidemark"], id="no-title")
-    ]
-)
-def test_a_clear_keeps_each_file_written_before_it(
-    cleared : str,
-    kept    : list[str],
-    project : Project,
-    title   : str
-):
-    """
-    Pins which files a clear leaves to read back, the session's own where it
-    carries a title and every current one where it does not, leaving out a
-    file written after the clear and keeping one carrying no `Written` row.
-    """
-    project.handed("tidemark", "2026-10-16T11:00:00Z")
-    project.handed("other")
-
-    if cleared:
-        project.cleared("s2", cleared)
-
-    assert [path.stem for path in Handoff(project.transcript).kept("s2", title)] == kept
 
 
 @mark.parametrize(
@@ -368,6 +334,28 @@ def test_the_transcript_a_clear_left_is_the_newest_near_it(
     found = Handoff(project.transcript).outgoing(cleared)
 
     assert (found and found.name) == previous
+
+
+def test_reply_shows_each_advisory_once_per_session_and_agent():
+    """
+    Pins that a repeated advisory is dropped within one agent's session,
+    while a subagent and a new session each see it once.
+    """
+    shown = [
+        Payload.from_agent().context("commit"),
+        Payload.from_agent().context("commit"),
+        Payload.from_agent().context("commit", "skill"),
+        Payload.from_agent(agent_id="a1").context("commit"),
+        Payload.from_agent(session_id="s2").context("commit")
+    ]
+    texts = Advice.declared().context
+    assert shown == [
+        texts["commit"],
+        None,
+        texts["skill"],
+        texts["commit"],
+        texts["commit"]
+    ]
 
 
 def test_reply_shows_every_advisory_without_a_ledger(monkeypatch: MonkeyPatch):

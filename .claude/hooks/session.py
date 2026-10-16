@@ -20,9 +20,9 @@ from hooks.sweep    import Sweep, Volume
 def pointer(handoff: Handoff, request: Request) -> Verdict:
     """
     Builds the advisory naming the handoff files a clear or a compaction
-    leaves to read, meaning the files `Handoff.kept` lists after a clear
-    and those `Handoff.titled` lists after a compaction, and `handoff-lost`
-    beside the previous transcript where a clear leaves none.
+    leaves to read, the ones `Handoff.titled` lists for the session's title,
+    and `handoff-lost` beside the previous transcript where a clear leaves
+    none.
 
     Returns:
         The handoff advisory with the files or the transcript as its
@@ -32,10 +32,7 @@ def pointer(handoff: Handoff, request: Request) -> Verdict:
     if handoff.folder is None or not request.reset:
         return Verdict()
 
-    if request.source == "compact":
-        files = handoff.titled(request.title)
-    else:
-        files = handoff.kept(request.session, request.title)
+    files = handoff.titled(request.title)
 
     if not files and request.source == "compact":
         return Verdict()

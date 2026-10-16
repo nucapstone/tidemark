@@ -158,25 +158,17 @@ def test_a_clear_names_the_files_it_left_to_read(
 
 
 @mark.parametrize(
-    ("written", "previous", "said"),
+    ("previous", "said"),
     [
         param(
-            "",
             True,
             "The last clear left the previous transcript `{}`.",
-            id = "no-file-and-a-previous-transcript"
+            id = "a-previous-transcript"
         ),
         param(
-            "",
             False,
             "No previous transcript is recorded for the last clear.",
-            id = "no-file-and-no-previous-transcript"
-        ),
-        param(
-            "2999-01-01T00:00:00Z",
-            False,
-            "No previous transcript is recorded for the last clear.",
-            id = "only-a-file-written-after-the-clear"
+            id = "no-previous-transcript"
         )
     ]
 )
@@ -184,17 +176,13 @@ def test_a_clear_names_the_files_it_left_to_read(
 def test_a_clear_leaving_no_file_to_read_is_lost(
     previous : bool,
     project  : Project,
-    said     : str,
-    written  : str
+    said     : str
 ):
     """
-    Pins that a clear made before this session wrote any handoff file, or
-    after its only file was written, adds `handoff-lost` beside the previous
-    transcript recorded at the clear, or a sentence saying none was.
+    Pins that a clear made before this session wrote any handoff file adds
+    `handoff-lost` beside the previous transcript recorded at the clear, or
+    a sentence saying none was.
     """
-    if written:
-        project.handed("tidemark", written)
-
     left = project.logged("old.jsonl", {"type": "user"}).resolve() if previous else None
 
     assert project.started("clear").verdict() == Verdict(
@@ -243,7 +231,9 @@ def test_a_start_removes_each_clear_recorded_more_than_a_week_ago(project: Proje
     stale = project.cleared("old", "2000-01-01T00:00:00Z")
     fresh = project.cleared("new", "2026-10-16T12:00:00Z")
     month = time() - 30 * 86400
+    days  = time() - 3 * 86400
     utime(stale, (month, month))
+    utime(fresh, (days, days))
     project.started("startup").verdict()
 
     assert (stale.exists(), fresh.exists()) == (False, True)

@@ -28,6 +28,11 @@ USER     = {"type": "user", "message": {"content": "next"}}
         ),
         param([assistant(9), BOUNDARY, USER], None, id="after-a-compaction"),
         param([{"type": "assistant", "message": {"usage": {}}}], None, id="no-counts"),
+        param(
+            [assistant(9), {"type": "assistant", "message": {"usage": {}}}],
+            None,
+            id = "a-later-message-lacking-its-counts"
+        ),
         param([USER], None, id="no-assistant-message"),
         param([], None, id="an-empty-transcript")
     ]

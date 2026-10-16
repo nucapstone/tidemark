@@ -28,7 +28,7 @@ The comparison reads the `Written` row rather than the file's modification time,
 
 The file is `<folder>/<name>.md`, where `<folder>` is the `handoff/` folder the hooks name, beside this session's transcript and the `memory/` folder in Claude Code's own directory for the project under `~/.claude/projects/`. That places it outside every checkout and outside the workspace's `.claude/`, and each write to it passes the auto-mode classifier as `.claude/CLAUDE.md` → The Handoff File sets out.
 
-`<name>` is the session's own name, set by `--name` or `/rename`, which `ListAgents` prints as *"This session is X"* and which carries across a clear. A session for which `ListAgents` prints no name asks the user to name it through `/rename` before writing, since the next context finds the file by that name alone. The folder also holds one previous generation of each file as `<name>.prev.md`, and the hooks keep `clears/` there, one file per session id holding the UTC time of that session's last clear, the path of the transcript the clear left behind, and the session's title, one to a line.
+`<name>` is the session's own name, set by `--name` or `/rename`, which `ListAgents` prints as *"This session is X"* and which carries across a clear. A session for which `ListAgents` prints no name asks the user to name it through `/rename` before any mode runs, since the next context finds the file by that name alone. The folder also holds one previous generation of each file as `<name>.prev.md`, and the hooks keep `clears/` there, one file per session id holding the UTC time of that session's last clear, the path of the transcript the clear left behind, and the session's title, one to a line.
 
 The file runs to about **250 lines** at most and is written entirely as tables, each section a table whose header row names it, so no write or edit of it carries a line opening on a hash mark, which `.claude/CLAUDE.md` → Hard Rules keeps out of every tool parameter. The sections run in this order:
 
@@ -86,7 +86,7 @@ The table below sets out what a bare `/clear` keeps and drops of this session's 
 | `session_id` and `transcript_path` | *Both change, so the hooks record the clear under the new id and find the folder beside the new transcript* |
 | The session's name | *Carries over, so the next context finds the file by the same name, per [Manage context within a session](https://code.claude.com/docs/en/sessions#manage-context-within-a-session)* |
 | The task list | *Comes back empty, so the file carries every open item* |
-| A background subagent that finished before the clear | *Cannot be resumed by its id afterward, so Read relaunches it from the brief the file records and, for a build, from its `.cache/build/<N>.json` log* |
+| A background subagent that finished before the clear | *Belongs to the previous session, whose subagents resume only by resuming that session, per [Resume subagents](https://code.claude.com/docs/en/sub-agents#resume-subagents), so Read relaunches it from the brief the file records and, for a build, from its `.cache/build/<N>.json` log* |
 | A running workflow or timer | *May stop, so the file records each one beside the schedule or the brief that starts it again* |
 | The previous transcript | *Stays in the folder beside the new one and those of other live sessions, its last write falling at the clear, so the hooks record the newest other transcript last written within a minute of the clear on either side, and Rebuild below names it for the user to confirm before reading from it* |
 
@@ -94,13 +94,12 @@ The table below sets out what a bare `/clear` keeps and drops of this session's 
 
 1. Where `<name>.md` already exists, nothing in this context has read or written it, and the argument is not an explicit `write`, first ask the user through one single-select `AskUserQuestion` modal whether to read it back or overwrite it, since a clear the hooks did not record leaves a file no context has read yet, and reading it back runs Read below in place of these steps
 2. Move each lasting fact into an existing memory topic file, editing it on a tight anchor per `.claude/CLAUDE.md` → Tending the Memory Bank, and add a line to the `MEMORY.md` index only where no topic file fits
-3. Record the running agents, workflows, and timers that `ListAgents` and `CronList` report, each agent row carrying the brief that would relaunch it or the path of its log
-4. Copy every open item of the task list into the task table, each with its subject, its status, and its description
-5. Rewrite the file from state verified in this turn, writing the whole file to a temporary file in the folder and then moving it over `<name>.md`, so no reader sees a partly written file:
+3. Record the running agents and timers that `ListAgents` and `CronList` report, and each workflow this session launched, each agent row carrying the brief that would relaunch it or the path of its log
+4. Copy every open item of the task list into the task table, each with its subject, its status, and its description, where the session carries the task tools
+5. Rewrite the file from state verified in this turn, writing the whole file through the Write tool to `<folder>/.<name>.md.tmp`, a name the hooks never list as a handoff file, and then moving it over `<name>.md`, so no reader sees a partly written file:
 
    ```bash
-   tmp=$(mktemp "<folder>/.<name>.XXXXXX")
-   mv "$tmp" "<folder>/<name>.md"
+   mv "<folder>/.<name>.md.tmp" "<folder>/<name>.md"
    ```
 
 6. Grep the file with the pattern below, and replace each hit with the name of the environment variable that holds the value, never the value itself:
@@ -110,15 +109,15 @@ The table below sets out what a bare `/clear` keeps and drops of this session's 
    ```
 
 7. Check `ListAgents` once more and name each agent still mid-pass, because a clear may stop a running agent, whereas a build waiting at a gate (*a publish recipe, a visual decision*) resumes from that gate
-8. End the run on one message whose first line is the bold sentence below, with the file's path and the time its `Written` row holds filled in:
+8. End the run on one message whose last line is the bold sentence below, with the file's path and the time its `Written` row holds filled in:
 
    **`<folder>/<name>.md` is written at `<Written time>`, so type `/clear` now and then `/handoff`.**
 
-   The message carries nothing after that line beyond the name of each agent step 7 reports as still mid-pass and the note Rebuild below adds where no previous transcript was recorded. Where any step did not finish (*a write the classifier blocked, a modal awaiting its answer, a secrets hit not yet replaced*), the first line instead reads **Do not type `/clear` yet** in bold, followed by the step still outstanding. In no other message does any session tell the user to clear
+   The lines before it carry nothing beyond the name of each agent step 7 reports as still mid-pass, which a clear may stop, and the note Rebuild below adds where no previous transcript was recorded. Where any step did not finish (*a write the classifier blocked, a modal awaiting its answer, a secrets hit not yet replaced*), the message instead names the step still outstanding and ends on **Do not type `/clear` yet** in bold. In no other message does any session tell the user to clear
 
 ## Rebuild
 
-A clear made before this session wrote any handoff file leaves no file to read back, so `.claude/hooks/session.py` adds `handoff-lost`, while the previous transcript the hooks name still holds the open work. The session opens the run by telling the user plainly that no handoff file was written before the clear, then asks through one single-select `AskUserQuestion` modal, following the message-then-modal sequence `.claude/CLAUDE.md` → The Approval Modal sets, whether to rebuild the open work from that transcript or to write the file from live state alone, which runs Write above from step 2. The rebuild option comes first as the recommended one and names the transcript's full path, so the user confirms the transcript is this session's before anything is read from it, since every session started in the same directory writes its transcript to the same folder. Where the hooks name no previous transcript, the session runs Write above from step 2 without the modal, and the message Write step 8 sets states, after its first line, that no handoff file was written before the clear and no previous transcript was recorded. Once the user picks the rebuild, the session runs these steps:
+A clear made before this session wrote any handoff file leaves no file to read back, so `.claude/hooks/session.py` adds `handoff-lost`, while the previous transcript the hooks name still holds the open work. The session opens the run by telling the user plainly that no handoff file was written before the clear, then asks through one single-select `AskUserQuestion` modal, following the message-then-modal sequence `.claude/CLAUDE.md` → The Approval Modal sets, whether to rebuild the open work from that transcript or to write the file from live state alone, which runs Write above from step 2. The rebuild option comes first as the recommended one and names the transcript's full path, so the user confirms the transcript is this session's before anything is read from it, since every session started in the same directory writes its transcript to the same folder. Where the hooks name no previous transcript, the session runs Write above from step 2 without the modal, and the message Write step 8 sets states, before its last line, that no handoff file was written before the clear and no previous transcript was recorded. Once the user picks the rebuild, the session runs these steps:
 
 1. Read that transcript back from its end, covering its main-conversation messages, the reports subagents return inside its task notifications, and its `AskUserQuestion` modals beside the answers given, until every open item is accounted for
 2. Check each recovered item against its live source as Read step 1 does, and turn an item that cannot be checked into a question for the user, as Read step 2 does
@@ -129,7 +128,7 @@ A clear made before this session wrote any handoff file leaves no file to read b
 1. Check every row against its live source before acting on it, meaning `gh` for an issue, a pull request, or a check, `git -C` for a `HEAD` or a branch, `ListAgents` for an agent, `CronList` for a timer, and `test -e` for a path
 2. Turn each row that cannot be checked into a question for the user rather than acting on it
 3. Start again each timer the file records that `CronList` no longer reports, from the schedule the file records, and relaunch each agent `ListAgents` no longer reports from its brief, a build from its `.cache/build/<N>.json` log, rather than resuming it
-4. Recreate each row of the task table through `TaskCreate`, with its subject and description, and set its status through `TaskUpdate`
+4. Recreate each row of the task table through `TaskCreate`, with its subject and description, and set its status through `TaskUpdate`, where the session carries those tools
 5. Junk any older `<name>.prev.md` by moving it to a name ending in `.junk` under `/tmp`, never through `rm`, then rename `<name>.md` to `<name>.prev.md`, so the folder keeps one previous generation:
 
    ```bash
