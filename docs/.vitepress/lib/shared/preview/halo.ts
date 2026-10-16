@@ -1,5 +1,6 @@
 import type { JSXElement } from 'satori/jsx'
 
+import title                         from '../../rendered/title.json' with { type: 'json' }
 import type { Point }                from '../svg.ts'
 import { at, box, card, mark, mono } from './elements.ts'
 import type { Kit }                  from './kit.ts'
@@ -25,40 +26,46 @@ const figures = (count: number): string => String(count).padStart(2, '0')
 
 /**
  * The section card, the monogram lit on a night horizon in the section's color
- * with a halo half risen round it, lettered with the address and the version,
- * over a ruled breadcrumb naming the section's place and the page's title
- * beneath it.
+ * with a halo half risen round it and its shimmer broken on the water beneath,
+ * lettered with the address and the version, over a ruled breadcrumb naming the
+ * section's place and the page's title beneath it. The monogram, its horizon,
+ * and its shimmer come from the drawing `docs:render` writes, whose zero stands
+ * at the monogram's middle on the horizon, scaled to the width the title sets
+ * the monogram at.
  *
  * Args:
  *   kit     : The faces, the marks, and the edition the card is drawn from.
  *   section : The section the page sits in.
- *   title   : The page's own title.
+ *   heading : The page's own title.
  *   spec    : Where each part of the night stands.
  */
 export function sectionCard(
   kit     : Kit,
   section : Section,
-  title   : string,
+  heading : string,
   spec    : Halo = PREVIEW.halo
 ): JSXElement {
   const { hue }           = section
-  const logo              = kit.marks['docs/assets/logo.svg']
-  const tall              = spec.mark * logo.down / logo.across
+  const { monogram }      = title
+  const scale             = spec.mark / monogram.wide
+  const [x, y, across]    = kit.risen.box
+  const tall              = monogram.tall * scale
   const middle: Point     = [PREVIEW.width / 2, spec.horizon - tall * spec.rise]
   const lit               = new Night(hue, middle, spec)
-  const named             = `${kit.facts.host} · version ${kit.facts.version}`.toUpperCase()
-  const { dots, letters } = lit.lettered(kit.faces.numerals, named)
-  const { lines, size }   = kit.faces.title.setting(title, spec.title)
+  const edition           = `${kit.facts.host} · version ${kit.facts.version}`.toUpperCase()
+  const { dots, letters } = lit.lettered(kit.faces.numerals, edition)
+  const { lines, size }   = kit.faces.title.setting(heading, spec.title)
   const counted           = `section ${figures(section.place)} of ${figures(section.total)}`
   const place             = `${section.label} · ${counted}`.toUpperCase()
   const rule              = (side: 'marginLeft' | 'marginRight'): JSXElement =>
     box({ background: hue, height: 1.5, [side]: 16, width: spec.crumb.rule })
 
   return card(
-    [lit.sky, lit.stars, lit.risen, dots, lit.echo, lit.shimmer],
+    [lit.sky, lit.stars, lit.risen, dots, lit.echo],
     TONES.deep,
     ...letters,
-    mark(logo, { m: hue }, spec.mark, at((PREVIEW.width - spec.mark) / 2, spec.horizon - tall * spec.sunk)),
+    mark(kit.risen, { h: hue, m: hue, r: hue }, across * scale,
+      at(middle[0] + x * scale, spec.horizon + y * scale)),
     box(at(0, spec.title.top, {
       alignItems     : 'center',
       flexDirection  : 'column',

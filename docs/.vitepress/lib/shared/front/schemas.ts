@@ -46,15 +46,15 @@ export interface Depths {
  * its rim and the affiliation along its foot. Each author's name links across
  * a band from `link.inner` to `link.outer` about the middle over its whole span
  * of the rim, and draws its rule at `link.rule`. The cross stands `cross.y`
- * down with arms `cross.arm` long about a ring, and the wordmark stands
- * `mark.width` wide with its ink on the middle, where the ink sits `mark.ink`
- * down the file's own box. The address stands under the wordmark at `address`.
+ * down with arms `cross.arm` long about a ring, and the wordmark's ink stands
+ * `mark.width` wide on the middle. The address stands under the wordmark at
+ * `address`.
  */
 export interface Disk extends Rim {
   address : { x: number, y: number }
   cross   : { arm: number, ring: number, y: number }
   link    : { inner: number, outer: number, rule: number }
-  mark    : { ink: number, width: number }
+  mark    : { width: number }
 }
 
 /**
@@ -229,7 +229,7 @@ export const DISK: Disk = {
   letters  : LETTERS,
   link     : { inner: 111.6, outer: 128.6, rule: 113.2 },
   lip      : 140,
-  mark     : { ink: 105.5, width: 160 },
+  mark     : { width: 152 },
   names    : { radius: 116.4, span: 110 },
   size     : 320
 }

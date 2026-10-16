@@ -40,10 +40,12 @@ export type Side = 'height' | 'width'
 export type TranslucentName = keyof typeof source.roles.translucent
 
 /**
- * One mark the project sets, with the sizes the identity page shows it at.
+ * One mark the project sets, with the palette color each class its file
+ * paints takes and the sizes the identity page shows it at.
  */
 interface Emblem {
-  size: Sizing
+  fills : Readonly<Record<string, PaletteName>>
+  size  : Sizing
 }
 
 /**

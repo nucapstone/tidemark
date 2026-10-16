@@ -50,13 +50,13 @@ def resized(**size: object) -> dict[str, object]:
             id = "label-hue-taking-a-hue-hex"
         ),
         param(
-            {"emblems": {"docs/assets/logo.svg": LOGO | {"colors": ["slate"]}}},
+            {"emblems": {"docs/assets/logo.svg": LOGO | {"fills": {"m": "slate"}}}},
             "no color is named slate",
             id = "emblem-of-an-unknown-color"
         ),
         param(
-            resized(shown=60),
-            "a mark shown at 60 px falls outside 14 to 56 px",
+            resized(shown=80),
+            "a mark shown at 80 px falls outside 16 to 64 px",
             id = "emblem-shown-past-its-largest-size"
         ),
         param(
@@ -354,6 +354,18 @@ def test_a_role_taking_one_color_under_both_schemes_is_listed_once():
     assert "cited · light" not in palette.uses["ground"]
 
 
+def test_an_emblem_lists_each_color_its_fills_take_once():
+    """
+    Asserts an emblem's colors are the palette colors its classes take, each
+    once and in alphabetical order, however many classes take one.
+    """
+    emblem = Emblem.model_validate(
+        LOGO | {"fills": {"g": "toronto-mid", "h": "toronto-mid", "m": "ground"}}
+    )
+
+    assert emblem.colors == ["ground", "toronto-mid"]
+
+
 def test_code_inside_a_coverage_mark_takes_the_marks_ink():
     """
     Asserts every token inside a statement, function, or branch the site's
@@ -392,7 +404,7 @@ def test_each_description_sits_on_its_own_field():
     assert "files it under a token" in described["Color"]["name"]
     assert "marks on the site" in described["Color"]["purpose"]
     assert "draws" in described["Emblem"]["carries"]
-    assert "fills take" in described["Emblem"]["colors"]
+    assert "class the emblem's file paints" in described["Emblem"]["fills"]
     assert "appears" in described["Emblem"]["surface"]
     assert "sizes it" in described["Emblem"]["size"]
     assert "smallest" in described["Sizing"]["least"]
@@ -409,20 +421,6 @@ def test_each_description_sits_on_its_own_field():
     assert "as words" in described["Roles"]["text"]
 
 
-def test_each_emblem_is_sized_along_its_side():
-    """
-    Asserts the title is sized by its width and the two monograms by their
-    height.
-    """
-    assert {
-        path: emblem.size.side for path, emblem in Palette.shipped().emblems.items()
-    } == {
-        "docs/assets/logo.svg"    : "height",
-        "docs/assets/title.svg"   : "width",
-        "docs/public/favicon.svg" : "height"
-    }
-
-
 @mark.parametrize(
     "size",
     [param(emblem.size, id=path) for path, emblem in Palette.shipped().emblems.items()]
@@ -435,15 +433,33 @@ def test_each_emblem_rests_at_a_size_it_can_be_set_to(size: Sizing):
     assert size.least <= size.shown <= size.most
 
 
+def test_each_emblem_is_sized_along_its_side():
+    """
+    Asserts the title is sized by its width, and the logo, the touch icon,
+    and the favicon by their height.
+    """
+    assert {
+        path: emblem.size.side for path, emblem in Palette.shipped().emblems.items()
+    } == {
+        "docs/assets/logo.svg"    : "height",
+        "docs/assets/title.svg"   : "width",
+        "docs/assets/touch.svg"   : "height",
+        "docs/public/favicon.svg" : "height"
+    }
+
+
 def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
     """
     Asserts each emblem's fills resolve to the hexes the palette holds for
-    the colors it names, the title's letters to Toronto Haze.
+    the colors it names, every mark carrying the same six between its night
+    and its monogram.
     """
-    assert Palette.shipped().fills == {
-        "docs/assets/logo.svg"    : {"#5069ad"},
-        "docs/assets/title.svg"   : {"#5069ad", "#8792ac"},
-        "docs/public/favicon.svg" : {"#5069ad"}
+    night = {"#1a1a1a", "#1f2a4b", "#37497b", "#7c91c4", "#9babd3", "#f2f1ee"}
+    assert Palette.shipped().carried == {
+        "docs/assets/logo.svg"    : night,
+        "docs/assets/title.svg"   : night,
+        "docs/assets/touch.svg"   : night,
+        "docs/public/favicon.svg" : night
     }
 
 
@@ -667,16 +683,13 @@ def test_each_color_names_the_ink_that_reads_on_it(color: str, ink: str):
             id = "role-and-translucent"
         ),
         param(
-            "toronto",
-            [
-                "link · light", "tint · light", "logo.svg",
-                "title.svg", "favicon.svg", "series 1"
-            ],
+            "toronto-night",
+            ["cited · light", "logo.svg", "title.svg", "touch.svg", "favicon.svg"],
             id = "marks"
         ),
         param(
-            "toronto-mid",
-            ["link · dark", "toronto-shown · dark", "tint · dark"],
+            "toronto",
+            ["link · light", "tint · light", "series 1"],
             id = "translucent-over-a-role"
         ),
         param(

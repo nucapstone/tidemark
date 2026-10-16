@@ -21,7 +21,7 @@ const MONOGRAM = [...laid(CARD)]
 /**
  * A kit naming a host far longer than the one the site is served from.
  */
-const LONG     = new Kit(KIT.faces, KIT.marks, { ...KIT.facts, host: 'a-longer-host.example.org' })
+const LONG     = new Kit(KIT.faces, KIT.marks, KIT.risen, { ...KIT.facts, host: 'a-longer-host.example.org' })
 
 /**
  * Each letter of the halo, as the box turned to stand on its circle.

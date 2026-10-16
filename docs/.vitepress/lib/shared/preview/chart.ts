@@ -11,7 +11,10 @@ import { type Chart, PREVIEW, TONES } from './schemas.ts'
 /**
  * The base card, the whole Maine coast as a nautical chart with every gauge
  * the catalog carries, the wordmark and the tagline lettered across the open
- * Gulf, and the edition boxed off Downeast.
+ * Gulf, and the edition boxed off Downeast. The wordmark sets the title in the
+ * card's own tones on the chart's water, its monogram risen inside its halo
+ * above its shimmer, and leaves out the strip of night the title's file
+ * stands it on.
  *
  * Args:
  *   kit  : The faces, the marks, and the edition the card is drawn from.
@@ -22,8 +25,8 @@ export function baseCard(kit: Kit, spec: Chart = PREVIEW.chart): JSXElement {
   const edition     = cartouche(kit, spec)
   const wordmark    = kit.marks['docs/assets/title.svg']
   const [left, top] = spec.wordmark
-  const scale       = spec.ink / (title.ink.x1 - title.ink.x0)
-  const bottom      = top + (title.ink.y1 - title.ink.y0) * scale
+  const scale       = spec.ink / title.ink.wide
+  const bottom      = top + (title.view[1]! - title.ink.y0) * scale
   const under       = bottom + spec.tagline.under
   const said        = kit.faces.text.width(TAGLINE, spec.tagline.size)
   const { clear }   = spec
@@ -31,6 +34,16 @@ export function baseCard(kit: Kit, spec: Chart = PREVIEW.chart): JSXElement {
     [left - clear, top - clear, spec.ink + clear * 2, bottom - top + clear * 2],
     [left - clear, under - clear, said + clear * 2, spec.tagline.size + clear * 2]
   ] as const
+  const fills = {
+    g : 'none',
+    h : TONES.pale,
+    k : 'none',
+    m : TONES.pale,
+    n : 'none',
+    o : TONES.pale,
+    r : TONES.pale,
+    w : TONES.ink
+  }
   const tagline: CSSProperties = {
     color      : TONES.sand,
     fontFamily : kit.faces.text.family,
@@ -41,8 +54,7 @@ export function baseCard(kit: Kit, spec: Chart = PREVIEW.chart): JSXElement {
   return card(
     [plot.water, plot.graticule(lettering), ...plot.crosses, edition.drawn, plot.neatline],
     TONES.land,
-    mark(wordmark, { m: TONES.pale, w: TONES.ink }, wordmark.across * scale,
-      at(left - title.ink.x0 * scale, top - title.ink.y0 * scale)),
+    mark(wordmark, fills, wordmark.across * scale, at(left - title.ink.x0 * scale, top - title.ink.y0 * scale)),
     box(at(left + spec.tagline.indent, under, tagline), TAGLINE),
     edition.set,
     ...plot.labels

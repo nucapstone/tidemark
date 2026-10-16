@@ -5,7 +5,7 @@ audit's `RenderCheck` both read, so the list is declared once.
 
 from collections.abc import Iterator
 from coverage        import Coverage
-from functools       import cache
+from functools       import cache, partial
 from pathlib         import Path
 from pydantic        import RootModel
 from typing          import Self
@@ -18,6 +18,7 @@ from tidemark.docs.records      import Columns, Identity, Records
 from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import StationSchema
+from tidemark.identity.marks    import Marks
 from tidemark.identity.schemas  import Report
 from tidemark.pipeline.graph    import Graph
 from tidemark.repo.schemas      import Citation
@@ -43,23 +44,37 @@ class Outputs(RootModel[list[Output]]):
     @classmethod
     def shipped(cls, tree: Tree | None = None) -> Self:
         """
-        Lists every file the repository's declarations render into, then
-        every JSON file written by hand, ending on the footnotes of every
-        Markdown file git tracks. The footnotes come last because they read
-        each page after its regions are written, so a region that cites a
-        study gets its definition in the same run. The command page and the
-        file the site's panel reads share one reading of the command, taken
-        by the first output that needs it.
+        Lists every file the repository's declarations render into, the
+        marks first, then every JSON file written by hand, ending on the
+        footnotes of every Markdown file git tracks. The footnotes come
+        last because they read each page after its regions are written, so
+        a region that cites a study gets its definition in the same run. The
+        command page and the file the site's panel reads share one reading
+        of the command, taken by the first output that needs it.
 
         Args:
             tree: The checkout the task reference reads its listing through,
                   where the caller already holds one.
         """
         identity = Identity()
+        marks    = Marks()
         records  = Records.documented()
         tasks    = Tasks(tree=tree)
         commands = cache(lambda: Commands.read(app, tasks.invocations(app)))
         rendered = [
+            *(
+                Document(
+                    name     = Path(path).stem,
+                    page     = Path(path),
+                    rendered = partial(marks.file, path)
+                )
+                for path in marks.palette.emblems
+            ),
+            Document(
+                name     = "risen",
+                page     = RENDERED / "risen.svg",
+                rendered = lambda: marks.risen
+            ),
             Document(
                 name     = "coverage",
                 page     = Path(Coverage().get_option("html:extra_css")),

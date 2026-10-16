@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import touch from '../../../../assets/touch.svg?raw'
+
 import { PALETTE }    from '../../../lib/shared/palette.ts'
 import * as preview   from '../../../lib/shared/preview/preview.ts'
 import { PREVIEW }    from '../../../lib/shared/preview/schemas.ts'
@@ -43,5 +45,10 @@ describe('the touch icon', () => {
   it('is a square the size the preview sets, at least the 108 pixels a side TN3156 sets', async () => {
     expect(sized(await preview.touchIcon(KIT))).toStrictEqual([PREVIEW.icon, PREVIEW.icon])
     expect(PREVIEW.icon).toBeGreaterThanOrEqual(108)
+  })
+
+  it('draws touch.svg in the colors its own sheet gives it', async () => {
+    const drawn = await preview.rasterized(touch, { fitTo: { mode: 'width', value: PREVIEW.icon } })
+    expect((await preview.touchIcon(KIT)).equals(drawn)).toBe(true)
   })
 })

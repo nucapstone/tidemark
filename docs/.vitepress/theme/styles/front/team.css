@@ -94,10 +94,13 @@
   stroke-width : 1.5;
 }
 
-/* The wordmark's own file names its letters and its monogram, which the disk stamps in its two tones. */
-.tm-disk-mark .w { fill: var(--tm-disk-stamp); }
+/* The wordmark's own file names its letters, its monogram, its horizon, and its shimmer, which the disk
+   stamps in its two tones, and the night and the halo it stands on, which the disk leaves out. */
+.tm-disk-mark :is(.h, .r, .w) { fill: var(--tm-disk-stamp); }
 
 .tm-disk-mark .m { fill: var(--vp-c-brand-2); }
+
+.tm-disk-mark :is(.g, .k, .n, .o) { fill: none; }
 
 .tm-disk-address {
   font           : 500 8px var(--vp-font-family-mono);

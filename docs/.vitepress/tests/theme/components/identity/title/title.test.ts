@@ -73,6 +73,6 @@ describe('the value the widget reads out', () => {
   test('writes the file’s two sides as the file states them', async () => {
     const { value, widget } = built()
     await picked(widget, 8)
-    expect(value()).toBe('1023 × 211')
+    expect(value()).toBe('1103 × 336')
   })
 })

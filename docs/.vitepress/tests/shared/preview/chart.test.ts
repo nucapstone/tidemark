@@ -11,7 +11,7 @@ import { KIT, decoded, laid, setting, worded } from '../../common/preview.ts'
 const SPEC  = PREVIEW.chart
 const CARD  = baseCard(KIT)
 const LAID  = [...laid(CARD)]
-const SCALE = SPEC.ink / (title.ink.x1 - title.ink.x0)
+const SCALE = SPEC.ink / title.ink.wide
 /**
  * The image setting the wordmark, which paints its wave in the class `w`.
  */
@@ -35,8 +35,8 @@ describe('the base card', () => {
     })
   })
 
-  it('letters the tagline the site declares beneath the wordmark, in the body face', () => {
-    const under = SPEC.wordmark[1] + (title.ink.y1 - title.ink.y0) * SCALE + SPEC.tagline.under
+  it('letters the tagline the site declares beneath the wordmark’s shimmer, in the body face', () => {
+    const under = SPEC.wordmark[1] + (title.view[1]! - title.ink.y0) * SCALE + SPEC.tagline.under
     expect(setting(CARD, TAGLINE).props.style)
       .toMatchObject({ fontFamily: KIT.faces.text.family, top: under })
   })

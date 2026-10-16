@@ -20,7 +20,7 @@
   --vp-button-brand-bg        : var(--tm-toronto);
   --vp-button-brand-hover-bg  : var(--tm-toronto-deep);
 
-  --vp-nav-logo-height: 1.75rem;
+  --vp-nav-logo-height: 2.25rem;
 
   /* The edge a frame draws. */
   --tm-hairline: 1px solid var(--vp-c-divider);

@@ -3,6 +3,7 @@ import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }                   from 'vitest'
 import { nextTick }                               from 'vue'
 
+import * as emblems    from '../../../../../lib/shared/identity/emblems.ts'
 import { WIDGETS }     from '../../../../../lib/shared/identity/schemas.ts'
 import * as palette    from '../../../../../lib/shared/palette.ts'
 import { DURATIONS }   from '../../../../../lib/shared/timing.ts'
@@ -34,18 +35,19 @@ const slider = (widget: VueWrapper): DOMWrapper<Element> => widget.find('[role=s
 
 describe('the window the marks are set in', () => {
   test.each([
-    { at: 'the tab',            path: 'docs/public/favicon.svg', within: '.tm-browser-tab'  },
-    { at: 'the navigation bar', path: 'docs/assets/logo.svg',    within: '.tm-browser-nav'  },
-    { at: 'the page',           path: 'docs/assets/title.svg',   within: '.tm-browser-hero' }
+    { at: 'the tab',            path: 'docs/public/favicon.svg', within: '.tm-browser-tab'       },
+    { at: 'the favorites',      path: 'docs/assets/touch.svg',   within: '.tm-browser-favorites' },
+    { at: 'the navigation bar', path: 'docs/assets/logo.svg',    within: '.tm-browser-nav'       },
+    { at: 'the page',           path: 'docs/assets/title.svg',   within: '.tm-browser-hero'      }
   ] as const)('sets $path on $at at the size it rests at', ({ path, within }) => {
     const { shown, side } = palette.EMBLEMS[path].size
     expect(placed().find(`${within} .tm-emblems-mark`).attributes('style')).toBe(`${side}: ${shown}px;`)
   })
 
-  test('leaves each file’s sheet behind, so the widget colors the marks from its own', () => {
+  test('sets each mark as an image of its own file, in the colors its own sheet gives it', () => {
     const widget = placed()
-    expect(widget.findAll('style')).toStrictEqual([])
-    expect(widget.findAll('.tm-emblems-mark .m')).not.toStrictEqual([])
+    expect(widget.findAll('.tm-emblems-mark').map(mark => mark.attributes('src')).toSorted())
+      .toStrictEqual(emblems.PATHS.map(path => emblems.SOURCES[path]).toSorted())
   })
 
   test('marks a mark the pointer rests on in the window, until the pointer leaves it', async () => {
@@ -143,7 +145,7 @@ describe('the handle on the spotlight’s corner', () => {
 
 describe('the spotlight on the held mark', () => {
   test('stands over the held mark as it measures against the window', async () => {
-    vi.spyOn(SVGElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 30, 22, 12))
+    vi.spyOn(HTMLImageElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 30, 22, 12))
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 10, 600, 300))
     const widget = placed()
     await nextTick()

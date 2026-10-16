@@ -163,7 +163,7 @@ export const WIDGETS: Widgets = {
 
   palette: {
     drain : { at: 0.34, length: 1450 },
-    start : 'toronto-haze',
+    start : 'toronto-night',
     curve : {
       gap    : 6,
       halo   : 9.5,

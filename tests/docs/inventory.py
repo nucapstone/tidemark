@@ -170,6 +170,21 @@ def test_the_identity_regions_sit_on_the_identity_page(pages: dict[str, Path]):
     } == {Identity().page}
 
 
+def test_the_marks_are_written_first_each_at_the_path_the_palette_files_it(
+    outputs: tuple[Output, ...]
+):
+    """
+    Asserts the task writes each mark the palette files at its own path,
+    then the drawing the section cards set, ahead of every other file.
+    """
+    emblems = Palette.shipped().emblems
+
+    assert [output.page for output in outputs[: len(emblems) + 1]] == [
+        *map(Path, emblems),
+        Path("docs/.vitepress/lib/rendered/risen.svg")
+    ]
+
+
 def test_the_palette_file_carries_every_color_the_record_declares(
     outputs: tuple[Output, ...]
 ):

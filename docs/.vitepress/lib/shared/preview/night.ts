@@ -36,21 +36,6 @@ const stop = (offset: number, color: string, opacity = 1): string =>
   svg.el('stop', { offset, 'stop-color': color, 'stop-opacity': svg.fixed(opacity, 3) })
 
 /**
- * One streak of the reflection, a pill `across` wide and `tall` high with its
- * top left at `x` and `y`.
- */
-const streak = (x: number, y: number, across: number, tall: number, fill: string, opacity: number): string =>
-  svg.el('rect', {
-    fill           : fill,
-    'fill-opacity' : svg.fixed(opacity, 2),
-    height         : tall,
-    rx             : tall / 2,
-    width          : across,
-    x              : x,
-    y              : y
-  })
-
-/**
  * Where a gradient runs straight down the card, from `from` to `to`.
  */
 const vertical = (id: string, from: number, to: number): svg.Attributes =>
@@ -127,39 +112,6 @@ export class Night {
     ]
     return svg.el('clipPath', { id: 'above' }, [svg.el('rect', { height: horizon, width: PREVIEW.width })])
          + svg.el('g', { 'clip-path': 'url(#above)', fill: 'none' }, rings)
-  }
-
-  /**
-   * The light's reflection broken into fine streaks that widen and fade as they
-   * fall away from the horizon, the brightest flecks nearest the light.
-   */
-  get shimmer(): string {
-    const { horizon, shimmer: spread } = this.#spec
-    const hue                          = this.#hue
-    const random                       = randomLcg(spread.seed)
-    const [middle]                     = this.#middle
-    const bottom                       = PREVIEW.height
-    const hot                          = mix(hue, TONES.ink, 0.45)
-    const parts: string[]              = []
-    for (let y = horizon + 4; y < bottom - 3;) {
-      const depth  = (y - horizon) / (bottom - horizon)
-      const reach  = (22 + 210 * depth) * spread.reach
-      const pieces = 1 + Math.floor(random() * (2 + 2 * depth))
-      for (let piece = 0; piece < pieces; piece++) {
-        const off     = (random() - 0.5) * 2 * reach
-        const across  = (6 + random() * 40) * (0.45 + 1.1 * depth)
-        const opacity = (0.82 * (1 - depth) ** 1.25 + 0.04) * Math.exp(-1.7 * (off / reach) ** 2)
-        const tall    = 0.9 + 2.4 * (1 - depth) * (0.4 + random())
-        if (opacity >= 0.03) parts.push(streak(middle + off - across / 2, y, across, tall, hue, opacity))
-      }
-      if (depth < 0.4 && random() < 0.55) {
-        const across = 3 + random() * 9
-        const off    = (random() - 0.5) * 1.4 * reach
-        parts.push(streak(middle + off - across / 2, y - 0.5, across, 1.6, hot, 0.95 - depth * 1.6))
-      }
-      y += 3 + 6 * depth * (0.5 + random())
-    }
-    return parts.join('')
   }
 
   /**

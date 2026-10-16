@@ -1,5 +1,7 @@
 import title from '../../../../assets/title.svg?raw'
 
+import measured from '../../rendered/title.json' with { type: 'json' }
+
 import { type Author, Blank }                       from './blank.ts'
 import { DISK, type Disk, PARTNER, type Partnered } from './schemas.ts'
 import { listed }                                   from '../listed.ts'
@@ -29,8 +31,8 @@ export interface Partner {
 
 /**
  * The hero's wordmark, read from its own file with the sheet that colors it
- * left behind, so the disk colors the monogram and the letters from its own
- * classes.
+ * left behind, so the disk colors the monogram, the letters, the horizon, and
+ * the shimmer from its own classes and leaves out the night and the halo.
  */
 const WORDMARK = svg.drawnIn(title)
 
@@ -49,7 +51,8 @@ export function benchmarkDisk(stamping: Stamping, spec: Disk = DISK): string {
   const { cross, mark } = spec
   const blank           = new Blank(spec, 'tm-disk')
   const { middle }      = blank
-  const scale           = mark.width / WORDMARK.across
+  const { ink }         = measured
+  const scale           = mark.width / ink.wide
   const arm             = cross.arm / 2
   const crossed         = [
     svg.level(cross.y, middle - arm, middle + arm),
@@ -69,9 +72,9 @@ export function benchmarkDisk(stamping: Stamping, spec: Disk = DISK): string {
       class         : 'tm-disk-mark',
       height        : WORDMARK.down * scale,
       viewBox       : WORDMARK.viewBox,
-      width         : mark.width,
-      x             : middle - mark.width / 2,
-      y             : middle - mark.ink * scale
+      width         : WORDMARK.across * scale,
+      x             : middle - (ink.x0 + ink.x1) / 2 * scale,
+      y             : middle - (ink.y0 + ink.y1) / 2 * scale
     }, [WORDMARK.inked]),
     svg.words(stamping.address.toUpperCase(), {
       'aria-hidden' : 'true',

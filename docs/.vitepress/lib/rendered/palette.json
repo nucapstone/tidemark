@@ -71,28 +71,59 @@
 
     "emblems": {
         "docs/assets/logo.svg": {
-            "carries": "The monogram alone",
+            "carries":
+                "The monogram lit on a window of the section cards' night, inside its halo and above its shimmer",
 
             "surface":
                 "The navigation bar of every page, where it stands for the site's name",
 
-            "colors": ["toronto"],
+            "colors": [
+                "dark", "ground", "toronto-deep",
+                "toronto-mid", "toronto-night", "toronto-pale"
+            ],
+
+            "fills": {
+                "d" : "toronto-deep",
+                "g" : "toronto-mid",
+                "h" : "toronto-mid",
+                "k" : "dark",
+                "m" : "ground",
+                "o" : "toronto-pale",
+                "r" : "toronto-pale",
+                "s" : "toronto-night"
+            },
 
             "size": {
-                "least" : 14,
-                "most"  : 56,
-                "shown" : 22,
+                "least" : 16,
+                "most"  : 64,
+                "shown" : 24,
                 "side"  : "height"
             }
         },
 
         "docs/assets/title.svg": {
-            "carries": "The name, with the monogram standing in for its m",
+            "carries":
+                "The name on its own strip of the night, the monogram lit as its m inside its halo and above its shimmer",
 
             "surface":
-                "The front page and the README, and the benchmark disk the team is stamped on, which sets it in the disk's own tones",
+                "The front page, the README, the base preview card, and the benchmark disk the team is stamped on, which sets the name in the disk's own tones without the halo",
 
-            "colors": ["toronto", "toronto-haze"],
+            "colors": [
+                "dark", "ground", "toronto-deep",
+                "toronto-mid", "toronto-night", "toronto-pale"
+            ],
+
+            "fills": {
+                "d" : "toronto-deep",
+                "g" : "toronto-mid",
+                "h" : "toronto-mid",
+                "k" : "dark",
+                "m" : "toronto-pale",
+                "o" : "toronto-pale",
+                "r" : "toronto-pale",
+                "s" : "toronto-night",
+                "w" : "ground"
+            },
 
             "size": {
                 "least" : 120,
@@ -102,11 +133,59 @@
             }
         },
 
+        "docs/assets/touch.svg": {
+            "carries":
+                "The monogram lit inside its halo on a square of the night, which a phone rounds",
+
+            "surface":
+                "The home screen of a phone the site is added to, a browser's favorites, and the link previews that skip the SVG favicon, as the apple-touch-icon.png the build draws from it at 180 pixels",
+
+            "colors": [
+                "dark", "ground", "toronto-deep",
+                "toronto-mid", "toronto-night", "toronto-pale"
+            ],
+
+            "fills": {
+                "d" : "toronto-deep",
+                "g" : "toronto-mid",
+                "h" : "toronto-mid",
+                "k" : "dark",
+                "m" : "ground",
+                "o" : "toronto-pale",
+                "r" : "toronto-pale",
+                "s" : "toronto-night"
+            },
+
+            "size": {
+                "least" : 20,
+                "most"  : 180,
+                "shown" : 32,
+                "side"  : "height"
+            }
+        },
+
         "docs/public/favicon.svg": {
-            "carries" : "The monogram centered in a square",
-            "surface" : "The browser tab",
-            "colors"  : ["toronto"],
-            "size"    : {
+            "carries":
+                "The monogram lit on a square of the night, its shimmer cut to what holds at 16 pixels",
+
+            "surface": "The browser tab",
+
+            "colors": [
+                "dark", "ground", "toronto-deep",
+                "toronto-mid", "toronto-night", "toronto-pale"
+            ],
+
+            "fills": {
+                "d" : "toronto-deep",
+                "g" : "toronto-mid",
+                "h" : "toronto-mid",
+                "k" : "dark",
+                "m" : "ground",
+                "r" : "toronto-pale",
+                "s" : "toronto-night"
+            },
+
+            "size": {
                 "least" : 12,
                 "most"  : 64,
                 "shown" : 16,
@@ -195,7 +274,7 @@
             "hex"     : "#5069ad",
             "name"    : null,
             "purpose" :
-                "The lead color, on the monogram, the buttons, and the badges under both schemes, and on a link under the light one"
+                "The lead color, on the buttons and the badges under both schemes, on a link under the light one, and in the shades of the night every mark is lit on"
         },
 
         "ube": {
@@ -413,7 +492,7 @@
             "hex"     : "#1a1a1a",
             "name"    : "Near Black",
             "purpose" :
-                "The dark ground on the site and on every chart, and body text on the light ground"
+                "The dark ground on the site and on every chart, body text on the light ground, and the black beneath every mark's night"
         },
 
         "grid": {
@@ -427,7 +506,7 @@
             "hex"     : "#f2f1ee",
             "name"    : "Cararra",
             "purpose" :
-                "GMRI's warm white, the light ground, and body text on the dark ground"
+                "GMRI's warm white, the light ground, body text on the dark ground, and the title's letters and every other mark's monogram"
         },
 
         "muted": {
@@ -1133,29 +1212,52 @@
         "celadon-deep"  : ["celadon-text · light"],
         "celadon-ink"   : ["celadon-shown · light"],
         "chambray"      : ["series 5"],
-        "dark"          : ["ink · light", "page · dark"],
-        "dark-lift"     : ["elevated · dark", "raised · dark", "sheer · dark"],
-        "dark-sink"     : ["sunken · dark"],
-        "eureka"        : [],
-        "grid"          : ["quiet · light"],
-        "ground": ["cited · dark", "elevated · light", "ink · dark", "page · light"],
+
+        "dark": [
+            "ink · light", "page · dark", "logo.svg",
+            "title.svg", "touch.svg", "favicon.svg"
+        ],
+
+        "dark-lift" : ["elevated · dark", "raised · dark", "sheer · dark"],
+        "dark-sink" : ["sunken · dark"],
+        "eureka"    : [],
+        "grid"      : ["quiet · light"],
+
+        "ground": [
+            "cited · dark", "elevated · light", "ink · dark", "page · light",
+            "logo.svg", "title.svg", "touch.svg", "favicon.svg"
+        ],
+
         "ground-lift"    : ["raised · light", "sunken · light", "sheer · light"],
         "muted"          : ["muted-shown · dark", "rule · both"],
         "muted-ink"      : ["muted-shown · light"],
         "muted-lift"     : ["quiet · dark"],
         "seacaller"      : ["seacaller-shown · light", "series 6"],
         "seacaller-lift" : ["seacaller-shown · dark"],
-        "toronto"        : [
-            "link · light", "tint · light", "logo.svg",
-            "title.svg", "favicon.svg", "series 1"
+        "toronto"        : ["link · light", "tint · light", "series 1"],
+
+        "toronto-deep": [
+            "deep · light", "toronto-shown · light", "logo.svg",
+            "title.svg", "touch.svg", "favicon.svg"
         ],
-        "toronto-deep"   : ["deep · light", "toronto-shown · light"],
-        "toronto-haze"   : ["title.svg"],
-        "toronto-mid"    : ["link · dark", "toronto-shown · dark", "tint · dark"],
-        "toronto-night"  : ["cited · light"],
-        "toronto-pale"   : ["deep · dark"],
-        "ube"            : ["series 4"],
-        "ube-ink"        : ["ube-shown · light", "ube-text · light"],
-        "ube-lift"       : ["ube-shown · dark", "ube-text · dark"]
+
+        "toronto-haze": [],
+
+        "toronto-mid": [
+            "link · dark", "toronto-shown · dark", "tint · dark", "logo.svg",
+            "title.svg", "touch.svg", "favicon.svg"
+        ],
+
+        "toronto-night": [
+            "cited · light", "logo.svg", "title.svg", "touch.svg", "favicon.svg"
+        ],
+
+        "toronto-pale": [
+            "deep · dark", "logo.svg", "title.svg", "touch.svg", "favicon.svg"
+        ],
+
+        "ube"      : ["series 4"],
+        "ube-ink"  : ["ube-shown · light", "ube-text · light"],
+        "ube-lift" : ["ube-shown · dark", "ube-text · dark"]
     }
 }
