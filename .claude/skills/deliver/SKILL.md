@@ -202,7 +202,7 @@ gh pr view <N> --repo nucapstone/tidemark \
 
 ## Step 8: Refresh the Data Cheat Sheet
 
-The team's Data Cheat Sheet is a claude.ai artifact at https://claude.ai/artifact/6cFdL3dM7gsWDounSWQZAQ, setting out where each piece of the data comes from, the command that fetches it, and the open issues that bring in the rest. Once the user reports the PR merged, read the sheet through the Artifact tool's `read` action at that address. Where the read names this account a writer, bring the sheet up to date with what the merge changed in its data picture, and where it names no writer or cannot open the sheet, skip this step, since a teammate the sheet is shared with for viewing alone cannot update it.
+The team's Data Cheat Sheet is a claude.ai artifact at https://claude.ai/artifact/6cFdL3dM7gsWDounSWQZAQ, setting out where each piece of the data comes from, the command that fetches it, and the open issues that bring in the rest. Once the user reports the PR merged, read the sheet through the Artifact tool's `read` action at that address. Where the read names this account a writer, bring the sheet up to date with what the merge changed in its data picture. Where it names no writer or cannot open the sheet, as from an account other than the one holding it, write the update the sheet would have taken into the session's handoff file instead, the file named for the session in the `handoff` folder beside its transcript, created where none exists, as one open item listing each change, so the session that next reaches the sheet applies it.
 
 The sheet holds the data picture and nothing else, so an update stays inside what it already sets out:
 
@@ -210,7 +210,7 @@ The sheet holds the data picture and nothing else, so an update stays inside wha
 - The state of each open issue the sheet lists, read live through `gh`, so an issue the merge closed leaves the open work and its data joins what is on disk to use
 - The commit on `main` and the date the sheet says it was checked against, moved to the merge
 
-A merge that changes none of these, such as a change to tooling, the site's design, or the instruction files, leaves the sheet as it stands. An update never adds a section, restyles the page, or describes anything outside the data, and it republishes to the same address through the Artifact tool's `url`, keeping the title and every link the team shares.
+A merge that changes none of these, such as a change to tooling, the site's design, or the instruction files, leaves the sheet as it stands and adds nothing to the handoff file. An update never adds a section, restyles the page, or describes anything outside the data, and it republishes to the same address through the Artifact tool's `url`, keeping the title and every link the team shares.
 
 ## Step 9: Post-Merge Cleanup
 
