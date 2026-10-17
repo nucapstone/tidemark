@@ -42,8 +42,8 @@ interface Cartouche {
  * margin. The neatline's inner rule, its ticks, and the cartouche's inner rule
  * are struck `weight` wide. The wordmark's ink stands `ink` wide from its top
  * left at `wordmark`, the tagline `tagline.size` pixels tall standing
- * `tagline.under` below the foot of the wordmark's own box, past its shimmer,
- * and `tagline.indent` in from the ink's left edge.
+ * `tagline.under` below the foot of the wordmark's own box, past the streaks
+ * beneath its monogram, and `tagline.indent` in from the ink's left edge.
  */
 export interface Chart {
   arm       : number
@@ -75,10 +75,8 @@ export interface Chart {
  * tall, `letters.tracking` of that size apart, round no more than `sweep`
  * degrees, `gap` past each end of which a dot `dot` across stands. The stars
  * fall `stars.count` from the seed `stars.seed`, clear of each box in
- * `clear`, and the ring's echo, flattened to `echo.squash` and laid at
- * `echo.opacity`, reaches `echo.depth` below the horizon. The monogram's own
- * horizon and the shimmer it breaks into come from the drawing
- * `docs:render` writes. The title sets `title.width` wide from
+ * `clear`. The monogram's own horizon and the streaks beneath it come from the
+ * drawing `docs:render` writes. The title sets `title.width` wide from
  * `title.max` down to `title.min` pixels in no more than `title.most` lines,
  * from `title.top` down to `title.above` over the ring, under the breadcrumb
  * `crumb.size` pixels tall between rules `crumb.rule` long, standing
@@ -88,7 +86,6 @@ export interface Halo {
   clear   : readonly Box[]
   crumb   : { gap: number, rule: number, size: number }
   dot     : number
-  echo    : { depth: number, opacity: number, squash: number }
   gap     : number
   glow    : { radius: number, strength: number }
   horizon : number
@@ -171,7 +168,6 @@ export const PREVIEW: Preview = {
     clear   : [[250, 20, 700, 280], [380, 280, 440, 206]],
     crumb   : { gap: 20, rule: 40, size: 20 },
     dot     : 2.8,
-    echo    : { depth: 70, opacity: 0.28, squash: 0.55 },
     gap     : 14,
     glow    : { radius: 470, strength: 0.34 },
     horizon : 486,

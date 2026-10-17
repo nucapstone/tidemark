@@ -32,7 +32,7 @@ export interface Partner {
 /**
  * The hero's wordmark, read from its own file with the sheet that colors it
  * left behind, so the disk colors the monogram, the letters, the horizon, and
- * the shimmer from its own classes and leaves out the night and the halo.
+ * the streaks from its own classes.
  */
 const WORDMARK = svg.drawnIn(title)
 

@@ -404,7 +404,8 @@ def test_each_description_sits_on_its_own_field():
     assert "files it under a token" in described["Color"]["name"]
     assert "marks on the site" in described["Color"]["purpose"]
     assert "draws" in described["Emblem"]["carries"]
-    assert "stop of its night's gradients" in described["Emblem"]["fills"]
+    assert "named as `Palette.colors`" in described["Emblem"]["fills"]
+    assert "dark color scheme" in described["Emblem"]["dark"]
     assert "appears" in described["Emblem"]["surface"]
     assert "sizes it" in described["Emblem"]["size"]
     assert "smallest" in described["Sizing"]["least"]
@@ -451,16 +452,46 @@ def test_each_emblem_is_sized_along_its_side():
 def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
     """
     Asserts each emblem's fills resolve to the hexes the palette holds for
-    the colors it names, every mark carrying the same six between its night
-    and its monogram.
+    the colors it names under either scheme, the monogram and its water in
+    Toronto beside the title's letters in Toronto Haze, the touch icon's
+    monogram and streaks in Cararra and its horizon in Toronto Pale on its
+    square of Toronto, and the favicon's monogram in Toronto Pale under a
+    dark scheme.
     """
-    night = {"#1a1a1a", "#1f2a4b", "#37497b", "#7c91c4", "#9babd3", "#f2f1ee"}
     assert Palette.shipped().carried == {
-        "docs/assets/logo.svg"    : night,
-        "docs/assets/title.svg"   : night,
-        "docs/assets/touch.svg"   : night,
-        "docs/public/favicon.svg" : night
+        "docs/assets/logo.svg"    : {"#5069ad"},
+        "docs/assets/title.svg"   : {"#5069ad", "#8792ac"},
+        "docs/assets/touch.svg"   : {"#5069ad", "#9babd3", "#f2f1ee"},
+        "docs/public/favicon.svg" : {"#5069ad", "#9babd3"}
     }
+
+
+@mark.parametrize(
+    "dark, sheet",
+    [
+        param({}, ".h{fill:#5069ad}.m{fill:#f2f1ee}", id="one-scheme"),
+        param(
+            {"m": "toronto-pale"},
+            ".h{fill:#5069ad}.m{fill:#f2f1ee}"
+            "@media (prefers-color-scheme:dark){.m{fill:#9babd3}}",
+            id = "dark-scheme"
+        )
+    ]
+)
+def test_an_emblem_sheet_fills_each_class_and_its_dark_fill_under_a_dark_scheme(
+    dark  : dict[str, str],
+    sheet : str
+):
+    """
+    Asserts an emblem's sheet fills each class with its fill's hex in the
+    order the classes sort, and closes on the dark fills under a dark color
+    scheme only where the emblem takes any.
+    """
+    emblem = Palette.shipped().emblems["docs/public/favicon.svg"].model_copy(
+        update = {"dark": dark, "fills": {"h": "toronto", "m": "ground"}}
+    )
+
+    assert emblem.sheet(Palette.shipped().colors) == sheet
 
 
 def test_each_role_says_what_it_colors_in_the_order_the_page_lists_it():
@@ -683,13 +714,16 @@ def test_each_color_names_the_ink_that_reads_on_it(color: str, ink: str):
             id = "role-and-translucent"
         ),
         param(
-            "toronto-night",
-            ["cited · light", "logo.svg", "title.svg", "touch.svg", "favicon.svg"],
+            "toronto",
+            [
+                "link · light", "tint · light", "logo.svg", "title.svg",
+                "touch.svg", "favicon.svg", "series 1"
+            ],
             id = "marks"
         ),
         param(
-            "toronto",
-            ["link · light", "tint · light", "series 1"],
+            "toronto-mid",
+            ["link · dark", "toronto-shown · dark", "tint · dark"],
             id = "translucent-over-a-role"
         ),
         param(

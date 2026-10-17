@@ -26,12 +26,12 @@ const figures = (count: number): string => String(count).padStart(2, '0')
 
 /**
  * The section card, the monogram lit on a night horizon in the section's color
- * with a halo half risen round it and its shimmer broken on the water beneath,
- * lettered with the address and the version, over a ruled breadcrumb naming the
- * section's place and the page's title beneath it. The monogram, its horizon,
- * and its shimmer come from the drawing `docs:render` writes, whose zero stands
- * at the monogram's middle on the horizon, scaled to the width the title sets
- * the monogram at.
+ * with a halo half risen round it above the streaks its light breaks into on
+ * the water, lettered with the address and the version, over a ruled
+ * breadcrumb naming the section's place and the page's title beneath it. The
+ * monogram, its horizon, and its streaks come from the drawing `docs:render`
+ * writes, whose zero stands at the monogram's middle on the horizon, scaled to
+ * the width the title sets the monogram at.
  *
  * Args:
  *   kit     : The faces, the marks, and the edition the card is drawn from.
@@ -61,7 +61,7 @@ export function sectionCard(
     box({ background: hue, height: 1.5, [side]: 16, width: spec.crumb.rule })
 
   return card(
-    [lit.sky, lit.stars, lit.risen, dots, lit.echo],
+    [lit.sky, lit.stars, lit.risen, dots],
     TONES.deep,
     ...letters,
     mark(kit.risen, { h: hue, m: hue, r: hue }, across * scale,

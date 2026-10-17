@@ -28,8 +28,8 @@ def title() -> Title:
         param("wedge", "42.0", id="wedge"),
         param("shift", "18.8", id="shift"),
         param("face", "165.2", id="face"),
-        param("margin", "64.0", id="margin"),
-        param("file", "1103 × 336", id="file")
+        param("margin", "24.0", id="margin"),
+        param("file", "1023 × 247", id="file")
     ]
 )
 def test_each_length_the_page_states_is_read_off_the_file(

@@ -134,7 +134,8 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     ink: Extent
     """
-    The box every outline of the file fills together.
+    The box the name's outlines fill together, the monogram's halves and the
+    letters, leaving out the water beneath them.
     """
 
     monogram: Extent
@@ -183,8 +184,8 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         Measures the title the SVG text `svg` draws, once per process for
         each text, reading the name's own outlines, the monogram's halves
-        and the letters, and leaving out the night the file draws them
-        on. The monogram's stem span follows the rule `Wordmark` places
+        and the letters, and leaving out the water the file draws beneath
+        them. The monogram's stem span follows the rule `Wordmark` places
         the stems by, which cuts the monogram's box into `Wordmark.bands`
         columns and keeps each whose ink, counting only the rows it fills,
         covers at least `Wordmark.fill` of the box's height, the span
@@ -257,7 +258,7 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 "height", "Monogram height",
                 (self.monogram.y0, self.monogram.y1),
                 monogram,
-                f"The monogram is lit in {lit['m']} and scaled to the height of the "
+                f"The monogram is drawn in {lit['m']} and scaled to the height of the "
                 f"face's own m, while the other letters take {lit['w']}."
             ),
             (
@@ -306,7 +307,9 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             (
                 "margin", "Margin",
                 (0.0, self.ink.x0),
-                whole, "The word sits this far inside the file's left and right edges."
+                whole,
+                "The word sits this far inside the file's top, left, and right "
+                "edges, and the water beneath it as far inside the bottom edge."
             )
         ]
         return [
@@ -325,7 +328,8 @@ class Title(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 key      = "file",
                 label    = "The file",
                 outlines = whole,
-                says  = "The file's box holds the strip of night the word stands on.",
+                says     = "The file's box holds the word, the water beneath its "
+                "monogram, and the margin round them.",
                 value = f"{self.view[0]:.0f} × {self.view[1]:.0f}"
             )
         ]

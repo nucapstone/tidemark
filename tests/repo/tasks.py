@@ -109,9 +109,9 @@ def test_the_render_check_names_a_mark_edited_by_hand(
     Asserts the render check passes a mark's file as the marks draw it and
     names the file once a hex in it has been edited by hand.
     """
-    drawn = Marks().file("docs/assets/logo.svg")
+    drawn = partial(Marks().file, "docs/assets/logo.svg")
     logo  = tmp_path / "logo.svg"
-    logo.write_text(drawn.replace("#1a1a1a", "#232323") if edited else drawn)
+    logo.write_text(drawn().replace("#5069ad", "#5069ae") if edited else drawn())
 
     assert len(
         list(
@@ -119,7 +119,7 @@ def test_the_render_check_names_a_mark_edited_by_hand(
                 outputs = [Document(
                     name     = "logo",
                     page     = logo,
-                    rendered = partial(Marks().file, "docs/assets/logo.svg")
+                    rendered = drawn
                 )]
             ).scan()
         )

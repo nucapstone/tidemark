@@ -188,7 +188,7 @@ describe('the stamping inside the rim', () => {
     expect([x! + (ink.x0 + ink.x1) / 2 * scale, y! + (ink.y0 + ink.y1) / 2 * scale].map(Math.round))
       .toStrictEqual([160, 160])
     expect(DRAWN).not.toContain('<style')
-    expect(DRAWN.match(/<path /gu)!.length).toBeGreaterThanOrEqual(title.match(/<path /gu)!.length)
+    expect(mark.children).toHaveLength(title.match(/<path /gu)!.length)
   })
 
   it('stamps the address under the wordmark', () => {

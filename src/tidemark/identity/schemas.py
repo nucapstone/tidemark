@@ -21,21 +21,11 @@ from typing import Annotated, ClassVar, Literal, Self
 
 # `DIGITS` holds the six lowercase hex digits a color is written in, which a
 # label's color takes bare. `SCHEMES` lists each scheme a role carries a value
-# for, the light one first as `light-dark()` takes them. `NIGHT` names the
-# palette color each class and gradient stop of a mark's night takes, which
-# every mark fills alike beside its own monogram, letters, and halo.
+# for, the light one first as `light-dark()` takes them.
 type Hex     = Annotated[str, StringConstraints(pattern=f"^#{DIGITS}$")]
 type Percent = Annotated[int, Field(gt=0, lt=100)]
 type Scheme  = Literal["dark", "light"]
 DIGITS       = "[0-9a-f]{6}"
-NIGHT        = {
-    "d" : "toronto-deep",
-    "g" : "toronto-mid",
-    "h" : "toronto-mid",
-    "k" : "dark",
-    "r" : "toronto-pale",
-    "s" : "toronto-night"
-}
 SCHEMES: tuple[Scheme, ...] = ("light", "dark")
 
 
@@ -158,8 +148,7 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     fills: dict[str, str]
     """
     The palette color each part of the emblem's file takes, under the class
-    the part paints in or, for a stop of its night's gradients, the key the
-    stop is drawn from, each color named as `Palette.colors` names it.
+    the part paints in, each color named as `Palette.colors` names it.
     """
 
     size: Sizing
@@ -173,20 +162,31 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     Where the emblem appears.
     """
 
+    dark: dict[str, str] = {}
+    """
+    The palette color a part of the emblem's file takes in place of its fill
+    under a dark color scheme, under the class the part paints in.
+    """
+
     @property
     def colors(self) -> list[str]:
         """
-        Gathers the palette colors the emblem's fills take, each once and in
-        alphabetical order.
+        Gathers the palette colors the emblem's fills take under either
+        scheme, each once and in alphabetical order.
         """
-        return sorted(set(self.fills.values()))
+        return sorted({*self.fills.values(), *self.dark.values()})
 
-    def painted(self, colors: dict[str, str]) -> dict[str, str]:
+    def sheet(self, colors: dict[str, str]) -> str:
         """
-        Looks up the hex each of the emblem's fills takes in `colors`, which
-        holds every palette color under its name.
+        Writes the stylesheet the emblem's file opens on, filling each class
+        with the hex `colors` holds for its fill, and with its dark fill's
+        under a dark color scheme where it takes one.
         """
-        return {name: colors[color] for name, color in self.fills.items()}
+        light, dark = (
+            "".join(f".{name}{{fill:{colors[fills[name]]}}}" for name in sorted(fills))
+            for fills in (self.fills, self.dark)
+        )
+        return light + (f"@media (prefers-color-scheme:dark){{{dark}}}" if dark else "")
 
 
 class Role(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -817,14 +817,14 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def carried(self) -> dict[str, set[str]]:
         """
-        Resolves the colors each emblem's fills take to the hexes the
-        palette holds for them, which each file carries.
+        Resolves the colors each emblem's fills take under either scheme to
+        the hexes the palette holds for them, which each file carries.
 
         Returns:
             Each emblem's hexes under the path of its file.
         """
         return {
-            path: set(emblem.painted(self.colors).values())
+            path: {self.colors[color] for color in emblem.colors}
             for path, emblem in self.emblems.items()
         }
 
@@ -1238,9 +1238,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
                 "toronto": Color(
                     hex     = "#5069ad",
-                    purpose = "The lead color, on the buttons and the badges under "
-                    "both schemes, on a link under the light one, and in the "
-                    "shades of the night every mark is lit on"
+                    purpose = "The lead color, on the monogram and its water in every "
+                    "mark but the touch icon, whose square it fills, on the buttons "
+                    "and the badges under both schemes, and on a link under the "
+                    "light one"
                 ),
 
                 "ube": Color(
@@ -1267,9 +1268,9 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             },
             emblems = {
                 "docs/assets/logo.svg": Emblem(
-                    carries = "The monogram lit on a window of the section cards' "
-                    "night, inside its halo and above its shimmer",
-                    fills = NIGHT | {"m": "ground", "o": "toronto-pale"},
+                    carries = "The monogram on a fine horizon above the streaks its "
+                    "light breaks into on the water, its ink centered in the file",
+                    fills = {"h": "toronto", "m": "toronto", "r": "toronto"},
                     size  = Sizing(
                         least = 16,
                         most  = 64,
@@ -1281,12 +1282,13 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 ),
 
                 "docs/assets/title.svg": Emblem(
-                    carries = "The name on its own strip of the night, the monogram "
-                    "lit as its m inside its halo and above its shimmer",
-                    fills = NIGHT | {
-                        "m" : "toronto-pale",
-                        "o" : "toronto-pale",
-                        "w" : "ground"
+                    carries = "The name with the monogram as its m, the monogram on a "
+                    "fine horizon above the streaks its light breaks into on the water",
+                    fills = {
+                        "h" : "toronto",
+                        "m" : "toronto",
+                        "r" : "toronto",
+                        "w" : "toronto-haze"
                     },
                     size = Sizing(
                         least = 120,
@@ -1296,14 +1298,20 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     ),
                     surface = "The front page, the README, the base preview card, and "
                     "the benchmark disk the team is stamped on, which sets the name "
-                    "in the disk's own tones without the halo"
+                    "in the disk's own tones"
                 ),
 
                 "docs/assets/touch.svg": Emblem(
-                    carries = "The monogram lit inside its halo on a square of the "
-                    "night, which a phone rounds",
-                    fills = NIGHT | {"m": "ground", "o": "toronto-pale"},
-                    size  = Sizing(
+                    carries = "The monogram in Cararra centered on a square of "
+                    "Toronto that a phone rounds, on a horizon crossing the square "
+                    "above the streaks its light breaks into",
+                    fills = {
+                        "h" : "toronto-pale",
+                        "k" : "toronto",
+                        "m" : "ground",
+                        "r" : "ground"
+                    },
+                    size = Sizing(
                         least = 20,
                         most  = 180,
                         shown = 32,
@@ -1315,9 +1323,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 ),
 
                 "docs/public/favicon.svg": Emblem(
-                    carries = "The monogram lit on a square of the night, its shimmer "
-                    "cut to what holds at 16 pixels",
-                    fills = NIGHT | {"m": "ground"},
+                    carries = "The monogram alone, centered in a square, in Toronto "
+                    "Pale under a dark color scheme",
+                    dark  = {"m": "toronto-pale"},
+                    fills = {"m": "toronto"},
                     size  = Sizing(
                         least = 12,
                         most  = 64,
@@ -1331,8 +1340,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "dark": Color(
                     hex     = "#1a1a1a",
                     name    = "Near Black",
-                    purpose = "The dark ground on the site and on every chart, body "
-                    "text on the light ground, and the black beneath every mark's night"
+                    purpose = "The dark ground on the site and on every chart, and "
+                    "body text on the light ground"
                 ),
 
                 "grid": Color(
@@ -1346,8 +1355,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     hex     = "#f2f1ee",
                     name    = "Cararra",
                     purpose = "GMRI's warm white, the light ground, body text on the "
-                    "dark ground, and the title's letters and every other mark's "
-                    "monogram"
+                    "dark ground, and the touch icon's monogram and the streaks "
+                    "beneath it"
                 ),
 
                 "muted": Color(

@@ -22,7 +22,7 @@ REACH = 1e5
 class Shape:
     """
     The region a run of closed curves fills, where `&` keeps what two shapes
-    share, `|` joins them, and `-` cuts one out of the other.
+    share and `|` joins them.
     """
 
     path: Path = field(default_factory=Path)
@@ -38,12 +38,6 @@ class Shape:
         Joins the regions the two shapes fill.
         """
         return Shape(op(self.path, other.path, PathOp.UNION))
-
-    def __sub__(self, other: Shape) -> Shape:
-        """
-        Cuts the region `other` fills out of this one.
-        """
-        return Shape(op(self.path, other.path, PathOp.DIFFERENCE))
 
     @property
     def bounds(self) -> tuple[float, float, float, float]:
@@ -102,17 +96,6 @@ class Shape:
         """
         return self.bounds[2] - self.bounds[0]
 
-    def above(self, y: float) -> Self:
-        """
-        Keeps the part of the shape standing above the line at `y`.
-        """
-        return self & self.band(
-            bottom = y,
-            left   = -REACH,
-            right  = REACH,
-            top    = -REACH
-        )
-
     @classmethod
     def band(cls, *, bottom: float, left: float, right: float, top: float) -> Self:
         """
@@ -151,23 +134,6 @@ class Shape:
             >= fill * (bottom - top)
         ]
         return left + kept[0] * step, left + (kept[-1] + 1) * step
-
-    @classmethod
-    def disc(cls, *, radius: float, x: float, y: float) -> Self:
-        """
-        Draws the circle `radius` round the point at `x` and `y`, four
-        cubics each bending a quarter of it.
-        """
-        path   = Path()
-        pen    = path.getPen()
-        handle = KAPPA * radius
-        pen.moveTo((x + radius, y))
-        pen.curveTo((x + radius, y + handle), (x + handle, y + radius), (x, y + radius))
-        pen.curveTo((x - handle, y + radius), (x - radius, y + handle), (x - radius, y))
-        pen.curveTo((x - radius, y - handle), (x - handle, y - radius), (x, y - radius))
-        pen.curveTo((x + handle, y - radius), (x + radius, y - handle), (x + radius, y))
-        pen.closePath()
-        return cls(path)
 
     @classmethod
     def lens(cls, *, left: float, right: float, weight: float, y: float) -> Self:
@@ -257,18 +223,6 @@ class Shape:
         path = Path()
         parse_path(d, path.getPen())
         return cls(path)
-
-    @classmethod
-    def ring(cls, *, radius: float, weight: float, x: float, y: float) -> Self:
-        """
-        Draws the ring `weight` wide whose middle runs `radius` round the
-        point at `x` and `y`.
-        """
-        return cls.disc(radius=radius + weight / 2, x=x, y=y) - cls.disc(
-            radius = radius - weight / 2,
-            x      = x,
-            y      = y
-        )
 
 
 def tenths(value: float) -> str:

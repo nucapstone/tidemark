@@ -24,12 +24,9 @@ describe('the base card', () => {
     expect(decoded(LAID[1]!)).toContain(plot.crosses.join(''))
   })
 
-  it('sets the title in the card’s own tones, leaving out the strip of night it stands on', () => {
+  it('sets the title in the card’s own tones, its monogram and the water beneath it pale', () => {
     const { ink, pale } = TONES
-    expect(decoded(WORDMARK)).toContain(
-      `.g{fill:none}.h{fill:${pale}}.k{fill:none}.m{fill:${pale}}.n{fill:none}.o{fill:${pale}}.r{fill:${pale}}`
-        + `.w{fill:${ink}}`
-    )
+    expect(decoded(WORDMARK)).toContain(`.h{fill:${pale}}.m{fill:${pale}}.r{fill:${pale}}.w{fill:${ink}}`)
   })
 
   it('grounds the card in the land’s color', () => {
@@ -43,7 +40,7 @@ describe('the base card', () => {
     })
   })
 
-  it('letters the tagline the site declares beneath the wordmark’s shimmer, in the body face', () => {
+  it('letters the tagline the site declares beneath the streaks under the wordmark, in the body face', () => {
     const under = SPEC.wordmark[1] + (title.view[1]! - title.ink.y0) * SCALE + SPEC.tagline.under
     expect(setting(CARD, TAGLINE).props.style)
       .toMatchObject({ fontFamily: KIT.faces.text.family, top: under })

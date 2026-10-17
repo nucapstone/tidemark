@@ -62,32 +62,6 @@ export class Night {
   }
 
   /**
-   * A faint echo of the halo's ring in the water, flattened and cut into thin
-   * slices that thicken and part as they fall away from the horizon.
-   */
-  get echo(): string {
-    const { echo: echoed, horizon, ring } = this.#spec
-    const slices: string[]                = []
-    for (let y = 3; y < echoed.depth;) {
-      const tall = 2.2 + y / 26
-      slices.push(svg.el('rect', { height: tall, width: PREVIEW.width, y: horizon + y }))
-      y += tall + 2.5 + y / 9
-    }
-    const flattened = `translate(0 ${horizon}) scale(1 ${-echoed.squash}) translate(0 ${-horizon})`
-    const ringed = {
-      fill           : 'none',
-      filter         : 'url(#soft)',
-      stroke         : this.#glow,
-      'stroke-width' : 10
-    }
-
-    return svg.el('clipPath', { id: 'below' }, slices)
-         + svg.el('g', { 'clip-path': 'url(#below)', opacity: echoed.opacity }, [
-           svg.el('g', { transform: flattened }, [svg.circle(this.#middle, ring, ringed)])
-         ])
-  }
-
-  /**
    * The halo half risen round the light, a wide haze, a luminous ring, and a
    * fine ring inside it, cut off at the horizon.
    */

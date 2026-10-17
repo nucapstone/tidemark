@@ -12,9 +12,8 @@ import { type Chart, PREVIEW, TONES } from './schemas.ts'
  * The base card, the whole Maine coast as a nautical chart with every gauge
  * the catalog carries, the wordmark and the tagline lettered across the open
  * Gulf, and the edition boxed off Downeast. The wordmark sets the title in the
- * card's own tones on the chart's water, its monogram risen inside its halo
- * above its shimmer, and leaves out the strip of night the title's file
- * stands it on.
+ * card's own tones on the chart's water, its monogram on its horizon above the
+ * streaks its light breaks into.
  *
  * Args:
  *   kit  : The faces, the marks, and the edition the card is drawn from.
@@ -35,12 +34,8 @@ export function baseCard(kit: Kit, spec: Chart = PREVIEW.chart): JSXElement {
     [left - clear, under - clear, said + clear * 2, spec.tagline.size + clear * 2]
   ] as const
   const fills = {
-    g : 'none',
     h : TONES.pale,
-    k : 'none',
     m : TONES.pale,
-    n : 'none',
-    o : TONES.pale,
     r : TONES.pale,
     w : TONES.ink
   }

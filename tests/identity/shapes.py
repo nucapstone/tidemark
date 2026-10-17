@@ -22,7 +22,6 @@ from tidemark.identity.shapes import Shape, tenths
             (1, 2, 5, 4),
             id = "band"
         ),
-        param(Shape.disc(radius=4, x=10, y=10), (6, 6, 14, 14), id="disc"),
         param(
             Shape.pill(
                 left  = 0,
@@ -42,16 +41,6 @@ from tidemark.identity.shapes import Shape, tenths
             ),
             (0, 9, 30, 11),
             id = "lens"
-        ),
-        param(
-            Shape.ring(
-                radius = 4,
-                weight = 2,
-                x      = 10,
-                y      = 10
-            ),
-            (5, 5, 15, 15),
-            id = "ring"
         )
     ]
 )
@@ -64,18 +53,6 @@ def test_each_outline_fills_the_box_it_is_drawn_to(
     measurements set.
     """
     assert shape.bounds == approx(box, abs=1e-6)
-
-
-def test_a_shape_keeps_the_part_of_it_above_a_line():
-    """
-    Asserts a shape cut above a line keeps what stands over it.
-    """
-    assert Shape.band(
-        bottom = 10,
-        left   = 0,
-        right  = 10,
-        top    = 0
-    ).above(4).bounds == approx((0, 0, 10, 4))
 
 
 @mark.parametrize(
@@ -117,21 +94,6 @@ def test_a_shape_keeps_the_part_of_it_above_a_line():
                 left   = 0,
                 right  = 4,
                 top    = 0
-            ) - Shape.band(
-                bottom = 4,
-                left   = 2,
-                right  = 6,
-                top    = 0
-            ),
-            8,
-            id = "cut-out"
-        ),
-        param(
-            Shape.band(
-                bottom = 4,
-                left   = 0,
-                right  = 4,
-                top    = 0
             ) & Shape.band(
                 bottom = 4,
                 left   = 5,
@@ -145,8 +107,7 @@ def test_a_shape_keeps_the_part_of_it_above_a_line():
 )
 def test_two_shapes_combine_as_their_operator_says(area: float, combined: Shape):
     """
-    Asserts `&` keeps the region two shapes share, `|` joins them, and `-`
-    cuts one out of the other.
+    Asserts `&` keeps the region two shapes share and `|` joins them.
     """
     assert abs(combined.path.area) == approx(area)
 

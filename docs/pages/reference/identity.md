@@ -8,19 +8,19 @@
 
 The palette declares a small set of colors, and every other color the project sets is a shade mixed from one of them.
 
-- **Toronto** leads, the deep periwinkle blue whose shades make the night every mark is lit on.
+- **Toronto** leads, the deep periwinkle blue the monogram is drawn in.
 - **Cashmere** is the second color, reading as dry sand against the blue.
 - **The complements**, Celadon, Ube, Chambray, and Seacaller, color the drawings and the chart series.
 - **The state colors**, Apricot and Eureka, mark a failure and a warning.
 - **The neutrals** set the grounds, the grid, and the muted text, where Cararra and Emperor are the warm white and the dark gray of the Gulf of Maine Research Institute (GMRI).
 
-A shade is a darker or a lighter form of its color, mixed toward black or white in the [OKLCH](https://www.w3.org/TR/css-color-4/#ok-lab) color space. The first table below gives each declared color and what it is for, and the second gives each shade beside the [`color-mix`](https://www.w3.org/TR/css-color-5/#color-mix) expression that produces it, so a tool that cannot evaluate the expression still reaches the shade through its hex. Toronto Haze, which sets the letters in the drawing of the title's lengths below, is the one shade that keeps less than all its chroma, taking half of Toronto Mid's, which a [relative color](https://www.w3.org/TR/css-color-5/#relative-colors) writes as `calc(c * 0.5)`.
+A shade is a darker or a lighter form of its color, mixed toward black or white in the [OKLCH](https://www.w3.org/TR/css-color-4/#ok-lab) color space. The first table below gives each declared color and what it is for, and the second gives each shade beside the [`color-mix`](https://www.w3.org/TR/css-color-5/#color-mix) expression that produces it, so a tool that cannot evaluate the expression still reaches the shade through its hex. Toronto Haze, the color of the title's letters, is the one shade that keeps less than all its chroma, taking half of Toronto Mid's, which a [relative color](https://www.w3.org/TR/css-color-5/#relative-colors) writes as `calc(c * 0.5)`.
 
 <!-- tidemark-identity-palette -->
 
 | **Token** | **Hex** | **Name** | **Purpose** |
 |---|---|---|---|
-| `toronto` | `#5069ad` | Toronto | *The lead color, on the buttons and the badges under both schemes, on a link under the light one, and in the shades of the night every mark is lit on* |
+| `toronto` | `#5069ad` | Toronto | *The lead color, on the monogram and its water in every mark but the touch icon, whose square it fills, on the buttons and the badges under both schemes, and on a link under the light one* |
 | `cashmere` | `#e3c3a3` | Cashmere | *The second color and the sand, on fills and washes under either scheme, on words under the dark one alone, and on the datum and the shore in every drawing* |
 | `celadon` | `#8cc5a3` | Celadon | *The cool complement and the success state, and the gauge and the distance it reads in every drawing* |
 | `ube` | `#8a80cb` | Ube | *The violet below the lead, a chart series, the sensor's height in every drawing, and a cited study on every page* |
@@ -28,10 +28,10 @@ A shade is a darker or a lighter form of its color, mixed toward black or white 
 | `seacaller` | `#4b8488` | Seacaller | *The deep teal, a chart series, and the moment a reading is taken in every drawing* |
 | `apricot` | `#e8876f` | Apricot | *The critical state, and the water's height above the datum and the pass in every drawing* |
 | `eureka` | `#e8c840` | Eureka | *The warning state, on a line a coverage report finds partly covered* |
-| `ground` | `#f2f1ee` | Cararra | *GMRI's warm white, the light ground, body text on the dark ground, and the title's letters and every other mark's monogram* |
+| `ground` | `#f2f1ee` | Cararra | *GMRI's warm white, the light ground, body text on the dark ground, and the touch icon's monogram and the streaks beneath it* |
 | `muted` | `#999999` | Mid Gray | *The rule dividing a page, a mark on the dark ground, and the base of quiet text there* |
 | `grid` | `#535353` | Emperor | *GMRI's dark gray, for the grid of every chart and quiet text on the light ground* |
-| `dark` | `#1a1a1a` | Near Black | *The dark ground on the site and on every chart, body text on the light ground, and the black beneath every mark's night* |
+| `dark` | `#1a1a1a` | Near Black | *The dark ground on the site and on every chart, and body text on the light ground* |
 
 | **Token** | **Hex** | **Name** | **Mix** |
 |---|---|---|---|
@@ -137,34 +137,34 @@ Every mark is drawn as outlined paths, rather than as text, so each one renders 
 
 | **Mark** | **Carries** | **Appears On** | **Colors** |
 |---|---|---|---|
-| `docs/assets/logo.svg` | The monogram lit on a window of the section cards' night, inside its halo and above its shimmer | *The navigation bar of every page, where it stands for the site's name* | `dark` `#1a1a1a`, `ground` `#f2f1ee`, `toronto-deep` `#37497b`, `toronto-mid` `#7c91c4`, `toronto-night` `#1f2a4b`, `toronto-pale` `#9babd3` |
-| `docs/assets/title.svg` | The name on its own strip of the night, the monogram lit as its m inside its halo and above its shimmer | *The front page, the README, the base preview card, and the benchmark disk the team is stamped on, which sets the name in the disk's own tones without the halo* | `dark` `#1a1a1a`, `ground` `#f2f1ee`, `toronto-deep` `#37497b`, `toronto-mid` `#7c91c4`, `toronto-night` `#1f2a4b`, `toronto-pale` `#9babd3` |
-| `docs/assets/touch.svg` | The monogram lit inside its halo on a square of the night, which a phone rounds | *The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels* | `dark` `#1a1a1a`, `ground` `#f2f1ee`, `toronto-deep` `#37497b`, `toronto-mid` `#7c91c4`, `toronto-night` `#1f2a4b`, `toronto-pale` `#9babd3` |
-| `docs/public/favicon.svg` | The monogram lit on a square of the night, its shimmer cut to what holds at 16 pixels | *The browser tab* | `dark` `#1a1a1a`, `ground` `#f2f1ee`, `toronto-deep` `#37497b`, `toronto-mid` `#7c91c4`, `toronto-night` `#1f2a4b`, `toronto-pale` `#9babd3` |
+| `docs/assets/logo.svg` | The monogram on a fine horizon above the streaks its light breaks into on the water, its ink centered in the file | *The navigation bar of every page, where it stands for the site's name* | `toronto` `#5069ad` |
+| `docs/assets/title.svg` | The name with the monogram as its m, the monogram on a fine horizon above the streaks its light breaks into on the water | *The front page, the README, the base preview card, and the benchmark disk the team is stamped on, which sets the name in the disk's own tones* | `toronto` `#5069ad`, `toronto-haze` `#8792ac` |
+| `docs/assets/touch.svg` | The monogram in Cararra centered on a square of Toronto that a phone rounds, on a horizon crossing the square above the streaks its light breaks into | *The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels* | `ground` `#f2f1ee`, `toronto` `#5069ad`, `toronto-pale` `#9babd3` |
+| `docs/public/favicon.svg` | The monogram alone, centered in a square, in Toronto Pale under a dark color scheme | *The browser tab* | `toronto` `#5069ad`, `toronto-pale` `#9babd3` |
 
 <!-- /tidemark-identity-emblems -->
 
 ### Title Measurements
 
-The title sets the word *Tidemark* in Young Serif and puts the monogram, the lowercase serif m whose three stems end in wave crests, in place of the face's own m. Each length below is measured from `title.svg` itself in its own units, which set the face at a type size of 200. The drawing leaves the file's night and its colors behind, setting the monogram in Toronto and the letters in Toronto Haze so each guide reads against the page:
+The title sets the word *Tidemark* in Young Serif and puts the monogram, the lowercase serif m whose three stems end in wave crests, in place of the face's own m. Each length below is measured from `title.svg` itself in its own units, which set the face at a type size of 200. The drawing leaves the water beneath the monogram behind, so each guide reads against the name alone:
 
 <!-- tidemark-identity-title -->
 
-- **Monogram height, 106.2 units.** The monogram is lit in Toronto Pale and scaled to the height of the face's own m, while the other letters take Cararra.
+- **Monogram height, 106.2 units.** The monogram is drawn in Toronto and scaled to the height of the face's own m, while the other letters take Toronto Haze.
 - **Stem span, 146.4 units.** The monogram's stems stand across every column whose ink covers at least half its height.
 - **Past the e, 21.8 units.** The monogram's stems start where the face sets its own m's, this far past the e.
 - **Before the a, 20.5 units.** The letters after the monogram sit this far past its last stem, as the a sits past the face's own m.
 - **Entry wedge, 42.0 units.** The monogram's entry wedge and its left tail reach this far left of its stems, beneath the e.
 - **Letters move left, 18.8 units.** The letters after the monogram move this far left, the width the face's m spans beyond the monogram's stems.
 - **Face's m span, 165.2 units.** The face's own m spans its stems and the distance the letters after it move left together.
-- **Margin, 64.0 units.** The word sits this far inside the file's left and right edges.
-- **The file, 1103 × 336 units.** The file's box holds the strip of night the word stands on.
+- **Margin, 24.0 units.** The word sits this far inside the file's top, left, and right edges, and the water beneath it as far inside the bottom edge.
+- **The file, 1023 × 247 units.** The file's box holds the word, the water beneath its monogram, and the margin round them.
 
 <!-- /tidemark-identity-title -->
 
-Every mark lights the monogram above the water the site's preview cards show, the image a page carries wherever a link to it is shared. A page in a section takes the section card, its monogram lit on a night horizon in the section's color, and every other page takes the base card, the title over a chart of the coast. Each mark sets the monogram on a window of that night with its foot on a horizon and its light broken into a shimmer of streaks beneath it, which `tidemark.identity.marks` declares once for the marks and the section cards alike, and every mark but the favicon raises the section cards' fine ring round it.
+The marks draw the water the site's preview cards show, the image a page carries wherever a link to it is shared. A page in a section takes the section card, its monogram lit on a night horizon in the section's color, and every other page takes the base card, the title over a chart of the coast. Every mark but the favicon stands the monogram on a fine horizon above the streaks its light breaks into, the rows `tidemark.identity.marks` declares once for the marks and the section cards alike, each mark keeping the rows that hold at the size it is set at. Every mark set on its own centers the monogram's own ink in its box.
 
-- **The title** splits the monogram at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e, and the right crest crosses the bowl of the a. It stands on its own strip of the night, which the base preview card and the team's disk leave out, the disk leaving out the halo as well.
-- **The logo** lights the monogram in Cararra across a window of the night, inside its halo.
-- **The touch icon** lights it in Cararra inside its halo on a square of the night left unrounded, since a phone rounds the corners itself.
-- **The favicon** lights it in Cararra on a square of the night with no halo, its shimmer cut to the two rows that hold at 16 pixels.
+- **The title** splits the monogram at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e, and the right crest crosses the bowl of the a. Its horizon and its streaks lie beneath the monogram alone, the base preview card setting them in its own tones and the team's disk stamping them in its two.
+- **The logo** sets the monogram in Toronto, its horizon thinning to a point past either side of it above the streaks.
+- **The touch icon** sets it in Cararra on a square of Toronto left unrounded, since a phone rounds the corners itself, its horizon crossing the square above the streaks.
+- **The favicon** sets the monogram alone in Toronto, and in Toronto Pale under a dark color scheme.

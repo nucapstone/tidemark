@@ -80,7 +80,7 @@ const GUIDES: Readonly<Record<string, Guide>> = {
 const HEIGHT = title.view[1]!
 /**
  * Every outline element of the name the file draws, the monogram's halves and
- * the letters alike, leaving the night beneath them and the sheet behind.
+ * the letters alike, leaving the water beneath them and the sheet behind.
  */
 const PATH = /<path\b(?=[^>]*\bclass="[mw]")([^>]*)\/>/gu
 /**

@@ -25,52 +25,52 @@ DRIFTS = [
     param(
         Altered(
             check   = EmblemCheck,
-            message = "set #1f2a4b, #232323, #37497b, #7c91c4, #9babd3, and #f2f1ee "
-            "where the palette names #1a1a1a, #1f2a4b",
+            message = "set #5069ad and #7c91c4 where the palette names "
+            "#5069ad and #8792ac",
             path        = "docs/assets/title.svg",
-            pattern     = r"#1a1a1a",
-            replacement = "#232323"
+            pattern     = r"#8792ac",
+            replacement = "#7c91c4"
         ),
         id = "emblems-fill-drifted"
     ),
     param(
         Altered(
             check   = EmblemCheck,
-            message = "the mark's fills set #1a1a1a, #1f2a4b, #37497b, #7c91c4, "
-            "and #9babd3 where the palette names",
+            message = "the mark's fills set #5069ad where the palette names "
+            "#5069ad and #8792ac",
             path        = "docs/assets/title.svg",
-            pattern     = r"\.w\{fill:#f2f1ee\}",
-            replacement = ".w{fill:#9babd3}"
+            pattern     = r"\.w\{fill:#8792ac\}",
+            replacement = ".w{fill:#5069ad}"
         ),
         id = "emblems-fill-missing"
     ),
     param(
         Altered(
             check       = EmblemCheck,
-            message     = "the mark's fills set #1a1a1acc",
+            message     = "the mark's fills set #5069adcc",
             path        = "docs/public/favicon.svg",
-            pattern     = r"#1a1a1a",
-            replacement = "#1a1a1acc"
+            pattern     = r"#5069ad",
+            replacement = "#5069adcc"
         ),
         id = "emblems-fill-with-alpha"
     ),
     param(
         Altered(
             check       = EmblemCheck,
-            message     = "the mark's fills set #1A1A1A",
+            message     = "the mark's fills set #5069AD",
             path        = "docs/public/favicon.svg",
-            pattern     = r"#1a1a1a",
-            replacement = "#1A1A1A"
+            pattern     = r"#5069ad",
+            replacement = "#5069AD"
         ),
         id = "emblems-fill-in-capitals"
     ),
     param(
         Altered(
             check       = EmblemCheck,
-            message     = "the mark's fills set #111",
+            message     = "the mark's fills set #56a",
             path        = "docs/public/favicon.svg",
-            pattern     = r"#1a1a1a",
-            replacement = "#111"
+            pattern     = r"#5069ad",
+            replacement = "#56a"
         ),
         id = "emblems-fill-shorthand"
     ),

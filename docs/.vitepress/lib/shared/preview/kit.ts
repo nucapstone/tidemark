@@ -11,8 +11,8 @@ import * as svg                            from '../svg.ts'
 import { Typeface }                        from './type.ts'
 
 /**
- * The drawing `docs:render` writes of the monogram risen on its horizon with
- * its shimmer beneath, which the section cards set in their own night.
+ * The drawing `docs:render` writes of the monogram on its horizon above the
+ * streaks its light breaks into, which the section cards set in their own night.
  */
 const RISEN = 'docs/.vitepress/lib/rendered/risen.svg'
 

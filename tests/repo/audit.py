@@ -27,12 +27,12 @@ def test_the_audit_gathers_each_finding_in_the_order_its_checks_run(
     """
     monkeypatch.setattr(Audit, "checks", (LabelCheck, EmblemCheck))
     audited.drift(".github/release.yml", r"        - 🌗 analysis\n", "")
-    audited.drift("docs/public/favicon.svg", r"#1a1a1a", "#1A1A1A")
+    audited.drift("docs/public/favicon.svg", r"#5069ad", "#5069AD")
 
     labels, emblems = [finding.message for finding in Audit().findings]
 
     assert "🌗 analysis" in labels
-    assert "#1A1A1A" in emblems
+    assert "#5069AD" in emblems
 
 
 def test_the_audit_hands_each_check_its_one_tree(monkeypatch: MonkeyPatch):

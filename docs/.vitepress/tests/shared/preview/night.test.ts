@@ -37,15 +37,6 @@ describe('the stars', () => {
   })
 })
 
-describe('the ring’s echo', () => {
-  it('slices the water no deeper than the echo reaches', () => {
-    const slices = elements(NIGHT.echo, 'rect')
-      .map(({ node }) => markup.placed(node, 'y')[0]!)
-    expect(Math.min(...slices)).toBeGreaterThan(SPEC.horizon)
-    expect(Math.max(...slices)).toBeLessThan(SPEC.horizon + SPEC.echo.depth)
-  })
-})
-
 describe('the night', () => {
   const drawn  = markup.elementsIn(NIGHT.sky)
   const tagged = (tag: string) => drawn.filter(({ node }) => node.tag === tag)

@@ -48,6 +48,12 @@ describe('the section card', () => {
     expect(title.monogram.tall * scale).toBeCloseTo(68, 0)
   })
 
+  it('lays nothing on its water but the risen drawing’s streaks', () => {
+    const rects = markup.elementsIn(decoded([...laid(CARD)][1]!)).filter(({ node }) => node.tag === 'rect')
+    expect(new Set(rects.map(({ node }) => markup.attributeOf(node, 'y'))))
+      .toStrictEqual(new Set([undefined, String(SPEC.horizon)]))
+  })
+
   it('names the section’s place between rules over the title, counted against every section', () => {
     expect(WORDS[0]).toBe('SOURCES · SECTION 02 OF 06')
   })
