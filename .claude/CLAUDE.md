@@ -421,17 +421,15 @@ Each worktree is the repository:
 │   │   ├── index.md              The front page
 │   │   ├── background/           A section, an index.md overview beside network.md, why a gauge's
 │   │   │                         reading waits on a survey of its sensor
-│   │   ├── inputs/               A section, an index.md overview opening on the data the project
-│   │   │                         keeps beside stations.md, gaps.md, series.md, and swot.md, where
-│   │   │                         each kind of data comes from and how the project fetches it
+│   │   ├── data/                 A section, an index.md overview opening on the data the project
+│   │   │                         keeps beside stations.md, series.md, swot.md, and records.md,
+│   │   │                         each kind of data followed from its source through its fetch
+│   │   │                         and its file to its table's columns
 │   │   ├── studies/              A section, an index.md overview beside one page per error source,
 │   │   │                         how other teams measured and worked around it
 │   │   ├── methods/              A section, an index.md overview beside graph.md and schedule.md,
 │   │   │                         what the project computes from the data and why each step is
 │   │   │                         built that way
-│   │   ├── schemas/              A section of lookup tables, an index.md overview beside tables.md
-│   │   │                         and records.md, every column of each table the project keeps and
-│   │   │                         every field of each service response
 │   │   ├── reproduce/            A section, an index.md overview beside clone.md, commands.md,
 │   │   │                         tasks.md, and gates.md, the path from a clone to a machine that
 │   │   │                         runs the comparison, every subcommand and every task, and what a
