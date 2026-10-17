@@ -14,7 +14,6 @@ dependencies    = [
     "cyclopts",
     "earthaccess",
     "erddapy",
-    "fonttools",
     "h5netcdf[h5py]",
     "loguru",
     "markdown-it-py",
@@ -32,9 +31,7 @@ dependencies    = [
     "pyyaml",
     "requests",
     "rich",
-    "skia-pathops",
     "tenacity",
-    "uharfbuzz",
     "xarray"
 ]
 description     = "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water surface heights against the water levels Maine's tide gauges record."
@@ -69,6 +66,7 @@ Repository    = "https://github.com/nucapstone/tidemark"
 dev = [
     "apache-hamilton[experiments]",
     "coverage",
+    "fonttools",
     "minijinja",
     "prose-formatter",
     "pytest",
@@ -77,11 +75,13 @@ dev = [
     "pytest-socket",
     "pytest-subprocess",
     "pytest-xdist",
+    "skia-pathops",
     "syrupy",
     "time-machine",
     "tomlkit",
     "tree-sitter",
-    "tree-sitter-bash"
+    "tree-sitter-bash",
+    "uharfbuzz"
 ]
 
 [tool.coverage.html]

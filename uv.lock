@@ -2154,7 +2154,6 @@ dependencies = [
     { name = "cyclopts" },
     { name = "earthaccess" },
     { name = "erddapy" },
-    { name = "fonttools" },
     { name = "h5netcdf", extra = ["h5py"] },
     { name = "loguru" },
     { name = "markdown-it-py" },
@@ -2172,9 +2171,7 @@ dependencies = [
     { name = "pyyaml" },
     { name = "requests" },
     { name = "rich" },
-    { name = "skia-pathops" },
     { name = "tenacity" },
-    { name = "uharfbuzz" },
     { name = "xarray" },
 ]
 
@@ -2182,6 +2179,7 @@ dependencies = [
 dev = [
     { name = "apache-hamilton", extra = ["experiments"] },
     { name = "coverage" },
+    { name = "fonttools" },
     { name = "minijinja" },
     { name = "prose-formatter" },
     { name = "pytest" },
@@ -2190,11 +2188,13 @@ dev = [
     { name = "pytest-socket" },
     { name = "pytest-subprocess" },
     { name = "pytest-xdist" },
+    { name = "skia-pathops" },
     { name = "syrupy" },
     { name = "time-machine" },
     { name = "tomlkit" },
     { name = "tree-sitter" },
     { name = "tree-sitter-bash" },
+    { name = "uharfbuzz" },
 ]
 
 [package.metadata]
@@ -2204,7 +2204,6 @@ requires-dist = [
     { name = "cyclopts" },
     { name = "earthaccess" },
     { name = "erddapy" },
-    { name = "fonttools" },
     { name = "h5netcdf", extras = ["h5py"] },
     { name = "loguru" },
     { name = "markdown-it-py" },
@@ -2222,9 +2221,7 @@ requires-dist = [
     { name = "pyyaml" },
     { name = "requests" },
     { name = "rich" },
-    { name = "skia-pathops" },
     { name = "tenacity" },
-    { name = "uharfbuzz" },
     { name = "xarray" },
 ]
 
@@ -2232,6 +2229,7 @@ requires-dist = [
 dev = [
     { name = "apache-hamilton", extras = ["experiments"] },
     { name = "coverage" },
+    { name = "fonttools" },
     { name = "minijinja" },
     { name = "prose-formatter" },
     { name = "pytest" },
@@ -2240,11 +2238,13 @@ dev = [
     { name = "pytest-socket" },
     { name = "pytest-subprocess" },
     { name = "pytest-xdist" },
+    { name = "skia-pathops" },
     { name = "syrupy" },
     { name = "time-machine" },
     { name = "tomlkit" },
     { name = "tree-sitter" },
     { name = "tree-sitter-bash" },
+    { name = "uharfbuzz" },
 ]
 
 [[package]]
