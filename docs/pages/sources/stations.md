@@ -19,11 +19,11 @@ Each dataset id opens on the name of the gauge's maker or of the network running
 
 <!-- /tidemark-vendors -->
 
-The stations NOAA operates come from its Center for Operational Oceanographic Products and Services (CO-OPS), whose [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/) lists every water level station it operates and, for a station it has removed, the first and last dates of its series.
+The stations NOAA operates come from its Center for Operational Oceanographic Products and Services (CO-OPS), whose [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/) lists every water level station it operates and, for a station it has removed, the first and last dates of its series. The same answer carries each station's datum table in meters, from which the catalog keeps the heights of NAVD 88 and of mean lower low water above the station datum, the epoch those datums average over, and the date CO-OPS accepted them, so `mise run data:catalog -- --check` reports a revision of any of them. A station takes NAVD 88 wherever that table lists `NAVD88` and mean lower low water otherwise, the datum its series is read on. Its series comes from the CO-OPS Data API on the station datum, and the series reads each height on the station's datum as that height less the datum's height above the station datum, beside `stnd_meters`, `sigma_meters`, the four `coops_` flags, and `verified`, as [A NOAA Station's Reading](series.md#a-noaa-station-s-reading) sets out.
 
 Neither service publishes whether a gauge measures the water by ultrasound or by radar, so the catalog reads that from the [Hohonu dashboard](https://dashboard.hohonu.io/), which renders a page per station naming the sensors installed there.
 
-Every request a thread sends goes through that thread's one session, which names this project in its `User-Agent` and retries a request the service never answered, answered with a server error, or refused as too many requests from one address, waiting as long as its `Retry-After` header asks, or else longer each time, whereas a refusal the service meant is never retried.
+Every request a thread sends goes through that thread's one session, which names this project in its `User-Agent` and retries a request the service never answered, answered with a server error, or refused as too many requests from one address, waiting as long as its `Retry-After` header asks, or else longer each time, whereas a refusal the service meant is never retried, apart from the 403 the CO-OPS throttle answers with, which [The Gauge Series](series.md#a-noaa-station-s-months) sets out.
 
 ## The Columns
 
@@ -34,11 +34,15 @@ Every request a thread sends goes through that thread's one session, which names
 | `station` | *The key every step reads a gauge by* | The ERDDAP and CO-OPS |
 | `anchor` | *Whether an agency has already established this gauge's vertical reference* | The vendor and CO-OPS |
 | `coops_id` | *The NOAA station id, which stays empty on a gauge NOAA does not operate* | CO-OPS |
-| `datum` | *The vertical datum this gauge's water levels are measured from, meaning the surface that counts as zero height* | The ERDDAP |
+| `datum` | *The vertical datum this gauge's water levels are read on, meaning the surface that counts as zero height* | The ERDDAP and CO-OPS |
+| `datum_accepted` | *The date CO-OPS accepted the NOAA station's datum heights, which stays empty on a gauge NOAA does not operate* | CO-OPS |
+| `datum_epoch` | *The years the NOAA station's tidal datums average over, which stays empty on a gauge NOAA does not operate* | CO-OPS |
 | `hohonu` | *The Hohonu dashboard station the sensor type is read from, which stays empty where a gauge has none* | The previous table |
 | `latitude` | *Where the gauge sits in degrees north, inside Maine's extent* | The ERDDAP and CO-OPS |
 | `longitude` | *Where the gauge sits in degrees east, inside Maine's extent* | The ERDDAP and CO-OPS |
+| `mllw_stnd_m` | *The height of mean lower low water in meters above the NOAA station's station datum* | CO-OPS |
 | `name` | *The place the gauge sits* | The ERDDAP and CO-OPS |
+| `navd88_stnd_m` | *The height of NAVD 88 in meters above the NOAA station's station datum, which stays empty where the station has no NAVD 88 tie* | CO-OPS |
 | `operator` | *Who runs the gauge* | The ERDDAP and CO-OPS |
 | `retired` | *The date NOAA removed the station, which stays empty while it operates* | CO-OPS |
 | `sensor` | *How the gauge measures the distance to the water, by ultrasound or by radar, which stays empty where the Hohonu dashboard names no sensor* | The Hohonu dashboard |
@@ -53,7 +57,7 @@ Every request a thread sends goes through that thread's one session, which names
 
 <!-- /tidemark-stations -->
 
-Several columns carry a value, whichever service a row came from, since every gauge needs a key, a place name, a position, and an operator. The columns no service publishes read out of the table a rebuild is about to replace, which is how a gauge's Hohonu station and the stakeholder's survey values survive one. `datum` and `vendor` come from the ERDDAP alone, so both stay empty on a row that reached the table from CO-OPS.
+Several columns carry a value, whichever service a row came from, since every gauge needs a key, a place name, a position, and an operator. The columns no service publishes read out of the table a rebuild is about to replace, which is how a gauge's Hohonu station and the stakeholder's survey values survive one. `vendor` comes from the ERDDAP alone, so it stays empty on a row that reached the table from CO-OPS, whereas `datum` comes from both services in the one spelling `Datum` declares for every source, `navd` for NAVD 88 and `mllw` for mean lower low water.
 
 ## Rebuilding the Table
 
@@ -69,13 +73,13 @@ Read the same services without writing anything:
 mise run data:catalog -- --check
 ```
 
-The check prints every station the live answer adds, drops, or changes, and exits 1 when anything differs. A rebuild sends its requests one at a time through its thread's one session, reading the ERDDAP's search, its dataset listing, and the CO-OPS station listing once each, then one page per gauge for the datum, one per mapped gauge for the sensor, and one per NOAA station. [The Command Line](../reference/commands.md#tidemark-catalog) describes the `tidemark catalog` subcommand behind both commands.
+The check prints every station the live answer adds, drops, or changes, and exits 1 when anything differs. A rebuild sends its requests one at a time through its thread's one session, reading the ERDDAP's search, its dataset listing, and the CO-OPS station listing once each, then one page per gauge for the datum, one per mapped gauge for the sensor, and one per NOAA station, whose answer carries its datum table. [The Command Line](../reference/commands.md#tidemark-catalog) describes the `tidemark catalog` subcommand behind both commands.
 
 Both modes print a notice for anything the services left unread or a gauge the table leaves out, and a notice is information rather than a failure, so a rebuild writes the table from every gauge it can read, whatever it found:
 
 - A gauge maps to no Hohonu station, so its sensor type stays unread.
 - A gauge's dashboard station lists no sensor at all.
-- A gauge names a datum other than NAVD 88 for its own water level, or names none at all.
+- A gauge the ERDDAP publishes names a datum other than NAVD 88 for its own water level, or names none at all.
 - The ERDDAP and the Hohonu dashboard place a gauge more than a thousandth of a degree apart, which is about **111 meters** north to south and about 80 meters east to west at these latitudes.
 - A column no service publishes has gone missing from the table, so every gauge would read it as empty.
 - A gauge's dataset id opens on a prefix the catalog declares no vendor under, so the table leaves it out, and the check lists it among the stations the live answer adds until `Vendor.known` declares its vendor.

@@ -40,14 +40,15 @@ const clauseOf = (text: string): string => `${text.split(/,\s/u)[0]!.replace(/\.
  * One gauge as its row and the foot read it. The row names the place and the
  * town, then the place alone, then the place with its middle clause dropped,
  * with the sensor added where two gauges share one name. The foot says what
- * kind of gauge it is and who runs it, then whether its vertical reference is
- * already established.
+ * kind of gauge it is and who runs it, naming a gauge with no maker for its
+ * operator alone, then whether its vertical reference is already established.
  */
 function gaugeOf(station: gauges.Station, twins: ReadonlySet<string>): Reading {
   const { name: where, title: place } = gauges.namesOf(station)
   const twin   = twins.has(station.name) ? `, ${station.sensor ?? station.vendor}` : ''
-  const kind   = [station.vendor, station.sensor].filter(Boolean).join(' ')
-  const runs   = station.vendor === station.operator ? '' : ` run by the ${station.operator}`
+  const maker  = station.vendor ?? station.operator
+  const kind   = [maker, station.sensor].filter(Boolean).join(' ')
+  const runs   = maker === station.operator ? '' : ` run by the ${station.operator}`
   const said   = `${where}, a ${kind} gauge${runs}.`
   const at     = place.split(' at ')
   const brief  = at.length > 2 ? `${at[0]} at ${at.at(-1)}` : place
@@ -117,22 +118,28 @@ export const errands = (): Reading[] => sentences.ANYTIME.map(errand => ({
 
 /**
  * Every word a list offers for the argument `name` reads by position, which
- * are the gauges the NERACOOS ERDDAP serves in the order of their names, the
+ * are the gauges the station catalog lists in the order of their names, the
  * steps the analysis graph declares, and the studies the bibliography holds.
  */
 export function listed(name: string): Reading[] {
   if (name === 'GAUGES') {
-    const served = gauges.STATIONS.filter(station => station.erddap)
-    const twins  = new Set(
-      served.map(station => station.name).filter((one, index, all) => all.indexOf(one) !== index)
+    const twins = new Set(
+      gauges.STATIONS.map(station => station.name).filter((one, index, all) => all.indexOf(one) !== index)
     )
-    return served.map(station => gaugeOf(station, twins))
+    return gauges.STATIONS.map(station => gaugeOf(station, twins))
   }
   if (name === 'STEPS') {
     return STEPS.map(step => ({
       names    : [step.name],
       readings : [sentenceOf(step.says), clauseOf(step.says)],
       value    : step.name
+    }))
+  }
+  if (name === 'LEVELS') {
+    return Object.entries(sentences.LEVELS).map(([value, level]) => ({
+      names    : [level.name],
+      readings : [level.says],
+      value
     }))
   }
   return name === 'KEYS' ? STUDIES.map(studyOf) : []

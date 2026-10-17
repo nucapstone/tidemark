@@ -10,18 +10,20 @@ worker hook runs a call naming the paths it tests in one process.
 
 from collections.abc    import Iterator
 from common.audit       import Copy
+from common.clones      import RecordedRun, cloned
 from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
 from common.services    import Answered, Answering, Recorded
 from common.tasks       import ManifestWriter
+from concurrent.futures import ThreadPoolExecutor
 from earthaccess.auth   import netrc_path
 from functools          import partial
+from importlib          import import_module
 from netrc              import netrc
 from pathlib            import Path
 from pydantic           import BaseModel
 from pytest             import Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, fixture, mark
-from subprocess         import run
 from syrupy.assertion   import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
@@ -190,28 +192,14 @@ def catalog() -> Catalog:
 @fixture
 def clone(data: Store, pytestconfig: Config) -> Store:
     """
-    Makes the directory above `data` a git clone holding one commit of a
-    `uv.lock` beside the repository's own `.gitignore`, so a recorded run
-    reads its revision from a clone of its own, whose `.gitignore` covers
-    what the run writes exactly as the repository's does.
+    Makes the directory above `data` a git clone through `cloned`, beside
+    the repository's own `.gitignore`, so a recorded run reads its revision
+    from a clone of its own.
 
     Returns:
         `data`, whose repository is now that clone.
     """
-    root = data.root.parent
-    git  = partial(run, capture_output=True, check=True, cwd=root)
-
-    (root / "uv.lock").write_text("version = 1\n", encoding="utf-8")
-    (pytestconfig.rootpath / ".gitignore").copy(root / ".gitignore")
-
-    git(["git", "init"])
-    git(["git", "add", ".gitignore", "uv.lock"])
-    git(
-        [
-            "git", "-c", "commit.gpgsign=false", "-c", "user.email=tests@tidemark.fyi",
-            "-c", "user.name=Tidemark", "commit", "--message", "Clone a revision"
-        ]
-    )
+    cloned(data.root.parent, pytestconfig.rootpath / ".gitignore")
 
     return data
 
@@ -252,16 +240,17 @@ def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
     Sets `TERM` to `dumb`, which stops a console writing to a real terminal
     from choosing a color system.
 
-    mise reads a configuration file out of every directory above the one it
-    runs in, as well as the file at `HOME`. Moving `HOME` therefore leaves
-    the developer's own configuration sitting above the checkout as an
-    ordinary ancestor rather than as the global file, and mise stops on it
-    as one it has never been told to trust. The two `MISE_` variables name
-    that file as one to skip and this checkout as one to trust, so a fixture
-    or a test can read the task listing.
+    mise reads a configuration file out of every directory above the one
+    it runs in, as well as the files under `HOME`. Moving `HOME` therefore
+    leaves the developer's own configuration sitting above the checkout as
+    an ordinary ancestor rather than as the global files, and mise stops
+    on it as one it has never been told to trust. The two `MISE_` variables
+    name that directory, whose `config.toml` and each file under `conf.d/`
+    mise skips by prefix, and this checkout as one to trust, so a fixture or
+    a test can read the task listing.
     """
     root    = tmp_path_factory.mktemp("isolated")
-    settled = Path.home() / ".config" / "mise" / "config.toml"
+    settled = Path.home() / ".config" / "mise"
 
     with MonkeyPatch.context() as patch:
         withhold(patch, root)
@@ -366,6 +355,23 @@ def reads() -> Iterator[MagicMock]:
 
 
 @fixture(scope="session")
+def recorded_run(
+    pytestconfig     : Config,
+    tmp_path_factory : TempPathFactory
+) -> RecordedRun:
+    """
+    Records one run of the steps the package ships in a clone of its own,
+    holding one pass over the Bar Harbor gauge in two cycles a repeat period
+    apart, once for the session, for every case that reads what the run
+    returned or the record it left.
+    """
+    return RecordedRun.revisiting(
+        pytestconfig.rootpath / ".gitignore",
+        tmp_path_factory.mktemp("repository")
+    )
+
+
+@fixture(scope="session")
 def references() -> Bibliography:
     """
     Reads `docs/references.bib` once for every case that only reads the
@@ -463,6 +469,20 @@ def terminal(monkeypatch: MonkeyPatch, request: FixtureRequest):
         logins,
         "stdin",
         SimpleNamespace(isatty=lambda: getattr(request, "param", True))
+    )
+
+
+@fixture
+def threaded(monkeypatch: MonkeyPatch):
+    """
+    Settles every part a fetch keeps on threads in place of the pool of
+    processes the command opens, which serve the same calls without starting
+    a process.
+    """
+    monkeypatch.setattr(
+        import_module("tidemark.cli.fetch"),
+        "ProcessPoolExecutor",
+        ThreadPoolExecutor
     )
 
 

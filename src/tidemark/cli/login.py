@@ -8,13 +8,10 @@ or `tidemark fetch swot` meets.
 
 from collections.abc import Iterator
 from contextlib      import contextmanager
-from typing          import TYPE_CHECKING
 
+from tidemark.cli.consoles           import cli
 from tidemark.credentials.exceptions import Refused
 from tidemark.credentials.logins     import AvisoLogin, EarthdataLogin, Login
-
-if TYPE_CHECKING:
-    from cyclopts import App
 
 
 def aviso(*, check: bool = False) -> str:
@@ -43,8 +40,8 @@ def aviso(*, check: bool = False) -> str:
                file with it, and exits 1 when AVISO rejects the one saved or
                answers with another error, or when AVISO cannot be reached
                at all or answers with a server error. A clone with no entry
-               saved passes, since the login is optional while the Level
-               3 products are assessed. The `aviso` check in `mise doctor
+               saved passes, since the login is optional, as only `tidemark
+               fetch swot l3` reads it. The `aviso` check in `mise doctor
                project` runs this mode.
 
     Examples:
@@ -64,16 +61,6 @@ def aviso(*, check: bool = False) -> str:
     """
     with logging_in(AvisoLogin) as login:
         return login.reported() if check else login.logged_in()
-
-
-def cli() -> App:
-    """
-    Reaches the app this command is registered on, importing it inside the
-    call because the app imports this module to register the command.
-    """
-    from tidemark.cli import app
-
-    return app
 
 
 def earthdata(*, check: bool = False) -> str:

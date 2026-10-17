@@ -17,7 +17,6 @@ export interface Names {
 export interface Station {
   anchor    : boolean
   datum     : string | null
-  erddap    : boolean
   latitude  : number
   longitude : number
   name      : string

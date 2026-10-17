@@ -40,8 +40,9 @@ class Attribute(BaseModel, extra="forbid", frozen=True):
     def kind(self) -> str:
         """
         Names the type the field holds in plain words, reading a reference
-        as the record it names, a union as its alternatives, and an array as
-        a list of whatever it holds.
+        as the record it names, a union as its alternatives, an array as
+        a list of whatever it holds, and an object as a map from text to
+        whatever each of its values holds.
         """
         named = {
             "boolean" : "true or false",
@@ -50,15 +51,18 @@ class Attribute(BaseModel, extra="forbid", frozen=True):
             "number"  : "number",
             "string"  : "text"
         }
-        if reference := self.declared.get("$ref"):
-            return f"`{reference.rpartition('/')[2]}`"
-        if alternatives := self.declared.get("anyOf"):
-            return " or ".join(
-                Attribute(declared=alternative).kind for alternative in alternatives
-            )
-        if self.declared.get("type") == "array":
-            return f"list of {Attribute(declared=self.declared['items']).kind}"
-        return self.declared.get("format") or named[self.declared["type"]]
+        match self.declared:
+            case {"$ref": reference}: return f"`{reference.rpartition('/')[2]}`"
+            case {"anyOf": alternatives}:
+                return " or ".join(
+                    Attribute(declared=alternative).kind for alternative in alternatives
+                )
+            case {"items": items, "type": "array"}:
+                return f"list of {Attribute(declared=items).kind}"
+            case {"additionalProperties": values, "type": "object"}:
+                return f"map from text to {Attribute(declared=values).kind}"
+            case {"format": written}: return written
+            case _: return named[self.declared["type"]]
 
 
 class Columns(BaseModel, extra="forbid", frozen=True):
