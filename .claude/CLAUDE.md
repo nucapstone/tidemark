@@ -591,6 +591,7 @@ Typography, logo, color palette, tagline, and tone lookups live at `.claude/docs
 | 🌊 wave, the primary | The PR body's Quick Summary section and every workflow name |
 | 🗺️ chart, the secondary | The Key Changes section |
 | 🔭 telescope, the tertiary | The Implementation Notes section |
+| ⚓ anchor | The Files to Review section and the `⚓ All Clear` gate every workflow ends on |
 | 🪢 knot | The Related Issues section |
 
 ### Domain Tag Emojis
