@@ -114,13 +114,13 @@ mise run data:clean
 
 ### `tidemark fetch gauges`
 
-Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP two at a time.
+Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP, every gauge at once.
 
 For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day from the first month that differs on, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
 
 Except under `--refresh`, it first reads the newest release the repository has published through `gh`, with whichever login `gh` holds, and where a NOAA station holds no month, records another request, or is one NOAA still operates whose newest reading falls before the release was published, downloads the release's tar of the NOAA stations, checks it against the SHA-256 digest GitHub lists for it, and moves each month a station lacks into place. It prints the release, how long ago it was published, and how many months it seeded, or why it seeded none, as where `gh` holds no login reading the private repository or the release carries no such tar, and goes on to fetch.
 
-Where a NOAA station still holds no month, records another request, or is still operated with its newest reading more than a week old, or under `--refresh`, it then prints how many months it fetches from NOAA and about how long they take. Each NOAA station is fetched a calendar month at a time, every station at once, each request sent again after a growing wait wherever the CO-OPS throttle refuses it, asking for each month the inventory lists that the station lacks, that falls past its newest reading, that NOAA has verified or revised since it was fetched, or, at a station NOAA still operates, that is still preliminary. A terminal shows a bar for each NOAA station counting its months. A NOAA station's months hold its elevation above its station datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside `sigma_meters`, the four `coops_` flags, and `verified`, which every other gauge leaves empty.
+Where a NOAA station still holds no month, records another request, or is still operated with its newest reading more than a week old, or under `--refresh`, it then prints how many months it fetches from NOAA and about how long they take. Each NOAA station is fetched a calendar month at a time, every month of every station at once, asking for each month the inventory lists that the station lacks, that falls past its newest reading, that NOAA has verified or revised since it was fetched, or, at a station NOAA still operates, that is still preliminary, and keeping each station's months oldest first, whatever order they land in. A request any service refuses as too many, as busy, or by dropping the connection, the CO-OPS throttle's 403 among them, is sent again once its host reopens, every request to that host held back while it is closed and fewer taken at once after each refusal. A terminal shows a bar for each NOAA station counting its months. A NOAA station's months hold its elevation above its station datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside `sigma_meters`, the four `coops_` flags, and `verified`, which every other gauge leaves empty.
 
 Prints one line for each gauge, every gauge fetched from the ERDDAP ahead of every NOAA station, each in the order the gauges were named or the catalog lists them, naming how many readings it fetched and the days its series now spans, and one line for each gauge the server refused or answered with something other than the Parquet file or the CSV table asked for, then exits 1 once every other gauge is fetched. Prints one line for each name the station catalog does not list, beside a line naming the gauges it does, and exits 1 without fetching anything.
 
@@ -172,7 +172,7 @@ tidemark fetch swot [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--threads` | A whole number | Default `64` | *How many requests are in flight at once* |
+| `--threads` | A whole number | Optional | *The most requests in flight at once, which is every request the passes it fetches send where none is given* |
 
 Fetch every pass within reach of a gauge, beside the table of their samples:
 
@@ -180,10 +180,10 @@ Fetch every pass within reach of a gauge, beside the table of their samples:
 mise run data:fetch:swot
 ```
 
-Pass `--threads` after `--` to change how many requests are in flight at once:
+Pass `--threads` after `--` to cap how many requests are in flight at once, such as to measure the service at one count:
 
 ```bash
-mise run data:fetch:swot -- --threads 256
+mise run data:fetch:swot -- --threads 64
 ```
 
 ### `tidemark login aviso`

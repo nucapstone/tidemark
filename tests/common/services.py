@@ -8,7 +8,9 @@ as easy to pose as a well-formed one.
 carrying `content`, `headers`, `ok`, `reason`, `status_code`, `text`,
 `json`, `url`, and `raise_for_status`, and each builder of a response
 returns one, so a test patches the session rather than the record and the
-code under test runs unchanged.
+code under test runs unchanged, its `refusal` posing the error a response of
+an error status raises, whereas `raised` poses the error `requests` raises
+where no response arrives, over the error raised beneath it.
 """
 
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -17,7 +19,7 @@ from datetime        import UTC, datetime, timedelta
 from io              import BytesIO
 from json            import dumps
 from polars          import DataFrame, Float64, Int32, col
-from requests        import HTTPError
+from requests        import HTTPError, RequestException
 from types           import MappingProxyType
 from typing          import Self
 
@@ -64,6 +66,14 @@ class Answered:
         """
         return self.status_code < 400
 
+    @property
+    def refusal(self) -> HTTPError:
+        """
+        Poses the error `raise_for_status` raises for this response's
+        status.
+        """
+        return HTTPError(f"{self.status_code} for {self.url}", response=self)
+
     def json(self) -> object:
         """
         Reads the body as the record's own parser would.
@@ -78,22 +88,23 @@ class Answered:
         Raises when the status names an error, the way `requests` does.
         """
         if self.status_code >= 400:
-            raise HTTPError(f"{self.status_code} for {self.url}", response=self)
+            raise self.refusal
 
 
 @dataclass
 class Recorded:
     """
-    A session that answers each request with the next response it was given
-    and records every call, so a test asserts the address, the query, and
-    the timeout the code sent.
+    A session that answers each request with the next response it was given,
+    or raises the next error it was given in place of one, and records every
+    call, so a test asserts the address, the query, and the timeout the
+    code sent.
     """
 
-    answers : Iterator[Answered]
+    answers : Iterator[Answered | RequestException]
     calls   : list[dict[str, object]] = field(default_factory=list)
 
     @classmethod
-    def answering(cls, *answers: Answered) -> Self:
+    def answering(cls, *answers: Answered | RequestException) -> Self:
         """
         Builds a session standing in for the one every record shares.
 
@@ -113,10 +124,16 @@ class Recorded:
 
         Returns:
             The next response this session was given.
+
+        Raises:
+            RequestException: When the next answer it was given is an error.
         """
         self.calls.append({"params": params, "timeout": timeout, "url": url})
 
-        return next(self.answers)
+        if isinstance(answer := next(self.answers), RequestException):
+            raise answer
+
+        return answer
 
 
 def erddap_dataset(
@@ -164,6 +181,19 @@ def erddap_readings(
         }
         | columns
     ).with_columns(col("^.*qartod.*$").cast(Int32), col("time").dt.cast_time_unit("ms"))
+
+
+def raised(error: RequestException, *, over: BaseException) -> RequestException:
+    """
+    Poses `error` as `requests` raises it over `over`, the error the
+    operating system or `urllib3` raised first, such as a connection reset.
+
+    Returns:
+        `error`, raised from `over`.
+    """
+    error.__cause__ = over
+
+    return error
 
 
 def coops_inventory(*stretches: tuple[str, str, str]) -> Answered:

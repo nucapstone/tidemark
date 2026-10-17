@@ -81,7 +81,7 @@
             "name": "tidemark fetch gauges",
 
             "summary":
-                "Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP two at a time.",
+                "Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP, every gauge at once.",
 
             "usage": "tidemark fetch gauges [OPTIONS] [ARGS...]",
 
@@ -126,10 +126,11 @@
 
             "options": [{
                 "accepts"    : "A whole number",
-                "default"    : "64",
+                "default"    : null,
                 "flag"       : false,
-                "help"       : "How many requests are in flight at once.",
-                "left"       : "Default `64`",
+                "help"       :
+                    "The most requests in flight at once, which is every request the passes it fetches send where none is given.",
+                "left"       : "Optional",
                 "name"       : "--threads",
                 "positional" : false,
                 "required"   : false,

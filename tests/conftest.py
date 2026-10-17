@@ -3,9 +3,10 @@ Defines the fixtures two or more test folders share, each described where it
 is defined.
 
 The autouse `isolated` and `environment` fixtures isolate the whole run and
-then every test from the machine running it, the collection hook lets a test
-open a network connection only when it carries the `network` mark, and the
-worker hook runs a call naming the paths it tests in one process.
+then every test from the machine running it, the autouse `paced` fixture
+gives every test a pace of its own for each host, the collection hook lets a
+test open a network connection only when it carries the `network` mark, and
+the worker hook runs a call naming the paths it tests in one process.
 """
 
 from collections.abc    import Iterator, Mapping
@@ -30,7 +31,7 @@ from syrupy.assertion   import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
 from types         import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from tidemark.citations.schemas   import Bibliography
 from tidemark.credentials         import logins
@@ -38,6 +39,8 @@ from tidemark.credentials.prompts import Entered
 from tidemark.docs.inventory      import Outputs
 from tidemark.docs.outputs        import Output, Region
 from tidemark.gauges.catalog      import Catalog
+from tidemark.gauges.pacing       import Pace
+from tidemark.gauges.schemas      import Fetched
 from tidemark.storage.releases    import Pack
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas
@@ -306,6 +309,27 @@ def outputs() -> tuple[Output, ...]:
     them, once for every case that only reads the listing.
     """
     return tuple(Outputs.shipped())
+
+
+@fixture(autouse=True)
+def paced(monkeypatch: MonkeyPatch):
+    """
+    Gives every test a pace of its own for each host, so a refusal one test
+    poses never closes or narrows a host another test sends to.
+    """
+    monkeypatch.setattr(Pace, "paces", {})
+
+
+@fixture
+def pools(monkeypatch: MonkeyPatch) -> Mock:
+    """
+    Wraps `Fetched.pool` in a mock that opens each pool as it does and
+    records the requests each was opened for.
+    """
+    wrapped = Mock(wraps=Fetched.pool)
+    monkeypatch.setattr(Fetched, "pool", wrapped)
+
+    return wrapped
 
 
 @fixture

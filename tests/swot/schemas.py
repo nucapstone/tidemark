@@ -12,21 +12,19 @@ from common.services    import Answered, Answering
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from datetime           import UTC, datetime
 from earthaccess        import Auth
-from inspect            import signature
 from numpy              import array, datetime64, degrees, full, nan, radians
 from pathlib            import Path
 from polars             import DataFrame, col, read_parquet
 from polars.exceptions  import InvalidOperationError
 from polars.testing     import assert_frame_equal
 from pydantic           import ValidationError
-from pytest             import FixtureRequest, MonkeyPatch, approx, fixture, mark, param, raises
+from pytest             import MonkeyPatch, approx, fixture, mark, param, raises
 from requests           import HTTPError
 from threading          import get_ident
+from unittest.mock      import Mock, call
 from xarray             import open_dataset
 from xarray.testing     import assert_identical
 
-from tidemark.cli.fetch       import swot
-from tidemark.gauges.schemas  import Fetched
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Quality
 from tidemark.storage.store   import Store
@@ -149,23 +147,6 @@ def stem(granule: Granule) -> str:
     Reads the stem a request to the OPeNDAP service names `granule` by.
     """
     return granule.opendap.rsplit("/", 1)[-1]
-
-
-@fixture
-def limits(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[tuple[int, int]]:
-    """
-    Poses the process's limit on open files as the soft and hard pair a case
-    names through an indirect parameter, and records each limit a fetch sets
-    in its place.
-
-    Returns:
-        The limits set, in the order they were set.
-    """
-    applied = []
-    monkeypatch.setattr(schemas, "getrlimit", lambda kind: request.param)
-    monkeypatch.setattr(schemas, "setrlimit", lambda kind, limit: applied.append(limit))
-
-    return applied
 
 
 @fixture
@@ -317,20 +298,19 @@ def test_a_fetch_keeps_every_variable_on_the_lines_within_reach(
     assert list((subset.directory / ".partial").iterdir()) == []
 
 
-def test_a_fetch_raises_the_soft_limit_on_open_files_for_its_own_requests(
-    cores       : ThreadPoolExecutor,
-    monkeypatch : MonkeyPatch,
-    subset      : Subset
+def test_a_fetch_sends_its_requests_on_a_pool_as_wide_as_it_is_given(
+    cores  : ThreadPoolExecutor,
+    pools  : Mock,
+    subset : Subset
 ):
     """
-    Asserts that a fetch raises the soft limit on open files for the number
-    of requests it keeps in flight, before it requests any pass.
+    Asserts that a fetch sends its requests through the pool `Fetched.pool`
+    opens for the number of requests it is given, before it requests any
+    pass.
     """
-    permitted = []
-    monkeypatch.setattr(Subset, "permit", staticmethod(permitted.append))
     dict(subset.fetched(cores, [], threads=5))
 
-    assert permitted == [5]
+    assert pools.call_args_list == [call(5)]
 
 
 def test_a_flag_code_the_file_does_not_name_fails_the_read(subset: Subset):
@@ -889,26 +869,37 @@ def test_a_track_names_the_orbit_beside_the_pass_number():
     assert nominal.track == later.track == (Orbit.NOMINAL, 9)
 
 
-def test_each_thread_holds_a_session_sending_the_token_and_every_retry_but_a_500(
-    monkeypatch: MonkeyPatch
-):
+def test_each_thread_holds_a_session_sending_the_token(monkeypatch: MonkeyPatch):
     """
-    Asserts that the session a thread opens on the OPeNDAP service sends
-    the token the login holds as a bearer token and retries as the gauge
-    fetch's sessions do, apart from the 500 the service answers a refused
-    login with.
+    Asserts that the session a thread opens on the OPeNDAP service sends the
+    token the login holds as a bearer token.
     """
     auth       = Auth()
     auth.token = {"access_token": "token"}
     monkeypatch.setattr(schemas, "__auth__", auth)
-    session = OpendapPass.opened.__wrapped__(get_ident())
-    retries = session.get_adapter(f"{OPENDAP}/pass").max_retries
 
-    assert session.headers["Authorization"] == "Bearer token"
-    assert set(retries.status_forcelist) == {429, 502, 503, 504}
-    assert (retries.total, retries.backoff_factor) == (
-        Fetched.retries.total, Fetched.retries.backoff_factor
+    assert OpendapPass.opened.__wrapped__(get_ident()).headers["Authorization"] == (
+        "Bearer token"
     )
+
+
+@mark.parametrize(
+    "status, refused",
+    [
+        *(param(status, True, id=f"{status}") for status in (429, 502, 503, 504)),
+        param(500, False, id="500")
+    ]
+)
+def test_the_opendap_service_is_asked_again_after_every_refusal_but_a_500(
+    refused : bool,
+    status  : int
+):
+    """
+    Asserts that a refusal of the OPeNDAP service is sent again as every
+    record's is, apart from the 500 the service answers a refused login
+    with.
+    """
+    assert OpendapPass.refused(Answered(status_code=status).refusal) is refused
 
 
 @mark.parametrize("served", [True, False])
@@ -1111,32 +1102,6 @@ def test_the_lines_crossing_the_box_read_every_pixel_of_a_line(subset: Subset):
     )
 
     assert subset.reach.lines(latitude, longitude) == range(1, 3)
-
-
-@mark.parametrize(
-    ("threads", "limits", "raised"),
-    [
-        (signature(swot).parameters["threads"].default, (256, 10_000), []),
-        (512, (256, 10_000), [(1152, 10_000)]),
-        (512, (256, 1000), [(1000, 1000)]),
-        (512, (4096, 10_000), [])
-    ],
-    ids      = ["default fits", "raised", "held to the hard limit", "already high"],
-    indirect = ["limits"]
-)
-def test_a_fetch_raises_the_soft_limit_on_open_files_where_its_requests_need_it(
-    limits  : list[tuple[int, int]],
-    raised  : list[tuple[int, int]],
-    threads : int
-):
-    """
-    Asserts that a fetch raises the process's soft limit on open files to
-    two for each request in flight and 128 more, no further than the hard
-    limit, and leaves a limit already that high as it stands.
-    """
-    Subset.permit(threads)
-
-    assert limits == raised
 
 
 @mark.parametrize(

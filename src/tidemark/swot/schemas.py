@@ -9,7 +9,7 @@ whereas the pass schedule reads the nadir track of each pass back through
 """
 
 from collections.abc       import Callable, Iterable, Iterator, Sequence
-from concurrent.futures    import Executor, FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from concurrent.futures    import Executor, FIRST_COMPLETED, Future, wait
 from contextlib            import contextmanager, suppress
 from datetime              import datetime
 from earthaccess           import __auth__, download, search_data
@@ -22,8 +22,6 @@ from pathlib               import Path
 from polars                import DataFrame, Expr, Int64, Series, String, col, concat
 from pydantic              import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
 from requests              import HTTPError, Response, Session
-from requests.adapters     import HTTPAdapter, Retry
-from resource              import RLIMIT_NOFILE, getrlimit, setrlimit
 from shutil                import rmtree
 from typing                import ClassVar, Self
 from xarray                import Dataset, decode_cf, open_dataset
@@ -309,14 +307,12 @@ class OpendapPass(Fetched):
 
     Every request goes through the session the calling thread holds, as
     every record's does, and a request the service answers with a 404 raises
-    `Unserved` in place of `HTTPError`. `retries` retries as the gauge
-    fetch's sessions do, apart from a 500, which the service answers a
-    refused login with in place of a 401.
+    `Unserved` in place of `HTTPError`. A refusal is sent again as every
+    record's is, apart from a 500, which the service answers a refused login
+    with in place of a 401.
     """
 
-    retries: ClassVar[Retry] = Fetched.retries.new(
-        status_forcelist = set(Fetched.retries.status_forcelist) - {500}
-    )
+    refusals: ClassVar[frozenset[int]] = Fetched.refusals - {500}
 
     url: str
     """
@@ -339,12 +335,10 @@ class OpendapPass(Fetched):
             The response the service answered with.
 
         Raises:
-            HTTPError  : When the service answers with another error status
-                         its session does not retry.
-            RetryError : When the service still answers a status the session
-                         retries once its last retry has run.
-            Unserved   : When the service answers with a 404, as it does for
-                         a pass it does not serve.
+            HTTPError : When the service answers with another error status,
+                        as `Fetched.answered` sets out.
+            Unserved  : When the service answers with a 404, as it does for
+                        a pass it does not serve.
         """
         try:
             return super().answered(url, **params)
@@ -400,7 +394,7 @@ class OpendapPass(Fetched):
         `Auth.get_session` in `earthaccess` builds it from the login
         `tidemark login earthdata` saved, sending its token as a bearer
         token that `requests` strips from any request redirected to another
-        host, and every request is retried as `retries` declares.
+        host.
 
         Args:
             thread: The number `threading.get_ident` gives the thread.
@@ -408,10 +402,7 @@ class OpendapPass(Fetched):
         Returns:
             That session, built once for each thread identity.
         """
-        session = __auth__.get_session()
-        session.mount("https://", HTTPAdapter(max_retries=OpendapPass.retries))
-
-        return session
+        return __auth__.get_session()
 
     def subset(self, lines: range, path: Path) -> Path:
         """
@@ -871,13 +862,14 @@ class Subset(Request):
         self,
         cores    : Executor,
         granules : Sequence[Granule],
-        threads  : int
+        threads  : int | None
     ) -> Iterator[tuple[Granule, BaseException | None]]:
         """
         Fetches each of `granules` through `downloaded` into a `.partial`
-        directory inside the fetch's own, `threads` requests at once,
-        settles each on `cores` as it lands, and moves each part into place
-        through `keep`.
+        directory inside the fetch's own, `threads` requests at once on
+        the pool `Fetched.pool` opens, or one request for each pass where
+        `threads` is `None`, settles each on `cores` as it lands, and moves
+        each part into place through `keep`.
 
         The run of lines crossing the box is found once for each track the
         passes were flown along before any pass on it is requested. Parts
@@ -890,16 +882,15 @@ class Subset(Request):
         Args:
             cores    : The pool the parts are settled on.
             granules : The passes to fetch, none of them present yet.
-            threads  : How many requests are in flight at once.
+            threads  : The most requests in flight at once, or `None` for
+                       one for each pass.
 
         Yields:
             Each pass once its part sits in the fetch's directory, beside `None`, or
             once its request or its part fails, beside the error that stopped it.
         """
-        self.permit(threads)
-
         with self.partial() as scratch:
-            downloads   = ThreadPoolExecutor(threads)
+            downloads   = Fetched.pool(threads or len(granules))
             downloading = self.submitted(downloads, granules, scratch)
             cutting     = {}
 
@@ -1012,23 +1003,6 @@ class Subset(Request):
             yield scratch
         finally:
             rmtree(scratch, ignore_errors=True)
-
-    @staticmethod
-    def permit(threads: int):
-        """
-        Raises the process's soft limit on open files to two for each of
-        `threads` requests in flight and 128 more, as far as the hard limit
-        allows, leaving a limit already that high as it stands.
-
-        A request in flight holds a socket and the file it writes, and the
-        rest of the process holds fewer than 128, so 64 requests fit the 256
-        files macOS allows a process by default.
-        """
-        soft, hard = getrlimit(RLIMIT_NOFILE)
-        wanted     = 2 * threads + 128
-
-        if soft < wanted:
-            setrlimit(RLIMIT_NOFILE, (min(wanted, hard), hard))
 
     def prepare(self):
         """

@@ -22,6 +22,7 @@ from tidemark.gauges.schemas import (
     ErddapCatalog,
     ErddapDataset,
     ErddapVariables,
+    Fetched,
     HohonuStation
 )
 from tidemark.gauges.series   import CoopsSeries, ErddapSeries
@@ -156,19 +157,27 @@ class Catalog(BaseModel, extra="forbid"):
           degree apart, which is about 111 meters from north to south and
           about 80 meters from east to west at these latitudes
 
-        Wells is requested by name, because the CO-OPS listing reports only
-        the stations NOAA still operates.
+        Wells is requested by name, because the CO-OPS listing reports
+        only the stations NOAA still operates. Once the two listings
+        answer, every gauge and every station is read at once, on the pool
+        `Fetched.pool` opens, each thread through its own session.
 
         Returns:
             The table a rebuild would ship, beside the notices it
             gathered along the way.
         """
         carried  = cls.shipped() if shipped is None else shipped
-        gathered = [
-            carried.read_gauge(dataset)
-            for dataset in ErddapCatalog.from_service().maine
-        ]
-        wanted = dict.fromkeys([*CoopsRoster.from_service().maine, "8419317"])
+        datasets = ErddapCatalog.from_service().maine
+        wanted   = dict.fromkeys([*CoopsRoster.from_service().maine, "8419317"])
+
+        with Fetched.pool(len(datasets) + len(wanted)) as requests:
+            gathered, stations = map(
+                list,
+                (
+                    requests.map(carried.read_gauge, datasets),
+                    requests.map(CoopsStation.from_identifier, wanted)
+                )
+            )
 
         return cls(
             notices = [
@@ -178,7 +187,7 @@ class Catalog(BaseModel, extra="forbid"):
             stations = from_dicts(
                 [
                     *(row for row, _ in gathered),
-                    *(CoopsStation.from_identifier(each).row for each in wanted)
+                    *(station.row for station in stations)
                 ],
                 infer_schema_length = None
             ).sort(KEY)

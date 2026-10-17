@@ -92,7 +92,7 @@ export const LISTS: Readonly<Record<string, List>> = {
 }
 /**
  * The values a number's menu offers, each within what the option accepts and
- * together holding its default, beside how each reads.
+ * together holding its default where it takes one, beside how each reads.
  */
 export const PRESETS: Readonly<Record<string, Scale>> = {
   '--radius-m': {
@@ -142,7 +142,8 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
     ' of ', { blank: 'GAUGES' }, { flag: '--refresh', off: '', on: ' again', turns: false }, '.'
   ],
   'tidemark fetch swot': [
-    { lead: 'Fetch every SWOT pass' }, ' within reach of a gauge, ', { blank: '--threads' }, ' requests at a time.'
+    { lead: 'Fetch every SWOT pass' }, ' within reach of a gauge, sending ',
+    { blank: '--threads', labels: { '': 'all its' } }, ' requests at once.'
   ],
   'tidemark login aviso': [
     { flag: '--check', off: 'Log in to', on: 'Check the login for', turns: true },

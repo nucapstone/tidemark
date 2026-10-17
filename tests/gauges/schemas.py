@@ -1,8 +1,9 @@
 """
 Pins the record each service answers with, covering the request it sends,
-the session each thread sends it through and the refusals that session
-retries, the values it reads back, and what it does with an answer it cannot
-read, beside the codes each flag column pairs with a name.
+the session each thread sends it through, the refusals it sends again and
+the waits between, the pool its requests go through, the values it reads
+back, and what it does with an answer it cannot read, beside the codes each
+flag column pairs with a name.
 """
 
 from common.series       import utc
@@ -18,19 +19,27 @@ from common.services     import (
     coops_throttled,
     erddap_dataset,
     erddap_info,
-    hohonu_page
+    hohonu_page,
+    raised
 )
-from concurrent.futures import ThreadPoolExecutor
-from datetime           import datetime
-from inspect            import getmembers, isclass
-from pydantic           import BaseModel, ValidationError
-from pytest             import MonkeyPatch, approx, fixture, mark, param, raises
-from requests           import HTTPError
-from tenacity           import time, wait
+from concurrent.futures  import ThreadPoolExecutor
+from datetime            import datetime
+from inspect             import getmembers, isclass
+from pydantic            import BaseModel, ValidationError
+from pytest              import FixtureRequest, MonkeyPatch, approx, fixture, mark, param, raises
+from requests            import ConnectTimeout, ConnectionError as Unreachable, HTTPError, ReadTimeout
+from requests.exceptions import ChunkedEncodingError, SSLError
+from socket              import gaierror
+from ssl                 import SSLError as Untrusted
+from tenacity            import wait
+from threading           import Barrier
+from time                import monotonic
+from urllib.parse        import urlsplit
 
-from tidemark.gauges         import schemas
+from tidemark.gauges         import pacing, schemas
 from tidemark.gauges.catalog import Catalog
 from tidemark.gauges.frames  import KEY, QartodFlag, StationSchema
+from tidemark.gauges.pacing  import Pace
 from tidemark.gauges.schemas import (
     CoopsEntry,
     CoopsFetched,
@@ -43,6 +52,7 @@ from tidemark.gauges.schemas import (
     ErddapDataset,
     ErddapRecord,
     ErddapVariables,
+    Fetched,
     HohonuStation,
     Positioned
 )
@@ -50,17 +60,38 @@ from tidemark.geodesy.datums import Datum
 
 
 @fixture
+def limits(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[tuple[int, int]]:
+    """
+    Poses the process's limit on open files as the soft and hard pair a case
+    names through an indirect parameter, and records each limit a pool sets
+    in its place.
+
+    Returns:
+        The limits set, in the order they were set.
+    """
+    applied = []
+    monkeypatch.setattr(schemas, "getrlimit", lambda kind: request.param)
+    monkeypatch.setattr(schemas, "setrlimit", lambda kind, limit: applied.append(limit))
+
+    return applied
+
+
+@fixture
 def waited(monkeypatch: MonkeyPatch) -> list[float]:
     """
-    Records each wait a CO-OPS request would sleep through before it is sent
-    again, in place of sleeping.
+    Records each wait a refused request would sleep through before it is
+    sent again, and each wait before the CO-OPS inventory is asked again,
+    in place of sleeping, on a clock every pace reads that moves on by each
+    wait recorded, so a host reopens once its wait is recorded.
 
     Returns:
         The waits in the order they were drawn, in seconds.
     """
     waits: list[float] = []
-    monkeypatch.setattr(CoopsFetched.answered.retry, "sleep", waits.append)
+    started            = monotonic()
+    monkeypatch.setattr(Fetched.patience, "sleep", waits.append)
     monkeypatch.setattr(CoopsInventory.from_station.retry, "sleep", waits.append)
+    monkeypatch.setattr(pacing, "monotonic", lambda: started + sum(waits))
 
     return waits
 
@@ -283,7 +314,7 @@ def test_every_coops_record_sends_again_a_request_the_throttle_refuses(
 
 
 @mark.parametrize(
-    "answers, waits, refusal",
+    "answers, waits, message",
     [
         param(
             [coops_inventory()] * 3,
@@ -302,7 +333,7 @@ def test_every_coops_record_sends_again_a_request_the_throttle_refuses(
 def test_an_unreadable_or_empty_coops_inventory_raises_naming_its_address(
     answering : Answering,
     answers   : list[Answered],
-    refusal   : str,
+    message   : str,
     waited    : list[float],
     waits     : int
 ):
@@ -315,7 +346,7 @@ def test_an_unreadable_or_empty_coops_inventory_raises_naming_its_address(
     """
     answering(CoopsInventory, *answers)
 
-    with raises(HTTPError, match=f"service.test/asked {refusal}"):
+    with raises(HTTPError, match=f"service.test/asked {message}"):
         CoopsInventory.from_station("8419317")
 
     assert waited == [5.0] * waits
@@ -370,7 +401,7 @@ def test_a_dataset_measures_how_far_another_position_sits_from_its_own():
     assert dataset.apart_from(dataset) == 0
 
 
-@mark.parametrize("status", [param(404, id="missing"), param(500, id="broken")])
+@mark.parametrize("status", [param(404, id="missing"), param(400, id="malformed")])
 def test_a_refused_request_raises_before_any_field_is_read(
     answering : Answering,
     status    : int
@@ -595,89 +626,146 @@ def test_hohonu_station_reads_the_sensor_its_page_lists(
     assert HohonuStation.from_station("hohonu-246").sensed == expected
 
 
-def test_coops_roster_keeps_the_maine_stations(answering: Answering):
+def test_a_pool_for_no_request_still_holds_one_thread():
     """
-    Asserts that the roster reports the identifier of every Maine station in
-    ascending order and leaves every other state out.
+    Asserts that a pool opened for no request still runs one, since a pool
+    of no thread cannot be opened.
     """
-    answering(
-        CoopsRoster,
-        coops_listing(("8418150", "ME"), ("8423898", "NH"), ("8410140", "ME"))
-    )
-
-    assert CoopsRoster.from_service().maine == ["8410140", "8418150"]
-
-
-def test_each_record_asks_the_address_and_query_its_service_documents(
-    answering: Answering
-):
-    """
-    Asserts that each record requests the documented path with the query
-    that service needs and carries a timeout, since a request without one
-    can hang a rebuild indefinitely.
-    """
-    roster = answering(
-        CoopsRoster, coops_listing(("8418150", "ME"))
-    )
-    station = answering(CoopsStation, coops_station())
-    gauge   = answering(HohonuStation, hohonu_page())
-
-    CoopsRoster.from_service()
-    CoopsStation.from_identifier("8419317")
-    HohonuStation.from_station("hohonu-246")
-
-    assert roster.calls == [{
-        "timeout": 60,
-        "url": "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json",
-        "params": {"type": "waterlevels"}
-    }]
-    assert station.calls[0]["params"] == {"expand": "details,datums", "units": "metric"}
-    assert station.calls[0]["url"].endswith("/stations/8419317.json")
-    assert gauge.calls[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
+    with Fetched.pool(0) as pool:
+        assert pool.submit(int).result() == 0
 
 
 @mark.parametrize(
-    "answers, share, waits",
+    "record, answer",
     [
-        param(
-            [coops_throttled()] * 8,
-            0,
-            [15.0, 30.0, 60.0, 120.0, 120.0, 120.0, 120.0],
-            id = "still blocked"
-        ),
-        param(
-            [coops_throttled()] * 7,
-            1,
-            [30.0, 45.0, 75.0, 120.0, 120.0, 120.0],
-            id = "still blocked, the most jitter"
-        ),
-        param([Answered(status_code=403)], 0, [], id="another 403")
+        param(CoopsLevels, coops_throttled(), id="the coops throttle"),
+        param(ErddapRecord, Answered(status_code=429), id="an erddap 429"),
+        param(HohonuStation, Answered(status_code=503), id="a hohonu 503")
     ]
 )
-def test_a_coops_request_the_throttle_refuses_is_sent_again_after_a_growing_wait(
+def test_a_refused_request_is_sent_again_once_its_host_reopens_ten_times_at_most(
+    answer      : Answered,
     answering   : Answering,
-    answers     : list[Answered],
     monkeypatch : MonkeyPatch,
-    share       : float,
-    waited      : list[float],
-    waits       : list[float]
+    record      : type[Fetched],
+    waited      : list[float]
 ):
     """
-    Asserts that a request the CO-OPS throttle keeps refusing with its 403
-    is sent again after each wait until the next would end 10 minutes or
-    more after the first attempt, when the refusal raises, whereas a 403
-    without the throttle's header raises at once. Each wait starts at 15 s
-    and doubles, lengthened by up to 15 s drawn at random and never longer
-    than 2 minutes.
+    Asserts that a request its service keeps refusing is sent again each
+    time its host reopens, the host closing for a wait drawn from a window
+    that starts at 1 s and doubles with each refusal up to 2 minutes, and
+    that its tenth refusal raises, the same for every service, which takes
+    the tenth answer the stand-in holds and no eleventh.
     """
-    session = answering(CoopsLevels, *answers)
-    monkeypatch.setattr(time, "monotonic", lambda: sum(waited))
-    monkeypatch.setattr(wait.random, "uniform", lambda low, high: high * share)
+    answering(record, *[answer] * 10)
+    monkeypatch.setattr(wait.random, "uniform", lambda low, high: high)
 
-    with raises(HTTPError, match="403"):
-        CoopsLevels.answered(CoopsLevels.service)
+    with raises(HTTPError, match=str(answer.status_code)):
+        record.answered(record.service)
 
-    assert (waited, len(session.calls)) == (waits, len(answers))
+    assert waited == [1, 2, 4, 8, 16, 32, 64, 120, 120]
+
+
+@mark.usefixtures("waited")
+def test_a_request_whose_connection_the_service_dropped_is_sent_again(
+    answering: Answering
+):
+    """
+    Asserts that a request whose connection the service dropped is sent
+    again and read from its second answer.
+    """
+    session = answering(
+        ErddapRecord,
+        raised(Unreachable("reset"), over=ConnectionResetError()),
+        Answered(text="answered")
+    )
+
+    assert ErddapRecord.answered(ErddapRecord.service).text == "answered"
+    assert len(session.calls) == 2
+
+
+@mark.parametrize(
+    "record, error, refused",
+    [
+        *(
+            param(
+                ErddapRecord,
+                Answered(status_code=status).refusal,
+                True,
+                id = f"{status}"
+            )
+            for status in (429, 500, 502, 503, 504)
+        ),
+        param(ErddapRecord, Answered(status_code=404).refusal, False, id="404"),
+        param(ErddapRecord, Answered(status_code=403).refusal, False, id="403"),
+        param(
+            ErddapRecord,
+            coops_throttled().refusal,
+            False,
+            id = "the coops throttle at the erddap"
+        ),
+        param(
+            CoopsLevels,
+            coops_throttled().refusal,
+            True,
+            id = "the coops throttle"
+        ),
+        param(
+            CoopsLevels,
+            Answered(status_code=403).refusal,
+            False,
+            id = "another coops 403"
+        ),
+        param(
+            CoopsInventory,
+            Answered(status_code=504).refusal,
+            True,
+            id = "a coops 504"
+        ),
+        param(ErddapRecord, ReadTimeout(), True, id="read timeout"),
+        param(ErddapRecord, ConnectTimeout(), True, id="connect timeout"),
+        param(ErddapRecord, ChunkedEncodingError(), True, id="cut short"),
+        param(
+            ErddapRecord,
+            raised(Unreachable(), over=ConnectionResetError()),
+            True,
+            id = "reset"
+        ),
+        param(
+            ErddapRecord,
+            raised(Unreachable(), over=ConnectionRefusedError()),
+            True,
+            id = "refused"
+        ),
+        param(
+            ErddapRecord,
+            raised(Unreachable(), over=gaierror()),
+            False,
+            id = "unresolved"
+        ),
+        param(
+            ErddapRecord,
+            raised(SSLError(), over=Untrusted()),
+            False,
+            id = "untrusted"
+        ),
+        param(ErddapRecord, ValueError(), False, id="another error")
+    ]
+)
+def test_each_record_reads_which_failures_a_later_attempt_may_pass(
+    error   : BaseException,
+    record  : type[Fetched],
+    refused : bool
+):
+    """
+    Asserts that a record retries the statuses its service answers past what
+    it accepts, while it is busy, or while its front end fails, a timeout, a
+    body cut short, and a connection the service refused or dropped, whereas
+    a status no attempt changes, a host the machine cannot resolve, and a
+    certificate it cannot trust are not, and that only a CO-OPS record reads
+    the CO-OPS throttle's 403 as a refusal to retry.
+    """
+    assert record.refused(error) is refused
 
 
 @mark.parametrize(
@@ -729,53 +817,6 @@ def test_a_dataset_names_the_series_columns_it_publishes(
     answering(ErddapVariables, erddap_info(flagged=flagged, platform=platform))
 
     assert ErddapVariables.from_dataset("Greenstream_tide_ME_BKS").series == expected
-
-
-def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
-    answering: Answering
-):
-    """
-    Asserts that the listing searches the server by the CF standard name
-    every water level on it carries rather than by a pattern the dataset ids
-    follow, reads each one it found out of `allDatasets`, and keeps only the
-    Maine gauges.
-
-    The search answers with a Maine gauge beside a New Hampshire one, so the
-    Maine subset has something to leave out, and `allDatasets` answers with
-    a third the search never found, so the filter has something to drop.
-    """
-    listing = "\n".join(
-        [
-            "minLatitude,minLongitude,institution,title,datasetID",
-            "degrees_north,degrees_east,,,",
-            "43.8943,-69.8148,Gulf of Maine Research Institute,"
-            '"Maine Maritime Museum, Bath, Maine",Hohonu_tide_Bath_ME',
-            "43.0921,-70.8644,Gulf of Maine Research Institute,"
-            '"Adams Point, NH tide gauge",Hohonu_tide_Adams_Point_NH',
-            "43.8943,-69.8148,Gulf of Maine Research Institute,"
-            '"Maine Maritime Museum, Bath, Maine",Hohonu_temperature_Bath_ME'
-        ]
-    )
-    server = answering(
-        ErddapCatalog,
-        Answered(
-            content = b"\n".join(
-                [
-                    b"griddap,Dataset ID", b",Hohonu_tide_Bath_ME",
-                    b",Hohonu_tide_Adams_Point_NH"
-                ]
-            )
-        ),
-        Answered(content=listing.encode())
-    )
-    carried = ErddapCatalog.from_service()
-
-    assert "sea_surface_height_above_geopotential_datum" in server.calls[0]["url"]
-    assert "allDatasets" in server.calls[1]["url"]
-    assert [dataset.identifier for dataset in carried.datasets] == [
-        "Hohonu_tide_Bath_ME", "Hohonu_tide_Adams_Point_NH"
-    ]
-    assert [dataset.identifier for dataset in carried.maine] == ["Hohonu_tide_Bath_ME"]
 
 
 @mark.parametrize(
@@ -859,43 +900,106 @@ def test_each_description_sits_on_the_field_it_documents(
     assert says in record.model_fields[field].description
 
 
-def test_the_session_carries_this_project_in_its_user_agent():
+def test_a_refused_request_to_a_host_silent_for_ten_minutes_raises_at_once(
+    answering   : Answering,
+    monkeypatch : MonkeyPatch,
+    waited      : list[float]
+):
     """
-    Asserts that the session every record's requests share on one thread
-    identifies this project, which the Hohonu dashboard needs, since it
-    refuses the `User-Agent` a bare Python client sends, and that every
-    record reads the same session rather than opening one of its own.
+    Asserts that a request refused by a host that has answered nothing for
+    10 minutes raises at once rather than waiting for the host to reopen.
     """
-    assert CoopsRoster.connection() is HohonuStation.connection()
-    assert "tidemark" in HohonuStation.connection().headers["User-Agent"]
+    monkeypatch.setattr(pacing, "monotonic", lambda: 600)
+    Pace.paces[urlsplit(ErddapRecord.service).netloc] = Pace(answered=0)
+    session = answering(ErddapRecord, Answered(status_code=503))
+
+    with raises(HTTPError, match="503"):
+        ErddapRecord.answered(ErddapRecord.service)
+
+    assert (waited, len(session.calls)) == ([], 1)
 
 
-def test_the_session_is_one_per_thread():
+def test_coops_roster_keeps_the_maine_stations(answering: Answering):
     """
-    Asserts that each thread reads a session of its own, so two workers of
-    a fetch never share one, while one thread reads the same session each
-    time.
+    Asserts that the roster reports the identifier of every Maine station in
+    ascending order and leaves every other state out.
     """
-    with ThreadPoolExecutor(2) as workers:
-        threaded = workers.submit(ErddapRecord.connection).result()
-
-    assert ErddapRecord.connection() is ErddapRecord.connection()
-    assert threaded is not ErddapRecord.connection()
-
-
-def test_the_session_retries_a_429_as_long_as_the_server_asks():
-    """
-    Asserts that the session retries a request the server refuses with a
-    429, the status ERDDAP answers past the requests it accepts from one
-    address, waiting as long as the server's `Retry-After` header asks.
-    """
-    retry = (
-        ErddapRecord.connection()
-                    .get_adapter("https://data.neracoos.org").max_retries
+    answering(
+        CoopsRoster,
+        coops_listing(("8418150", "ME"), ("8423898", "NH"), ("8410140", "ME"))
     )
 
-    assert retry.is_retry("GET", 429)
-    assert retry.respect_retry_after_header
+    assert CoopsRoster.from_service().maine == ["8410140", "8418150"]
+
+
+@mark.parametrize(
+    ("requests", "limits", "raised"),
+    [
+        (64, (256, 10_000), []),
+        (512, (256, 10_000), [(1152, 10_000)]),
+        (512, (256, 1000), [(1000, 1000)]),
+        (512, (4096, 10_000), [])
+    ],
+    ids      = ["the default fits", "raised", "held to the hard limit", "already high"],
+    indirect = ["limits"]
+)
+def test_a_pool_raises_the_soft_limit_on_open_files_where_its_requests_need_it(
+    limits   : list[tuple[int, int]],
+    raised   : list[tuple[int, int]],
+    requests : int
+):
+    """
+    Asserts that a pool raises the process's soft limit on open files to two
+    for each request it sends and 128 more, no further than the hard limit,
+    and leaves a limit already that high as it stands.
+    """
+    Fetched.pool(requests).shutdown()
+
+    assert limits == raised
+
+
+@mark.parametrize("requests", [1, 24])
+def test_a_pool_holds_a_thread_for_each_request_so_all_are_in_flight_at_once(
+    requests: int
+):
+    """
+    Asserts that a pool runs every request it is opened for at once, each
+    waiting until every other has started before any finishes.
+    """
+    met = Barrier(requests, timeout=10)
+
+    with Fetched.pool(requests) as pool:
+        waits = [pool.submit(met.wait) for _ in range(requests)]
+
+    assert sorted(each.result() for each in waits) == list(range(requests))
+
+
+def test_each_record_asks_the_address_and_query_its_service_documents(
+    answering: Answering
+):
+    """
+    Asserts that each record requests the documented path with the query
+    that service needs and carries a timeout, since a request without one
+    can hang a rebuild indefinitely.
+    """
+    roster = answering(
+        CoopsRoster, coops_listing(("8418150", "ME"))
+    )
+    station = answering(CoopsStation, coops_station())
+    gauge   = answering(HohonuStation, hohonu_page())
+
+    CoopsRoster.from_service()
+    CoopsStation.from_identifier("8419317")
+    HohonuStation.from_station("hohonu-246")
+
+    assert roster.calls == [{
+        "timeout": 60,
+        "url": "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json",
+        "params": {"type": "waterlevels"}
+    }]
+    assert station.calls[0]["params"] == {"expand": "details,datums", "units": "metric"}
+    assert station.calls[0]["url"].endswith("/stations/8419317.json")
+    assert gauge.calls[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
 
 
 @mark.network
@@ -935,3 +1039,105 @@ def test_a_catalog_the_erddap_answers_with_a_page_raises_naming_it(
 
     with raises(HTTPError, match="answered <html>Down for maintenance</html>"):
         ErddapCatalog.from_service()
+
+
+@mark.parametrize(
+    "header, slept",
+    [
+        param("30", 30.5, id="seconds"),
+        param("Wed, 21 Oct 2015 07:28:00 GMT", 0.5, id="a date passed")
+    ]
+)
+def test_a_refusal_closes_its_host_as_long_as_its_retry_after_header_asks(
+    answering   : Answering,
+    header      : str,
+    monkeypatch : MonkeyPatch,
+    slept       : float,
+    waited      : list[float]
+):
+    """
+    Asserts that a request refused with a `Retry-After` header is sent again
+    once its host reopens after the wait the header asks for, in seconds or
+    until a date, lengthened by the wait drawn from the window, here half of
+    its first second.
+    """
+    session = answering(
+        ErddapRecord,
+        Answered(headers={"Retry-After": header}, status_code=429),
+        Answered(text="answered")
+    )
+    monkeypatch.setattr(wait.random, "uniform", lambda low, high: high / 2)
+
+    assert ErddapRecord.answered(ErddapRecord.service).text == "answered"
+    assert (waited, len(session.calls)) == ([slept], 2)
+
+
+def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
+    answering: Answering
+):
+    """
+    Asserts that the listing searches the server by the CF standard name
+    every water level on it carries rather than by a pattern the dataset ids
+    follow, reads each one it found out of `allDatasets`, and keeps only the
+    Maine gauges.
+
+    The search answers with a Maine gauge beside a New Hampshire one, so the
+    Maine subset has something to leave out, and `allDatasets` answers with
+    a third the search never found, so the filter has something to drop.
+    """
+    listing = "\n".join(
+        [
+            "minLatitude,minLongitude,institution,title,datasetID",
+            "degrees_north,degrees_east,,,",
+            "43.8943,-69.8148,Gulf of Maine Research Institute,"
+            '"Maine Maritime Museum, Bath, Maine",Hohonu_tide_Bath_ME',
+            "43.0921,-70.8644,Gulf of Maine Research Institute,"
+            '"Adams Point, NH tide gauge",Hohonu_tide_Adams_Point_NH',
+            "43.8943,-69.8148,Gulf of Maine Research Institute,"
+            '"Maine Maritime Museum, Bath, Maine",Hohonu_temperature_Bath_ME'
+        ]
+    )
+    server = answering(
+        ErddapCatalog,
+        Answered(
+            content = b"\n".join(
+                [
+                    b"griddap,Dataset ID", b",Hohonu_tide_Bath_ME",
+                    b",Hohonu_tide_Adams_Point_NH"
+                ]
+            )
+        ),
+        Answered(content=listing.encode())
+    )
+    carried = ErddapCatalog.from_service()
+
+    assert "sea_surface_height_above_geopotential_datum" in server.calls[0]["url"]
+    assert "allDatasets" in server.calls[1]["url"]
+    assert [dataset.identifier for dataset in carried.datasets] == [
+        "Hohonu_tide_Bath_ME", "Hohonu_tide_Adams_Point_NH"
+    ]
+    assert [dataset.identifier for dataset in carried.maine] == ["Hohonu_tide_Bath_ME"]
+
+
+def test_the_session_carries_this_project_in_its_user_agent():
+    """
+    Asserts that the session every record's requests share on one thread
+    identifies this project, which the Hohonu dashboard needs, since it
+    refuses the `User-Agent` a bare Python client sends, and that every
+    record reads the same session rather than opening one of its own.
+    """
+    assert CoopsRoster.connection() is HohonuStation.connection()
+    assert "tidemark" in HohonuStation.connection().headers["User-Agent"]
+
+
+def test_the_session_is_one_per_thread():
+    """
+    Asserts that each thread reads a session of its own, so two workers of
+    a fetch never share one, while one thread reads the same session each
+    time.
+    """
+    with ThreadPoolExecutor(2) as workers:
+        threaded = workers.submit(ErddapRecord.connection).result()
+
+    assert ErddapRecord.connection() is ErddapRecord.connection()
+    assert threaded is not ErddapRecord.connection()

@@ -568,8 +568,6 @@ class ErddapRanges(Ranges):
             ArrowInvalid : When the answer is not Parquet.
             HTTPError    : When the server refuses the query, as
                            `ErddapRequest.save` sets out.
-            RetryError   : When the server still answers a status the
-                           session retries once its last retry has run.
         """
         partial = self.unfinished(span)
         request.save(span, partial)
@@ -618,8 +616,6 @@ class ErddapRanges(Ranges):
             ArrowInvalid : When the answer is not Parquet.
             HTTPError    : When the server refuses the query, as
                            `ErddapRequest.save` sets out.
-            RetryError   : When the server still answers a status the
-                           session retries once its last retry has run.
         """
         self.prepare(request)
         request.save(asked, self.unfinished(asked))

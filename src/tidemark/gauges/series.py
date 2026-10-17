@@ -6,20 +6,21 @@ stakeholder provides for the same gauge. `tidemark fetch gauges`, which the
 `load_series` in `tidemark.gauges.catalog` reads it.
 """
 
-from collections.abc import Iterable, Mapping
-from datetime        import date, datetime, timedelta
-from functools       import cached_property
-from pathlib         import Path
-from polars          import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, col, concat
-from polars          import datetime as instant_from, lit, read_csv, read_parquet
-from pyarrow.parquet import write_table
-from pydantic        import BaseModel, Field
-from pydantic_core   import to_json
-from requests        import HTTPError
-from typing          import ClassVar, Self
+from collections.abc    import Iterable, Mapping
+from concurrent.futures import Executor, Future
+from datetime           import date, datetime, timedelta
+from functools          import cached_property
+from pathlib            import Path
+from polars             import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, col, concat
+from polars             import datetime as instant_from, lit, read_csv, read_parquet
+from pyarrow.parquet    import write_table
+from pydantic           import BaseModel, Field
+from pydantic_core      import to_json
+from requests           import HTTPError
+from typing             import ClassVar, Self
 
 from tidemark.gauges.frames    import Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
-from tidemark.gauges.ranges    import ErddapRanges, Extent, Range, Ranges, Tally
+from tidemark.gauges.ranges    import ErddapRanges, Range, Ranges, Tally
 from tidemark.gauges.schemas   import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
 from tidemark.geodesy.datums   import Datum
 from tidemark.pipeline.config  import Days, Identifier, Names
@@ -135,10 +136,8 @@ class CoopsRequest(Request):
         query beside `provenance`.
 
         Raises:
-            HTTPError  : When the Data API refuses the query, as
-                         `CoopsLevels.table` sets out.
-            RetryError : When the Data API still answers a status the
-                         session retries once its last retry has run.
+            HTTPError: When the Data API refuses the query, as
+                       `CoopsLevels.table` sets out.
         """
         query    = self.query(covered)
         table    = CoopsLevels.table("Date Time", **query)
@@ -208,11 +207,10 @@ class ErddapRequest(Request):
         matches.
 
         Raises:
-            HTTPError  : When the server refuses the query for any reason
-                         but an empty range or a status the session retries,
-                         such as a dataset id it does not carry.
-            RetryError : When the server still answers a status the session
-                         retries once its last retry has run.
+            HTTPError: When the server refuses the query for any reason
+                       but an empty range, such as a dataset id it does
+                       not carry, or still refuses once `Fetched.patience`
+                       stops, as `Fetched.answered` sets out.
         """
         try:
             path.write_bytes(ErddapRecord.answered(self.url(covered)).content)
@@ -238,10 +236,8 @@ class ErddapRequest(Request):
             names, and no row at all where no reading matches.
 
         Raises:
-            HTTPError  : When the server refuses the query for any reason
-                         but an empty range, as `save` sets out.
-            RetryError : When the server still answers a status the session
-                         retries once its last retry has run.
+            HTTPError: When the server refuses the query for any reason but
+                       an empty range, as `save` sets out.
         """
         # ERDDAP 2.30 answers an `orderBy` filter's Parquet query with an empty body.
         address = self.url(covered, "csv")
@@ -654,18 +650,18 @@ class CoopsSeries(Series):
         """
         return CoopsRequest(station=self.coops_id)
 
-    def fetched(self, month: Range) -> Extent | None:
+    def asked(self, month: Range, provenance: Mapping[str, object]) -> Range:
         """
-        Saves the Data API's answer to `month` as a range the station's
-        directory holds, as `Ranges.keep` sets out.
+        Writes the Data API's answer to `month` under the name
+        `Ranges.unfinished` gives it, its footer recording `provenance`, as
+        `CoopsRequest.save` sets out.
 
         Returns:
-            How many readings the answer holds and the instants of its first
-            and newest, or `None` where the answer was set aside.
+            `month`, once its answer is written, which `save` keeps.
         """
-        self.request.save(month, self.ranges.unfinished(month), self.provenance)
+        self.request.save(month, self.ranges.unfinished(month), provenance)
 
-        return self.ranges.keep(month)
+        return month
 
     def lags(self, instant: datetime) -> bool:
         """
@@ -746,34 +742,36 @@ class CoopsSeries(Series):
         self.means.write_parquet(partial)
         partial.replace(self.means_file)
 
-    def save(self, months: Iterable[Range]) -> str:
+    def save(self, answers: Iterable[Future[Range]]) -> str:
         """
-        Asks the Data API for each of `months` in turn, oldest first, once
-        the station's directory is readied for the series' request, and
-        saves each answer as a range the directory holds, so a fetch that
-        stops partway leaves every month before the one it stopped on in
-        place, and then records the monthly means as `record` sets out.
+        Keeps each month `sent` asked for as a range the station's directory
+        holds, oldest first, as `Ranges.keep` sets out, once its answer
+        is written, whatever order the answers land in, and then records
+        the monthly means as `record` sets out. A refused month stops the
+        keeping there, so every month before it stays in place and none
+        after it.
+
+        Args:
+            answers: The months `sent` returns, in the order it returns
+                     them.
 
         Returns:
             The line `tidemark fetch gauges` prints for this station, naming
             how many readings the answers hold and the days its ranges now
-            hold readings over, or that it found nothing new where `months`
+            hold readings over, or that it found nothing new where `answers`
             holds none.
 
         Raises:
-            HTTPError  : When the Data API refuses a month, as
-                         `CoopsLevels.table` sets out.
-            RetryError : When the Data API still answers a status the
-                         session retries once its last retry has run.
+            HTTPError: When the Data API refuses a month, as
+                       `CoopsLevels.table` sets out.
         """
-        self.ranges.prepare(self.request)
-        answers = [self.fetched(month) for month in months]
+        kept = [self.ranges.keep(answer.result()) for answer in answers]
         self.record()
 
-        if not answers:
+        if not kept:
             return self.unchanged
 
-        return self.counted(sum(answer.rows for answer in answers if answer))
+        return self.counted(sum(each.rows for each in kept if each))
 
     def seed(self, staged: Path) -> int:
         """
@@ -806,6 +804,21 @@ class CoopsSeries(Series):
             means.rename(self.means_file)
 
         return self.ranges.take(unpacked)
+
+    def sent(self, months: Iterable[Range], requests: Executor) -> list[Future[Range]]:
+        """
+        Readies the station's directory for the series' request and then
+        sends every one of `months` to the Data API through `requests` at
+        once, as far as the host's `Pace` takes them, as `asked` writes its
+        answer, with the provenance read once here.
+
+        Returns:
+            Each month's request, in the order of `months`, which `save`
+            keeps.
+        """
+        self.ranges.prepare(self.request)
+
+        return [requests.submit(self.asked, month, self.provenance) for month in months]
 
 
 class ErddapSeries(Series):
@@ -935,8 +948,6 @@ class ErddapSeries(Series):
                            set out.
             HTTPError    : When the server refuses a query the columns the
                            information table names do not explain.
-            RetryError   : When the server still answers a status the
-                           session retries once its last retry has run.
         """
         now      = Range.now()
         recorded = ErddapRequest.recorded(self.directory)

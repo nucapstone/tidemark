@@ -4,32 +4,35 @@ the NERACOOS ERDDAP for from what the gauge holds, the ranges it joins on
 disk, the columns it asks for, where each answer lands and which ranges it
 replaces, what an empty range, a refused query, and an answer that is not
 Parquet leave behind, the months a NOAA station asks NOAA's CO-OPS Data API
-for and what each one saves, and the frame the saved ranges and a provided
-file make together.
+for, what each one saves, and the order its answers are kept in whatever
+order they land, and the frame the saved ranges and a provided file make
+together.
 """
 
-from collections.abc import Callable, Sequence
-from common.series   import saved, saved_levels, utc, whole_month
-from common.services import Answered, Answering, CoopsReading, HOURLY, PRELIMINARY, VERIFIED, coops_inventory
-from common.services import coops_levels, coops_means, erddap_info, erddap_nothing, erddap_readings, erddap_refusal
-from common.services import erddap_series, erddap_tally
-from datetime        import date, datetime, timedelta
-from json            import dumps
-from operator        import attrgetter
-from pathlib         import Path
-from polars          import DataFrame, Expr, col, read_parquet, read_parquet_metadata
-from pyarrow         import ArrowInvalid
-from pyarrow.parquet import read_metadata
-from pydantic        import ValidationError
-from pydantic_core   import from_json
-from pytest          import FixtureRequest, fixture, mark, param, raises
-from requests        import HTTPError
-from subprocess      import check_output
-from time_machine    import TimeMachineFixture
-from urllib.parse    import unquote
+from collections.abc    import Callable, Iterator, Mapping, Sequence
+from common.series      import saved, saved_levels, utc, whole_month
+from common.services    import Answered, Answering, CoopsReading, HOURLY, PRELIMINARY, VERIFIED, coops_inventory
+from common.services    import coops_levels, coops_means, erddap_info, erddap_nothing, erddap_readings, erddap_refusal
+from common.services    import erddap_series, erddap_tally
+from concurrent.futures import ThreadPoolExecutor
+from datetime           import date, datetime, timedelta
+from json               import dumps
+from operator           import attrgetter
+from pathlib            import Path
+from polars             import DataFrame, Expr, col, read_parquet, read_parquet_metadata
+from pyarrow            import ArrowInvalid
+from pyarrow.parquet    import read_metadata
+from pydantic           import ValidationError
+from pydantic_core      import from_json
+from pytest             import FixtureRequest, MonkeyPatch, fixture, mark, param, raises
+from requests           import HTTPError
+from subprocess         import check_output
+from threading          import Event
+from time_machine       import TimeMachineFixture
+from urllib.parse       import unquote
 
 from tidemark.gauges.frames   import KEY, SeriesSchema
-from tidemark.gauges.ranges   import Range, Tally
+from tidemark.gauges.ranges   import Extent, Range, Ranges, Tally
 from tidemark.gauges.schemas  import CoopsInventory, CoopsLevels, ErddapRecord
 from tidemark.gauges.series   import CoopsRequest, CoopsSeries, ErddapRequest, ErddapSeries, Series
 from tidemark.geodesy.datums  import Datum
@@ -59,6 +62,17 @@ def frozen(time_machine: TimeMachineFixture) -> datetime:
     time_machine.move_to(instant, tick=False)
 
     return instant
+
+
+@fixture
+def in_turn() -> Iterator[ThreadPoolExecutor]:
+    """
+    Sends a NOAA station's months one at a time, in the order they were
+    asked for, so each answer a stand-in gives in turn reaches the month a
+    case poses it for.
+    """
+    with ThreadPoolExecutor(1) as pool:
+        yield pool
 
 
 @fixture
@@ -694,6 +708,7 @@ def test_a_fetch_whose_columns_the_erddap_refuses_asks_for_the_whole_series_agai
 
 def test_a_noaa_fetch_asking_for_no_month_says_it_found_nothing_new(
     answering : Answering,
+    in_turn   : ThreadPoolExecutor,
     portland  : CoopsSeries
 ):
     """
@@ -709,36 +724,103 @@ def test_a_noaa_fetch_asking_for_no_month_says_it_found_nothing_new(
     )
     session = answering(CoopsLevels, coops_means())
 
-    assert portland.save([]) == (
+    assert portland.save(portland.sent([], in_turn)) == (
         "Found nothing new for NWLON_8418150, holding readings from 2025-03-31 to "
         "2025-03-31"
     )
     assert [call["params"]["product"] for call in session.calls] == ["monthly_mean"]
 
 
+def test_a_noaa_fetch_keeps_its_months_oldest_first_whatever_order_they_land_in(
+    answering   : Answering,
+    monkeypatch : MonkeyPatch,
+    portland    : CoopsSeries
+):
+    """
+    Asserts that a fetch sending two months at once keeps the older first
+    where the newer one's answer lands first, holding both once it ends and
+    counting every reading either holds.
+    """
+    may, june            = whole_month(2025, 5), whole_month(2025, 6)
+    asking               = CoopsSeries.asked
+    keeping              = Ranges.keep
+    newer                = Event()
+    landed : list[Range] = []
+    kept   : list[Range] = []
+
+    def asked(
+        self       : CoopsSeries,
+        month      : Range,
+        provenance : Mapping[str, object]
+    ) -> Range:
+        """
+        Holds May's request until June's answer has landed, then records
+        each month as its answer lands.
+        """
+        if month == may:
+            newer.wait(10)
+
+        try:
+            return asking(self, month, provenance)
+        finally:
+            landed.append(month)
+            if month == june:
+                newer.set()
+
+    def keep(self: Ranges, asked: Range) -> Extent | None:
+        """
+        Records each month as it is kept.
+        """
+        kept.append(asked)
+
+        return keeping(self, asked)
+
+    answering(
+        CoopsLevels,
+        coops_levels(("2025-06-01 00:00", 0.3, "v")),
+        coops_levels(("2025-05-01 00:00", 0.2, "v")),
+        coops_means()
+    )
+    monkeypatch.setattr(CoopsSeries, "asked", asked)
+    monkeypatch.setattr(Ranges, "keep", keep)
+
+    with ThreadPoolExecutor(2) as pool:
+        line = portland.save(portland.sent([may, june], pool))
+
+    assert (
+        landed, kept, portland.ranges.held
+    ) == ([june, may], [may, june], [may, june])
+    assert line.startswith("Fetched 2 readings of NWLON_8418150")
+
+
 def test_a_noaa_fetch_refused_partway_keeps_each_month_saved_before(
     answering : Answering,
+    in_turn   : ThreadPoolExecutor,
     portland  : CoopsSeries
 ):
     """
     Asserts that a fetch the Data API refuses on its second month raises
-    with the first month already saved as a range, so the next fetch asks
-    again from the newest reading held.
+    with the first month already saved as a range and the third, answered
+    after the refusal, left unkept, so the next fetch asks again from the
+    newest reading held.
     """
     answering(
         CoopsLevels,
         coops_levels(("2025-05-01 00:00", 0.2, "v")),
-        Answered(status_code=403, text='{"message":"Forbidden"}')
+        Answered(status_code=403, text='{"message":"Forbidden"}'),
+        coops_levels(("2025-07-01 00:00", 0.3, "v"))
     )
+    months = [whole_month(2025, 5), whole_month(2025, 6), whole_month(2025, 7)]
 
     with raises(HTTPError, match="403"):
-        portland.save([whole_month(2025, 5), whole_month(2025, 6)])
+        portland.save(portland.sent(months, in_turn))
 
     assert portland.ranges.held == [whole_month(2025, 5)]
 
 
 def test_a_noaa_fetch_saves_each_month_it_asks_for(
     answering : Answering,
+    in_turn   : ThreadPoolExecutor,
     portland  : CoopsSeries
 ):
     """
@@ -755,9 +837,9 @@ def test_a_noaa_fetch_saves_each_month_it_asks_for(
         coops_means((2025, 3, 0.225))
     )
 
-    assert portland.save(
-        [whole_month(2025, 3), whole_month(2025, 4), whole_month(2025, 5)]
-    ) == (
+    months = [whole_month(2025, 3), whole_month(2025, 4), whole_month(2025, 5)]
+
+    assert portland.save(portland.sent(months, in_turn)) == (
         "Fetched 3 readings of NWLON_8418150, holding readings from 2025-03-01 to "
         "2025-05-01"
     )
@@ -832,6 +914,7 @@ def test_a_noaa_month_holding_no_reading_is_saved_as_an_empty_series(
 
 def test_a_noaa_month_reads_each_flag_into_its_own_column(
     answering : Answering,
+    in_turn   : ThreadPoolExecutor,
     portland  : CoopsSeries
 ):
     """
@@ -844,7 +927,7 @@ def test_a_noaa_month_reads_each_flag_into_its_own_column(
         coops_levels(("2025-06-01 00:00", 1.5, "p"), flags="3,1,0,1"),
         coops_means()
     )
-    portland.save([whole_month(2025, 6)])
+    portland.save(portland.sent([whole_month(2025, 6)], in_turn))
 
     assert read_parquet(portland.directory / whole_month(2025, 6).name).select(
         "coops_outliers_or_inferred",
@@ -2117,6 +2200,7 @@ def test_a_series_reads_the_fill_value_the_server_wrote_as_an_empty_elevation(
 def test_a_noaa_month_answered_with_an_error_raises_and_saves_nothing(
     answer    : Answered,
     answering : Answering,
+    in_turn   : ThreadPoolExecutor,
     named     : str,
     portland  : CoopsSeries
 ):
@@ -2128,7 +2212,7 @@ def test_a_noaa_month_answered_with_an_error_raises_and_saves_nothing(
     answering(CoopsLevels, answer)
 
     with raises(HTTPError, match=named):
-        portland.save([whole_month(2025, 6)])
+        portland.save(portland.sent([whole_month(2025, 6)], in_turn))
 
     assert portland.ranges.held == []
 

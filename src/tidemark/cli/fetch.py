@@ -4,7 +4,7 @@ source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, and the
 `data:fetch:swot` task runs `tidemark fetch swot`.
 """
 
-from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
+from concurrent.futures import Future, ProcessPoolExecutor
 from cyclopts           import Parameter
 from datetime           import timedelta
 from math               import ceil
@@ -20,6 +20,7 @@ from tidemark.cli.login          import logging_in
 from tidemark.credentials.logins import EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.ranges      import Range
+from tidemark.gauges.schemas     import Fetched
 from tidemark.gauges.series      import CoopsSeries
 from tidemark.storage.releases   import Pack
 from tidemark.swot.schemas       import Listing, Subset, Tally
@@ -71,8 +72,8 @@ def estimated(months: int) -> str:
     NOAA's CO-OPS Data API, naming about how long they take against the
     CO-OPS throttle.
     """
-    # A whole fetch of every NOAA station takes about 980 s for its 1,561 months.
-    minutes = ceil(months * timedelta(seconds=980) / 1561 / timedelta(minutes=1))
+    # A whole fetch of every NOAA station takes about 674 s for its 1,561 months.
+    minutes = ceil(months * timedelta(seconds=674) / 1561 / timedelta(minutes=1))
 
     return (
         f"Fetching {months:,} {'month' if months == 1 else 'months'} from NOAA's "
@@ -104,7 +105,7 @@ def gauges(
     """
     Fetches each gauge's water level series into `data/gauges/`, from its
     first reading to now, every NOAA station's from NOAA's CO-OPS Data API
-    and every other gauge's from the NERACOOS ERDDAP two at a time.
+    and every other gauge's from the NERACOOS ERDDAP, every gauge at once.
 
     For a gauge already holding part of its series, it compares the ERDDAP's
     tally of each month, and then of each day from the first month that
@@ -127,16 +128,20 @@ def gauges(
     or is still operated with its newest reading more than a week old, or
     under `--refresh`, it then prints how many months it fetches from NOAA
     and about how long they take. Each NOAA station is fetched a calendar
-    month at a time, every station at once, each request sent again after
-    a growing wait wherever the CO-OPS throttle refuses it, asking for each
+    month at a time, every month of every station at once, asking for each
     month the inventory lists that the station lacks, that falls past its
     newest reading, that NOAA has verified or revised since it was fetched,
-    or, at a station NOAA still operates, that is still preliminary. A
-    terminal shows a bar for each NOAA station counting its months. A
-    NOAA station's months hold its elevation above its station datum as
-    `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor,
-    above mean lower low water, beside `sigma_meters`, the four `coops_`
-    flags, and `verified`, which every other gauge leaves empty.
+    or, at a station NOAA still operates, that is still preliminary, and
+    keeping each station's months oldest first, whatever order they land in.
+    A request any service refuses as too many, as busy, or by dropping the
+    connection, the CO-OPS throttle's 403 among them, is sent again once its
+    host reopens, every request to that host held back while it is closed
+    and fewer taken at once after each refusal. A terminal shows a bar for
+    each NOAA station counting its months. A NOAA station's months hold its
+    elevation above its station datum as `stnd_meters`, which the series
+    reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside
+    `sigma_meters`, the four `coops_` flags, and `verified`, which every
+    other gauge leaves empty.
 
     Prints one line for each gauge, every gauge fetched from the ERDDAP
     ahead of every NOAA station, each in the order the gauges were named or
@@ -174,12 +179,10 @@ def gauges(
 
     console           = cli().console
     failed: list[str] = []
+    wanted            = catalog.series(*gauges)
     others, noaa      = map(
         list,
-        partition(
-            lambda series: isinstance(series, CoopsSeries),
-            catalog.series(*gauges)
-        )
+        partition(lambda series: isinstance(series, CoopsSeries), wanted)
     )
 
     if noaa and not refresh and (
@@ -190,35 +193,38 @@ def gauges(
     ):
         console.print(line)
 
-    with bars(console, shown=console.is_terminal) as progress:
-        # The ERDDAP processes two requests at once from one address by default.
-        with ThreadPoolExecutor(2) as erddap, ThreadPoolExecutor() as coops:
-            fetches = {
-                series.station: erddap.submit(series.fetch, refresh=refresh)
-                for series in others
-            }
-            asked = {
-                series: coops.submit(series.months, refresh=refresh)
-                for series in noaa
-            }
-            chosen = {
-                series: months
-                for series, future in asked.items()
-                if (months := awaited(future, failed=failed, station=series.station))
-                is not None
-            }
+    with (
+        bars(console, shown=console.is_terminal) as progress,
+        Fetched.pool(len(wanted)) as gauge_requests
+    ):
+        fetches = {
+            series.station: gauge_requests.submit(series.fetch, refresh=refresh)
+            for series in others
+        }
+        asked = {
+            series: gauge_requests.submit(series.months, refresh=refresh)
+            for series in noaa
+        }
+        chosen = {
+            series: months
+            for series, future in asked.items()
+            if (months := awaited(future, failed=failed, station=series.station))
+            is not None
+        }
+        total = sum(map(len, chosen.values()))
+        week  = Range.now() - timedelta(weeks=1)
 
-            week = Range.now() - timedelta(weeks=1)
+        if total and (refresh or any(series.lags(week) for series in chosen)):
+            console.print(estimated(total))
 
-            if (refresh or any(series.lags(week) for series in chosen)) and (
-                total := sum(map(len, chosen.values()))
-            ):
-                console.print(estimated(total))
-
+        with Fetched.pool(total) as month_requests:
             fetches |= {
-                series.station: coops.submit(
+                series.station: gauge_requests.submit(
                     series.save,
-                    progress.track(months, description=f"Fetching {series.station}")
+                    progress.track(
+                        series.sent(months, month_requests),
+                        description = f"Fetching {series.station}"
+                    )
                 )
                 for series, months in chosen.items()
             }
@@ -234,7 +240,7 @@ def gauges(
     return 1 if failed else None
 
 
-def swot(*, threads: int = 64) -> int | str:
+def swot(*, threads: int | None = None) -> int | str:
     """
     Fetches every SWOT pass within reach of a gauge in the station catalog,
     from the first pass the collection holds to the newest, keeping every
@@ -267,7 +273,8 @@ def swot(*, threads: int = 64) -> int | str:
     - A pass fails to fetch, after the table is written from the rest
 
     Args:
-        threads: How many requests are in flight at once.
+        threads: The most requests in flight at once, which is every request
+                 the passes it fetches send where none is given.
 
     Examples:
         Fetch every pass within reach of a gauge, beside the table of their
@@ -277,11 +284,11 @@ def swot(*, threads: int = 64) -> int | str:
         mise run data:fetch:swot
         ```
 
-        Pass `--threads` after `--` to change how many requests are in
-        flight at once:
+        Pass `--threads` after `--` to cap how many requests are in flight
+        at once, such as to measure the service at one count:
 
         ```bash
-        mise run data:fetch:swot -- --threads 256
+        mise run data:fetch:swot -- --threads 64
         ```
     """
     subset  = Subset.over()

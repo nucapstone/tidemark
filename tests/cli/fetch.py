@@ -1,10 +1,11 @@
 """
 Pins the `tidemark fetch` commands, covering which gauges `gauges` fetches,
-the flags it passes each one, how many it fetches at once, and what it
-prints for each, the passes `swot` lists, downloads, and keeps, the login it
-reads or asks for and the table it writes, what each seeds from the newest
-release and the line naming it or why it seeded nothing, and the names and
-the answers each refuses.
+the flags it passes each one, that it fetches every gauge and every month
+at once, and what it prints for each, the passes `swot` lists, downloads,
+and keeps, how many requests it sends at once, the login it reads or asks
+for and the table it writes, what each seeds from the newest release and
+the line naming it or why it seeded nothing, and the names and the answers
+each refuses.
 """
 
 from collections.abc    import Callable, Iterable
@@ -14,7 +15,7 @@ from common.granules    import Archive, listed
 from common.releases    import Releasing, tarred
 from common.series      import saved_levels, utc, whole_month
 from common.services    import Answering
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from importlib          import import_module
 from pathlib            import Path
 from pyarrow            import ArrowInvalid
@@ -102,15 +103,28 @@ def fetching(
         asked.append((series.station, refresh))
         return [whole_month(2025, 6)]
 
-    def save(self: CoopsSeries, months: Iterable[Range]) -> str:
+    def sent(
+        self     : CoopsSeries,
+        months   : Iterable[Range],
+        requests : Executor
+    ) -> list[Future[Range]]:
+        """
+        Hands back each month it is handed through `requests`, sending none.
+        """
+        return [requests.submit(lambda month: month, month) for month in months]
+
+    def save(self: CoopsSeries, answers: Iterable[Future[Range]]) -> str:
         """
         Reads each month it is handed and returns the line a fetch of the
         station prints, naming how many it read.
         """
-        return f"Fetched {len(list(months))} month of {self.station}"
+        landed = [each.result() for each in answers]
+
+        return f"Fetched {len(landed)} month of {self.station}"
 
     monkeypatch.setattr(CoopsSeries, "months", months)
     monkeypatch.setattr(CoopsSeries, "save", save)
+    monkeypatch.setattr(CoopsSeries, "sent", sent)
     monkeypatch.setattr(ErddapSeries, "fetch", fetch)
 
     return asked
@@ -331,7 +345,7 @@ def test_fetch_names_a_gauge_that_failed_and_fetches_every_other(
             1561,
             (
                 "Fetching 1,561 months from NOAA's CO-OPS Data API, which takes about "
-                "17 minutes"
+                "12 minutes"
             ),
             id = "every station"
         )
@@ -469,32 +483,33 @@ def test_fetch_names_no_estimate_where_no_month_is_asked_for(monkeypatch: Monkey
     assert invoke("fetch", "gauges", "NWLON_8418150").unwrapped == UNRELEASED
 
 
-def test_fetch_fetches_two_gauges_at_a_time(catalog: Catalog, monkeypatch: MonkeyPatch):
+@mark.usefixtures("fetching")
+def test_fetch_fetches_every_gauge_and_every_month_at_once(
+    catalog     : Catalog,
+    monkeypatch : MonkeyPatch,
+    pools       : Mock
+):
     """
-    Asserts that the gauges fetched from the ERDDAP go through a pool of
-    two workers beside a pool of the default size for the NOAA stations, and
-    that two fetches run at once, each waiting for the other to start before
-    either finishes.
+    Asserts that the gauges fetched from the ERDDAP and the NOAA stations
+    go through one pool holding a thread for each gauge, every ERDDAP fetch
+    waiting for every other to start before any finishes, and the months the
+    stations ask for through a second pool holding a thread for each month.
     """
-    paired = Barrier(2, timeout=10)
-    pools  = Mock(wraps=ThreadPoolExecutor)
+    gauges = [*catalog.low_cost[KEY][:4], "NWLON_8418150", "8419317"]
+    met    = Barrier(4, timeout=10)
 
     def fetch(series: ErddapSeries, **_) -> str:
         """
-        Waits for a second fetch to join this one.
+        Waits for every other gauge fetched from the ERDDAP to join this
+        one.
         """
-        paired.wait()
+        met.wait()
         return f"Fetched {series.station}"
 
-    monkeypatch.setattr(
-        import_module("tidemark.cli.fetch"),
-        "ThreadPoolExecutor",
-        pools
-    )
     monkeypatch.setattr(ErddapSeries, "fetch", fetch)
 
-    assert invoke("fetch", "gauges", *catalog.low_cost[KEY][:4]).code == 0
-    assert pools.call_args_list == [call(2), call()]
+    assert invoke("fetch", "gauges", *gauges).code == 0
+    assert pools.call_args_list == [call(6), call(2)]
 
 
 def test_fetch_refuses_a_name_the_station_catalog_does_not_list(
@@ -540,6 +555,24 @@ def test_fetching_again_downloads_only_the_passes_that_failed(
     assert result.code == 0
     assert archive.asked == [granules[1].name]
     assert "fetching 1 and keeping 1 from an earlier fetch" in result.unwrapped
+
+
+@mark.parametrize(
+    "flags, width",
+    [param([], 2, id="every pass"), param(["--threads", "1"], 1, id="held")]
+)
+@mark.usefixtures("archive", "listing", "threaded")
+def test_fetching_sends_every_pass_at_once_unless_threads_holds_the_count(
+    flags : list[str],
+    pools : Mock,
+    width : int
+):
+    """
+    Asserts that a fetch opens its pool for every pass it requests, each in
+    flight at once, unless `--threads` names how many.
+    """
+    assert invoke("fetch", "swot", *flags).code == 0
+    assert pools.call_args_list == [call(width)]
 
 
 @mark.usefixtures("archive", "listing", "threaded")

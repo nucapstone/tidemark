@@ -2,7 +2,7 @@ Usage: tidemark fetch gauges [OPTIONS] [ARGS...]
 
 Fetches each gauge's water level series into data/gauges/, from its first       
 reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other
-gauge's from the NERACOOS ERDDAP two at a time.                                 
+gauge's from the NERACOOS ERDDAP, every gauge at once.                          
 
 For a gauge already holding part of its series, it compares the ERDDAP's tally  
 of each month, and then of each day from the first month that differs on, with  
@@ -22,16 +22,19 @@ no such tar, and goes on to fetch.
 Where a NOAA station still holds no month, records another request, or is still 
 operated with its newest reading more than a week old, or under --refresh, it   
 then prints how many months it fetches from NOAA and about how long they take.  
-Each NOAA station is fetched a calendar month at a time, every station at once, 
-each request sent again after a growing wait wherever the CO-OPS throttle       
-refuses it, asking for each month the inventory lists that the station lacks,   
-that falls past its newest reading, that NOAA has verified or revised since it  
-was fetched, or, at a station NOAA still operates, that is still preliminary. A 
-terminal shows a bar for each NOAA station counting its months. A NOAA station's
-months hold its elevation above its station datum as stnd_meters, which the     
-series reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside   
-sigma_meters, the four coops_ flags, and verified, which every other gauge      
-leaves empty.                                                                   
+Each NOAA station is fetched a calendar month at a time, every month of every   
+station at once, asking for each month the inventory lists that the station     
+lacks, that falls past its newest reading, that NOAA has verified or revised    
+since it was fetched, or, at a station NOAA still operates, that is still       
+preliminary, and keeping each station's months oldest first, whatever order they
+land in. A request any service refuses as too many, as busy, or by dropping the 
+connection, the CO-OPS throttle's 403 among them, is sent again once its host   
+reopens, every request to that host held back while it is closed and fewer taken
+at once after each refusal. A terminal shows a bar for each NOAA station        
+counting its months. A NOAA station's months hold its elevation above its       
+station datum as stnd_meters, which the series reads on NAVD 88 or, at Bar      
+Harbor, above mean lower low water, beside sigma_meters, the four coops_ flags, 
+and verified, which every other gauge leaves empty.                             
 
 Prints one line for each gauge, every gauge fetched from the ERDDAP ahead of    
 every NOAA station, each in the order the gauges were named or the catalog lists

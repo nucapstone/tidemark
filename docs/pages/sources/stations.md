@@ -10,7 +10,7 @@ The stations NOAA operates come from its Center for Operational Oceanographic Pr
 
 Neither service publishes whether a gauge measures the water by ultrasound or by radar, so the catalog reads that from the [Hohonu dashboard](https://dashboard.hohonu.io/), which renders a page per station naming the sensors installed there.
 
-Every request a thread sends goes through that thread's one session, which names this project in its `User-Agent` and retries a request the service never answered, answered with a server error, or refused as too many requests from one address, waiting as long as its `Retry-After` header asks, or else longer each time, whereas a refusal the service meant is never retried, apart from the 403 the CO-OPS throttle answers with, which [The Gauge Series](series.md#a-noaa-station-s-months) sets out.
+Every request a thread sends goes through that thread's one session, which names this project in its `User-Agent`, and a rebuild reads every gauge and every station at once. A request the service never answered, answered with a server error, or refused as too many requests is sent again once its host reopens, at the pace that host's refusals set, whereas a refusal the service meant is never sent again, apart from the 403 the CO-OPS throttle answers with, as [The Gauge Series](series.md#a-noaa-station-s-months) sets out.
 
 ## The Columns
 
@@ -60,7 +60,7 @@ Read the same services without writing anything:
 mise run data:catalog -- --check
 ```
 
-The check prints every station the live answer adds, drops, or changes, and exits 1 when anything differs. A rebuild makes around fifty requests over the shared session, reading the ERDDAP's search, its dataset listing, and the CO-OPS station listing once each, then one page per gauge for the datum, one per mapped gauge for the sensor, and one per NOAA station, whose answer carries its datum table. [The Command Line](../reference/commands.md#tidemark-catalog) describes the `tidemark catalog` subcommand behind both commands.
+The check prints every station the live answer adds, drops, or changes, and exits 1 when anything differs. A rebuild makes around fifty requests, each through the session its thread holds, reading the ERDDAP's search, its dataset listing, and the CO-OPS station listing once each, then one page per gauge for the datum, one per mapped gauge for the sensor, and one per NOAA station, whose answer carries its datum table. [The Command Line](../reference/commands.md#tidemark-catalog) describes the `tidemark catalog` subcommand behind both commands.
 
 Both modes print a notice for anything the services left unread, and a notice is information rather than a failure, so a rebuild writes the table, whatever it found:
 

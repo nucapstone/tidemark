@@ -12,16 +12,17 @@ panel reads:
 - `Invocation`, the command line a task's file runs a subcommand with
 """
 
-from collections.abc    import Iterable, Iterator, Mapping, Sequence
-from cyclopts           import App, Argument, ArgumentCollection
-from cyclopts.docs.base import iterate_commands
-from cyclopts.help      import create_parameter_help_panel, format_usage
-from cyclopts.help.help import docstring_parse
-from datetime           import date
-from enum               import EnumType
-from pydantic           import BaseModel, Field, computed_field
-from re                 import DOTALL, split, sub
-from typing             import Protocol, Self, runtime_checkable
+from collections.abc      import Iterable, Iterator, Mapping, Sequence
+from cyclopts             import App, Argument, ArgumentCollection
+from cyclopts.annotations import resolve_optional
+from cyclopts.docs.base   import iterate_commands
+from cyclopts.help        import create_parameter_help_panel, format_usage
+from cyclopts.help.help   import docstring_parse
+from datetime             import date
+from enum                 import EnumType
+from pydantic             import BaseModel, Field, computed_field
+from re     import DOTALL, split, sub
+from typing import Protocol, Self, runtime_checkable
 
 from tidemark.docs.outputs import Table
 
@@ -156,7 +157,7 @@ class CommandOption(
         accepts = (
             "One of " + ", ".join(f"`{choice}`" for choice in choices)
             if choices
-            else words[entry.type]
+            else words[resolve_optional(entry.type)]
         )
         if argument.field_info.kind is argument.field_info.VAR_POSITIONAL:
             accepts += ", any number of times"
