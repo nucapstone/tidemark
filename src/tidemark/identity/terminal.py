@@ -443,6 +443,13 @@ class Unit(Enum):
         """
         self.one, self.many = forms
 
+    def amount(self, count: int) -> str:
+        """
+        Writes `count` beside the unit's word for it, the thousands set
+        apart by commas, as `1,234 passes`.
+        """
+        return f"{count:,} {self.counted(count)}"
+
     def counted(self, count: float) -> str:
         """
         Names the unit beside `count`, in the singular for one and in the
@@ -905,7 +912,8 @@ class Screen:
         total : int | None = None
     ) -> Iterator[T]:
         """
-        Yields each of `items` while a bar counts them under `word`.
+        Yields each of `items` while a bar counts them under `word`, drawing
+        no bar for a step with nothing to count, whose `total` is 0.
 
         Args:
             items : What the step works through.
@@ -913,6 +921,10 @@ class Screen:
             word  : What the step is doing, such as `Fetching`.
             total : How many items there are, where `items` cannot say.
         """
+        if total == 0:
+            yield from items
+            return
+
         with self.bar(unit) as progress:
             yield from progress.track(items, description=word, total=total)
 

@@ -13,7 +13,6 @@ from common.granules    import Archive, kin, listed
 from common.series      import saved_levels, whole_month
 from common.services    import Answering
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses        import dataclass, field
 from importlib          import import_module
 from polars             import read_parquet
 from pyarrow            import ArrowInvalid
@@ -21,53 +20,21 @@ from pytest             import MonkeyPatch, fixture, mark, param
 from re                 import escape, search
 from requests           import ConnectionError as Unreachable, HTTPError
 from rich.prompt        import Confirm
-from rich.text          import Text
 from threading          import Barrier
-from types              import SimpleNamespace
 from unittest.mock      import MagicMock, Mock, call
 
-from tidemark.cli.fetch          import estimated
-from tidemark.credentials.logins import AvisoLogin
-from tidemark.gauges.catalog     import Catalog
-from tidemark.gauges.frames      import KEY
-from tidemark.gauges.ranges      import Extent, Range
-from tidemark.gauges.series      import CoopsSeries, ErddapSeries, Fetch, Series
-from tidemark.identity.terminal  import Notice, Unit
-from tidemark.pipeline.config    import Variant
-from tidemark.storage.store      import Store
-from tidemark.swot.aviso         import AvisoPass
-from tidemark.swot.schemas       import Granule, Listing
+from tidemark.cli.fetch         import estimated
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.frames     import KEY
+from tidemark.gauges.ranges     import Extent, Range
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Series
+from tidemark.identity.terminal import Notice, Unit
+from tidemark.pipeline.config   import Variant
+from tidemark.storage.store     import Store
+from tidemark.swot.schemas      import Granule, Listing
 
 type Asked     = tuple[str, bool]
 type Searching = Callable[..., None]
-
-
-@dataclass
-class Prompt:
-    """
-    Stands in for the terminal a large fetch asks at, recording each
-    question it is asked and answering `answer`, or reading the end of its
-    input where `answer` is `None`, as a Ctrl-D sends, where `attached` says
-    whether a terminal is attached at all.
-    """
-
-    answer   : bool | None = False
-    asked    : list[str]   = field(default_factory=list)
-    attached : bool        = True
-
-    def ask(self, prompt: Text, **given: object) -> bool:
-        """
-        Records the words of `prompt` and answers `answer`.
-
-        Raises:
-            EOFError: When `answer` is `None`.
-        """
-        self.asked.append(prompt.plain)
-
-        if self.answer is None:
-            raise EOFError
-
-        return self.answer
 
 
 @fixture
@@ -149,26 +116,21 @@ def landing(data: Store, monkeypatch: MonkeyPatch) -> Store:
 
 
 @fixture
-def large(monkeypatch: MonkeyPatch) -> Prompt:
+def large(monkeypatch: MonkeyPatch, terminal: None) -> MagicMock:
     """
     Makes every fetch large enough to ask before it requests a pass, by
-    lowering the gigabytes it asks from to none, and answers at a stand-in
-    terminal.
+    lowering the gigabytes it asks from to none, at the terminal `terminal`
+    attaches, and stands in for the prompt, which answers no.
 
     Returns:
-        The terminal, which a case sets to answer yes or to be detached.
+        The prompt, which a case answers through `return_value`, or whose
+        input it ends through `side_effect`, as a Ctrl-D does.
     """
-    prompt   = Prompt()
-    commands = import_module("tidemark.cli.fetch")
-    monkeypatch.setattr(commands, "ASKED_FROM", 0)
-    monkeypatch.setattr(
-        commands,
-        "stdin",
-        SimpleNamespace(isatty=lambda: prompt.attached)
-    )
-    monkeypatch.setattr(Confirm, "ask", prompt.ask)
+    asked = MagicMock(return_value=False)
+    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "ASKED_FROM", 0)
+    monkeypatch.setattr(Confirm, "ask", asked)
 
-    return prompt
+    return asked
 
 
 @fixture
@@ -246,19 +208,6 @@ def estimate(result: CliRun) -> str:
     return result.unwrapped.partition("gauge fetched from to")[0].strip()
 
 
-def fetches(expert: str, unsmoothed: str) -> str:
-    """
-    Writes what a fetch of both Level 2 files prints, as `CliRun.unwrapped`
-    reads it: the closing of the Expert file, then that of the Unsmoothed
-    file, then the page that explains the passes and the task that reads
-    them next.
-    """
-    return (
-        f"^{expert} {unsmoothed} "
-        r"Read tidemark\.fyi/sources/swot Next mise run data:schedule$"
-    )
-
-
 def landed(series: Series, *, added: int = 1) -> Fetch:
     """
     Writes a fetch of `series` that added `added` readings to a series
@@ -270,6 +219,43 @@ def landed(series: Series, *, added: int = 1) -> Fetch:
         extent    = Extent(first=None, last=None, rows=added),
         station   = series.station
     )
+
+
+def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
+    fetching: list[Asked]
+):
+    """
+    Asserts that each gauge named on the command line is fetched once,
+    however often it is named, with the refresh the flag gives, a NOAA
+    station through the months it asks for, and that the row each fetch
+    lands as prints under the column names in the order the gauges were
+    first named, every gauge fetched from the ERDDAP ahead of every NOAA
+    station.
+    """
+    result = invoke(
+        "fetch",
+        "gauges",
+        "NWLON_8418150",
+        "USGS_tide_Saco_ME",
+        "Hohonu_tide_Bath_ME",
+        "USGS_tide_Saco_ME",
+        "--refresh"
+    )
+
+    assert result.code == 0
+    assert [line.rstrip() for line in result.output.splitlines()[3:6]] == [
+        f"  Fetched   {station:<19}{' ' * 12}1"
+        for station in ("USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME", "NWLON_8418150")
+    ]
+    assert search(
+        r" 3 \d+:\d\d:\d\d Read tidemark\.fyi/sources/series$",
+        result.unwrapped
+    )
+    assert sorted(fetching) == [
+        ("Hohonu_tide_Bath_ME", True),
+        ("NWLON_8418150", True),
+        ("USGS_tide_Saco_ME", True)
+    ]
 
 
 @mark.parametrize(
@@ -480,43 +466,6 @@ def test_fetch_counts_gauges_and_noaa_months_in_its_progress_bar(
     assert opened == steps
 
 
-def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
-    fetching: list[Asked]
-):
-    """
-    Asserts that each gauge named on the command line is fetched once,
-    however often it is named, with the refresh the flag gives, a NOAA
-    station through the months it asks for, and that the row each fetch
-    lands as prints under the column names in the order the gauges were
-    first named, every gauge fetched from the ERDDAP ahead of every NOAA
-    station.
-    """
-    result = invoke(
-        "fetch",
-        "gauges",
-        "NWLON_8418150",
-        "USGS_tide_Saco_ME",
-        "Hohonu_tide_Bath_ME",
-        "USGS_tide_Saco_ME",
-        "--refresh"
-    )
-
-    assert result.code == 0
-    assert [line.rstrip() for line in result.output.splitlines()[3:6]] == [
-        f"  Fetched   {station:<19}{' ' * 12}1"
-        for station in ("USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME", "NWLON_8418150")
-    ]
-    assert search(
-        r" 3 \d+:\d\d:\d\d Read tidemark\.fyi/sources/series$",
-        result.unwrapped
-    )
-    assert sorted(fetching) == [
-        ("Hohonu_tide_Bath_ME", True),
-        ("NWLON_8418150", True),
-        ("USGS_tide_Saco_ME", True)
-    ]
-
-
 def test_fetch_fetches_two_gauges_at_a_time(catalog: Catalog, monkeypatch: MonkeyPatch):
     """
     Asserts that the gauges fetched from the ERDDAP go through a pool of
@@ -579,6 +528,27 @@ def test_fetch_without_a_name_fetches_every_gauge_the_catalog_lists(
     ]
 
 
+def test_fetching_refuses_when_earthdata_lists_no_pass(
+    data    : Store,
+    listing : Searching
+):
+    """
+    Asserts that a search listing no pass over the box around the gauges
+    writes nothing and exits 1 on a failure line for each file naming its
+    reach and the setting that names the collection.
+    """
+    listing([])
+    result = invoke("fetch", "swot")
+
+    assert result.code == 1
+    assert result.reported == " ".join(
+        f"Failed ▌ Level 2 {variant} NASA Earthdata lists no pass over the box around "
+        "every gauge's 50 km reach · set collection-short-name under [tool.tidemark]"
+        for variant in (Variant.EXPERT, Variant.UNSMOOTHED)
+    )
+    assert not (data.root / "swot").exists()
+
+
 @mark.usefixtures("listing", "threaded")
 def test_fetching_again_downloads_only_the_passes_that_failed(
     archive  : Archive,
@@ -604,8 +574,7 @@ def test_fetching_again_downloads_only_the_passes_that_failed(
                 fetched = 1,
                 samples = 6,
                 variant = Variant.EXPERT
-            ),
-            unsmoothed = closing(Variant.UNSMOOTHED, fetched=2, samples=24)
+            )
         ),
         failed.unwrapped
     )
@@ -665,25 +634,25 @@ def test_fetching_again_keeps_every_pass_without_logging_in(authenticate: MagicM
 
 
 @mark.usefixtures("archive", "listing", "prompted", "terminal", "threaded")
-def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved():
+def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
+    monkeypatch: MonkeyPatch
+):
     """
     Asserts that a fetch run at a terminal with no login saved opens the
     prompt `tidemark login earthdata` opens, prints the line that command
-    prints, and goes on to download every pass.
+    prints on the fetch's own screen rather than a second one, and goes on
+    to download every pass.
     """
+    opened = MagicMock()
+    monkeypatch.setattr(import_module("tidemark.cli.login"), "screen", opened)
     result = invoke("fetch", "swot")
 
     assert result.code == 0
+    opened.assert_not_called()
     assert "Logged in to NASA Earthdata as jybbs, with a token that expires on" in (
         result.unwrapped
     )
-    assert search(
-        fetches(
-            expert     = closing(Variant.EXPERT, fetched=2, samples=12),
-            unsmoothed = closing(Variant.UNSMOOTHED, fetched=2, samples=24)
-        ).removeprefix("^"),
-        result.unwrapped
-    )
+    assert search(fetches().removeprefix("^"), result.unwrapped)
 
 
 @mark.usefixtures("listing", "terminal", "typed")
@@ -743,7 +712,7 @@ def test_fetching_counts_passes_in_its_progress_bar(
     `Writing` for each table with no count, and that the bar of each file
     counts toward the passes it requests rather than their bytes, so a rerun
     counts toward only the passes still missing, here the Expert pass that
-    failed.
+    failed, and draws no bar for a file missing none.
     """
     archive.failing = {granules[1].name}
     invoke("fetch", "swot")
@@ -761,16 +730,15 @@ def test_fetching_counts_passes_in_its_progress_bar(
         ("Listing", None, None),
         ("Fetching", 1, Unit.PASS),
         ("Writing", None, None),
-        ("Fetching", 0, Unit.PASS),
         ("Writing", None, None)
     ]
 
 
 @mark.usefixtures("archive", "listing")
 def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
-    data        : Store,
-    granules    : list[Granule],
-    monkeypatch : MonkeyPatch
+    data     : Store,
+    granules : list[Granule],
+    threaded : MagicMock
 ):
     """
     Asserts that a first fetch downloads both passes into the directory of
@@ -780,22 +748,14 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     Unsmoothed sample carries the corrections of the Expert sample nearest
     it.
     """
-    opened = MagicMock(wraps=ThreadPoolExecutor)
-    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "pool", opened)
     result   = invoke("fetch", "swot")
     swot     = data.root / "swot" / "SWOT_L2_LR_SSH_D"
     expert   = read_parquet(swot / "Expert" / "samples.parquet")
     smoothed = read_parquet(swot / "Unsmoothed" / "samples.parquet")
 
-    opened.assert_called_once_with()
+    threaded.assert_called_once_with()
     assert result.code == 0
-    assert search(
-        fetches(
-            expert     = closing(Variant.EXPERT, fetched=2, samples=12),
-            unsmoothed = closing(Variant.UNSMOOTHED, fetched=2, samples=24)
-        ),
-        result.unwrapped
-    )
+    assert search(fetches(), result.unwrapped)
 
     for variant in (Variant.EXPERT, Variant.UNSMOOTHED):
         assert sorted(path.name for path in (swot / variant).iterdir()) == [
@@ -889,29 +849,28 @@ def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
     assert archive.asked == []
 
 
-def test_fetching_refuses_when_earthdata_lists_no_pass(
-    data    : Store,
-    listing : Searching
-):
+def fetches(
+    expert     : str = closing(Variant.EXPERT, fetched=2, samples=12),
+    unsmoothed : str = closing(Variant.UNSMOOTHED, fetched=2, samples=24)
+) -> str:
     """
-    Asserts that a search listing no pass over the box around the gauges
-    writes nothing and exits 1 on a failure line for each file naming its
-    reach and the setting that names the collection.
+    Writes what a fetch of both Level 2 files prints, as `CliRun.unwrapped`
+    reads it: the closing of the Expert file, then that of the Unsmoothed
+    file, each a first fetch of both passes unless a case names another,
+    then the page that explains the passes and the task that reads them
+    next.
     """
-    listing([])
-    result = invoke("fetch", "swot")
-
-    assert result.code == 1
-    assert result.reported == " ".join(
-        f"Failed ▌ Level 2 {variant} NASA Earthdata lists no pass over the box around "
-        "every gauge's 50 km reach · set collection-short-name under [tool.tidemark]"
-        for variant in (Variant.EXPERT, Variant.UNSMOOTHED)
+    return (
+        f"^{expert} {unsmoothed} "
+        r"Read tidemark\.fyi/sources/swot Next mise run data:schedule$"
     )
-    assert not (data.root / "swot").exists()
 
 
 @mark.usefixtures("archive", "listing", "threaded")
-def test_a_large_fetch_asks_first_and_fetches_nothing_on_no(data: Store, large: Prompt):
+def test_a_large_fetch_asks_first_and_fetches_nothing_on_no(
+    data  : Store,
+    large : MagicMock
+):
     """
     Asserts that a fetch coming to its threshold prints a notice naming each
     file's passes, size, and time, and asks before requesting any, where an
@@ -925,15 +884,14 @@ def test_a_large_fetch_asks_first_and_fetches_nothing_on_no(data: Store, large: 
         "64 requests at once Notice ▌ Level 2 Unsmoothed 2 passes to fetch, about 0.0 "
         "GB, at least 0:00:27 at 64 requests at once"
     )
-    assert large.asked == ["Fetch about 0.0 GB over at least 0:00:45 into data/?"]
+    assert [asked.args[0].plain for asked in large.call_args_list] == [
+        "Fetch about 0.0 GB over at least 0:00:45 into data/?"
+    ]
     assert not list(data.root.rglob("*.nc"))
 
 
-@mark.usefixtures("archive", "listing", "threaded")
-def test_a_large_fetch_declined_leaves_what_another_fetch_kept(
-    data  : Store,
-    large : Prompt
-):
+@mark.usefixtures("archive", "large", "listing", "threaded")
+def test_a_large_fetch_declined_leaves_what_another_fetch_kept(data: Store):
     """
     Asserts that an answer of no leaves in place a directory whose manifest
     records another fetch, which the fetch would have emptied had it gone
@@ -951,43 +909,33 @@ def test_a_large_fetch_declined_leaves_what_another_fetch_kept(
 
 
 @mark.usefixtures("archive", "listing", "threaded")
-def test_a_large_fetch_goes_on_once_the_answer_is_yes(large: Prompt):
+def test_a_large_fetch_goes_on_once_the_answer_is_yes(large: MagicMock):
     """
     Asserts that an answer of yes at the prompt fetches every pass.
     """
-    large.answer = True
-    result       = invoke("fetch", "swot")
+    large.return_value = True
+    result             = invoke("fetch", "swot")
 
     assert result.code == 0
-    assert search(
-        fetches(
-            expert     = closing(Variant.EXPERT, fetched=2, samples=12),
-            unsmoothed = closing(Variant.UNSMOOTHED, fetched=2, samples=24)
-        ).removeprefix("^"),
-        result.unwrapped
-    )
+    assert search(fetches().removeprefix("^"), result.unwrapped)
 
 
 @mark.parametrize(
-    ("attached", "asked"),
-    [param(False, False, id="detached"), param(True, True, id="unanswered")]
+    ("terminal", "asked"),
+    [param(False, False, id="detached"), param(True, True, id="unanswered")],
+    indirect = ["terminal"]
 )
 @mark.usefixtures("archive", "listing", "threaded")
-def test_a_large_fetch_without_an_answer_needs_yes(
-    asked    : bool,
-    attached : bool,
-    large    : Prompt
-):
+def test_a_large_fetch_without_an_answer_needs_yes(asked: bool, large: MagicMock):
     """
     Asserts that a large fetch with no terminal to ask at, or whose prompt
     reads the end of its input, fetches nothing and exits 1 on a failure
     line naming the fetch again with `--yes`.
     """
-    large.answer   = None
-    large.attached = attached
-    result         = invoke("fetch", "swot")
+    large.side_effect = EOFError
+    result            = invoke("fetch", "swot")
 
-    assert (bool(large.asked), result.code) == (asked, 1)
+    assert (large.called, result.code) == (asked, 1)
     assert result.reported == (
         "Failed ▌ 0.0 GB to fetch with no answer at a terminal to confirm it · mise "
         "run data:fetch:swot l2 --yes"
@@ -995,16 +943,16 @@ def test_a_large_fetch_without_an_answer_needs_yes(
     assert not result.output.count("Fetched")
 
 
+@mark.parametrize("terminal", [False], ids=["detached"], indirect=True)
 @mark.usefixtures("archive", "listing", "threaded")
-def test_a_large_fetch_under_yes_fetches_without_asking(large: Prompt):
+def test_a_large_fetch_under_yes_fetches_without_asking(large: MagicMock):
     """
     Asserts that `--yes` fetches every pass of a large fetch without asking,
     even with no terminal attached.
     """
-    large.attached = False
-    result         = invoke("fetch", "swot", "--yes")
+    result = invoke("fetch", "swot", "--yes")
 
-    assert (large.asked, result.code) == ([], 0)
+    assert (large.called, result.code) == (False, 0)
     assert result.output.count("Fetched") == 2
 
 
@@ -1030,30 +978,20 @@ def test_a_fetch_into_a_synced_folder_is_refused(
     assert not (data.root / "swot").exists()
 
 
-@mark.usefixtures("archive", "listing", "threaded")
-def test_a_level_that_fails_to_list_leaves_the_other_fetched(monkeypatch: MonkeyPatch):
+@mark.usefixtures("archive", "listing", "saved", "threaded")
+def test_a_level_that_fails_to_list_leaves_the_other_fetched(catalogued: MagicMock):
     """
     Asserts that `l2 l3` fetches every Level 2 pass and closes on each
     of its files where AVISO's catalog does not answer, then exits 1 on
     a failure line naming the Level 3 file, the error, and the fetch that
     lists it again.
     """
-    def unanswered(cls: type[AvisoPass], tracks: list[int]) -> list[AvisoPass]:
-        """
-        Fails as a connection the server resets does.
-        """
-        raise Unreachable("Connection reset by peer")
-
-    monkeypatch.setattr(AvisoLogin, "saved", lambda self: ("mira", "secret"))
-    monkeypatch.setattr(AvisoPass, "listed", classmethod(unanswered))
-    result = invoke("fetch", "swot", "l2", "l3")
+    catalogued.side_effect = Unreachable("Connection reset by peer")
+    result                 = invoke("fetch", "swot", "l2", "l3")
 
     assert result.code == 1
     assert search(
-        fetches(
-            expert     = closing(Variant.EXPERT, fetched=2, samples=12),
-            unsmoothed = closing(Variant.UNSMOOTHED, fetched=2, samples=24)
-        ),
+        fetches(),
         result.unwrapped
     )
     assert result.reported == (

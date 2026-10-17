@@ -40,6 +40,7 @@ from tidemark.docs.outputs        import Output, Region
 from tidemark.gauges.catalog      import Catalog
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas
+from tidemark.swot.aviso          import AvisoPass
 from tidemark.swot.schedule       import Schedule
 from tidemark.swot.schemas        import OpendapPass
 
@@ -177,6 +178,19 @@ def catalog() -> Catalog:
     it is.
     """
     return Catalog.shipped()
+
+
+@fixture
+def catalogued(monkeypatch: MonkeyPatch) -> MagicMock:
+    """
+    Stands in for AVISO's catalog listing, which lists no pass until a case
+    sets the passes it lists through `return_value` or the error it raises
+    through `side_effect`, so no case reaches the THREDDS server.
+    """
+    listed = MagicMock(return_value=[])
+    monkeypatch.setattr(AvisoPass, "listed", listed)
+
+    return listed
 
 
 @fixture
@@ -411,6 +425,15 @@ def references() -> Bibliography:
 
 
 @fixture
+def saved(monkeypatch: MonkeyPatch):
+    """
+    Stands in a saved AVISO+ login, so a fetch of Level 3 passes reaches the
+    catalog without one in `~/.netrc`.
+    """
+    monkeypatch.setattr(logins.AvisoLogin, "saved", lambda self: ("mira", "secret"))
+
+
+@fixture
 def service(monkeypatch: MonkeyPatch) -> Service:
     """
     Points every request to PO.DAAC's OPeNDAP service at a stand-in reading
@@ -492,24 +515,29 @@ def scheduled(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
 def terminal(monkeypatch: MonkeyPatch, request: FixtureRequest):
     """
     Attaches a terminal to the standard input `tidemark.credentials.logins`
-    reads, or a stream no terminal sits behind where a case names `False`
-    through an indirect parameter.
+    and `tidemark.cli.fetch` read, or a stream no terminal sits behind where
+    a case names `False` through an indirect parameter.
     """
-    monkeypatch.setattr(
-        logins,
-        "stdin",
-        SimpleNamespace(isatty=lambda: getattr(request, "param", True))
-    )
+    attached = SimpleNamespace(isatty=lambda: getattr(request, "param", True))
+
+    for module in (logins, import_module("tidemark.cli.fetch")):
+        monkeypatch.setattr(module, "stdin", attached)
 
 
 @fixture
-def threaded(monkeypatch: MonkeyPatch):
+def threaded(monkeypatch: MonkeyPatch) -> MagicMock:
     """
     Settles every part a fetch keeps on threads in place of the pool of
     processes the command opens, which serve the same calls without starting
     a process.
+
+    Returns:
+        The stand-in for `pool`, which records each pool the command opens.
     """
-    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "pool", ThreadPoolExecutor)
+    opened = MagicMock(wraps=ThreadPoolExecutor)
+    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "pool", opened)
+
+    return opened
 
 
 @fixture

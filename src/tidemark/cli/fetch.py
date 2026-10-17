@@ -75,8 +75,8 @@ def estimated(months: int) -> Notice:
     return Notice(
         item   = "CO-OPS",
         reason = (
-            f"{months:,} {Unit.MONTH.counted(months)} to fetch, "
-            f"about {timedelta(minutes=minutes)}"
+            f"{Unit.MONTH.amount(months)} to fetch, about "
+            f"{timedelta(minutes=minutes)}"
         )
     )
 
@@ -270,8 +270,8 @@ def gauges(
 @dataclass(frozen=True, kw_only=True)
 class Planned:
     """
-    One file of one level a fetch has listed and is about to request,
-    holding the passes it lacks and what fetching them takes.
+    One file of one level a fetch has listed, holding the passes it lacks
+    and what fetching them takes, which `fetched` reads to fetch them.
     """
 
     absent: list[Granule] | list[AvisoPass]
@@ -319,13 +319,12 @@ class Planned:
         Names the passes the file lacks and what fetching them takes, as the
         notice `declined` prints before it asks.
         """
-        passes   = len(self.absent)
         duration = timedelta(seconds=round(self.seconds))
 
         return Notice(
             item   = self.subset.kind,
             reason = (
-                f"{passes:,} {Unit.PASS.counted(passes)} to fetch, about "
+                f"{Unit.PASS.amount(len(self.absent))} to fetch, about "
                 f"{self.gigabytes:.1f} GB, at least {duration} at {self.threads} "
                 "requests at once"
             )
@@ -344,6 +343,57 @@ class Planned:
             len(self.absent) or 1
         )
 
+    def fetched(self, cores: Executor, shown: Screen) -> Failure | None:
+        """
+        Fetches every pass the file lacks into its directory under a bar
+        on `shown`, settling each Level 2 part on the worker processes
+        `cores` holds, where `Parts.prepare` first empties a directory whose
+        manifest records another fetch. It then writes the file's samples
+        table from every part the directory holds on those processes and
+        closes on the file's ledger.
+
+        Returns:
+            The failure naming how many passes failed to fetch, or `None`
+            where every pass fetched.
+        """
+        subset = self.subset
+
+        if self.absent and self.login is not None:
+            self.login()
+
+        subset.prepare()
+
+        failed = [
+            found
+            for found, error in shown.track(
+                subset.fetched(cores, self.absent, self.threads)
+                if isinstance(subset, Subset)
+                else subset.fetched(self.absent, self.threads),
+                total = len(self.absent),
+                unit  = Unit.PASS,
+                word  = "Fetching"
+            )
+            if error is not None
+        ]
+
+        subset.prune(self.listing)
+
+        if not subset.passes:
+            return self.unfetched(len(self.absent))
+
+        with shown.waiting("Writing"):
+            tally = Tally.counted(
+                absent  = self.absent,
+                failed  = failed,
+                listing = self.listing,
+                samples = subset.write(cores),
+                subset  = subset
+            )
+
+        shown.closed(sheet=tally.ledger, where=subset.directory, word="Fetched")
+
+        return self.unfetched(tally.failed) if tally.failed else None
+
     def unfetched(self, passes: int) -> Failure:
         """
         Writes the failure the fetch closes on where `passes` of the file's
@@ -353,7 +403,7 @@ class Planned:
         return Failure(
             item    = self.subset.kind,
             link    = documented("reference/commands#tidemark-fetch-swot"),
-            problem = f"{passes:,} {Unit.PASS.counted(passes)} failed to fetch",
+            problem = f"{Unit.PASS.amount(passes)} failed to fetch",
             remedy  = f"mise run data:fetch:swot {self.level}"
         )
 
@@ -423,9 +473,10 @@ def swot(
 
     Closes each file it fetched on the folder it fetched into beside the
     time the command has taken, over a ledger counting the passes it listed,
-    fetched, kept, and found empty, and the samples it wrote, then on the
-    page that explains the passes, and prints a failure line and exits
-    1 when:
+    fetched, kept, and found empty, and the samples it wrote. The fetch then
+    closes on the page that explains the passes and, where `l2` is named,
+    the task that rebuilds the pass schedule from them, and prints a failure
+    line and exits 1 when:
 
     - A file provider syncs `data/`
     - Earthdata lists no Level 2 pass on the box around every gauge's
@@ -471,14 +522,15 @@ def swot(
         ```
     """
     shown = screen()
+    store = Store()
 
-    if (folder := Store().synced) is not None:
+    if (folder := store.synced) is not None:
         shown.errors.print(
             Failure(
                 item    = relative(folder),
                 link    = documented("reproduce/clone#the-data-directory"),
                 problem = "synced by a file provider such as iCloud Drive",
-                remedy  = f"xattr -w com.apple.fileprovider.ignore#P 1 '{Store().root}'"
+                remedy  = f"xattr -w com.apple.fileprovider.ignore#P 1 '{store.root}'"
             )
         )
         return 1
@@ -506,7 +558,7 @@ def swot(
 
     with pool() as cores:
         failed = [
-            failure for plan in planned if (failure := fetched(cores, plan, shown))
+            failure for plan in planned if (failure := plan.fetched(cores, shown))
         ]
 
     if any(plan.subset.passes for plan in planned):
@@ -567,57 +619,6 @@ def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
         )
     )
     return 1
-
-
-def fetched(cores: Executor, plan: Planned, shown: Screen) -> Failure | None:
-    """
-    Fetches every pass `plan` lacks into the file's directory, which
-    `Parts.prepare` empties first where its manifest records another fetch,
-    settling each Level 2 part on the worker processes `cores` holds, writes
-    the file's samples table from every part the directory holds on them,
-    and closes on the file's ledger.
-
-    Returns:
-        The failure naming how many passes failed to fetch, or `None` where
-        every pass fetched.
-    """
-    subset = plan.subset
-
-    if plan.absent and plan.login is not None:
-        plan.login()
-
-    subset.prepare()
-
-    failed = [
-        found
-        for found, error in shown.track(
-            subset.fetched(cores, plan.absent, plan.threads)
-            if isinstance(subset, Subset)
-            else subset.fetched(plan.absent, plan.threads),
-            total = len(plan.absent),
-            unit  = Unit.PASS,
-            word  = "Fetching"
-        )
-        if error is not None
-    ]
-
-    subset.prune(plan.listing)
-
-    if not subset.passes:
-        return plan.unfetched(len(plan.absent))
-
-    with shown.waiting("Writing"):
-        tally = Tally.counted(
-            absent  = plan.absent,
-            failed  = failed,
-            listing = plan.listing,
-            samples = subset.write(cores),
-            subset  = subset
-        )
-
-    shown.closed(sheet=tally.ledger, where=subset.directory, word="Fetched")
-
-    return plan.unfetched(tally.failed) if tally.failed else None
 
 
 def level2(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
@@ -696,7 +697,7 @@ def level3(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
             item    = subset.kind,
             link    = documented("sources/swot#fetching-the-level-3-passes"),
             problem = f"AVISO's catalog could not be read ({type(error).__name__})",
-            remedy  = "mise run data:fetch:swot l3"
+            remedy  = f"mise run data:fetch:swot {Level.L3}"
         )
         return
 

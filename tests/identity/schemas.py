@@ -3,16 +3,18 @@ Pins what the palette's record guarantees, meaning that each description
 documents its own field, that a malformed palette is refused, that every
 color is reachable by one name, that the stylesheet both coverage reports
 take declares every role it reads and sets its text at the contrast the
-palette asks of text, and that the terminal's styles read the palette and
-write no color code where a reader asked for none.
+palette asks of text, and that the terminal's styles read the palette, write
+no color code where a reader asked for none, and leave a prompt's parts in
+the terminal's own ink.
 """
 
-from io         import StringIO
-from pydantic   import ValidationError
-from pytest     import MonkeyPatch, mark, param, raises
-from re         import findall, search
-from rich.style import Style
-from rich.text  import Text
+from io          import StringIO
+from pydantic    import ValidationError
+from pytest      import MonkeyPatch, mark, param, raises
+from re          import findall, search
+from rich.prompt import Confirm
+from rich.style  import Style
+from rich.text   import Text
 
 from tidemark.identity.schemas  import (
     Color, Emblem, Ink, Mark, Mix, Pair, Palette, RampStep, Report, Role, Roles, Sizing, Terminal,
@@ -287,18 +289,27 @@ def test_a_name_takes_title_case_whatever_its_declaration_writes():
     assert (names["dark"], names["dark-lift"]) == ("Near Black", "Near Black Lift")
 
 
-def test_a_role_is_written_under_the_scheme_it_is_named_with():
+def test_a_prompt_asks_in_the_terminals_own_ink():
     """
-    Asserts a role holding one color per scheme writes the color it takes
-    under the scheme named, and that naming it without a scheme raises
-    rather than falling back on the light one.
+    Asserts that Rich's prompt, asked on a console the terminal builds,
+    prints its choices, its default, and the line refusing an answer with no
+    color code, as every word but a status word and a column's name prints.
     """
-    palette    = Palette.shipped()
-    role, pair = next(iter(palette.roles.pairs.items()))
+    console = Terminal.shipped().console(
+        color_system   = "truecolor",
+        file           = StringIO(),
+        force_terminal = True
+    )
 
-    assert palette.written(role, "dark") == f"`{role}` `{palette.colors[pair.dark]}`"
-    with raises(KeyError):
-        palette.written(role)
+    assert Confirm.ask(
+        "Fetch?",
+        console = console,
+        default = False,
+        stream  = StringIO("x\ny\n")
+    )
+    assert console.file.getvalue() == (
+        "Fetch? [y/n] (n): Please enter Y or N\nFetch? [y/n] (n): "
+    )
 
 
 @mark.parametrize(
@@ -343,6 +354,20 @@ def test_each_ramp_step_writes_the_css_that_derives_it(expression: str, ramp_ste
     assert Palette.shipped().expressions[ramp_step] == expression
 
 
+def test_a_role_is_written_under_the_scheme_it_is_named_with():
+    """
+    Asserts a role holding one color per scheme writes the color it takes
+    under the scheme named, and that naming it without a scheme raises
+    rather than falling back on the light one.
+    """
+    palette    = Palette.shipped()
+    role, pair = next(iter(palette.roles.pairs.items()))
+
+    assert palette.written(role, "dark") == f"`{role}` `{palette.colors[pair.dark]}`"
+    with raises(KeyError):
+        palette.written(role)
+
+
 def test_a_role_taking_one_color_under_both_schemes_is_listed_once():
     """
     Asserts a role that takes the same color under each scheme lists under
@@ -385,6 +410,18 @@ def test_code_inside_a_coverage_mark_takes_the_marks_ink():
     }
 
 
+@mark.parametrize(
+    "size",
+    [param(emblem.size, id=path) for path, emblem in Palette.shipped().emblems.items()]
+)
+def test_each_emblem_rests_at_a_size_it_can_be_set_to(size: Sizing):
+    """
+    Asserts each emblem rests at a size between the least and the most a
+    reader can set it to.
+    """
+    assert size.least <= size.shown <= size.most
+
+
 def test_each_description_sits_on_its_own_field():
     """
     Asserts each description names the field it documents, because the
@@ -423,18 +460,6 @@ def test_each_description_sits_on_its_own_field():
     assert "set back from the body" in described["Roles"]["quiet"]
     assert "show through" in described["Roles"]["sheer"]
     assert "as words" in described["Roles"]["text"]
-
-
-@mark.parametrize(
-    "size",
-    [param(emblem.size, id=path) for path, emblem in Palette.shipped().emblems.items()]
-)
-def test_each_emblem_rests_at_a_size_it_can_be_set_to(size: Sizing):
-    """
-    Asserts each emblem rests at a size between the least and the most a
-    reader can set it to.
-    """
-    assert size.least <= size.shown <= size.most
 
 
 def test_each_emblem_is_sized_along_its_side():
@@ -515,24 +540,6 @@ def test_the_contrast_runs_from_one_to_twenty_one_as_wcag_measures_it():
     assert channels("#ff8000") == (1.0, 128 / 255, 0.0)
 
 
-def test_the_coverage_sheet_declares_each_role_as_it_switches():
-    """
-    Asserts that each role the coverage stylesheet declares holds the
-    value `switched` writes for it, whether the role is a shared one or the
-    report's own, so the sheet and the contrast test read the same records.
-    """
-    palette  = Palette.shipped()
-    report   = Report.shipped()
-    declared = dict(findall(r"--tm-([a-z-]+)\s*:\s*([^;]+);", report.stylesheet))
-    written  = {
-        name: report.roles[name].switched(palette.shade)
-        for name in declared.keys() & report.roles.keys()
-    }
-
-    assert written
-    assert {name: declared[name] for name in written} == written
-
-
 @mark.parametrize(
     "color, recipe, along",
     [
@@ -586,19 +593,22 @@ def test_each_role_is_written_under_one_scheme_alone(
     assert scoped[scheme].keys() == Palette.shipped().roles.every.keys()
 
 
-def test_the_coverage_stylesheet_declares_every_property_its_rules_read():
+def test_the_coverage_sheet_declares_each_role_as_it_switches():
     """
-    Asserts that every custom property the coverage rules read through
-    `var()` is one the sheet declares, on its root as a role or a face or
-    inside the rules themselves, so a color renamed in the palette or a role
-    the sheet never declares fails here rather than falling back unseen in
-    a report.
+    Asserts that each role the coverage stylesheet declares holds the
+    value `switched` writes for it, whether the role is a shared one or the
+    report's own, so the sheet and the contrast test read the same records.
     """
-    report = Report.shipped()
+    palette  = Palette.shipped()
+    report   = Report.shipped()
+    declared = dict(findall(r"--tm-([a-z-]+)\s*:\s*([^;]+);", report.stylesheet))
+    written  = {
+        name: report.roles[name].switched(palette.shade)
+        for name in declared.keys() & report.roles.keys()
+    }
 
-    assert report.reads - report.declared.keys() <= set(
-        findall(r"--tm-([a-z-]+)\s*:", report.rules)
-    )
+    assert written
+    assert {name: declared[name] for name in written} == written
 
 
 @mark.parametrize(
@@ -676,6 +686,21 @@ def test_each_color_lists_where_the_palette_sets_it(color: str, uses: list[str])
     assert Palette.shipped().uses[color] == uses
 
 
+def test_the_coverage_stylesheet_declares_every_property_its_rules_read():
+    """
+    Asserts that every custom property the coverage rules read through
+    `var()` is one the sheet declares, on its root as a role or a face or
+    inside the rules themselves, so a color renamed in the palette or a role
+    the sheet never declares fails here rather than falling back unseen in
+    a report.
+    """
+    report = Report.shipped()
+
+    assert report.reads - report.declared.keys() <= set(
+        findall(r"--tm-([a-z-]+)\s*:", report.rules)
+    )
+
+
 def test_the_dump_carries_each_name_mix_and_meaning_the_site_reads():
     """
     Asserts the dump the site reads carries every color's name, every ramp
@@ -738,18 +763,6 @@ def test_the_palette_leads_with_toronto():
     assert "toronto" in palette.ramps
 
 
-def test_the_series_leave_out_the_state_colors():
-    """
-    Asserts the series open on Toronto and never reach Eureka or Apricot,
-    which mark a warning and a failure, so no series is colored like an
-    alarm.
-    """
-    series = Palette.shipped().series
-
-    assert series[0] == "toronto"
-    assert {"apricot", "eureka"}.isdisjoint(series)
-
-
 @mark.parametrize("scheme", ["light", "dark"])
 def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
     scheme: str
@@ -809,19 +822,16 @@ def test_every_reading_in_a_coverage_report_stands_at_four_and_a_half_to_one(
     } == {}
 
 
-def test_the_title_letters_are_toronto_mid_at_half_its_chroma():
+def test_the_series_leave_out_the_state_colors():
     """
-    Asserts the ramp step the title's letters take mixes as Toronto Mid does
-    and keeps half its chroma, the color `docs/assets/title.svg` fills its
-    letters with.
+    Asserts the series open on Toronto and never reach Eureka or Apricot,
+    which mark a warning and a failure, so no series is colored like an
+    alarm.
     """
-    ramp = Palette.shipped().ramps["toronto"]
+    series = Palette.shipped().series
 
-    assert (
-        ramp["haze"].share,
-        ramp["haze"].toward
-    ) == (ramp["mid"].share, ramp["mid"].toward)
-    assert (ramp["haze"].hex, ramp["haze"].chroma) == ("#8792ac", 0.5)
+    assert series[0] == "toronto"
+    assert {"apricot", "eureka"}.isdisjoint(series)
 
 
 @mark.parametrize(
@@ -877,16 +887,19 @@ def test_an_ink_reads_each_color_it_names_from_the_palette(ink: Ink, style: Styl
     assert ink.style(Palette.shipped()) == style
 
 
-def test_the_translucent_roles_gather_every_role_laid_over_its_ground():
+def test_the_title_letters_are_toronto_mid_at_half_its_chroma():
     """
-    Asserts `translucent` holds the rule and the surface the front page lays
-    over the water under the names their custom properties take, the surface
-    laying the raised role rather than one palette color.
+    Asserts the ramp step the title's letters take mixes as Toronto Mid does
+    and keeps half its chroma, the color `docs/assets/title.svg` fills its
+    letters with.
     """
-    translucent = Palette.shipped().roles.translucent
+    ramp = Palette.shipped().ramps["toronto"]
 
-    assert translucent.keys() == {"rule", "sheer", "tint"}
-    assert translucent["sheer"].color == "raised"
+    assert (
+        ramp["haze"].share,
+        ramp["haze"].toward
+    ) == (ramp["mid"].share, ramp["mid"].toward)
+    assert (ramp["haze"].hex, ramp["haze"].chroma) == ("#8792ac", 0.5)
 
 
 @mark.parametrize(
@@ -942,3 +955,15 @@ def test_a_console_writes_color_codes_to_a_color_terminal_alone(
     )
 
     assert bool(findall(r"\x1b\[[0-9;]*[34]8;", console.file.getvalue())) == colored
+
+
+def test_the_translucent_roles_gather_every_role_laid_over_its_ground():
+    """
+    Asserts `translucent` holds the rule and the surface the front page lays
+    over the water under the names their custom properties take, the surface
+    laying the raised role rather than one palette color.
+    """
+    translucent = Palette.shipped().roles.translucent
+
+    assert translucent.keys() == {"rule", "sheer", "tint"}
+    assert translucent["sheer"].color == "raised"

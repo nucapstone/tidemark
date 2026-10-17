@@ -168,6 +168,18 @@ def test_a_unit_takes_its_singular_for_a_count_of_one_alone(
     assert unit.counted(count) == (unit.one if singular else unit.many)
 
 
+@mark.parametrize(
+    "count, amount",
+    [param(1, "1 pass", id="one"), param(1234, "1,234 passes", id="thousands")]
+)
+def test_an_amount_sets_its_thousands_apart_beside_its_unit(count: int, amount: str):
+    """
+    Asserts that an amount writes its count with the thousands set apart by
+    commas, beside the unit's word for that count.
+    """
+    assert Unit.PASS.amount(count) == amount
+
+
 @mark.parametrize("status", list(Status))
 def test_each_kind_of_status_word_names_a_style_the_terminal_declares(
     status : Status,
@@ -792,6 +804,27 @@ def test_each_kind_of_status_word_prints_bold_in_its_own_color(
     shown = drawn(indented("x", status=status, word="Word"), terminal=True)
 
     assert f"1;38;2;{coded(color)}m{'Word':>9}" in shown
+
+
+def test_a_screen_draws_no_bar_for_a_step_with_nothing_to_count(
+    monkeypatch : MonkeyPatch,
+    screened    : Callable[..., Screen]
+):
+    """
+    Asserts that a tracked step whose total is 0 yields nothing and opens no
+    bar, even on an interactive terminal.
+    """
+    bar = MagicMock()
+    monkeypatch.setattr(Screen, "bar", bar)
+    tracked = screened(interactive=True).track(
+        iter(()),
+        total = 0,
+        unit  = Unit.PASS,
+        word  = "Fetching"
+    )
+
+    assert list(tracked) == []
+    bar.assert_not_called()
 
 
 def test_a_screen_prints_notices_with_their_items_aligned(styled: Terminal):

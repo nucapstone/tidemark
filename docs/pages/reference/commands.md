@@ -159,7 +159,7 @@ For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on a track w
 
 It lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it prints a notice naming each file's passes, their size, and the time they take, then asks at the terminal whether to fetch them, which `--yes` answers ahead of time, and empties no directory before the answer. A fetch of every file from nothing downloads about 9 GB, most of it the Level 3 passes. It refuses outright where a file provider such as iCloud Drive syncs `data/`, which would upload every pass.
 
-Closes each file it fetched on the folder it fetched into beside the time the command has taken, over a ledger counting the passes it listed, fetched, kept, and found empty, and the samples it wrote, then on the page that explains the passes, and prints a failure line and exits 1 when:
+Closes each file it fetched on the folder it fetched into beside the time the command has taken, over a ledger counting the passes it listed, fetched, kept, and found empty, and the samples it wrote. The fetch then closes on the page that explains the passes and, where `l2` is named, the task that rebuilds the pass schedule from them, and prints a failure line and exits 1 when:
 
 - A file provider syncs `data/`
 - Earthdata lists no Level 2 pass on the box around every gauge's reach, or AVISO's catalog no Level 3 pass on a covering track, or AVISO's catalog does not answer

@@ -1523,7 +1523,7 @@ class Terminal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     styles: dict[str, Ink]
     """
     The style of each part, under the name a line sets it by, which is
-    Rich's own name where a column Rich ships sets it.
+    Rich's own name where a column or a prompt Rich ships sets it.
     """
 
     palette: Palette = Field(default_factory=Palette.shipped)
@@ -1569,8 +1569,10 @@ class Terminal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         in the apricot ink, the last two also coloring the stripe beside
         their line. A column's name is bold Toronto over a rule in the muted
         ink, and the bed still ahead of the water is the dimmed muted ink.
-        Rich's elapsed column, whose own style is yellow, prints the time a
-        step has taken in the terminal's own ink.
+        Rich's elapsed column, whose own style is yellow, prints the time
+        a step has taken in the terminal's own ink, as Rich's prompt prints
+        its choices, its default, and the line refusing an answer, in place
+        of its own magenta, cyan, and red.
         """
         return cls(
             styles = {
@@ -1581,6 +1583,9 @@ class Terminal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
                 "head"             : Ink(bold=True, color="toronto"),
                 "notice"           : Ink(bold=True, color="cashmere-ink"),
                 "progress.elapsed" : Ink(),
+                "prompt.choices"   : Ink(),
+                "prompt.default"   : Ink(),
+                "prompt.invalid"   : Ink(),
                 "rule"             : Ink(color="muted-ink"),
                 "unchanged"        : Ink(bold=True, color="muted-ink"),
                 "underway"         : Ink(bold=True, color="toronto")
