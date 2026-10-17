@@ -78,6 +78,25 @@ def test_a_request_refused_in_flight_narrows_its_host_where_another_attempt_may_
     assert (pace.held, pace.places, pace.strikes) == (0, places, strikes)
 
 
+def test_a_request_gives_back_its_place_where_reading_its_refusal_raises():
+    """
+    Asserts that a request whose refusal raises while its host reads it
+    still leaves nothing in flight.
+    """
+    pace = Pace()
+
+    def unreadable(error: BaseException) -> bool:
+        """
+        Raises in place of reading `error`.
+        """
+        raise LookupError
+
+    with raises(LookupError), pace.sending(unreadable):
+        raise Answered(status_code=429).refusal
+
+    assert pace.held == 0
+
+
 @mark.parametrize(
     "held, taken, halved",
     [

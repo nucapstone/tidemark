@@ -253,13 +253,29 @@ def test_assembled_reads_every_gauge_and_every_station_at_once(
     publishing  : Callable
 ):
     """
-    Asserts that a rebuild reads each gauge the ERDDAP lists and each NOAA
-    station at once, each read waiting until every other has started before
-    any finishes, and files every one of them.
+    Asserts that a rebuild reads the two listings at once, then each gauge
+    the ERDDAP lists and each NOAA station at once, each read waiting until
+    every other has started before any finishes, and files every one of
+    them.
     """
+    listed  = Barrier(2, timeout=10)
     met     = Barrier(4, timeout=10)
     reading = Catalog.read_gauge
     asking  = CoopsStation.from_identifier
+
+    def waiting(read: Callable[[], object]) -> Callable[[], object]:
+        """
+        Hands back `read`, waiting first until the other listing has
+        started.
+        """
+        def waited() -> object:
+            """
+            Waits for the other listing to start, then reads this one.
+            """
+            listed.wait()
+            return read()
+
+        return waited
 
     def read_gauge(
         self    : Catalog,
@@ -292,6 +308,9 @@ def test_assembled_reads_every_gauge_and_every_station_at_once(
     )
     monkeypatch.setattr(Catalog, "read_gauge", read_gauge)
     monkeypatch.setattr(CoopsStation, "from_identifier", from_identifier)
+
+    for record in (ErddapCatalog, CoopsRoster):
+        monkeypatch.setattr(record, "from_service", waiting(record.from_service))
 
     assert sorted(Catalog.assembled().stations[KEY]) == [
         "8419317", "Greenstream_tide_ME_BKS", "Hohonu_tide_Bath_ME", "NWLON_8418150"

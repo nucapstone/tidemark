@@ -1046,7 +1046,8 @@ def test_a_catalog_the_erddap_answers_with_a_page_raises_naming_it(
     [
         param("30", 30.5, id="seconds"),
         param("Wed, 21 Oct 2015 07:28:00 GMT", 0.5, id="a date passed"),
-        param("soon", 0.5, id="unreadable")
+        param("soon", 0.5, id="unreadable"),
+        param("Wed, 21 Oct 99999999999 07:28:00 GMT", 0.5, id="a date out of range")
     ]
 )
 def test_a_refusal_closes_its_host_as_long_as_its_retry_after_header_asks(

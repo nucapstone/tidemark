@@ -112,7 +112,7 @@ class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
         """
         response = getattr(error, "response", None)
 
-        with suppress(InvalidHeader):
+        with suppress(InvalidHeader, OverflowError):
             return 0 if response is None else Retry().get_retry_after(response) or 0
 
         return 0
