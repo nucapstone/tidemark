@@ -62,12 +62,14 @@ interface Kept {
 /**
  * One service a kind of data is built from, meaning its short name as the
  * glossary spells it, its name in the form it takes partway through a
- * sentence, the `source` the station catalog writes on each row it supplies,
- * where it supplies rows, and how the project reaches it.
+ * sentence, the commands a reader runs that read it, the `source` the station
+ * catalog writes on each row it supplies, where it supplies rows, and how the
+ * project reaches it.
  */
 export interface Publisher {
   key     : string
   name    : string
+  runs    : readonly string[]
   stamp   : string
   source? : string
 }

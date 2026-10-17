@@ -35,7 +35,8 @@ const WORN: Readonly<Record<string, Pick<Input, 'adds' | 'shows'>>> = {
 
 /**
  * One kind of data as its card names it, as the Data overview's table does,
- * stamped as shipped with the clone or with each service a fetch reaches.
+ * stamped as shipped with the clone or with each way a fetch reaches the
+ * services it reads, once each.
  */
 const inputOf = (holding: Holding): Input => ({
   ...WORN[holding.key]!,
@@ -44,7 +45,7 @@ const inputOf = (holding: Holding): Input => ({
   title  : holding.name,
   stamps : holding.ships
     ? ['Shipped']
-    : PUBLISHERS.filter(({ key }) => holding.built.includes(key)).map(({ stamp }) => stamp)
+    : [...new Set(PUBLISHERS.filter(({ key }) => holding.built.includes(key)).map(({ stamp }) => stamp))]
 })
 
 /**

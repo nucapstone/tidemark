@@ -1,24 +1,29 @@
 """
 Declares the records the hooks share, meaning the payload Claude Code
 sends, the table `advice.toml` holds, the verdict a hook returns for one
-request, and the ledger that drops any advisory the same session and agent
-already received. Every record is a frozen dataclass. `Request.parsed`
-rejects a payload field a hook reads that holds anything other than a
-string, and `Advice.declared` validates the whole table on the first read,
-so a malformed payload or entry fails as it is read. Claude Code treats an
-exception inside a running hook as a non-blocking error and lets the call
-through unchecked.
+request, the ledger that drops any advisory the same session and agent
+already received, and the handoff folder beside a session's transcript
+with the record of each session's last clear it keeps. Every record is a
+frozen dataclass. `Request.parsed` rejects a payload field a hook reads
+that holds anything other than a string, and `Advice.declared` validates
+the whole table on the first read, so a malformed payload or entry fails
+as it is read. Claude Code treats an exception inside a running hook as a
+non-blocking error and lets the call through unchecked.
 """
 
 from collections import ChainMap
+from contextlib  import suppress
 from dataclasses import dataclass, field
-from functools   import cache
+from datetime    import UTC, datetime, timedelta
+from functools   import cache, cached_property
 from json        import dumps
 from os          import environ
 from pathlib     import Path
+from re          import search
 from shutil      import rmtree
+from time        import time
 from tomllib     import loads
-from typing      import Self
+from typing      import ClassVar, Self
 
 
 def text(block: dict, key: str, missing: str = "") -> str:
@@ -59,6 +64,55 @@ class Arguments:
             skill    = text(block, "skill"),
             written  = text(block, "file_path")
         )
+
+
+@dataclass(frozen=True, kw_only=True)
+class Clear:
+    """
+    The last clear of one session as its file under the handoff folder's
+    `clears/` records it, one value to a line, meaning the UTC time of the
+    clear, the transcript the clear left behind, and the title the session
+    carried, each an empty string where nothing is recorded.
+    """
+
+    at       : str = ""
+    previous : str = ""
+    title    : str = ""
+
+    @property
+    def body(self) -> str:
+        """
+        Writes the record as the lines its file holds, dropping the empty
+        lines it would end on, so a record holding only a time is one line.
+        """
+        return "\n".join((self.at, self.previous, self.title)).rstrip("\n")
+
+    @property
+    def left(self) -> str:
+        """
+        Says which transcript the clear left behind, or that none was
+        recorded, as the sentence each handoff advisory carries.
+        """
+        if not self.previous:
+            return "No previous transcript is recorded for the last clear."
+
+        return f"The last clear left the previous transcript `{self.previous}`."
+
+    @classmethod
+    def read(cls, path: Path) -> Self:
+        """
+        Reads the record the file at `path` holds, stripping each line and
+        reading each line the file lacks as an empty string, and returns an
+        empty record where the file cannot be read.
+        """
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return cls()
+
+        at, previous, title, *_ = (*map(str.strip, lines), "", "", "")
+
+        return cls(at=at, previous=previous, title=title)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -166,18 +220,34 @@ class Request:
     out.
 
     `expansion` reads as a slash command by default, because Claude Code
-    sends that field only for an expansion that is something else.
+    sends that field only for an expansion that is something else. `title`
+    is the name `--name` or `/rename` gives the session, and `transcript`
+    is the path `transcript_path` names joined to `cwd`, which leaves the
+    absolute path Claude Code sends as it stands and reads a relative one
+    against the session's directory rather than the hook's, and is `None`
+    for a payload naming no transcript.
     """
 
-    agent     : str       = "main"
-    arguments : Arguments = field(default_factory=Arguments)
-    cwd       : Path      = field(default_factory=Path.cwd)
-    event     : str       = ""
-    expansion : str       = "slash_command"
-    session   : str       = ""
-    slash     : str       = ""
-    source    : str       = ""
-    tool      : str       = ""
+    agent      : str         = "main"
+    arguments  : Arguments   = field(default_factory=Arguments)
+    cwd        : Path        = field(default_factory=Path.cwd)
+    event      : str         = ""
+    expansion  : str         = "slash_command"
+    session    : str         = ""
+    slash      : str         = ""
+    source     : str         = ""
+    title      : str         = ""
+    tool       : str         = ""
+    transcript : Path | None = None
+
+    @property
+    def reset(self) -> bool:
+        """
+        Tells whether the session starts from a clear or a compaction,
+        the two starts that empty the context the ledger and the handoff
+        advisories describe.
+        """
+        return self.source in {"clear", "compact"}
 
     @property
     def route(self) -> tuple[str, str]:
@@ -207,17 +277,193 @@ class Request:
         Reads `payload` as this record, taking each field from the key
         Claude Code writes it under and ignoring every other key.
         """
+        cwd    = Path(text(payload, "cwd", str(Path.cwd())))
+        logged = text(payload, "transcript_path")
+
         return cls(
-            agent     = text(payload, "agent_id", cls.agent),
-            arguments = Arguments.parsed(payload.get("tool_input", {})),
-            cwd       = Path(text(payload, "cwd", str(Path.cwd()))),
-            event     = text(payload, "hook_event_name"),
-            expansion = text(payload, "expansion_type", cls.expansion),
-            session   = text(payload, "session_id"),
-            slash     = text(payload, "command_name"),
-            source    = text(payload, "source"),
-            tool      = text(payload, "tool_name")
+            agent      = text(payload, "agent_id", cls.agent),
+            arguments  = Arguments.parsed(payload.get("tool_input", {})),
+            cwd        = cwd,
+            event      = text(payload, "hook_event_name"),
+            expansion  = text(payload, "expansion_type", cls.expansion),
+            session    = text(payload, "session_id"),
+            slash      = text(payload, "command_name"),
+            source     = text(payload, "source"),
+            title      = text(payload, "session_title"),
+            tool       = text(payload, "tool_name"),
+            transcript = cwd / logged if logged else None
         )
+
+
+@dataclass(frozen=True)
+class Handoff:
+    """
+    The `handoff` folder beside a session's transcript in Claude Code's own
+    directory for the project, holding the file each named session writes
+    before a clear and reads after it, the one previous generation of each,
+    and under `clears/` the `Clear` record of each session's last clear, one
+    file per session id.
+
+    `transcript` is the transcript of the session the folder is read for,
+    and `None` where the payload names none, which leaves `folder` `None`
+    too. `recent` is how near a clear another transcript's last write falls
+    for it to count as the one the clear left behind, and `stale` is how
+    long a recorded clear is kept.
+    """
+
+    transcript: Path | None = None
+
+    recent : ClassVar[timedelta] = timedelta(minutes=1)
+    stale  : ClassVar[timedelta] = timedelta(weeks=1)
+
+    @property
+    def clears(self) -> Path | None:
+        """
+        Names the directory holding one file per cleared session, and `None`
+        where no folder applies.
+        """
+        return None if self.folder is None else self.folder / "clears"
+
+    @property
+    def current(self) -> list[Path]:
+        """
+        Lists each current handoff file in name order, meaning each Markdown
+        file in the folder other than a `.prev.md` generation, and none
+        where the folder is absent.
+        """
+        if self.folder is None or not self.folder.is_dir():
+            return []
+
+        return sorted(
+            path for path in self.folder.glob("*.md") if not path.stem.endswith(".prev")
+        )
+
+    @cached_property
+    def folder(self) -> Path | None:
+        """
+        Names the `handoff` folder beside the transcript with every link
+        resolved, and `None` where no transcript applies.
+        """
+        if self.transcript is None:
+            return None
+
+        return self.transcript.resolve().parent / "handoff"
+
+    @classmethod
+    def of(cls, request: Request) -> Self:
+        """
+        Builds the handoff folder beside the transcript the request names.
+        """
+        return cls(request.transcript)
+
+    def outgoing(self, cleared: datetime) -> Path | None:
+        """
+        Finds the transcript the clear at `cleared` left behind, meaning the
+        newest of the other transcripts beside this session's own whose last
+        write falls within `recent` of the clear on either side, and `None`
+        where none does, since every session started in the same directory
+        writes its transcript to the same folder.
+        """
+        if self.folder is None:
+            return None
+
+        own    = self.transcript.resolve()
+        near   = self.recent.total_seconds()
+        moment = cleared.timestamp()
+        found  = []
+
+        for path in self.folder.parent.glob("*.jsonl"):
+            try:
+                written = path.stat().st_mtime
+            except OSError:
+                continue
+
+            if path != own and abs(written - moment) <= near:
+                found.append((written, path))
+
+        return max(found, default=(0.0, None))[1]
+
+    def prune(self):
+        """
+        Removes each recorded clear older than `stale`, doing nothing
+        where no `clears/` directory exists, and skipping an entry another
+        session's start removed first.
+        """
+        if self.clears is None or not self.clears.is_dir():
+            return
+
+        cutoff = time() - self.stale.total_seconds()
+
+        for entry in self.clears.iterdir():
+            with suppress(FileNotFoundError):
+                if entry.stat().st_mtime < cutoff:
+                    entry.unlink()
+
+    def record(self, session: str, title: str):
+        """
+        Writes the present UTC time as the last clear of `session`, beside
+        the transcript `outgoing` finds for that time and the session's
+        `title`, creating the folder on its first write, and does nothing
+        where no folder or no session id applies.
+        """
+        if self.clears is None or not session:
+            return
+
+        cleared  = datetime.now(UTC)
+        outgoing = self.outgoing(cleared)
+        clear    = Clear(
+            at       = cleared.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            previous = str(outgoing) if outgoing else "",
+            title    = title
+        )
+
+        self.clears.mkdir(exist_ok=True, parents=True)
+        (self.clears / session).write_text(clear.body, encoding="utf-8")
+
+    def recorded(self, session: str) -> Clear:
+        """
+        Reads the record of the last clear of `session`, and an empty record
+        where none is recorded or no folder or session id applies.
+        """
+        if self.clears is None or not session:
+            return Clear()
+
+        return Clear.read(self.clears / session)
+
+    @staticmethod
+    def stamp(path: Path) -> str:
+        """
+        Reads the time the first `Written` row of the file at `path` holds,
+        meaning the second cell of the first table row whose first cell is
+        `Written`, and an empty string for a file carrying no such row or
+        one that cannot be read.
+        """
+        try:
+            found = search(
+                r"(?m)^\| *Written *\| *([^|\s]+) *\|",
+                path.read_text(encoding="utf-8")
+            )
+        except OSError:
+            return ""
+
+        return found[1] if found else ""
+
+    def titled(self, title: str) -> list[Path]:
+        """
+        Lists the current handoff file of the session titled `title`, none
+        where that session has no current file, and every current file where
+        `title` is empty.
+        """
+        named = f"{title}.md"
+
+        return [path for path in self.current if not title or path.name == named]
+
+    def written(self, title: str) -> list[tuple[Path, str]]:
+        """
+        Pairs each file `titled` lists for `title` with the time `stamp`
+        reads from its `Written` row.
+        """
+        return [(path, self.stamp(path)) for path in self.titled(title)]
 
 
 @dataclass(frozen=True)
@@ -325,19 +571,22 @@ class Verdict:
     def reply(self, request: Request) -> dict | None:
         """
         Builds the JSON reply Claude Code reads for this verdict under
-        `request`, meaning a denial carrying its reason or the advisories
-        the request's agent has not seen joined into one context, giving
-        `None` where nothing is left to add and recording nothing either
-        way.
+        `request`, meaning a denial carrying its reason or one context
+        joining each `repeated` advisory and each other advisory the
+        request's agent has not seen, giving `None` where nothing is left to
+        add and recording nothing either way.
         """
         advice = Advice.declared()
+        unseen = Ledger.of(request).unseen(self.advice)
 
         if self.deny:
             decided = {
                 "permissionDecision"       : "deny",
                 "permissionDecisionReason" : advice.deny[self.deny]
             }
-        elif fresh := Ledger.of(request).unseen(self.advice):
+        elif fresh := [
+            key for key in self.advice if key in unseen or key in advice.repeated
+        ]:
             said = (
                 " ".join(filter(None, (advice.context[key], self.details.get(key))))
                 for key in fresh
@@ -362,7 +611,8 @@ class Advice:
     wherever it sits, `rules` holds those for a file inside any checkout
     of the clone, and `workspace` holds those for a file in the untracked
     material beside a bare clone's worktrees. `scratch` holds the limits
-    `hooks.sweep` reads.
+    `hooks.sweep` reads, and `repeated` lists the advisories a reply carries
+    every time they apply, whether or not the ledger has recorded them.
     """
 
     anywhere  : tuple[Rule, ...]
@@ -372,11 +622,12 @@ class Advice:
     rules     : tuple[Rule, ...]
     scratch   : Scratch
     workspace : tuple[Rule, ...]
+    repeated  : tuple[str, ...] = ()
 
     def __post_init__(self):
         """
         Rejects a path rule naming a `[context]` or `[deny]` key the table
-        does not carry.
+        does not carry, and a `repeated` entry naming no `[context]` key.
         """
         rules   = (*self.anywhere, *self.rules, *self.workspace)
         missing = [
@@ -385,7 +636,8 @@ class Advice:
                 for rule in rules
                 if rule.advice and rule.advice not in self.context
             ),
-            *(rule.deny for rule in rules if rule.deny and rule.deny not in self.deny)
+            *(rule.deny for rule in rules if rule.deny and rule.deny not in self.deny),
+            *(key for key in self.repeated if key not in self.context)
         ]
 
         if missing:
@@ -432,12 +684,19 @@ class Advice:
             )
             for name in ("anywhere", "rules", "workspace")
         }
-        routes  = tuple(Route(**route) for route in table["routes"])
         scratch = Scratch(
             **table["scratch"] | {"builds": tuple(table["scratch"]["builds"])}
         )
 
-        return cls(**table | rules | {"routes": routes, "scratch": scratch})
+        return cls(
+            **table
+            | rules
+            | {
+                "repeated" : tuple(table.get("repeated", ())),
+                "routes"   : tuple(Route(**route) for route in table["routes"]),
+                "scratch"  : scratch
+            }
+        )
 
     def routed(self, request: Request) -> str:
         """

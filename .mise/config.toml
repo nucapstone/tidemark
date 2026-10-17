@@ -1,4 +1,4 @@
-min_version = "2026.10.3"
+min_version = "2026.10.10"
 
 [doctor.checks.activated]
 description = "`mise` is activated in the shell, which is what puts `.mise/bin` on the path"

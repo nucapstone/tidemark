@@ -16,7 +16,7 @@ from tidemark.docs.outputs  import Table
 from tidemark.docs.records  import Attribute, Columns, Identity, Record, Records
 from tidemark.gauges        import schemas
 from tidemark.gauges.frames import StationSchema, TableSchema
-from tidemark.swot          import schemas as swot
+from tidemark.swot          import aviso, schemas as swot
 from tidemark.swot.frames   import TrackSchema
 from tidemark.swot.schemas  import Granule, OpendapPass
 
@@ -314,11 +314,15 @@ def test_the_palette_tables_leave_out_the_hues_only_a_label_wears(identity: Iden
 def test_the_records_page_sets_the_gauge_services_records_first():
     """
     Asserts every record the gauge services answer with comes ahead of the
-    records the SWOT fetch reads, so each service's records sit together.
+    records the Level 2 SWOT fetch reads, and those ahead of the record the
+    Level 3 fetch reads, so each service's records sit together.
     """
     modules = [record.model.__module__ for record in Records.documented().records]
 
-    assert modules == sorted(modules, key=[schemas.__name__, swot.__name__].index)
+    assert modules == sorted(
+        modules,
+        key = [schemas.__name__, swot.__name__, aviso.__name__].index
+    )
 
 
 @mark.parametrize(

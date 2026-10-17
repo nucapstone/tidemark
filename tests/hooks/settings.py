@@ -44,7 +44,8 @@ SAMPLES  = {
         {"hook_event_name": "Stop", "session_id": "s1"}
     ),
 
-    ("UserPromptExpansion", ""): Payload.slash("deliver")
+    ("UserPromptExpansion", "") : Payload.slash("deliver"),
+    ("UserPromptSubmit", "")    : Payload.prompt()
 }
 SCRIPT  = PACKAGE / "hook.sh"
 STUB    = "#!/bin/sh\npwd\nenv\n"

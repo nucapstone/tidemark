@@ -15,7 +15,7 @@ from tidemark.gauges.catalog   import Catalog
 from tidemark.gauges.frames    import MeansSchema, QartodFlag, SeriesSchema, StationSchema, TableSchema
 from tidemark.gauges.series    import CoopsSeries
 from tidemark.pipeline.schemas import DeclaredStep
-from tidemark.swot.frames      import TrackSchema
+from tidemark.swot.frames      import AvisoSampleSchema, SampleSchema, TrackSchema, UnsmoothedSampleSchema
 from tidemark.swot.schedule    import Schedule
 
 # `SHIPPED` holds every kind of data `Holdings.shipped` declares, and `KINDS` holds
@@ -106,17 +106,19 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
         ),
         param(
             "series",
-            "Fetched from the NERACOOS ERDDAP and NOAA CO-OPS into `data/gauges/` by "
+            "Fetched into `data/gauges/` from the NERACOOS ERDDAP and NOAA CO-OPS by "
             "`mise run data:fetch:gauges`",
-            "Fetched from the NERACOOS ERDDAP and NOAA CO-OPS into `data/gauges/`",
+            "Fetched into `data/gauges/` from the NERACOOS ERDDAP and NOAA CO-OPS",
             id = "fetched"
         ),
         param(
             "passes",
-            "Fetched from PO.DAAC into `data/swot/` by `mise run data:fetch:swot`, "
-            "with a free NASA Earthdata login, which "
-            "`mise run data:login:earthdata` saves",
-            "Fetched from PO.DAAC into `data/swot/`, with a free NASA Earthdata login",
+            "Fetched into `data/swot/` from PO.DAAC by `mise run data:fetch:swot`, "
+            "with a free NASA Earthdata login, which `mise run data:login:earthdata` "
+            "saves, and from AVISO by `mise run data:fetch:swot l3`, with a free "
+            "AVISO+ login, which `mise run data:login:aviso` saves",
+            "Fetched into `data/swot/` from PO.DAAC, with a free NASA Earthdata login, "
+            "and from AVISO, with a free AVISO+ login",
             id = "logged-in"
         ),
         param(
@@ -136,8 +138,9 @@ def test_each_kind_of_data_says_how_a_clone_holds_it(held: str, key: str, said: 
     Asserts a kind of data the package ships names its directory, the
     rebuild, and the check comparing it with what it is built from, or with
     a rebuild where it is computed from another kind, and a kind a fetch
-    writes names the service, the directory, the fetch, and any login it
-    needs, each sentence set above those commands leaving them out.
+    writes names its directory, then each service beside the fetch that
+    reads it and any login that fetch needs, each sentence set above those
+    commands leaving them out.
     """
     assert (
         SHIPPED.held(holding(key)),
@@ -152,7 +155,10 @@ def test_each_kind_of_data_says_how_a_clone_holds_it(held: str, key: str, said: 
         param("series", ["mise run data:fetch:gauges"], id="fetched"),
         param(
             "passes",
-            ["mise run data:login:earthdata", "mise run data:fetch:swot"],
+            [
+                "mise run data:login:earthdata", "mise run data:fetch:swot",
+                "mise run data:login:aviso", "mise run data:fetch:swot l3"
+            ],
             id = "logged-in"
         )
     ]
@@ -163,9 +169,41 @@ def test_each_kind_of_data_runs_its_check_or_its_login_and_fetch(
 ):
     """
     Asserts the commands a reader runs for a kind of data are the check of
-    one the package ships, or each login its fetch needs ahead of the fetch.
+    one the package ships, or for each word its fetch is given, each login
+    that fetch needs ahead of the fetch.
     """
     assert SHIPPED.runs(holding(key)) == runs
+
+
+@mark.parametrize(
+    "key, runs",
+    [
+        param("ERDDAP", ["mise run data:fetch:gauges"], id="fetched"),
+        param("Hohonu", ["mise run data:catalog -- --check"], id="rebuilt"),
+        param(
+            "PO.DAAC",
+            ["mise run data:login:earthdata", "mise run data:fetch:swot"],
+            id = "logged-in"
+        ),
+        param(
+            "AVISO",
+            ["mise run data:login:aviso", "mise run data:fetch:swot l3"],
+            id = "named"
+        )
+    ]
+)
+def test_each_service_runs_its_login_and_the_fetch_reading_it_or_a_check(
+    key  : str,
+    runs : list[str]
+):
+    """
+    Asserts the commands that read a service are its login and the fetch
+    given the word that reads from it, for data a fetch reads from it, or
+    the check of the data the package builds from it where none is fetched.
+    """
+    [publisher] = [one for one in SHIPPED.publishers if one.key == key]
+
+    assert SHIPPED.reads(publisher) == runs
 
 
 @mark.parametrize(
@@ -280,7 +318,8 @@ def test_the_document_carries_where_each_kind_sits_and_the_commands_it_runs(
     Asserts the document gives each kind of data its directory, the commands
     a reader runs for it, whether the package ships it, and the sentence the
     fresh-clone figure sets above those commands, beside each service's key,
-    the `source` it writes on the station table's rows, and its stamp.
+    the commands that read it, the `source` it writes on the station table's
+    rows, and its stamp.
     """
     assert [
         (one["place"], one["runs"], one["ships"], one["held"])
@@ -295,8 +334,12 @@ def test_the_document_carries_where_each_kind_sits_and_the_commands_it_runs(
         for held in SHIPPED.holdings
     ]
     assert [
-        (one["key"], one.get("source"), one["stamp"]) for one in document["publishers"]
-    ] == [(one.key, one.source, one.stamp) for one in SHIPPED.publishers]
+        (one["key"], one["runs"], one.get("source"), one["stamp"])
+        for one in document["publishers"]
+    ] == [
+        (one.key, SHIPPED.reads(one), one.source, one.stamp)
+        for one in SHIPPED.publishers
+    ]
 
 
 def test_the_document_names_the_columns_every_join_runs_on(document: dict):
@@ -330,21 +373,27 @@ def test_the_overview_table_links_each_kind_beside_how_a_clone_holds_it():
     ]
 
 
-def test_the_series_columns_set_the_means_under_their_own_file():
+def test_the_passes_set_each_samples_table_under_the_file_holding_it():
     """
-    Asserts the gauge series' columns open on the series' own table, then
-    the monthly means a NOAA station's fetch records, under the file holding
-    them and the sentence their schema opens on.
+    Asserts the satellite passes' columns give each samples table a fetch
+    keeps a section headed by its file under `data/swot/`, the Level 2
+    Expert and Unsmoothed files ahead of the Level 3 product, each opening
+    on the sentence its schema opens on above its columns.
     """
-    joined = SHIPPED.joined(holding("series").page)
+    joined = SHIPPED.joined(holding("passes").page)
 
-    columns, heading, said, means = holding("series").sections(joined).split("\n\n")
-
-    assert (columns, heading, said, means) == (
-        Columns(joined=joined, model=SeriesSchema).table,
-        f"{'#' * 3} `{CoopsSeries.means_name}`",
-        DeclaredStep.summarized(MeansSchema.__doc__) + ".",
-        Columns(joined=joined, model=MeansSchema).table
+    assert holding("passes").sections(joined) == "\n\n".join(
+        part
+        for file, model in [
+            ("SWOT_L2_LR_SSH_D/Expert/samples.parquet", SampleSchema),
+            ("SWOT_L2_LR_SSH_D/Unsmoothed/samples.parquet", UnsmoothedSampleSchema),
+            ("SWOT_L3_LR_SSH/Unsmoothed/samples.parquet", AvisoSampleSchema)
+        ]
+        for part in [
+            f"{'#' * 3} `{file}`",
+            DeclaredStep.summarized(model.__doc__) + ".",
+            Columns(joined=joined, model=model).table
+        ]
     )
 
 
@@ -429,6 +478,24 @@ def test_a_table_describes_each_column_it_joins_on_as_the_document_does(
     }
 
 
+def test_the_series_columns_set_the_means_under_their_own_file():
+    """
+    Asserts the gauge series' columns open on the series' own table, then
+    the monthly means a NOAA station's fetch records, under the file holding
+    them and the sentence their schema opens on.
+    """
+    joined = SHIPPED.joined(holding("series").page)
+
+    columns, heading, said, means = holding("series").sections(joined).split("\n\n")
+
+    assert (columns, heading, said, means) == (
+        Columns(joined=joined, model=SeriesSchema).table,
+        f"{'#' * 3} `{CoopsSeries.means_name}`",
+        DeclaredStep.summarized(MeansSchema.__doc__) + ".",
+        Columns(joined=joined, model=MeansSchema).table
+    )
+
+
 def test_the_series_is_built_from_every_service_supplying_a_row_of_the_catalog(
     catalog: Catalog
 ):
@@ -454,7 +521,7 @@ def test_the_services_table_links_each_record_beside_where_its_service_documents
     rows = Table.read(SHIPPED.services).rows
 
     assert [row[0] for row in rows] == [
-        "The NERACOOS ERDDAP", "NOAA CO-OPS", "The Hohonu dashboard", "PO.DAAC"
+        "The NERACOOS ERDDAP", "NOAA CO-OPS", "The Hohonu dashboard", "PO.DAAC", "AVISO"
     ]
     assert [row[1] for row in rows] == [
         ", ".join(

@@ -27,6 +27,12 @@ Optional and usually absent. Keep only what a reviewer has to know before readin
 
 ---
 
+### ⚓ Files to Review
+
+- [`pyproject.toml`](https://github.com/nucapstone/tidemark/pull/<PR>/files#diff-<SHA-256 of the path>)
+
+---
+
 ### 🪢 Related Issues
 
 - Closes #N
@@ -38,7 +44,8 @@ Optional and usually absent. Keep only what a reviewer has to know before readin
 | Title | Travels as the `--title` flag in the `[N] Descriptive title` form from `CLAUDE.md` → Pull Requests, single-quoted, free of the 🌊 |
 | Labels | Travel as one `--label` flag apiece, carrying whatever the issue already sets |
 | Dividers | A single `---` between sections |
-| Anchors | The project marks in order, 🌊 on Quick Summary, 🗺️ on Key Changes, 🔭 on Implementation Notes, 🪢 on Related Issues |
+| Anchors | The project marks in order, 🌊 on Quick Summary, 🗺️ on Key Changes, 🔭 on Implementation Notes, ⚓ on Files to Review, 🪢 on Related Issues |
+| Files to Review | Written once `gh pr create` returns the number its links need, per `.claude/docs/git-workflow.md` → Opening the PR, and left out where the branch changes no file under `src/` and leaves `pyproject.toml` alone |
 | Page References | A page on the site or one of its sections the body names or changes, written as a bold link to its address (*"Adds **[The Gauge Series](https://tidemark.fyi/data/series)** page to the site's **[Data](https://tidemark.fyi/data/)** section"*), per `.claude/docs/writing-style.md` → Site References |
 | Related Issues | `- Closes #N` lines and nothing else, because a *"Builds on"*, *"Depends on"*, *"Related to"*, or *"Extends"* bullet describes a dependency that belongs in GitHub's native issue dependencies |
 | Citations | A study the body cites takes a Markdown footnote named for its key in `docs/references.bib`, the definitions after the Related Issues list in the form `.github/CONTRIBUTING.md` → Citing a Study sets out |
@@ -52,6 +59,7 @@ A PR body describes only what changed, because the reader has the diff and wants
 | Quick Summary | Two or three plain sentences naming what the PR delivers, opening on a verb that varies across PRs, preferring the issue title's own (*`Build` becoming "Builds"*) and reaching for *"Introduces"*, *"Ships"*, *"Delivers"*, or *"Establishes"* where it does not fit | Rationale, a verb that opened the last three summaries |
 | Key Changes | One change someone outside the diff notices per bullet, per Choosing the Key Changes below, in active present tense (*"adds", "pins"*), a blank line between bullets, and one sentence of about 20 to 35 words that stops at what changed, where it lives, and what a reader notices | Parenthetical rationale, the imperative form commit messages use, a test, a helper rename, or an instruction-file edit listed apart from the change it supports, and the mechanism the diff already shows, meaning the steps a change runs, each file an exception is written into, and the reason behind each choice |
 | Implementation Notes | A point a reviewer has to know before reading the diff and that no bullet absorbs, one `####` subsection in title case per point, each as long as the point needs, and the one note that reliably earns its place here is a data-access constraint a reader has to know before the quickstart runs | A boundary or a visible side effect one bullet carries as a clause, a summary of how the code behaves (*a fetch's file counts, a before-and-after statistic, a note that nothing regressed, a verification report*), a design choice the diff makes obvious, a bullet restated at length, alternatives considered, an accounting for an untouched file, a citation of the spec, the issue, or a numbered requirement, a thing provisioned and then removed within the branch |
+| Files to Review | One bullet per changed file under `src/` and for `pyproject.toml`, its path as the text of a link to that file's diff on the pull request's Files tab, so a reviewer reading the package alone reaches each file in one click | A test, an instruction file, a page, a workflow, a task, a lockfile, or a sentence describing any file |
 | Every section | What the diff does, the PR's assignee standing for who did it | A teammate's name, which appears only in the files that must name the authors (*`LICENSE.md`, `CITATION.cff`, the README's Attribution section*) |
 
 ### Choosing the Key Changes

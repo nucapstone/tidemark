@@ -55,7 +55,7 @@ export const FETCHED: readonly Holding[] = HOLDINGS.filter(holding => !holding.s
  */
 export const RUNS: ReadonlyMap<string, readonly string[]> = new Map([
   ...HOLDINGS.map(holding => [holding.key, holding.runs] as const),
-  ...PUBLISHERS.map(publisher => [publisher.key, runsOf(publisher)] as const)
+  ...PUBLISHERS.map(publisher => [publisher.key, publisher.runs] as const)
 ])
 /**
  * Each side of the comparison, the gauge's first, as the shelf sets them out.
@@ -72,13 +72,6 @@ export const CHAINS: readonly Chain[] = Object.entries(CLONE.sides).map(([side, 
 })
 
 /**
- * Every kind of data built from `publisher`.
- */
-function builtFrom(publisher: Publisher): Holding[] {
-  return HOLDINGS.filter(holding => holding.built.includes(publisher.key))
-}
-
-/**
  * The names of those of `holdings` the package ships, or of those a fetch
  * fills where `ships` is false, in the form each takes partway through a
  * sentence.
@@ -92,7 +85,7 @@ function namedOf(holdings: readonly Holding[], ships: boolean): string[] {
  * the kinds a rebuild reads it for.
  */
 export function feeds(publisher: Publisher): string {
-  const built   = builtFrom(publisher)
+  const built   = HOLDINGS.filter(holding => holding.built.includes(publisher.key))
   const fetched = namedOf(built, false)
   const rebuilt = namedOf(built, true)
   const joined  = [
@@ -100,16 +93,6 @@ export function feeds(publisher: Publisher): string {
     ...rebuilt.length > 0 ? [`a rebuild of ${listed(rebuilt)} reads it`] : []
   ].join(', and ')
   return `${capitalize(joined)}.`
-}
-
-/**
- * The commands a reader runs for a service, which are those of the data
- * fetched from it, or the check of the data the package builds from it where
- * none is fetched.
- */
-export function runsOf(publisher: Publisher): readonly string[] {
-  const built = builtFrom(publisher)
-  return (built.find(holding => !holding.ships) ?? built[0]!).runs
 }
 
 /**

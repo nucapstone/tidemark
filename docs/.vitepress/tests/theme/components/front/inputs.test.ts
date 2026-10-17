@@ -52,7 +52,7 @@ describe('the inputs', () => {
       ])
   })
 
-  test('stamps a kind a fetch writes with each service it reaches, and one the clone ships as shipped', () => {
+  test('stamps a kind a fetch writes with each way it reaches its services, once each, and one the clone ships as shipped', () => {
     expect(INPUTS.map(input => input.stamps)).toStrictEqual([
       ['Public ERDDAP', 'Public API'], ['Free account'], ['Shipped'], ['Shipped'], ['By hand']
     ])

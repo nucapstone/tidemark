@@ -15,6 +15,15 @@ export const GLOSSARY: Record<string, Entry> = {
                + 'distance from anything on the ground.'
   },
 
+  AVISO: {
+    aliases    : ['AVISO+'],
+    definition : 'The service that builds the SWOT Level 3 products from the Level 2 heights under '
+               + 'the license of CNES, whose THREDDS server answers a fetch with the part of each '
+               + 'pass near the gauges for a free AVISO+ account.',
+    href       : pageRoute('data', 'swot'),
+    source     : { said: 'Visit AVISO', url: 'https://www.aviso.altimetry.fr/' }
+  },
+
   'CO-OPS': {
     aliases    : ['Center for Operational Oceanographic Products and Services'],
     definition : 'The NOAA office that runs the national network of tide stations and '

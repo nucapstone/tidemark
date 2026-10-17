@@ -21,6 +21,7 @@ const LAID: Readonly<Record<string, DOMRect>> = {
   '.tm-clone-top[data-side="satellite"] .tm-clone-chips'     : new DOMRect(300, 160, 280, 40),
   '[data-instrument="gauge"]'                                : new DOMRect(0, 0, 200, 100),
   '[data-instrument="satellite"]'                            : new DOMRect(300, 0, 200, 100),
+  '[data-node="AVISO"]'                                      : new DOMRect(480, 200, 60, 20),
   '[data-node="CO-OPS"]'                                     : new DOMRect(100, 200, 60, 20),
   '[data-node="ERDDAP"]'                                     : new DOMRect(20, 200, 60, 20),
   '[data-node="Hohonu"]'                                     : new DOMRect(180, 200, 60, 20),
@@ -41,15 +42,11 @@ const at = (...missing: readonly string[]) => (selector: string): Box =>
 const near = (selector: string): Box => selector === '.tm-clone-shelf' ? new DOMRect(0, 210, 600, 400) : at()(selector)
 
 describe('the wires into a place', () => {
-  it('runs one wire from a service down to the middle of the tile it alone feeds, landing on a port', () => {
-    expect(fed('passes', at(), false)).toStrictEqual([{
-      d    : 'M430 220 C430 275, 350 265, 350 320',
-      from : 'PO.DAAC',
-      id   : 'passes-PO.DAAC',
-      kind : 'passes',
-      port : [350, 320],
-      side : 'satellite'
-    }])
+  it('runs one wire from each service down to the tile it feeds, landing on a port', () => {
+    expect(fed('passes', at(), false)).toStrictEqual([
+      { d: 'M430 220 C430 275, 330 265, 330 320', from: 'PO.DAAC', id: 'passes-PO.DAAC', kind: 'passes', port: [330, 320], side: 'satellite' },
+      { d: 'M510 220 C510 275, 370 265, 370 320', from: 'AVISO', id: 'passes-AVISO', kind: 'passes', port: [370, 320], side: 'satellite' }
+    ])
   })
 
   it('spreads the ports of several services across the tile’s top in the order the services stand', () => {
@@ -84,7 +81,7 @@ describe('the wires into a place on a phone', () => {
   it('draws no wire into a place the stage has not drawn, nor from a service or a place it has not', () => {
     expect([
       fed('series', at('.tm-clone-tile[data-node="series"]'), false),
-      fed('passes', at('[data-node="PO.DAAC"]'), false),
+      fed('passes', at('[data-node="PO.DAAC"]', '[data-node="AVISO"]'), false),
       fed('schedule', at('.tm-clone-tile[data-node="passes"] .tm-clone-well'), false)
     ]).toStrictEqual([[], [], []])
   })
@@ -108,7 +105,7 @@ describe('the traces from an instrument', () => {
   })
 
   it('draws no trace from an instrument the stage has not drawn, nor to a service it has not', () => {
-    expect([traced(CHAINS[0]!, at('[data-instrument="gauge"]'), false), traced(CHAINS[1]!, at('[data-node="PO.DAAC"]'), false)])
+    expect([traced(CHAINS[0]!, at('[data-instrument="gauge"]'), false), traced(CHAINS[1]!, at('[data-node="PO.DAAC"]', '[data-node="AVISO"]'), false)])
       .toStrictEqual([[], []])
   })
 })

@@ -233,7 +233,7 @@ A genuinely mathematical expression renders as inline math (*`$...$`*) rather th
 - Two or three clear words in the common case and never more than five, since a longer heading is a sign the framing belongs in the opening paragraph
 - A heading names its subject rather than asking about it, so none opens on *Why*, *Where*, *What*, *Which*, *How*, *When*, or *Whether*, and a question the section answers belongs in its opening sentence (*"Where the Data Comes From" becomes "Inside the Station Catalog"*)
 - No trailing punctuation, where a mid-heading colon for a numbered step (*`## Step 1: Read Context`*) stays acceptable
-- A README section opens on a project mark (*🌊, 🗺️, 🔭, 🪢*) or a domain emoji, whereas a page under the repository's `docs/`, a file under `.claude/docs/`, and a skill or agent file all take plain headings, because the deployed site relies on its prose rather than on a glyph to make a section legible
+- A README section opens on a project mark (*🌊, 🗺️, 🔭, ⚓, 🪢*) or a domain emoji, whereas a page under the repository's `docs/`, a file under `.claude/docs/`, and a skill or agent file all take plain headings, because the deployed site relies on its prose rather than on a glyph to make a section legible
 
 ---
 

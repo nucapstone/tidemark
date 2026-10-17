@@ -1,10 +1,10 @@
 """
-Holds what `docs:render` reads off the package to document it, meaning each
-service record `tidemark.gauges.schemas` and `tidemark.swot.schemas` read a
-response through, the columns of a table the package keeps, and the palette.
-The records fill the records page and the file the front page reads,
-`tidemark.docs.holdings` sets the columns out, and the palette fills the
-tables of the identity page.
+Holds what `docs:render` reads off the package to document it, meaning
+each service record `tidemark.gauges.schemas`, `tidemark.swot.schemas`, and
+`tidemark.swot.aviso` read a response through, the columns of a table the
+package keeps, and the palette. The records fill the records page and the
+file the front page reads, `tidemark.docs.holdings` sets the columns out,
+and the palette fills the tables of the identity page.
 """
 
 from functools import cached_property
@@ -21,7 +21,7 @@ from tidemark.gauges.schemas   import Retrieved
 from tidemark.identity.schemas import Palette
 from tidemark.identity.title   import Title
 from tidemark.pipeline.schemas import DeclaredStep
-from tidemark.swot             import schemas as swot
+from tidemark.swot             import aviso, schemas as swot
 
 
 class Attribute(BaseModel, extra="forbid", frozen=True):
@@ -396,13 +396,14 @@ class Records(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     def documented(cls) -> Self:
         """
         Gathers each record that reads a service's response, in
-        `tidemark.gauges.schemas` and `tidemark.swot.schemas`, that carries
-        fields and that no other record extends.
+        `tidemark.gauges.schemas`, `tidemark.swot.schemas`, and
+        `tidemark.swot.aviso`, that carries fields and that no other record
+        extends.
         """
         return cls(
             records = [
                 Record(model=model)
-                for module in (gauges, swot)
+                for module in (gauges, swot, aviso)
                 for _, model in getmembers(module, isclass)
                 if issubclass(model, Retrieved)
                 and model.__module__ == module.__name__

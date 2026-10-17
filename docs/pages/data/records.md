@@ -12,6 +12,7 @@ Every request ***Tidemark*** sends to a public service is answered in that servi
 | NOAA CO-OPS | [`CoopsRoster`](#coopsroster), [`CoopsEntry`](#coopsentry), [`CoopsStation`](#coopsstation), [`CoopsInventory`](#coopsinventory), [`CoopsStretch`](#coopsstretch) | The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), and the [CO-OPS web services](https://opendap.co-ops.nos.noaa.gov/axis/) listing the Water Level/Met Data Inventory the last two read |
 | The Hohonu dashboard | [`HohonuStation`](#hohonustation), [`HohonuSensor`](#hohonusensor) | No published interface, since the record reads the data a station's [dashboard page](https://dashboard.hohonu.io/) embeds |
 | PO.DAAC | [`Granule`](#granule), [`OpendapPass`](#opendappass) | The [CMR Search API](https://cmr.earthdata.nasa.gov/search/site/docs/search/api.html) on the UMM record NASA Earthdata's search returns for each granule, and the [DAP4 specification](https://opendap.github.io/dap4-specification/DAP4.html) on the metadata response PO.DAAC's OPeNDAP service answers for each pass |
+| AVISO | [`AvisoPass`](#avisopass) | The THREDDS [Client Catalog Primer](https://docs.unidata.ucar.edu/tds/current/userguide/basic_client_catalog.html) on the `urlPath` of each `dataset` AVISO's THREDDS catalog lists, and the [DUACS Level 3 handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) on the name each file takes (§3.3) |
 
 <!-- /tidemark-services -->
 
@@ -138,11 +139,23 @@ One pass as the listing NASA Earthdata returns describes it, read from the UMM r
 
 ### `OpendapPass`
 
-One pass as PO.DAAC's OPeNDAP service describes it in its DAP4 metadata response, its DMR, which names every variable the pass holds.
+One pass as PO.DAAC's OPeNDAP service describes it in its DAP4 metadata response, its DMR, which names every dimension and every variable the pass holds, at the root or within a group.
 
 | **Field** | **Holds** | **Meaning** |
 |---|---|---|
+| `sizes` | map from text to whole number | *The size of every dimension the DMR names, under the dimension's path, such as `/num_lines` at the root or `/left/num_lines` within a group* |
 | `url` | text | *The address the service answers for the pass at, which the pass's UMM record names* |
-| `variables` | list of text | *Every variable the DMR names, in the order it names them* |
+| `variables` | list of text | *The path of every variable the DMR names, in the order it names them* |
+
+### `AvisoPass`
+
+One pass of the Level 3 Unsmoothed product as AVISO's THREDDS catalog lists it, under one of the two directories the handbook names, `reproc` for the files calibrated from the delayed-time nadir products and `forward` for those calibrated from the near-real-time ones (§5.8).
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `cycle_number` | whole number | *The cycle the pass belongs to, which the file's name carries as the handbook spells it (§3.3)* |
+| `pass_number` | whole number | *The pass within its cycle, which the file's name carries after its cycle* |
+| `path` | text | *The path the catalog gives the pass's file as the `urlPath` of its `dataset`, which follows the server's `fileServer` and `dodsC` services alike* |
+| `stream` | text | *The directory the catalog lists the file under, `forward` or `reproc`* |
 
 <!-- /tidemark-records -->

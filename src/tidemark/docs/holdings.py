@@ -8,14 +8,16 @@ the join columns, of the codes a QARTOD column holds, and of the station
 catalog read.
 """
 
-from functools   import cached_property
-from itertools   import pairwise
-from markdown_it import MarkdownIt
-from pathlib     import Path
-from pydantic    import AfterValidator, BaseModel
-from re          import findall, sub
-from typing      import Annotated, ClassVar, Literal, Self
-from unicodedata import normalize
+from functools      import cached_property
+from itertools      import pairwise
+from markdown_it    import MarkdownIt
+from more_itertools import map_reduce
+from operator       import attrgetter
+from pathlib        import Path
+from pydantic       import AfterValidator, BaseModel
+from re             import findall, sub
+from typing         import Annotated, ClassVar, Literal, Self
+from unicodedata    import normalize
 
 from tidemark.docs.outputs   import Region, Table
 from tidemark.docs.records   import Columns
@@ -48,9 +50,10 @@ from tidemark.gauges.series     import CoopsSeries
 from tidemark.pipeline.promises import Promises
 from tidemark.pipeline.schemas  import DeclaredStep
 from tidemark.storage.store     import Source, Store
-from tidemark.swot.frames       import PassSchema, SampleSchema, TrackSchema
+from tidemark.swot.aviso        import AvisoPass, AvisoSubset
+from tidemark.swot.frames       import PassSchema, TrackSchema
 from tidemark.swot.schedule     import Schedule
-from tidemark.swot.schemas      import Granule, OpendapPass
+from tidemark.swot.schemas      import Granule, Level, OpendapPass, Subset
 
 type Side = Literal["gauge", "satellite"]
 
@@ -193,6 +196,12 @@ class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     account: str | None = None
     """
     The login a fetch from the service needs, where it needs one.
+    """
+
+    argument: str | None = None
+    """
+    The word a fetch of the data is given to read from the service, where
+    the fetch reads from it only when given that word.
     """
 
     login: str | None = None
@@ -349,6 +358,13 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             if opening.type == "heading_open" and opening.tag == "h1"
         )
 
+    def fetch(self, argument: str | None = None) -> str:
+        """
+        Writes the command that fetches the data, given `argument` where the
+        fetch takes one.
+        """
+        return f"{self.command} {argument}" if argument else self.command
+
     def regions(self, joined: dict[str, str]) -> list[Region]:
         """
         Builds the regions of the page that explains the data, meaning the
@@ -398,10 +414,11 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
     def document(self) -> dict[str, object]:
         """
         Gathers what the site's drawings read, meaning each kind of data
-        with the commands a reader runs for it and each table it is kept as,
-        named by its schema beside its columns and the codes a QARTOD column
-        of it holds, each service one of them is built from, and the columns
-        the tables join on, each beside what it holds.
+        with the commands a reader runs for it and each table it is kept
+        as, named by its schema beside its columns and the codes a QARTOD
+        column of it holds, each service one of them is built from with
+        the commands that read it, and the columns the tables join on, each
+        beside what it holds.
         """
         return {
             "holdings": [
@@ -446,6 +463,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     exclude_none = True,
                     include      = {"key", "name", "source", "stamp"}
                 )
+                | {"runs": self.reads(publisher)}
                 for publisher in self.publishers
             ]
         }
@@ -523,12 +541,38 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         """
         return any(other.key in holding.built for other in self.holdings)
 
+    def fetched(
+        self,
+        argument  : str | None,
+        commanded : bool,
+        holding   : Holding,
+        served    : list[Publisher]
+    ) -> str:
+        """
+        Says which of the services `holding` is built from its fetch reads
+        when given `argument`, beside the command and each login that fetch
+        needs where the sentence is `commanded` to name them.
+        """
+        return "".join(
+            [
+                f"from {Promises.listed([one.name for one in served])}",
+                f" by `{holding.fetch(argument)}`" if commanded else "",
+                *(
+                    f", with {one.account}"
+                    + (f", which `mise run {one.login}` saves" if commanded else "")
+                    for one in served
+                    if one.login
+                )
+            ]
+        )
+
     def held(self, holding: Holding, commanded: bool = True) -> str:
         """
         Says how a clone comes to hold `holding`, naming the directory it
         sits in and what it is built from, beside the command that rebuilds
         data the package ships and the check that compares it with a
-        rebuild, or the fetch that writes the rest and the login it needs.
+        rebuild, or each fetch that writes the rest beside the services it
+        reads from and each login it needs.
 
         Args:
             holding   : The kind of data the sentence is about.
@@ -536,9 +580,9 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                         rebuild, the check, the fetch, and the login, which
                         a sentence set above those commands leaves out.
         """
-        built = Promises.listed([self.names[key] for key in holding.built])
         place = f"`{holding.directory}`"
         if holding.ships:
+            built   = Promises.listed([self.names[key] for key in holding.built])
             check   = f"`{holding.check}`" if commanded else "its check"
             rebuilt = f", rebuilt by `{holding.command}`," if commanded else ","
             if self.computed(holding):
@@ -550,13 +594,10 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 f"Ships with the clone in {place}{rebuilt} and {check} compares it "
                 f"with {built}"
             )
-        fetch  = f" by `{holding.command}`" if commanded else ""
-        logins = [
-            f", with {publisher.account}"
-            + (f", which `mise run {publisher.login}` saves" if commanded else "")
-            for publisher in self.logins(holding)
-        ]
-        return "".join([f"Fetched from {built} into {place}{fetch}", *logins])
+        return f"Fetched into {place} " + ", and ".join(
+            self.fetched(argument, commanded, holding, served)
+            for argument, served in self.served(holding).items()
+        )
 
     def joined(self, page: Path) -> dict[str, str]:
         """
@@ -574,14 +615,20 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         """
         return page.relative_to(self.overview.parent, walk_up=True).as_posix()
 
-    def logins(self, holding: Holding) -> list[Publisher]:
+    def reads(self, publisher: Publisher) -> list[str]:
         """
-        Lists each service `holding` is fetched from that needs a login.
+        Lists the commands a reader runs that read `publisher`, which are
+        the login it needs and the fetch given the word that reads from it,
+        for the first kind of data fetched from it, or else the commands of
+        the first kind of data the package builds from it.
         """
+        built = [holding for holding in self.holdings if publisher.key in holding.built]
+        fetched = next((holding for holding in built if not holding.ships), None)
+        if fetched is None:
+            return self.runs(built[0])
         return [
-            publisher
-            for publisher in self.publishers
-            if publisher.key in holding.built and publisher.login
+            *([f"mise run {publisher.login}"] if publisher.login else []),
+            fetched.fetch(publisher.argument)
         ]
 
     def regions(self) -> list[Region]:
@@ -614,15 +661,30 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
     def runs(self, holding: Holding) -> list[str]:
         """
         Lists the commands a reader runs for `holding`, which are the check
-        of data the package ships, or each login a fetch needs once before
-        the fetch itself.
+        of data the package ships, or for each word its fetch is given, each
+        login that fetch needs once before the fetch itself.
         """
         if holding.ships:
             return [holding.check]
         return [
-            *(f"mise run {publisher.login}" for publisher in self.logins(holding)),
-            holding.command
+            command
+            for argument, served in self.served(holding).items()
+            for command in [
+                *(f"mise run {one.login}" for one in served if one.login),
+                holding.fetch(argument)
+            ]
         ]
+
+    def served(self, holding: Holding) -> dict[str | None, list[Publisher]]:
+        """
+        Gathers each service `holding` is built from under the word its
+        fetch is given to read from that service, `None` where the fetch
+        reads from it unless given another.
+        """
+        return map_reduce(
+            (one for one in self.publishers if one.key in holding.built),
+            attrgetter("argument")
+        )
 
     @classmethod
     def shipped(cls) -> Self:
@@ -635,6 +697,11 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         scheduled = [
             Kept(file=Schedule.destination(table).name, model=schema)
             for table, schema in Schedule.schemas().items()
+        ]
+        swot    = Store().directory(Source.SWOT)
+        sampled = [
+            Kept(file=subset.table.relative_to(swot).as_posix(), model=subset.schema)
+            for subset in [*Subset.kept(), AvisoSubset.over()]
         ]
         publishers = [
             Publisher(
@@ -688,6 +755,23 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 name    = "PO.DAAC",
                 records = [Granule, OpendapPass],
                 stamp   = "Free account"
+            ),
+            Publisher(
+                account    = "a free AVISO+ login",
+                argument   = Level.L3,
+                documented = (
+                    "The THREDDS [Client Catalog Primer](https://docs.unidata.ucar.edu/"
+                    "tds/current/userguide/basic_client_catalog.html) on the `urlPath` "
+                    "of each `dataset` AVISO's THREDDS catalog lists, and the [DUACS "
+                    "Level 3 handbook](https://www.aviso.altimetry.fr/fileadmin/"
+                    "documents/data/tools/handbook_duacs_SWOT_L3.pdf) on the name each "
+                    "file takes (§3.3)"
+                ),
+                key     = "AVISO",
+                login   = "data:login:aviso",
+                name    = "AVISO",
+                records = [AvisoPass],
+                stamp   = "Free account"
             )
         ]
         return cls(
@@ -726,7 +810,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     task = "data:fetch:gauges"
                 ),
                 Holding(
-                    built = ["PO.DAAC"],
+                    built = ["PO.DAAC", "AVISO"],
                     holds = (
                         "The sea surface heights of every SWOT pass within reach of a "
                         "gauge"
@@ -734,10 +818,10 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     key     = "passes",
                     name    = "The SWOT passes",
                     page    = Path("docs/pages/data/swot.md"),
-                    place   = Store().directory(Source.SWOT),
+                    place   = swot,
                     derived = {"tracks": Kept(model=TrackSchema)},
                     side    = "satellite",
-                    tables  = [Kept(model=SampleSchema)],
+                    tables  = sampled,
                     task    = "data:fetch:swot"
                 ),
                 Holding(
