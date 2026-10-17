@@ -114,8 +114,8 @@ function staffOf({ graduations, ladder, staff, water }: Staffed, at: number, run
 
 /**
  * Tells whether a pointer is heading for the window beside the staff, from
- * its last two places, which it takes as moving rightward more than it moves
- * up or down.
+ * its last two places, which it takes as moving rightward while moving up or
+ * down by less than twice as far.
  */
 function useHeading(): (event: MouseEvent) => boolean {
   let x      = 0

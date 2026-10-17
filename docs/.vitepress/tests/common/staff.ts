@@ -50,7 +50,7 @@ export function running(tick: (now: number) => void, from: number, frames: numbe
 /**
  * First Soundings mounted on a page that lays the staff out, its questions a
  * line `LINE` tall, with each frame it requests held back until `tick` runs it
- * at a moment the test names, on a device that hovers unless `touching`.
+ * at a moment the test names, on a device that hovers unless `touches`.
  */
 export function staffed(touches = false): { staff: VueWrapper, tick: (now: number) => void, top: () => number } {
   let next: FrameRequestCallback | undefined

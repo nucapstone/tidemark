@@ -100,8 +100,8 @@ describe('reaching for a rung with the keyboard', () => {
 
 describe('reaching for a rung with a pointer', () => {
   test.each([
-    { moving: 'straight down',                       to: { clientX: 10, clientY: 20 } },
-    { moving: 'more steeply than it moves rightward', to: { clientX: 11, clientY: 30 } }
+    { moving: 'straight down',                          to: { clientX: 10, clientY: 20 } },
+    { moving: 'twice as steeply as it moves rightward', to: { clientX: 15, clientY: 20 } }
   ])('answers a pointer moving $moving on a rung once it has rested for the dwell', async ({ to }) => {
     const { staff } = staffed()
     const rung      = staff.findAll('.tm-soundings-rung')[1]!
