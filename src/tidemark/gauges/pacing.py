@@ -6,16 +6,17 @@ covers what `tidemark fetch gauges` and `tidemark catalog` ask each service
 for and what `tidemark fetch swot` asks PO.DAAC's OPeNDAP service for.
 """
 
-from collections.abc   import Callable, Iterator
-from contextlib        import contextmanager
-from datetime          import timedelta
-from pydantic          import BaseModel, Field, InstanceOf
-from requests.adapters import Retry
-from tenacity          import wait_full_jitter
-from threading         import Condition
-from time              import monotonic
-from types             import SimpleNamespace
-from typing            import ClassVar
+from collections.abc    import Callable, Iterator
+from contextlib         import contextmanager, suppress
+from datetime           import timedelta
+from pydantic           import BaseModel, Field, InstanceOf
+from tenacity           import wait_full_jitter
+from threading          import Condition
+from time               import monotonic
+from types              import SimpleNamespace
+from typing             import ClassVar
+from urllib3            import Retry
+from urllib3.exceptions import InvalidHeader
 
 
 class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
@@ -106,11 +107,15 @@ class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
         """
         Reads how long the `Retry-After` header of the refusal `error`
         answered with asks a caller to wait, in seconds or until a date as
-        urllib3 reads it, and no wait where the refusal carries none.
+        urllib3 reads it, and no wait where the refusal carries none or one
+        urllib3 cannot read.
         """
         response = getattr(error, "response", None)
 
-        return 0 if response is None else Retry().get_retry_after(response) or 0
+        with suppress(InvalidHeader):
+            return 0 if response is None else Retry().get_retry_after(response) or 0
+
+        return 0
 
     def narrowed(self, error: BaseException):
         """
@@ -155,11 +160,12 @@ class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):
             yield
         except BaseException as error:
             with self.turn:
-                if refused(error):
-                    self.narrowed(error)
-
-                self.held -= 1
-                self.turn.notify()
+                try:
+                    if refused(error):
+                        self.narrowed(error)
+                finally:
+                    self.held -= 1
+                    self.turn.notify()
             raise
 
         with self.turn:

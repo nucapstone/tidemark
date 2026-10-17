@@ -1045,7 +1045,8 @@ def test_a_catalog_the_erddap_answers_with_a_page_raises_naming_it(
     "header, slept",
     [
         param("30", 30.5, id="seconds"),
-        param("Wed, 21 Oct 2015 07:28:00 GMT", 0.5, id="a date passed")
+        param("Wed, 21 Oct 2015 07:28:00 GMT", 0.5, id="a date passed"),
+        param("soon", 0.5, id="unreadable")
     ]
 )
 def test_a_refusal_closes_its_host_as_long_as_its_retry_after_header_asks(
@@ -1058,8 +1059,8 @@ def test_a_refusal_closes_its_host_as_long_as_its_retry_after_header_asks(
     """
     Asserts that a request refused with a `Retry-After` header is sent again
     once its host reopens after the wait the header asks for, in seconds or
-    until a date, lengthened by the wait drawn from the window, here half of
-    its first second.
+    until a date, or after none where the header cannot be read, lengthened
+    by the wait drawn from the window, here half of its first second.
     """
     session = answering(
         ErddapRecord,

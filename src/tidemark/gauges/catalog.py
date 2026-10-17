@@ -157,18 +157,24 @@ class Catalog(BaseModel, extra="forbid"):
           degree apart, which is about 111 meters from north to south and
           about 80 meters from east to west at these latitudes
 
-        Wells is requested by name, because the CO-OPS listing reports
-        only the stations NOAA still operates. Once the two listings
-        answer, every gauge and every station is read at once, on the pool
-        `Fetched.pool` opens, each thread through its own session.
+        Wells is requested by name, because the CO-OPS listing reports only
+        the stations NOAA still operates. The two listings are read at once,
+        and once both answer, every gauge and every station is read at once,
+        each on the pool `Fetched.pool` opens, each thread through its own
+        session.
 
         Returns:
             The table a rebuild would ship, beside the notices it
             gathered along the way.
         """
-        carried  = cls.shipped() if shipped is None else shipped
-        datasets = ErddapCatalog.from_service().maine
-        wanted   = dict.fromkeys([*CoopsRoster.from_service().maine, "8419317"])
+        carried = cls.shipped() if shipped is None else shipped
+
+        with Fetched.pool(2) as listings:
+            erddap = listings.submit(ErddapCatalog.from_service)
+            coops  = listings.submit(CoopsRoster.from_service)
+
+        datasets = erddap.result().maine
+        wanted   = dict.fromkeys([*coops.result().maine, "8419317"])
 
         with Fetched.pool(len(datasets) + len(wanted)) as requests:
             gathered, stations = map(

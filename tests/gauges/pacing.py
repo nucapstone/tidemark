@@ -78,20 +78,31 @@ def test_a_request_refused_in_flight_narrows_its_host_where_another_attempt_may_
     assert (pace.held, pace.places, pace.strikes) == (0, places, strikes)
 
 
-def test_a_refusal_halves_the_requests_a_host_takes_at_once_from_those_in_flight():
+@mark.parametrize(
+    "held, taken, halved",
+    [
+        param(8, None, [4, 2, 1, 1], id="every request at once"),
+        param(2, 10, [1, 1, 1, 1], id="fewer in flight than it takes")
+    ]
+)
+def test_a_refusal_halves_the_requests_a_host_takes_at_once_from_those_in_flight(
+    halved : list[float],
+    held   : int,
+    taken  : float | None
+):
     """
-    Asserts that each refusal halves the requests a host takes at once,
-    from as many as are in flight before the first and from what it takes
-    afterward, and never below one.
+    Asserts that each refusal halves the requests a host takes at once, from
+    as many as are in flight wherever fewer are than it takes, and from what
+    it takes otherwise, and never below one.
     """
-    pace   = Pace(held=8)
+    pace   = Pace(held=held, places=taken)
     places = []
 
     for _ in range(4):
         pace.narrowed(Answered(status_code=429).refusal)
         places.append(pace.places)
 
-    assert places == [4, 2, 1, 1]
+    assert places == halved
 
 
 @mark.parametrize("silent", [param(False, id="closed"), param(True, id="silent")])
