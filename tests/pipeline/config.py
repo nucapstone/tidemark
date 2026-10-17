@@ -74,21 +74,26 @@ def test_a_list_of_names_out_of_sorted_order_is_refused(names: list[str]):
         TypeAdapter(Names).validate_python(names)
 
 
+@mark.parametrize("field", ["reach_m", "unsmoothed_reach_m"])
 @mark.usefixtures("data")
-def test_a_radius_reaching_past_the_reach_is_refused():
+def test_a_radius_reaching_past_the_reach_is_refused(field: str):
     """
-    Asserts that a search radius wider than the distance a fetch keeps a
-    sample within is reported against the pair of settings, while a radius
-    equal to it is accepted, since the fetch keeps every sample at that
-    distance.
+    Asserts that a search radius wider than either distance a fetch keeps a
+    sample within is reported against that distance, while a radius equal to
+    both is accepted, since the fetch keeps every sample at that distance.
     """
-    assert PipelineConfig(radius_m=50_000, reach_m=50_000).radius_m == 50_000
+    reaches = {"reach_m": 50_000, "unsmoothed_reach_m": 50_000}
+
+    assert PipelineConfig(radius_m=50_000, **reaches).radius_m == 50_000
 
     with raises(ValidationError, match="reaches past the 40000 m a fetch keeps"):
-        PipelineConfig(radius_m=50_000, reach_m=40_000)
+        PipelineConfig(radius_m=50_000, **reaches | {field: 40_000})
 
 
-@mark.parametrize("field", ["min_coast_distance_m", "radius_m", "reach_m"])
+@mark.parametrize(
+    "field",
+    ["min_coast_distance_m", "radius_m", "reach_m", "unsmoothed_reach_m"]
+)
 @mark.usefixtures("data")
 def test_a_distance_below_zero_is_refused(field: str):
     """
@@ -110,7 +115,8 @@ def test_a_distance_below_zero_is_refused(field: str):
         ("quality_flag",          "quality-flag"),
         ("radius_m",              "radius-m"),
         ("reach_m",               "reach-m"),
-        ("reference",             "reference")
+        ("reference",             "reference"),
+        ("unsmoothed_reach_m",    "unsmoothed-reach-m")
     ]
 )
 def test_field_names_carry_their_kebab_key(field: str, key: str):
@@ -199,6 +205,7 @@ def test_falls_back_to_the_defaults_without_a_file():
     assert config.radius_m              == 5000
     assert config.reach_m               == 50_000
     assert config.reference             is Reference.NAVD88
+    assert config.unsmoothed_reach_m    == 50_000
 
 
 @mark.usefixtures("data")

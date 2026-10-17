@@ -629,14 +629,14 @@ class Closing(BaseModel, extra="forbid", frozen=True):
     """
     What a command that writes a file ends on: a heading naming where it
     wrote beside the time the command took, `taken`, the ledger of what it
-    wrote, and the lines `guide` names.
+    wrote, and the lines `guide` names, where it names any.
     """
 
-    guide : Guide
     sheet : Sheet
     taken : str
     where : Path
     word  : str
+    guide : Guide | None = None
 
     def __rich_console__(
         self,
@@ -661,7 +661,9 @@ class Closing(BaseModel, extra="forbid", frozen=True):
 
         yield fitted(console, options, heading)
         yield indented(self.sheet)
-        yield self.guide
+
+        if self.guide:
+            yield self.guide
 
 
 @dataclass(frozen=True)
@@ -777,14 +779,15 @@ class Screen:
     def closed(
         self,
         *,
-        guide : Guide,
         sheet : Sheet,
         where : Path,
-        word  : str
+        word  : str,
+        guide : Guide | None = None
     ):
         """
         Prints the closing a command that wrote a file ends on, its heading
-        naming `where` beside the time since the command started.
+        naming `where` beside the time since the command started, closing on
+        `guide` where one is given.
         """
         self.console.print(
             Closing(

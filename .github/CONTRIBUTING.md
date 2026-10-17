@@ -99,7 +99,7 @@ EOF
 
 ## 🪢 Opening a Pull Request
 
-GitHub pre-fills the body from `.github/PULL_REQUEST_TEMPLATE.md`, which carries every section below apart from Implementation Notes, named there in a comment for the author to add where a reviewer has to know something no bullet carries. The template drops its own author-only comments on submit, and `.github/CODEOWNERS` requests a review from the team.
+GitHub pre-fills the body from `.github/PULL_REQUEST_TEMPLATE.md`, which carries every section below apart from Implementation Notes and Files to Review, each named there in a comment, the first for the author to add where a reviewer has to know something no bullet carries and the second once the pull request has its number. The template drops its own author-only comments on submit, and `.github/CODEOWNERS` requests a review from the team.
 
 | **Field** | **Value** |
 |---|---|
@@ -132,6 +132,12 @@ Optional and usually absent, kept only for a point no Key Changes bullet can abs
 
 ---
 
+### ⚓ Files to Review
+
+- [`pyproject.toml`](https://github.com/nucapstone/tidemark/pull/15/files#diff-<SHA-256 of the path>)
+
+---
+
 ### 🪢 Related Issues
 
 - Closes #12
@@ -142,6 +148,7 @@ Optional and usually absent, kept only for a point no Key Changes bullet can abs
 | 🌊 Quick Summary | Two or three sentences naming what the pull request delivers |
 | 🗺️ Key Changes | One change a reviewer or a reader of the site notices per bullet, in one present-tense sentence that stops at what changed and what a reader notices, with a blank line between bullets, and the tests and instruction-file edits that support it named inside it |
 | 🔭 Implementation Notes | Optional and usually absent, kept for a point no bullet can absorb, such as a data-access constraint the reviewer has to know, since a boundary or a visible side effect folds into its bullet as a clause |
+| ⚓ Files to Review | One link per file the pull request changes under `src/` and for `pyproject.toml`, each opening that file's diff on the Files tab, so a reviewer reading the package alone reaches each file in one click, and left out where the pull request changes none of them |
 | 🪢 Related Issues | `Closes #N` lines and nothing else |
 
 When GitHub generates the release notes, it reads a pull request's labels in the order `.github/release.yml` lists its categories, so a pull request carrying two labels files under the earlier category, and one carrying none files under *Other*.

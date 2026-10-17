@@ -12,7 +12,7 @@ from contextlib      import contextmanager
 from tidemark.cli.screen             import screen
 from tidemark.credentials.exceptions import Refused
 from tidemark.credentials.logins     import AvisoLogin, EarthdataLogin, Login
-from tidemark.identity.terminal      import Failure
+from tidemark.identity.terminal      import Failure, Screen
 
 
 def aviso(*, check: bool = False) -> str:
@@ -41,8 +41,8 @@ def aviso(*, check: bool = False) -> str:
                file with it, and exits 1 when AVISO rejects the one saved or
                answers with another error, or when AVISO cannot be reached
                at all or answers with a server error. A clone with no entry
-               saved passes, since the login is optional while the Level
-               3 products are assessed. The `aviso` check in `mise doctor
+               saved passes, since the login is optional, as only `tidemark
+               fetch swot l3` reads it. The `aviso` check in `mise doctor
                project` runs this mode.
 
     Examples:
@@ -60,7 +60,7 @@ def aviso(*, check: bool = False) -> str:
         tidemark login aviso --check
         ```
     """
-    with logging_in(AvisoLogin) as login:
+    with logging_in(AvisoLogin, screen()) as login:
         return login.reported() if check else login.logged_in()
 
 
@@ -115,20 +115,18 @@ def earthdata(*, check: bool = False) -> str:
         tidemark login earthdata --check
         ```
     """
-    with logging_in(EarthdataLogin) as login:
+    with logging_in(EarthdataLogin, screen()) as login:
         return login.reported() if check else login.logged_in()
 
 
 @contextmanager
-def logging_in[L: Login](kind: type[L]) -> Iterator[L]:
+def logging_in[L: Login](kind: type[L], shown: Screen) -> Iterator[L]:
     """
-    Builds the login `kind` on the two consoles the app carries, and prints
-    each failure that login raises inside the block as a failure line,
-    closing on the task that saves a new login and the page a free account
-    is registered on, which the line links to, before exiting 1.
+    Builds the login `kind` on the two consoles `shown` prints through, and
+    prints each failure that login raises inside the block as a failure line
+    there, closing on the task that saves a new login and the page a free
+    account is registered on, which the line links to, before exiting 1.
     """
-    shown = screen()
-
     try:
         yield kind(console=shown.console, error_console=shown.errors)
     except Refused as refusal:

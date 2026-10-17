@@ -9,30 +9,65 @@ each refuses.
 from collections.abc    import Callable, Iterable
 from common.cli         import CliRun, Step, invoke
 from common.credentials import account, rejection, unavailable
-from common.granules    import Archive, listed
+from common.granules    import Archive, kin, listed
 from common.series      import saved_levels, whole_month
 from common.services    import Answering
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses        import dataclass, field
 from importlib          import import_module
+from polars             import read_parquet
 from pyarrow            import ArrowInvalid
 from pytest             import MonkeyPatch, fixture, mark, param
 from re                 import escape, search
-from requests           import HTTPError
+from requests           import ConnectionError as Unreachable, HTTPError
+from rich.prompt        import Confirm
+from rich.text          import Text
 from threading          import Barrier
+from types              import SimpleNamespace
 from unittest.mock      import MagicMock, Mock, call
 
-from tidemark.cli.fetch         import estimated
-from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.frames     import KEY
-from tidemark.gauges.ranges     import Extent, Range
-from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Series
-from tidemark.identity.logs     import pool
-from tidemark.identity.terminal import Notice, Unit
-from tidemark.storage.store     import Store
-from tidemark.swot.schemas      import Granule, Listing
+from tidemark.cli.fetch          import estimated
+from tidemark.credentials.logins import AvisoLogin
+from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.frames      import KEY
+from tidemark.gauges.ranges      import Extent, Range
+from tidemark.gauges.series      import CoopsSeries, ErddapSeries, Fetch, Series
+from tidemark.identity.terminal  import Notice, Unit
+from tidemark.pipeline.config    import Variant
+from tidemark.storage.store      import Store
+from tidemark.swot.aviso         import AvisoPass
+from tidemark.swot.schemas       import Granule, Listing
 
 type Asked     = tuple[str, bool]
 type Searching = Callable[..., None]
+
+
+@dataclass
+class Prompt:
+    """
+    Stands in for the terminal a large fetch asks at, recording each
+    question it is asked and answering `answer`, or reading the end of its
+    input where `answer` is `None`, as a Ctrl-D sends, where `attached` says
+    whether a terminal is attached at all.
+    """
+
+    answer   : bool | None = False
+    asked    : list[str]   = field(default_factory=list)
+    attached : bool        = True
+
+    def ask(self, prompt: Text, **given: object) -> bool:
+        """
+        Records the words of `prompt` and answers `answer`.
+
+        Raises:
+            EOFError: When `answer` is `None`.
+        """
+        self.asked.append(prompt.plain)
+
+        if self.answer is None:
+            raise EOFError
+
+        return self.answer
 
 
 @fixture
@@ -114,15 +149,38 @@ def landing(data: Store, monkeypatch: MonkeyPatch) -> Store:
 
 
 @fixture
+def large(monkeypatch: MonkeyPatch) -> Prompt:
+    """
+    Makes every fetch large enough to ask before it requests a pass, by
+    lowering the gigabytes it asks from to none, and answers at a stand-in
+    terminal.
+
+    Returns:
+        The terminal, which a case sets to answer yes or to be detached.
+    """
+    prompt   = Prompt()
+    commands = import_module("tidemark.cli.fetch")
+    monkeypatch.setattr(commands, "ASKED_FROM", 0)
+    monkeypatch.setattr(
+        commands,
+        "stdin",
+        SimpleNamespace(isatty=lambda: prompt.attached)
+    )
+    monkeypatch.setattr(Confirm, "ask", prompt.ask)
+
+    return prompt
+
+
+@fixture
 def listing(
     data        : Store,
     granules    : list[Granule],
     monkeypatch : MonkeyPatch
 ) -> Searching:
     """
-    Answers the search with the passes given, the two in `granules` unless
-    a case names others, so no case reaches Earthdata, with every fetch
-    landing under the test's own data root.
+    Answers the search with the passes given, the two in `granules` unless a
+    case names others, each in the file the search names, so no case reaches
+    Earthdata, with every fetch landing under the test's own data root.
 
     Returns:
         A function setting what the search lists.
@@ -135,7 +193,11 @@ def listing(
         monkeypatch.setattr(
             Listing,
             "searched",
-            classmethod(lambda cls, subset: cls(found))
+            classmethod(
+                lambda cls, subset: cls(
+                    [kin(granule, subset.variant) for granule in found]
+                )
+            )
         )
 
     answer()
@@ -143,39 +205,8 @@ def listing(
     return answer
 
 
-@fixture
-def threaded(monkeypatch: MonkeyPatch):
-    """
-    Settles every part a fetch keeps on threads in place of the pool of
-    processes the command opens, which serve the same calls without starting
-    a process.
-    """
-    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "pool", ThreadPoolExecutor)
-
-
-def estimate(result: CliRun) -> str:
-    """
-    Reads what a gauge fetch prints above its ledger's column names, which
-    is the notice naming about how long its months from NOAA take, as one
-    line, or nothing where it prints none.
-    """
-    return result.unwrapped.partition("gauge fetched from to")[0].strip()
-
-
-def landed(series: Series, *, added: int = 1) -> Fetch:
-    """
-    Writes a fetch of `series` that added `added` readings to a series
-    holding none before it.
-    """
-    return Fetch(
-        added     = added,
-        directory = series.directory,
-        extent    = Extent(first=None, last=None, rows=added),
-        station   = series.station
-    )
-
-
-def ledger(
+def closing(
+    variant : Variant,
     *,
     fetched : int,
     samples : int,
@@ -184,10 +215,10 @@ def ledger(
     kept    : int = 0
 ) -> str:
     """
-    Writes the closing a fetch of the two passes `granules` lists ends on,
-    as `CliRun.unwrapped` reads it, a pattern leaving the time it took open:
-    the folder it fetched into, the ledger's rows, the page that explains
-    the passes, and the task that reads them next.
+    Writes the closing a fetch of the two passes `granules` lists in the
+    file `variant` names ends on, as `CliRun.unwrapped` reads it, a pattern
+    leaving the time it took open: the folder it fetched into and the
+    ledger's rows.
     """
     rows = " ".join(
         [
@@ -201,8 +232,43 @@ def ledger(
     )
 
     return (
-        rf"Fetched data/swot/SWOT_L2_LR_SSH_D/Expert/ \d+:\d\d:\d\d count each note ─+ "
-        rf"{escape(rows)} Read tidemark\.fyi/sources/swot Next mise run data:schedule$"
+        rf"Fetched data/swot/SWOT_L2_LR_SSH_D/{variant}/ \d+:\d\d:\d\d count each note "
+        rf"─+ {escape(rows)}"
+    )
+
+
+def estimate(result: CliRun) -> str:
+    """
+    Reads what a gauge fetch prints above its ledger's column names, which
+    is the notice naming about how long its months from NOAA take, as one
+    line, or nothing where it prints none.
+    """
+    return result.unwrapped.partition("gauge fetched from to")[0].strip()
+
+
+def fetches(expert: str, unsmoothed: str) -> str:
+    """
+    Writes what a fetch of both Level 2 files prints, as `CliRun.unwrapped`
+    reads it: the closing of the Expert file, then that of the Unsmoothed
+    file, then the page that explains the passes and the task that reads
+    them next.
+    """
+    return (
+        f"^{expert} {unsmoothed} "
+        r"Read tidemark\.fyi/sources/swot Next mise run data:schedule$"
+    )
+
+
+def landed(series: Series, *, added: int = 1) -> Fetch:
+    """
+    Writes a fetch of `series` that added `added` readings to a series
+    holding none before it.
+    """
+    return Fetch(
+        added     = added,
+        directory = series.directory,
+        extent    = Extent(first=None, last=None, rows=added),
+        station   = series.station
     )
 
 
@@ -451,6 +517,68 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
     ]
 
 
+def test_fetch_fetches_two_gauges_at_a_time(catalog: Catalog, monkeypatch: MonkeyPatch):
+    """
+    Asserts that the gauges fetched from the ERDDAP go through a pool of
+    two workers beside a pool of the default size for the NOAA stations, and
+    that two fetches run at once, each waiting for the other to start before
+    either finishes.
+    """
+    paired = Barrier(2, timeout=10)
+    pools  = Mock(wraps=ThreadPoolExecutor)
+
+    def fetch(series: ErddapSeries, **_) -> Fetch:
+        """
+        Waits for a second fetch to join this one.
+        """
+        paired.wait()
+        return landed(series)
+
+    monkeypatch.setattr(
+        import_module("tidemark.cli.fetch"),
+        "ThreadPoolExecutor",
+        pools
+    )
+    monkeypatch.setattr(ErddapSeries, "fetch", fetch)
+
+    assert invoke("fetch", "gauges", *catalog.low_cost[KEY][:4]).code == 0
+    assert pools.call_args_list == [call(2), call()]
+
+
+def test_fetch_refuses_a_name_the_station_catalog_does_not_list(
+    catalog  : Catalog,
+    fetching : list[Asked]
+):
+    """
+    Asserts that a name the station catalog does not list exits 1 on a
+    failure line naming it, over the gauges the catalog does list, and that
+    nothing is fetched, not even the names the catalog lists.
+    """
+    result = invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_0000000")
+
+    assert result.code == 1
+    assert result.reported == (
+        "Failed ▌ NWLON_0000000 not in the station catalog · mise run "
+        f"data:fetch:gauges -- GAUGE Gauges {' '.join(catalog.stations[KEY])}"
+    )
+    assert fetching == []
+
+
+def test_fetch_without_a_name_fetches_every_gauge_the_catalog_lists(
+    catalog  : Catalog,
+    fetching : list[Asked]
+):
+    """
+    Asserts that naming no gauge fetches every gauge the station catalog
+    lists, the NOAA stations among them, each without a refresh.
+    """
+    invoke("fetch", "gauges")
+
+    assert sorted(fetching) == [
+        (station, False) for station in sorted(catalog.stations[KEY])
+    ]
+
+
 @mark.usefixtures("listing", "threaded")
 def test_fetching_again_downloads_only_the_passes_that_failed(
     archive  : Archive,
@@ -458,8 +586,9 @@ def test_fetching_again_downloads_only_the_passes_that_failed(
 ):
     """
     Asserts that a pass whose download fails leaves the others in place and
-    the table written from them, exits 1 naming how many failed, and is the
-    only pass the next fetch downloads.
+    the table written from them, exits 1 on a failure line naming the file
+    and how many of its passes failed, and is the only pass the next fetch
+    downloads.
     """
     archive.failing = {granules[1].name}
     failed          = invoke("fetch", "swot", "--threads", "2")
@@ -468,20 +597,47 @@ def test_fetching_again_downloads_only_the_passes_that_failed(
     result = invoke("fetch", "swot")
 
     assert failed.code == 1
-    assert search(ledger(failed=1, fetched=1, samples=6), failed.unwrapped)
+    assert search(
+        fetches(
+            expert = closing(
+                failed  = 1,
+                fetched = 1,
+                samples = 6,
+                variant = Variant.EXPERT
+            ),
+            unsmoothed = closing(Variant.UNSMOOTHED, fetched=2, samples=24)
+        ),
+        failed.unwrapped
+    )
     assert failed.reported == (
-        "Failed ▌ 1 pass failed to fetch · mise run data:fetch:swot"
+        "Failed ▌ Level 2 Expert 1 pass failed to fetch · mise run data:fetch:swot l2"
     )
     assert result.code == 0
     assert archive.asked == [granules[1].name]
-    assert search(ledger(fetched=1, kept=1, samples=12), result.unwrapped)
+    assert search(
+        fetches(
+            expert = closing(
+                fetched = 1,
+                kept    = 1,
+                samples = 12,
+                variant = Variant.EXPERT
+            ),
+            unsmoothed = closing(
+                fetched = 0,
+                kept    = 2,
+                samples = 24,
+                variant = Variant.UNSMOOTHED
+            )
+        ),
+        result.unwrapped
+    )
 
 
 @mark.usefixtures("archive", "listing", "threaded")
 def test_fetching_again_keeps_every_pass_without_logging_in(authenticate: MagicMock):
     """
     Asserts that a second fetch downloads nothing and reads no login, since
-    every listed pass is already present.
+    every listed pass of either file is already present.
     """
     invoke("fetch", "swot")
     authenticate.side_effect = unavailable()
@@ -489,7 +645,23 @@ def test_fetching_again_keeps_every_pass_without_logging_in(authenticate: MagicM
     result = invoke("fetch", "swot")
 
     assert result.code == 0
-    assert search(ledger(fetched=0, kept=2, samples=12), result.unwrapped)
+    assert search(
+        fetches(
+            expert = closing(
+                fetched = 0,
+                kept    = 2,
+                samples = 12,
+                variant = Variant.EXPERT
+            ),
+            unsmoothed = closing(
+                fetched = 0,
+                kept    = 2,
+                samples = 24,
+                variant = Variant.UNSMOOTHED
+            )
+        ),
+        result.unwrapped
+    )
 
 
 @mark.usefixtures("archive", "listing", "prompted", "terminal", "threaded")
@@ -505,7 +677,13 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved():
     assert "Logged in to NASA Earthdata as jybbs, with a token that expires on" in (
         result.unwrapped
     )
-    assert search(ledger(fetched=2, samples=12), result.unwrapped)
+    assert search(
+        fetches(
+            expert     = closing(Variant.EXPERT, fetched=2, samples=12),
+            unsmoothed = closing(Variant.UNSMOOTHED, fetched=2, samples=24)
+        ).removeprefix("^"),
+        result.unwrapped
+    )
 
 
 @mark.usefixtures("listing", "terminal", "typed")
@@ -543,7 +721,15 @@ def test_fetching_counts_a_pass_holding_no_sample_within_reach(
     result         = invoke("fetch", "swot")
 
     assert result.code == 0
-    assert search(ledger(empty=1, fetched=2, samples=6), result.unwrapped)
+    assert search(
+        closing(
+            empty   = 1,
+            fetched = 2,
+            samples = 6,
+            variant = Variant.EXPERT
+        ),
+        result.unwrapped
+    )
 
 
 @mark.usefixtures("listing", "threaded")
@@ -553,9 +739,11 @@ def test_fetching_counts_passes_in_its_progress_bar(
     opened   : list[Step]
 ):
     """
-    Asserts that a fetch waits under `Listing` and `Writing` with no count,
-    and that its bar counts toward the passes it requests rather than their
-    bytes, so a rerun counts toward only the passes still missing.
+    Asserts that a fetch waits under `Listing` for each file and then under
+    `Writing` for each table with no count, and that the bar of each file
+    counts toward the passes it requests rather than their bytes, so a rerun
+    counts toward only the passes still missing, here the Expert pass that
+    failed.
     """
     archive.failing = {granules[1].name}
     invoke("fetch", "swot")
@@ -564,10 +752,16 @@ def test_fetching_counts_passes_in_its_progress_bar(
 
     assert opened == [
         ("Listing", None, None),
+        ("Listing", None, None),
+        ("Fetching", 2, Unit.PASS),
+        ("Writing", None, None),
         ("Fetching", 2, Unit.PASS),
         ("Writing", None, None),
         ("Listing", None, None),
+        ("Listing", None, None),
         ("Fetching", 1, Unit.PASS),
+        ("Writing", None, None),
+        ("Fetching", 0, Unit.PASS),
         ("Writing", None, None)
     ]
 
@@ -580,21 +774,36 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
 ):
     """
     Asserts that a first fetch downloads both passes into the directory of
-    the Expert file and writes their samples beside them, settling the parts
-    and writing the table on the one pool of worker processes `pool` opens.
+    the Expert file and then into that of the Unsmoothed file, within the
+    reach each takes, and writes each file's samples beside its passes, all
+    on the one pool `pool` opens, which threads stand in for, where each
+    Unsmoothed sample carries the corrections of the Expert sample nearest
+    it.
     """
-    opened = MagicMock(wraps=pool)
+    opened = MagicMock(wraps=ThreadPoolExecutor)
     monkeypatch.setattr(import_module("tidemark.cli.fetch"), "pool", opened)
-    result  = invoke("fetch", "swot")
-    fetched = data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
+    result   = invoke("fetch", "swot")
+    swot     = data.root / "swot" / "SWOT_L2_LR_SSH_D"
+    expert   = read_parquet(swot / "Expert" / "samples.parquet")
+    smoothed = read_parquet(swot / "Unsmoothed" / "samples.parquet")
 
     opened.assert_called_once_with()
     assert result.code == 0
-    assert search(ledger(fetched=2, samples=12), result.unwrapped)
-    assert sorted(path.name for path in fetched.iterdir()) == [
-        *sorted(granule.name for granule in granules),
-        "manifest.json", "samples.parquet"
-    ]
+    assert search(
+        fetches(
+            expert     = closing(Variant.EXPERT, fetched=2, samples=12),
+            unsmoothed = closing(Variant.UNSMOOTHED, fetched=2, samples=24)
+        ),
+        result.unwrapped
+    )
+
+    for variant in (Variant.EXPERT, Variant.UNSMOOTHED):
+        assert sorted(path.name for path in (swot / variant).iterdir()) == [
+            *sorted(kin(granule, variant).name for granule in granules),
+            "manifest.json", "samples.parquet"
+        ]
+
+    assert smoothed["dac"].is_in(expert["dac"].implode()).all()
 
 
 @mark.usefixtures("listing")
@@ -613,34 +822,6 @@ def test_fetching_refuses_a_login_earthdata_rejects(authenticate: MagicMock):
     )
 
 
-def test_fetch_fetches_two_gauges_at_a_time(catalog: Catalog, monkeypatch: MonkeyPatch):
-    """
-    Asserts that the gauges fetched from the ERDDAP go through a pool of
-    two workers beside a pool of the default size for the NOAA stations, and
-    that two fetches run at once, each waiting for the other to start before
-    either finishes.
-    """
-    paired = Barrier(2, timeout=10)
-    pools  = Mock(wraps=ThreadPoolExecutor)
-
-    def fetch(series: ErddapSeries, **_) -> Fetch:
-        """
-        Waits for a second fetch to join this one.
-        """
-        paired.wait()
-        return landed(series)
-
-    monkeypatch.setattr(
-        import_module("tidemark.cli.fetch"),
-        "ThreadPoolExecutor",
-        pools
-    )
-    monkeypatch.setattr(ErddapSeries, "fetch", fetch)
-
-    assert invoke("fetch", "gauges", *catalog.low_cost[KEY][:4]).code == 0
-    assert pools.call_args_list == [call(2), call()]
-
-
 @mark.usefixtures("listing", "threaded")
 def test_fetching_refuses_when_every_download_fails(
     archive  : Archive,
@@ -648,15 +829,22 @@ def test_fetching_refuses_when_every_download_fails(
     granules : list[Granule]
 ):
     """
-    Asserts that a fetch left holding no pass at all writes no table and
-    exits 1.
+    Asserts that a fetch left holding no pass of either file writes no table
+    and no closing, and exits 1 on a failure line for each file.
     """
-    archive.failing = {granule.name for granule in granules}
-    result          = invoke("fetch", "swot")
+    archive.failing = {
+        kin(granule, variant).name
+        for granule in granules
+        for variant in (Variant.EXPERT, Variant.UNSMOOTHED)
+    }
+    result = invoke("fetch", "swot")
 
     assert result.code == 1
+    assert result.output == ""
     assert result.reported == (
-        "Failed ▌ 2 passes failed to fetch · mise run data:fetch:swot"
+        "Failed ▌ Level 2 Expert 2 passes failed to fetch · mise run data:fetch:swot "
+        "l2 Failed ▌ Level 2 Unsmoothed 2 passes failed to fetch · mise run "
+        "data:fetch:swot l2"
     )
     assert not list(data.root.rglob("samples.parquet"))
 
@@ -694,42 +882,11 @@ def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
     result = invoke("fetch", "swot")
 
     assert result.code == 0
-    assert search(ledger(fetched=2, samples=12), result.unwrapped)
-    assert archive.asked == []
-
-
-def test_fetch_refuses_a_name_the_station_catalog_does_not_list(
-    catalog  : Catalog,
-    fetching : list[Asked]
-):
-    """
-    Asserts that a name the station catalog does not list exits 1 on a
-    failure line naming it, over the gauges the catalog does list, and that
-    nothing is fetched, not even the names the catalog lists.
-    """
-    result = invoke("fetch", "gauges", "Hohonu_tide_Bath_ME", "NWLON_0000000")
-
-    assert result.code == 1
-    assert result.reported == (
-        "Failed ▌ NWLON_0000000 not in the station catalog · mise run "
-        f"data:fetch:gauges -- GAUGE Gauges {' '.join(catalog.stations[KEY])}"
+    assert search(
+        closing(Variant.EXPERT, fetched=2, samples=12),
+        result.unwrapped
     )
-    assert fetching == []
-
-
-def test_fetch_without_a_name_fetches_every_gauge_the_catalog_lists(
-    catalog  : Catalog,
-    fetching : list[Asked]
-):
-    """
-    Asserts that naming no gauge fetches every gauge the station catalog
-    lists, the NOAA stations among them, each without a refresh.
-    """
-    invoke("fetch", "gauges")
-
-    assert sorted(fetching) == [
-        (station, False) for station in sorted(catalog.stations[KEY])
-    ]
+    assert archive.asked == []
 
 
 def test_fetching_refuses_when_earthdata_lists_no_pass(
@@ -738,15 +895,168 @@ def test_fetching_refuses_when_earthdata_lists_no_pass(
 ):
     """
     Asserts that a search listing no pass over the box around the gauges
-    writes nothing and exits 1 on a failure line naming the collection, the
-    reach, and the setting that names the collection.
+    writes nothing and exits 1 on a failure line for each file naming its
+    reach and the setting that names the collection.
     """
     listing([])
     result = invoke("fetch", "swot")
 
     assert result.code == 1
-    assert result.reported == (
-        "Failed ▌ SWOT_L2_LR_SSH_D lists no pass over the box around every gauge's 50 "
-        "km reach · set collection-short-name under [tool.tidemark]"
+    assert result.reported == " ".join(
+        f"Failed ▌ Level 2 {variant} NASA Earthdata lists no pass over the box around "
+        "every gauge's 50 km reach · set collection-short-name under [tool.tidemark]"
+        for variant in (Variant.EXPERT, Variant.UNSMOOTHED)
     )
     assert not (data.root / "swot").exists()
+
+
+@mark.usefixtures("archive", "listing", "threaded")
+def test_a_large_fetch_asks_first_and_fetches_nothing_on_no(data: Store, large: Prompt):
+    """
+    Asserts that a fetch coming to its threshold prints a notice naming each
+    file's passes, size, and time, and asks before requesting any, where an
+    answer of no fetches nothing and exits 0.
+    """
+    result = invoke("fetch", "swot")
+
+    assert result.code == 0
+    assert result.unwrapped == (
+        "Notice ▌ Level 2 Expert 2 passes to fetch, about 0.0 GB, at least 0:00:18 at "
+        "64 requests at once Notice ▌ Level 2 Unsmoothed 2 passes to fetch, about 0.0 "
+        "GB, at least 0:00:27 at 64 requests at once"
+    )
+    assert large.asked == ["Fetch about 0.0 GB over at least 0:00:45 into data/?"]
+    assert not list(data.root.rglob("*.nc"))
+
+
+@mark.usefixtures("archive", "listing", "threaded")
+def test_a_large_fetch_declined_leaves_what_another_fetch_kept(
+    data  : Store,
+    large : Prompt
+):
+    """
+    Asserts that an answer of no leaves in place a directory whose manifest
+    records another fetch, which the fetch would have emptied had it gone
+    on, and that the notice counts every listed pass as missing from it.
+    """
+    kept = data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
+    kept.mkdir(parents=True)
+    (kept / "manifest.json").write_text('{"reach": "another"}')
+    (kept / "part.nc").write_bytes(b"a part another fetch kept")
+    result = invoke("fetch", "swot")
+
+    assert result.code == 0
+    assert "Level 2 Expert 2 passes to fetch" in result.unwrapped
+    assert sorted(path.name for path in kept.iterdir()) == ["manifest.json", "part.nc"]
+
+
+@mark.usefixtures("archive", "listing", "threaded")
+def test_a_large_fetch_goes_on_once_the_answer_is_yes(large: Prompt):
+    """
+    Asserts that an answer of yes at the prompt fetches every pass.
+    """
+    large.answer = True
+    result       = invoke("fetch", "swot")
+
+    assert result.code == 0
+    assert search(
+        fetches(
+            expert     = closing(Variant.EXPERT, fetched=2, samples=12),
+            unsmoothed = closing(Variant.UNSMOOTHED, fetched=2, samples=24)
+        ).removeprefix("^"),
+        result.unwrapped
+    )
+
+
+@mark.parametrize(
+    ("attached", "asked"),
+    [param(False, False, id="detached"), param(True, True, id="unanswered")]
+)
+@mark.usefixtures("archive", "listing", "threaded")
+def test_a_large_fetch_without_an_answer_needs_yes(
+    asked    : bool,
+    attached : bool,
+    large    : Prompt
+):
+    """
+    Asserts that a large fetch with no terminal to ask at, or whose prompt
+    reads the end of its input, fetches nothing and exits 1 on a failure
+    line naming the fetch again with `--yes`.
+    """
+    large.answer   = None
+    large.attached = attached
+    result         = invoke("fetch", "swot")
+
+    assert (bool(large.asked), result.code) == (asked, 1)
+    assert result.reported == (
+        "Failed ▌ 0.0 GB to fetch with no answer at a terminal to confirm it · mise "
+        "run data:fetch:swot l2 --yes"
+    )
+    assert not result.output.count("Fetched")
+
+
+@mark.usefixtures("archive", "listing", "threaded")
+def test_a_large_fetch_under_yes_fetches_without_asking(large: Prompt):
+    """
+    Asserts that `--yes` fetches every pass of a large fetch without asking,
+    even with no terminal attached.
+    """
+    large.attached = False
+    result         = invoke("fetch", "swot", "--yes")
+
+    assert (large.asked, result.code) == ([], 0)
+    assert result.output.count("Fetched") == 2
+
+
+@mark.usefixtures("listing")
+def test_a_fetch_into_a_synced_folder_is_refused(
+    data        : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a fetch whose data root a file provider such as iCloud
+    Drive syncs exits 1 before listing a pass, on a failure line naming
+    the folder and the attribute that leaves the data folder alone out of
+    the sync.
+    """
+    monkeypatch.setattr(Store, "synced", property(lambda store: store.root.parent))
+    result = invoke("fetch", "swot")
+
+    assert result.code == 1
+    assert "".join(result.errors.split()) == (
+        f"Failed▌{data.root.parent}/syncedbyafileprovidersuchasiCloudDrive·xattr-w"
+        f"com.apple.fileprovider.ignore#P1'{data.root}'"
+    )
+    assert not (data.root / "swot").exists()
+
+
+@mark.usefixtures("archive", "listing", "threaded")
+def test_a_level_that_fails_to_list_leaves_the_other_fetched(monkeypatch: MonkeyPatch):
+    """
+    Asserts that `l2 l3` fetches every Level 2 pass and closes on each
+    of its files where AVISO's catalog does not answer, then exits 1 on
+    a failure line naming the Level 3 file, the error, and the fetch that
+    lists it again.
+    """
+    def unanswered(cls: type[AvisoPass], tracks: list[int]) -> list[AvisoPass]:
+        """
+        Fails as a connection the server resets does.
+        """
+        raise Unreachable("Connection reset by peer")
+
+    monkeypatch.setattr(AvisoLogin, "saved", lambda self: ("mira", "secret"))
+    monkeypatch.setattr(AvisoPass, "listed", classmethod(unanswered))
+    result = invoke("fetch", "swot", "l2", "l3")
+
+    assert result.code == 1
+    assert search(
+        fetches(
+            expert     = closing(Variant.EXPERT, fetched=2, samples=12),
+            unsmoothed = closing(Variant.UNSMOOTHED, fetched=2, samples=24)
+        ),
+        result.unwrapped
+    )
+    assert result.reported == (
+        "Failed ▌ Level 3 Unsmoothed AVISO's catalog could not be read "
+        "(ConnectionError) · mise run data:fetch:swot l3"
+    )
