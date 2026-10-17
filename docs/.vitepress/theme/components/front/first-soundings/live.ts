@@ -100,8 +100,8 @@ export const LIVE: Readonly<Record<SoundedSlug, Live>> = {
   },
   reproduce: {
     hint : {
-      point : 'Press Return in the terminal to run the waiting line',
-      touch : 'Tap the prompt to run the waiting line'
+      point : 'Press ↻ in the title bar to play the install again',
+      touch : 'Tap ↻ in the title bar to play the install again'
     },
     view : (opener, shown, hold) => h(loaded.InstallTerminal, {
       from   : 0,

@@ -1,4 +1,4 @@
-import { KEPT, PUBLISHERS, holdingOf } from '../../../lib/shared/holdings.ts'
+import { KEPT, holdingOf, servicesOf } from '../../../lib/shared/holdings.ts'
 import type { Chain }                  from '../../../lib/shared/data/clone.ts'
 
 /**
@@ -39,12 +39,12 @@ export function fed(key: string, at: (selector: string) => Box, compact: boolean
   const placed  = at(tileOf(key))
   if (!placed) return []
   const edgeOf   = at('.tm-clone-shelf')!.y
-  const services = PUBLISHERS.filter(publisher => holding.built.includes(publisher.key)).map(publisher => publisher.key)
+  const services = servicesOf(holding).map(publisher => publisher.key)
   const served   = services.flatMap((from, index): Wire[] => {
     const node = at(serviceAt(compact, from, holding.side))
     if (!node) return []
     const [sx, sy] = [node.x + node.width / 2, node.bottom]
-    const share    = services.length === 1 || compact ? 0.5 : 0.3 + 0.4 * index / (services.length - 1)
+    const share    = compact ? 0.5 : 0.3 + 0.4 * index / (services.length - 1)
     const [ex, ey] = [placed.x + placed.width * share, compact ? edgeOf : placed.y]
     const bend     = Math.max((ey - sy) * 0.55, 18)
     return [{ d: `M${sx} ${sy} C${sx} ${sy + bend}, ${ex} ${ey - bend}, ${ex} ${ey}`, from, id: `${key}-${from}`, kind: key, port: [ex, ey], side: holding.side }]

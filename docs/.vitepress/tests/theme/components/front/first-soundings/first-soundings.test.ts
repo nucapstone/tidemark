@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, vi } from 'vitest'
-import { nextTick }             from 'vue'
+import { describe, expect, onTestFinished, vi } from 'vitest'
+import { nextTick }                             from 'vue'
 
 const site = vi.hoisted((): Site => ({ frontmatter: {}, sidebar: {} }))
 
@@ -25,6 +25,7 @@ vi.mock('../../../../../theme/components/front/first-soundings/live.ts', () => i
 import { SOUNDINGS }             from '../../../../../lib/shared/front/plate/schemas.ts'
 import { RISE }                  from '../../../../../lib/shared/front/schemas.ts'
 import { openerOf }              from '../../../../../lib/shared/site/routes.ts'
+import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-schemas.ts'
 import { PAUSES }                from '../../../../../lib/shared/timing.ts'
 import { type Site, built }      from '../../../../common/front.ts'
 import { asking, holding, test } from '../../../../common/mounting.ts'
@@ -56,6 +57,15 @@ describe('First Soundings', () => {
     const bubbled   = ['.tm-soundings-held', '.tm-soundings-held > .tm-soundings-staff', '.tm-soundings-panel']
       .map(part => staff.get(part).classes('tm-bubble'))
     expect([staff.classes('tm-bubble'), ...bubbled]).toStrictEqual([false, true, false, true])
+  })
+
+  test('keeps the front page’s address once a link out of it turns the page’s data to the next page’s', async () => {
+    const { staff } = staffed()
+    const front     = site.frontmatter[FRONT_KEY] as Front
+    onTestFinished(() => { site.frontmatter[FRONT_KEY] = front })
+    Reflect.deleteProperty(site.frontmatter, FRONT_KEY)
+    await staff.findAll('.tm-soundings-rung')[1]!.trigger('focus')
+    expect(staff.get('.tm-soundings-host').text()).toBe(front.address)
   })
 
   test('rounds each row up to whole lines of its question, taking the browser’s rounding as none', () => {

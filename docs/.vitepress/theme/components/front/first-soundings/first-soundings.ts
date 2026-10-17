@@ -190,6 +190,8 @@ export const FirstSoundings = defineComponent({
 
   setup() {
     const { frontmatter, theme } = useData()
+    // Read once, since following a link out of the widget changes the page data to the next page's before the widget unmounts.
+    const front                  = frontmatter.value[FRONT_KEY] as Front
     const at                     = ref(0)
     const held                   = reactive<Partial<Record<Sounded['slug'], Held>>>({})
     const framed                 = ref<HTMLElement>()
@@ -204,7 +206,6 @@ export const FirstSoundings = defineComponent({
     useResizeObserver(framed, rising.lay)
 
     return (): VNode => {
-      const front   = frontmatter.value[FRONT_KEY] as Front
       const sidebar = theme.value.sidebar as DefaultTheme.SidebarMulti
       const rungs   = SOUNDINGS.map((one, index) => rungOf(one, openerOf(sidebar, one.slug), reaching(index)))
       const staffed = { graduations: rising.graduations.value, ladder: rising.ladder.value, staff, water }

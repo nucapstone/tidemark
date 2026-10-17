@@ -289,10 +289,11 @@ class PipelineConfig(
 
     collection_variant: Variant = Variant.EXPERT
     """
-    The file each pass is read from, among the four the collection holds
-    for every pass. The default is the Expert file, which carries every
-    variable the Basic and WindWave files hold beside the terms of each
-    correction applied to it.
+    The file a Level 2 fetch reads for every pass ahead of the Unsmoothed
+    file, among the four the collection holds, or the Unsmoothed file alone
+    where it names that one. The default is the Expert file, which carries
+    every variable the Basic and WindWave files hold beside the terms of
+    each correction applied to it.
     """
 
     collection_version: Identifier = "D"

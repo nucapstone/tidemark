@@ -1,11 +1,11 @@
 import { withBase }      from 'vitepress'
 import { type VNode, h } from 'vue'
 
-import * as coast                             from '../../../lib/shared/gauges/coast.ts'
-import { HOLDINGS, type Holding, PUBLISHERS } from '../../../lib/shared/holdings.ts'
-import * as marks                             from '../../../lib/shared/drawing/marks.ts'
-import type { Length }                        from '../../../lib/shared/drawing/paint.ts'
-import { addressOf }                          from '../../../lib/shared/site/routes.ts'
+import * as coast                            from '../../../lib/shared/gauges/coast.ts'
+import { HOLDINGS, type Holding, servicesOf } from '../../../lib/shared/holdings.ts'
+import * as marks                            from '../../../lib/shared/drawing/marks.ts'
+import type { Length }                       from '../../../lib/shared/drawing/paint.ts'
+import { addressOf }                         from '../../../lib/shared/site/routes.ts'
 
 /**
  * One input the comparison reads, as the marks it wears, what it provides, and
@@ -45,7 +45,7 @@ const inputOf = (holding: Holding): Input => ({
   title  : holding.name,
   stamps : holding.ships
     ? ['Shipped']
-    : [...new Set(PUBLISHERS.filter(({ key }) => holding.built.includes(key)).map(({ stamp }) => stamp))]
+    : [...new Set(servicesOf(holding).map(({ stamp }) => stamp))]
 })
 
 /**

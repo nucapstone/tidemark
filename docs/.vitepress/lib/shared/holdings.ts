@@ -106,3 +106,8 @@ export const KEPT: ReadonlySet<string> = new Set(HOLDINGS.map(holding => holding
  * The kind of data the site files under `key`.
  */
 export const holdingOf = (key: string): Holding => HOLDINGS.find(one => one.key === key)!
+/**
+ * Every service `holding` is built from, in the order the services stand.
+ */
+export const servicesOf = (holding: Holding): Publisher[] =>
+  PUBLISHERS.filter(({ key }) => holding.built.includes(key))

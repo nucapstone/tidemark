@@ -1,5 +1,6 @@
 import session from '../../rendered/session.json' with { type: 'json' }
 
+import { clamp }     from '../svg.ts'
 import { DURATIONS } from '../timing.ts'
 
 /**
@@ -22,10 +23,10 @@ interface Beat {
 }
 
 /**
- * Where the replay stands after a beat, meaning the window a reader types in,
- * whether the new window has opened, how many lines each window shows, the
- * command typed at the prompt and how many of its letters, whether that
- * command waits on Return or is running, and how many commands have finished.
+ * Where the replay stands after a beat, meaning the window the session types
+ * in, whether the new window has opened, how many lines each window shows,
+ * the command typed at the prompt and how many of its letters, whether that
+ * command is running, and how many commands have finished.
  */
 export interface Moment {
   active  : 0 | 1
@@ -35,26 +36,24 @@ export interface Moment {
   shown   : readonly [number, number]
   typed   : number
   typing  : number
-  waiting : boolean
 }
 
 /**
  * How the replay paces itself, in milliseconds, meaning the wait before a
- * command starts typing, the wait after its last letter before it stands at
- * the prompt waiting, the share of a step's own time it waits before the
- * step's first line, between `least` and `most`, the wait between two lines
- * of output after that, the wait before the note standing in for the
- * installer's output, and the wait before the new window opens.
+ * command starts typing, the wait after its last letter before it runs, the
+ * wait before a step's first line, as long as the step took between `least`
+ * and `most`, the wait between two lines of output after that, the wait
+ * before the note standing in for the installer's output, and the wait
+ * before the new window opens.
  */
 export interface Pace {
-  each  : number
-  least : number
-  most  : number
-  note  : number
-  opens : number
-  scale : number
-  start : number
-  stops : number
+  each   : number
+  enters : number
+  least  : number
+  most   : number
+  note   : number
+  opens  : number
+  start  : number
 }
 
 /**
@@ -92,15 +91,20 @@ export const COMMANDS: readonly Command[] = [
   { command: session.installer, printed: [], seconds: null },
   ...session.steps
 ]
+/**
+ * How the replay paces itself, each step waiting before its first line as
+ * long as it took on the Mac it was captured on, cut to 3.2 s, so the run
+ * that builds the environment does not hold the screen still for half a
+ * minute.
+ */
 export const PACE: Pace = {
-  each  : 14,
-  least : 120,
-  most  : 1500,
-  note  : 520,
-  opens : 900,
-  scale : 0.16,
-  start : 380,
-  stops : 260
+  each   : 40,
+  enters : 260,
+  least  : 120,
+  most   : 3200,
+  note   : 520,
+  opens  : 900,
+  start  : 380
 }
 
 /**
@@ -112,9 +116,9 @@ export const dirAfter = (done: number): string =>
 /**
  * Lays out the replay from the command at `from`, in the first window until
  * the installer has run and in the new window after it, where a command types
- * itself a letter every `DURATIONS.type`, waits at the prompt for Return, and
- * prints each line it printed, the first after a share of the time it took.
- * The installer prints the note `note` in place of its own output.
+ * itself a letter every `DURATIONS.type`, runs, and prints each line it
+ * printed, the first after as long as it took, a long wait cut short. The
+ * installer prints the note `note` in place of its own output.
  *
  * Args:
  *   from : The command the replay starts on, where one past the installer
@@ -132,8 +136,7 @@ export function laid(from: number, note: string, pace: Pace = PACE): Laid {
     running : false,
     shown   : [0, 0],
     typed   : 0,
-    typing  : from,
-    waiting : false
+    typing  : from
   }
   const beat = (wait: number, change: Partial<Moment>): void => {
     moment = { ...moment, ...change }
@@ -151,10 +154,9 @@ export function laid(from: number, note: string, pace: Pace = PACE): Laid {
     const time = one.seconds === null ? null : timed(one.seconds)
     beat(pace.start, { typed: 0, typing: step })
     for (let typed = 1; typed <= one.command.length; typed += 1) beat(DURATIONS.type, { typed })
-    beat(pace.stops, { waiting: true })
     const command: Shown = { dir: dirAfter(step), kind: 'command', step, text: one.command, time }
-    print(command, 0, { running: true, typed: 0, waiting: false })
-    const first = Math.min(pace.most, Math.max(pace.least, (one.seconds ?? 0) * 1000 * pace.scale))
+    print(command, pace.enters, { running: true, typed: 0 })
+    const first = clamp((one.seconds ?? 0) * 1000, pace.least, pace.most)
     one.printed.forEach((runs, at) => { print({ kind: 'out', runs }, at === 0 ? first : pace.each) })
     if (step === 0) print({ kind: 'note', text: note }, pace.note)
     beat(pace.least, { done: step + 1, running: false })

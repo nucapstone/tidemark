@@ -3,45 +3,33 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 import { nextTick }               from 'vue'
 
-import * as replay                         from '../../../../lib/shared/install/replay.ts'
-import { InstallTerminal }                 from '../../../../theme/components/install/terminal.ts'
-import { after, asking, seeing, test, touching } from '../../../common/mounting.ts'
+import * as replay                     from '../../../../lib/shared/install/replay.ts'
+import { DURATIONS }                   from '../../../../lib/shared/timing.ts'
+import { InstallTerminal }             from '../../../../theme/components/install/terminal.ts'
+import { after, asking, seeing, test } from '../../../common/mounting.ts'
+
+/**
+ * The terminal mounted, replaying `from` the command it names, and what tells
+ * it whether it is on the screen, which it starts on.
+ */
+async function mounted(from = 0, props: Record<string, unknown> = {}): Promise<{ see: (shown: boolean) => Promise<void>, terminal: VueWrapper }> {
+  const see      = seeing()
+  const terminal = mount(InstallTerminal, { attachTo: document.body, props: { from, ...props } })
+  await see(true)
+  return { see, terminal }
+}
 
 /**
  * The terminal mounted on the screen, replaying `from` the command it names.
  */
-async function shown(from = 0, props: Record<string, unknown> = {}): Promise<VueWrapper> {
-  const see      = seeing()
-  const terminal = mount(InstallTerminal, { attachTo: document.body, props: { from, ...props } })
-  await see(true)
-  return terminal
-}
+const shown = async (from = 0, props: Record<string, unknown> = {}): Promise<VueWrapper> =>
+  (await mounted(from, props)).terminal
 
 /**
- * Runs the replay on until a command waits at the prompt, or `left` steps of
- * the clock have run.
+ * Runs the clock on until the replay has played to its last beat, longer than
+ * every wait it holds put together.
  */
-async function waiting(terminal: VueWrapper, left = 400): Promise<void> {
-  if (left === 0 || terminal.find('.tm-install-waiting').exists()) return
-  await after(1500)
-  await waiting(terminal, left - 1)
-}
-
-/**
- * Runs every command the replay has left, each once it waits at the prompt.
- */
-async function runningAll(terminal: VueWrapper, left: number): Promise<void> {
-  if (left === 0) return
-  await waiting(terminal)
-  await enter(terminal)
-  await runningAll(terminal, left - 1)
-}
-
-/**
- * Presses Return in the window a reader types in.
- */
-const enter = (terminal: VueWrapper): Promise<void> =>
-  terminal.findAll('.tm-install-screen[tabindex="0"]').at(-1)!.trigger('keydown', { key: 'Enter' })
+const played = (): Promise<void> => after(replay.laid(0, '').beats.reduce((sum, beat) => sum + beat.wait, 0) + 1000)
 
 /**
  * The words of every line a window holds, by window.
@@ -49,101 +37,119 @@ const enter = (terminal: VueWrapper): Promise<void> =>
 const screens = (terminal: VueWrapper): string[][] => terminal.findAll('.tm-install-screen')
   .map(screen => screen.findAll('.tm-install-line').map(line => line.text()))
 
+/**
+ * Every command line the terminal shows, by the words typed at its prompt,
+ * which stand between the prompt and the line's margin.
+ */
+const commands = (terminal: VueWrapper): string[] => terminal.findAll('.tm-install-command')
+  .map(line => line.element.childNodes[1]!.textContent!)
+
 describe('the install’s terminal', () => {
-  test('types the installer at the prompt and waits there for Return', async () => {
+  test('types the installer at the prompt, a letter at a time, as soon as it is on the screen', async () => {
     const terminal = await shown()
-    await waiting(terminal)
-    expect(terminal.get('.tm-install-waiting').text())
-      .toBe(`you@Mac ~ % ${replay.COMMANDS[0]!.command}⏎ Return to run`)
+    await after(replay.PACE.start + 3 * DURATIONS.type)
+    expect(screens(terminal)[0]!.at(-1)).toBe('you@Mac ~ % cur')
   })
 
-  test('runs the waiting command on Return, prints the note in place of its output, and opens a new window', async () => {
+  test('runs the installer on its own, prints the note in place of its output, and opens a new window', async () => {
     const terminal = await shown()
-    await waiting(terminal)
-    await enter(terminal)
-    await waiting(terminal)
-    const [first, second] = screens(terminal)
+    await after(replay.PACE.start + replay.COMMANDS[0]!.command.length * DURATIONS.type + replay.PACE.enters + replay.PACE.note + replay.PACE.least + replay.PACE.opens + 100)
+    const [first] = screens(terminal)
     expect(first!.at(-1)).toContain('a new terminal opens next')
-    expect(second!.at(-1)).toContain(replay.COMMANDS[1]!.command)
     expect(terminal.findAll('.tm-install-window').map(window => window.classes('tm-install-back')))
       .toStrictEqual([true, false])
   })
 
-  test('runs the waiting command on a press of its prompt, and says it has been used', async () => {
-    const terminal = await shown(1)
-    await waiting(terminal)
-    await terminal.get('.tm-install-waiting').trigger('click')
-    expect(terminal.emitted('used')).toHaveLength(1)
-    expect(terminal.find('.tm-install-waiting').exists()).toBe(false)
-  })
-
-  test('asks a reader on a device that only touches to tap the waiting command', async () => {
-    touching()
+  test('plays once to the settled screen, every command at its prompt and every line it printed', async () => {
     const terminal = await shown()
-    await waiting(terminal)
-    expect(terminal.get('.tm-install-hint').text()).toBe('Tap to run')
-  })
-
-  test('leaves Return alone while no command waits', async () => {
-    const terminal = await shown(1)
-    await enter(terminal)
-    expect(terminal.emitted('used')).toBeUndefined()
-  })
-
-})
-
-describe('the replay on the page setting out the install', () => {
-  test('opens in one window on the clone, the installer counted as run', async () => {
-    const terminal = await shown(1)
-    await waiting(terminal)
-    expect(terminal.findAll('.tm-install-window')).toHaveLength(1)
-    expect(terminal.get('.tm-install-waiting').text()).toContain(replay.COMMANDS[1]!.command)
-    expect(terminal.get('.tm-install-login').text()).toMatch(/^Last login: \w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d on ttys000$/u)
-  })
-
-  test('names the program running in the window’s title, and the shell once it ends', async () => {
-    const terminal = await shown(1)
-    await waiting(terminal)
-    await enter(terminal)
-    const running = terminal.get('.tm-install-title').text()
-    await waiting(terminal)
-    expect([running, terminal.get('.tm-install-title').text()]).toStrictEqual(['you — git — 80×24', 'you — -zsh — 80×24'])
-  })
-
-  test('prints every line each command printed, its time beside it once it has finished, at the end', async () => {
-    const terminal = await shown(1)
-    await runningAll(terminal, replay.COMMANDS.length - 1)
-    await after(60_000)
-    const lines = screens(terminal)[0]!
-    expect(lines.at(-1)).toBe(`you@Mac ${replay.CLONE} %`)
+    await played()
+    const [first, second] = screens(terminal)
+    expect(commands(terminal)).toStrictEqual(replay.COMMANDS.map(one => one.command))
+    expect(second!.at(-1)).toBe(`you@Mac ${replay.CLONE} %`)
+    expect(first!).toHaveLength(3)
     expect(terminal.findAll('.tm-install-time').map(time => time.text())).toStrictEqual(
       replay.COMMANDS.map(one => one.seconds).filter(seconds => seconds !== null).map(replay.timed))
     expect(terminal.findAll('.tm-install-boxed').length).toBeGreaterThan(10)
   })
 
+  test('rests on the settled screen rather than playing again', async () => {
+    const terminal = await shown(1)
+    await played()
+    const settled = screens(terminal)
+    await played()
+    expect(screens(terminal)).toStrictEqual(settled)
+  })
+
+})
+
+describe('playing the install again', () => {
+  test('plays again from its first command on the control in the title bar, and says it has been used', async () => {
+    const terminal = await shown(1)
+    await played()
+    await terminal.get('.tm-install-again').trigger('click')
+    await after(replay.PACE.start + DURATIONS.type)
+    expect([terminal.emitted('used'), commands(terminal), screens(terminal)[0]!.at(-1)])
+      .toStrictEqual([[[]], [], 'you@Mac ~ % g'])
+  })
+
+  test('sets the control that plays it again in the title bar of the window in use alone', async () => {
+    const terminal = await shown()
+    await played()
+    expect(terminal.findAll('.tm-install-window').map(window => window.find('.tm-install-again').exists()))
+      .toStrictEqual([false, true])
+  })
+
+  test('names the program running in the window’s title, and the shell once it ends', async () => {
+    const terminal = await shown(1)
+    await after(replay.PACE.start + replay.COMMANDS[1]!.command.length * DURATIONS.type + replay.PACE.enters + 10)
+    const running = terminal.get('.tm-install-title').text()
+    await played()
+    expect([running, terminal.get('.tm-install-title').text()]).toStrictEqual(['you — git — 80×24', 'tidemark — -zsh — 80×24'])
+  })
+})
+
+describe('the replay on the page setting out the install', () => {
+  test('opens in one window on the clone, the installer counted as run', async () => {
+    const terminal = await shown(1)
+    await played()
+    expect(terminal.findAll('.tm-install-window')).toHaveLength(1)
+    expect(commands(terminal)[0]).toBe(replay.COMMANDS[1]!.command)
+    expect(terminal.get('.tm-install-login').text()).toMatch(/^Last login: \w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d on ttys000$/u)
+  })
 })
 
 describe('the replay as a reader meets it', () => {
-  test('meets a reader who prefers reduced motion with each command typed whole', async () => {
+  test('meets a reader who prefers reduced motion with the settled screen', async () => {
     await asking('reduce')
     const terminal = await shown(1)
     await nextTick()
-    expect(terminal.get('.tm-install-waiting').text()).toContain(replay.COMMANDS[1]!.command)
+    expect(commands(terminal)).toStrictEqual(replay.COMMANDS.slice(1).map(one => one.command))
   })
 
-  test('plays nothing while its window is not shown', async () => {
+  test('plays nothing while its window is not shown, and plays once it is', async () => {
     const terminal = await shown(1, { shown: false })
-    await after(10_000)
-    expect(terminal.find('.tm-install-waiting').exists()).toBe(false)
+    await played()
+    const held = commands(terminal)
     await terminal.setProps({ shown: true })
-    await waiting(terminal)
-    expect(terminal.find('.tm-install-waiting').exists()).toBe(true)
+    await played()
+    expect([held, commands(terminal)]).toStrictEqual([[], replay.COMMANDS.slice(1).map(one => one.command)])
+  })
+
+  test('holds where it stands while it is off the screen, and plays on once it is back', async () => {
+    const { see, terminal } = await mounted(1)
+    await after(replay.PACE.start + 4 * DURATIONS.type)
+    await see(false)
+    const held = screens(terminal)
+    await played()
+    const still = screens(terminal)
+    await see(true)
+    await played()
+    expect([still, commands(terminal).length]).toStrictEqual([held, replay.COMMANDS.length - 1])
   })
 
   test('copies a command line it holds, and says so for a moment', async () => {
     const terminal = await shown(1)
-    await waiting(terminal)
-    await enter(terminal)
+    await played()
     const copy = terminal.get('.tm-install-copy')
     await copy.trigger('click')
     await after(0)

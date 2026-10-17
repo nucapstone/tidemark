@@ -1,5 +1,6 @@
-/* The install's terminal: a Mac's terminal window, its title bar with the three window buttons and its
-   title centered, over its screen, which scrolls back through everything printed in it. The window a
+/* The install's terminal: a Mac's terminal window, its title bar with the three window buttons, its
+   title centered, and the control that plays the install again, over its screen, which scrolls back
+   through everything printed in it. The window a
    new terminal opens stands over the first, offset as a new window opens. On a page the desk stands
    about twenty rows tall, and on First Soundings it fills the window it stands in. */
 .tm-install {
@@ -173,12 +174,35 @@
   }
 }
 
-/* The prompt holding the next command runs it on a press, and says so beneath it. */
-.tm-install-waiting { cursor: pointer; }
+/* The control that plays the install again stands quiet at the bar's right end, an arrow turning back on
+   itself in the title's color, and darkens under a pointer. */
+.tm-install-again {
+  display       : grid;
+  justify-self  : end;
+  place-items   : center;
+  width         : 24px;
+  height        : 22px;
+  border-radius : 5px;
+  color         : var(--vp-c-text-2);
+  cursor        : pointer;
 
-.tm-install-hint {
-  display     : block;
-  line-height : 2;
-  white-space : nowrap;
-  color       : var(--tm-link);
+  svg {
+    width           : 15px;
+    height          : 15px;
+    fill            : none;
+    stroke          : currentColor;
+    stroke-width    : 1.6;
+    stroke-linecap  : round;
+    stroke-linejoin : round;
+  }
+
+  &:hover {
+    color      : var(--vp-c-text-1);
+    background : color-mix(in srgb, var(--vp-c-text-1) 8%, transparent);
+  }
+
+  &:focus-visible {
+    outline        : 2px solid var(--tm-link);
+    outline-offset : 1px;
+  }
 }

@@ -77,8 +77,9 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 
     file: str | None = None
     """
-    The file the table is kept in, where the table is one of several a kind
-    of data keeps, each under a heading of its own.
+    The file the table is kept in, as a path from the directory its kind of
+    data sits in, where the table is one of several a kind of data keeps,
+    each under a heading of its own.
     """
 
     flagged: ClassVar[str] = "flags"
@@ -239,6 +240,14 @@ class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             ),
             self.documented
         ]
+
+    @property
+    def saving(self) -> str | None:
+        """
+        Writes the command that saves the login a fetch from the service
+        needs, where it needs one.
+        """
+        return self.login and f"mise run {self.login}"
 
 
 class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -559,9 +568,9 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 f" by `{holding.fetch(argument)}`" if commanded else "",
                 *(
                     f", with {one.account}"
-                    + (f", which `mise run {one.login}` saves" if commanded else "")
+                    + (f", which `{one.saving}` saves" if commanded else "")
                     for one in served
-                    if one.login
+                    if one.saving
                 )
             ]
         )
@@ -615,6 +624,19 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         """
         return page.relative_to(self.overview.parent, walk_up=True).as_posix()
 
+    def reading(
+        self,
+        argument : str | None,
+        holding  : Holding,
+        served   : list[Publisher]
+    ) -> list[str]:
+        """
+        Lists the command saving each login a fetch of `holding` given
+        `argument` needs from `served`, the services it reads, ahead of that
+        fetch itself.
+        """
+        return [*filter(None, (one.saving for one in served)), holding.fetch(argument)]
+
     def reads(self, publisher: Publisher) -> list[str]:
         """
         Lists the commands a reader runs that read `publisher`, which are
@@ -622,14 +644,13 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         for the first kind of data fetched from it, or else the commands of
         the first kind of data the package builds from it.
         """
-        built = [holding for holding in self.holdings if publisher.key in holding.built]
-        fetched = next((holding for holding in built if not holding.ships), None)
-        if fetched is None:
-            return self.runs(built[0])
-        return [
-            *([f"mise run {publisher.login}"] if publisher.login else []),
-            fetched.fetch(publisher.argument)
-        ]
+        first = min(
+            (holding for holding in self.holdings if publisher.key in holding.built),
+            key = attrgetter("ships")
+        )
+        if first.ships:
+            return self.runs(first)
+        return self.reading(publisher.argument, first, [publisher])
 
     def regions(self) -> list[Region]:
         """
@@ -669,10 +690,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         return [
             command
             for argument, served in self.served(holding).items()
-            for command in [
-                *(f"mise run {one.login}" for one in served if one.login),
-                holding.fetch(argument)
-            ]
+            for command in self.reading(argument, holding, served)
         ]
 
     def served(self, holding: Holding) -> dict[str | None, list[Publisher]]:

@@ -20,13 +20,15 @@ anything.
 │                              each pass and lists passes that the collection  │
 │                              of each file alone leaves out. [default:        │
 │                              SWOT_L2_LR_SSH_D]                               │
-│ --collection-variant CHOICE  The file each pass is read from, among the four │
-│                              the collection holds for every pass. The        │
-│                              default is the Expert file, which carries every │
-│                              variable the Basic and WindWave files hold      │
-│                              beside the terms of each correction applied to  │
-│                              it. [choices: basic, expert, unsmoothed,        │
-│                              windwave] [default: expert]                     │
+│ --collection-variant CHOICE  The file a Level 2 fetch reads for every pass   │
+│                              ahead of the Unsmoothed file, among the four    │
+│                              the collection holds, or the Unsmoothed file    │
+│                              alone where it names that one. The default is   │
+│                              the Expert file, which carries every variable   │
+│                              the Basic and WindWave files hold beside the    │
+│                              terms of each correction applied to it.         │
+│                              [choices: basic, expert, unsmoothed, windwave]  │
+│                              [default: expert]                               │
 │ --collection-version STR     The version of the collection that Earthdata    │
 │                              publishes, which the granule search sends       │
 │                              beside the collection's name. PO.DAAC ends each │

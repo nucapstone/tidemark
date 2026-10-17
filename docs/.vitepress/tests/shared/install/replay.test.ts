@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import session from '../../../lib/rendered/session.json' with { type: 'json' }
 
 import * as replay   from '../../../lib/shared/install/replay.ts'
+import { clamp }     from '../../../lib/shared/svg.ts'
 import { DURATIONS } from '../../../lib/shared/timing.ts'
 
 const NOTE = 'A new terminal opens next.'
@@ -11,7 +12,7 @@ const NOTE = 'A new terminal opens next.'
  * How long the replay waits before the first line `one` prints, at `pace`.
  */
 const firstWait = (one: replay.Command, pace: replay.Pace): number =>
-  Math.min(pace.most, Math.max(pace.least, (one.seconds ?? 0) * 1000 * pace.scale))
+  clamp((one.seconds ?? 0) * 1000, pace.least, pace.most)
 
 /**
  * The time a command line names beside `one`, where it names one.
@@ -19,10 +20,10 @@ const firstWait = (one: replay.Command, pace: replay.Pace): number =>
 const timeOf = (one: replay.Command): string | null => one.seconds === null ? null : replay.timed(one.seconds)
 
 /**
- * Each moment the replay waits at the prompt, by the command waiting there.
+ * Each command the replay runs, in the order it starts running them.
  */
-const waitsOn = (laid: replay.Laid): string[] => laid.beats
-  .filter(beat => beat.moment.waiting)
+const runs = (laid: replay.Laid): string[] => laid.beats
+  .filter((beat, at) => beat.moment.running && !laid.beats[at - 1]?.moment.running)
   .map(beat => replay.COMMANDS[beat.moment.typing]!.command)
 
 describe('the commands the replay types', () => {
@@ -49,14 +50,8 @@ describe('the commands the replay types', () => {
 describe('the replay from the installer', () => {
   const laid = replay.laid(0, NOTE)
 
-  it('waits at the prompt once for each command, in the order the session gives them', () => {
-    expect(waitsOn(laid)).toStrictEqual(replay.COMMANDS.map(one => one.command))
-  })
-
-  it('types each command a letter a beat before it waits', () => {
-    const typed = laid.beats.filter(beat => beat.moment.typing === 1).filter(beat => beat.wait === DURATIONS.type)
-    expect(typed.map(beat => beat.moment.typed)).toStrictEqual(
-      Array.from({ length: replay.COMMANDS[1]!.command.length }, (_, at) => at + 1))
+  it('runs each command once, in the order the session gives them', () => {
+    expect(runs(laid)).toStrictEqual(replay.COMMANDS.map(one => one.command))
   })
 
   it('prints the note in place of the installer’s output, then opens the new window for the rest', () => {
@@ -79,13 +74,6 @@ describe('the replay from the installer', () => {
       .toStrictEqual(session.steps.flatMap(step => step.printed))
   })
 
-  it('waits before each command’s first line for a share of its time, inside the bounds it is held to', () => {
-    const pace    = { ...replay.PACE, least: 111, most: 999 }
-    const printed = replay.COMMANDS.filter(one => one.printed.length > 0)
-    expect(printed.map(one => firstWait(one, pace)).filter(wait => !replay.laid(0, NOTE, pace).beats.some(beat =>
-      beat.wait === wait))).toStrictEqual([])
-  })
-
   it('names each command’s time beside it, and none for a command whose time it never took', () => {
     const commands = laid.windows.flat().filter(line => line.kind === 'command')
     expect(commands.map(line => line.time)).toStrictEqual(replay.COMMANDS.map(timeOf))
@@ -93,6 +81,33 @@ describe('the replay from the installer', () => {
 
   it('ends with every command finished and none running', () => {
     expect(laid.beats.at(-1)!.moment).toMatchObject({ done: replay.COMMANDS.length, running: false })
+  })
+})
+
+describe('the replay’s pace', () => {
+  const laid = replay.laid(0, NOTE)
+
+  it('types each command a letter a beat, then runs it a pause after its last letter', () => {
+    const typing = laid.beats.filter(beat => beat.moment.typing === 1)
+    const typed  = typing.filter(beat => beat.wait === DURATIONS.type)
+    const run    = typing.find(beat => beat.moment.running)!
+    expect([typed.map(beat => beat.moment.typed), run.wait]).toStrictEqual([
+      Array.from({ length: replay.COMMANDS[1]!.command.length }, (_, at) => at + 1),
+      replay.PACE.enters
+    ])
+  })
+
+  it('waits before each command’s first line as long as it took, inside the bounds it is held to', () => {
+    const pace    = { ...replay.PACE, least: 111, most: 999 }
+    const printed = replay.COMMANDS.filter(one => one.printed.length > 0)
+    expect(printed.map(one => firstWait(one, pace)).filter(wait => !replay.laid(0, NOTE, pace).beats.some(beat =>
+      beat.wait === wait))).toStrictEqual([])
+  })
+
+  it('cuts the wait before the longest command’s first line to the most any beat waits', () => {
+    const longest = Math.max(...replay.COMMANDS.map(one => Number(one.seconds)))
+    expect([longest * 1000 > replay.PACE.most, Math.max(...laid.beats.map(beat => beat.wait))])
+      .toStrictEqual([true, replay.PACE.most])
   })
 })
 
@@ -104,7 +119,7 @@ describe('the replay from the clone', () => {
     expect(laid.windows[0]).toStrictEqual([])
   })
 
-  it('waits on each command of the page’s block alone', () => {
-    expect(waitsOn(laid)).toStrictEqual(session.steps.map(step => step.command))
+  it('runs each command of the page’s block alone', () => {
+    expect(runs(laid)).toStrictEqual(session.steps.map(step => step.command))
   })
 })
