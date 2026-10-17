@@ -13,7 +13,7 @@ Two filters decide which gauges the catalog reads at all.
 
 The catalog then writes a gauge it reads only where it declares the vendor that gauge's dataset id opens on, as [The Services](stations.md#the-services) sets out, and leaves any other out of the table.
 
-Each gauge the catalog keeps then reports the datum its own water level sits on, read from the attribute the ERDDAP publishes on that variable, so the table records a verified reference rather than an assumed one. Every Maine gauge on that server names the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml), and one naming another datum, or none at all, raises a notice. The low-cost gauges also publish the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality flags beside each reading, which [The Gauge Series](series.md#a-reading-and-its-flags) sets out with the gauges that publish none.
+Each gauge the catalog writes reports the datum its own water level sits on, read from the attribute the ERDDAP publishes on that variable, so the table records a verified reference rather than an assumed one. Every Maine gauge on that server names the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml), and one naming another datum, or none at all, raises a notice. The low-cost gauges also publish the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality flags beside each reading, which [The Gauge Series](series.md#a-reading-and-its-flags) sets out with the gauges that publish none.
 
 ## Anchors and Targets
 

@@ -6,7 +6,7 @@ Comparing a satellite pass against a tide gauge starts with knowing where the ga
 
 The gauges this project serves are the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, built from gauges by two makers, Hohonu and Greenstream. NERACOOS publishes one dataset per gauge on its [ERDDAP server](https://data.neracoos.org/erddap/), and that server carries gauges from other operators beside them, the USGS on the Kennebec and the Saco and Brown University at Rockland among them.
 
-Each dataset id opens on the name of the gauge's maker or of the network running it, and the catalog keeps a gauge only where it declares that vendor. The vendor sets whether the gauge arrives as an [anchor or a target](coverage.md#anchors-and-targets), which no service publishes. The table below is written from `Vendor.known` in `src/tidemark/gauges/vendors.py` and from the station catalog by `mise run docs:render`.
+Each dataset id opens on the name of the gauge's maker or of the network running it, and the catalog writes a gauge into the table only where it declares that vendor. The vendor sets whether the gauge arrives as an [anchor or a target](coverage.md#anchors-and-targets), which no service publishes. The table below is written from `Vendor.known` in `src/tidemark/gauges/vendors.py` and from the station catalog by `mise run docs:render`.
 
 <!-- tidemark-vendors -->
 
@@ -53,7 +53,7 @@ Every request a thread sends goes through that thread's one session, which names
 | `survey_geoid` | *The geoid model the survey read its height above sea level from, empty where the table carries no survey* | The previous table |
 | `survey_method` | *How the survey established the elevation, empty where the table carries no survey* | The previous table |
 | `survey_uncertainty_m` | *The vertical uncertainty the survey reports in meters, empty where the table carries no survey* | The previous table |
-| `vendor` | *The maker of a low-cost gauge or the operator of a gauge from another network, read from the dataset id's prefix* | The ERDDAP |
+| `vendor` | *The gauge's maker or the network running it, read from the dataset id's prefix* | The ERDDAP |
 
 <!-- /tidemark-stations -->
 
@@ -79,7 +79,7 @@ Both modes print a notice for anything the services left unread or a gauge the t
 
 - A gauge maps to no Hohonu station, so its sensor type stays unread.
 - A gauge's dashboard station lists no sensor at all.
-- A gauge the ERDDAP publishes names a datum other than NAVD 88 for its own water level, or names none at all.
+- A gauge the catalog writes from the ERDDAP names a datum other than NAVD 88 for its own water level, or names none at all.
 - The ERDDAP and the Hohonu dashboard place a gauge more than a thousandth of a degree apart, which is about **111 meters** north to south and about 80 meters east to west at these latitudes.
 - A column no service publishes has gone missing from the table, so every gauge would read it as empty.
 - A gauge's dataset id opens on a prefix the catalog declares no vendor under, so the table leaves it out, and the check lists it among the stations the live answer adds until `Vendor.known` declares its vendor.

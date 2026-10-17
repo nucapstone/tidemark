@@ -16,7 +16,7 @@ Beside each elevation sit the flags the [QARTOD](https://ioos.noaa.gov/project/q
 | 4 | *Failing* |
 | 9 | *Missing* |
 
-The gauge at Scarborough and the USGS gauges publish no flags at all, and the NOAA stations publish flags of their own in place of QARTOD's. The Brown University gauge on Lindsey Brook publishes every flag but the flat line test's, so each column a gauge leaves out stays empty in its series.
+The gauge at Scarborough and the USGS gauges publish no flags at all, the NOAA stations publish flags of their own in place of QARTOD's, and the Brown University gauge on Lindsey Brook publishes every flag but the flat line test's.
 
 ### A NOAA Station's Reading
 

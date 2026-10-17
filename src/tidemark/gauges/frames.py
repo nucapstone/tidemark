@@ -168,14 +168,14 @@ class SeriesSchema(TableSchema):
     A column stays empty for a gauge whose source publishes no such column,
     so every series carries the same columns whatever its source. A QARTOD
     column stays empty on every USGS gauge, the Hohonu gauge at Scarborough,
-    and every NOAA station, and the flat line test's stays empty at the
-    Brown University gauge on Lindsey Brook, whereas a NOAA column stays
-    empty on every gauge fetched from the ERDDAP. A NOAA station's elevation
-    above NAVD 88, or above mean lower low water at Bar Harbor, which has no
-    NAVD 88 tie, is its elevation above its station datum less that datum's
-    height above the station datum in the station catalog. The elevation
-    stays empty where the ERDDAP wrote its fill value in place of a reading,
-    and at Bar Harbor, and each flag stays as the code its source set.
+    and every NOAA station, as the flat line test's does at the Brown
+    University gauge on Lindsey Brook. A NOAA column stays empty on every
+    gauge fetched from the ERDDAP. A NOAA station's elevation above NAVD 88,
+    or above mean lower low water at Bar Harbor, which has no NAVD 88 tie,
+    is its elevation above its station datum less that datum's height above
+    the station datum in the station catalog. The elevation stays empty
+    where the ERDDAP wrote its fill value in place of a reading, and at Bar
+    Harbor, and each flag stays as the code its source set.
     """
 
     coops_flat_tolerance : int = exceeded("flat tolerance limit")
@@ -408,8 +408,8 @@ class StationSchema(TableSchema):
     )
     vendor: str = optional(
         description = (
-            "The maker of a low-cost gauge or the operator of a gauge from another "
-            "network, read from the dataset id's prefix"
+            "The gauge's maker or the network running it, read from the dataset "
+            "id's prefix"
         ),
         isin     = list(Vendor.known()),
         metadata = {"source": "The ERDDAP"}

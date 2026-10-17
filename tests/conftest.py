@@ -167,6 +167,16 @@ def audited(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> C
     return Copy.made(pytestconfig.rootpath, tmp_path)
 
 
+@fixture(scope="session")
+def catalog() -> Catalog:
+    """
+    Reads the station table the package ships once for every case that only
+    reads it, which a case rebuilding the table through `shipped` leaves as
+    it is.
+    """
+    return Catalog.shipped()
+
+
 @fixture
 def authenticate() -> Iterator[MagicMock]:
     """
@@ -177,16 +187,6 @@ def authenticate() -> Iterator[MagicMock]:
     """
     with patch.object(logins, "authenticate", autospec=True) as mock:
         yield mock
-
-
-@fixture(scope="session")
-def catalog() -> Catalog:
-    """
-    Reads the station table the package ships once for every case that only
-    reads it, which a case rebuilding the table through `shipped` leaves as
-    it is.
-    """
-    return Catalog.shipped()
 
 
 @fixture

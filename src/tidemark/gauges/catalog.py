@@ -177,14 +177,14 @@ class Catalog(BaseModel, extra="forbid"):
         they describe between them.
 
         Each NOAA station takes the datum its datum table puts its series
-        on, as `CoopsStation.datum` picks it, and each gauge the ERDDAP
-        publishes takes the one its water level names. A notice names
+        on, as `CoopsStation.datum` picks it, and each gauge written from
+        the ERDDAP takes the one its water level names. A notice names
         one of:
 
         - A column the shipped table no longer carries, which every gauge
           then reads as empty
-        - A gauge the ERDDAP publishes naming a datum other than NAVD 88 for
-          its water level, or naming none at all
+        - A gauge written from the ERDDAP naming a datum other than NAVD 88
+          for its water level, or naming none at all
         - A gauge the shipped table maps to no Hohonu station, so its
           sensor type stays unread
         - A gauge whose Hohonu page lists no sensor at all

@@ -1,8 +1,8 @@
 """
 Pins the pass schedule the package ships, covering what a write puts back,
-how two schedules report the tables they read differently, the shape the
-site's schedule page reads, and the half swaths of the passes that cover
-a gauge.
+how two schedules report the tables they read differently, the document
+the site's schedule page reads, the tables, the lists, and the sentence its
+regions carry, and the half swaths of the passes that cover a gauge.
 """
 
 from common.clones import RecordedRun
@@ -57,6 +57,15 @@ def revisited(recorded_run: RecordedRun) -> Schedule:
     return Schedule(
         **{table: recorded_run.results[table] for table in Schedule.model_fields}
     )
+
+
+@fixture(scope="module")
+def schedule() -> Schedule:
+    """
+    Reads the schedule the package ships once for every case that only reads
+    it.
+    """
+    return Schedule.shipped()
 
 
 def test_a_half_swath_of_a_pass_lies_abeam_its_track_on_either_side():
@@ -368,10 +377,7 @@ def test_the_held_sentence_counts_the_looks_due_and_those_held(schedule: Schedul
     looks = concat(
         [
             schedule.looks.filter("seen").head(1000),
-            (
-                schedule.looks.filter(~col("seen"))
-                        .head(5)
-            )
+            schedule.looks.filter(~col("seen")).head(5)
         ]
     )
 
@@ -390,15 +396,6 @@ def test_the_shipped_schedule_counts_every_gauge_the_catalog_ships():
     assert sorted(Schedule.shipped().counts[KEY]) == sorted(
         Catalog.shipped().stations[KEY]
     )
-
-
-@fixture(scope="module")
-def schedule() -> Schedule:
-    """
-    Reads the schedule the package ships once for every case that only reads
-    it.
-    """
-    return Schedule.shipped()
 
 
 def test_the_sides_table_lists_each_place_once_with_its_passes_nearest_first():

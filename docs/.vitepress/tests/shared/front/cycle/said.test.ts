@@ -24,6 +24,14 @@ const HIGHEST = Math.max(...NUMBERS)
 const CROWDED = new Network(Array.from({ length: Math.ceil(100 / NETWORK.widest.covers.length) }, (_, copy) =>
   schedule.PLACES.map(place => ({ ...place, station: `${place.station}-${copy}` }))).flat())
 /**
+ * The coast beside the crowded copy of it, the two networks the card's
+ * widths are held across.
+ */
+const COASTS = [
+  { network: NETWORK, title: 'the coast' },
+  { network: CROWDED, title: 'a coast whose widest pass covers more than 99 places' }
+]
+/**
  * Bar Harbor under every pass number covering any place on the coast, more
  * pass numbers than cover any place the schedule holds.
  */
@@ -88,10 +96,7 @@ describe('the card for a place pointed at', () => {
     ])
   })
 
-  it.each([
-    { network: NETWORK, title: 'the coast' },
-    { network: CROWDED, title: 'a coast whose widest pass covers more than 99 places' }
-  ])(
+  it.each(COASTS)(
     'pads the count sharing a pass with any place on $title to one width', ({ network }) => {
       expect(new Set(network.places.map(place => Said.pointing(network, place).words.reached.value.length)))
         .toStrictEqual(digits(network.slots))
@@ -181,10 +186,7 @@ describe('what the card counts as the cycle runs', () => {
     expect(Said.moving(new Cycle(NETWORK, halfway)).words.lit[0]).toBeCloseTo(SETTLING.card.settled / 2)
   })
 
-  it.each([
-    { network: NETWORK, title: 'the coast' },
-    { network: CROWDED, title: 'a coast whose widest pass covers more than 99 places' }
-  ])(
+  it.each(COASTS)(
     'pads every count on $title to one width, so the card holds still as the counts grow', ({ network }) => {
       const counts = network.flights.map(flight => Said.moving(new Cycle(network, flight.day + 1)).words)
       expect(new Set(counts.map(words => words.tally.value.length)))
@@ -193,10 +195,7 @@ describe('what the card counts as the cycle runs', () => {
       expect(new Set(counts.map(words => words.next.length))).toStrictEqual(new Set([counts[0]!.next.length]))
     })
 
-  it.each([
-    { network: NETWORK, title: 'the coast' },
-    { network: CROWDED, title: 'a coast whose widest pass covers more than 99 places' }
-  ])(
+  it.each(COASTS)(
     'keeps the count of a pass’s places on $title one width while the pass lights them', ({ network }) => {
       const times  = Array.from({ length: Math.ceil(network.length * 20) }, (_, at) => at / 20)
       const flying = Map.groupBy(times.map(time => new Cycle(network, time)), cycle => cycle.flying.number)

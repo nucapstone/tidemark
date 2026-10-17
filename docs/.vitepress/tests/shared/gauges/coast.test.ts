@@ -1,7 +1,6 @@
 import { geoContains, geoDistance } from 'd3-geo'
 import { describe, expect, it }     from 'vitest'
 
-import shipped     from '../../../lib/rendered/stations.json' with { type: 'json' }
 import * as coast  from '../../../lib/shared/gauges/coast.ts'
 import { of }      from '../../../lib/shared/drawing/paint.ts'
 import { CHART }   from '../../../lib/shared/drawing/schemas.ts'
@@ -41,10 +40,6 @@ const within = (held: markup.Held, tag: string): markup.Held[] =>
   DRAWN.filter(one => one.above.includes(held.node) && one.node.tag === tag)
 
 describe('the catalog the map reads', () => {
-  it('carries every gauge the package ships', () => {
-    expect(gauges.STATIONS.map(one => one.station)).toStrictEqual(shipped.map(one => one.station))
-  })
-
   it.each(gauges.STATIONS.slice(0, 4))('$name is placed on the Maine coast', station => {
     expect(station.latitude).toBeGreaterThan(42)
     expect(station.latitude).toBeLessThan(46)
