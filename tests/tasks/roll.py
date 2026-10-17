@@ -20,7 +20,7 @@ from syrupy.assertion  import SnapshotAssertion
 from task_io           import GhCall
 from types             import ModuleType
 
-from tidemark.storage.releases import Pack
+from tidemark.storage.releases import Pack, Release
 
 type Answerer = Callable[..., list[str]]
 ATTACHED      = tuple(pack.asset for pack in Pack)
@@ -64,6 +64,7 @@ def answered(fp: FakeProcess, listed: Lister) -> Answerer:
         *,
         attached   : tuple[str, ...]  = ATTACHED,
         due_on     : str              = "2026-10-22T00:00:00Z",
+        full       : tuple[str, ...]  = (),
         milestones : tuple[dict, ...] = (RELEASED,),
         moved      : tuple[int, ...]  = (),
         releases   : tuple[bool, ...] = (True,),
@@ -72,9 +73,10 @@ def answered(fp: FakeProcess, listed: Lister) -> Answerer:
         """
         Registers the answer to each read and each write the rollover sends,
         each release given by whether it is a draft, writing its tag from
-        `TARGET`, and carrying the files `attached` names, beside the `🌊
-        Data` run started on `TARGET` as run 42, whose watch exits with
-        `watched`.
+        `TARGET`, and carrying the files `attached` names, each of `full`
+        holding as many bytes as a release file allows and every other one
+        byte, beside the `🌊 Data` run started on `TARGET` as run 42, whose
+        watch exits with `watched`.
         """
         sent = []
         listed("milestones", list(milestones))
@@ -82,7 +84,13 @@ def answered(fp: FakeProcess, listed: Lister) -> Answerer:
             "releases",
             [
                 {
-                    "assets"           : [{"name": name} for name in attached],
+                    "assets"           : [
+                        {
+                            "name" : name,
+                            "size" : Release.largest if name in full else 1
+                        }
+                        for name in attached
+                    ],
                     "draft"            : draft,
                     "html_url"         : "u",
                     "tag_name"         : "0.4.0",
@@ -401,13 +409,48 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             {"attached": ATTACHED[:1]},
             None,
             [
-                "attach erddap.tar.zst, swot.tar.zst to 0.4.0 through 🌊 Data on "
-                f"{TARGET}, then publish 0.4.0",
+                "attach erddap.tar.zst, swot-expert.tar.zst, "
+                f"swot-unsmoothed.tar.zst to 0.4.0 through 🌊 Data on {TARGET}, then "
+                "publish 0.4.0",
                 "open 0.5, due 2026-10-22, with {opening}",
                 "move 2 open issues and pull requests into 0.5: #99, #64",
                 "close 0.4 with {closing}"
             ],
             id = "attaching"
+        ),
+        param(
+            {
+                "attached" : (
+                    *ATTACHED[:3],
+                    "swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2"
+                ),
+                "full"     : ("swot-unsmoothed.tar.zst.1",)
+            },
+            None,
+            [
+                "publish 0.4.0", "open 0.5, due 2026-10-22, with {opening}",
+                "move 2 open issues and pull requests into 0.5: #99, #64",
+                "close 0.4 with {closing}"
+            ],
+            id = "a tar in pieces"
+        ),
+        param(
+            {
+                "attached" : (
+                    *ATTACHED[:3],
+                    "swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2"
+                ),
+                "full"     : ("swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2")
+            },
+            None,
+            [
+                "attach swot-unsmoothed.tar.zst to 0.4.0 through 🌊 Data on "
+                f"{TARGET}, then publish 0.4.0",
+                "open 0.5, due 2026-10-22, with {opening}",
+                "move 2 open issues and pull requests into 0.5: #99, #64",
+                "close 0.4 with {closing}"
+            ],
+            id = "a tar missing its last piece"
         )
     ]
 )
@@ -505,7 +548,7 @@ def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
         "releases",
         [
             {
-                "assets"           : [{"name": name} for name in ATTACHED],
+                "assets"           : [{"name": name, "size": 1} for name in ATTACHED],
                 "draft"            : True,
                 "html_url"         : "u",
                 "tag_name"         : "0.9.0",

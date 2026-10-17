@@ -1,20 +1,27 @@
 Usage: tidemark pack [ARGS...]
 
-Packs the files each source's fetch keeps under data/ into one Zstandard tar per
-source in data/packs/, each file under its path below data/, in the order of    
-those paths and with no time, owner, or group of its own:                       
+Packs the files each source's fetch keeps under data/ into the Zstandard tars a 
+release carries, one for each gauge source and one for each SWOT Level 2 file,  
+in data/packs/, each file under its path below data/, in the order of those     
+paths and with no time, owner, or group of its own:                             
 
  • coops.tar.zst, every NOAA station's manifest, months, and recorded monthly   
    means                                                                        
  • erddap.tar.zst, every other gauge's manifest and ranges                      
- • swot.tar.zst, the SWOT fetch's manifest, every pass's part, and the table of 
-   their samples                                                                
+ • swot-expert.tar.zst and swot-unsmoothed.tar.zst, one for each file of        
+   PO.DAAC's Level 2 product the SWOT fetch keeps, holding that file's manifest,
+   every pass's part, and the table of their samples                            
+
+No tar holds AVISO's Level 3 passes, which the project reads §3.2 of the AVISO  
+License as keeping out of a release. A tar reaching the 2 GiB GitHub allows a   
+release file is written across numbered pieces, swot-unsmoothed.tar.zst.1 and   
+on, each under that size.                                                       
 
 Prints one line for each tar as it is written, naming how many files and bytes  
-it holds, and exits 1, writing no later tar, where data/ holds no file of a     
-source named or a tar reaches the 2 GiB GitHub allows a release file.
+it holds and, for a tar written across pieces, how many it takes, and exits 1,  
+writing no later tar, where data/ holds no file of a source named.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
-│ PACKS  The tars to write, or none for one per source. [choices: coops,       │
-│        erddap, swot]                                                         │
+│ PACKS  The tars to write, or none for every tar. [choices: coops, erddap,    │
+│        swot-expert, swot-unsmoothed]                                         │
 ╰──────────────────────────────────────────────────────────────────────────────╯

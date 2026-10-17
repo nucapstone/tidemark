@@ -378,21 +378,24 @@ def swot(
     login `tidemark login earthdata` saved, or through that command's prompt
     where none is saved.
 
-    Where the Expert file's directory lacks a pass that began before the
-    newest release the repository has published, read through `gh`, it first
-    downloads the release's tar of the passes, checks it against the SHA-256
-    digest GitHub lists for it, and moves each part it holds of a pass the
-    directory lacks into place, printing the release, how long ago it was
-    published, and how many passes it seeded, or why it seeded none. It
-    seeds only a directory holding nothing yet or recording the same fetch,
-    so the seed empties nothing before the answer below.
+    Where the directory of either Level 2 file lacks a pass that began
+    before the newest release the repository has published, read through
+    `gh`, it first downloads the release's tar of that file's passes, or
+    each of its pieces, checks each against the SHA-256 digest GitHub lists
+    for it, and moves each part it holds of a pass the directory lacks into
+    place, printing the release, how long ago it was published, and how
+    many passes it seeded, or why it seeded none. It seeds only a directory
+    holding nothing yet or recording the same fetch, so the seed empties
+    nothing before the answer below.
 
     For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on
     a track whose swath covers a gauge from AVISO's THREDDS catalog, taking
     the reprocessed file of a pass wherever one sits beside its forward
     file, and requests the lines and the pixels of each within reach through
     the server's DAP2 service with the login `tidemark login aviso` saved,
-    which only this level needs.
+    which only this level needs. No release carries a Level 3 pass, since
+    the project reads §3.2 of the AVISO License as keeping every Level 3
+    part out of one, so a clone reading this level fetches each pass itself.
 
     It lists every file before it requests any pass, and where the passes
     still missing come to a gigabyte or more, it names each file's passes,

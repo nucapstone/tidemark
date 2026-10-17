@@ -1,7 +1,8 @@
 """
 Pins the `tidemark pack` command, covering the tar it writes for each
-source, the files each holds, the line it prints for each, and the source
-holding no file and the tar too large to attach that it refuses.
+source, the files each holds, the line it prints for each, the pieces a tar
+too large for one release file is written across, and the source holding no
+file that it refuses.
 """
 
 from common.cli      import invoke
@@ -14,6 +15,7 @@ from tarfile         import open as opened
 from tidemark.gauges.catalog   import Catalog
 from tidemark.storage.releases import Pack, Release
 from tidemark.storage.store    import Store
+from tidemark.swot.aviso       import AvisoSubset
 from tidemark.swot.schemas     import Subset
 
 
@@ -22,7 +24,8 @@ def filled(answering: Answering, catalog: Catalog, clone: Store) -> Store:
     """
     Fills the data root with one month of the NOAA station at Portland, one
     range of the Hohonu gauge at Bath, and the manifest and one part of the
-    SWOT fetch, the files each source's tar packs.
+    fetch of each Level 2 file, the files each source's tar packs, beside
+    the manifest and one part of the Level 3 fetch, which no tar packs.
 
     Returns:
         The store holding them.
@@ -35,9 +38,9 @@ def filled(answering: Answering, catalog: Catalog, clone: Store) -> Store:
         ("2025-06-01 00:00", 1.0, "v")
     )
     saved(bath, readings=erddap_readings([0.2], [0]))
-    subset = Subset.over(catalog)
-    subset.prepare()
-    (subset.directory / "pass.nc").write_bytes(b"part")
+    for subset in [*Subset.packed(catalog), AvisoSubset.over(catalog)]:
+        subset.prepare()
+        (subset.directory / "pass.nc").write_bytes(b"part")
 
     return clone
 
@@ -69,9 +72,14 @@ def filled(answering: Answering, catalog: Catalog, clone: Store) -> Store:
                     "gauges/Hohonu_tide_Bath_ME/manifest.json"
                 ],
 
-                "swot.tar.zst": [
+                "swot-expert.tar.zst": [
                     "swot/SWOT_L2_LR_SSH_D/Expert/manifest.json",
                     "swot/SWOT_L2_LR_SSH_D/Expert/pass.nc"
+                ],
+
+                "swot-unsmoothed.tar.zst": [
+                    "swot/SWOT_L2_LR_SSH_D/Unsmoothed/manifest.json",
+                    "swot/SWOT_L2_LR_SSH_D/Unsmoothed/pass.nc"
                 ]
             },
             id = "every source"
@@ -86,8 +94,8 @@ def test_pack_writes_one_tar_per_source_named_holding_each_file_it_keeps(
     """
     Asserts that each source named, or every source where none is named,
     takes one tar in `data/packs/`, holding each file its fetch keeps under
-    its path below `data/`, and that a line names each tar, how many files
-    it holds, and its size in bytes.
+    its path below `data/` and no part of the Level 3 product, and that a
+    line names each tar, how many files it holds, and its size in bytes.
     """
     result = invoke("pack", *named)
     tars   = sorted(filled.packs.iterdir())
@@ -114,10 +122,10 @@ def test_pack_refuses_a_source_holding_no_file(data: Store):
     Asserts that a source whose fetch keeps no file under `data/` exits 1
     naming its tar, writing nothing.
     """
-    result = invoke("pack", "swot")
+    result = invoke("pack", "swot-expert")
 
     assert (result.code, result.reported) == (
-        1, "data/ holds none of the files swot.tar.zst packs"
+        1, "data/ holds none of the files swot-expert.tar.zst packs"
     )
     assert not data.packs.exists()
 
@@ -128,20 +136,23 @@ def test_every_source_takes_the_tar_its_holders_name(catalog: Catalog, pack: Pac
     Asserts that each tar is the one some record holding a source's files
     names, so `tidemark pack` writes every tar a release carries.
     """
-    assert pack in {holder.pack for holder in [*catalog.series(), Subset.over(catalog)]}
+    assert pack in {
+        holder.pack for holder in [*catalog.series(), *Subset.packed(catalog)]
+    }
 
 
-def test_pack_refuses_a_tar_past_the_largest_file_github_attaches(
+def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(
     filled      : Store,
     monkeypatch : MonkeyPatch
 ):
     """
     Asserts that a tar larger than the largest file GitHub attaches to a
-    release exits 1 naming the tar and its size, writing no later tar.
+    release is written across pieces, beneath a line naming how many it
+    takes.
     """
-    monkeypatch.setattr(Release, "largest", 1)
-    result = invoke("pack")
+    monkeypatch.setattr(Release, "largest", 64)
+    result = invoke("pack", "coops")
+    pieces = len(list(filled.packs.iterdir()))
 
-    assert result.code == 1
-    assert result.reported.startswith("coops.tar.zst holds")
-    assert [path.name for path in filled.packs.iterdir()] == ["coops.tar.zst"]
+    assert (result.code, pieces > 1) == (0, True)
+    assert result.output.strip().endswith(f"bytes across {pieces} pieces")

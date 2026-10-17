@@ -1,4 +1,4 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Seed the Expert passes from the newest release, then fetch every SWOT pass within reach of a gauge into `data/swot/`, PO.DAAC's Level 2 Expert and Unsmoothed files and, for `l3`, AVISO's Level 3 Unsmoothed product, beside each file's table of samples"
+#MISE description = "Seed the Level 2 passes from the newest release, then fetch every SWOT pass within reach of a gauge into `data/swot/`, PO.DAAC's Level 2 Expert and Unsmoothed files and, for `l3`, AVISO's Level 3 Unsmoothed product, which no release carries, beside each file's table of samples"
 
 tidemark fetch swot "$@"

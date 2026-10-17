@@ -157,9 +157,9 @@ Fetches every SWOT pass within reach of a gauge in the station catalog at each l
 
 For `l2`, it lists every pass of the collection the settings name through NASA Earthdata, from the first the collection holds to the newest, requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for the lines and the pixels within reach of a gauge of each variable its table reads, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. It fetches the file the settings name first, the Expert file by default, within `reach_m` of a gauge, and then the Unsmoothed file within `unsmoothed_reach_m`, whose samples take the terms of each correction from the Expert sample nearest them. Every request goes through the login `tidemark login earthdata` saved, or through that command's prompt where none is saved.
 
-Where the Expert file's directory lacks a pass that began before the newest release the repository has published, read through `gh`, it first downloads the release's tar of the passes, checks it against the SHA-256 digest GitHub lists for it, and moves each part it holds of a pass the directory lacks into place, printing the release, how long ago it was published, and how many passes it seeded, or why it seeded none. It seeds only a directory holding nothing yet or recording the same fetch, so the seed empties nothing before the answer below.
+Where the directory of either Level 2 file lacks a pass that began before the newest release the repository has published, read through `gh`, it first downloads the release's tar of that file's passes, or each of its pieces, checks each against the SHA-256 digest GitHub lists for it, and moves each part it holds of a pass the directory lacks into place, printing the release, how long ago it was published, and how many passes it seeded, or why it seeded none. It seeds only a directory holding nothing yet or recording the same fetch, so the seed empties nothing before the answer below.
 
-For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on a track whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed file of a pass wherever one sits beside its forward file, and requests the lines and the pixels of each within reach through the server's DAP2 service with the login `tidemark login aviso` saved, which only this level needs.
+For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on a track whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed file of a pass wherever one sits beside its forward file, and requests the lines and the pixels of each within reach through the server's DAP2 service with the login `tidemark login aviso` saved, which only this level needs. No release carries a Level 3 pass, since the project reads §3.2 of the AVISO License as keeping every Level 3 part out of one, so a clone reading this level fetches each pass itself.
 
 It lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it names each file's passes, their size, and the time they take, then asks at the terminal whether to fetch them, which `--yes` answers ahead of time, and empties no directory before the answer. A fetch of every file from nothing downloads about 9 GB, most of it the Level 3 passes. It refuses outright where a file provider such as iCloud Drive syncs `data/`, which would upload every pass.
 
@@ -288,13 +288,15 @@ tidemark login earthdata --check
 
 ### `tidemark pack`
 
-Packs the files each source's fetch keeps under `data/` into one Zstandard tar per source in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
+Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each gauge source and one for each SWOT Level 2 file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
 
 - `coops.tar.zst`, every NOAA station's manifest, months, and recorded monthly means
 - `erddap.tar.zst`, every other gauge's manifest and ranges
-- `swot.tar.zst`, the SWOT fetch's manifest, every pass's part, and the table of their samples
+- `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each file of PO.DAAC's Level 2 product the SWOT fetch keeps, holding that file's manifest, every pass's part, and the table of their samples
 
-Prints one line for each tar as it is written, naming how many files and bytes it holds, and exits 1, writing no later tar, where `data/` holds no file of a source named or a tar reaches the 2 GiB GitHub allows a release file.
+No tar holds AVISO's Level 3 passes, which the project reads §3.2 of the AVISO License as keeping out of a release. A tar reaching the 2 GiB GitHub allows a release file is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
+
+Prints one line for each tar as it is written, naming how many files and bytes it holds and, for a tar written across pieces, how many it takes, and exits 1, writing no later tar, where `data/` holds no file of a source named.
 
 ```console
 tidemark pack [ARGS...]
@@ -302,7 +304,7 @@ tidemark pack [ARGS...]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `PACKS` | One of `coops`, `erddap`, `swot`, any number of times | Optional | *The tars to write, or none for one per source* |
+| `PACKS` | One of `coops`, `erddap`, `swot-expert`, `swot-unsmoothed`, any number of times | Optional | *The tars to write, or none for every tar* |
 
 Pack every source's files into `data/packs/`:
 

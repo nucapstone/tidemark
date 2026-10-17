@@ -30,9 +30,13 @@ def attach(load_task: TaskLoader) -> ModuleType:
 @fixture
 def tars(tmp_path: Path) -> Path:
     """
-    Writes the three tars `tidemark pack` writes into one directory.
+    Writes the tars `tidemark pack` writes into one directory, the
+    Unsmoothed file's in two pieces.
     """
-    for name in ("coops.tar.zst", "erddap.tar.zst", "swot.tar.zst"):
+    for name in (
+        "coops.tar.zst", "erddap.tar.zst", "swot-expert.tar.zst",
+        "swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2"
+    ):
         (tmp_path / name).write_bytes(name.encode())
 
     return tmp_path
@@ -103,9 +107,9 @@ def test_attaching_uploads_each_tar_the_draft_lacks_and_leaves_the_rest(
 ):
     """
     Asserts that each tar the draft carrying the version does not hold is
-    uploaded through `gh release upload` without `--clobber`, in the order
-    of their names, and that each it already holds is left as it is, with a
-    line for each.
+    uploaded through `gh release upload` without `--clobber`, each piece of
+    a tar as a file of its own, in the order of their names, and that each
+    it already holds is left as it is, with a line for each.
     """
     listed(
         "releases",
@@ -121,18 +125,23 @@ def test_attaching_uploads_each_tar_the_draft_lacks_and_leaves_the_rest(
     )
     fp.register(
         ["gh", "release", "upload", "0.4.0", fp.any(max=1, min=1)],
-        occurrences = 2
+        occurrences = 4
     )
 
     attach.Attachment(directory=tars, version="0.4.0").apply()
 
     assert list(fp.calls)[1:] == [
-        ["gh", "release", "upload", "0.4.0", str(tars / "coops.tar.zst")],
-        ["gh", "release", "upload", "0.4.0", str(tars / "swot.tar.zst")]
+        ["gh", "release", "upload", "0.4.0", str(tars / name)]
+        for name in (
+            "coops.tar.zst", "swot-expert.tar.zst",
+            "swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2"
+        )
     ]
     assert capsys.readouterr().out.splitlines() == [
         "attached coops.tar.zst to 0.4.0", "0.4.0 already holds erddap.tar.zst",
-        "attached swot.tar.zst to 0.4.0"
+        "attached swot-expert.tar.zst to 0.4.0",
+        "attached swot-unsmoothed.tar.zst.1 to 0.4.0",
+        "attached swot-unsmoothed.tar.zst.2 to 0.4.0"
     ]
 
 
@@ -222,3 +231,17 @@ def test_the_provisioning_action_restores_no_cache_where_its_restore_is_false():
     assert [
         step["with"]["cache"] for step in steps if "mise-action" in step.get("uses", "")
     ] == ["${{ inputs.restore != 'false' }}"]
+
+
+def test_the_swot_job_fetches_the_level_2_files_alone_past_the_prompt():
+    """
+    Asserts that the SWOT job of the `🌊 Data` workflow fetches with `--yes`
+    and names no level, so it answers the prompt a gigabyte of passes raises
+    and fetches the Level 2 files alone, never a Level 3 pass a release must
+    not carry.
+    """
+    steps = Tree().workflows[Path(".github/workflows/data.yml")]["swot"]["steps"]
+
+    assert [
+        step["run"] for step in steps if "data:fetch" in step.get("run", "")
+    ] == ["mise run data:fetch:swot -- --yes"]

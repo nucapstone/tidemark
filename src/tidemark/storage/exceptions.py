@@ -1,15 +1,7 @@
 """
-Holds the exceptions the release a fetch seeds from and the tars it carries
-raise, `Unseeded` for a seed that reads nothing from the release and
-`Oversized` for a tar GitHub would refuse to attach.
+Holds the exception the release a fetch seeds from and the tars it carries
+raise, `Unseeded` for a seed that reads nothing from the release.
 """
-
-
-class Oversized(Exception):
-    """
-    Raised where a tar `tidemark pack` writes reaches the 2 GiB GitHub
-    allows a release file, carrying the line naming the tar and its size.
-    """
 
 
 class Unseeded(Exception):

@@ -587,7 +587,8 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     the Expert file and then into that of the Unsmoothed file, within the
     reach each takes, and writes each file's samples beside its passes,
     where each Unsmoothed sample carries the corrections of the Expert
-    sample nearest it, once the seed names why it seeded no Expert pass.
+    sample nearest it, once the seed of each file names why it seeded no
+    pass.
     """
     result       = invoke("fetch", "swot")
     seed, *lines = result.unwrapped.split(" Listed ")
@@ -596,7 +597,10 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     smoothed     = read_parquet(swot / "Unsmoothed" / "samples.parquet")
 
     assert result.code == 0
-    assert seed == "Seeded no SWOT pass, since gh answered release not found"
+    assert seed == (
+        "Seeded no Level 2 Expert pass, since gh answered release not found Seeded "
+        "no Level 2 Unsmoothed pass, since gh answered release not found"
+    )
     assert lines[0].startswith(
         "2 passes over the box around every gauge's 50 km reach, fetching 2 and "
         "keeping 0 from an earlier fetch, where 0 hold no sample within reach, and "
@@ -882,6 +886,22 @@ def test_a_level_that_fails_to_list_leaves_the_other_fetched(monkeypatch: Monkey
     )
 
 
+@mark.usefixtures("data")
+def test_a_fetch_of_level_3_alone_reads_no_release(
+    monkeypatch : MonkeyPatch,
+    release     : FakeProcess
+):
+    """
+    Asserts that a fetch of the Level 3 passes alone never reads a release,
+    since no release carries a Level 3 pass.
+    """
+    monkeypatch.setattr(AvisoLogin, "saved", lambda self: ("mira", "secret"))
+    monkeypatch.setattr(AvisoPass, "listed", classmethod(lambda cls, tracks: []))
+    invoke("fetch", "swot", "l3")
+
+    assert not release.calls
+
+
 @fixture
 def release(released: Releasing) -> FakeProcess:
     """
@@ -1048,23 +1068,34 @@ def test_fetching_seeds_each_absent_pass_the_newest_release_holds(
     tmp_path : Path
 ):
     """
-    Asserts that a fetch lacking a pass that began before the newest release
-    was published moves in the part the release holds of it, prints the
-    release, how long ago it was published, and how many passes it seeded,
-    and downloads nothing.
+    Asserts that a fetch lacking a pass of either Level 2 file that began
+    before the newest release was published moves in the part that file's
+    tar holds of it, prints the release, how long ago it was published, and
+    how many passes of each file it seeded, and downloads nothing.
     """
     invoke("fetch", "swot")
-    kept = Subset.over().directory
+    subsets = Subset.packed()
     released(
         carried = {
-            Pack.SWOT: tarred(Pack.SWOT, kept, directory=tmp_path, root=data.root)
+            subset.pack: tarred(
+                subset.pack,
+                subset.directory,
+                directory = tmp_path,
+                root      = data.root
+            )
+            for subset in subsets
         }
     )
-    (kept / granules[1].name).unlink()
+
+    for subset in subsets:
+        (subset.directory / kin(granules[1], subset.variant).name).unlink()
+
     archive.asked.clear()
 
     assert invoke("fetch", "swot").unwrapped.startswith(
-        "Seeded 1 SWOT pass from release 0.4.0, published 2 days ago Listed 2 passes"
+        "Seeded 1 Level 2 Expert pass from release 0.4.0, published 2 days ago "
+        "Seeded 1 Level 2 Unsmoothed pass from release 0.4.0, published 2 days ago "
+        "Listed 2 passes"
     )
     assert archive.asked == []
 

@@ -9,7 +9,7 @@ test open a network connection only when it carries the `network` mark, and
 the worker hook runs a call naming the paths it tests in one process.
 """
 
-from collections.abc    import Iterator, Mapping
+from collections.abc    import Iterator, Mapping, Sequence
 from common.audit       import Copy
 from common.clones      import RecordedRun, cloned
 from common.credentials import Machine, account, stored, unavailable, upcoming
@@ -28,8 +28,9 @@ from pathlib            import Path
 from pydantic           import BaseModel
 from pytest             import Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, fixture, mark
 from pytest_subprocess  import FakeProcess
-from shutil             import copyfile
-from syrupy.assertion   import SnapshotAssertion
+from pytest_subprocess.fake_popen import FakePopen
+from shutil           import copyfile
+from syrupy.assertion import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
 from types         import SimpleNamespace
@@ -420,21 +421,33 @@ def released(fp: FakeProcess) -> Iterator[Releasing]:
     Yields:
         A function registering, in a context stacked over every earlier
         one so it answers first, the newest release as published `days`
-        days ago and carrying each tar `carried` names, each downloaded as
-        the file given and listed under the digest `digest` names or its
-        own, or the release as one `gh` refuses with the line `refused`
-        names. It returns the context, whose `calls` a case reads.
+        days ago and carrying each tar `carried` names, whole or in pieces,
+        each file downloaded as the one given and listed under the digest
+        `digest` names or its own, or the release as one `gh` refuses with
+        the line `refused` names, the view or the refusal answering once for
+        every tar a command can seed from. It returns the context, whose `calls` a
+        case reads.
     """
     fp.allow_unregistered(True)
+
+    def downloaded(run: FakePopen, *, paths: Sequence[Path]):
+        """
+        Copies each file of one tar, whole or in pieces, into the directory
+        `gh release download` names.
+        """
+        directory = Path(run.args[run.args.index("--dir") + 1])
+
+        for path in paths:
+            copyfile(path, directory / path.name)
 
     with ExitStack() as stack:
 
         def answer(
             *,
-            carried : Mapping[Pack, Path] = {},
-            days    : int                 = 2,
-            digest  : str | None          = None,
-            refused : str | None          = None
+            carried : Mapping[Pack, Sequence[Path]] = {},
+            days    : int        = 2,
+            digest  : str | None = None,
+            refused : str | None = None
         ) -> FakeProcess:
             """
             Registers the release a seed reads, as the fixture sets out.
@@ -445,22 +458,22 @@ def released(fp: FakeProcess) -> Iterator[Releasing]:
             if refused is not None:
                 process.register(
                     ["gh", "release", "view", fp.any()],
-                    returncode = 1,
-                    stderr     = refused
+                    occurrences = len(Pack),
+                    returncode  = 1,
+                    stderr      = refused
                 )
                 return process
 
             process.register(
                 ["gh", "release", "view", fp.any()],
-                stdout = viewed(carried, days=days, digest=digest)
+                occurrences = len(Pack),
+                stdout      = viewed(carried, days=days, digest=digest)
             )
-            for pack, path in carried.items():
+            for paths in carried.values():
                 process.register(
                     ["gh", "release", "download", fp.any()],
-                    callback = lambda run, path=path, name=pack.asset: copyfile(
-                        path,
-                        Path(run.args[run.args.index("--dir") + 1]) / name
-                    )
+                    callback        = downloaded,
+                    callback_kwargs = {"paths": paths}
                 )
 
             return process

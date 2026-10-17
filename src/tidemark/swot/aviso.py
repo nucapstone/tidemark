@@ -11,7 +11,8 @@ product's variables, its quality flag, and the `forward` and `reproc`
 directories it is served from, and §3.2 of the AVISO License forbids sharing
 the original files through a platform meant for onward distribution, such
 as a web portal, a public API, or a cloud store, which is why the parts this
-fetch keeps live under `data/` alone.
+fetch keeps live under `data/` alone and never reach a release, a workflow's
+cache, or anything else shared onward.
 """
 
 from collections.abc    import Iterable, Iterator, Sequence
@@ -343,7 +344,8 @@ class AvisoSubset(Parts):
     """
     What a fetch of the Level 3 Unsmoothed product keeps, written as the
     `manifest.json` of the directory it fills beside one part per pass and
-    the table of their samples.
+    the table of their samples. No release tar carries these passes and no
+    seed fills them, so every clone fetches them itself.
     """
 
     kind: ClassVar[str] = "Level 3 Unsmoothed"

@@ -56,12 +56,12 @@ jobs:
 
       - *provision
 
-      - name : Seed the passes from the release before, then fetch what the store lacks
+      - name : Seed both Level 2 files from the release before, then fetch what the store lacks
         env  : { EARTHDATA_PASSWORD: "${{ secrets.EARTHDATA_PASSWORD }}", EARTHDATA_USERNAME: "${{ secrets.EARTHDATA_USERNAME }}", GH_TOKEN: "${{ github.token }}" }
-        run  : mise run data:fetch:swot
+        run  : mise run data:fetch:swot -- --yes
 
-      - name : Pack the passes
-        run  : mise run data:pack -- swot
+      - name : Pack both Level 2 files
+        run  : mise run data:pack -- swot-expert swot-unsmoothed
 
       - *carry
 

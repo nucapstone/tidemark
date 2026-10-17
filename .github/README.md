@@ -16,7 +16,7 @@
 *Tidemark* compares the two readings at the low-cost gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast. It holds the NOAA stations on the open coast and the USGS gauges in its estuaries as the standard, since an agency has already established the vertical reference of each. The [documentation site](https://tidemark.fyi/) explains the problem, the inputs, and how the analysis is computed.
 
 > [!NOTE]
-> Each week's release gathers every change merged since the one before it, beside the data each source held when it was published, which a fresh clone's first fetch starts from.
+> Each week's release gathers every change merged since the one before it, beside the data each source held when it was published, which a fresh clone's first fetch starts from, apart from the SWOT Level 3 passes AVISO's license keeps out.
 
 ---
 

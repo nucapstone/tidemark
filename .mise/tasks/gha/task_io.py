@@ -225,6 +225,14 @@ class ListedRelease:
         """
         return not self.draft
 
+    @property
+    def sizes(self) -> dict[str, int]:
+        """
+        Maps the name of each file the release carries to how many bytes
+        it holds.
+        """
+        return {asset["name"]: asset["size"] for asset in self.assets}
+
     @classmethod
     def tagged(cls, tag: str) -> list[Self]:
         """

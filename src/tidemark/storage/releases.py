@@ -1,27 +1,32 @@
 """
 Reads the newest release the project's repository has published through
 `gh`, as `Release`, beside `Asset`, one file it carries, and `Pack`, the
-Zstandard tar each source's files travel in, which seeds a store from the
-newest release. `tidemark pack`, which the `data:pack` task runs, writes the
-tars the `🌊 Data` workflow attaches to each weekly release, and `tidemark
-fetch` seeds from them.
+Zstandard tar a gauge source's files or one SWOT Level 2 file's travel in,
+which seeds a store from the newest release and travels in `Pieces` wherever
+it is too large for one release file. `tidemark pack`, which the `data:pack`
+task runs, writes the tars the `🌊 Data` workflow attaches to each weekly
+release, and `tidemark fetch` seeds from them.
 """
 
-from collections.abc import Callable, Iterable, Iterator, Sequence
-from contextlib      import contextmanager
-from datetime        import UTC, datetime
-from enum            import StrEnum, auto
-from hashlib         import file_digest
-from pathlib         import Path
-from pydantic        import AwareDatetime, BaseModel, Field
-from subprocess      import run
-from tarfile         import TarInfo, open as opened
-from tempfile        import TemporaryDirectory
-from typing          import ClassVar, Self
-from urllib.parse    import urlparse
+from collections.abc  import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from compression.zstd import CompressionParameter, ZstdError, ZstdFile
+from contextlib       import contextmanager
+from datetime         import UTC, datetime
+from enum             import StrEnum, auto
+from hashlib          import file_digest
+from io               import RawIOBase
+from itertools        import count, takewhile
+from pathlib          import Path
+from pydantic         import AwareDatetime, BaseModel, Field
+from shutil           import copyfileobj
+from subprocess       import run
+from tarfile          import ReadError, TarInfo, open as opened
+from tempfile         import TemporaryDirectory
+from typing           import BinaryIO, ClassVar, Self
+from urllib.parse     import urlparse
 
 from tidemark.gauges.schemas     import Fetched
-from tidemark.storage.exceptions import Oversized, Unseeded
+from tidemark.storage.exceptions import Unseeded
 from tidemark.storage.store      import Store
 
 
@@ -56,19 +61,26 @@ class Asset(BaseModel, extra="ignore", frozen=True):
 class Pack(StrEnum):
     """
     The tar a release carries for each source a fetch reads, named for the
-    service its files come from, holding each file under its path below
-    `data/`.
+    service its files come from, and for the SWOT passes, one for each file
+    of PO.DAAC's Level 2 product the fetch keeps, holding each file under
+    its path below `data/`.
+
+    No tar holds a pass of AVISO's Level 3 product, since the project reads
+    §3.2 of the AVISO License, which forbids sharing its files through a
+    platform meant for onward distribution, as keeping every Level 3 part
+    out of a release, so a clone fetches those passes itself.
     """
 
-    COOPS  = auto()
-    ERDDAP = auto()
-    SWOT   = auto()
+    COOPS           = auto()
+    ERDDAP          = auto()
+    SWOT_EXPERT     = "swot-expert"
+    SWOT_UNSMOOTHED = "swot-unsmoothed"
 
     @property
     def asset(self) -> str:
         """
         Names the file the tar is attached to a release as, such as
-        `coops.tar.zst`.
+        `coops.tar.zst`, and the name each of its pieces extends.
         """
         return f"{self}.tar.zst"
 
@@ -79,17 +91,33 @@ class Pack(StrEnum):
         `NOAA month` and `NOAA months`.
         """
         return {
-            Pack.COOPS  : ("NOAA month", "NOAA months"),
-            Pack.ERDDAP : ("ERDDAP range", "ERDDAP ranges"),
-            Pack.SWOT   : ("SWOT pass", "SWOT passes")
+            Pack.COOPS           : ("NOAA month", "NOAA months"),
+            Pack.ERDDAP          : ("ERDDAP range", "ERDDAP ranges"),
+            Pack.SWOT_EXPERT     : ("Level 2 Expert pass", "Level 2 Expert passes"),
+            Pack.SWOT_UNSMOOTHED : (
+                "Level 2 Unsmoothed pass", "Level 2 Unsmoothed passes"
+            )
         }[self]
 
     def counted(self, files: int) -> str:
         """
         Counts `files` of the tar in the unit each one holds, such as `1,561
-        NOAA months` or `1 SWOT pass`.
+        NOAA months` or `1 Level 2 Expert pass`.
         """
         return f"{files:,} {self.units[files != 1]}"
+
+    def held(self, sizes: Mapping[str, int]) -> bool:
+        """
+        Reads whether the files `sizes` names, beside how many bytes each
+        holds, carry the whole tar, as the tar itself or as pieces whose
+        last holds fewer bytes than a release file allows, since `write`
+        fills each piece to that size before it opens the next.
+        """
+        pieces = self.pieces(sizes)
+
+        return pieces == [self.asset] or (
+            bool(pieces) and sizes[pieces[-1]] < Release.largest
+        )
 
     @staticmethod
     def normalized(entry: TarInfo) -> TarInfo:
@@ -107,6 +135,27 @@ class Pack(StrEnum):
             mtime = 0,
             uid   = 0,
             uname = ""
+        )
+
+    def pieces(self, names: Collection[str]) -> list[str]:
+        """
+        Picks out of `names` the files a release carries the tar in, the
+        tar itself where `names` holds it and otherwise each piece `write`
+        numbers, such as `swot-unsmoothed.tar.zst.1`, from the first up to
+        the first number `names` lacks.
+
+        Returns:
+            The files in the order the tar reads back from them, and none
+            where `names` holds neither.
+        """
+        if self.asset in names:
+            return [self.asset]
+
+        return list(
+            takewhile(
+                names.__contains__,
+                (f"{self.asset}.{piece}" for piece in count(1))
+            )
         )
 
     def seed[T](
@@ -146,33 +195,47 @@ class Pack(StrEnum):
 
         return f"Seeded {self.counted(taken)} from {release.named}"
 
-    def write(self, files: Iterable[Path], *, directory: Path, root: Path) -> Path:
+    def write(
+        self,
+        files     : Iterable[Path],
+        *,
+        directory : Path,
+        root      : Path
+    ) -> list[Path]:
         """
-        Packs `files` into the tar named `asset` in `directory`, each under
-        its path below `root` and in the order of those paths.
+        Removes every file an earlier pack of the tar left in `directory`,
+        then packs `files` into the tar named `asset` there, each under its
+        path below `root` and in the order of those paths. A tar reaching
+        the 2 GiB GitHub allows a release file is written across numbered
+        pieces, as `Pieces` sets out. The tar's zstd frame closes on the
+        checksum of its content, which `Release.unpacked` reads.
 
         Returns:
-            The tar.
-
-        Raises:
-            Oversized: When the tar reaches 2 GiB, which GitHub refuses to
-                       attach to a release.
+            The tar, or its pieces in order.
         """
-        path = directory / self.asset
         directory.mkdir(exist_ok=True, parents=True)
 
-        # Level 10 packs the ERDDAP gauges 12% smaller than zstd's default of 3.
-        with opened(path, "w:zst", level=10) as tar:
-            for file in sorted(files):
-                tar.add(file, arcname=file.relative_to(root), filter=self.normalized)
+        for stale in directory.glob(f"{self.asset}*"):
+            stale.unlink()
 
-        if (size := path.stat().st_size) > Release.largest:
-            raise Oversized(
-                f"{path.name} holds {size:,} bytes, past the 2 GiB GitHub allows a "
-                "release file"
-            )
+        with Pieces(path=directory / self.asset, size=Release.largest) as written:
+            # Level 10 packs the ERDDAP gauges 12% smaller than zstd's default of 3.
+            with opened(
+                fileobj = written,
+                mode    = "w:zst",
+                options = {
+                    CompressionParameter.checksum_flag     : True,
+                    CompressionParameter.compression_level : 10
+                }
+            ) as tar:
+                for file in sorted(files):
+                    tar.add(
+                        file,
+                        arcname = file.relative_to(root),
+                        filter  = self.normalized
+                    )
 
-        return path
+        return written.paths
 
 
 class Release(BaseModel, extra="ignore", frozen=True):
@@ -260,21 +323,26 @@ class Release(BaseModel, extra="ignore", frozen=True):
     @contextmanager
     def unpacked(self, pack: Pack, root: Path) -> Iterator[Path]:
         """
-        Downloads the release's tar of `pack` through `gh release download`
-        into a staging directory under `root`, checks it against the digest
-        GitHub lists, and unpacks it there, removing the directory once the
-        block ends, however it ends.
+        Downloads the release's tar of `pack`, or each of its pieces,
+        through `gh release download` into a staging directory under `root`,
+        and checks each against the digest GitHub lists. It then joins
+        the pieces as `Pieces.joined` sets out and unpacks the tar there,
+        reading its zstd frame to the end, and removes the directory once
+        the block ends, however it ends.
 
         Yields:
             The staging directory, holding each file of the tar under its
             path below `data/`.
 
         Raises:
-            Unseeded: When the release carries no tar of `pack`, `gh`
-                      fails to download it, as `gh` sets out, or its digest
-                      differs from the listed one.
+            Unseeded: When the release carries no tar of `pack`, `gh` fails
+                      to download it, as `gh` sets out, a digest differs
+                      from the listed one, or the joined tar ends early
+                      or differs from the checksum its frame closes on, as
+                      where the release holds some of its pieces or pieces
+                      of two packs.
         """
-        if (asset := self.carried.get(pack.asset)) is None:
+        if not (pieces := pack.pieces(self.carried)):
             raise Unseeded(f"{self.named}, carries no {pack.asset}")
 
         root.mkdir(exist_ok=True, parents=True)
@@ -288,12 +356,111 @@ class Release(BaseModel, extra="ignore", frozen=True):
                 "--dir",
                 staging,
                 "--pattern",
-                asset.name
+                f"{pack.asset}*"
             )
 
-            asset.check(staged / asset.name)
+            for name in pieces:
+                self.carried[name].check(staged / name)
 
-            with opened(staged / asset.name, "r:zst") as tar:
-                tar.extractall(staged, filter="data")
+            joined = Pieces.joined(
+                into   = staged / pack.asset,
+                pieces = [staged / name for name in pieces]
+            )
+
+            try:
+                with ZstdFile(joined) as whole:
+                    with opened(fileobj=whole, mode="r:") as tar:
+                        tar.extractall(staged, filter="data")
+                    # The checksum ends the frame, past the tar's last block.
+                    whole.read()
+            except (EOFError, ReadError, ZstdError) as error:
+                raise Unseeded(
+                    f"{self.named}, carries no whole {pack.asset}"
+                ) from error
 
             yield staged
+
+
+class Pieces(RawIOBase):
+    """
+    A stream written across numbered files beside `path`, `<name>.1` and on,
+    each holding at most `size` bytes, where a stream filling one file alone
+    is renamed to `path` once it closes.
+    """
+
+    def __init__(self, *, path: Path, size: int):
+        """
+        Opens the stream, which creates no file before the first bytes
+        arrive.
+        """
+        super().__init__()
+        self.filled             = 0
+        self.path               = path
+        self.paths : list[Path] = []
+        self.piece : BinaryIO | None = None
+        self.size = size
+
+    def close(self):
+        """
+        Closes the piece being written and renames a lone piece to `path`.
+        """
+        if not self.closed:
+            if self.piece is not None:
+                self.piece.close()
+            if len(self.paths) == 1:
+                self.paths = [self.paths[0].replace(self.path)]
+
+        super().close()
+
+    @staticmethod
+    def joined(*, into: Path, pieces: Sequence[Path]) -> Path:
+        """
+        Joins `pieces` in their order into `into`, removing each piece once
+        it is copied, and leaves a lone piece already named `into` as it is.
+
+        Returns:
+            `into`, holding the whole stream.
+        """
+        if [*pieces] == [into]:
+            return into
+
+        with into.open("wb") as whole:
+            for piece in pieces:
+                with piece.open("rb") as part:
+                    copyfileobj(part, whole)
+                piece.unlink()
+
+        return into
+
+    def writable(self) -> bool:
+        """
+        Reads whether the stream takes writes, which it always does.
+        """
+        return True
+
+    def write(self, data: Buffer) -> int:
+        """
+        Writes `data` to the piece being written, opening the next piece
+        wherever the current one holds `size` bytes.
+
+        Returns:
+            How many bytes it wrote, which is every byte of `data`.
+        """
+        view    = memoryview(data).cast("B")
+        written = 0
+
+        while written < view.nbytes:
+            if self.piece is None or self.filled == self.size:
+                if self.piece is not None:
+                    self.piece.close()
+                self.paths.append(
+                    self.path.with_name(f"{self.path.name}.{len(self.paths) + 1}")
+                )
+                self.piece  = self.paths[-1].open("wb")
+                self.filled = 0
+
+            taken        = view[written : written + self.size - self.filled]
+            self.filled += self.piece.write(taken)
+            written     += len(taken)
+
+        return written

@@ -1137,6 +1137,14 @@ class Subset(Parts):
     empties the directory, and the next fetch fetches every pass again.
     """
 
+    packs: ClassVar[dict[Variant, Pack]] = {
+        Variant.EXPERT     : Pack.SWOT_EXPERT,
+        Variant.UNSMOOTHED : Pack.SWOT_UNSMOOTHED
+    }
+    """
+    The tar a release carries for each file the fetch keeps by default.
+    """
+
     short_name: Identifier
     """
     The Earthdata name of the collection every pass is taken from.
@@ -1211,10 +1219,10 @@ class Subset(Parts):
     @property
     def pack(self) -> Pack | None:
         """
-        Names the tar a release carries the fetch's files in, `Pack.SWOT`
-        for the Expert file, and none for another file.
+        Names the tar a release carries the fetch's files in, as `packs`
+        declares, and none for a file it names no tar for.
         """
-        return Pack.SWOT if self.variant is Variant.EXPERT else None
+        return self.packs.get(self.variant)
 
     @property
     def schema(self) -> type[SampleSchema | UnsmoothedSampleSchema]:
@@ -1576,6 +1584,15 @@ class Subset(Parts):
             version    = settings.collection_version
         )
 
+    @classmethod
+    def packed(cls, catalog: Catalog | None = None) -> list[Self]:
+        """
+        Builds the manifest of the fetch of each file `packs` names a tar
+        for, within the reach the settings name for that file, around every
+        gauge `catalog` holds.
+        """
+        return [cls.over(catalog, variant=variant) for variant in cls.packs]
+
     def positions(self, path: Path) -> tuple[ndarray, ndarray]:
         """
         Reads the latitude and the longitude of every pixel `path` holds,
@@ -1640,12 +1657,11 @@ class Subset(Parts):
             fetch's file, the directory records another manifest, or it
             lacks no pass of `listing`.
         """
-        if self.pack is None or (
-            self.directory.exists() and not Store.matches(self.directory, self)
+        if (
+            self.pack is None
+            or (self.directory.exists() and not Store.matches(self.directory, self))
+            or not (absent := self.absent(listing))
         ):
-            return None
-
-        if not (absent := self.absent(listing)):
             return None
 
         return self.pack.seed(

@@ -1,4 +1,4 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Pack what each source's fetch keeps under `data/` into the Zstandard tar a release carries for it, or only the tars named after `--`"
+#MISE description = "Pack what each source's fetch keeps under `data/` into the Zstandard tars a release carries for it, or only the tars named after `--`"
 
 tidemark pack "$@"

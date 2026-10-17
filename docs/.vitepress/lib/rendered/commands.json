@@ -220,20 +220,21 @@
             "name": "tidemark pack",
 
             "summary":
-                "Packs the files each source's fetch keeps under `data/` into one Zstandard tar per source in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
+                "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each gauge source and one for each SWOT Level 2 file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
 
             "usage": "tidemark pack [ARGS...]",
 
             "options": [{
-                "accepts"    : "One of `coops`, `erddap`, `swot`, any number of times",
+                "accepts"    :
+                    "One of `coops`, `erddap`, `swot-expert`, `swot-unsmoothed`, any number of times",
                 "default"    : null,
                 "flag"       : false,
-                "help"       : "The tars to write, or none for one per source.",
+                "help"       : "The tars to write, or none for every tar.",
                 "left"       : "Optional",
                 "name"       : "PACKS",
                 "positional" : true,
                 "required"   : false,
-                "choices"    : ["coops", "erddap", "swot"],
+                "choices"    : ["coops", "erddap", "swot-expert", "swot-unsmoothed"],
                 "readings"   : {}
             }],
 

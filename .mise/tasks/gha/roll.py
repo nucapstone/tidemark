@@ -178,13 +178,14 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     @property
     def missing(self) -> list[str]:
         """
-        Names each tar a `Pack` names that the draft does not carry yet, and
-        none once the release is published.
+        Names each tar a `Pack` names that the draft does not carry
+        whole yet, as `Pack.held` reads it, and none once the release is
+        published.
         """
         return [
             pack.asset
             for pack in Pack
-            if self.draft is not None and pack.asset not in self.draft.attached
+            if self.draft is not None and not pack.held(self.draft.sizes)
         ]
 
     @property
