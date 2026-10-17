@@ -115,6 +115,7 @@ Each fixture below lives in the `conftest.py` of the folder its row names, which
 | `scratch` | `tests/hooks/` | A directory outside every checkout, for a file no rule matches |
 | `stocked` | `tests/gauges/` | The range covering the whole series of `bath` up to 2025-06-03, once one reading taken at midnight on 2025-06-01 is saved as the answer to it |
 | `tree` | `tests/repo/` | A writer that enters `tmp_path` and puts the text it is given at the path it is given there, making its folders, so a case writes the files the code under test reads, typed as `TreeWriter` from `common/tasks.py` |
+| `vendor` | `tests/gauges/` | Each vendor `Vendor.known` declares, one case per vendor named for its prefix, so a case drawn from the declaration reaches every vendor the catalog keeps gauges from |
 | `workspace` | `tests/hooks/` | The workspace above a posed worktree, so a parent-level rule reads the same in a worktree and in a plain clone |
 
 ## The Hook Pattern

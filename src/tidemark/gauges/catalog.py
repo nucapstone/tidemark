@@ -8,13 +8,17 @@ and `Catalog.assembled` builds it again from the services, which is what
 one gauge's series through the row the table carries for it.
 """
 
+from collections         import Counter
 from importlib.resources import files
 from itertools           import chain
+from more_itertools      import partition
+from operator            import attrgetter
 from pathlib             import Path
 from polars              import col, from_dicts, read_parquet, struct, when
 from pydantic            import BaseModel
 from typing              import Self
 
+from tidemark.docs.outputs  import Table
 from tidemark.gauges.frames import COOPS, KEY, SeriesFrame, StationFrame, StationSchema
 from tidemark.gauges.schemas import (
     CoopsRoster,
@@ -25,6 +29,7 @@ from tidemark.gauges.schemas import (
     HohonuStation
 )
 from tidemark.gauges.series   import CoopsSeries, ErddapSeries
+from tidemark.gauges.vendors  import Vendor
 from tidemark.geodesy.datums  import Datum
 from tidemark.pipeline.config import Days
 
@@ -34,15 +39,18 @@ LIVE = "_live"
 class Catalog(BaseModel, extra="forbid"):
     """
     The station table beside the notices a rebuild gathered about what it
-    could not read from the services.
+    could not read from the services, and the dataset id of each gauge it
+    left out of the table because no vendor is declared under the prefix the
+    id opens on.
 
     Constructing one validates the table against `StationSchema`, so every
     catalog holds a frame whose columns, types, and values that schema
     accepts.
     """
 
-    stations : StationFrame
-    notices  : list[str] = []
+    stations   : StationFrame
+    notices    : list[str] = []
+    undeclared : list[str] = []
 
     @property
     def anchors(self) -> StationFrame:
@@ -72,7 +80,7 @@ class Catalog(BaseModel, extra="forbid"):
         no agency has established.
 
         Returns:
-            The gauges the Gulf of Maine Research Institute operates.
+            The targets, whose sensor elevation the comparison estimates.
         """
         return self.stations.filter(~StationSchema.anchored())
 
@@ -94,8 +102,9 @@ class Catalog(BaseModel, extra="forbid"):
         Lists every gauge the way the site reads it, naming what each one
         is, where it sits, who runs it, the datum its series is read on as
         the services list it, and whether an agency has already established
-        its vertical reference. Every position keeps its full precision, and
-        an empty or blank `retired` becomes null.
+        its vertical reference. Every position keeps its full precision,
+        each vendor is named as `Vendor.known` spells it, and an empty or
+        blank `retired` becomes null.
 
         Returns:
             One entry per gauge, in the order of their names.
@@ -109,7 +118,9 @@ class Catalog(BaseModel, extra="forbid"):
             "operator",
             "station",
             "sensor",
-            "vendor",
+            col("vendor").replace(
+                {prefix: vendor.name for prefix, vendor in Vendor.known().items()}
+            ),
             when(col("retired").str.strip_chars() != "").then(col("retired"))
         ).to_dicts()
 
@@ -122,6 +133,31 @@ class Catalog(BaseModel, extra="forbid"):
             The gauges carrying no surveyed sensor elevation.
         """
         return self.stations.filter(~StationSchema.surveyed())
+
+    @property
+    def vendors(self) -> str:
+        """
+        Writes the table the page on the catalog sets out the vendors in,
+        one row per vendor `Vendor.known` declares, naming its prefix, its
+        name linked to its home page where it has one, whether its gauges
+        are anchors or targets, and how many of them the table carries.
+        """
+        counted = Counter(self.stations["vendor"])
+
+        return str(
+            Table(
+                headers = ["Prefix", "Vendor", "Its Gauges", "Gauges in the Table"],
+                rows    = [
+                    [
+                        f"`{vendor.prefix}`",
+                        vendor.linked,
+                        "Anchors" if vendor.anchor else "Targets",
+                        str(counted[vendor.prefix])
+                    ]
+                    for vendor in Vendor.known().values()
+                ]
+            )
+        )
 
     @property
     def written(self) -> StationFrame:
@@ -141,20 +177,22 @@ class Catalog(BaseModel, extra="forbid"):
         they describe between them.
 
         Each NOAA station takes the datum its datum table puts its series
-        on, as `CoopsStation.datum` picks it, and each gauge the ERDDAP
-        publishes takes the one its water level names. A notice names
+        on, as `CoopsStation.datum` picks it, and each gauge written from
+        the ERDDAP takes the one its water level names. A notice names
         one of:
 
         - A column the shipped table no longer carries, which every gauge
           then reads as empty
-        - A gauge the ERDDAP publishes naming a datum other than NAVD 88 for
-          its water level, or naming none at all
+        - A gauge written from the ERDDAP naming a datum other than NAVD 88
+          for its water level, or naming none at all
         - A gauge the shipped table maps to no Hohonu station, so its
           sensor type stays unread
         - A gauge whose Hohonu page lists no sensor at all
         - A gauge the two services place more than a thousandth of a
           degree apart, which is about 111 meters from north to south and
           about 80 meters from east to west at these latitudes
+        - A gauge whose dataset id opens on a prefix no vendor is declared
+          under, which the table leaves out and `undeclared` names
 
         Wells is requested by name, because the CO-OPS listing reports only
         the stations NOAA still operates.
@@ -163,17 +201,23 @@ class Catalog(BaseModel, extra="forbid"):
             The table a rebuild would ship, beside the notices it
             gathered along the way.
         """
-        carried  = cls.shipped() if shipped is None else shipped
-        gathered = [
-            carried.read_gauge(dataset)
-            for dataset in ErddapCatalog.from_service().maine
-        ]
-        wanted = dict.fromkeys([*CoopsRoster.from_service().maine, "8419317"])
+        carried              = cls.shipped() if shipped is None else shipped
+        undeclared, declared = map(
+            list,
+            partition(attrgetter("declared"), ErddapCatalog.from_service().maine)
+        )
+        gathered = [carried.read_gauge(dataset) for dataset in declared]
+        wanted   = dict.fromkeys([*CoopsRoster.from_service().maine, "8419317"])
 
         return cls(
             notices = [
                 *carried.notices,
-                *chain.from_iterable(unread for _, unread in gathered)
+                *chain.from_iterable(unread for _, unread in gathered),
+                *(
+                    f"{dataset.identifier} opens on {dataset.prefix!r}, which no "
+                    "vendor is declared under, so the table leaves it out"
+                    for dataset in undeclared
+                )
             ],
             stations = from_dicts(
                 [
@@ -181,7 +225,8 @@ class Catalog(BaseModel, extra="forbid"):
                     *(CoopsStation.from_identifier(each).row for each in wanted)
                 ],
                 infer_schema_length = None
-            ).sort(KEY)
+            ).sort(KEY),
+            undeclared = [dataset.identifier for dataset in undeclared]
         )
 
     @classmethod
@@ -202,10 +247,15 @@ class Catalog(BaseModel, extra="forbid"):
         this catalog as the committed side of every line.
 
         Returns:
-            One line for each station `live` adds, drops, or changes, and
-            an empty list where the two tables agree.
+            One line for each station `live` adds, drops, or changes, with
+            each gauge it left out of the table among the added, and an
+            empty list where the two tables agree.
         """
-        return Drift(committed=self.written, live=live.written).lines
+        return Drift(
+            committed  = self.written,
+            live       = live.written,
+            undeclared = live.undeclared
+        ).lines
 
     def read_gauge(self, dataset: ErddapDataset) -> tuple[dict[str, object], list[str]]:
         """
@@ -343,18 +393,23 @@ class Drift(BaseModel, extra="forbid"):
     station, with the committed side named first in every line.
 
     A station the two tables share is compared column by column, and a
-    station only one of them carries is reported as added or dropped.
+    station only one of them carries is reported as added or dropped, as is
+    each gauge the live answer left out of its table as `undeclared`.
     """
 
-    committed : StationFrame
-    live      : StationFrame
+    committed  : StationFrame
+    live       : StationFrame
+    undeclared : list[str] = []
 
     @property
     def added(self) -> list[str]:
         """
-        Names each station the live answer carries that the table does not.
+        Names each station the live answer carries that the table does not,
+        in its table or among the gauges it left out as undeclared.
         """
-        return self.live.join(self.committed, how="anti", on=KEY)[KEY].sort().to_list()
+        return sorted(
+            [*self.live.join(self.committed, how="anti", on=KEY)[KEY], *self.undeclared]
+        )
 
     @property
     def changed(self) -> list[tuple[str, str, object, object]]:

@@ -58,7 +58,9 @@ class Outputs(RootModel[list[Output]]):
         identity = Identity()
         records  = Records.documented()
         tasks    = Tasks(tree=tree)
+        catalog  = cache(Catalog.shipped)
         commands = cache(lambda: Commands.read(app, tasks.invocations(app)))
+        schedule = cache(Schedule.shipped)
         rendered = [
             Document(
                 name     = "coverage",
@@ -93,12 +95,12 @@ class Outputs(RootModel[list[Output]]):
             Document.json(
                 name  = "positions",
                 page  = RENDERED / "stations.json",
-                value = lambda: Catalog.shipped().positions
+                value = lambda: catalog().positions
             ),
             Document.json(
                 name  = "schedule",
                 page  = RENDERED / "schedule.json",
-                value = lambda: Schedule.shipped().document
+                value = lambda: schedule().document
             ),
             Document.json(
                 name  = "studies",
@@ -145,14 +147,21 @@ class Outputs(RootModel[list[Output]]):
                 Path("docs/pages/methods/schedule.md"),
                 "schedule-",
                 {
-                    "looks" : lambda: Schedule.shipped().tally(Catalog.shipped()),
-                    "sides" : lambda: Schedule.shipped().sides(Catalog.shipped())
+                    "gapped" : lambda: schedule().gapped(catalog()),
+                    "held"   : lambda: schedule().held,
+                    "looks"  : lambda: schedule().tally(catalog()),
+                    "most"   : lambda: schedule().most(catalog()),
+                    "sides"  : lambda: schedule().sides(catalog()),
+                    "single" : lambda: schedule().single(catalog())
                 }
             ),
-            Region(
-                name     = "stations",
-                page     = Path("docs/pages/sources/stations.md"),
-                rendered = lambda: Columns(model=StationSchema).table
+            *Region.each(
+                Path("docs/pages/sources/stations.md"),
+                "",
+                {
+                    "stations" : lambda: Columns(model=StationSchema).table,
+                    "vendors"  : lambda: catalog().vendors
+                }
             ),
             *tasks.regions()
         ]

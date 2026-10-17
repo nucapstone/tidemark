@@ -13,13 +13,15 @@ from common.services     import (
     erddap_info,
     hohonu_page
 )
+from common.tables       import tabulated
 from datetime            import date
 from importlib.resources import files
 from pathlib             import Path
-from polars              import DataFrame, col, read_parquet, when
+from polars              import DataFrame, col, concat, read_parquet, when
 from polars.testing      import assert_frame_equal
 from pytest              import MonkeyPatch, fixture, mark, param
 
+from tidemark.docs.outputs   import Table
 from tidemark.gauges.catalog import Catalog, load_series
 from tidemark.gauges.frames  import KEY, SeriesSchema, StationSchema
 from tidemark.gauges.schemas import (
@@ -31,6 +33,7 @@ from tidemark.gauges.schemas import (
     HohonuStation
 )
 from tidemark.gauges.series   import ErddapSeries
+from tidemark.gauges.vendors  import Vendor
 from tidemark.geodesy.datums  import Datum
 from tidemark.pipeline.config import Span
 
@@ -224,6 +227,34 @@ def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
 
 
 @mark.usefixtures("rostered", "shipped")
+def test_assembled_sets_aside_a_gauge_no_vendor_is_declared_for(
+    answering  : Answering,
+    publishing : Callable
+):
+    """
+    Asserts that a gauge whose dataset id opens on a prefix no vendor is
+    declared under stays out of the rebuilt table, unread, and is named in
+    a notice and in `undeclared`, while the rebuild still writes every gauge
+    it can, so a gauge the ERDDAP adds under a vendor the catalog has not
+    met leaves the rest of the rebuild standing.
+    """
+    answering(ErddapVariables, erddap_info())
+    publishing(
+        erddap_dataset("acme_tide_ME_X", "Somewhere, ME"),
+        erddap_dataset("Hohonu_tide_Castine_ME", "Castine, ME")
+    )
+    built = Catalog.assembled()
+
+    assert built.stations[KEY].to_list() == ["8419317", "Hohonu_tide_Castine_ME"]
+    assert built.undeclared == ["acme_tide_ME_X"]
+    assert built.notices == [
+        "Hohonu_tide_Castine_ME maps to no Hohonu station, so its sensor stays unread",
+        "acme_tide_ME_X opens on 'acme', which no vendor is declared under, so the "
+        "table leaves it out"
+    ]
+
+
+@mark.usefixtures("rostered", "shipped")
 def test_assembled_reads_the_catalog_it_is_given(
     answering  : Answering,
     publishing : Callable
@@ -331,6 +362,29 @@ def test_drift_names_a_cell_filled_on_one_side_only():
 
     assert Catalog(stations=one_station("NWLON_8418150")).drift(live) == [
         "NWLON_8418150 carries sensor as None and reads 'radar'"
+    ]
+
+
+def test_drift_names_a_gauge_left_out_as_undeclared_as_added():
+    """
+    Asserts that a gauge the live answer left out because no vendor is
+    declared under its prefix reads as a station the services add, sorted
+    among the stations its table adds, so `tidemark catalog --check` reports
+    it and exits 1.
+    """
+    live = Catalog(
+        stations = concat(
+            [
+                one_station("Greenstream_tide_ME_RKL"),
+                one_station("Hohonu_tide_Castine_ME")
+            ]
+        ),
+        undeclared = ["Acme_tide_ME_X"]
+    )
+
+    assert Catalog(stations=one_station("Greenstream_tide_ME_RKL")).drift(live) == [
+        "Acme_tide_ME_X is on the services and absent from the table",
+        "Hohonu_tide_Castine_ME is on the services and absent from the table"
     ]
 
 
@@ -445,6 +499,26 @@ def test_the_positions_name_each_datum_as_the_services_list_it(
     assert gauge["datum"] == datum
 
 
+def test_the_positions_name_each_vendor_as_it_is_declared(vendor: Vendor):
+    """
+    Asserts that the site reads a gauge's vendor by the name its declaration
+    spells rather than by the prefix the table holds.
+    """
+    [gauge] = Catalog(stations=one_station("x", vendor=vendor.prefix)).positions
+
+    assert gauge["vendor"] == vendor.name
+
+
+def test_the_positions_name_no_vendor_where_the_table_files_none():
+    """
+    Asserts that a gauge the table files under no vendor, as it files every
+    NOAA station, names none in the positions the site reads.
+    """
+    [gauge] = Catalog(stations=one_station("NWLON_8418150")).positions
+
+    assert gauge["vendor"] is None
+
+
 def test_the_positions_read_a_blank_removal_date_and_no_datum_as_null():
     """
     Asserts that a removal date holding only spaces and a datum the row
@@ -543,6 +617,23 @@ def test_the_shipped_table_still_matches_the_services(catalog: Catalog):
     assert catalog.drift(Catalog.assembled()) == []
 
 
+@mark.parametrize("station", ["brown_tide_ME_RLB", "brown_tide_ME_RPL"])
+def test_the_shipped_table_holds_the_rockland_gauges_as_brown_university_targets(
+    catalog : Catalog,
+    station : str
+):
+    """
+    Asserts that both gauges Brown University runs at Rockland reach the
+    table under that operator, on NAVD 88, as targets whose sensor elevation
+    the comparison estimates rather than as anchors.
+    """
+    assert catalog.stations.filter(col(KEY) == station).select(
+        "operator",
+        "datum",
+        "anchor"
+    ).rows() == [("Brown University", Datum.NAVD, False)]
+
+
 def test_the_shipped_table_separates_the_anchors_from_the_targets(catalog: Catalog):
     """
     Asserts that the shipped table carries both anchors and targets, so the
@@ -550,6 +641,22 @@ def test_the_shipped_table_separates_the_anchors_from_the_targets(catalog: Catal
     """
     assert not catalog.low_cost.is_empty()
     assert not catalog.anchors.is_empty()
+
+
+def test_the_vendors_table_sets_out_every_declared_vendor_in_its_declared_order(
+    catalog: Catalog
+):
+    """
+    Asserts that the table the page on the catalog carries opens on
+    its headers and holds one row per declared vendor, in the order the
+    declaration gives, with no cell left empty.
+    """
+    tabulated(
+        headers =
+            "| **Prefix** | **Vendor** | **Its Gauges** | **Gauges in the Table** |",
+        keys     = list(Vendor.known()),
+        rendered = catalog.vendors
+    )
 
 
 def test_unlisted_names_each_gauge_the_table_does_not_carry(catalog: Catalog):
@@ -615,6 +722,30 @@ def test_written_puts_the_columns_in_the_order_the_schema_declares(
     committed file stays reviewable as a diff.
     """
     assert Catalog(stations=reordered).written.columns == StationSchema.columns()
+
+
+@mark.parametrize(
+    "row",
+    [
+        param(
+            ["`brown`", "[Brown University](https://www.brown.edu/)", "Targets", "2"],
+            id = "linked"
+        ),
+        param(["`greenstream`", "Greenstream", "Targets", "0"], id="unlinked"),
+        param(["`usgs`", "[USGS](https://www.usgs.gov/)", "Anchors", "0"], id="anchors")
+    ]
+)
+def test_the_vendors_table_links_each_vendor_and_counts_its_gauges(row: list[str]):
+    """
+    Asserts that each vendor's row links its name to its home page where it
+    has one, names whether its gauges are anchors or targets, and counts the
+    gauges the table files under its prefix, none where it files none.
+    """
+    stations = concat(
+        [one_station(f"brown_tide_ME_{place}", vendor="brown") for place in "AB"]
+    )
+
+    assert row in Table.read(Catalog(stations=stations).vendors).rows
 
 
 @mark.usefixtures("stocked")
