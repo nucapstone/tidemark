@@ -8,6 +8,6 @@ Every comparison ***Tidemark*** makes rests on data another organization publish
 
 [The Gauge Series](series.md) follows each gauge's water level from the ERDDAP, or a NOAA station's from NOAA's CO-OPS Data API, into one table, covering what a reading holds, how the series are fetched, and where a series the stakeholder provides goes. A NOAA station's series is held on its station datum and read on NAVD 88, or on mean lower low water at Bar Harbor, beside the standard deviation of its samples, NOAA's four quality flags, and whether NOAA has verified each reading.
 
-[The Satellite Passes](swot.md) follows each SWOT pass near a gauge from PO.DAAC into one table of samples, covering which passes are kept, what each one keeps, how they are fetched, and how a sample differs from the Level 3 height AVISO builds from the same pass.
+[The Satellite Passes](swot.md) follows each SWOT pass near a gauge from PO.DAAC and AVISO into a table of samples for each of the three products it keeps, covering which passes are kept, what each one keeps, how they are fetched, and how a sample differs from the Level 3 height AVISO builds from the same pass.
 
 The [Reference](../reference/index.md) section lists each service's response as a lookup table, one row per field, for a reader who already knows which service they are asking about.

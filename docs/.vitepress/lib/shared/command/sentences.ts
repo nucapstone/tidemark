@@ -88,7 +88,16 @@ export const ANYTIME_HUE: PaletteName = 'cashmere'
 export const LISTS: Readonly<Record<string, List>> = {
   KEYS     : { empty: 'a study', noun: 'study', nouns: 'studies' },
   GAUGES   : { empty: 'every gauge the station catalog lists', noun: 'gauge', nouns: 'gauges' },
+  LEVELS   : { empty: 'Level 2', noun: 'level', nouns: 'levels' },
   STEPS    : { empty: 'every step', noun: 'step', nouns: 'steps' }
+}
+/**
+ * Each level `tidemark fetch swot` keeps, under the word the command takes,
+ * beside the name a reader knows it by and the archive that serves it.
+ */
+export const LEVELS: Readonly<Record<string, { name: string, says: string }>> = {
+  l2: { name: 'Level 2', says: 'PO.DAAC’s Level 2 passes, through the Earthdata login.' },
+  l3: { name: 'Level 3', says: 'AVISO’s Level 3 Unsmoothed passes, through the AVISO+ login.' }
 }
 /**
  * The values a number's menu offers, each within what the option accepts and
@@ -103,7 +112,7 @@ export const PRESETS: Readonly<Record<string, Scale>> = {
   '--threads': {
     says   : count => `${count} requests in flight at once.`,
     shown  : String,
-    values : [16, 32, 64, 128, 256]
+    values : [4, 8, 16, 32, 64, 128, 256]
   }
 }
 /**
@@ -142,7 +151,7 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
     ' of ', { blank: 'GAUGES' }, { flag: '--refresh', off: '', on: ' again', turns: false }, '.'
   ],
   'tidemark fetch swot': [
-    { lead: 'Fetch every SWOT pass' }, ' within reach of a gauge, sending ',
+    { lead: 'Fetch every SWOT pass' }, ' at ', { blank: 'LEVELS' }, ' within reach of a gauge, sending ',
     { blank: '--threads', labels: { '': 'all its' } }, ' requests at once.'
   ],
   'tidemark login aviso': [

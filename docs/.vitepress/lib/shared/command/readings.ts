@@ -135,6 +135,13 @@ export function listed(name: string): Reading[] {
       value    : step.name
     }))
   }
+  if (name === 'LEVELS') {
+    return Object.entries(sentences.LEVELS).map(([value, level]) => ({
+      names    : [level.name],
+      readings : [level.says],
+      value
+    }))
+  }
   return name === 'KEYS' ? STUDIES.map(studyOf) : []
 }
 

@@ -1,35 +1,67 @@
-Usage: tidemark fetch swot [OPTIONS]
+Usage: tidemark fetch swot [OPTIONS] [ARGS...]
 
-Fetches every SWOT pass within reach of a gauge in the station catalog, from the
-first pass the collection holds to the newest, keeping every variable on the    
-part of each pass within reach and writing one table of their samples beside    
-them.                                                                           
+Fetches every SWOT pass within reach of a gauge in the station catalog at each  
+level named, keeping the part of each pass within reach and writing one table of
+each file's samples beside its passes.                                          
 
-Where data/swot/ lacks a pass that began before the newest release the          
-repository has published, read through gh, it first downloads the release's tar 
-of the passes, checks it against the SHA-256 digest GitHub lists for it, and    
-moves each part it holds of a pass the directory lacks into place, printing the 
-release, how long ago it was published, and how many passes it seeded, or why it
-seeded none.                                                                    
+For l2, it lists every pass of the collection the settings name through NASA    
+Earthdata, from the first the collection holds to the newest, requests each pass
+data/swot/ does not hold yet from PO.DAAC's OPeNDAP service, asking for the     
+lines and the pixels within reach of a gauge of each variable its table reads,  
+and downloads whole from PO.DAAC's archive and cuts each pass the service does  
+not serve. It fetches the file the settings name first, the Expert file by      
+default, within reach_m of a gauge, and then the Unsmoothed file within         
+unsmoothed_reach_m, whose samples take the terms of each correction from the    
+Expert sample nearest them. Every request goes through the login tidemark login 
+earthdata saved, or through that command's prompt where none is saved.          
 
-Requests each pass data/swot/ does not hold yet from PO.DAAC's OPeNDAP service, 
-asking for its lines that cross the box around the gauges and keeping the       
-response as the pass's part, and downloads whole from PO.DAAC's archive and cuts
-each pass the service does not serve. Every request goes through the login      
-tidemark login earthdata saved, or through that command's prompt where none is  
-saved. The collection, the file each pass is read from, and the reach are the   
-ones the settings name.                                                         
+Where the Expert file's directory lacks a pass that began before the newest     
+release the repository has published, read through gh, it first downloads the   
+release's tar of the passes, checks it against the SHA-256 digest GitHub lists  
+for it, and moves each part it holds of a pass the directory lacks into place,  
+printing the release, how long ago it was published, and how many passes it     
+seeded, or why it seeded none. It seeds only a directory holding nothing yet or 
+recording the same fetch, so the seed empties nothing before the answer below.  
 
-Prints how many passes it listed, fetched, and kept, and how many samples it    
-wrote and where, and exits 1 when:                                              
+For l3, it lists every pass of AVISO's Level 3 Unsmoothed product on a track    
+whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed 
+file of a pass wherever one sits beside its forward file, and requests the lines
+and the pixels of each within reach through the server's DAP2 service with the  
+login tidemark login aviso saved, which only this level needs.                  
 
- • Earthdata lists no pass over the box around every gauge's reach              
- • A pass has to be fetched, no login is saved, and no terminal is attached to  
-   type one at                                                                  
- • Earthdata rejects the saved or the typed login                               
- • A pass fails to fetch, after the table is written from the rest
+It lists every file before it requests any pass, and where the passes still     
+missing come to a gigabyte or more, it names each file's passes, their size, and
+the time they take, then asks at the terminal whether to fetch them, which --yes
+answers ahead of time, and empties no directory before the answer. A fetch of   
+every file from nothing downloads about 9 GB, most of it the Level 3 passes. It 
+refuses outright where a file provider such as iCloud Drive syncs data/, which  
+would upload every pass.                                                        
 
+Prints, for each file of each level, how many passes it listed, fetched, and    
+kept, and how many samples it wrote and where, and exits 1 when:                
+
+ • A file provider syncs data/                                                  
+ • Earthdata lists no Level 2 pass, or AVISO's catalog no Level 3 pass, on the  
+   box around every gauge's reach, or AVISO's catalog does not answer           
+ • The fetch comes to a gigabyte or more, --yes is not set, and no terminal is  
+   attached to ask at                                                           
+ • A Level 2 pass has to be fetched, no login is saved, and no terminal is      
+   attached to type one at, or Earthdata rejects the login                      
+ • l3 is named and no AVISO+ login is saved                                     
+ • A pass fails to fetch, after its file's table is written from the rest       
+
+An answer of no at the prompt fetches nothing and exits 0.
+
+╭─ Arguments ──────────────────────────────────────────────────────────────────╮
+│ LEVELS  The levels to fetch, l2 for PO.DAAC's Level 2 product and l3 for     │
+│         AVISO's Level 3 Unsmoothed product, or none for l2 alone. [choices:  │
+│         l2, l3]                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
-│ --threads INT  The most requests in flight at once, which is every request   │
-│                the passes it fetches send where none is given.               │
+│ --threads INT  The most requests to PO.DAAC's OPeNDAP service or AVISO's     │
+│                DAP2 service in flight at once, which is one for each pass a  │
+│                file lacks where none is given.                               │
+│ --yes          Fetch without asking first, however large the fetch, which a  │
+│                fetch run without a terminal needs once it comes to a         │
+│                gigabyte. [default: False]                                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯

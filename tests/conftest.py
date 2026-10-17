@@ -18,9 +18,11 @@ from common.granules    import Archive, Service
 from common.releases    import Releasing, viewed
 from common.services    import Answered, Answering, Recorded
 from common.tasks       import ManifestWriter
+from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from functools          import partial
+from importlib          import import_module
 from netrc              import netrc
 from pathlib            import Path
 from pydantic           import BaseModel
@@ -564,6 +566,20 @@ def terminal(monkeypatch: MonkeyPatch, request: FixtureRequest):
         logins,
         "stdin",
         SimpleNamespace(isatty=lambda: getattr(request, "param", True))
+    )
+
+
+@fixture
+def threaded(monkeypatch: MonkeyPatch):
+    """
+    Settles every part a fetch keeps on threads in place of the pool of
+    processes the command opens, which serve the same calls without starting
+    a process.
+    """
+    monkeypatch.setattr(
+        import_module("tidemark.cli.fetch"),
+        "ProcessPoolExecutor",
+        ThreadPoolExecutor
     )
 
 

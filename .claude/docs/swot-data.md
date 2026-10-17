@@ -2,14 +2,14 @@
 
 This reference condenses the parts of AVISO's [DUACS Level-3 SWOT KaRIn User Handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) (*SALP-MU-P-EA-23629-CLS, Issue 3.2, product version 3.0*) that bear on comparing SWOT with a coastal gauge, so every teammate and every agent reads the variables, the corrections, and the quality flags the same way. It is read before any work that filters, corrects, or recombines a SWOT height, and before any prose that describes the Level 3 product a study read. Each statement names the handbook section or table it summarizes, and the few that rest on another source, such as JPL's Level 2 product description or the samples table's columns in `src/tidemark/swot/frames.py`, say so.
 
-*Tidemark* itself reads the Level 2 product, and **[The Satellite Passes](https://tidemark.fyi/sources/swot)** at `docs/pages/sources/swot.md` sets out which file, which passes, and which columns. This file covers the Level 3 product AVISO builds from the same Level 2 low rate product, in its Version C baselines up to cycle 32, pass 223, and in Version D after it, because the Severn Estuary studies the method draws on read it, and because the handbook's editing names the variables a coastal selection reads.
+*Tidemark* reads the Level 2 Expert and Unsmoothed files beside the Level 3 Unsmoothed product, and **[The Satellite Passes](https://tidemark.fyi/sources/swot)** at `docs/pages/sources/swot.md` sets out which files, which passes, and which columns. This file covers the Level 3 product AVISO builds from the same Level 2 low rate product, in its Version C baselines up to cycle 32, pass 223, and in Version D after it, because *Tidemark* fetches its Unsmoothed file, because the Severn Estuary studies the method draws on read it, and because the handbook's editing names the variables a coastal selection reads.
 
 ## Two Levels of One Measurement
 
 | **Level** | **Product** | **What It Reports** |
 |---|---|---|
-| Level 2 | `SWOT_L2_LR_SSH`, from PO.DAAC, the product *Tidemark* fetches | *Heights above the ellipsoid, with each correction and a quality flag per height as variables of their own, as `docs/pages/sources/swot.md` sets out* |
-| Level 3 | `SWOT_L3_LR_SSH`, from AVISO, built from Level 2 (*§2.1*) | *A sea surface height anomaly with the corrections applied, calibrated against the nadir altimeters, edited to one quality value per pixel, and offered denoised as a separate variable* |
+| Level 2 | `SWOT_L2_LR_SSH`, from PO.DAAC, whose Expert and Unsmoothed files *Tidemark* fetches | *Heights above the ellipsoid, with each correction and a quality flag per height as variables of their own, as `docs/pages/sources/swot.md` sets out* |
+| Level 3 | `SWOT_L3_LR_SSH`, from AVISO, built from Level 2 (*§2.1*), whose Unsmoothed file *Tidemark* fetches | *A sea surface height anomaly with the corrections applied, calibrated against the nadir altimeters, edited to one quality value per pixel, and offered denoised as a separate variable* |
 
 The handbook lists what Level 3 adds over Level 2 as research-grade upgrades, a multi-mission calibration consistent with the other altimeters, an experimental noise mitigation for the anomaly's derivatives, a ready-made editing procedure with KaRIn and the nadir altimeter blended into one image, and optional layers that can be blended with Level 2 fields (*§1*).
 
@@ -35,7 +35,7 @@ Version 3.0 reads a different Level 2 baseline in each period, per Table 1 (*§2
 | `PIC2` | *From 2024-10-15 to 2025-05-06, the end of the period falling at cycle 32, pass 223* |
 | `PID0` | *After that* |
 
-Each cycle and pass in Table 1 falls at the end of its period, a reading computed from the 21-day orbit's timing rather than stated in the table, and §5.15, written for the Unsmoothed product, confirms that the Level 2 data is `PGC0`, `PIC0`, or `PIC2` until cycle 32, pass 223, and `PID0` from then on, and that the switch changes `cross_track_distance` from a theoretical distance to the true one. Each baseline is a composite release identifier, the `crid` the samples table keeps, whose third character is the major release version according to JPL's [SWOT Science Data Products User Handbook](https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/web-misc/swot_mission_docs/D-109532_SWOT_UserHandbook_RevA_20250311_sig-final.pdf), so a Level 3 height before that switch rests on Version C, whereas *Tidemark* keeps the Version D file of every pass.
+Each cycle and pass in Table 1 falls at the end of its period, a reading computed from the 21-day orbit's timing rather than stated in the table, and §5.15, written for the Unsmoothed product, confirms that the Level 2 data is `PGC0`, `PIC0`, or `PIC2` until cycle 32, pass 223, and `PID0` from then on, and that the switch changes `cross_track_distance` from a theoretical distance to the true one. Each baseline is a composite release identifier, the `crid` the samples table keeps, whose third character is the major release version according to JPL's [SWOT Science Data Products User Handbook](https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/web-misc/swot_mission_docs/D-109532_SWOT_UserHandbook_RevA_20250311_sig-final.pdf), so a Level 3 height before that switch rests on Version C, whereas *Tidemark* keeps the Version D file of every Level 2 pass.
 
 ## The Standards
 
@@ -139,3 +139,16 @@ The known limitations in §4.4.1.2, §4.6, and §5 that reach a coastal gauge co
 - The files are served over AVISO's FTP and SFTP under `/swot_products/l3_karin_nadir/l3_lr_ssh/` and its THREDDS server, both with AVISO+ credentials (*§7*)
 - Table 5 gives `time` in seconds since 1950 and `cross_track_distance` in meters, whereas the Expert file's header in §6.1 gives seconds since 2000 and kilometers, so a reader takes the `units` attribute of the file in hand
 - A publication using the product includes the acknowledgment §1 gives, which names the dataset's DOI, [Basic](https://doi.org/10.24400/527896/A01-2023.017), [Expert](https://doi.org/10.24400/527896/A01-2023.018), [Technical](https://doi.org/10.24400/527896/A01-2025.009), or [Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003)
+
+## The AVISO License
+
+The [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf), Issue 20, effective 2026-08-10, governs every Level 3 file, and its terms bind what the repository carries and what the site publishes.
+
+| **Section** | **What It Says** | **What *Tidemark* Does** |
+|---|---|---|
+| §2.1 | *Anyone may reproduce and share the product, and produce and share what is adapted from it, for any purpose, under §3* | *Uses the product for the analysis and publishes what is computed from it* |
+| §3.2 | *The original, unmodified product is never shared through an operational platform meant for onward mass distribution, such as a web portal, a public API, or cloud data infrastructure, without CNES's written authorization, whereas internal use, a backup, sharing with a defined set of collaborators on the project, and the figures and supplementary data of a publication stay free* | *Keeps every Level 3 part and samples table under the gitignored `data/`, and never commits a Level 3 value, a test fixture cut from a real file included, nor carries one on the site, in a release asset, or in a workflow's cache, reading a part kept line for line with its values unchanged as the original product, the cautious reading where the license leaves open whether a subset counts as a modified product* |
+| §3.1 | *Sharing the product or anything adapted from it identifies AVISO as producer and CNES as licensor, cites the product's name and DOI, links the license, and says whether the material was modified* | *Credits every page, figure, and README section that uses a Level 3 value with the Unsmoothed DOI, AVISO, CNES, a link to the license, and a statement that the project modified the data* |
+| §2.6 | *Nothing implies that CNES, AVISO, or a producer connects with, sponsors, or endorses the use* | *Names AVISO and CNES only as the producer and the licensor* |
+| §7.3 | *A licensee's staff and students comply with the license* | *Each teammate registers an AVISO+ account of their own and saves it through `mise run data:login:aviso`* |
+

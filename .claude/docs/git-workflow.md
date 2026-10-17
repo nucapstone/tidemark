@@ -179,6 +179,40 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
    gh pr view <PR_NUMBER> --repo nucapstone/tidemark --json milestone,labels,assignees
    ```
 
+7. Write the ⚓ Files to Review section above Related Issues, or at the end of a body carrying none, as the weekly bump's does, linking each file the pull request changes under `src/` and `pyproject.toml` to its diff on the Files tab, whose anchor GitHub forms as `diff-` followed by the SHA-256 of the file's path. The script reads the body and the changed files back from GitHub into a fresh scratch file from `mktemp /tmp/tidemark-<N>-pr-body.XXXXXX`, replaces a section an earlier run wrote rather than adding a second, and leaves the section out where the pull request changes none of those files:
+
+   ```bash
+   python3 - <PR_NUMBER> /tmp/tidemark-<N>-pr-body.<suffix> <<'PY'
+   import hashlib, subprocess, sys
+   number, out = sys.argv[1:]
+   def gh(*args):
+       return subprocess.run(['gh', *args], capture_output=True, text=True, check=True).stdout
+   anchor  = '#' * 3
+   heading = f'{anchor} ⚓ Files to Review'
+   related = f'{anchor} 🪢 Related Issues'
+   changed = gh('api', '--paginate', f'repos/nucapstone/tidemark/pulls/{number}/files', '--jq', '.[].filename')
+   paths   = sorted(path for path in changed.splitlines() if path.startswith('src/') or path == 'pyproject.toml')
+   links   = [f'- [`{path}`](https://github.com/nucapstone/tidemark/pull/{number}/files#diff-{hashlib.sha256(path.encode()).hexdigest()})' for path in paths]
+   text    = gh('pr', 'view', number, '--repo', 'nucapstone/tidemark', '--json', 'body', '--jq', '.body').rstrip()
+   if heading in text:
+       start = text.index(heading)
+       end   = text.find(related, start)
+       text  = text[:start].rstrip().removesuffix('---').rstrip() + (f'\n\n---\n\n{text[end:]}' if end != -1 else '')
+   if links:
+       section = '\n'.join([heading, '', *links])
+       text    = text.replace(related, f'{section}\n\n---\n\n{related}', 1) if related in text else f'{text}\n\n---\n\n{section}'
+   open(out, 'w').write(f'{text}\n')
+   PY
+   ```
+
+   Then lint the body, replace the pull request's with it, and rename the file to end in `.junk`:
+
+   ```bash
+   mise run drafts:lint /tmp/tidemark-<N>-pr-body.<suffix>
+   gh pr edit <PR_NUMBER> --repo nucapstone/tidemark --body-file /tmp/tidemark-<N>-pr-body.<suffix>
+   mv /tmp/tidemark-<N>-pr-body.<suffix> /tmp/tidemark-<N>-pr-body.<suffix>.junk
+   ```
+
 | **Detail** | **Why It Is Load-Bearing** |
 |---|---|
 | The title is single-quoted | *It backticks its code tokens, which a double-quoted shell string reads as command substitution* |
