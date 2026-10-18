@@ -1,12 +1,18 @@
 // @vitest-environment happy-dom
-import { type DOMWrapper }  from '@vue/test-utils'
-import { describe, expect } from 'vitest'
+import { type DOMWrapper, type VueWrapper } from '@vue/test-utils'
+import { describe, expect }                 from 'vitest'
 
 import * as catalog                       from '../../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }                        from '../../../../lib/shared/catalog/schemas.ts'
+import { sites }                          from '../../../../lib/shared/gauges/stations.ts'
 import { ColumnChart }                    from '../../../../theme/components/catalog/chart.ts'
 import { MACHIAS, chipOf, dotOf, placed } from '../../../common/catalog.ts'
 import { browser, test }                  from '../../../common/mounting.ts'
+
+/**
+ * The reading the card's foot shows, of every reading its stack holds.
+ */
+const footOf = (figure: VueWrapper) => figure.get('.tm-catalog-foot .tm-stack-now')
 
 /**
  * What a row of the card's key reads, its value or the word naming its gauges,
@@ -119,9 +125,9 @@ describe('the row of gauges along the coast', () => {
     const figure = placed()
     const dot    = dotOf(figure, 'NWLON_8410140')
     await dot.trigger('click')
-    expect([dot.attributes('aria-pressed'), figure.get('.tm-catalog-held-stamp').text()]).toStrictEqual(['true', 'Held'])
+    expect([dot.attributes('aria-pressed'), footOf(figure).get('.tm-catalog-held-stamp').text()]).toStrictEqual(['true', 'Held'])
     await dot.trigger('click')
-    expect([dot.attributes('aria-pressed'), figure.find('.tm-catalog-held-stamp').exists()]).toStrictEqual(['false', false])
+    expect([dot.attributes('aria-pressed'), footOf(figure).find('.tm-catalog-held-stamp').exists()]).toStrictEqual(['false', false])
   })
 
   test('lets a pier go on a press of either of its sensors once one is held', async () => {
@@ -135,9 +141,9 @@ describe('the row of gauges along the coast', () => {
   test('points at a gauge the keyboard’s focus stops on, and at none once it leaves', async () => {
     const figure = placed()
     await dotOf(figure, 'NWLON_8410140').trigger('focus')
-    expect(figure.get('.tm-catalog-town-name').text()).toBe('Eastport')
+    expect(footOf(figure).get('.tm-catalog-town-name').text()).toBe('Eastport')
     await dotOf(figure, 'NWLON_8410140').trigger('blur')
-    expect(figure.find('.tm-catalog-town-name').exists()).toBe(false)
+    expect(footOf(figure).find('.tm-catalog-town-name').exists()).toBe(false)
   })
 })
 
@@ -145,23 +151,35 @@ describe('the card’s foot', () => {
   test('says which gauges hold the column at rest', async () => {
     const figure = placed()
     await chipOf(figure, 'retired').trigger('click')
-    expect(figure.get('.tm-catalog-foot').text()).toBe(catalog.whoHolds('retired'))
+    expect(footOf(figure).text()).toBe(catalog.whoHolds('retired'))
   })
 
   test('names the gauge in focus beside what each sensor there holds, or the word empty', async () => {
     const figure = placed()
     await chipOf(figure, 'sensor').trigger('click')
     await dotOf(figure, MACHIAS[0]!).trigger('pointerenter')
-    expect(figure.get('.tm-catalog-foot').text()).toBe(`${catalog.placeOf(MACHIAS[0]!)}radarultrasonic`)
+    expect(footOf(figure).text()).toBe(`${catalog.placeOf(MACHIAS[0]!)}radarultrasonic`)
     await chipOf(figure, 'retired').trigger('click')
-    expect(figure.get('.tm-catalog-foot').text()).toBe(`${catalog.placeOf(MACHIAS[0]!)}emptyempty`)
+    expect(footOf(figure).text()).toBe(`${catalog.placeOf(MACHIAS[0]!)}emptyempty`)
   })
 
   test('sets a value of its own at nearly every gauge apart from a value many gauges share', async () => {
     const figure = placed()
     await chipOf(figure, 'station').trigger('click')
     await dotOf(figure, 'NWLON_8410140').trigger('pointerenter')
-    expect(figure.find('.tm-catalog-foot .tm-catalog-said').text()).toBe('NWLON_8410140')
+    expect(footOf(figure).find('.tm-catalog-said').text()).toBe('NWLON_8410140')
+  })
+
+  test('stands a reading for each place, pointed at and held, behind the rest line, whichever it shows', async () => {
+    const figure   = placed()
+    const every    = sites().flatMap(([one]) => [false, true].map(held => [held, catalog.placeOf(one!.station)]))
+    const readings = (): [boolean, string][] => figure.findAll('.tm-catalog-foot .tm-stack-layer').slice(1)
+      .map(layer => [layer.find('.tm-catalog-held-stamp').exists(), layer.get('.tm-catalog-town-name').text()])
+    await chipOf(figure, 'retired').trigger('click')
+    const resting = readings()
+    await dotOf(figure, MACHIAS[0]!).trigger('click')
+    expect(figure.get('.tm-catalog-foot .tm-stack-layer').text()).toBe(catalog.whoHolds('retired'))
+    expect([resting, readings()]).toStrictEqual([every, every])
   })
 })
 

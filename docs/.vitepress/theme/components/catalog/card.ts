@@ -3,6 +3,7 @@ import { type PropType, type Ref, type VNode, computed, defineComponent, h, ref 
 
 import * as catalog        from '../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }         from '../../../lib/shared/catalog/schemas.ts'
+import { sites }           from '../../../lib/shared/gauges/stations.ts'
 import { Stack }           from '../../controls/stack.ts'
 import { iconed }          from '../gauges/glyph.ts'
 import { ColumnChart }     from './chart.ts'
@@ -13,6 +14,12 @@ import type { Inspection } from './inspection.ts'
  * stands, so a pier with two sensors stands out whole.
  */
 type Focus = ReadonlySet<string>
+
+/**
+ * The first gauge at each place a gauge stands, which the foot reads each
+ * place by, since every gauge standing there reads the same.
+ */
+const PLACES = sites().map(site => site[0]!.station)
 
 /**
  * The gauges in a row along the coast, west to east, the one in focus grown
@@ -99,32 +106,37 @@ function dot(station: string, one: catalog.Value, at: number, here: boolean, ins
 
 /**
  * The foot: which gauges hold the column, or the gauge in focus by name with
- * what it holds, stamped while a reader holds it.
+ * what it holds, stamped while a reader holds it. Every reading it can give,
+ * the place of each gauge pointed at and held, stands in one stack, so the
+ * well keeps the height of the tallest and the card never moves as a reader
+ * points from gauge to gauge.
  */
 function foot(inspection: Inspection): VNode {
+  const shown = inspection.shown.value
   const gauge = inspection.gauge.value
-  return h('div', { class: 'tm-card-well tm-catalog-foot' }, gauge
-    ? h('p', { class: ['tm-catalog-reading-line', 'tm-catalog-pointed'] }, [
-      inspection.pinned.value === gauge ? h('span', { class: 'tm-stamp tm-catalog-held-stamp' }, 'Held') : null,
-      h('span', { class: 'tm-catalog-town-name' }, catalog.placeOf(gauge)),
-      ...heldHere(inspection.shown.value, gauge)
-    ])
-    : h('p', { class: 'tm-catalog-reading-line' }, catalog.whoHolds(inspection.shown.value)))
+  return h('div', { class: 'tm-card-well tm-catalog-foot' }, h(Stack, {
+    class : 'tm-catalog-readings',
+    shown : gauge === null ? '' : keyOf(gauge, inspection.pinned.value === gauge)
+  }, () => [
+    h('p', { class: 'tm-catalog-reading-line', key: '' }, catalog.whoHolds(shown)),
+    ...PLACES.flatMap(station => [false, true].map(held => reading(shown, station, held)))
+  ]))
 }
 
 /**
  * What the column `name` holds at each gauge standing where `station` stands,
- * its swatch in that value's hue, or the word empty.
+ * or the word empty, each beside its swatch in that value's hue so the two
+ * wrap onto a line together.
  */
 function heldHere(name: string, station: string): VNode[] {
   const { each, values } = catalog.valuesOf(name)
-  return catalog.siteOf(station).flatMap(one => {
+  return catalog.siteOf(station).map(one => {
     const value = catalog.valueAt(one, name)
     const found = values[catalog.indexAt(one, name)]!
-    return [
+    return h('span', { class: 'tm-catalog-held-one' }, [
       h('span', { 'aria-hidden': 'true', 'class': ['tm-catalog-swatch', ...hollow(found)], 'style': { '--tm-catalog-hue': found.hue } }),
       value === null ? h('i', { class: 'tm-catalog-none' }, 'empty') : h('span', { class: each ? 'tm-catalog-said' : 'tm-catalog-value' }, value)
-    ]
+    ])
   })
 }
 
@@ -158,6 +170,12 @@ function key(inspection: Inspection, focus: Focus, compact: boolean): VNode {
 }
 
 /**
+ * The key of the foot's reading of the place `station` stands, held or only
+ * pointed at.
+ */
+const keyOf = (station: string, held: boolean): string => `${catalog.siteOf(station)[0]}${held ? ' held' : ''}`
+
+/**
  * What a mark takes to set `held` to `value` while a reader points at it or
  * the focus rests on it, and to clear it once they leave.
  */
@@ -167,6 +185,17 @@ const reaches = <T>(held: Ref<T | null>, value: T): Record<string, () => void> =
   onPointerenter : () => { held.value = value },
   onPointerleave : () => { held.value = null }
 })
+
+/**
+ * The foot's reading of the place `station` stands, by name beside what the
+ * column `name` holds there, stamped where a reader holds it.
+ */
+const reading = (name: string, station: string, held: boolean): VNode =>
+  h('p', { class: ['tm-catalog-reading-line', 'tm-catalog-pointed'], key: keyOf(station, held) }, [
+    held ? h('span', { class: 'tm-stamp tm-catalog-held-stamp' }, 'Held') : null,
+    h('span', { class: 'tm-catalog-town-name' }, catalog.placeOf(station)),
+    ...heldHere(name, station)
+  ])
 
 /**
  * How many gauges hold a value in the column `name`, as a ring of every gauge

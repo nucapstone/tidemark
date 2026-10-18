@@ -558,12 +558,16 @@
 
 .tm-catalog-row-here { color: var(--vp-c-text-1); }
 
-/* The foot, saying who holds the column or what the gauge in focus holds, in the room of two lines and
-   the gap between them, since a gauge's longest name wraps. */
+/* The foot, saying who holds the column or what the gauge in focus holds, each reading in the room of
+   two lines and the gap between them, since a gauge's longest name wraps, so the well stands one height
+   whichever column is shown. Its readings stand in one stack, and it cuts straight to the one reached,
+   since a fade between two readings dips to nothing on every move. */
 .tm-catalog-foot {
   padding    : 12px 22px 10px;
   border-top : var(--tm-hairline);
 }
+
+.tm-catalog-readings .tm-stack-layer { transition-property: none; }
 
 .vp-doc .tm-catalog-reading-line {
   display       : flex;
@@ -578,6 +582,14 @@
   color         : var(--vp-c-text-2);
 
   .tm-catalog-swatch { align-self: center; }
+}
+
+/* A value the gauge in focus holds keeps its swatch beside it, wrapping onto a line together. */
+.tm-catalog-held-one {
+  display     : inline-flex;
+  align-items : baseline;
+  gap         : 8px;
+  min-width   : 0;
 }
 
 .tm-catalog-town-name {
@@ -623,12 +635,20 @@
   border-radius : 6px;
 
   .tm-catalog-reading-line {
-    min-height  : 3lh;
     font-size   : 14px;
     line-height : 1.45;
   }
 
-  .tm-catalog-town-name { font-size: 16px; }
+  /* A gauge's name takes a line of its own, cut short where it runs long, so no reading stands taller
+     than the line saying who holds the column. */
+  .tm-catalog-town-name {
+    flex          : 1 1 100%;
+    min-width     : 0;
+    overflow      : hidden;
+    font-size     : 16px;
+    white-space   : nowrap;
+    text-overflow : ellipsis;
+  }
 }
 
 /* A pin the column leaves empty keeps a hollow, broken seat and a quiet mark, and a pin holding a value
@@ -769,6 +789,9 @@
 
   .tm-catalog-foot { padding: 10px 15px; }
 
+  /* A reading keeps the room of three lines here, since a long value wraps onto a third. */
+  .vp-doc .tm-catalog-reading-line { min-height: calc(3lh + 8px); }
+
   .tm-catalog-gauge {
     width  : 8px;
     height : 8px;
@@ -778,7 +801,7 @@
 
   .vp-doc .tm-catalog-row { padding-bottom: 4px; }
 
-  /* A held gauge's name shares the stamp's line, cut short where it runs long, so the foot keeps its two lines. */
+  /* A held gauge's name shares the stamp's line, cut short where it runs long. */
   .tm-catalog-pointed .tm-catalog-town-name {
     flex          : 1 1 0;
     min-width     : 0;
