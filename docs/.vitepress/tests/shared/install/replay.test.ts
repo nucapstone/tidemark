@@ -22,9 +22,13 @@ const timeOf = (one: replay.Command): string | null => one.seconds === null ? nu
 /**
  * Each command the replay runs, in the order it starts running them.
  */
-const runs = (laid: replay.Laid): string[] => laid.beats
-  .filter((beat, at) => beat.moment.running && !laid.beats[at - 1]?.moment.running)
-  .map(beat => replay.COMMANDS[beat.moment.typing]!.command)
+const runs = (laid: replay.Laid): string[] => starts(laid).map(at => replay.COMMANDS[laid.beats[at]!.moment.typing]!.command)
+
+/**
+ * The beat each command starts running on, in the order the replay runs them.
+ */
+const starts = (laid: replay.Laid): number[] => [...laid.beats.keys()]
+  .filter(at => laid.beats[at]!.moment.running && !laid.beats[at - 1]?.moment.running)
 
 describe('the commands the replay types', () => {
   it('types the installer a Mac takes ahead of each command the page’s block gives', () => {
@@ -99,9 +103,11 @@ describe('the replay’s pace', () => {
 
   it('waits before each command’s first line as long as it took, inside the bounds it is held to', () => {
     const pace    = { ...replay.PACE, least: 1, most: 60_000 }
-    const printed = replay.COMMANDS.filter(one => one.printed.length > 0)
-    expect(printed.map(one => firstWait(one, pace)).filter(wait => !replay.laid(0, NOTE, pace).beats.some(beat =>
-      beat.wait === wait))).toStrictEqual([])
+    const paced   = replay.laid(0, NOTE, pace)
+    const firsts  = starts(paced).map(at => paced.beats[at + 1]!.wait)
+    const printed = replay.COMMANDS.map(one => one.printed.length > 0)
+    expect(firsts.filter((_, step) => printed[step]))
+      .toStrictEqual(replay.COMMANDS.filter(one => one.printed.length > 0).map(one => firstWait(one, pace)))
   })
 
   it('cuts the wait before the longest command’s first line to the most any beat waits', () => {

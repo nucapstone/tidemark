@@ -545,8 +545,8 @@
 
 /* The card naming a hovered or previewed place, its title in the display face over its passes per
    cycle, on an opaque ground so the words show against the half swaths. Its width is capped to the
-   room on its side of the dot, which in the network view stops 12 px short of the key's marks, so a
-   long title wraps rather than running under the key. */
+   room on its side of the dot, 8 px short of the map's edge, and in the network view a further 12 px
+   short of the key's inset and marks, so a long title wraps rather than running under the key. */
 .tm-ring-tag {
   position       : absolute;
   top            : var(--tm-ring-y);

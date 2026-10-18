@@ -116,6 +116,17 @@ describe('the widths the sheets switch at', () => {
   })
 })
 
+describe('the specificity one rule outranks another by', () => {
+  it.each([
+    ['.a.b', '.a', true], ['.a', '.b', false], [':where(.a.b) .c', '.d', false], [':not(.a.b)', '.c', true],
+    [':is(.a, #b)', '.c.d.e', true], [':has(.a.b)', '.c', true], ['a::before', 'a', true],
+    ['li:nth-child(2n of .a)', 'li.b', true], ['.x, #y', '.p.q', true]
+  ])('counts %s against %s as Selectors Level 4 does', (ours, theirs, wins) => {
+    const [one, other] = Sheet.read(`${ours} { a: b } ${theirs} { c: d }`).rules
+    expect(one!.outranks(other!)).toBe(wins)
+  })
+})
+
 describe('the motion the sheets set', () => {
   it('takes every duration from the timing record, so reduced motion reaches each one', () => {
     expect(SHEETS.times).toStrictEqual([])

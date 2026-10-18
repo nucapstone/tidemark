@@ -170,6 +170,14 @@ describe('the card’s foot', () => {
     expect(footOf(figure).find('.tm-catalog-said').text()).toBe('NWLON_8410140')
   })
 
+  test('keeps each value the gauge in focus holds beside its own swatch', async () => {
+    const figure = placed()
+    await chipOf(figure, 'sensor').trigger('click')
+    await dotOf(figure, MACHIAS[0]!).trigger('pointerenter')
+    expect(footOf(figure).findAll('.tm-catalog-held-one').map(one => [one.find('.tm-catalog-swatch').exists(), one.text()]))
+      .toStrictEqual([[true, 'radar'], [true, 'ultrasonic']])
+  })
+
   test('stands a reading for each place, pointed at and held, behind the rest line, whichever it shows', async () => {
     const figure   = placed()
     const every    = sites().flatMap(([one]) => [false, true].map(held => [held, catalog.placeOf(one!.station)]))

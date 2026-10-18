@@ -57,8 +57,15 @@ const specificityOf = (selector: Selector): Specificity => selector.map(part => 
   if (part.type === 'class' || part.type === 'attribute') return [0, 1, 0] as Specificity
   if (part.type === 'type' || part.type === 'pseudo-element') return [0, 0, 1] as Specificity
   if (part.type !== 'pseudo-class' || part.kind === 'where') return [0, 0, 0] as Specificity
+  if ('of' in part && part.of) return added([0, 1, 0], mostOf(part.of.map(specificityOf)))
   return 'selectors' in part ? mostOf(nestedIn(part).map(specificityOf)) : [0, 1, 0] as Specificity
-}).reduce<Specificity>(([a, b, c], [x, y, z]) => [a + x, b + y, c + z], [0, 0, 0])
+}).reduce<Specificity>(added, [0, 0, 0])
+
+/**
+ * Two counts of specificity summed, ids to ids, classes to classes, and element
+ * types to element types.
+ */
+const added = ([a, b, c]: Specificity, [x, y, z]: Specificity): Specificity => [a + x, b + y, c + z]
 
 /**
  * How far `one` stands above `other` in specificity, comparing ids first,
@@ -81,6 +88,15 @@ const statesOf = (selector: Selector): string[] => selector.flatMap(part => {
   if (part.type !== 'pseudo-class' || part.kind === 'not') return []
   return 'selectors' in part ? nestedIn(part).flatMap(statesOf) : [part.kind]
 })
+
+/**
+ * Every state a `:not()` in a selector asks an element to lack, such as
+ * `hover`.
+ */
+const unwantedBy = (selector: Selector): string[] => selector.flatMap(part =>
+  part.type === 'pseudo-class' && part.kind === 'not'
+    ? nestedIn(part).flatMap(statesOf)
+    : nestedIn(part).flatMap(unwantedBy))
 
 /**
  * One style rule, read once, as its selectors, the classes they ask an element
@@ -124,7 +140,8 @@ export class StyleRule {
 
   /**
    * Whether the rule's most specific selector outranks every selector of
-   * `other`, so its declarations win where both rules match one element.
+   * `other`, so its declarations win where that selector and any of `other`'s
+   * match one element.
    */
   outranks(other: StyleRule): boolean {
     const [ours, theirs] = [this, other].map(rule => mostOf(rule.selectors.map(specificityOf)))
@@ -158,5 +175,13 @@ export class StyleRule {
       .flatMap(compoundsOf)
       .filter(compound => classesOf(compound).includes(on))
       .flatMap(statesOf)
+  }
+
+  /**
+   * Every state a `:not()` in a selector of the rule asks an element to lack,
+   * such as `hover`.
+   */
+  get unwanted(): string[] {
+    return this.selectors.flatMap(unwantedBy)
   }
 }

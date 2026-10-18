@@ -26,8 +26,8 @@ const narrowing = (sheet: Sheet, ...names: string[]): StyleRule => sheet.rules.f
 describe('the task’s line in the command’s block', () => {
   it('shrinks to the room its row leaves, outranking the full width VitePress holds the code of a block to', () => {
     const [ours, theirs] = [narrowing(LINE, 'tm-command-task-line'), narrowing(DOC, 'code')]
-    expect([ours.declared.find(one => one.name === 'min-width')!.values,
+    expect([ours.declared.find(one => one.name === 'min-width')!.values, ours.declared.find(one => one.name === 'text-overflow')?.values,
       theirs.declared.find(one => one.name === 'min-width')!.percent, ours.outranks(theirs)])
-      .toStrictEqual([['0px'], 100, true])
+      .toStrictEqual([['0px'], ['ellipsis'], 100, true])
   })
 })
