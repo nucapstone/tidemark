@@ -291,9 +291,10 @@ class PipelineConfig(
     """
     The file a Level 2 fetch reads for every pass ahead of the Unsmoothed
     file, among the four the collection holds, or the Unsmoothed file alone
-    where it names that one. The default is the Expert file, which carries
-    every variable the Basic and WindWave files hold beside the terms of
-    each correction applied to it.
+    where it names that one, and whose parts the `tracks` step reads each
+    nadir track from. The default is the Expert file, which carries every
+    variable the Basic and WindWave files hold beside the terms of each
+    correction applied to it.
     """
 
     collection_version: Identifier = "D"

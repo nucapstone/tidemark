@@ -8,11 +8,11 @@ The passes come from PO.DAAC's [SWOT Level 2 KaRIn Low Rate Sea Surface Height](
 
 The Expert file takes every pass whose footprint crosses a box drawn around the 50 km reach of every gauge in the [station catalog](stations.md), a retired gauge included, so a retirement never changes which passes are kept, from the first pass the archive holds to the newest. That reach is the [setting](../methods/graph.md#every-setting-declared-once) `reach-m`, and the two products on the 250 meter grid keep their samples within the same 50 km, the setting `unsmoothed-reach-m`, both chosen from the radii [The Moving Water](../studies/water.md#its-measured-size) sets out. That grid holds 64 times as many samples as the 2 km one over the same water, so a reach of 50 km keeps about 211,000 Unsmoothed samples of a pass on cycle 52 and a table of more than 100 million rows over the mission, which the fetch writes one pass at a time, as [The Samples Table](#the-samples-table) sets out. The search radius `radius-m` can be no wider than either reach.
 
-| **Product** | **Served By** | **Grid** | **Reach** | **A Part** | **Lands In** |
-|---|---|---|---|---|---|
-| Level 2 Expert | *PO.DAAC's OPeNDAP service* | 2 km | 50 km | *About 0.2 MB* | `data/swot/SWOT_L2_LR_SSH_D/Expert/` |
-| Level 2 Unsmoothed | *PO.DAAC's OPeNDAP service* | 250 m | 50 km | *About 3.7 MB* | `data/swot/SWOT_L2_LR_SSH_D/Unsmoothed/` |
-| Level 3 Unsmoothed | *AVISO's DAP2 service* | 250 m | 50 km | *About 2.2 MB* | `data/swot/SWOT_L3_LR_SSH/Unsmoothed/` |
+| **Product** | **Served By** | **Grid** | **Reach** | **A Part** |
+|---|---|---|---|---|
+| Level 2 Expert | *PO.DAAC's OPeNDAP service* | 2 km | 50 km | *About 0.2 MB* |
+| Level 2 Unsmoothed | *PO.DAAC's OPeNDAP service* | 250 m | 50 km | *About 3.7 MB* |
+| Level 3 Unsmoothed | *AVISO's DAP2 service* | 250 m | 50 km | *About 2.2 MB* |
 
 The passes up to 2023-07-10 follow the daily orbit SWOT flew in its first months, only one of whose tracks reaches the gauges, and the passes from 2023-07-28 on follow the 21-day orbit [The Satellite’s Reading](../studies/satellite.md) describes. The two orbits number their passes on schemes of their own, so a pass number names a track only beside its orbit, and the mission's user handbook tells them apart by cycle, the 21-day orbit running from cycle 1 to 399 and the daily orbit from 400 to 578.
 
@@ -33,7 +33,7 @@ A pass is half an orbit, running from the far south of the satellite's track to 
 - Each part is the NetCDF-4 file the service writes for that window, holding each variable the tables read that the pass's [DAP4](https://opendap.github.io/dap4-specification/DAP4.html) metadata response names and every global attribute the whole pass carries. The service answers one run of lines and one run of pixels for each group a request, so a part holds each run from its first line or pixel to its last.
 - A pass whose record names no address on the service, or one the service answers with a 404, downloads whole from PO.DAAC's archive instead and is cut to the same window and the same variables, so a directory holding parts of both kinds writes the same samples table.
 - A pass the archive lists over the box on a track with no line crossing it is kept as a file holding no line, cut from the pass's first line, so the next fetch does not request it again.
-- The passes land in the directory the table above names for their file, one file per pass under the archive's name for it, beside a `manifest.json` recording the collection, the file, the reach, the box, and the variables each part keeps. A gauge the catalog gains inside the box leaves that manifest as it was, so the next fetch requests nothing and writes the table again with the new gauge's samples, whereas a gauge outside it widens the box, which, like a change of reach or a table reading another variable, empties the directory once the fetch starts, so the next fetch requests every pass again.
+- The passes land beside their file's samples table, whose path under `data/swot/` heads it in [The Samples Table](#the-samples-table), one file per pass under the archive's name for it, with a `manifest.json` recording the collection, the file, the reach, the box, and the variables each part keeps. A gauge the catalog gains inside the box leaves that manifest as it was, so the next fetch requests nothing and writes the table again with the new gauge's samples, whereas a gauge outside it widens the box, which, like a change of reach or a table reading another variable, empties the directory once the fetch starts, so the next fetch requests every pass again.
 - A pass the archive has since made a newer file of loses the part kept from its older file, so no pass is read twice.
 
 ## Fetching the Passes
@@ -53,7 +53,7 @@ AVISO serves the Level 3 product from its [THREDDS server](https://tds-odatis.av
 
 - The server delivers in proportion to the requests in flight, from 0.23 MB a second for one to 7.7 MB for 64, so the fetch requests 64 passes at once by default, with the login [`mise run data:login:aviso`](../reproduce/clone.md#save-the-aviso-login) saves.
 - Every request goes through a session the fetch holds over HTTPS alone, with pydap reading each answer, since pydap's own client retries a failed connection over plain HTTP, which would send the login unencrypted.
-- Each part keeps the variables the samples table reads as the product stores them, compressed with deflate as the product's own files are, and lands in the directory [The Passes Kept](#the-passes-kept) names, written under a `.partial` directory first, so a fetch stopped partway leaves nothing behind.
+- Each part keeps the variables the samples table reads as the product stores them, compressed with deflate as the product's own files are, and lands beside the Level 3 samples table, whose path heads it in [The Samples Table](#the-samples-table), written under a `.partial` directory first, so a fetch stopped partway leaves nothing behind.
 - A part whose file the catalog no longer lists is removed, as a Level 2 part is once the archive makes a newer file of its pass.
 
 The [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf) lets anyone use and share the product and what is made from it, provided the source is credited, and forbids sharing the original files unmodified through a platform meant for onward distribution, such as a web portal, a public API, or a cloud store, without the written authorization of CNES (*§3.2*). The parts therefore stay under `data/`, which git ignores, and no Level 3 value reaches this site, a release, or a workflow's cache, whereas a figure or a statistic computed from them is published credited to the product, AVISO and CNES, the dataset's DOI, and the license, with a statement that the data were modified (*§3.1*), and implying no endorsement by either (*§2.6*).

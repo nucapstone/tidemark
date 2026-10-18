@@ -98,7 +98,7 @@ describe('the replay’s pace', () => {
   })
 
   it('waits before each command’s first line as long as it took, inside the bounds it is held to', () => {
-    const pace    = { ...replay.PACE, least: 111, most: 999 }
+    const pace    = { ...replay.PACE, least: 1, most: 60_000 }
     const printed = replay.COMMANDS.filter(one => one.printed.length > 0)
     expect(printed.map(one => firstWait(one, pace)).filter(wait => !replay.laid(0, NOTE, pace).beats.some(beat =>
       beat.wait === wait))).toStrictEqual([])
@@ -107,7 +107,7 @@ describe('the replay’s pace', () => {
   it('cuts the wait before the longest command’s first line to the most any beat waits', () => {
     const longest = Math.max(...replay.COMMANDS.map(one => Number(one.seconds)))
     expect([longest * 1000 > replay.PACE.most, Math.max(...laid.beats.map(beat => beat.wait))])
-      .toStrictEqual([true, replay.PACE.most])
+      .toStrictEqual([true, 3200])
   })
 })
 

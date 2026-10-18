@@ -164,14 +164,15 @@
 
 .tm-install-time { color: var(--vp-c-text-2); }
 
+/* Copy stays rendered while it is clear, so the keyboard's focus still reaches it and shows it. */
 @media (hover: hover) {
-  .tm-install-command .tm-install-copy { display: none; }
-
-  .tm-install-command:is(:hover, :focus-within) {
-    .tm-install-copy { display: inline-block; }
-
-    .tm-install-time { display: none; }
+  .tm-install-command:not(:hover, :focus-within) .tm-install-copy {
+    position : absolute;
+    right    : 0;
+    opacity  : 0;
   }
+
+  .tm-install-command:is(:hover, :focus-within) .tm-install-time { display: none; }
 }
 
 /* The control that plays the install again stands quiet at the bar's right end, an arrow turning back on

@@ -554,8 +554,8 @@
 
 .tm-mark-key-mark svg {
   display : block;
-  width   : 18px;
-  height  : 18px;
+  width   : var(--tm-key-mark);
+  height  : var(--tm-key-mark);
 }
 
 .tm-mark-key-name {

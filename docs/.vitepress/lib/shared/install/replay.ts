@@ -93,9 +93,9 @@ export const COMMANDS: readonly Command[] = [
 ]
 /**
  * How the replay paces itself, each step waiting before its first line as
- * long as it took on the Mac it was captured on, cut to 3.2 s, so the run
- * that builds the environment does not hold the screen still for half a
- * minute.
+ * long as it took on the Mac it was captured on, held to at least 0.12 s and
+ * cut to 3.2 s, so the run that builds the environment does not hold the
+ * screen still for half a minute.
  */
 export const PACE: Pace = {
   each   : 40,

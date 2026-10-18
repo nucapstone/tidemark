@@ -9,6 +9,8 @@ export interface Matched {
 
 type Styled = Extract<Rule, { type: 'style' }>['value']
 
+type Specificity = [number, number, number]
+
 /**
  * Every class a selector asks an element to carry, leaving out those a `:not()`
  * asks it to lack.
@@ -43,6 +45,33 @@ const compoundsOf = (selector: Selector): Selector[] => {
   const cuts = [-1, ...selector.flatMap((part, at) => part.type === 'combinator' ? [at] : []), selector.length]
   return cuts.slice(1).map((cut, at) => selector.slice(cuts[at]! + 1, cut))
 }
+
+/**
+ * How specific a selector is, as its count of ids, of classes, attributes, and
+ * states, and of element types, where a `:not()`, an `:is()`, or a `:has()`
+ * counts as its most specific argument and a `:where()` counts nothing, as
+ * Selectors Level 4 sets out.
+ */
+const specificityOf = (selector: Selector): Specificity => selector.map(part => {
+  if (part.type === 'id') return [1, 0, 0] as Specificity
+  if (part.type === 'class' || part.type === 'attribute') return [0, 1, 0] as Specificity
+  if (part.type === 'type' || part.type === 'pseudo-element') return [0, 0, 1] as Specificity
+  if (part.type !== 'pseudo-class' || part.kind === 'where') return [0, 0, 0] as Specificity
+  return 'selectors' in part ? mostOf(nestedIn(part).map(specificityOf)) : [0, 1, 0] as Specificity
+}).reduce<Specificity>(([a, b, c], [x, y, z]) => [a + x, b + y, c + z], [0, 0, 0])
+
+/**
+ * How far `one` stands above `other` in specificity, comparing ids first,
+ * then classes, then element types, below zero where it stands under it.
+ */
+const compared = (one: Specificity, other: Specificity): number =>
+  one[0] - other[0] || one[1] - other[1] || one[2] - other[2]
+
+/**
+ * The most specific of `counts`.
+ */
+const mostOf = (counts: readonly Specificity[]): Specificity => counts.reduce<Specificity>((most, one) =>
+  compared(one, most) > 0 ? one : most, [0, 0, 0])
 
 /**
  * Every state a selector asks an element to be in, such as `hover`, reading
@@ -91,6 +120,15 @@ export class StyleRule {
    */
   get lacked(): Matched[] {
     return this.selectors.flatMap(negatedBy)
+  }
+
+  /**
+   * Whether the rule's most specific selector outranks every selector of
+   * `other`, so its declarations win where both rules match one element.
+   */
+  outranks(other: StyleRule): boolean {
+    const [ours, theirs] = [this, other].map(rule => mostOf(rule.selectors.map(specificityOf)))
+    return compared(ours!, theirs!) > 0
   }
 
   /**

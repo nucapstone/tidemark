@@ -72,11 +72,13 @@ describe('the install’s terminal', () => {
     expect(terminal.findAll('.tm-install-boxed').length).toBeGreaterThan(10)
   })
 
-  test('rests on the settled screen rather than playing again', async () => {
-    const terminal = await shown(1)
+  test('rests on the settled screen rather than playing again, even once it comes back on the screen', async () => {
+    const { see, terminal } = await mounted(1)
     await played()
     const settled = screens(terminal)
-    await played()
+    await see(false)
+    await see(true)
+    await after(replay.PACE.start + DURATIONS.type)
     expect(screens(terminal)).toStrictEqual(settled)
   })
 
@@ -86,6 +88,7 @@ describe('playing the install again', () => {
   test('plays again from its first command on the control in the title bar, and says it has been used', async () => {
     const terminal = await shown(1)
     await played()
+    expect(terminal.get('.tm-install-again').attributes('aria-label')).toBe('Play the install again')
     await terminal.get('.tm-install-again').trigger('click')
     await after(replay.PACE.start + DURATIONS.type)
     expect([terminal.emitted('used'), commands(terminal), screens(terminal)[0]!.at(-1)])
@@ -106,6 +109,15 @@ describe('playing the install again', () => {
     await played()
     expect([running, terminal.get('.tm-install-title').text()]).toStrictEqual(['you — git — 80×24', 'tidemark — -zsh — 80×24'])
   })
+
+  test('keeps the shell in the window’s title while `cd` runs, as a shell’s own command does', async () => {
+    const terminal = await shown(1)
+    const beats    = replay.laid(1, '').beats
+    const entering = replay.COMMANDS.findIndex(one => one.command === `cd ${replay.CLONE}`)
+    const running  = beats.indexOf(beats.filter(beat => beat.moment.typing === entering).find(beat => beat.moment.running)!)
+    await after(beats.slice(0, running + 1).reduce((sum, beat) => sum + beat.wait, 0) + 10)
+    expect(terminal.get('.tm-install-title').text()).toBe('you — -zsh — 80×24')
+  })
 })
 
 describe('the replay on the page setting out the install', () => {
@@ -124,6 +136,7 @@ describe('the replay as a reader meets it', () => {
     const terminal = await shown(1)
     await nextTick()
     expect(commands(terminal)).toStrictEqual(replay.COMMANDS.slice(1).map(one => one.command))
+    expect(screens(terminal)[0]!.at(-1)).toBe(`you@Mac ${replay.CLONE} %`)
   })
 
   test('plays nothing while its window is not shown, and plays once it is', async () => {

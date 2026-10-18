@@ -19,9 +19,10 @@ from re             import findall, sub
 from typing         import Annotated, ClassVar, Literal, Self
 from unicodedata    import normalize
 
-from tidemark.docs.outputs   import Region, Table
-from tidemark.docs.records   import Columns
-from tidemark.gauges.catalog import Catalog
+from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
+from tidemark.docs.outputs       import Region, Table
+from tidemark.docs.records       import Columns
+from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.frames     import (
     COOPS,
     KEY,
@@ -769,7 +770,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     "metadata response PO.DAAC's OPeNDAP service answers for each pass"
                 ),
                 key     = "PO.DAAC",
-                login   = "data:login:earthdata",
+                login   = EarthdataLogin.task,
                 name    = "PO.DAAC",
                 records = [Granule, OpendapPass],
                 stamp   = "Free account"
@@ -786,7 +787,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     "file takes (§3.3)"
                 ),
                 key     = "AVISO",
-                login   = "data:login:aviso",
+                login   = AvisoLogin.task,
                 name    = "AVISO",
                 records = [AvisoPass],
                 stamp   = "Free account"
