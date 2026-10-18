@@ -78,6 +78,10 @@ class CoopsRequest(Request):
         station from `Range.epoch` to now, in one query, which the Data API
         allows to span 200 years.
 
+        The Data API writes the CSV's header as `Year, Month, Highest, MHHW,
+        MHW, MSL, ...`, and the first, second, and sixth columns are read
+        under those names stripped of spaces and in lowercase.
+
         Returns:
             One row for each month NOAA has verified, its first instant as
             `time` beside `msl`, the month's mean sea level in meters above
@@ -100,7 +104,8 @@ class CoopsRequest(Request):
 
         return MeansSchema.validate(
             (
-                read_csv(table, columns=[0, 1, 5], new_columns=["year", "month", "msl"])
+                read_csv(table, columns=[0, 1, 5])
+                .rename(lambda name: name.strip().lower())
                 .drop_nulls("msl")
                 .select("msl", time=instant_from("year", "month", 1, time_zone="UTC"))
             )
@@ -144,7 +149,8 @@ class CoopsRequest(Request):
         empty    = SeriesSchema.empty().select(self.columns)
         readings = empty if table is None else read_csv(
             table,
-            schema = empty.schema | {"verified": String}
+            new_columns = self.columns,
+            schema      = empty.schema | {"verified": String}
         ).with_columns(col("verified") == "v")
 
         write_table(
