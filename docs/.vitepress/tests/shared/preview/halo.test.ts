@@ -15,10 +15,14 @@ const CARD  = sectionCard(KIT, SOURCES, TITLE)
  */
 const WORDS    = worded(CARD).filter(words => [...words].length > 1)
 /**
+ * Each image the card sets that paints in the class `name`.
+ */
+const painting = (name: string): Laid[] => [...laid(CARD)]
+  .filter(element => element.props.src && decoded(element).includes(`class="${name}"`))
+/**
  * The image setting the monogram, which paints in the class `m`.
  */
-const MONOGRAM = [...laid(CARD)]
-  .find(element => element.props.src && decoded(element).includes('class="m"'))!
+const MONOGRAM = painting('m')[0]!
 /**
  * A kit naming a host far longer than the one the site is served from.
  */
@@ -52,6 +56,7 @@ describe('the section card', () => {
     const rects = markup.elementsIn(decoded([...laid(CARD)][1]!)).filter(({ node }) => node.tag === 'rect')
     expect(new Set(rects.map(({ node }) => markup.attributeOf(node, 'y'))))
       .toStrictEqual(new Set([undefined, String(SPEC.horizon)]))
+    expect(painting('r')).toStrictEqual([MONOGRAM])
   })
 
   it('names the section’s place between rules over the title, counted against every section', () => {

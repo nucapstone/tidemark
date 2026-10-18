@@ -1238,10 +1238,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
                 "toronto": Color(
                     hex     = "#5069ad",
-                    purpose = "The lead color, on the monogram and its water in every "
-                    "mark but the touch icon, whose square it fills, on the buttons "
-                    "and the badges under both schemes, and on a link under the "
-                    "light one"
+                    purpose = "The lead color, on the monogram and its water in the "
+                    "logo and the title, on the favicon's monogram under the light "
+                    "scheme, on the touch icon's square, on the buttons and the badges "
+                    "under both schemes, and on a link under the light one"
                 ),
 
                 "ube": Color(

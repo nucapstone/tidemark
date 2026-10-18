@@ -20,7 +20,7 @@ A shade is a darker or a lighter form of its color, mixed toward black or white 
 
 | **Token** | **Hex** | **Name** | **Purpose** |
 |---|---|---|---|
-| `toronto` | `#5069ad` | Toronto | *The lead color, on the monogram and its water in every mark but the touch icon, whose square it fills, on the buttons and the badges under both schemes, and on a link under the light one* |
+| `toronto` | `#5069ad` | Toronto | *The lead color, on the monogram and its water in the logo and the title, on the favicon's monogram under the light scheme, on the touch icon's square, on the buttons and the badges under both schemes, and on a link under the light one* |
 | `cashmere` | `#e3c3a3` | Cashmere | *The second color and the sand, on fills and washes under either scheme, on words under the dark one alone, and on the datum and the shore in every drawing* |
 | `celadon` | `#8cc5a3` | Celadon | *The cool complement and the success state, and the gauge and the distance it reads in every drawing* |
 | `ube` | `#8a80cb` | Ube | *The violet below the lead, a chart series, the sensor's height in every drawing, and a cited study on every page* |

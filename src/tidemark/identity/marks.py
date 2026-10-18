@@ -326,8 +326,8 @@ class Ripples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     """
     The light's reflection broken into streaks on the water beneath the
     monogram, laid in rows below the horizon, each row fainter than the one
-    above it, reaching wider, and broken into more streaks, measured in the
-    monogram's heights down the page and its widths across it.
+    above it, reaching wider, and broken into one to five streaks, measured
+    in the monogram's heights down the page and its widths across it.
     """
 
     count: PositiveInt = 12
