@@ -14,6 +14,6 @@ export const LIVE = Object.fromEntries(SOUNDED.map(slug => [slug, {
     h('button', {
       'class'      : 'feature',
       'data-shown' : String(shown),
-      'onClick'    : () => { hold({ href: `${opener.link}#held`, label: `Open ${slug}` }) }
+      'onClick'    : () => { hold({ holding: `with ${slug} held`, href: `${opener.link}#held` }) }
     }, slug)
 }]))

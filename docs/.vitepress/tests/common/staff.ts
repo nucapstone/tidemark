@@ -25,15 +25,19 @@ export const rowTop = (index: number): number => FLOOR - 100 * (index + 1)
 
 /**
  * Lays the staff's parts out `drop` further down the page, each number's
- * figures ending 62 across it, since happy-dom lays out nothing.
+ * figures ending 62 across it, and the window's frame `framed` tall of itself
+ * and a thousand taller where it stretches, since happy-dom lays out nothing.
  */
-export function laying(drop = 0): void {
+export function laying(drop = 0, framed = 0): void {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function laid(
     this: HTMLElement
   ) {
     const index = [...this.parentElement?.children ?? []].indexOf(this)
     if (this.classList.contains('tm-soundings-datum')) return new DOMRect(0, FLOOR + drop, 0, 0)
     if (this.classList.contains('tm-soundings-number')) return new DOMRect(26, 0, 36, 0)
+    if (this.classList.contains('tm-soundings-browser')) {
+      return new DOMRect(0, 0, 0, framed + (this.style.flexGrow === '0' ? 0 : 1000))
+    }
     if (!this.classList.contains('tm-soundings-row')) return new DOMRect()
     return new DOMRect(0, rowTop(index) + drop, 0, MEASURED[index])
   })
@@ -74,3 +78,9 @@ export function staffed(touches = false): { staff: VueWrapper, tick: (now: numbe
  */
 export const lit = (staff: VueWrapper): string[] =>
   staff.findAll('.tm-soundings-row.tm-soundings-on .tm-caps').map(on => on.text())
+
+/**
+ * How tall the staff has set each section's row.
+ */
+export const rowHeights = (staff: VueWrapper): string[] =>
+  staff.findAll<HTMLElement>('.tm-soundings-row').map(row => row.element.style.minHeight)

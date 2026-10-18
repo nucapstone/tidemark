@@ -181,9 +181,9 @@ function useReaching(
  * section a new reader takes first, beside a browser's window open on the page
  * the lit section opens on, holding that section's own feature, which a reader
  * uses where it stands. The water behind the rungs rises to the one a reader
- * reaches, and the staff spreads its rungs over the window's height, so the
- * two stand as tall as each other. A tablet sets the window under the staff,
- * and a phone sets it aside.
+ * reaches. The staff spreads its rungs over the window's own height, and the
+ * window stretches to the staff's, so the two stand as tall as each other. A
+ * tablet sets the window under the staff, and a phone sets it aside.
  */
 export const FirstSoundings = defineComponent({
   name: 'FirstSoundings',
@@ -201,7 +201,7 @@ export const FirstSoundings = defineComponent({
     const stacked                = useMediaQuery('(width < 60rem)')
     const touch                  = useMediaQuery('(hover: none)')
     const rising                 = useRising(staff, water, at, () =>
-      stacked.value ? 0 : framed.value?.getBoundingClientRect().height ?? 0)
+      stacked.value ? 0 : windowing.unstretched(framed.value!))
     const reaching               = useReaching(at, rising, staff, touch)
     useResizeObserver(framed, rising.lay)
 

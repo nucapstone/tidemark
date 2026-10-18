@@ -25,7 +25,7 @@ async function used(slug: SoundedSlug, shown = true) {
 }
 
 describe('each section’s feature in the window', () => {
-  // A hint is a line of the window's status bar rather than a sentence, so it runs to no full stop.
+  // A hint is a line of the window's page card rather than a sentence, so it runs to no full stop.
   test.each(SOUNDED)('says what to do in %s, pointing and pressing alike', slug => {
     const { point, touch } = LIVE[slug].hint
     expect([point, touch]).toStrictEqual([expect.stringMatching(/^[A-Z].*[a-z]$/u), expect.stringMatching(/^[A-Z].*[a-z]$/u)])
@@ -48,13 +48,16 @@ describe('where a reader’s use of each feature leads', () => {
   ])('leads from the $at way to $heading', async ({ at, heading, href }) => {
     const { held, live } = await used('background')
     live.findComponent({ name: 'EstablishZ' }).vm.$emit('used', at)
-    expect(held).toStrictEqual([{ href: `${OPENER.link}${href}`, label: `Open ${heading} in ${OPENER.title}` }])
+    expect(held).toStrictEqual([{ holding: `at ${heading}`, href: `${OPENER.link}${href}` }])
   })
 
   test('leads from a held gauge to the page holding it', async () => {
     const { held, live } = await used('data')
     live.findComponent({ name: 'CompactCatalog' }).vm.$emit('held', { gauge: 'NWLON_8418150', place: 'Portland' })
-    expect(held).toStrictEqual([{ href: `${OPENER.link}?gauge=NWLON_8418150#the-columns`, label: `Open Portland in ${OPENER.title}` }])
+    expect(held).toStrictEqual([{
+      holding : 'with Portland held',
+      href    : `${OPENER.link}?gauge=NWLON_8418150#the-columns`
+    }])
   })
 
   test('leads from a pressed step to the page typing it, its graph opening no card', async () => {
@@ -62,7 +65,10 @@ describe('where a reader’s use of each feature leads', () => {
     const graph          = live.findComponent({ name: 'AnalysisGraph' })
     graph.vm.$emit('pressed', 'targets')
     expect(graph.props('cards')).toBe(false)
-    expect(held).toStrictEqual([{ href: `${OPENER.link}?step=targets#declaring-a-step`, label: `Open targets in ${OPENER.title}` }])
+    expect(held).toStrictEqual([{
+      holding : 'with targets held',
+      href    : `${OPENER.link}?step=targets#declaring-a-step`
+    }])
   })
 
   test('leads from the terminal, once used, to the page’s install, replaying from the installer', async () => {
@@ -70,7 +76,10 @@ describe('where a reader’s use of each feature leads', () => {
     const terminal       = live.findComponent({ name: 'InstallTerminal' })
     terminal.vm.$emit('used')
     expect(terminal.props('from')).toBe(0)
-    expect(held).toStrictEqual([{ href: `${OPENER.link}#install-the-toolchain`, label: `Open Install the Toolchain in ${OPENER.title}` }])
+    expect(held).toStrictEqual([{
+      holding : 'at Install the Toolchain',
+      href    : `${OPENER.link}#install-the-toolchain`
+    }])
   })
 
   test.each(SOUNDED)('captions the %s feature in one plain line', async slug => {

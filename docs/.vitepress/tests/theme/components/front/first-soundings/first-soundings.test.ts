@@ -69,9 +69,7 @@ describe('First Soundings', () => {
   })
 
   test('rounds each row up to whole lines of its question, taking the browser’s rounding as none', () => {
-    const rows = staffed().staff.findAll<HTMLElement>('.tm-soundings-row')
-    expect(rows.map(row => row.element.style.minHeight))
-      .toStrictEqual(['100px', '100px', '120px', '100px'])
+    expect(staffing.rowHeights(staffed().staff)).toStrictEqual(['100px', '100px', '120px', '100px'])
   })
 })
 
@@ -222,19 +220,22 @@ describe('the water’s layer and the staff’s ruling', () => {
 })
 
 /**
- * The staff mounted where the page moves every part down `drop` once it lays
- * the staff out again, with the observer the staff hands its resize to held
- * so the test can run it.
+ * The staff mounted where the page moves every part down `drop` and stands the
+ * window's frame `framed` tall of itself once it lays the staff out again,
+ * with the observer the staff hands its resize to held so the test can run it.
  */
-function relaid(drop: number): { resized: () => void, top: () => number } {
+function relaid(
+  drop   : number,
+  framed : number = 0
+): Omit<ReturnType<typeof staffed>, 'tick'> & { resized: () => void } {
   const observed: (() => void)[] = []
   vi.stubGlobal('ResizeObserver', vi.fn(function observer(run: () => void) {
     observed.push(run)
     return { disconnect: vi.fn<() => void>(), observe: vi.fn<() => void>() }
   }))
-  const { top } = staffed()
-  staffing.laying(drop)
-  return { resized: () => { for (const run of observed) run() }, top }
+  const { staff, top } = staffed()
+  staffing.laying(drop, framed)
+  return { resized: () => { for (const run of observed) run() }, staff, top }
 }
 
 describe('a staff the page lays out anew', () => {
@@ -250,5 +251,12 @@ describe('a staff the page lays out anew', () => {
     const was              = top()
     resized()
     expect(top()).toBe(was)
+  })
+
+  test('stands the staff as tall as the window of itself, read with its stretch to the staff let go', () => {
+    const { resized, staff } = relaid(0, 460)
+    resized()
+    expect(staffing.rowHeights(staff)).toStrictEqual(['120px', '120px', '120px', '120px'])
+    expect(staff.get<HTMLElement>('.tm-soundings-browser').element.style.flex).toBe('')
   })
 })

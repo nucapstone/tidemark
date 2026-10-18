@@ -146,19 +146,22 @@
   color       : var(--vp-c-text-2);
   transition  : color var(--tm-time-fade) var(--tm-glide);
 
+  &::after {
+    display     : inline-block;
+    margin-left : 0.3em;
+  }
+
   :is(.tm-soundings-on, .tm-soundings-row:hover) & { color: var(--tm-soundings-ink); }
 
   :is(.tm-soundings-row:hover, .tm-soundings-rung:focus-visible) &::after { translate: 3px 0; }
 }
 
-/* A link to the page a section opens on, on its rung or in the window's status bar, ends on First
+/* A link to the page a section opens on, on its rung or as the window's page card, ends on First
    Soundings' arrow, which steps forward as a reader reaches for it. */
-:is(.tm-soundings-opens, .tm-soundings-go)::after {
-  content     : '→' / '';
-  display     : inline-block;
-  margin-left : 0.3em;
-  color       : var(--tm-soundings-ink);
-  transition  : translate var(--tm-time-hover) var(--tm-glide);
+:is(.tm-soundings-opens, .tm-soundings-card)::after {
+  content    : '→' / '';
+  color      : var(--tm-soundings-ink);
+  transition : translate var(--tm-time-hover) var(--tm-glide);
 }
 
 .vp-doc .tm-soundings-datum {
@@ -168,16 +171,18 @@
 }
 
 /* The window stands on the staff's datum, a browser's frame on the bubble's own surface, its chrome a
-   shade of First Soundings' ink. */
+   shade of First Soundings' ink. Beside the staff it stretches to stand as tall as the staff. The staff
+   reads the window's own height with the stretch let go, so the two never raise each other a line at
+   a time. */
 .tm-soundings-panel {
-  display         : flex;
-  flex-direction  : column;
-  justify-content : flex-end;
-  min-width       : 0;
+  display        : flex;
+  flex-direction : column;
+  min-width      : 0;
 }
 
 .tm-soundings-browser {
   display        : flex;
+  flex           : 1 0 auto;
   flex-direction : column;
   overflow       : hidden;
   border         : 1px solid var(--tm-soundings-frame);
@@ -281,12 +286,13 @@
 
 .tm-soundings-alone { color: var(--vp-c-text-2); }
 
-/* The window stands at one height, which every section's feature fits inside, each centered in it, so
-   the staff beside it never grows as a reader moves between rungs. A layer set aside is hidden once
-   it has faded, so nothing in it stands over the one shown. */
+/* The window stands as tall as its tallest feature, since every section's feature stands in it at
+   once, each centered in it, so the staff beside it never grows as a reader moves between rungs. Beside
+   the staff it takes whatever room its stretch adds. A layer set aside is hidden once it has faded, so
+   nothing in it stands over the one shown. */
 .tm-soundings-window {
   display    : flex;
-  height     : 22.5rem;
+  flex       : 1 0 auto;
   overflow   : hidden;
   background : var(--tm-on-sheer, var(--tr-ground));
 
@@ -334,52 +340,80 @@
   color       : var(--vp-c-text-2);
 }
 
-/* The status bar says what to do in the window in quiet ink until a reader holds something there,
-   then sets the link drawn as a button in First Soundings' ink, the bar keeping one height either way. */
-.tm-soundings-status {
-  display     : flex;
-  align-items : center;
-  min-width   : 0;
-  min-height  : 36px;
-  padding     : 0 12px;
-  border-top  : 1px solid var(--tm-soundings-hair);
-  background  : var(--tm-soundings-chrome);
+/* The window ends on a card naming the page a section opens on in the display face, with its arrow at
+   the card's end, and the whole card takes the press. The line over the title says what to do in the
+   window until a reader holds something there, then what the page opens on. Each line's box stands as
+   tall as its letters, 20 px for the line and 24 px for the title, 4 px apart, and the words and the
+   arrow keep the 12 px sides the window's other bars keep, so the card stands 64 px tall whatever it
+   says. The ring stands inside the card's edge, following the window's lower corners. */
+.tm-soundings-card {
+  position              : relative;
+  display               : grid;
+  grid-template-columns : minmax(0, 1fr) auto;
+  gap                   : 4px 16px;
+  padding               : 7px 12px 8px;
+  border-top            : 1px solid var(--tm-soundings-hair);
+  border-radius         : 0 0 9px 9px;
+  background            : color-mix(in srgb, var(--tm-soundings-ink) 9%, transparent);
+  transition            : background var(--tm-time-hover) var(--tm-glide);
+
+  &::after {
+    grid-column : 2;
+    grid-row    : 1 / 3;
+    align-self  : center;
+    font-size   : 20px;
+  }
+
+  &:has(.tm-soundings-page:hover) {
+    background: color-mix(in srgb, var(--tm-soundings-ink) 15%, transparent);
+  }
+
+  &:has(.tm-soundings-page:is(:hover, :focus-visible))::after { translate: 3px 0; }
+
+  &:has(.tm-soundings-page:focus-visible) {
+    outline        : 2px solid var(--tm-soundings-ink);
+    outline-offset : -4px;
+  }
 }
 
-.vp-doc .tm-soundings-hint {
+.tm-soundings-says {
+  grid-column : 1;
+  min-width   : 0;
+}
+
+/* Each line stands one line tall whatever it says, the held line too while nothing is held. */
+.vp-doc :is(.tm-soundings-hint, .tm-soundings-holding) {
+  min-height    : 1lh;
   margin        : 0;
   overflow      : hidden;
   font-size     : 14px;
-  line-height   : 1.4;
+  line-height   : 20px;
   white-space   : nowrap;
   text-overflow : ellipsis;
-  color         : var(--vp-c-text-2);
 }
 
-.vp-doc .tm-soundings-go {
-  max-width       : 100%;
-  overflow        : hidden;
-  padding         : 3px 14px;
-  border-radius   : 999px;
-  font-size       : 14px;
-  font-weight     : 500;
-  line-height     : 1.4;
+.vp-doc .tm-soundings-hint { color: var(--vp-c-text-2); }
+
+.vp-doc .tm-soundings-holding { color: var(--vp-c-text-1); }
+
+/* The title keeps its letters whole and its ink under the pointer, and the link's own box covers the
+   card, which draws the ring. */
+.vp-doc .tm-soundings-page {
+  grid-column     : 1;
+  font            : 400 17px / 24px var(--tm-font-display);
   white-space     : nowrap;
-  text-overflow   : ellipsis;
   text-decoration : none;
   color           : var(--tm-soundings-ink);
-  background      : color-mix(in srgb, var(--tm-soundings-ink) 12%, transparent);
-  box-shadow      : inset 0 0 0 1px var(--tm-soundings-frame);
-  transition      : background var(--tm-time-hover) var(--tm-glide);
 
-  &:hover { background: color-mix(in srgb, var(--tm-soundings-ink) 20%, transparent); }
+  &:hover { color: var(--tm-soundings-ink); }
 
-  &:hover::after { translate: 3px 0; }
-
-  &:focus-visible {
-    outline        : 2px solid var(--tm-soundings-ink);
-    outline-offset : 2px;
+  &::before {
+    content  : '';
+    position : absolute;
+    inset    : 0;
   }
+
+  &:focus-visible { outline: none; }
 }
 
 /* A tablet sets the window under the staff, since half its width leaves the features too narrow. */

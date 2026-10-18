@@ -6,17 +6,17 @@ import type * as compact                 from '../../catalog/compact.ts'
 import * as loaded                       from '../../loaded.ts'
 
 /**
- * Where a reader's use of a section's feature leads, as the words of the link
- * and the address it opens, which the window's status bar shows once a reader
- * holds something.
+ * Where a reader's use of a section's feature leads, as the address it opens
+ * and the words saying what that page opens on, which the window's page card
+ * shows once a reader holds something.
  */
 export interface Held {
-  href  : string
-  label : string
+  holding : string
+  href    : string
 }
 
 /**
- * One section's feature as the window shows it, meaning what the status bar
+ * One section's feature as the window shows it, meaning what the page card
  * says until a reader holds something, on a device that points and on one
  * that only touches, and the feature itself, drawn whether or not its section
  * is `shown`, which calls `hold` with where it leads once a reader holds
@@ -53,10 +53,11 @@ const captioned = (cls: string, feature: VNode, caption: string): VNode =>
 
 /**
  * Where a reader's use of a feature leads, the page a section opens on at
- * `at`, an anchor or an address's query, under the words `words` name.
+ * `at`, an anchor or an address's query, beside the words `holding` saying
+ * what that page opens on.
  */
-const leading = (opener: SectionPage, at: string, words: string): Held =>
-  ({ href: `${opener.link}${at}`, label: `Open ${words} in ${opener.title}` })
+const leading = (opener: SectionPage, at: string, holding: string): Held =>
+  ({ holding, href: `${opener.link}${at}` })
 
 /**
  * Each section First Soundings stands on its staff, as its window shows it.
@@ -71,7 +72,7 @@ export const LIVE: Readonly<Record<SoundedSlug, Live>> = {
       h(loaded.EstablishZ, {
         onUsed : (way: WayName) => {
           const { anchor, heading } = WAYS_AT[way]
-          hold(leading(opener, `#${anchor}`, heading))
+          hold(leading(opener, `#${anchor}`, `at ${heading}`))
         },
         shown
       })
@@ -84,7 +85,7 @@ export const LIVE: Readonly<Record<SoundedSlug, Live>> = {
     },
     view : (opener, _, hold) => captioned('tm-soundings-catalog', h(CompactCatalog, {
       onHeld: ({ gauge, place }: compact.HeldGauge) => {
-        hold(leading(opener, `?gauge=${gauge}#the-columns`, place))
+        hold(leading(opener, `?gauge=${gauge}#the-columns`, `with ${place} held`))
       }
     }), 'Each dot is a tide gauge, in the hue of what the column holds there.')
   },
@@ -95,7 +96,9 @@ export const LIVE: Readonly<Record<SoundedSlug, Live>> = {
     },
     view : (opener, _, hold) => captioned('tm-soundings-graph', h(loaded.AnalysisGraph, {
       cards     : false,
-      onPressed : (step: string) => { hold(leading(opener, `?step=${step}#declaring-a-step`, step)) }
+      onPressed : (step: string) => {
+        hold(leading(opener, `?step=${step}#declaring-a-step`, `with ${step} held`))
+      }
     }), 'Each box is a step, and each line carries a result to a step reading it.')
   },
   reproduce: {
@@ -105,7 +108,7 @@ export const LIVE: Readonly<Record<SoundedSlug, Live>> = {
     },
     view : (opener, shown, hold) => h(loaded.InstallTerminal, {
       from   : 0,
-      onUsed : () => { hold(leading(opener, '#install-the-toolchain', 'Install the Toolchain')) },
+      onUsed : () => { hold(leading(opener, '#install-the-toolchain', 'at Install the Toolchain')) },
       shown
     })
   }

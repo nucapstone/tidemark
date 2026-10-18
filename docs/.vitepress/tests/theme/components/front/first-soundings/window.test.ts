@@ -72,25 +72,57 @@ describe('the window beside the staff', () => {
   })
 })
 
-describe('the window’s status bar', () => {
-  test('says what to do in the window until a reader holds something, then links where it leads', async () => {
-    const { staff } = staffed()
-    const said      = () => staff.get('.tm-soundings-status').text()
-    const hint      = said()
+/**
+ * What the window's page card says over the page's title, and the title, the
+ * address, and the words its link shows, opens, and is read out by.
+ */
+function carded(
+  staff : ReturnType<typeof staffed>['staff']
+): { says: string, title: string, href?: string, label?: string } {
+  const page = staff.get('.tm-soundings-page')
+  return {
+    href  : page.attributes('href'),
+    label : page.attributes('aria-label'),
+    says  : staff.get('.tm-soundings-says .tm-stack-now').text(),
+    title : page.text()
+  }
+}
+
+describe('the window’s page card', () => {
+  test('links the first page by its title from the first paint, saying what to do in the window', () => {
+    const { link, title } = plates.background.opener
+    expect(carded(staffed().staff))
+      .toStrictEqual({ href: `/under${link}`, label: `Open ${title}`, says: 'Point in background', title })
+  })
+
+  test('says what the page opens on once a reader holds something, and opens it there', async () => {
+    const { staff }       = staffed()
+    const { link, title } = plates.background.opener
     await staff.get('.feature[data-shown="true"]').trigger('click')
-    expect([hint, said()]).toStrictEqual(['Point in background', 'Open background'])
-    expect(staff.get('.tm-soundings-go').attributes('href')).toBe(`/under${plates.background.opener.link}#held`)
-    expect(staff.get('.tm-soundings-status').attributes('aria-live')).toBe('polite')
+    expect(carded(staff)).toStrictEqual({
+      href  : `/under${link}#held`,
+      label : `Open ${title} with background held`,
+      says  : 'Opens with background held',
+      title : title
+    })
+  })
+
+  test('trades the hint for what is held in one stack, read out as it changes', () => {
+    const says = staffed().staff.get('.tm-soundings-says')
+    expect([says.attributes('aria-live'), says.findAll('.tm-stack-layer').map(layer => layer.classes())])
+      .toStrictEqual(['polite', [['tm-stack-layer', 'tm-stack-now'], ['tm-stack-layer']]])
   })
 
   test('keeps what a reader held in each section apart, showing the hint for one that holds nothing', async () => {
     const { staff } = staffed()
     await staff.get('.feature[data-shown="true"]').trigger('click')
     await staff.findAll('.tm-soundings-rung')[1]!.trigger('focus')
-    expect(staff.get('.tm-soundings-status').text()).toBe('Point in data')
+    const { link, title } = plates.data.opener
+    expect(carded(staff))
+      .toStrictEqual({ href: `/under${link}`, label: `Open ${title}`, says: 'Point in data', title })
   })
 
   test('gives a reader on a touch device the hint for pressing', () => {
-    expect(staffed(true).staff.get('.tm-soundings-status').text()).toBe('Press in background')
+    expect(carded(staffed(true).staff).says).toBe('Press in background')
   })
 })
