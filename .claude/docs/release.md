@@ -26,7 +26,7 @@ Every week's release follows one path from the version bump to a published GitHu
 
 4. Once the user approves, run it without `--dry-run`. The task reads the open milestone of the lowest version as the released one (*`0.4`*), then:
 
-   - Runs the `🌊 Data` workflow where the draft of its version (*`0.4.0`*) lacks a source's tar, as `.claude/docs/ci.md` → The Data on Each Release sets out, watching the run until it ends and, where it fails, asking at its prompt whether to publish the draft without the tars it lacks, and with no terminal to answer it, publishing nothing
+   - Runs the `🌊 Data` workflow where the draft of its version (*`0.4.0`*) lacks one of the tars a `Pack` names, as `.claude/docs/ci.md` → The Data on Each Release sets out, watching the run until it ends and, where it fails, asking at its prompt whether to publish the draft without the tars it lacks, and with no terminal to answer it, publishing nothing
    - Publishes the draft as `🌊 Draft` left it, which lands the tag
    - Opens the next minor release's milestone (*`0.5`*), due a week after the released one, or on the date `--due` gives for a week with no release
    - Moves every open issue and pull request into it by number
