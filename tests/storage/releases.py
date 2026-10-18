@@ -332,14 +332,16 @@ def test_a_stream_in_pieces_opens_a_piece_only_once_a_byte_reaches_it(
     tmp_path : Path
 ):
     """
-    Asserts that a stream of pieces of 4 bytes takes writes and opens a
-    piece only once a byte reaches it, so a stream given nothing writes no
-    file and one ending on a full piece writes no empty piece after it, and
-    that closing it again leaves its files as they stand.
+    Asserts that a stream of pieces of 4 bytes takes writes, filling a piece
+    across the two writes that reach it, and opens a piece only once a byte
+    reaches it, so a stream given nothing writes no file and one ending on
+    a full piece writes no empty piece after it, and that closing it again
+    leaves its files as they stand.
     """
     with Pieces(path=tmp_path / "coops.tar.zst", size=4) as stream:
         writable = stream.writable()
-        stream.write(data)
+        stream.write(data[:3])
+        stream.write(data[3:])
 
     stream.close()
 
@@ -386,23 +388,30 @@ def test_the_newest_release_is_read_through_gh_on_the_projects_repository(
     assert process.calls[0][-2:] == ["--repo", "nucapstone/tidemark"]
 
 
-def test_unpacking_a_tar_naming_a_path_outside_its_staging_directory_is_refused(
+def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
     released : Releasing,
     tmp_path : Path
 ):
     """
-    Asserts that a tar holding an entry whose path climbs out of the staging
-    directory is refused while it is unpacked, even where it reads as the
-    digest GitHub lists, writing nothing under the root and leaving no
-    staging directory behind.
+    Asserts that a tar whose zstd frame closes on a checksum its content
+    does not read as, though the file reads as its listed digest, stops the
+    seed before the block runs, leaving no staging directory behind.
     """
-    tar = tmp_path / Pack.COOPS.asset
-    with opened(tar, "w:zst") as packed:
-        packed.addfile(TarInfo("../escaped"))
+    station = tmp_path / "data" / "gauges" / "NWLON_8418150"
+    station.mkdir(parents=True)
+    # The tar ends within the first 128 KiB ZstdFile reads, short of its checksum.
+    (station / "means.parquet").write_bytes(default_rng(1).bytes(125_000))
+    (tar,) = tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "packs",
+        root      = tmp_path / "data"
+    )
+    tar.write_bytes(tar.read_bytes()[:-1] + bytes([tar.read_bytes()[-1] ^ 0xFF]))
     released(carried={Pack.COOPS: [tar]})
     root = tmp_path / "store"
 
-    with raises(OutsideDestinationError):
+    with raises(Unseeded, match="carries no whole coops.tar.zst$"):
         with Release.newest().unpacked(Pack.COOPS, root):
             raise AssertionError("the block ran")
 
@@ -423,9 +432,10 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
 ):
     """
     Asserts that a release's tar, whole or in pieces, is downloaded through
-    `gh release download` into a staging directory under the root given,
-    each piece joined in order, unpacked there with each file under its path
-    below `data/`, and removed once the block ends.
+    `gh release download`, naming every file whose name begins with the
+    tar's, into a staging directory under the root given, each piece joined
+    in order, unpacked there with each file under its path below `data/`,
+    and removed once the block ends.
     """
     monkeypatch.setattr(Release, "largest", largest)
     written = tarred(
@@ -455,15 +465,16 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
         []
     )
     assert process.calls[-1][:3] == ["gh", "release", "download"]
+    assert process.calls[-1][-4:-2] == ["--pattern", "coops.tar.zst*"]
 
 
 @mark.parametrize(
-    "carried, digest, dropped, largest, refusal",
+    "carried, digest, kept, largest, refusal",
     [
         param(
             Pack.SWOT_EXPERT,
             None,
-            0,
+            slice(None),
             Release.largest,
             "release 0.4.0, published 2 days ago, carries no coops.tar.zst",
             id = "no tar"
@@ -471,7 +482,7 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
         param(
             Pack.COOPS,
             "sha256:0000",
-            0,
+            slice(None),
             Release.largest,
             "coops.tar.zst reads as sha256:",
             id = "another digest"
@@ -479,7 +490,7 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
         param(
             Pack.COOPS,
             "sha256:0000",
-            0,
+            slice(None),
             64,
             "coops.tar.zst.1 reads as sha256:",
             id = "a piece reading another digest"
@@ -487,17 +498,25 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
         param(
             Pack.COOPS,
             None,
-            1,
+            slice(-1),
             64,
             "release 0.4.0, published 2 days ago, carries no whole coops.tar.zst",
             id = "a tar missing its last piece"
+        ),
+        param(
+            Pack.COOPS,
+            None,
+            slice(1),
+            64,
+            "release 0.4.0, published 2 days ago, carries no whole coops.tar.zst",
+            id = "a tar holding its first piece alone"
         )
     ]
 )
 def test_unpacking_a_tar_the_release_lacks_or_that_differs_moves_nothing(
     carried     : Pack,
     digest      : str | None,
-    dropped     : int,
+    kept        : slice,
     largest     : int,
     monkeypatch : MonkeyPatch,
     refusal     : str,
@@ -508,8 +527,9 @@ def test_unpacking_a_tar_the_release_lacks_or_that_differs_moves_nothing(
     """
     Asserts that a tar the release does not carry, one whose digest or whose
     piece's digest differs from the one GitHub lists, or one the release
-    holds all but the last `dropped` pieces of, stops the seed before the
-    block runs, leaving no staging directory behind.
+    holds only the pieces `kept` picks out of, all but its last or its
+    first alone, stops the seed before the block runs, leaving no staging
+    directory behind.
     """
     monkeypatch.setattr(Release, "largest", largest)
     written = tarred(
@@ -518,7 +538,7 @@ def test_unpacking_a_tar_the_release_lacks_or_that_differs_moves_nothing(
         directory = tmp_path,
         root      = tmp_path / "data"
     )
-    released(carried={carried: written[: len(written) - dropped]}, digest=digest)
+    released(carried={carried: written[kept]}, digest=digest)
     root = tmp_path / "store"
     root.mkdir()
 
@@ -527,6 +547,49 @@ def test_unpacking_a_tar_the_release_lacks_or_that_differs_moves_nothing(
             raise AssertionError("the block ran")
 
     assert not any(root.iterdir())
+
+
+def test_unpacking_a_tar_naming_a_path_outside_its_staging_directory_is_refused(
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that a tar holding an entry whose path climbs out of the staging
+    directory is refused while it is unpacked, even where it reads as the
+    digest GitHub lists, writing nothing under the root and leaving no
+    staging directory behind.
+    """
+    tar = tmp_path / Pack.COOPS.asset
+    with opened(tar, "w:zst") as packed:
+        packed.addfile(TarInfo("../escaped"))
+    released(carried={Pack.COOPS: [tar]})
+    root = tmp_path / "store"
+
+    with raises(OutsideDestinationError):
+        with Release.newest().unpacked(Pack.COOPS, root):
+            raise AssertionError("the block ran")
+
+    assert list(root.iterdir()) == []
+
+
+def test_unpacking_a_tar_whose_later_piece_differs_from_its_digest_moves_nothing(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that a tar whose last piece no longer reads as the digest GitHub
+    lists for it stops the seed on that piece before the block runs.
+    """
+    monkeypatch.setattr(Release, "largest", 64)
+    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    released(carried={Pack.COOPS: written})
+    written[-1].write_bytes(b"other")
+
+    with raises(Unseeded, match=rf"^{written[-1].name} reads as sha256:"):
+        with Release.newest().unpacked(Pack.COOPS, tmp_path / "store"):
+            raise AssertionError("the block ran")
 
 
 def test_unpacking_pieces_of_two_tars_moves_nothing(

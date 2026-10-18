@@ -66,9 +66,10 @@ class Pack(StrEnum):
     its path below `data/`.
 
     No tar holds a pass of AVISO's Level 3 product, since the project reads
-    §3.2 of the AVISO License, which forbids sharing its files through a
-    platform meant for onward distribution, as keeping every Level 3 part
-    out of a release, so a clone fetches those passes itself.
+    §3.2 of the AVISO License, which forbids sharing its original files
+    unmodified through a platform meant for onward mass distribution without
+    the written authorization of CNES, as keeping every Level 3 part out of
+    a release, so a clone fetches those passes itself.
     """
 
     COOPS           = auto()

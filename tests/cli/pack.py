@@ -147,12 +147,13 @@ def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(
 ):
     """
     Asserts that a tar larger than the largest file GitHub attaches to a
-    release is written across pieces, beneath a line naming how many it
-    takes.
+    release is written across pieces, beneath a line naming the bytes they
+    hold between them and how many it takes.
     """
     monkeypatch.setattr(Release, "largest", 64)
     result = invoke("pack", "coops")
     pieces = len(list(filled.packs.iterdir()))
+    held   = sum(path.stat().st_size for path in filled.packs.iterdir())
 
     assert (result.code, pieces > 1) == (0, True)
-    assert result.output.strip().endswith(f"bytes across {pieces} pieces")
+    assert result.output.strip().endswith(f"{held:,} bytes across {pieces} pieces")
