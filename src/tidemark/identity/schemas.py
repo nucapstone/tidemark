@@ -1238,10 +1238,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
                 "toronto": Color(
                     hex     = "#5069ad",
-                    purpose = "The lead color, on the monogram and its water in the "
-                    "logo and the title, on the favicon's monogram under the light "
-                    "scheme, on the touch icon's square, on the buttons and the badges "
-                    "under both schemes, and on a link under the light one"
+                    purpose = "The lead color, on the monogram in the logo and the "
+                    "title and on the title's water, on the favicon's monogram under "
+                    "the light scheme, on the touch icon's square, on the buttons and "
+                    "the badges under both schemes, and on a link under the light one"
                 ),
 
                 "ube": Color(
@@ -1268,13 +1268,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             },
             emblems = {
                 "docs/assets/logo.svg": Emblem(
-                    carries = "The monogram on a fine horizon above the streaks its "
-                    "light breaks into on the water, its ink centered in the file",
-                    fills = {"h": "toronto", "m": "toronto", "r": "toronto"},
-                    size  = Sizing(
-                        least = 16,
-                        most  = 64,
-                        shown = 24,
+                    carries = "The monogram alone, its ink centered in the file",
+                    fills   = {"m": "toronto"},
+                    size    = Sizing(
+                        least = 14,
+                        most  = 56,
+                        shown = 22,
                         side  = "height"
                     ),
                     surface = "The navigation bar of every page, where it stands for "
@@ -1302,16 +1301,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 ),
 
                 "docs/assets/touch.svg": Emblem(
-                    carries = "The monogram in Cararra centered on a square of "
-                    "Toronto that a phone rounds, on a horizon crossing the square "
-                    "above the streaks its light breaks into",
-                    fills = {
-                        "h" : "toronto-pale",
-                        "k" : "toronto",
-                        "m" : "ground",
-                        "r" : "ground"
-                    },
-                    size = Sizing(
+                    carries = "The monogram alone in Cararra, centered on a square "
+                    "of Toronto that a phone rounds",
+                    fills = {"k": "toronto", "m": "ground"},
+                    size  = Sizing(
                         least = 20,
                         most  = 180,
                         shown = 32,
@@ -1355,8 +1348,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     hex     = "#f2f1ee",
                     name    = "Cararra",
                     purpose = "GMRI's warm white, the light ground, body text on the "
-                    "dark ground, and the touch icon's monogram and the streaks "
-                    "beneath it"
+                    "dark ground, and the touch icon's monogram"
                 ),
 
                 "muted": Color(

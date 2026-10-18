@@ -71,19 +71,18 @@
 
     "emblems": {
         "docs/assets/logo.svg": {
-            "carries":
-                "The monogram on a fine horizon above the streaks its light breaks into on the water, its ink centered in the file",
+            "carries": "The monogram alone, its ink centered in the file",
 
             "surface":
                 "The navigation bar of every page, where it stands for the site's name",
 
             "dark"  : {},
-            "fills" : {"h": "toronto", "m": "toronto", "r": "toronto"},
+            "fills" : {"m": "toronto"},
 
             "size": {
-                "least" : 16,
-                "most"  : 64,
-                "shown" : 24,
+                "least" : 14,
+                "most"  : 56,
+                "shown" : 22,
                 "side"  : "height"
             }
         },
@@ -114,19 +113,13 @@
 
         "docs/assets/touch.svg": {
             "carries":
-                "The monogram in Cararra centered on a square of Toronto that a phone rounds, on a horizon crossing the square above the streaks its light breaks into",
+                "The monogram alone in Cararra, centered on a square of Toronto that a phone rounds",
 
             "surface":
                 "The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels",
 
-            "dark": {},
-
-            "fills": {
-                "h" : "toronto-pale",
-                "k" : "toronto",
-                "m" : "ground",
-                "r" : "ground"
-            },
+            "dark"  : {},
+            "fills" : {"k": "toronto", "m": "ground"},
 
             "size": {
                 "least" : 20,
@@ -233,7 +226,7 @@
             "hex"     : "#5069ad",
             "name"    : null,
             "purpose" :
-                "The lead color, on the monogram and its water in the logo and the title, on the favicon's monogram under the light scheme, on the touch icon's square, on the buttons and the badges under both schemes, and on a link under the light one"
+                "The lead color, on the monogram in the logo and the title and on the title's water, on the favicon's monogram under the light scheme, on the touch icon's square, on the buttons and the badges under both schemes, and on a link under the light one"
         },
 
         "ube": {
@@ -465,7 +458,7 @@
             "hex"     : "#f2f1ee",
             "name"    : "Cararra",
             "purpose" :
-                "GMRI's warm white, the light ground, body text on the dark ground, and the touch icon's monogram and the streaks beneath it"
+                "GMRI's warm white, the light ground, body text on the dark ground, and the touch icon's monogram"
         },
 
         "muted": {
@@ -1198,7 +1191,7 @@
         "toronto-haze"  : ["title.svg"],
         "toronto-mid"   : ["link · dark", "toronto-shown · dark", "tint · dark"],
         "toronto-night" : ["cited · light"],
-        "toronto-pale"  : ["deep · dark", "touch.svg", "favicon.svg"],
+        "toronto-pale"  : ["deep · dark", "favicon.svg"],
         "ube"           : ["series 4"],
         "ube-ink"       : ["ube-shown · light", "ube-text · light"],
         "ube-lift"      : ["ube-shown · dark", "ube-text · dark"]

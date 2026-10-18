@@ -55,8 +55,8 @@ def resized(**size: object) -> dict[str, object]:
             id = "emblem-of-an-unknown-color"
         ),
         param(
-            resized(shown=80),
-            "a mark shown at 80 px falls outside 16 to 64 px",
+            resized(shown=60),
+            "a mark shown at 60 px falls outside 14 to 56 px",
             id = "emblem-shown-past-its-largest-size"
         ),
         param(
@@ -452,16 +452,15 @@ def test_each_emblem_is_sized_along_its_side():
 def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
     """
     Asserts each emblem's fills resolve to the hexes the palette holds for
-    the colors it names under either scheme, the monogram and its water in
-    Toronto beside the title's letters in Toronto Haze, the touch icon's
-    monogram and streaks in Cararra and its horizon in Toronto Pale on its
-    square of Toronto, and the favicon's monogram in Toronto Pale under a
-    dark scheme.
+    the colors it names under either scheme, the monogram and the title's
+    water in Toronto beside the title's letters in Toronto Haze, the touch
+    icon's monogram in Cararra on its square of Toronto, and the favicon's
+    monogram in Toronto Pale under a dark scheme.
     """
     assert Palette.shipped().carried == {
         "docs/assets/logo.svg"    : {"#5069ad"},
         "docs/assets/title.svg"   : {"#5069ad", "#8792ac"},
-        "docs/assets/touch.svg"   : {"#5069ad", "#9babd3", "#f2f1ee"},
+        "docs/assets/touch.svg"   : {"#5069ad", "#f2f1ee"},
         "docs/public/favicon.svg" : {"#5069ad", "#9babd3"}
     }
 

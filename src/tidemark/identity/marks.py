@@ -1,11 +1,11 @@
 """
-Draws the marks above the water, every mark but the favicon standing the
-monogram on a fine horizon above the streaks its light breaks into, which
-`Water` declares once for every mark and for the section cards alike.
-`Marks` holds what every mark is drawn from, where `Tile` lays out the logo,
-the touch icon, and the favicon, `Masthead` the title, and `Marks.risen` the
-monogram, its horizon, and its streaks alone, which the section cards set in
-their own night. `docs:render` writes each file.
+Draws the marks, the title standing the monogram on a fine horizon above the
+streaks its light breaks into, which `Water` declares once for the title and
+the section cards alike, and the logo, the touch icon, and the favicon each
+setting the monogram alone. `Marks` holds what every mark is drawn from,
+where `Masthead` lays out the title, `Tile` each mark set on its own, and
+`Marks.risen` the monogram, its horizon, and its streaks alone, which the
+section cards set in their own night. `docs:render` writes each file.
 """
 
 from collections         import defaultdict
@@ -475,9 +475,60 @@ class Ripples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return spans
 
 
+class Tile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    A mark set on its own, the logo, the touch icon, or the favicon, the
+    monogram alone with its ink centered in it across and down.
+    """
+
+    across: PositiveFloat
+    """
+    How wide the mark stands, in the file's units.
+    """
+
+    down: PositiveFloat
+    """
+    How tall the mark stands, in the file's units.
+    """
+
+    mark: PositiveFloat
+    """
+    How wide the monogram is set, in the file's units.
+    """
+
+    back: bool = False
+    """
+    Whether the mark is filled in the class `k`, as a square a phone rounds.
+    """
+
+    @property
+    def drawing(self) -> Drawing:
+        """
+        Lays the mark out, the monogram `mark` wide with its ink centered in
+        the mark.
+        """
+        monogram = Monogram.shipped()
+        return Drawing(
+            across = self.across,
+            back   = self.back,
+            down   = self.down,
+            inked  = [
+                (
+                    "m",
+                    monogram.placed(
+                        foot = (self.down + self.mark / monogram.ratio) / 2,
+                        left = (self.across - self.mark) / 2,
+                        wide = self.mark
+                    ),
+                    None
+                )
+            ]
+        )
+
+
 class Water(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The water the monogram stands on, declared once for every mark and for
+    The water the monogram stands on, declared once for the title and for
     the section cards, meaning how far the monogram's foot dips below the
     horizon, the horizon drawn as a fine line, and the ripples its light
     breaks into beneath it.
@@ -504,34 +555,21 @@ class Water(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     How thick the horizon is drawn, in the monogram's heights.
     """
 
-    def lit(
-        self,
-        *,
-        cut  : Cut,
-        mark : Shape,
-        edge : tuple[float, float] | None = None
-    ) -> Lit:
+    def lit(self, *, cut: Cut, mark: Shape) -> Lit:
         """
         Lays the water beneath `mark` as much of it as `cut` keeps, the
         horizon running `reach` past either side of the monogram and
-        thinning to a point, or flat from one to the other of `edge` where a
-        mark sets its horizon from edge to edge.
+        thinning to a point.
         """
         y     = mark.bounds[3] - self.sunk * mark.tall
         thick = max(self.weight * mark.tall, cut.least)
-        line  = Shape.band(
-            bottom = y + thick / 2,
-            left   = edge[0],
-            right  = edge[1],
-            top    = y - thick / 2
-        ) if edge else Shape.lens(
-            left   = mark.bounds[0] - self.reach * mark.wide,
-            right  = mark.bounds[2] + self.reach * mark.wide,
-            weight = thick,
-            y      = y
-        )
         return Lit(
-            line    = line,
+            line = Shape.lens(
+                left   = mark.bounds[0] - self.reach * mark.wide,
+                right  = mark.bounds[2] + self.reach * mark.wide,
+                weight = thick,
+                y      = y
+            ),
             mark    = mark,
             streaks = self.ripples.laid(
                 below   = y + thick / 2,
@@ -583,74 +621,12 @@ class Masthead(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         )
 
 
-class Tile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    A mark set on its own, the logo, the touch icon, or the favicon, the
-    monogram's ink centered in it across and down.
-    """
-
-    across: PositiveFloat
-    """
-    How wide the mark stands, in the file's units.
-    """
-
-    down: PositiveFloat
-    """
-    How tall the mark stands, in the file's units.
-    """
-
-    mark: PositiveFloat
-    """
-    How wide the monogram is set, in the file's units.
-    """
-
-    back: bool = False
-    """
-    Whether the mark is filled in the class `k`, as a square a phone rounds.
-    """
-
-    cut: Cut | None = None
-    """
-    How much of the water the mark keeps, the monogram alone where none is
-    set.
-    """
-
-    edge: bool = False
-    """
-    Whether the horizon runs flat from edge to edge, rather than thinning
-    to a point past either side of the monogram.
-    """
-
-    def drawing(self, water: Water) -> Drawing:
-        """
-        Lays the mark out, the monogram `mark` wide with its ink centered in
-        the mark and `water` beneath it where the mark keeps one.
-        """
-        monogram = Monogram.shipped()
-        placed   = monogram.placed(
-            foot = (self.down + self.mark / monogram.ratio) / 2,
-            left = (self.across - self.mark) / 2,
-            wide = self.mark
-        )
-        return Drawing(
-            across = self.across,
-            back   = self.back,
-            down   = self.down,
-            inked  = [("m", placed, None)],
-            lit    = None if self.cut is None else water.lit(
-                cut  = self.cut,
-                edge = (0, self.across) if self.edge else None,
-                mark = placed
-            )
-        )
-
-
 class Marks(BaseModel, extra="forbid", frozen=True):
     """
-    Everything a mark is drawn from, meaning the palette whose colors
-    each mark's classes take, the water the monogram stands on, each tile,
-    the title, and how much of the water the section cards keep, which
-    `docs:render` writes as each file.
+    Everything a mark is drawn from, meaning the palette whose colors each
+    mark's classes take, the water the title and the section cards stand the
+    monogram on, each tile, the title, and how much of the water the section
+    cards keep, which `docs:render` writes as each file.
     """
 
     title: ClassVar[str] = "docs/assets/title.svg"
@@ -663,23 +639,14 @@ class Marks(BaseModel, extra="forbid", frozen=True):
     masthead : Masthead        = Masthead(cut=Cut(gap=5, least=4, rows=4), margin=24)
     palette  : Palette         = Field(default_factory=Palette.shipped)
     tiles    : dict[str, Tile] = {
-        "docs/assets/logo.svg": Tile(
-            across = 144,
-            cut    = Cut(gap=2.4, least=2.2, rows=4),
-            down   = 84,
-            mark   = 100
-        ),
-
-        "docs/assets/touch.svg": Tile(
+        "docs/assets/logo.svg"    : Tile(across=260, down=144, mark=211.7),
+        "docs/assets/touch.svg"   : Tile(
             across = 180,
             back   = True,
-            cut    = Cut(gap=5.5, least=3.2, rows=4),
             down   = 180,
-            edge   = True,
-            mark   = 112
+            mark   = 146.6
         ),
-
-        "docs/public/favicon.svg": Tile(across=32, down=32, mark=30)
+        "docs/public/favicon.svg" : Tile(across=32, down=32, mark=30)
     }
     water: Water = Water()
 
@@ -718,7 +685,9 @@ class Marks(BaseModel, extra="forbid", frozen=True):
         the masthead and every other mark on its tile, opening on the sheet
         its emblem colors it with. A path naming neither raises `KeyError`.
         """
-        layout = self.masthead if path == self.title else self.tiles[path]
-        return layout.drawing(self.water).drawn(
-            self.palette.emblems[path].sheet(self.palette.colors)
+        drawing = (
+            self.masthead.drawing(self.water)
+            if path == self.title
+            else self.tiles[path].drawing
         )
+        return drawing.drawn(self.palette.emblems[path].sheet(self.palette.colors))

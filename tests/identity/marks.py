@@ -1,14 +1,13 @@
 """
-Pins how each mark is drawn above the water, meaning the rows the light
-breaks into, the horizon beneath the monogram, the monogram centered on each
-tile, the name laid out on the masthead, and the drawing the section cards
-set, each from the one declaration of the water.
+Pins how each mark is drawn, meaning the rows the light breaks into, the
+horizon beneath the monogram, the monogram alone centered on each tile, the
+name laid out above the water on the masthead, and the drawing the section
+cards set, the title's water and the cards' from the one declaration.
 """
 
 from functools import reduce
 from itertools import pairwise
 from operator  import or_
-from pathlib   import PurePath
 from pytest    import approx, fixture, mark, param, raises
 from re        import findall
 from xml.etree.ElementTree import Element, fromstring
@@ -79,15 +78,7 @@ def test_a_path_naming_neither_the_title_nor_a_tile_raises(marks: Marks):
         marks.file("docs/assets/other.svg")
 
 
-CUTS = [
-    param(Marks().card, id="card"),
-    param(Marks().masthead.cut, id="title"),
-    *(
-        param(tile.cut, id=PurePath(path).stem)
-        for path, tile in Marks().tiles.items()
-        if tile.cut
-    )
-]
+CUTS = [param(Marks().card, id="card"), param(Marks().masthead.cut, id="title")]
 
 
 @mark.parametrize("cut", CUTS)
@@ -191,6 +182,77 @@ def test_the_first_row_lies_as_one_streak_across_the_middle_of_its_reach():
     assert Ripples().spans(100, first) == [(-80, 160)]
 
 
+def test_the_horizon_runs_past_either_side_of_the_monogram(marks: Marks):
+    """
+    Asserts the horizon stands where the monogram's foot dips below it,
+    drawn as thick as the cut draws its lines at least, running past either
+    side of the monogram by the share of its width the water declares.
+    """
+    mark  = Monogram.shipped().placed(foot=100, left=40, wide=100)
+    water = marks.water
+    y     = 100 - water.sunk * mark.tall
+
+    assert water.lit(cut=Cut(least=4), mark=mark).line.bounds == approx(
+        (40 - water.reach * 100, y - 2, 140 + water.reach * 100, y + 2),
+        abs = 0.01
+    )
+
+
+def test_the_logo_box_fits_the_monogram_24_units_inside_every_edge(
+    files : dict[str, Element],
+    marks : Marks
+):
+    """
+    Asserts the logo stands the monogram's ink 24 units inside the top, the
+    bottom, and each side of its box.
+    """
+    tile = marks.tiles["docs/assets/logo.svg"]
+    left, top, right, bottom = outlines(files["docs/assets/logo.svg"], "m")[0].bounds
+
+    assert (left, top, tile.across - right, tile.down - bottom) == approx(
+        (24, 24, 24, 24),
+        abs = 0.2
+    )
+
+
+@mark.parametrize("path", list(Marks().tiles))
+def test_each_tile_centers_the_monogram_ink_across_and_down(
+    files : dict[str, Element],
+    marks : Marks,
+    path  : str
+):
+    """
+    Asserts each tile stands the monogram's own ink in the middle of the
+    file across and down.
+    """
+    tile = marks.tiles[path]
+    left, top, right, bottom = outlines(files[path], "m")[0].bounds
+
+    assert ((left + right) / 2, (top + bottom) / 2) == approx(
+        (tile.across / 2, tile.down / 2),
+        abs = 0.06
+    )
+
+
+@mark.parametrize(
+    "path, wide",
+    [
+        param("docs/assets/logo.svg", 211.7, id="logo"),
+        param("docs/assets/touch.svg", 146.6, id="touch"),
+        param("docs/public/favicon.svg", 30, id="favicon")
+    ]
+)
+def test_each_tile_sets_the_monogram_alone_at_its_width(
+    files : dict[str, Element],
+    path  : str,
+    wide  : float
+):
+    """
+    Asserts each tile sets the monogram at the width it is drawn at.
+    """
+    assert outlines(files[path], "m")[0].wide == approx(wide, abs=0.1)
+
+
 def test_the_monogram_is_set_by_its_width_on_its_foot():
     """
     Asserts the monogram stands about two and a fifth times as wide as it
@@ -203,78 +265,6 @@ def test_the_monogram_is_set_by_its_width_on_its_foot():
     assert monogram.placed(foot=80, left=10, wide=110).bounds == approx(
         (10, 80 - 110 / monogram.ratio, 120, 80),
         abs = 0.01
-    )
-
-
-def test_the_name_sets_the_monogram_as_its_m_with_the_letters_after_it_moved_left():
-    """
-    Asserts the name sets seven letters beside the monogram, the four before
-    it in place and the three after it moved left by one shift, and cuts the
-    monogram into two halves that overlap at its middle.
-    """
-    word  = Wordmark.set()
-    moves = [moved for _, moved in word.letters]
-
-    assert len(word.letters) == 7
-    assert moves[:4] == [0.0] * 4
-    assert len(set(moves[4:])) == 1
-    assert moves[4] < 0
-    assert word.before.bounds[2] > word.after.bounds[0]
-    assert word.mark.bounds == approx(
-        (
-            word.before.bounds[0],
-            word.before.bounds[1],
-            word.after.bounds[2],
-            word.after.bounds[3]
-        )
-    )
-
-
-@mark.parametrize("path", list(Marks().tiles))
-def test_each_tile_centers_the_monogram_ink_across_and_down(
-    files : dict[str, Element],
-    marks : Marks,
-    path  : str
-):
-    """
-    Asserts each tile stands the monogram's own ink, without the water
-    beneath it, in the middle of the file across and down.
-    """
-    tile = marks.tiles[path]
-    left, top, right, bottom = outlines(files[path], "m")[0].bounds
-
-    assert ((left + right) / 2, (top + bottom) / 2) == approx(
-        (tile.across / 2, tile.down / 2),
-        abs = 0.06
-    )
-
-
-@mark.parametrize(
-    "path, wide, kept, horizon",
-    [
-        param("docs/assets/logo.svg", 100, 4, (2, 142), id="logo"),
-        param("docs/assets/touch.svg", 112, 4, (0, 180), id="touch"),
-        param("docs/public/favicon.svg", 30, 0, None, id="favicon")
-    ]
-)
-def test_each_tile_sets_the_monogram_at_its_width_above_the_rows_it_keeps(
-    files   : dict[str, Element],
-    horizon : tuple[float, float] | None,
-    kept    : int,
-    path    : str,
-    wide    : float
-):
-    """
-    Asserts each tile sets the monogram at the width it is drawn at, above
-    the rows of streaks it keeps and the horizon it draws, the favicon
-    keeping neither.
-    """
-    drawn = files[path]
-
-    assert outlines(drawn, "m")[0].wide == approx(wide, abs=0.1)
-    assert len(tops(drawn)) == kept
-    assert [line.bounds[::2] for line in outlines(drawn, "h")] == (
-        [approx(horizon, abs=0.1)] if horizon else []
     )
 
 
@@ -299,21 +289,22 @@ def test_each_mark_holds_everything_it_draws_whole(
 @mark.parametrize(
     "path, painted",
     [
-        param("docs/assets/logo.svg", {"h", "m", "r"}, id="logo"),
+        param("docs/assets/logo.svg", {"m"}, id="logo"),
         param("docs/assets/title.svg", {"h", "m", "r", "w"}, id="title"),
-        param("docs/assets/touch.svg", {"h", "k", "m", "r"}, id="touch"),
+        param("docs/assets/touch.svg", {"k", "m"}, id="touch"),
         param("docs/public/favicon.svg", {"m"}, id="favicon")
     ]
 )
-def test_every_mark_but_the_favicon_carries_the_water(
+def test_the_title_alone_carries_the_water(
     files   : dict[str, Element],
     painted : set[str],
     path    : str
 ):
     """
-    Asserts every mark draws its horizon and its streaks beneath the
-    monogram, the touch icon on a square of its own, and the favicon the
-    monogram alone, last of all wherever it is drawn with anything else.
+    Asserts the title draws its horizon and its streaks beneath the
+    monogram, the touch icon sets the monogram alone on a square of its
+    own, and the logo and the favicon set it alone, the monogram drawn last
+    wherever anything else is drawn.
     """
     drawn = files[path]
 
@@ -348,27 +339,28 @@ def test_each_mark_carries_exactly_the_hexes_its_fills_name(marks: Marks, path: 
     ) == marks.palette.carried[path]
 
 
-@mark.parametrize(
-    "edge",
-    [param((0, 180), id="edge-to-edge"), param(None, id="past-the-monogram")]
-)
-def test_the_horizon_runs_from_edge_to_edge_or_past_the_monogram(
-    edge  : tuple[float, float] | None,
-    marks : Marks
-):
+def test_the_name_sets_the_monogram_as_its_m_with_the_letters_after_it_moved_left():
     """
-    Asserts the horizon stands where the monogram's foot dips below it,
-    drawn as thick as the cut draws its lines at least, running flat from
-    edge to edge where a mark asks or past either side of the monogram by
-    the share of its width the water declares.
+    Asserts the name sets seven letters beside the monogram, the four before
+    it in place and the three after it moved left by one shift, and cuts the
+    monogram into two halves that overlap at its middle.
     """
-    mark  = Monogram.shipped().placed(foot=100, left=40, wide=100)
-    water = marks.water
-    line  = water.lit(cut=Cut(least=4), edge=edge, mark=mark).line.bounds
-    y     = 100 - water.sunk * mark.tall
-    span  = edge or (40 - water.reach * 100, 140 + water.reach * 100)
+    word  = Wordmark.set()
+    moves = [moved for _, moved in word.letters]
 
-    assert line == approx((span[0], y - 2, span[1], y + 2), abs=0.01)
+    assert len(word.letters) == 7
+    assert moves[:4] == [0.0] * 4
+    assert len(set(moves[4:])) == 1
+    assert moves[4] < 0
+    assert word.before.bounds[2] > word.after.bounds[0]
+    assert word.mark.bounds == approx(
+        (
+            word.before.bounds[0],
+            word.before.bounds[1],
+            word.after.bounds[2],
+            word.after.bounds[3]
+        )
+    )
 
 
 def test_the_risen_drawing_stands_its_zero_on_the_horizon_at_the_monogram_middle(
@@ -393,7 +385,13 @@ def test_the_risen_drawing_stands_its_zero_on_the_horizon_at_the_monogram_middle
     assert classes(drawn)[0] == "h"
     assert set(classes(drawn)[1:-1]) == {"r"}
     assert mark.get("class") == "m"
-    assert len(tops(drawn)) == marks.water.ripples.count
+    assert len(
+        {
+            round(contour.bounds[1], 1)
+            for streak in outlines(drawn, "r")
+            for contour in streak.path.contours
+        }
+    ) == marks.water.ripples.count
 
 
 def test_the_rows_reach_wider_as_they_fall(bar: Shape):
@@ -474,14 +472,3 @@ def test_the_title_stands_the_name_its_margin_inside_the_file(
         name.x0, name.y0, name.x1,
         Extent.around(outlines(drawn, "h", "r")).y1
     ) == approx((margin, margin, wide - margin, tall - margin), abs=0.06)
-
-
-def tops(drawn: Element) -> set[float]:
-    """
-    Gathers the top of each row of streaks a drawing paints, to a tenth.
-    """
-    return {
-        round(contour.bounds[1], 1)
-        for streak in outlines(drawn, "r")
-        for contour in streak.path.contours
-    }

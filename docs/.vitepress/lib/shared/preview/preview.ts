@@ -68,9 +68,9 @@ export const rasterized = async (svg: string, options: ResvgRenderOptions = {}):
   (await renderAsync(svg, { ...RENDERING, ...options })).asPng()
 
 /**
- * The touch icon, the monogram on a square of Toronto above the streaks its
- * light breaks into, drawn from `touch.svg` in the colors the palette fills
- * each of its classes with, `PREVIEW.icon` pixels a side.
+ * The touch icon, the monogram alone in Cararra centered on a square of
+ * Toronto, drawn from `touch.svg` in the colors the palette fills each of its
+ * classes with, `PREVIEW.icon` pixels a side.
  *
  * Args:
  *   kit: The marks the icon is drawn from.
