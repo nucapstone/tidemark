@@ -473,10 +473,10 @@ def swot(
 
     Closes each file it fetched on the folder it fetched into beside the
     time the command has taken, over a ledger counting the passes it listed,
-    fetched, kept, and found empty, and the samples it wrote. The fetch then
-    closes on the page that explains the passes and, where `l2` is named,
-    the task that rebuilds the pass schedule from them, and prints a failure
-    line and exits 1 when:
+    fetched, kept, and found empty, and the samples it wrote. The fetch
+    then closes on the page that explains the passes and, for `l2`, the task
+    that rebuilds the pass schedule from them, and prints a failure line and
+    exits 1 when:
 
     - A file provider syncs `data/`
     - Earthdata lists no Level 2 pass on the box around every gauge's

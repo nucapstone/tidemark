@@ -1572,7 +1572,7 @@ class Terminal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         Rich's elapsed column, whose own style is yellow, prints the time
         a step has taken in the terminal's own ink, as Rich's prompt prints
         its choices, its default, and the line refusing an answer, in place
-        of its own magenta, cyan, and red.
+        of its own bold magenta, bold cyan, and red.
         """
         return cls(
             styles = {

@@ -7,6 +7,7 @@ samples a part holds, and what `tidemark fetch swot l3` prints.
 
 from collections.abc      import Iterator, Sequence
 from common.cli           import invoke
+from common.granules      import ledger
 from common.services      import Answered
 from numpy                import arange, array, asarray, full, int32, repeat, tile, uint8
 from pathlib              import Path
@@ -448,9 +449,7 @@ def test_the_fetch_writes_the_table_and_closes_on_its_ledger(
 
     assert result.code == 0
     assert result.unwrapped.endswith(
-        "listed 1 pass over 50 km reaches fetched 1 pass kept 0 pass from an earlier "
-        "fetch empty 0 pass no sample in reach samples.parquet 9 sample Read "
-        "tidemark.fyi/sources/swot"
+        f"{ledger(fetched=1, listed=1, samples=9)} Read tidemark.fyi/sources/swot"
     )
     assert read_parquet(AvisoSubset.over().table).height == 9
 

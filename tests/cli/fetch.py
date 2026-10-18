@@ -9,7 +9,7 @@ each refuses.
 from collections.abc    import Callable, Iterable
 from common.cli         import CliRun, Step, invoke
 from common.credentials import account, rejection, unavailable
-from common.granules    import Archive, kin, listed
+from common.granules    import Archive, kin, ledger, listed
 from common.series      import saved_levels, whole_month
 from common.services    import Answering
 from concurrent.futures import ThreadPoolExecutor
@@ -20,6 +20,7 @@ from pytest             import MonkeyPatch, fixture, mark, param
 from re                 import escape, search
 from requests           import ConnectionError as Unreachable, HTTPError
 from rich.prompt        import Confirm
+from rich.style         import Style
 from threading          import Barrier
 from unittest.mock      import MagicMock, Mock, call
 
@@ -167,35 +168,16 @@ def listing(
     return answer
 
 
-def closing(
-    variant : Variant,
-    *,
-    fetched : int,
-    samples : int,
-    empty   : int = 0,
-    failed  : int = 0,
-    kept    : int = 0
-) -> str:
+def closing(variant: Variant, **counts: int) -> str:
     """
     Writes the closing a fetch of the two passes `granules` lists in the
     file `variant` names ends on, as `CliRun.unwrapped` reads it, a pattern
     leaving the time it took open: the folder it fetched into and the
-    ledger's rows.
+    ledger's rows, which `ledger` writes from `counts`.
     """
-    rows = " ".join(
-        [
-            "listed 2 pass over 50 km reaches",
-            f"fetched {fetched} pass",
-            f"kept {kept} pass from an earlier fetch",
-            f"empty {empty} pass no sample in reach",
-            *([f"failed {failed} pass"] if failed else []),
-            f"samples.parquet {samples} sample"
-        ]
-    )
-
     return (
         rf"Fetched data/swot/SWOT_L2_LR_SSH_D/{variant}/ \d+:\d\d:\d\d count each note "
-        rf"─+ {escape(rows)}"
+        rf"─+ {escape(ledger(**counts))}"
     )
 
 
@@ -873,8 +855,9 @@ def test_a_large_fetch_asks_first_and_fetches_nothing_on_no(
 ):
     """
     Asserts that a fetch coming to its threshold prints a notice naming each
-    file's passes, size, and time, and asks before requesting any, where an
-    answer of no fetches nothing and exits 0.
+    file's passes, size, and time, and asks before requesting any, in the
+    terminal's own ink and answering no by default, where an answer of no
+    fetches nothing and exits 0.
     """
     result = invoke("fetch", "swot")
 
@@ -887,7 +870,29 @@ def test_a_large_fetch_asks_first_and_fetches_nothing_on_no(
     assert [asked.args[0].plain for asked in large.call_args_list] == [
         "Fetch about 0.0 GB over at least 0:00:45 into data/?"
     ]
+    assert large.call_args.kwargs["default"] is False
+    assert large.call_args.kwargs["console"].get_style("prompt.choices") == Style()
     assert not list(data.root.rglob("*.nc"))
+
+
+@mark.usefixtures("listing", "threaded")
+def test_a_large_fetch_names_only_the_files_missing_a_pass(
+    archive  : Archive,
+    granules : list[Granule],
+    large    : MagicMock
+):
+    """
+    Asserts that the notice a large fetch prints before it asks names only
+    the files still missing a pass, leaving out a file holding every pass.
+    """
+    archive.failing = {kin(granule, Variant.UNSMOOTHED).name for granule in granules}
+    invoke("fetch", "swot", "--yes")
+    archive.failing.clear()
+
+    assert invoke("fetch", "swot").unwrapped == (
+        "Notice ▌ Level 2 Unsmoothed 2 passes to fetch, about 0.0 GB, at least "
+        "0:00:27 at 64 requests at once"
+    )
 
 
 @mark.usefixtures("archive", "large", "listing", "threaded")
@@ -976,6 +981,26 @@ def test_a_fetch_into_a_synced_folder_is_refused(
         f"com.apple.fileprovider.ignore#P1'{data.root}'"
     )
     assert not (data.root / "swot").exists()
+
+
+@mark.usefixtures("data", "saved")
+def test_a_level_3_fetch_lists_under_its_own_screen(
+    catalogued  : MagicMock,
+    monkeypatch : MonkeyPatch,
+    opened      : list[Step]
+):
+    """
+    Asserts that `fetch swot l3` opens one screen, on which it reads the
+    saved AVISO+ login and waits under `Listing` while AVISO's catalog is
+    read.
+    """
+    commands = import_module("tidemark.cli.fetch")
+    screens  = MagicMock(wraps=commands.screen)
+    monkeypatch.setattr(commands, "screen", screens)
+    invoke("fetch", "swot", "l3")
+
+    screens.assert_called_once_with()
+    assert opened == [("Listing", None, None)]
 
 
 @mark.usefixtures("archive", "listing", "saved", "threaded")
