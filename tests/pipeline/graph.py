@@ -396,11 +396,11 @@ def test_hamilton_s_cache_keeps_a_polars_frame_through_the_package_s_adapters():
     """
     Asserts that Hamilton's cache, which keeps a result through the
     first writer and the first reader registered under the name a step's
-    `@cache(format=...)` gives, keeps a polars frame under the adapters'
-    name through `ParquetWriter` and reads it back through `ParquetReader`,
-    the pair the graph registers as it loads.
+    `@cache(format=...)` gives, keeps a polars frame under `polars_parquet`
+    through `ParquetWriter` and reads it back through `ParquetReader`, the
+    pair the graph registers as it loads.
     """
-    assert search_data_adapter_registry(ParquetReader.name(), DataFrame) == (
+    assert search_data_adapter_registry("polars_parquet", DataFrame) == (
         ParquetWriter, ParquetReader
     )
 
