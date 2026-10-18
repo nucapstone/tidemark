@@ -7,67 +7,28 @@ and how Hamilton's viewer reads each table the run saves.
 """
 
 from collections.abc import Callable
-from common.classes  import descendants
 from common.clones   import RecordedRun
+from common.columns  import holdings, kinds
 from common.graphs   import built
-from datetime        import UTC, date, datetime, time, timedelta
+from datetime        import UTC, datetime, timedelta
 from decimal         import Decimal
 from hamilton.plugins.h_experiments.data_model import NodeMaterializer
 from hashlib    import sha256
 from importlib  import import_module
 from math       import nan
 from pathlib    import Path
-from polars     import Array, DataFrame, DataType, Enum, Expr, Extension, Int128, Int64, List, Object, Series, String
-from polars     import Struct, UInt128, Unknown, col, concat_list, read_parquet, read_parquet_schema, selectors, struct
+from polars     import Array, DataFrame, Expr, Int128, Int64, Map, Series, String, UInt128, read_parquet
+from polars     import read_parquet_schema, selectors
 from pydantic   import ValidationError
 from pytest     import MonkeyPatch, approx, fixture, mark, param, raises
 from subprocess import CalledProcessError, check_output
-from types      import ModuleType, NoneType
+from types      import ModuleType
 
 from tidemark.pipeline.config import PipelineConfig
 from tidemark.pipeline.graph  import Graph
 from tidemark.pipeline.runs   import Legible, Recorder, Revision, Run
 from tidemark.storage.store   import Store
 from tidemark.swot.frames     import Half
-
-
-def kinds() -> list[object]:
-    """
-    Pairs a value with each kind of column polars declares a class for that
-    no other class extends, each built bare, beside an `Enum` holding that
-    value, each case named for its class.
-
-    Left out are `Object`, which Parquet holds no column of, `Unknown`,
-    which stands for a kind polars has yet to infer, `Extension`, the base
-    of a kind another library registers, and `Array`, `List`, and `Struct`,
-    which a case holds its column in.
-    """
-    values = {
-        NoneType  : None,
-        bool      : True,
-        date      : date(2025, 3, 4),
-        datetime  : datetime(2025, 3, 4, 1, 14),
-        Decimal   : Decimal(214),
-        bytes     : b"\xff",
-        float     : 0.5,
-        int       : 1,
-        str       : "left",
-        time      : time(1, 14),
-        timedelta : timedelta(minutes=52)
-    }
-
-    return [
-        param(kind, values[kind.to_python()], id=type(kind).__name__)
-        for kind in (
-            Enum(["left"]),
-            *(
-                kind()
-                for kind in descendants(DataType)
-                if not kind.__subclasses__()
-                and kind not in {Array, Enum, Extension, List, Object, Struct, Unknown}
-            )
-        )
-    ]
 
 
 @fixture(scope="module")
@@ -287,6 +248,11 @@ def test_the_record_reads_only_what_a_saver_reports_of_a_table_holding_no_row():
             [{"pass_number": 214, "seen": None}, None],
             ['{"pass_number":"214","seen":""}', ""],
             id = "a struct with a gap"
+        ),
+        param(
+            Series([{"left": 214, "right": None}, None], dtype=Map(String, Int64)),
+            ['{"key":"left","value":"214"}, {"key":"right","value":""}', ""],
+            id = "a map with a gap"
         )
     ]
 )
@@ -299,8 +265,9 @@ def test_the_viewer_shows_each_kind_of_column_in_the_form_a_run_saves_it(
     """
     Asserts that Hamilton's viewer shows each column a saved table holds
     in the form `Legible` writes, a number as itself and every other kind
-    as text, a list or an array as its items joined by commas, a struct as
-    JSON, a gap as empty text, and the rest as `Legible.text` names.
+    as text, a list or an array as its items joined by commas, a map as
+    its entries, a struct as JSON, a gap as empty text, and the rest as
+    `Legible.text` names.
     """
     saved = tmp_path / "saved.parquet"
     Legible(file=saved).save_data(DataFrame({"column": values}))
@@ -308,45 +275,22 @@ def test_the_viewer_shows_each_kind_of_column_in_the_form_a_run_saves_it(
     assert viewed(saved) == approx(shown, nan_ok=True)
 
 
-@mark.parametrize(
-    "holding",
-    [
-        param(col("column"),                                     id="bare"),
-        param(concat_list("column", "column"),                   id="in a list"),
-        param(concat_list("column", "column").list.to_array(2), id="in an array"),
-        param(struct("column"),                                  id="in a struct"),
-        param(
-            struct(struct("column")),
-            id = "in a struct in a struct"
-        ),
-        param(
-            concat_list(struct("column"), struct("column")),
-            id = "in a list of structs"
-        ),
-        param(
-            struct(concat_list("column", "column")),
-            id = "in a list in a struct"
-        )
-    ]
-)
-@mark.parametrize("kind, value", kinds())
+@mark.parametrize("holding", holdings())
+@mark.parametrize("column", kinds())
 def test_the_viewer_shows_every_kind_of_column_polars_declares_as_its_file_holds_it(
+    column   : Series,
     holding  : Expr,
-    kind     : DataType,
     tmp_path : Path,
-    value    : object,
     viewed   : Callable[[Path], list[object]]
 ):
     """
     Asserts that Hamilton's viewer reads each kind of column polars
-    declares, bare or held in a list, an array, or a struct, with a gap in
-    its first row, showing every value as the table `Legible` saved holds it
-    and a missing number as NaN.
+    declares, bare or held in a list, an array, a map, or a struct, with a
+    gap in its first row, showing every value as the table `Legible` saved
+    holds it and a missing number as NaN.
     """
     saved = tmp_path / "saved.parquet"
-    Legible(file=saved).save_data(
-        DataFrame({"column": Series([None, value], dtype=kind)}).select(holding)
-    )
+    Legible(file=saved).save_data(column.to_frame().select(holding))
 
     assert viewed(saved) == approx(
         (
@@ -359,11 +303,10 @@ def test_the_viewer_shows_every_kind_of_column_polars_declares_as_its_file_holds
     )
 
 
-@mark.parametrize("kind, value", kinds())
+@mark.parametrize("column", kinds())
 def test_a_run_saves_only_floats_and_integers_no_wider_than_64_bits_as_numbers(
-    kind     : DataType,
-    tmp_path : Path,
-    value    : object
+    column   : Series,
+    tmp_path : Path
 ):
     """
     Asserts that `Legible` keeps the kind of each column of floats or of
@@ -371,9 +314,8 @@ def test_a_run_saves_only_floats_and_integers_no_wider_than_64_bits_as_numbers(
     other kind as text.
     """
     saved = tmp_path / "saved.parquet"
-    Legible(file=saved).save_data(
-        DataFrame({"column": Series([None, value], dtype=kind)})
-    )
+    kind  = column.dtype
+    Legible(file=saved).save_data(column.to_frame())
 
     assert read_parquet_schema(saved)["column"] == (
         kind

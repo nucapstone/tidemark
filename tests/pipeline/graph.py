@@ -1,5 +1,6 @@
 """
-Pins the graph's contract, covering where the cache lands, which steps a
+Pins the graph's contract, covering where the cache lands, the Parquet
+adapters Hamilton's cache keeps a polars frame through, which steps a
 module declares, which of them a run computes, what a step naming `config`
 receives, how a rerun reads a frame back rather than computing it again,
 what the cache reports afterwards, how a result breaking its check stops the
@@ -12,7 +13,8 @@ from common        import failing
 from common.graphs import built
 from common.steps  import Coverage, HEIGHT, HeightSchema, MODULE
 from gc            import collect
-from hamilton.data_quality.base import DataValidationError
+from hamilton.caching.stores.base import search_data_adapter_registry
+from hamilton.data_quality.base   import DataValidationError
 from importlib      import import_module, reload
 from loguru         import logger
 from pathlib        import Path
@@ -22,11 +24,12 @@ from pytest         import MonkeyPatch, fixture, mark, raises
 from sqlite3        import ProgrammingError
 from threading      import Thread
 
-from tidemark.pipeline.config  import PipelineConfig
-from tidemark.pipeline.graph   import Graph, checked
-from tidemark.pipeline.runs    import Recorder
-from tidemark.pipeline.schemas import CachedStep
-from tidemark.storage.store    import Store
+from tidemark.pipeline.adapters import ParquetReader, ParquetWriter
+from tidemark.pipeline.config   import PipelineConfig
+from tidemark.pipeline.graph    import Graph, checked
+from tidemark.pipeline.runs     import Recorder
+from tidemark.pipeline.schemas  import CachedStep
+from tidemark.storage.store     import Store
 
 
 @fixture
@@ -389,6 +392,19 @@ def test_describing_the_graph_opens_no_cache(monkeypatch: MonkeyPatch, tmp_path:
     assert list(tmp_path.rglob("*")) == []
 
 
+def test_hamilton_s_cache_keeps_a_polars_frame_through_the_package_s_adapters():
+    """
+    Asserts that Hamilton's cache, which keeps a result through the
+    first writer and the first reader registered under the name a step's
+    `@cache(format=...)` gives, keeps a polars frame under the adapters'
+    name through `ParquetWriter` and reads it back through `ParquetReader`,
+    the pair the graph registers as it loads.
+    """
+    assert search_data_adapter_registry(ParquetReader.name(), DataFrame) == (
+        ParquetWriter, ParquetReader
+    )
+
+
 @mark.usefixtures("clone")
 def test_only_a_recorded_graph_attaches_a_recorder(config: PipelineConfig):
     """
@@ -415,17 +431,19 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     assert Graph.over(config).saved == {}
 
 
-def test_save_to_parquet_writes_the_frame_under_data(config: PipelineConfig):
+def test_save_to_polars_parquet_writes_the_frame_under_data(config: PipelineConfig):
     """
     Asserts that the saver writes the frame to the path its own step
-    supplies, which needs the `packaging` dependency that Hamilton's pandas
-    plugin imports without declaring.
+    supplies, and that the file reads back with the columns, kinds, and
+    values the step built.
     """
-    results = Graph.over(config, MODULE).compute("samples_path", "saved_samples")
-    written = Path(results["samples_path"])
+    results = Graph.over(config, MODULE).compute(
+        "samples",
+        "samples_path",
+        "saved_samples"
+    )
 
-    assert written.is_file()
-    assert read_parquet(written).columns == ["height_m", "station"]
+    assert_frame_equal(read_parquet(results["samples_path"]), results["samples"])
 
 
 def test_the_cache_sits_beside_the_data_root(data: Store):

@@ -85,7 +85,7 @@ src/tidemark/
 ├── gauges/         Station catalog, gauge series, NOAA stations
 ├── geodesy/        The datums CO-OPS names and the distances on the sphere
 ├── identity/       The palette, declared once for the figures and the site alike
-├── pipeline/       The typed config, the Hamilton driver, and the record of each run
+├── pipeline/       The typed config, the Hamilton driver and the Parquet adapters it registers, and the record of each run
 ├── repo/           The checks repo:audit runs and the checkout they read
 ├── storage/        The data/ directory per source and the manifest each fetch writes
 └── swot/           SWOT product search, download, pass geometry, pixel selection
