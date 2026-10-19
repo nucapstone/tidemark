@@ -175,22 +175,45 @@ def test_each_gauge_reads_the_station_the_rule_chooses(
     assert chosen["gnss_distance_m"] == approx(kilometers * 1000, rel=1e-6)
 
 
+def test_every_pass_at_a_gauge_reads_one_station_by_its_own_instant(table: MidasTable):
+    """
+    Asserts that two passes at one gauge read the same station and rate,
+    each moving by the years between its own instant and `GeoidGrid.EPOCH`,
+    so a pass ten years on moves twice as far as one five years on.
+    """
+    frame = DataFrame(
+        {
+            "height_navd88" : [1.0, 1.0],
+            "latitude"      : [44.0, 44.0],
+            "longitude"     : [-69.0, -69.0],
+            "time"          : [
+                datetime(2015, 1, 1, tzinfo=UTC),
+                datetime(2020, 1, 1, tzinfo=UTC)
+            ]
+        }
+    )
+    moved = table.to_reference(PipelineConfig(), frame)
+
+    assert moved["gnss_station"].n_unique() == 1
+    assert moved["land_shift"][1] == approx(2 * moved["land_shift"][0])
+
+
 def test_the_land_shift_reads_the_station_rate_in_nad83_since_the_geoid_epoch(
     table: MidasTable
 ):
     """
-    Asserts that a height measured ten years after `GeoidGrid.EPOCH` moves
-    by ten years of the chosen station's rate in NAD83(2011), meaning its
-    IGS20 rate beside the drift of ITRF2020 through NAD83(2011) there, and
-    that rising land lowers the height the way a gauge on that land reads
-    the same water.
+    Asserts that a pass's height on NAVD 88 measured ten years after
+    `GeoidGrid.EPOCH` moves by ten years of the chosen station's rate in
+    NAD83(2011), meaning its IGS20 rate beside the drift of ITRF2020 through
+    NAD83(2011) there, and that rising land lowers the height the way a
+    gauge on that land reads the same water.
     """
     frame = DataFrame(
         {
-            "height_nad83" : [1.0],
-            "latitude"     : [44.0],
-            "longitude"    : [-69.0],
-            "time"         : [datetime(2020, 1, 1, tzinfo=UTC)]
+            "height_navd88" : [1.0],
+            "latitude"      : [44.0],
+            "longitude"     : [-69.0],
+            "time"          : [datetime(2020, 1, 1, tzinfo=UTC)]
         }
     )
     drift = FrameChange(source="EPSG:9989").drift(
@@ -201,7 +224,7 @@ def test_the_land_shift_reads_the_station_rate_in_nad83_since_the_geoid_epoch(
 
     assert moved["rate_up_nad83"] == approx(0.002 + drift)
     assert moved["land_shift"] == approx(-(0.002 + drift) * (2020.0 - GeoidGrid.EPOCH))
-    assert moved["height_nad83_2010"] == approx(1.0 + moved["land_shift"])
+    assert moved["height_navd88_2010"] == approx(1.0 + moved["land_shift"])
 
 
 def test_the_table_reads_each_station_with_its_longitude_within_180_degrees(

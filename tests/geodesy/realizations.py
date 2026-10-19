@@ -1,18 +1,20 @@
 """
 Pins `FrameChange` and `decimal_year`, covering the EPSG route PROJ takes
 from ITRF2014 to NAD83(2011), the columns the change adds, how the change
-depends on the instant a height was measured, the heights NGS's HTDP gives
-at two NOAA stations, the drift of ITRF2020 through NAD83(2011), and the
-epoch each instant reads as.
+depends on the instant a height was measured and on its position across a
+gauge's reach, the heights NGS's HTDP gives at two NOAA stations, the drift
+of ITRF2020 through NAD83(2011), and the epoch each instant reads as.
 """
 
 from datetime       import UTC, datetime
-from numpy          import array
+from numpy          import array, concatenate, pi
 from polars         import DataFrame, col
 from polars.testing import assert_series_equal
 from pytest         import approx, mark, param
 
 from tidemark.geodesy.realizations import FrameChange, decimal_year
+from tidemark.geodesy.sphere       import Position
+from tidemark.swot.schemas         import Reach
 
 
 def portland(*instants: datetime) -> DataFrame:
@@ -66,6 +68,25 @@ def test_the_change_depends_on_the_instant_a_height_was_measured():
     )["frame_shift"]
 
     assert abs(shifts[1] - shifts[0]) > 0.001
+
+
+def test_the_change_differs_across_a_gauges_reach():
+    """
+    Asserts that the shift at a point 50 km southeast of Portland, 8418150,
+    in the middle of 2024 sits 12 mm above the shift at the station, the
+    figure `FrameChange.to_nad83` gives for reading each sample at its own
+    position rather than at its gauge's.
+    """
+    station = Position(array([43.658054]), array([-70.24416]))
+    reached = station.toward(50_000 / Reach.RADIUS, 3 * pi / 4)
+    shifts  = FrameChange().heights(
+        epoch     = array([2024.5, 2024.5]),
+        height    = array([0.0, 0.0]),
+        latitude  = concatenate([station.latitude, reached.latitude]),
+        longitude = concatenate([station.longitude, reached.longitude])
+    )
+
+    assert shifts[1] - shifts[0] == approx(0.012, abs=0.0005)
 
 
 def test_the_change_takes_the_ngs_transformation_between_the_frames():

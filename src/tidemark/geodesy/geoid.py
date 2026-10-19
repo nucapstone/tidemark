@@ -164,20 +164,28 @@ class GeoidGrid(Request):
         subtracting the geoid height from the height on the ellipsoid as NGS
         defines the orthometric height, `H = h - N`.
 
+        A row is one SWOT sample, read before a pass's samples reduce to one
+        height at a gauge, since the geoid height changes across a gauge's
+        reach, by 0.31 m between Portland, 8418150, and a point 50 km to
+        its southeast. The height is the one at the instant it was measured
+        rather than at `EPOCH`, since `MidasTable.to_reference` moves each
+        pass's height to that epoch afterward and every step adds, so the
+        order of the two leaves the height on NAVD 88 the same.
+
         Args:
-            frame: One row for each height, with the `longitude`
-                   and `latitude` of its position in degrees and its
-                   `height_nad83_2010` in meters above the NAD83(2011)
-                   ellipsoid at `EPOCH`, the epoch GEOID18 is defined for.
+            frame: One row for each height, with the `longitude` and
+                   `latitude` of the position it was measured at in degrees
+                   and its `height_nad83` in meters above the NAD83(2011)
+                   ellipsoid at that instant.
 
         Returns:
             The frame beside `geoid_height`, the geoid height at each
             position in meters, and `height_navd88`, the height in meters on
-            NAVD 88.
+            NAVD 88 at the instant it was measured.
         """
         return frame.with_columns(
             geoid_height = self.heights(
                 latitude  = frame["latitude"].to_numpy(),
                 longitude = frame["longitude"].to_numpy()
             )
-        ).with_columns(height_navd88=col("height_nad83_2010") - col("geoid_height"))
+        ).with_columns(height_navd88=col("height_nad83") - col("geoid_height"))

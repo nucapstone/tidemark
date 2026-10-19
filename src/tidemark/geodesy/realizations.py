@@ -125,10 +125,16 @@ class FrameChange(BaseModel, extra="forbid", frozen=True):
         Adds each row's height in NAD83(2011) and how far the frame change
         moved it.
 
+        A row is one SWOT sample, read before a pass's samples reduce to
+        one height at a gauge, since the shift changes across a gauge's
+        reach, by 12 mm between Portland, 8418150, and a point 50 km to its
+        southeast in the middle of 2024.
+
         Args:
             frame: One row for each height, with the `longitude` and
-                   `latitude` of its position in degrees, the UTC `time` it
-                   was measured at, and its `height_itrf2014` in meters.
+                   `latitude` of the position it was measured at in
+                   degrees, the UTC `time` it was measured at, and its
+                   `height_itrf2014` in meters.
 
         Returns:
             The frame beside `frame_shift`, the meters the change added, and

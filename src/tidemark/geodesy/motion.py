@@ -1,7 +1,7 @@
 """
 Declares `MidasTable`, the vertical rate the Nevada Geodetic Laboratory's
 MIDAS estimator measures at each GNSS station in the IGS20 frame, which
-moves a height in NAD83(2011) at a pass's instant back to the epoch GEOID18
+moves a pass's height on NAVD 88 at its instant back to the epoch GEOID18
 is defined for, by the rate of the station chosen for each gauge. `tidemark
 fetch gnss`, which the `data:fetch:gnss` task runs, downloads the table
 into `data/gnss/`.
@@ -214,9 +214,15 @@ class MidasTable(Request):
 
     def to_reference(self, config: PipelineConfig, frame: DataFrame) -> DataFrame:
         """
-        Moves each height in NAD83(2011) at the instant it was measured back
-        to `GeoidGrid.EPOCH`, by the land's vertical motion at its position
-        over the years between the two.
+        Moves each pass's height on NAVD 88 at the instant it was measured
+        back to `GeoidGrid.EPOCH`, by the land's vertical motion at its
+        gauge over the years between the two.
+
+        A row is one pass at one gauge, after the samples
+        `GeoidGrid.to_navd88` converted reduce to one height, since the
+        motion is the land's beneath the gauge rather than the water's where
+        a sample was measured, and reading each sample's own position would
+        choose a station for each sample rather than one for the gauge.
 
         GEOID18 turns a height in NAD83(2011) at epoch 2010.00 into one on
         NAVD 88, as NGS states, so a gauge's NAVD 88 marks are read here as
@@ -228,15 +234,16 @@ class MidasTable(Request):
 
         Args:
             config : The settings `chosen` reads.
-            frame  : One row for each height, with the `longitude` and
-                     `latitude` of its position in degrees, the UTC `time`
-                     it was measured at, and its `height_nad83` in meters.
+            frame  : One row for each pass at each gauge, with the
+                     `longitude` and `latitude` of the gauge in degrees,
+                     the UTC `time` the pass crossed it at, and its
+                     `height_navd88` in meters.
 
         Returns:
             The frame beside the columns `chosen` adds, `rate_up_nad83`, the
             land's rate in meters a year in NAD83(2011), `land_shift`, the
-            meters the motion adds, and `height_nad83_2010`, the height in
-            meters at `GeoidGrid.EPOCH`.
+            meters the motion adds, and `height_navd88_2010`, the height in
+            meters on NAVD 88 at `GeoidGrid.EPOCH`.
         """
         stations = self.chosen(
             config,
@@ -250,13 +257,14 @@ class MidasTable(Request):
         return (
             frame.join(
                 stations.with_columns(rate_up_nad83=col("rate_up") + drifts),
-                how = "left",
-                on  = ["latitude", "longitude"]
+                how            = "left",
+                maintain_order = "left",
+                on             = ["latitude", "longitude"]
             )
             .with_columns(
                 land_shift = -col("rate_up_nad83") * (
                     decimal_year(col("time")) - GeoidGrid.EPOCH
                 )
             )
-            .with_columns(height_nad83_2010=col("height_nad83") + col("land_shift"))
+            .with_columns(height_navd88_2010=col("height_navd88") + col("land_shift"))
         )

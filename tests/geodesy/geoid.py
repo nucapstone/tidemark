@@ -2,15 +2,15 @@
 Pins `GeoidGrid`, covering where its fetch writes the grid, the request
 it records beside it, the download it skips once the grid is held, and the
 bytes it refuses to keep, beside the geoid height it reads at a position,
-the height on NAVD 88 it gives, and the checks of both against NGS and
-VDatum.
+how far that height changes across a gauge's reach, the height on NAVD 88 it
+gives, and the checks of both against NGS and VDatum.
 """
 
 from common.services import Answered, Answering
 from datetime        import UTC, datetime
 from hashlib         import sha256
-from numpy           import array
-from polars          import DataFrame, col
+from numpy           import array, concatenate, pi
+from polars          import DataFrame
 from polars.testing  import assert_frame_equal
 from pyproj          import ProjError
 from pytest          import MonkeyPatch, TempPathFactory, approx, fixture, mark, param, raises
@@ -21,7 +21,9 @@ from tidemark.gauges.schemas       import Fetched
 from tidemark.geodesy.exceptions   import Unverified
 from tidemark.geodesy.geoid        import GeoidGrid
 from tidemark.geodesy.realizations import FrameChange
+from tidemark.geodesy.sphere       import Position
 from tidemark.storage.store        import Store
+from tidemark.swot.schemas         import Reach
 
 
 @fixture
@@ -182,16 +184,18 @@ def test_the_grid_lands_under_the_geoid_directory(data: Store):
 
 def test_the_navd88_height_subtracts_the_geoid_height(gridded: GeoidGrid):
     """
-    Asserts that a height on the ellipsoid becomes the height on NAVD 88 by
-    subtracting the geoid height, so a sea surface 1.5 m above an ellipsoid
-    lying 26 m above the geoid stands 27.5 m above it, and a sign turned the
-    other way would give -24.5 m.
+    Asserts that a height on the ellipsoid becomes the height on NAVD 88
+    by subtracting the geoid height at the row's own position, so a sea
+    surface 1.5 m above an ellipsoid lying 26 m above the geoid stands 27.5
+    m above it, and a sign turned the other way would give -24.5 m, whereas
+    a sample at a second position reads the geoid height there rather than
+    the first's.
     """
     heights = DataFrame(
         {
-            "height_nad83_2010" : [1.5, -0.25],
-            "latitude"          : [43.5, 44.0],
-            "longitude"         : [-70.5, -70.0]
+            "height_nad83" : [1.5, -0.25],
+            "latitude"     : [43.5, 44.0],
+            "longitude"    : [-70.5, -70.0]
         }
     )
 
@@ -251,6 +255,24 @@ def test_the_published_grid_reads_what_ngs_serves_at_each_anchor(
 
 
 @mark.network
+def test_the_published_grid_rises_across_a_gauges_reach(published: GeoidGrid):
+    """
+    Asserts that the geoid height at a point 50 km southeast of Portland,
+    8418150, sits 0.31 m above the one at the station, the figure
+    `GeoidGrid.to_navd88` gives for reading each sample at its own position
+    rather than at its gauge's.
+    """
+    station = Position(array([43.658054]), array([-70.24416]))
+    reached = station.toward(50_000 / Reach.RADIUS, 3 * pi / 4)
+    heights = published.heights(
+        latitude  = concatenate([station.latitude, reached.latitude]),
+        longitude = concatenate([station.longitude, reached.longitude])
+    )
+
+    assert heights[1] - heights[0] == approx(0.31, abs=0.005)
+
+
+@mark.network
 @mark.parametrize(
     "station",
     (
@@ -270,12 +292,11 @@ def test_the_frame_change_and_the_geoid_match_vdatum_at_each_anchor(
     height NOAA's VDatum gives through its web service, documented at
     https://vdatum.noaa.gov/docs/services.html, from ITRF2014 to NAD83(2011)
     and NAVD 88 through GEOID18. VDatum rounds its answer to the millimeter
-    and is given the same epoch in and out, 2025.4986, the decimal year HTDP
-    reads that day as, so it moves no land between them, and the height at
-    the pass's instant stands in here for the one at `GeoidGrid.EPOCH`. The
-    5 mm match the geoid check above, since the grid PROJ reads sits 1.8 mm
-    from NGS's geoid height service at Cutler, 8411060, and VDatum's answer
-    there sits 2.4 mm from this chain's.
+    and is given the same epoch in and out, 2025.4986, the decimal year
+    HTDP reads that day as, so it moves no land between them. The 5 mm match
+    the geoid check above, since the grid PROJ reads sits 1.8 mm from NGS's
+    geoid height service at Cutler, 8411060, and VDatum's answer there sits
+    2.4 mm from this chain's.
     """
     served = Fetched.answered(
         "https://vdatum.noaa.gov/vdatumweb/api/convert",
@@ -302,6 +323,7 @@ def test_the_frame_change_and_the_geoid_match_vdatum_at_each_anchor(
         )
     )
 
-    assert published.to_navd88(
-        moved.with_columns(height_nad83_2010=col("height_nad83"))
-    )["height_navd88"].item() == approx(float(served["t_z"]), abs=0.005)
+    assert published.to_navd88(moved)["height_navd88"].item() == approx(
+        float(served["t_z"]),
+        abs = 0.005
+    )
