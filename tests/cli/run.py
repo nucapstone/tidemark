@@ -8,12 +8,13 @@ from common.cli import invoke
 from hamilton.plugins.h_experiments.cache      import JsonCache
 from hamilton.plugins.h_experiments.data_model import RunMetadata
 from importlib import import_module
-from pytest    import CaptureFixture, MonkeyPatch, mark, param
+from pytest    import MonkeyPatch, mark, param
 from re        import search
 
-from tidemark.pipeline.graph import Graph
-from tidemark.pipeline.runs  import Recorder, Revision, Run
-from tidemark.storage.store  import Store
+from tidemark.identity.terminal import relative
+from tidemark.pipeline.graph    import Graph
+from tidemark.pipeline.runs     import Recorder, Revision, Run
+from tidemark.storage.store     import Store
 
 
 def records(store: Store) -> list[RunMetadata]:
@@ -71,51 +72,46 @@ def test_each_run_keeps_a_record_of_its_own(clone: Store):
     }
 
 
-@mark.usefixtures("clone")
-def test_run_computes_every_step_by_default():
-    """
-    Asserts that naming no step computes every step the graph declares, the
-    station catalog and the pass schedule among them.
-    """
-    result = invoke("run")
-
-    assert result.code == 0
-    assert result.output.strip().startswith(
-        f"Returned {len(Graph.over().declared)} of the graph's steps"
-    )
-
-
 @mark.parametrize(
     "named",
     [param((), id="naming-no-step"), param(("stations",), id="naming-stations")]
 )
 @mark.usefixtures("clone")
-def test_run_counts_only_the_steps_it_names(named: tuple[str, ...]):
+def test_run_closes_on_a_ledger_counting_only_the_steps_it_names(
+    named: tuple[str, ...]
+):
     """
-    Asserts that the steps computed and the steps read back together account
-    for every step returned, whether a reader names one or names none, so
-    the summary leaves out both the nodes Hamilton files around a checked
-    step and the upstream steps a named one pulled in behind it.
+    Asserts that a run closes on a ledger whose computed steps count every
+    step it was asked for, every declared step where a reader names none,
+    so the ledger leaves out both the nodes Hamilton files around a checked
+    step and the upstream steps a named one pulled in behind it, above the
+    page that explains the record and the task that opens it.
     """
-    reported = search(
-        r"Returned (\d+) of the graph's steps, computing (\d+) and reading (\d+)",
-        invoke("run", *named).output
-    )
-
-    assert reported
-    assert int(reported[2]) + int(reported[3]) == int(reported[1])
-
-
-@mark.usefixtures("clone")
-def test_run_computes_the_steps_it_is_given():
-    """
-    Asserts that `tidemark run` computes the steps named on the command line
-    and reports where their results were written.
-    """
-    result = invoke("run", "stations")
+    result   = invoke("run", *named)
+    reported = search(r"computed (\d+) step", result.unwrapped)
 
     assert result.code == 0
-    assert result.output.strip().startswith("Returned 1 of the graph's steps")
+    assert reported
+    assert int(reported[1]) == len(named or Graph.over().declared)
+    assert result.unwrapped.endswith(
+        "Read tidemark.fyi/methods/graph Next mise run data:browse"
+    )
+
+
+def test_run_closes_on_the_directory_it_recorded_into(
+    clone       : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a run closes on `Recorded` beside the directory it recorded
+    the run into.
+    """
+    monkeypatch.chdir(clone.root.parent)
+
+    assert invoke("run", "stations").output.split()[:2] == [
+        "Recorded",
+        *map(relative, (clone.runs / "tidemark").iterdir())
+    ]
 
 
 def test_run_records_its_settings_and_revision(clone: Store):
@@ -136,23 +132,6 @@ def test_run_records_its_settings_and_revision(clone: Store):
     assert recorded.settings.radius_m == 99
     assert recorded.revision == Revision.checked_out()
     assert not recorded.revision.dirty
-
-
-def test_run_refuses_a_name_the_graph_declares_no_step_for(
-    capsys : CaptureFixture,
-    data   : Store
-):
-    """
-    Asserts that a mistyped name is reported beside the steps the graph
-    does declare, and that the run exits 1 without computing or recording
-    anything.
-    """
-    assert invoke("run", "stationz").code == 1
-    printed = capsys.readouterr().out
-
-    assert "stationz is not a step this graph declares" in printed
-    assert "anchors" in printed
-    assert not data.runs.exists()
 
 
 @mark.parametrize(
@@ -178,3 +157,19 @@ def test_a_value_a_setting_refuses_is_reported_on_the_command_line(
 
     assert result.code != 0
     assert complaint in result.reported
+
+
+def test_run_refuses_a_name_the_graph_declares_no_step_for(data: Store):
+    """
+    Asserts that a mistyped name is reported as a failure line over the
+    steps the graph does declare, and that the run exits 1 without computing
+    or recording anything.
+    """
+    result = invoke("run", "stationz")
+
+    assert result.code == 1
+    assert result.reported == (
+        "Failed ▌ stationz not a step · tidemark run STEP "
+        f"Steps {' '.join(Graph.over().declared)}"
+    )
+    assert not data.runs.exists()

@@ -3,15 +3,16 @@ Logs in to NASA Earthdata or to AVISO+ through `tidemark.credentials`,
 writing each login as its own entry in `~/.netrc`, or names the source that
 already supplies one. The `data:login:earthdata` and `data:login:aviso`
 tasks run the two commands, and `logging_in` prints each failure either one
-or `tidemark fetch swot` meets.
+or `tidemark fetch swot` meets as a failure line.
 """
 
 from collections.abc import Iterator
 from contextlib      import contextmanager
 
-from tidemark.cli.consoles           import cli
+from tidemark.cli.screen             import screen
 from tidemark.credentials.exceptions import Refused
 from tidemark.credentials.logins     import AvisoLogin, EarthdataLogin, Login
+from tidemark.identity.terminal      import Failure, Screen
 
 
 def aviso(*, check: bool = False) -> str:
@@ -59,7 +60,7 @@ def aviso(*, check: bool = False) -> str:
         tidemark login aviso --check
         ```
     """
-    with logging_in(AvisoLogin) as login:
+    with logging_in(AvisoLogin, screen()) as login:
         return login.reported() if check else login.logged_in()
 
 
@@ -114,23 +115,27 @@ def earthdata(*, check: bool = False) -> str:
         tidemark login earthdata --check
         ```
     """
-    with logging_in(EarthdataLogin) as login:
+    with logging_in(EarthdataLogin, screen()) as login:
         return login.reported() if check else login.logged_in()
 
 
 @contextmanager
-def logging_in[L: Login](kind: type[L]) -> Iterator[L]:
+def logging_in[L: Login](kind: type[L], shown: Screen) -> Iterator[L]:
     """
-    Builds the login `kind` on the two consoles the app carries, and prints
-    each failure that login raises inside the block, followed by the task
-    that saves a new login and the page a free account is registered on,
-    before exiting 1.
+    Builds the login `kind` on the two consoles `shown` prints through, and
+    prints each failure that login raises inside the block as a failure line
+    there, closing on the task that saves a new login and the page a free
+    account is registered on, which the line links to, before exiting 1.
     """
-    app = cli()
-
     try:
-        yield kind(console=app.console, error_console=app.error_console)
+        yield kind(console=shown.console, error_console=shown.errors)
     except Refused as refusal:
-        app.error_console.print(f"{refusal} {refusal.remedy}")
+        shown.errors.print(
+            Failure(
+                link    = refusal.registration,
+                problem = str(refusal),
+                remedy  = refusal.remedy
+            )
+        )
 
         raise SystemExit(1) from refusal

@@ -8,6 +8,8 @@ from cyclopts import Parameter
 from typing   import Annotated
 
 from tidemark.citations.schemas import Bibliography
+from tidemark.cli.screen        import screen
+from tidemark.identity.terminal import Failure
 
 
 def cite(*keys: Annotated[str, Parameter(required=True)]) -> int:
@@ -17,8 +19,8 @@ def cite(*keys: Annotated[str, Parameter(required=True)]) -> int:
     a Study sets out. Each definition sits on one line with a blank line
     between two of them, ready to paste beneath the text that cites it.
 
-    Prints one line for each key no entry in the file holds, and exits 1
-    without printing any definition, as it does when no key is named.
+    Prints a failure line for each key no entry in the file holds, and exits
+    1 without printing any definition, as it does when no key is named.
 
     Args:
         keys: The key of each study to cite, such as `lichtman2025`.
@@ -34,7 +36,17 @@ def cite(*keys: Annotated[str, Parameter(required=True)]) -> int:
     bibliography = Bibliography.shipped()
 
     if unknown := bibliography.unknown(*keys):
-        print("\n".join(unknown))
+        screen().errors.print(
+            *(
+                Failure(
+                    item    = key,
+                    link    = bibliography.located(),
+                    problem = f"not in {bibliography.file}",
+                    remedy  = "add its entry there first"
+                )
+                for key in unknown
+            )
+        )
         return 1
 
     print(bibliography.cite(*keys))

@@ -9,11 +9,20 @@ from common.cli         import invoke
 from cyclopts           import App
 from cyclopts.docs.base import iterate_commands
 from importlib.metadata import version
-from pytest             import mark, param
+from pytest             import FixtureRequest, fixture, mark, param
 from rich.console       import Console
 from syrupy.assertion   import SnapshotAssertion
 
-from tidemark.cli import app
+from tidemark.cli import app, terminal
+
+
+@fixture(params=[param(app.console, id="out"), param(app.error_console, id="error")])
+def console(request: FixtureRequest) -> Console:
+    """
+    Hands a case each console the app carries, the one a command prints
+    through and the one it writes each failure through.
+    """
+    return request.param
 
 
 def commands(command: App, *words: str) -> Iterator[tuple[str, ...]]:
@@ -48,10 +57,6 @@ def test_help_text(argv: tuple[str, ...], snapshot: SnapshotAssertion):
     assert result.output == snapshot
 
 
-@mark.parametrize(
-    "console",
-    [param(app.console, id="out"), param(app.error_console, id="error")]
-)
 def test_neither_console_styles_ordinary_prose(console: Console):
     """
     Asserts that both consoles the app carries render a message with no
@@ -68,6 +73,25 @@ def test_neither_console_styles_ordinary_prose(console: Console):
     assert rendered.spans == []
     assert "[bold]" in rendered.plain
     assert ":x:" in rendered.plain
+
+
+def test_the_error_console_writes_to_standard_error():
+    """
+    Asserts that the error console writes to standard error and the console
+    to standard output, so a failure line stays apart from what a command
+    prints.
+    """
+    assert (app.console.stderr, app.error_console.stderr) == (False, True)
+
+
+@mark.parametrize("name", list(terminal.styles))
+def test_both_consoles_print_in_the_terminals_styles(console: Console, name: str):
+    """
+    Asserts that both consoles the app carries resolve each style the
+    terminal declares to the style its palette gives it, so every line a
+    command prints takes the one look.
+    """
+    assert console.get_style(name) == terminal.theme.styles[name]
 
 
 def test_version_reports_installed_package():
