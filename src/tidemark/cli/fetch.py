@@ -132,11 +132,11 @@ def gauges(
     it, and a terminal shows a bar for each station counting its months. The
     fetch asks for each month the inventory lists that the station lacks,
     that falls past its newest reading, that NOAA has verified or revised
-    since, or, at a station NOAA still operates, that is still preliminary.
-    A NOAA station's months hold its elevation above its station datum as
-    `stnd_meters`, read on NAVD 88 or, at Bar Harbor, above mean lower low
-    water, beside `sigma_meters`, the four `coops_` flags, and `verified`,
-    which every other gauge leaves empty.
+    since it was fetched, or, at a station NOAA still operates, that is
+    still preliminary. A NOAA station's months hold its elevation above its
+    station datum as `stnd_meters`, which the series reads on NAVD 88 or, at
+    Bar Harbor, above mean lower low water, beside `sigma_meters`, the four
+    `coops_` flags, and `verified`, which every other gauge leaves empty.
 
     Prints one line for each gauge, every gauge fetched from the ERDDAP
     ahead of every NOAA station, each in the order the gauges were named or

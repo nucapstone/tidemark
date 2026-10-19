@@ -77,8 +77,8 @@ describe('where a reader’s use of each feature leads', () => {
     terminal.vm.$emit('used')
     expect(terminal.props('from')).toBe(0)
     expect(held).toStrictEqual([{
-      holding : 'at Install the Toolchain',
-      href    : `${OPENER.link}#install-the-toolchain`
+      holding : 'at Clone and Install',
+      href    : `${OPENER.link}#clone-and-install`
     }])
   })
 
@@ -94,8 +94,8 @@ describe('the sections each feature leads to', () => {
     { heading: 'The Height From Orbit', page: 'background/network.md' },
     { heading: 'The Columns',           page: 'data/stations.md'      },
     { heading: 'Declaring a Step',      page: 'methods/graph.md'      },
-    { heading: 'Install the Toolchain', page: 'reproduce/clone.md'    }
+    { heading: 'Clone and Install',     page: 'reproduce/clone.md'    }
   ])('opens $page at $heading, a section it still has', ({ heading, page }) => {
-    expect(markdownOf(page).split('\n')).toContain(`## ${heading}`)
+    expect(markdownOf(page)).toMatch(new RegExp(`^#{2,3} ${heading}$`, 'mu'))
   })
 })

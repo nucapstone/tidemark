@@ -10,7 +10,7 @@ The stations NOAA operates come from its Center for Operational Oceanographic Pr
 
 ### Reading the Sensor Type
 
-Neither service publishes whether a gauge measures the water by ultrasound or by radar, a difference [The Gauge’s Reading](../studies/gauge.md#the-error-itself) explains, so the catalog reads it from the [Hohonu dashboard](https://dashboard.hohonu.io/), whose page for each station names the sensors installed there. The catalog keeps each gauge's station on the dashboard beside the technology that page reports, taking the first sensor where a page lists more than one.
+Neither service publishes whether a gauge measures the water by ultrasound or by radar, a difference that matters for the reasons [The Gauge’s Reading](../studies/gauge.md#the-error-itself) gives, so the catalog reads it from the [Hohonu dashboard](https://dashboard.hohonu.io/), whose page for each station names the sensors installed there. The catalog keeps each gauge's station on the dashboard beside the technology that page reports, taking the first sensor where a page lists more than one.
 
 A Greenstream gauge and a USGS gauge appear under no Hohonu station, and the GMRI Pier gauge in Portland has one whose page lists no sensor, so each keeps the column empty and raises a notice. The NOAA stations reach the table from CO-OPS and are never looked up on the dashboard.
 
