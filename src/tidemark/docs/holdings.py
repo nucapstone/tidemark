@@ -94,8 +94,7 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     def bands(self) -> dict[str, str]:
         """
         Pairs each column of the table holding a quality band with the flag
-        it is read from, and none where the table is not read out of the
-        passes.
+        it is read from, and none where the table holds no such column.
         """
         return self.model.bands() if issubclass(self.model, PartSchema) else {}
 
