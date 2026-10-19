@@ -26,6 +26,8 @@ The manual's name and definition for each code are quoted from Table 2 of the [M
 
 ### A NOAA Station's Reading
 
+A NOAA station's reading carries columns of its own beside its instant and its elevation, meaning the standard deviation of the one-second samples behind the elevation, the flags NOAA sets on it, and whether NOAA has verified it, each read as the Data API's [response help page](https://api.tidesandcurrents.noaa.gov/api/prod/responseHelp.html) defines it and listed under [One Table Whatever the Gauge](#one-table-whatever-the-gauge).
+
 NOAA serves each elevation above the station datum, and the series reads it on the datum [the station catalog](stations.md#the-services) names for the station, so Bar Harbor's heights are read above mean lower low water and never enter an NAVD 88 column. Each height read is the elevation above the station datum less that datum's height above the station datum, which the catalog keeps. It is worked out as the series is read, so a revision of those heights reaches every reading the station holds at once.
 
 ## Fetching the Series
@@ -54,6 +56,7 @@ A rerun asks the ERDDAP how many readings each month or day holds and what each 
 
 ### Columns and Failures
 
+- A whole fetch and each join read the columns from the [information table](records.md#erddapvariables) the ERDDAP keeps for the dataset, and every other fetch reads them from `manifest.json`, turning to that table where the server refuses a tally or a query naming them.
 - A gauge that publishes other columns than its `manifest.json` names, such as one that starts publishing a flag, is fetched whole again, so every range carries the same columns.
 - A fetch or a join that stops partway, or an answer that is not Parquet, leaves no file under a range's name, so the next fetch asks again.
 - A gauge whose dataset holds no reading keeps its series as an empty table, whereas an answer holding no reading leaves the readings a gauge already holds in place.

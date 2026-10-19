@@ -1,11 +1,11 @@
 """
 Holds `Holdings`, each kind of data the project keeps beside the services
 it is built from. `docs:render` writes them into the table the Data overview
-opens on and the columns the tables join on beneath it, into the columns of
-each table on the page explaining each kind, into the services the records
-page sets out, and into the file the site's drawings of a fresh clone, of
-the join columns, of the codes a QARTOD column holds, and of the station
-catalog read.
+opens on and the columns the tables join on beneath it, into the columns
+of each table and the quality bands a column of one holds on the page
+explaining each kind, into the services the records page sets out, and into
+the file the site's drawings of a fresh clone, of the join columns, of the
+codes a QARTOD column holds, and of the station catalog read.
 """
 
 from functools      import cached_property
@@ -48,11 +48,12 @@ from tidemark.gauges.schemas import (
     Retrieved
 )
 from tidemark.gauges.series     import CoopsSeries
+from tidemark.pipeline.config   import Quality
 from tidemark.pipeline.promises import Promises
 from tidemark.pipeline.schemas  import DeclaredStep
 from tidemark.storage.store     import Source, Store
 from tidemark.swot.aviso        import AvisoPass, AvisoSubset
-from tidemark.swot.frames       import PassSchema, TrackSchema
+from tidemark.swot.frames       import PartSchema, PassSchema, TrackSchema
 from tidemark.swot.schedule     import Schedule
 from tidemark.swot.schemas      import Granule, Level, OpendapPass, Subset
 
@@ -88,6 +89,15 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     The name of the region the table's codes sit in, which the site sets its
     scale of the codes over.
     """
+
+    @property
+    def bands(self) -> dict[str, str]:
+        """
+        Pairs each column of the table holding a quality band with the flag
+        it is read from, and none where the table is not read out of the
+        passes.
+        """
+        return self.model.bands() if issubclass(self.model, PartSchema) else {}
 
     @property
     def coded(self) -> str:
@@ -312,11 +322,41 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     columns after `prefix`.
     """
 
+    banded: ClassVar[str] = "bands"
+    """
+    The name of the region of the data's page setting out its quality
+    bands.
+    """
+
     prefix: ClassVar[str] = "tables-"
     """
     What the name of the region listing the columns of a table on the
     data's page opens on.
     """
+
+    @property
+    def banding(self) -> str:
+        """
+        Writes each quality band a column of the data's tables holds, from
+        good to bad, beside the values of the quality flag that fall in it.
+        """
+        return str(
+            Table(
+                headers = ["Band", "Flag Values"],
+                rows    = [
+                    [f"`{band}`", f"*{Table.cell(band.meaning)}*"]
+                    for band in self.bands
+                ]
+            )
+        )
+
+    @property
+    def bands(self) -> list[Quality]:
+        """
+        Lists the quality bands a column of the data's tables holds, from
+        good to bad, and none where no table carries such a column.
+        """
+        return Quality.ranked() if any(kept.bands for kept in self.tables) else []
 
     @property
     def check(self) -> str:
@@ -379,8 +419,9 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Builds the regions of the page that explains the data, meaning the
         columns of every table it is kept as, the codes a QARTOD column of
-        one of them holds, and the columns of each table a step derives from
-        it, each column the tables join on holding what `joined` gives it.
+        one of them holds, the quality bands a column of them holds, and the
+        columns of each table a step derives from it, each column the tables
+        join on holding what `joined` gives it.
         """
         return [
             Region(
@@ -389,6 +430,15 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 rendered = lambda: self.sections(joined)
             ),
             *(region for kept in self.tables for region in kept.flags(self.page)),
+            *(
+                [Region(
+                    name     = self.banded,
+                    page     = self.page,
+                    rendered = lambda: self.banding
+                )]
+                if self.bands
+                else []
+            ),
             *(
                 kept.region(joined, f"{self.prefix}{name}", self.page)
                 for name, kept in self.derived.items()

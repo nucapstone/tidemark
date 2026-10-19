@@ -81,10 +81,18 @@ class Quality(StrEnum):
         Returns:
             The band as text, empty wherever the flag holds nothing.
         """
-        return col(flag).cut(
-            [0, 2**30 - 1, 2**31 - 1],
-            labels = [cls.GOOD, cls.SUSPECT, cls.DEGRADED, cls.BAD]
-        ).cast(String)
+        return (
+            col(flag).cut([0, 2**30 - 1, 2**31 - 1], labels=cls.ranked())
+                     .cast(String)
+        )
+
+    @classmethod
+    def ranked(cls) -> list[Self]:
+        """
+        Orders the bands from good to bad, the order the values of the
+        quality flag rise through.
+        """
+        return [cls.GOOD, cls.SUSPECT, cls.DEGRADED, cls.BAD]
 
 
 def to_kebab(field: str) -> str:

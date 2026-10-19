@@ -1,4 +1,4 @@
-# The Visual Identity
+# Identity
 
 ***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`, and this page sets out each of those colors, the faces the site and the charts set, and which mark belongs where. [`mise run docs:render`](../reproduce/tasks.md#docs) writes every table on this page from that declaration, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex the site, the charts, and the marks all set. [The audit](../reproduce/gates.md#the-declarations-agree) fails a pull request where a table or a mark has drifted from the palette, and on the site, each hex opens on a swatch of its color.
 

@@ -64,6 +64,19 @@ Each file's `samples.parquet` holds one row per sample within reach of a gauge a
 
 JPL D-56407 gives the Unsmoothed file none of the terms of the corrections, so each Unsmoothed sample takes the ocean, load, pole, solid Earth, and internal tides, `dac`, the mean sea surface, and `distance_to_coast` from the Expert sample of the same pass whose 2 km pixel holds it, meaning the sample on the Expert line measured nearest in time and, along that line, the one nearest across the track. On cycle 52, pass 7, the terms taken this way add up over open ocean to the file's own `ssh_karin_2` less `ssha_karin_2` with a median difference of 0.2 cm and an interquartile range of 2.4 cm. Over land and continental water the two differ by about 30 cm, because JPL D-56407 computes the anomaly there against the geoid rather than the mean sea surface, with only the load parts of the ocean and pole tides and with neither the internal tide nor `dac`, whereas the Expert columns hold each term as computed for the ocean.
 
+Each height's quality flag is a set of bits naming what lowered the quality rather than the quality itself, so the table keeps its integer, such as `ssh_karin_qual`, beside the band it falls in, such as `ssh_karin_quality`. [`mise run docs:render`](../reproduce/tasks.md#docs) writes the values of the flag each band holds below from `Quality`, where the package declares them as JPL D-56407 reads them.
+
+<!-- tidemark-bands -->
+
+| **Band** | **Flag Values** |
+|---|---|
+| `good` | *A flag of 0, the band the handbook names as the one a reader would normally use* |
+| `suspect` | *A flag from 1 up to 2³⁰ − 1, which JPL D-56407 reads as suspect* |
+| `degraded` | *A flag from 2³⁰ up to 2³¹ − 1, which JPL D-56407 reads as degraded* |
+| `bad` | *A flag of 2³¹ or more, which JPL D-56407 reads as bad* |
+
+<!-- /tidemark-bands -->
+
 [Workarounds in the Studies](../studies/satellite.md#workarounds-in-the-studies) sets out which of the two heights and which quality flags the coastal studies kept, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes each table's columns below from the schema it is checked against, under the file holding it.
 
 <!-- tidemark-tables-passes -->

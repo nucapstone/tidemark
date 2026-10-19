@@ -14,6 +14,7 @@ from tidemark.docs.records     import Columns, Records
 from tidemark.gauges.catalog   import Catalog
 from tidemark.gauges.frames    import MeansSchema, QartodFlag, SeriesSchema, StationSchema, TableSchema
 from tidemark.gauges.series    import CoopsSeries
+from tidemark.pipeline.config  import Quality
 from tidemark.pipeline.schemas import DeclaredStep
 from tidemark.swot.frames      import AvisoSampleSchema, SampleSchema, TrackSchema, UnsmoothedSampleSchema
 from tidemark.swot.schedule    import Schedule
@@ -47,6 +48,15 @@ def holding(key: str) -> Holding:
     Finds the kind of data `Holdings.shipped` files under `key`.
     """
     return next(one for one in SHIPPED.holdings if one.key == key)
+
+
+def placed(key: str, *marks: str) -> list[int]:
+    """
+    Finds where each of `marks` first sits on the page explaining the kind
+    of data `Holdings.shipped` files under `key`.
+    """
+    page = holding(key).page.read_text(encoding="utf-8")
+    return [page.index(mark) for mark in marks]
 
 
 @mark.parametrize(
@@ -228,6 +238,22 @@ def test_each_column_the_tables_join_on_links_the_shared_key(key: str, link: str
     )
 
 
+def test_a_noaa_reading_cites_where_the_data_api_defines_its_columns():
+    """
+    Asserts the gauge series' account of a NOAA station's reading cites
+    the page where NOAA's CO-OPS Data API defines the columns that reading
+    carries.
+    """
+    at = placed(
+        "series",
+        f"{'#' * 3} A NOAA Station's Reading\n",
+        "(https://api.tidesandcurrents.noaa.gov/api/prod/responseHelp.html)",
+        f"{'#' * 2} Fetching the Series\n"
+    )
+
+    assert at == sorted(at)
+
+
 def test_every_documented_record_belongs_to_one_service():
     """
     Asserts each record the records page documents is listed under exactly
@@ -241,14 +267,44 @@ def test_every_documented_record_belongs_to_one_service():
     )
 
 
+def test_the_bands_open_the_samples_table_ahead_of_its_columns():
+    """
+    Asserts the satellite passes' page sets out the quality bands under the
+    section on the samples table, ahead of each samples table's columns.
+    """
+    at = placed(
+        "passes",
+        f"{'#' * 2} The Samples Table\n",
+        Region.marker(Holding.banded),
+        Region.marker(Holding.banded, closing=True),
+        Region.marker(f"{Holding.prefix}passes")
+    )
+
+    assert at == sorted(at)
+
+
+def test_the_bands_set_each_band_from_good_to_bad_beside_its_flag_values():
+    """
+    Asserts the quality bands are set out from good to bad, each as the
+    word its column holds beside the values of the quality flag `Quality`
+    declares for it.
+    """
+    rows = Table.read(holding("passes").banding).rows
+
+    assert [row[0] for row in rows] == ["`good`", "`suspect`", "`degraded`", "`bad`"]
+    assert [row[1] for row in rows] == [
+        f"*{Table.cell(band.meaning)}*" for band in Quality.ranked()
+    ]
+
+
 def test_the_codes_open_the_series_page_ahead_of_its_columns():
     """
     Asserts the gauge series' page sets the codes a QARTOD column holds
     under the section on a reading and its flags, ahead of the fetch, and
     the series' columns under the one table every gauge's series becomes.
     """
-    page  = holding("series").page.read_text(encoding="utf-8")
-    marks = [
+    at = placed(
+        "series",
         f"{'#' * 2} A Reading and Its Flags\n",
         Region.marker(Kept.flagged),
         Region.marker(Kept.flagged, closing=True),
@@ -256,11 +312,43 @@ def test_the_codes_open_the_series_page_ahead_of_its_columns():
         f"{'#' * 2} One Table Whatever the Gauge\n",
         Region.marker(f"{Holding.prefix}series"),
         Region.marker(f"{Holding.prefix}series", closing=True)
-    ]
-
-    at = [page.index(mark) for mark in marks]
+    )
 
     assert at == sorted(at)
+
+
+@mark.parametrize("held", KINDS)
+def test_only_the_passes_set_out_the_quality_bands(held: Holding):
+    """
+    Asserts the satellite passes are the one kind of data whose page sets
+    out the quality bands, since only their Level 2 samples tables carry a
+    column holding a band.
+    """
+    assert (Holding.banded in [
+        region.name for region in held.regions(SHIPPED.joined(held.page))
+    ]) == (held.key == "passes")
+
+
+@mark.parametrize("table", Schedule.model_fields)
+def test_the_schedule_section_heads_each_shipped_table_by_its_file(
+    scheduled : str,
+    table     : str
+):
+    """
+    Asserts the pass schedule's columns give each table the package ships
+    a section headed by the file holding it, opening on the sentence its
+    schema's docstring opens on, above its columns.
+    """
+    schema            = Schedule.schemas()[table]
+    said, columns, *_ = scheduled.partition(f"### `{table}.parquet`\n\n")[2].split(
+        "\n\n"
+    )
+
+    assert said == DeclaredStep.summarized(schema.__doc__) + "."
+    assert columns == Columns(
+        joined = SHIPPED.joined(holding("schedule").page),
+        model  = schema
+    ).table
 
 
 def test_the_codes_set_each_flag_beside_its_meaning_and_the_manuals_words():
@@ -287,28 +375,6 @@ def test_the_codes_set_each_flag_beside_its_meaning_and_the_manuals_words():
     )]
     assert held.startswith("Each QARTOD column holds")
     assert "(https://doi.org/10.25923/w8y6-d298), version 1.2," in cited
-
-
-@mark.parametrize("table", Schedule.model_fields)
-def test_the_schedule_section_heads_each_shipped_table_by_its_file(
-    scheduled : str,
-    table     : str
-):
-    """
-    Asserts the pass schedule's columns give each table the package ships
-    a section headed by the file holding it, opening on the sentence its
-    schema's docstring opens on, above its columns.
-    """
-    schema            = Schedule.schemas()[table]
-    said, columns, *_ = scheduled.partition(f"### `{table}.parquet`\n\n")[2].split(
-        "\n\n"
-    )
-
-    assert said == DeclaredStep.summarized(schema.__doc__) + "."
-    assert columns == Columns(
-        joined = SHIPPED.joined(holding("schedule").page),
-        model  = schema
-    ).table
 
 
 def test_the_document_carries_where_each_kind_sits_and_the_commands_it_runs(
@@ -371,30 +437,6 @@ def test_the_overview_table_links_each_kind_beside_how_a_clone_holds_it():
     assert [row[1:] for row in rows] == [
         [one.side.capitalize(), f"*{SHIPPED.held(one)}*"] for one in SHIPPED.holdings
     ]
-
-
-def test_the_passes_set_each_samples_table_under_the_file_holding_it():
-    """
-    Asserts the satellite passes' columns give each samples table a fetch
-    keeps a section headed by its file under `data/swot/`, the Level 2
-    Expert and Unsmoothed files ahead of the Level 3 product, each opening
-    on the sentence its schema opens on above its columns.
-    """
-    joined = SHIPPED.joined(holding("passes").page)
-
-    assert holding("passes").sections(joined) == "\n\n".join(
-        part
-        for file, model in [
-            ("SWOT_L2_LR_SSH_D/Expert/samples.parquet", SampleSchema),
-            ("SWOT_L2_LR_SSH_D/Unsmoothed/samples.parquet", UnsmoothedSampleSchema),
-            ("SWOT_L3_LR_SSH/Unsmoothed/samples.parquet", AvisoSampleSchema)
-        ]
-        for part in [
-            f"{'#' * 3} `{file}`",
-            DeclaredStep.summarized(model.__doc__) + ".",
-            Columns(joined=joined, model=model).table
-        ]
-    )
 
 
 @mark.parametrize(
@@ -478,6 +520,30 @@ def test_a_table_describes_each_column_it_joins_on_as_the_document_does(
     }
 
 
+def test_the_passes_set_each_samples_table_under_the_file_holding_it():
+    """
+    Asserts the satellite passes' columns give each samples table a fetch
+    keeps a section headed by its file under `data/swot/`, the Level 2
+    Expert and Unsmoothed files ahead of the Level 3 product, each opening
+    on the sentence its schema opens on above its columns.
+    """
+    joined = SHIPPED.joined(holding("passes").page)
+
+    assert holding("passes").sections(joined) == "\n\n".join(
+        part
+        for file, model in [
+            ("SWOT_L2_LR_SSH_D/Expert/samples.parquet", SampleSchema),
+            ("SWOT_L2_LR_SSH_D/Unsmoothed/samples.parquet", UnsmoothedSampleSchema),
+            ("SWOT_L3_LR_SSH/Unsmoothed/samples.parquet", AvisoSampleSchema)
+        ]
+        for part in [
+            f"{'#' * 3} `{file}`",
+            DeclaredStep.summarized(model.__doc__) + ".",
+            Columns(joined=joined, model=model).table
+        ]
+    )
+
+
 def test_the_series_columns_set_the_means_under_their_own_file():
     """
     Asserts the gauge series' columns open on the series' own table, then
@@ -533,20 +599,6 @@ def test_the_services_table_links_each_record_beside_where_its_service_documents
     assert [row[2] for row in rows] == [one.documented for one in SHIPPED.publishers]
 
 
-def test_the_tracks_list_the_columns_the_schedule_reads_out_of_the_passes():
-    """
-    Asserts the satellite passes' page lists the columns of the nadir track
-    a step reads out of every pass the fetch kept, from the schema the step
-    checks it against.
-    """
-    joined = SHIPPED.joined(holding("passes").page)
-
-    assert holding("passes").derived["tracks"].section(joined) == Columns(
-        joined = joined,
-        model  = TrackSchema
-    ).table
-
-
 @mark.parametrize(
     "page, link",
     [
@@ -563,18 +615,28 @@ def test_each_page_naming_a_noaa_datum_links_the_one_account(link: str, page: st
     assert f"]({link})" in (SHIPPED.overview.parent / page).read_text(encoding="utf-8")
 
 
-@mark.parametrize(
-    "held",
-    [param(
-        one,
-        id = one.key
-    ) for one in SHIPPED.holdings if one.page.parent == SHIPPED.overview.parent]
-)
-def test_each_data_page_links_its_fetch_or_rebuild_to_the_command_line(held: Holding):
+def test_the_tracks_list_the_columns_the_schedule_reads_out_of_the_passes():
     """
-    Asserts each Data page explaining a kind of data links the section of
-    the command page for the subcommand its task runs, which a task named
-    for the data runs under the same words.
+    Asserts the satellite passes' page lists the columns of the nadir track
+    a step reads out of every pass the fetch kept, from the schema the step
+    checks it against.
+    """
+    joined = SHIPPED.joined(holding("passes").page)
+
+    assert holding("passes").derived["tracks"].section(joined) == Columns(
+        joined = joined,
+        model  = TrackSchema
+    ).table
+
+
+@mark.parametrize("held", KINDS)
+def test_each_kind_of_data_links_its_fetch_or_rebuild_to_the_command_line(
+    held: Holding
+):
+    """
+    Asserts each page explaining a kind of data links the section of the
+    command page for the subcommand its task runs, which a task named for
+    the data runs under the same words.
     """
     subcommand = held.task.removeprefix("data:").replace(":", "-")
 

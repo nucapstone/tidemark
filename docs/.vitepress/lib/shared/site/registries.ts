@@ -44,7 +44,7 @@ export const SECTIONS = [
   },
   {
     asks  : 'How a reader gets from an empty directory to a machine that fetches the data and runs the '
-          + 'comparison, and gets a change from there to the main branch',
+          + 'comparison, and what a change passes before it reaches the main branch',
     label : 'Reproduce',
     slug  : 'reproduce',
     today : 'Installs the toolchain, checks the machine, and saves the logins the satellite data needs, '
