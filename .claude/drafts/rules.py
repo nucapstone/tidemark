@@ -27,14 +27,14 @@ class Line(BaseModel, extra="forbid", frozen=True):
     # The lookbehind keeps a prefix from matching mid-token, so `mydocs/` stays clear.
     local: ClassVar[Pattern[str]] = compile(
         r"(?<![\w.])("
-        r"~/(?:Documents|\.claude)/|/Users/"
+        r"~/(?:Documents|Projects|\.claude)/|/Users/"
         r"|docs/(?:boards|class|identity|papers|unfiled)/"
         r")"
     )
     """
     The parent-level trees alone, since the repository's own `docs/` is
-    tracked and ships as the site, and the documentation and configuration
-    homes under `~/`, leaving `~/.cache` alone.
+    tracked and ships as the site, and the documentation, project, and
+    configuration homes under `~/`, leaving `~/.cache` alone.
     """
 
     marks: ClassVar[dict[str, str]] = {"em-dash": "—", "semicolon connective": ";"}

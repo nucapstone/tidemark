@@ -155,7 +155,7 @@ Fix the root cause rather than the fastest path. Trace a problem to its origin, 
 
 ### Upstream Primitives First
 
-Catching reinvention is the most important thing the compaction discipline does, at write time here and at review time through `/tighten`, so work with a graybeard's assumption that the author wrote each bespoke shape unaware of the idiomatic one-liner or the installed package already shipping the behavior. Before a hand-rolled loop, interpolation, coordinate transform, unit conversion, time alignment, or statistic lands, check whether `xarray`, `polars`, `numpy`, `pyproj`, `earthaccess`, `erddapy`, `matplotlib`, `seaborn`, or `cyclopts` already exposes it, because the scientific stack is large and a surprising amount of *"obvious"* scaffolding is already there.
+Catching reinvention is the most important thing the compaction discipline does, at write time here and at review time through `/tighten`, so work with a graybeard's assumption that the author wrote each bespoke shape unaware of the idiomatic one-liner or the installed package already shipping the behavior. Before a hand-rolled loop, interpolation, coordinate transform, unit conversion, time alignment, or statistic lands, check whether `xarray`, `polars`, `numpy`, `earthaccess`, `erddapy`, `matplotlib`, or `cyclopts` already exposes it, because the scientific stack is large and a surprising amount of *"obvious"* scaffolding is already there.
 
 1. Print the installed packages' directory with `mise x -- uv run --locked python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"`, grep it for a function or method that matches what you are about to write, and read its docstring or signature there
 2. Verify the call against the installed version with `mise x -- uv run --locked python -c "import inspect, <module>; print(inspect.signature(<module>.<name>))"` rather than from memory, since a plausible-looking API the pinned version does not carry is worse than the hand-rolled block it would replace
@@ -302,7 +302,7 @@ tidemark/
     └── <issue>-<slug>/           One worktree per issue branch
 ```
 
-No two `docs/` trees collide, in that `.claude/docs/` holds the agent references this file routes to, the parent-level `docs/` holds local material that is untracked and never cited from a GitHub-facing asset, and the repository's `docs/` holds the tracked site written for GitHub Pages. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute so the clone and every build directory stay out of iCloud sync, and every future worktree inherits the exclusion from its parent, whereas the parent-level `docs/` syncs for cross-device backup because nothing in it is on GitHub.
+No two `docs/` trees collide, in that `.claude/docs/` holds the agent references this file routes to, the parent-level `docs/` holds local material that is untracked and never cited from a GitHub-facing asset, and the repository's `docs/` holds the tracked site written for GitHub Pages.
 
 Claude Code reads settings, hooks, skills, and agents only from the directory a session starts in, and `.claude/` is tracked at the repository root, so a session launched in a worktree reads that worktree's own checkout of them. A session launched at the parent level reads them through the `.claude/` that `mise run workspace:link` puts there, whose `agents`, `hooks`, `settings.json`, and `skills` each link into the checkout of the worktree the task ran in. That entry carries no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it, which would lay the linked worktree's instructions over the branch each of those sessions is editing. The tracked `!.claude/` line in `.gitignore` states that the directory belongs to the repository, which overrides the `/.claude` line an older clone still carries in `.bare/info/exclude` for the worktrees whose link predates this layout.
 
@@ -421,8 +421,9 @@ Each worktree is the repository:
 │   │   ├── index.md              The front page
 │   │   ├── background/           A section, an index.md overview beside network.md, why a gauge's
 │   │   │                         reading waits on a survey of its sensor
-│   │   ├── sources/              A section, an index.md overview beside stations.md, where each
-│   │   │                         part of the station catalog comes from
+│   │   ├── sources/              A section, an index.md overview beside stations.md, coverage.md,
+│   │   │                         series.md, and swot.md, each following one input back to the
+│   │   │                         service that provides it
 │   │   ├── related-work/         A section, an index.md overview beside one page per error source,
 │   │   │                         how other teams measured and worked around it
 │   │   ├── methods/              A section, an index.md overview beside graph.md and schedule.md,
@@ -432,8 +433,9 @@ Each worktree is the repository:
 │   │   │                         commands.md, identity.md, records.md, and tasks.md, every
 │   │   │                         subcommand, every color and mark, every service response,
 │   │   │                         and every task
-│   │   ├── reproduce/            A section, an index.md overview beside clone.md, the path from a
-│   │   │                         clone to a machine ready to fetch
+│   │   ├── reproduce/            A section, an index.md overview beside clone.md and gates.md, the
+│   │   │                         path from a clone to a machine ready to fetch and the checks a
+│   │   │                         change passes before it lands
 │   │   └── figures/              The committed drawings the pages embed, each written by mise
 │   │                             draw and pinned by a snapshot
 │   ├── classroom/                Markdown a 🐟 classroom issue brings in, outside pages/, so

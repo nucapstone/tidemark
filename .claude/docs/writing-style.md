@@ -331,7 +331,7 @@ A message to the user answers them rather than demonstrating thoroughness, so it
 - No decision-deferral framing (*"take your time", "no rush", "whenever you're ready"*), because the user sets their own pace
 - No opener validating what the user just said (*"Great catch", "You're right"*), keeping only a confirmation that carries content of its own
 - State a local path and what sits there, with no instruction on how to open or navigate it
-- A message goes out as the turn's final text after every tool call, and a modal opens alone in the turn after it, because text emitted before a tool call does not render and a turn raising `AskUserQuestion` drops its text
+- A modal opens alone in the turn after the message it decides on, because a turn raising `AskUserQuestion` drops its text
 - A claim carrying a number carries the scope it was measured at, because a figure without its scope turns a partial check into a false all-clear
 
 ---
