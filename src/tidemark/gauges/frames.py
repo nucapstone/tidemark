@@ -1,14 +1,15 @@
 """
-Describes the station table the package ships as `stations.parquet` and the
-water level series each gauge publishes, so every read and write of either
-table is checked against one declaration of its columns, the type each one
-holds, and the values each one accepts. `Catalog` holds a station table this
-schema validated, and `tidemark catalog` writes one, whereas `load_series`
-returns a series.
+Describes the station table the package ships as `stations.parquet`, the
+water level series each gauge publishes, and the verified monthly means
+a NOAA station's fetch records, so every read and write of each table is
+checked against one declaration of its columns, the type each one holds,
+and the values each one accepts. `Catalog` holds a station table this schema
+validated, and `tidemark catalog` writes one, whereas `load_series` returns
+a series and `tidemark fetch gauges` writes the means.
 
 `QartodFlag` names the codes the QARTOD tests write beside the water surface
-elevation of each low-cost gauge that runs them, which every flag column of
-a series accepts.
+elevation of each low-cost gauge that runs them, which every QARTOD column
+of a series accepts.
 """
 
 from enum           import IntEnum
@@ -16,6 +17,9 @@ from pandera.polars import DataFrameModel, Field, PolarsData, dataframe_check
 from pandera.typing.polars import DataFrame
 from polars                import Datetime, Expr, LazyFrame, col
 from typing                import Any
+
+from tidemark.gauges.vendors import Vendor
+from tidemark.geodesy.datums import Datum
 
 # `Instant` is the type every table holds an instant in, to the microsecond in
 # UTC. `LATITUDE` and `LONGITUDE` hold Maine's extent in decimal degrees, which
@@ -27,6 +31,7 @@ LATITUDE  = (43.0, 47.5)
 LISTED    = {"source": "The ERDDAP and CO-OPS"}
 LONGITUDE = (-71.1, -66.9)
 NERACOOS  = "neracoos"
+NOAA      = {"source": "CO-OPS"}
 SUPPLIED  = {"source": "The previous table", "supplied": True}
 
 
@@ -56,6 +61,19 @@ def catalog_key() -> Any:
     carries.
     """
     return Field(description="The key the station catalog files the gauge under")
+
+
+def exceeded(limit: str) -> Any:
+    """
+    Declares a column holding one of the flags NOAA's CO-OPS Data API sets
+    on a NOAA station's reading, 1 where the reading exceeded `limit` and 0
+    otherwise, as the API's response help page defines the flag, which stays
+    empty on every other gauge.
+    """
+    return optional(
+        description = f"The NOAA flag set to 1 where the reading exceeded the {limit}",
+        isin        = [0, 1]
+    )
 
 
 def flagged(test: str) -> Any:
@@ -118,7 +136,7 @@ class TableSchema(DataFrameModel):
             it, then the columns `leading` names, then the rest in the order
             the schema declares them.
         """
-        declared = list(cls.to_schema().columns)
+        declared = cls.to_schema().columns
 
         return list(
             dict.fromkeys(
@@ -127,23 +145,67 @@ class TableSchema(DataFrameModel):
         )
 
 
+class MeansSchema(TableSchema):
+    """
+    The verified monthly mean water levels NOAA's CO-OPS Data API gives
+    for one NOAA station, one row per month, which `means.parquet` in the
+    station's directory records.
+    """
+
+    msl: float = Field(
+        description = "The month's mean sea level, in meters above the station datum"
+    )
+    time: Instant = Field(description="The month's first instant, in UTC")
+
+
 class SeriesSchema(TableSchema):
     """
     One gauge's water level series, one row per reading, with the water
     surface elevation and each QARTOD flag named as the NERACOOS ERDDAP
-    names them on the gauge's own dataset.
+    names them on the gauge's own dataset, beside the columns NOAA's CO-OPS
+    Data API adds for a NOAA station.
 
-    A flag column stays empty for a gauge whose dataset publishes no such
-    column, which is every USGS gauge and the Hohonu gauge at Scarborough,
-    so every series carries the same columns whatever its source. The
-    elevation stays empty where the server wrote its fill value in place of
-    a reading, and each flag stays as the code the test set.
+    A column stays empty for a gauge whose source publishes no such column,
+    so every series carries the same columns whatever its source. A QARTOD
+    column stays empty on every USGS gauge, the Hohonu gauge at Scarborough,
+    and every NOAA station, as the flat line test's does at the Brown
+    University gauge on Lindsey Brook. A NOAA column stays empty on every
+    gauge fetched from the ERDDAP. A NOAA station's elevation above NAVD 88,
+    or above mean lower low water at Bar Harbor, which has no NAVD 88 tie,
+    is its elevation above its station datum less that datum's height above
+    the station datum in the station catalog. The elevation stays empty
+    where the ERDDAP wrote its fill value in place of a reading, and at Bar
+    Harbor, and each flag stays as the code its source set.
     """
 
+    coops_flat_tolerance : int = exceeded("flat tolerance limit")
+    coops_height_limit   : int = exceeded(
+        limit = "maximum or the minimum water level height expected at the station"
+    )
+    coops_outliers_or_inferred: int = optional(
+        description = (
+            "How many of the one-second samples behind a preliminary NOAA reading "
+            "fall outside three standard deviations of their mean, or on a verified "
+            "one, 1 where NOAA inferred the value"
+        ),
+        ge = 0
+    )
+    coops_rate_of_change : int   = exceeded("rate of change tolerance limit")
+    mllw_meters          : float = optional(
+        description = (
+            "The water surface elevation of a NOAA station without a NAVD 88 tie, in "
+            "meters above mean lower low water, worked out from its elevation above "
+            "the station datum"
+        ),
+        metadata = {"datum": Datum.MLLW}
+    )
     navd88_meters: float = Field(
-        description =
-            "The water surface elevation the network publishes, in meters above "
-            "NAVD 88",
+        description = (
+            "The water surface elevation in meters above NAVD 88, as the network "
+            "publishes it or, at a NOAA station, as worked out from its elevation "
+            "above the station datum"
+        ),
+        metadata = {"datum": Datum.NAVD},
         nullable = True
     )
     navd88_meters_qartod_flat_line_test      : int = flagged("flat line")
@@ -152,15 +214,34 @@ class SeriesSchema(TableSchema):
     navd88_meters_qartod_spike_test          : int = flagged("spike")
     qartod_qc_rollup: int = optional(
         description = (
-            "The aggregate QARTOD flag, which summarizes the four tests' flags on "
-            "the reading"
+            "The aggregate QARTOD flag, which summarizes the flags the tests set "
+            "on the reading"
         ),
         isin = list(QartodFlag)
     )
-    station : str     = catalog_key()
-    time    : Instant = Field(
+    sigma_meters: float = optional(
+        description = (
+            "The standard deviation of the one-second samples behind a NOAA "
+            "reading, in meters"
+        )
+    )
+    station     : str   = catalog_key()
+    stnd_meters : float = optional(
+        description = (
+            "The water surface elevation a NOAA station publishes, in meters above "
+            "its station datum"
+        ),
+        metadata = {"datum": Datum.STND}
+    )
+    time: Instant = Field(
         coerce      = True,
         description = "The instant the reading was taken, in UTC"
+    )
+    verified: bool = optional(
+        description = (
+            "Whether the agency has verified the reading, which stays empty where "
+            "the gauge's source publishes no such status"
+        )
     )
 
     class Config:
@@ -174,14 +255,35 @@ class SeriesSchema(TableSchema):
     @classmethod
     def columns(cls, *leading: str) -> list[str]:
         """
-        Orders the columns a series carries, the `station` key and the
-        instant leading the elevation and the flags read at that instant.
+        Orders the columns a series carries, the `station` key, the instant,
+        and the elevation above each datum `elevations` pairs leading the
+        flags and the rest read at that instant.
 
         Returns:
-            Those columns, the elevation and the flags in the order the schema
-            declares them.
+            Those columns, the elevation above NAVD 88 before the ones above
+            every other datum, and the rest in the order the schema declares
+            them.
         """
-        return super().columns("time", *leading)
+        elevations = cls.elevations()
+
+        return super().columns(
+            "time",
+            elevations[Datum.NAVD],
+            *elevations.values(),
+            *leading
+        )
+
+    @classmethod
+    def elevations(cls) -> dict[Datum, str]:
+        """
+        Pairs each datum a column holds the water surface elevation above
+        with that column, as the column's metadata names it.
+        """
+        return {
+            column.metadata["datum"]: name
+            for name, column in cls.to_schema().columns.items()
+            if column.metadata and "datum" in column.metadata
+        }
 
 
 class StationSchema(TableSchema):
@@ -204,20 +306,35 @@ class StationSchema(TableSchema):
             "Whether an agency has already established this gauge's vertical "
             "reference"
         ),
-        metadata = {"source": "The operator"}
+        metadata = {"source": "The vendor and CO-OPS"}
     )
     coops_id: str = optional(
         description =
             "The NOAA station id, which stays empty on a gauge NOAA does not operate",
-        metadata    = {"source": "CO-OPS"},
+        metadata    = NOAA,
         str_matches = r"^\d+$"
     )
     datum: str = optional(
         description = (
-            "The vertical datum this gauge's water levels are measured from, meaning "
-            "the surface that counts as zero height"
+            "The vertical datum this gauge's water levels are read on, meaning the "
+            "surface that counts as zero height"
         ),
-        metadata = {"source": "The ERDDAP"}
+        isin     = list(Datum),
+        metadata = LISTED
+    )
+    datum_accepted: str = optional(
+        description = (
+            "The date CO-OPS accepted the NOAA station's datum heights, which stays "
+            "empty on a gauge NOAA does not operate"
+        ),
+        metadata = NOAA
+    )
+    datum_epoch: str = optional(
+        description = (
+            "The years the NOAA station's tidal datums average over, which stays "
+            "empty on a gauge NOAA does not operate"
+        ),
+        metadata = NOAA
     )
     hohonu: str = optional(
         description = (
@@ -236,12 +353,26 @@ class StationSchema(TableSchema):
         in_range    = LONGITUDE,
         metadata    = LISTED
     )
-    name     : str = Field(description="The place the gauge sits", metadata=LISTED)
+    mllw_stnd_m: float = optional(
+        description = (
+            "The height of mean lower low water in meters above the NOAA station's "
+            "station datum"
+        ),
+        metadata = NOAA
+    )
+    name          : str = Field(description="The place the gauge sits", metadata=LISTED)
+    navd88_stnd_m : float = optional(
+        description = (
+            "The height of NAVD 88 in meters above the NOAA station's station datum, "
+            "which stays empty where the station has no NAVD 88 tie"
+        ),
+        metadata = NOAA
+    )
     operator : str = Field(description="Who runs the gauge", metadata=LISTED)
     retired  : str = optional(
         description =
             "The date NOAA removed the station, which stays empty while it operates",
-        metadata = {"source": "CO-OPS"}
+        metadata = NOAA
     )
     sensor: str = optional(
         description = (
@@ -277,10 +408,10 @@ class StationSchema(TableSchema):
     )
     vendor: str = optional(
         description = (
-            "The maker of a low-cost gauge or the operator of a gauge from another "
-            "network, read from the dataset id's prefix"
+            "The gauge's maker or the network running it, read from the dataset "
+            "id's prefix"
         ),
-        isin     = ["greenstream", "hohonu", "usgs"],
+        isin     = list(Vendor.known()),
         metadata = {"source": "The ERDDAP"}
     )
 

@@ -67,7 +67,9 @@ describe('each section’s drawing', () => {
     const record = plated(4).get('.tm-reading-record')
     expect(record.get('b').text()).toBe('CoopsStation')
     expect(record.findAll('dt').map(field => field.text()))
-      .toStrictEqual(['identifier', 'latitude', 'longitude', 'name', 'retired'])
+      .toStrictEqual([
+        'accepted', 'datums', 'epoch', 'identifier', 'latitude', 'longitude', 'name', 'retired', 'units'
+      ])
   })
 
   test('sets the Reproduce plate as its setup page’s code block, copied as every block is', () => {

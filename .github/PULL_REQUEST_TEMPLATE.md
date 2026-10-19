@@ -29,8 +29,13 @@
      Set the labels, the assignee, and the milestone to match the issue, because
      nothing copies them across for you.
 
-     Add a `### 🔭 Implementation Notes` section above Related Issues only for
+     Add a `### 🔭 Implementation Notes` section after Key Changes only for
      something a reviewer has to know that no Key Changes bullet can carry. Most
      pull requests need none.
+
+     Once the pull request has its number, add a `### ⚓ Files to Review`
+     section above Related Issues, one bullet per file it changes under `src/`
+     and for `pyproject.toml`, each linked to that file's diff on the Files tab.
+     Leave it out where the pull request changes none of them.
 
      CONTRIBUTING.md carries the full conventions. -->

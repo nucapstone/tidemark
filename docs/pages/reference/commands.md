@@ -54,7 +54,7 @@ tidemark cache
 
 Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, and the Hohonu dashboard.
 
-A rebuild prints every notice it gathered, above a line naming how many stations it wrote. A notice names something the rebuild could not read from the services, such as a gauge's sensor type.
+A rebuild prints every notice it gathered, above a line naming how many stations it wrote. A notice names something the rebuild could not read from the services, such as a gauge's sensor type, or names a gauge it left out of the table because its dataset id opens on a prefix no vendor is declared under.
 
 ```console
 tidemark catalog [OPTIONS]
@@ -62,7 +62,7 @@ tidemark catalog [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Reads the same services without writing the table, prints every station the live answer adds, drops, or changes, and exits 1 where anything differs* |
+| `--check` | No value | Off | *Reads the same services without writing the table, prints every station the live answer adds, drops, or changes, with each gauge it left out of the table among the added, and exits 1 where anything differs* |
 
 Rebuild the table the package ships from the services that publish the gauge metadata:
 
@@ -114,11 +114,13 @@ mise run data:clean
 
 ### `tidemark fetch gauges`
 
-Fetches each gauge's water level series from the NERACOOS ERDDAP into `data/gauges/`, from its first reading to now, two gauges at a time.
+Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP two at a time.
 
-For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day of a month that differs, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
+For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day from the first month that differs on, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
 
-Prints one line for each gauge as its series lands, naming how many readings it fetched and the days its series now spans, and one line for each gauge the server refused or answered with a file that is not Parquet, then exits 1 once every other gauge is fetched. Prints one line for each name the station catalog lists no ERDDAP series under, beside a line naming the gauges it does, and exits 1 without fetching anything.
+Where a NOAA station holds no month yet or records another request than it is fetched with, or under `--refresh`, it first prints how many months it fetches from NOAA and about how long they take. Each NOAA station is fetched a calendar month at a time, every station at once, each request sent again after a growing wait wherever the CO-OPS throttle refuses it, asking for each month the inventory lists that the station lacks, that falls past its newest reading, that NOAA has verified or revised since it was fetched, or, at a station NOAA still operates, that is still preliminary. A terminal shows a bar for each NOAA station counting its months. A NOAA station's months hold its elevation above its station datum as `stnd_meters`, which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside `sigma_meters`, the four `coops_` flags, and `verified`, which every other gauge leaves empty.
+
+Prints one line for each gauge, every gauge fetched from the ERDDAP ahead of every NOAA station, each in the order the gauges were named or the catalog lists them, naming how many readings it fetched and the days its series now spans, and one line for each gauge the server refused or answered with something other than the Parquet file or the CSV table asked for, then exits 1 once every other gauge is fetched. Prints one line for each name the station catalog does not list, beside a line naming the gauges it does, and exits 1 without fetching anything.
 
 ```console
 tidemark fetch gauges [OPTIONS] [ARGS...]
@@ -126,7 +128,7 @@ tidemark fetch gauges [OPTIONS] [ARGS...]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `GAUGES` | Text, any number of times | Optional | *The catalog keys of the gauges to fetch, or none for every gauge whose series the NERACOOS ERDDAP publishes* |
+| `GAUGES` | Text, any number of times | Optional | *The catalog keys of the gauges to fetch, or none for every gauge the station catalog lists* |
 | `--refresh` | No value | Off | *Fetch each gauge's whole series again, replacing every range it holds* |
 
 Fetch what each gauge's series lacks, from its first reading to now:
@@ -138,7 +140,7 @@ mise run data:fetch:gauges
 Name gauges after `--` to fetch those alone:
 
 ```bash
-mise run data:fetch:gauges -- Hohonu_tide_Bath_ME USGS_tide_Saco_ME
+mise run data:fetch:gauges -- Hohonu_tide_Bath_ME NWLON_8418150
 ```
 
 Fetch each gauge's whole series again, replacing every range it holds:
@@ -197,35 +199,58 @@ mise run data:fetch:gnss -- --refresh
 
 ### `tidemark fetch swot`
 
-Fetches every SWOT pass within reach of a gauge in the station catalog, from the first pass the collection holds to the newest, keeping every variable on the part of each pass within reach and writing one table of their samples beside them.
+Fetches every SWOT pass within reach of a gauge in the station catalog at each level named, keeping the part of each pass within reach and writing one table of each file's samples beside its passes.
 
-Requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for its lines that cross the box around the gauges and keeping the response as the pass's part, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. Every request goes through the login `tidemark login earthdata` saved, or through that command's prompt where none is saved. The collection, the file each pass is read from, and the reach are the ones the settings name.
+For `l2`, it lists every pass of the collection the settings name through NASA Earthdata, from the first the collection holds to the newest, requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for the lines and the pixels within reach of a gauge of each variable its table reads, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. It fetches the file the settings name first, the Expert file by default, within `reach_m` of a gauge, and then the Unsmoothed file within `unsmoothed_reach_m`, whose samples take the terms of each correction from the Expert sample nearest them. Every request goes through the login `tidemark login earthdata` saved, or through that command's prompt where none is saved.
 
-Prints how many passes it listed, fetched, and kept, and how many samples it wrote and where, and exits 1 when:
+For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on a track whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed file of a pass wherever one sits beside its forward file, and requests the lines and the pixels of each within reach through the server's DAP2 service with the login `tidemark login aviso` saved, which only this level needs.
 
-- Earthdata lists no pass over the box around every gauge's reach
-- A pass has to be fetched, no login is saved, and no terminal is attached to type one at
-- Earthdata rejects the saved or the typed login
-- A pass fails to fetch, after the table is written from the rest
+It lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it names each file's passes, their size, and the time they take, then asks at the terminal whether to fetch them, which `--yes` answers ahead of time, and empties no directory before the answer. A fetch of every file from nothing downloads about 9 GB, most of it the Level 3 passes. It refuses outright where a file provider such as iCloud Drive syncs `data/`, which would upload every pass.
+
+Prints, for each file of each level, how many passes it listed, fetched, and kept, and how many samples it wrote and where, and exits 1 when:
+
+- A file provider syncs `data/`
+- Earthdata lists no Level 2 pass, or AVISO's catalog no Level 3 pass, on the box around every gauge's reach, or AVISO's catalog does not answer
+- The fetch comes to a gigabyte or more, `--yes` is not set, and no terminal is attached to ask at
+- A Level 2 pass has to be fetched, no login is saved, and no terminal is attached to type one at, or Earthdata rejects the login
+- `l3` is named and no AVISO+ login is saved
+- A pass fails to fetch, after its file's table is written from the rest
+
+An answer of no at the prompt fetches nothing and exits 0.
 
 ```console
-tidemark fetch swot [OPTIONS]
+tidemark fetch swot [OPTIONS] [ARGS...]
 ```
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--threads` | A whole number | Default `64` | *How many requests are in flight at once* |
+| `LEVELS` | One of `l2`, `l3`, any number of times | Optional | *The levels to fetch, `l2` for PO.DAAC's Level 2 product and `l3` for AVISO's Level 3 Unsmoothed product, or none for `l2` alone* |
+| `--threads` | A whole number | Default `64` | *How many requests to PO.DAAC's OPeNDAP service or AVISO's DAP2 service are in flight at once* |
+| `--yes` | No value | Off | *Fetch without asking first, however large the fetch, which a fetch run without a terminal needs once it comes to a gigabyte* |
 
-Fetch every pass within reach of a gauge, beside the table of their samples:
+Fetch every Level 2 pass within reach of a gauge, beside the table of their samples:
 
 ```bash
 mise run data:fetch:swot
 ```
 
-Pass `--threads` after `--` to change how many requests are in flight at once:
+Fetch AVISO's Level 3 passes alone, or both levels:
 
 ```bash
-mise run data:fetch:swot -- --threads 256
+mise run data:fetch:swot l3
+mise run data:fetch:swot l2 l3
+```
+
+Pass `--threads` to change how many requests to PO.DAAC are in flight at once:
+
+```bash
+mise run data:fetch:swot --threads 256
+```
+
+Pass `--yes` to fetch without being asked, as an unattended run does:
+
+```bash
+mise run data:fetch:swot l2 l3 --yes
 ```
 
 ### `tidemark login aviso`
@@ -249,7 +274,7 @@ tidemark login aviso [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional while the Level 3 products are assessed. The `aviso` check in `mise doctor project` runs this mode* |
+| `--check` | No value | Off | *Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional, as only `tidemark fetch swot l3` reads it. The `aviso` check in `mise doctor project` runs this mode* |
 
 Save an AVISO+ username and password to `~/.netrc` once, so every later request for a Level 3 file authenticates without a prompt:
 
@@ -326,8 +351,9 @@ tidemark run [OPTIONS] [ARGS...]
 | `--min-coast-distance-m` | A whole number | Default `0` | *A distance in meters from the nearest coast, zero by default* |
 | `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | Default `good` | *A quality band of a SWOT sample's height, `good` by default, which the handbook names as the band a reader would normally use* |
 | `--radius-m` | A whole number | Default `5000` | *A search radius in meters around a gauge, 5,000 meters by default* |
-| `--reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps a SWOT sample, which bounds `radius_m`. The default of 50,000 meters is the radius Vega-Gimenez and colleagues settled on after testing radii out to 100 km, since the smallest differences from the gauges fell between 40 and 60 km* |
-| `--reference` | One of `ellipsoid`, `navd88` | Default `navd88` | *A height reference, NAVD 88 by default, the datum the gauge series use* |
+| `--reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps a SWOT sample of a file on the 2 km grid, which bounds `radius_m`. The default of 50,000 meters is the radius Vega-Gimenez and colleagues settled on after testing radii out to 100 km, since the smallest differences from the gauges fell between 40 and 60 km* |
+| `--reference` | One of `ellipsoid`, `navd88` | Default `navd88` | *A height reference, NAVD 88 by default, the datum every gauge series uses but Bar Harbor's, which sits on mean lower low water* |
+| `--unsmoothed-reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps a SWOT sample of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, which bounds `radius_m` as well. The default of 50,000 meters is the radius Vega-Gimenez and colleagues took their median within for this product as for the 2 km one, where a pass counted only if it held valid data within 10 km* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
 Compute every step the analysis graph declares:

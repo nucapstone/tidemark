@@ -9,7 +9,7 @@ other test stays green, which is the one way a change to the path rules or
 the routing table goes unnoticed.
 """
 
-from common.hooks import Payload, ROOT
+from common.hooks import Payload, Project, ROOT, assistant
 from pathlib      import Path
 from pytest       import mark, param
 from re           import search, sub
@@ -50,6 +50,10 @@ REPOSITORY = {
     "typescript"   : Payload.edit(ROOT / "docs/.vitepress/config.ts"),
     "workflows"    : Payload.edit(ROOT / ".github/workflows/ci.yml")
 }
+HANDOFF = [
+    "handoff", "handoff-50", "handoff-60",
+    "handoff-clear", "handoff-compact", "handoff-lost"
+]
 TOKENS = r"\S/\S|\.(json|md|py|toml|ya?ml)\b|(?<![\w-])--?[A-Za-z]"
 
 
@@ -64,12 +68,32 @@ def entries() -> list:
     ]
 
 
+def handing(key: str, project: Project) -> Payload:
+    """
+    Builds the payload that reaches the handoff advisory `key`, posing in
+    `project` the transcript or the handoff file it reads.
+    """
+    match key:
+        case "handoff": return project.typed()
+        case "handoff-50" | "handoff-60":
+            project.logged("own.jsonl", assistant(int(key[-2:]) * 10_000))
+
+            return Payload.prompt(transcript_path=str(project.transcript))
+
+    if key != "handoff-lost":
+        project.handed("tidemark", "2000-01-01T00:00:00Z")
+
+    return project.started("compact" if key == "handoff-compact" else "clear")
+
+
 def test_every_advisory_and_denial_has_a_reachability_case():
     """
     Pins that the cases below cover every key the table declares, so a new
     advisory cannot land without a payload proving something produces it.
     """
-    covered = set(REPOSITORY) | set(ABOVE) | set(DENIALS) | {"disk", "entry"}
+    covered = set(REPOSITORY) | set(ABOVE) | set(DENIALS) | set(HANDOFF) | {
+        "disk", "entry"
+    }
     assert covered == set(Advice.declared().context) | set(Advice.declared().deny)
 
 
@@ -168,3 +192,13 @@ def test_every_denial_is_reachable(key: str, payload: Payload):
     while every other test stays green.
     """
     assert payload.verdict().deny == key
+
+
+@mark.parametrize("key", HANDOFF)
+def test_every_handoff_advisory_is_reachable(key: str, project: Project):
+    """
+    Pins that a payload naming a posed transcript or handoff file still
+    produces each handoff advisory, the ones only a session's own files
+    reach.
+    """
+    assert key in handing(key, project).verdict().advice

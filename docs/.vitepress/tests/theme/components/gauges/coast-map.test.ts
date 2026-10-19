@@ -249,10 +249,10 @@ describe('a place where more than one gauge stands', () => {
     expect(card()!.textContent).toContain('Radar, Ultrasonic')
   })
 
-  test('writes a value the catalog spells in lower case the way the catalog spells it', async () => {
-    await map().point(gauges.STATIONS.find(station => station.vendor === 'usgs')!.station)
-    expect(card()!.textContent).toContain('USGS')
-    expect(card()!.textContent).not.toContain('usgs')
+  test('writes a value the catalog holds in lower case with a capital', async () => {
+    await map().point('Hohonu_tide_Port_Clyde_ME')
+    expect(card()!.textContent).toContain('Ultrasonic')
+    expect(card()!.textContent).not.toContain('ultrasonic')
   })
 
   test('states a fact once where every gauge at a place carries the same one', async () => {

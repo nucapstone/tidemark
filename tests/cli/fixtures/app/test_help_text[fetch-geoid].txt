@@ -1,0 +1,12 @@
+Usage: tidemark fetch geoid
+
+Fetches the GEOID18 grid PROJ's CDN serves into data/geoid/, the geoid height   
+NGS publishes for turning a height on the NAD83(2011) ellipsoid into one on NAVD
+88.                                                                             
+
+Downloads the grid only where data/geoid/ does not hold it yet, and keeps it    
+only once its SHA-256 digest matches the one PROJ's catalog records.            
+
+Prints the path of the grid and whether this fetch downloaded it, and exits 1   
+when PROJ's CDN refuses the request or answers with bytes whose digest differs.
+

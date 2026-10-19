@@ -1,30 +1,47 @@
 """
-Holds one typed record per response the station catalog reads, covering
-the dataset listing the NERACOOS ERDDAP publishes about its own holdings,
-the station listing and the single-station response the NOAA CO-OPS
-metadata API returns, and the page the Hohonu dashboard renders for a
+Holds one typed record per response the station catalog and the gauge fetch
+read, covering the dataset listing the NERACOOS ERDDAP publishes about
+its own holdings and the information table it keeps for each dataset, the
+station listing and the single-station response the NOAA CO-OPS metadata API
+returns, the inventory of each NOAA station's readings and the water levels
+its Data API answers with, and the page the Hohonu dashboard renders for a
 gauge. Each record carries the request that returns it and reads the values
 the catalog stores out of its own fields through a property. `tidemark
 catalog` and the `data:catalog` task make those requests when they rebuild
-`stations.parquet`.
+`stations.parquet`, and `tidemark fetch gauges` reads the information table,
+the inventory, and the water levels.
 """
 
-from datetime           import date
+from datetime           import UTC, date, datetime, timedelta
 from erddapy            import ERDDAP
 from functools          import cache
 from importlib.metadata import metadata
 from io                 import StringIO
-from polars             import DataFrame, col, read_csv
-from pydantic           import AliasPath, BaseModel, BeforeValidator, Field
+from polars             import DataFrame, col, datetime_ranges, read_csv
+from pydantic           import AliasPath, BaseModel, BeforeValidator, Field, field_validator
 from pydantic_core      import from_json
-from requests           import Response, Session
+from requests           import HTTPError, Response, Session
 from requests.adapters  import HTTPAdapter, Retry
+from tenacity           import retry, retry_if_exception, retry_if_exception_type, stop_after_attempt, stop_before_delay
+from tenacity           import wait_exponential_jitter, wait_fixed
 from threading          import get_ident
-from typing             import Annotated, ClassVar, Self
+from typing             import Annotated, ClassVar, Literal, Self
+from xml.etree.ElementTree import ParseError, fromstring
 
-from tidemark.gauges.frames import COOPS, KEY, NERACOOS, SeriesSchema
+from tidemark.gauges.exceptions import Unlisted
+from tidemark.gauges.frames     import COOPS, Instant, KEY, NERACOOS, SeriesSchema
+from tidemark.gauges.vendors    import Vendor
+from tidemark.geodesy.datums    import Datum
 
-# The CO-OPS metadata API writes an absent removal date as an empty string.
+# `Accepted` reads the date CO-OPS accepted a station's datums, which the metadata
+# API writes as `Apr 17 2003`, and `Retired` reads the empty string it writes for
+# an absent removal date as `None`.
+Accepted = Annotated[
+    date | None,
+    BeforeValidator(
+        lambda given: datetime.strptime(given, "%b %d %Y").date() if given else None
+    )
+]
 Retired = Annotated[date | None, BeforeValidator(lambda given: given or None)]
 
 
@@ -54,6 +71,56 @@ class CoopsEntry(Retrieved):
     """
 
 
+class CoopsStretch(Retrieved):
+    """
+    One unbroken stretch of one kind of reading a NOAA station holds, as the
+    CO-OPS data inventory lists it.
+    """
+
+    # The time between two six-minute readings.
+    step: ClassVar[timedelta] = timedelta(minutes=6)
+
+    first: datetime
+    """
+    The instant of the stretch's first reading, to the minute in UTC.
+    """
+
+    last: datetime
+    """
+    The instant of the stretch's last reading, to the minute in UTC.
+    """
+
+    name: str
+    """
+    What the stretch holds, such as `Verified 6-Minute Water Level`.
+    """
+
+    @property
+    def six_minute(self) -> bool:
+        """
+        Reads whether the stretch holds six-minute water levels, preliminary
+        or verified, which is what the Data API's `water_level` product
+        answers with.
+        """
+        return self.name.endswith("6-Minute Water Level")
+
+    @property
+    def verified(self) -> bool:
+        """
+        Reads whether NOAA has verified the readings the stretch holds.
+        """
+        return self.name.startswith("Verified")
+
+    @field_validator("first", "last")
+    @classmethod
+    def in_utc(cls, given: datetime) -> datetime:
+        """
+        Reads each instant as UTC, which the inventory writes it in with
+        no zone.
+        """
+        return given.replace(tzinfo=UTC)
+
+
 class Fetched(Retrieved):
     """
     A record that one request to a public service returns.
@@ -72,7 +139,8 @@ class Fetched(Retrieved):
     with a server error, and one it refused with a 429 as too many requests
     from one address, waiting as long as the service's `Retry-After` header
     asks or else longer between attempts each time. It never retries any
-    other refusal, which no number of attempts changes.
+    other refusal, which no number of attempts changes, apart from the 403
+    the CO-OPS throttle answers with, which `CoopsFetched` sends again.
     """
 
     retries: ClassVar[Retry] = Retry(
@@ -81,6 +149,18 @@ class Fetched(Retrieved):
         total            = 3
     )
     service: ClassVar[str]
+
+    @staticmethod
+    @cache
+    def addresses() -> dict[str, str]:
+        """
+        Reads the addresses `[project.urls]` names, as the installed
+        package's metadata carries them, keyed by their labels, such as
+        `Repository`.
+        """
+        return dict(
+            url.split(", ") for url in metadata("tidemark").get_all("Project-URL")
+        )
 
     @classmethod
     def answered(cls, url: str, **params: str) -> Response:
@@ -132,6 +212,25 @@ class Fetched(Retrieved):
         )
 
     @staticmethod
+    def headed(answer: Response, header: str) -> StringIO:
+        """
+        Reads `answer` as the CSV table whose first line opens on `header`.
+
+        Raises:
+            HTTPError: When the answer opens on anything else, such as
+                       a service's error line or a page a server's front
+                       end answers with in place of the table, naming the
+                       address and what it answered.
+        """
+        if not answer.text.startswith(header):
+            raise HTTPError(
+                f"{answer.url} answered {answer.text.strip()}",
+                response = answer
+            )
+
+        return StringIO(answer.text)
+
+    @staticmethod
     @cache
     def opened(thread: int) -> Session:
         """
@@ -139,9 +238,8 @@ class Fetched(Retrieved):
         every request that thread sends.
 
         Every request through it names this project in its `User-Agent` by
-        the `Repository` address the installed package's metadata carries
-        from `[project.urls]`, which the Hohonu dashboard needs, since it
-        refuses the one a bare Python client sends, and every request is
+        its `Repository` address, which the Hohonu dashboard needs, since
+        it refuses the one a bare Python client sends, and every request is
         retried as `retries` declares.
 
         Args:
@@ -153,7 +251,7 @@ class Fetched(Retrieved):
         """
         session = Session()
         session.headers["User-Agent"] = "tidemark (+{Repository})".format_map(
-            dict(url.split(", ") for url in metadata("tidemark").get_all("Project-URL"))
+            Fetched.addresses()
         )
 
         for protocol in ("http://", "https://"):
@@ -228,13 +326,51 @@ class Positioned(Retrieved):
         )
 
 
-class CoopsRecord(Fetched):
+class CoopsFetched(Fetched):
     """
-    A record the NOAA CO-OPS metadata API answers with, which every reader
-    of that service reaches at the one address below.
+    A record one of the CO-OPS services answers with, the metadata API, the
+    data inventory, and the Data API alike, every request to which is sent
+    again wherever the CO-OPS throttle refuses it.
+
+    CO-OPS limits the requests it accepts from one caller while its services
+    are under heavy load, naming no rate, and refuses a request it limits
+    with a 403 whose `x-amzn-ErrorType` header reads `ForbiddenException`
+    and which carries no `Retry-After`. Such a request is sent again after a
+    wait that starts at 15 s and doubles, lengthened by up to 15 s drawn at
+    random and never longer than 2 minutes, until the next wait would end 10
+    minutes or more after the first attempt, when the refusal raises.
     """
 
-    service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi"
+    @classmethod
+    @retry(
+        reraise = True,
+        retry   = retry_if_exception(lambda error: CoopsFetched.throttled(error)),
+        stop    = stop_before_delay(timedelta(minutes=10)),
+        wait    = wait_exponential_jitter(
+            jitter     = 15,
+            max        = timedelta(minutes=2),
+            multiplier = 15
+        )
+    )
+    def answered(cls, url: str, **params: str) -> Response:
+        """
+        Requests `url` as every record does, sending it again while the
+        CO-OPS throttle refuses it.
+        """
+        return super().answered(url, **params)
+
+    @staticmethod
+    def throttled(error: BaseException) -> bool:
+        """
+        Reads whether `error` is the 403 CO-OPS answers a caller sending too
+        many requests with.
+        """
+        return (
+            isinstance(error, HTTPError)
+            and error.response             is not None
+            and error.response.status_code     == 403
+            and error.response.headers.get("x-amzn-ErrorType") == "ForbiddenException"
+        )
 
 
 class ErddapDataset(Positioned):
@@ -242,7 +378,7 @@ class ErddapDataset(Positioned):
     One tide dataset as the NERACOOS ERDDAP's `allDatasets` table describes
     it.
 
-    The state, the maker, and the place name all come out of the dataset's
+    The state, the vendor, and the place name all come out of the dataset's
     own id and title, since the server publishes no separate field for any
     of them.
     """
@@ -280,15 +416,22 @@ class ErddapDataset(Positioned):
     @property
     def anchor(self) -> bool:
         """
-        Sorts this gauge by its operator, where a gauge an agency other
-        than the Gulf of Maine Research Institute operates arrives with a
-        vertical reference that agency established.
+        Sorts this gauge by the vendor its dataset id names, as
+        `Vendor.known` declares it.
 
         Returns:
             Whether an agency has already established this gauge's
             vertical reference.
         """
-        return self.institution != "Gulf of Maine Research Institute"
+        return self.vendor.anchor
+
+    @property
+    def declared(self) -> bool:
+        """
+        Reads whether `Vendor.known` declares a vendor under the prefix the
+        dataset id opens on.
+        """
+        return self.prefix in Vendor.known()
 
     @property
     def in_maine(self) -> bool:
@@ -303,13 +446,21 @@ class ErddapDataset(Positioned):
     @property
     def place(self) -> str:
         """
-        Cuts the dataset's title at the maker's name, which removes that
+        Cuts the dataset's title at the vendor's name, which removes that
         name, the words after it such as `tide gauge`, and a trailing comma.
 
         Returns:
             The place the gauge sits.
         """
-        return self.title.partition(f" {self.vendor.title()}")[0].rstrip(",")
+        return self.title.partition(f" {self.vendor.name}")[0].rstrip(",")
+
+    @property
+    def prefix(self) -> str:
+        """
+        Reads the prefix the dataset id opens on, lowercased, which is the
+        key `Vendor.known` declares each vendor under.
+        """
+        return self.identifier.partition("_")[0].lower()
 
     @property
     def row(self) -> dict[str, object]:
@@ -327,7 +478,7 @@ class ErddapDataset(Positioned):
             "operator"  : self.institution,
             "source"    : NERACOOS,
             "station"   : self.identifier,
-            "vendor"    : self.vendor
+            "vendor"    : self.prefix
         }
 
     @property
@@ -365,15 +516,17 @@ class ErddapDataset(Positioned):
         return named.pop() if len(named) == 1 else None
 
     @property
-    def vendor(self) -> str:
+    def vendor(self) -> Vendor:
         """
-        Reads the prefix the dataset id opens on, lowercased.
+        Finds the vendor the prefix of the dataset id names, which is the
+        gauge's maker across the low-cost network and the operator of a
+        gauge another network runs.
 
-        Returns:
-            The gauge's maker across the low-cost network, and the
-            operator for a gauge another agency runs.
+        Raises:
+            KeyError: When `Vendor.known` declares no vendor under the
+                      prefix.
         """
-        return self.identifier.partition("_")[0].lower()
+        return Vendor.known()[self.prefix]
 
 
 class ErddapRecord(Fetched):
@@ -383,6 +536,27 @@ class ErddapRecord(Fetched):
     """
 
     service: ClassVar[str] = "https://data.neracoos.org/erddap"
+
+    @classmethod
+    def frame(cls, header: str, url: str, **options: object) -> DataFrame:
+        """
+        Reads the comma-separated table `url` answers with through the
+        session every record shares, whose first line opens on `header`.
+
+        Args:
+            header  : What the table's first line opens on.
+            url     : The address `erddapy` built for this query.
+            options : Further arguments for `read_csv`, such as the rows to
+                      skip beneath the header.
+
+        Returns:
+            That table as a frame.
+
+        Raises:
+            HTTPError: When the answer is not that table, as `headed` sets
+                       out.
+        """
+        return read_csv(cls.headed(cls.answered(url), header), **options)
 
     @classmethod
     def tabledap(cls) -> ERDDAP:
@@ -457,123 +631,169 @@ class HohonuStation(Fetched, Positioned):
         )["props"]["pageProps"]["station"]
 
 
-class CoopsRoster(CoopsRecord):
+class CoopsInventory(CoopsFetched):
     """
-    The CO-OPS listing of every water level station NOAA still operates.
+    Every stretch of readings one NOAA station holds, as the CO-OPS Water
+    Level/Met Data Inventory lists them, naming the first and the last
+    reading of each unbroken stretch.
     """
 
-    stations: list[CoopsEntry]
+    service: ClassVar[str] = (
+        "https://opendap.co-ops.nos.noaa.gov/axis/webservices/datainventory"
+    )
+
+    stretches: list[CoopsStretch]
     """
-    Every water level station the listing returned, with one entry for each.
+    Every stretch the inventory lists, one for each `parameter` element.
     """
 
     @property
-    def maine(self) -> list[str]:
+    def newest(self) -> datetime | None:
         """
-        Picks the Maine stations out of the listing.
-
-        Returns:
-            The identifier of every Maine station the listing reports, in
-            ascending order.
+        Finds the instant of the newest verified six-minute reading the
+        inventory lists, or `None` where it lists none.
         """
-        return sorted(
-            entry.identifier for entry in self.stations if entry.state == "ME"
+        return max(
+            (
+                stretch.last
+                for stretch in self.stretches
+                if stretch.six_minute and stretch.verified
+            ),
+            default = None
         )
 
     @classmethod
-    def from_service(cls) -> Self:
-        """
-        Asks CO-OPS for its water level stations.
-
-        Returns:
-            The listing of every station NOAA still operates.
-        """
-        return cls.fetched("/stations.json", type="waterlevels")
-
-
-class CoopsStation(CoopsRecord, Positioned):
-    """
-    One NOAA station, read out of the `stations` list that wraps it and the
-    details block that `expand` folds into the same response.
-
-    The removal date carries no default, so a response fetched without that
-    block raises rather than reading a station NOAA has removed as one it
-    still operates.
-    """
-
-    identifier: str = Field(validation_alias=AliasPath("stations", 0, "id"))
-    """
-    The station id NOAA files this gauge under, read from the first entry of
-    the response's `stations` list.
-    """
-
-    latitude: float = Field(validation_alias=AliasPath("stations", 0, "lat"))
-    """
-    Where the station sits in degrees north, which the response spells `lat`.
-    """
-
-    longitude: float = Field(validation_alias=AliasPath("stations", 0, "lng"))
-    """
-    Where the station sits in degrees east, which the response spells `lng`.
-    """
-
-    name: str = Field(validation_alias=AliasPath("stations", 0, "name"))
-    """
-    The place the station sits, as NOAA names it.
-    """
-
-    retired: Retired = Field(
-        validation_alias = AliasPath("stations", 0, "details", "removed")
+    @retry(
+        reraise = True,
+        retry   = retry_if_exception_type(Unlisted),
+        stop    = stop_after_attempt(3),
+        wait    = wait_fixed(5)
     )
-    """
-    The date NOAA removed the station, which stays empty while it operates.
-    """
-
-    @property
-    def key(self) -> str:
+    def from_station(cls, identifier: str) -> Self:
         """
-        Builds the key the catalog files this station under.
-
-        A station NOAA still operates takes the `NWLON_<id>` dataset the
-        NERACOOS ERDDAP carries for it. A station NOAA has removed takes its
-        bare station id instead, because that server carries no dataset for
-        a station it no longer receives.
+        Asks the inventory for the station NOAA files under `identifier`,
+        asking again 5 s later, twice at most, where it answers with an
+        envelope listing no stretch, which the inventory sometimes does for
+        a station holding many.
 
         Returns:
-            Whichever of those two keys this station takes.
-        """
-        return self.identifier if self.retired else f"NWLON_{self.identifier}"
+            The record its XML answer holds.
 
-    @property
-    def row(self) -> dict[str, object]:
+        Raises:
+            HTTPError: When the answer is not XML, or its envelope still
+                       lists no stretch, as `payload` sets out.
         """
-        Builds the row this station contributes to the catalog.
+        return cls.fetched("/response.jsp", format="xml", stationId=identifier)
+
+    def months(self, after: datetime | None) -> list[datetime]:
+        """
+        Lists the calendar months a stretch of six-minute water levels
+        reaches into, counting only the part of each stretch after `after`
+        where it is given.
 
         Returns:
-            That row, with the removal date written as a plain date.
+            The first instant of each such month in UTC, in order.
         """
-        return {
-            "anchor"    : True,
-            "coops_id"  : self.identifier,
-            "latitude"  : self.latitude,
-            "longitude" : self.longitude,
-            "name"      : self.name,
-            "operator"  : "NOAA CO-OPS",
-            "retired"   : self.retired.isoformat() if self.retired else None,
-            "source"    : COOPS,
-            "station"   : self.key
-        }
+        return (
+            DataFrame(
+                [
+                    {"first": stretch.first, "last": stretch.last}
+                    for stretch in self.stretches
+                    if stretch.six_minute and (after is None or stretch.last > after)
+                ],
+                schema = {"first": Instant, "last": Instant}
+            )
+            .select(
+                datetime_ranges(
+                    (
+                        col("first").clip(after and after + CoopsStretch.step)
+                                    .dt.truncate("1mo")
+                    ),
+                    "last",
+                    "1mo"
+                )
+            )
+            .explode("first", empty_as_null=False)
+            .to_series()
+            .unique()
+            .sort()
+            .to_list()
+        )
 
     @classmethod
-    def from_identifier(cls, identifier: str) -> Self:
+    def payload(cls, response: Response) -> dict[str, object]:
         """
-        Asks CO-OPS for one station, requesting the dates that bracket its
-        series in the same response.
+        Reads the attributes of every `parameter` element the SOAP envelope
+        carries, whatever namespace the envelope gives it.
 
         Returns:
-            The station NOAA publishes under `identifier`.
+            Those attributes as the `stretches` field reads them.
+
+        Raises:
+            HTTPError: When the answer is not XML, or lists no stretch of
+                       any kind, naming the address that answered.
         """
-        return cls.fetched(f"/stations/{identifier}.json", expand="details")
+        try:
+            envelope = fromstring(response.content)
+        except ParseError as unreadable:
+            raise HTTPError(
+                f"{response.url} answered no XML: {unreadable}",
+                response = response
+            ) from unreadable
+
+        stretches = [element.attrib for element in envelope.iterfind(".//{*}parameter")]
+
+        if not stretches:
+            raise Unlisted(
+                f"{response.url} lists no stretch of readings",
+                response = response
+            )
+
+        return {"stretches": stretches}
+
+
+class CoopsLevels(CoopsFetched):
+    """
+    The water levels NOAA's CO-OPS Data API answers with, as the CSV each of
+    its products writes.
+    """
+
+    # The Data API answers a query no reading matches with a 200 holding its CSV
+    # header and then `nothing`.
+    nothing: ClassVar[str] = "No data was found"
+    service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter"
+
+    @classmethod
+    def table(cls, header: str, **params: str) -> StringIO | None:
+        """
+        Asks the Data API for the CSV table `params` describe, whose first
+        line opens on `header`.
+
+        Returns:
+            The table, or `None` where no reading matches.
+
+        Raises:
+            HTTPError  : When the Data API refuses the query, or answers
+                         with a line other than the table or the one saying
+                         it found no reading.
+            RetryError : When the Data API still answers a status the
+                         session retries once its last retry has run.
+        """
+        answer = cls.answered(cls.service, **params)
+
+        if cls.nothing in answer.text:
+            return None
+
+        return cls.headed(answer, header)
+
+
+class CoopsRecord(CoopsFetched):
+    """
+    A record the NOAA CO-OPS metadata API answers with, which every reader
+    of that service reaches at the one address below.
+    """
+
+    service: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi"
 
 
 class ErddapCatalog(ErddapRecord):
@@ -602,22 +822,6 @@ class ErddapCatalog(ErddapRecord):
         return [dataset for dataset in self.datasets if dataset.in_maine]
 
     @classmethod
-    def frame(cls, url: str, **options: object) -> DataFrame:
-        """
-        Reads the comma-separated table `url` answers with through the
-        session every record shares.
-
-        Args:
-            url     : The address `erddapy` built for this query.
-            options : Further arguments for `read_csv`, such as the rows to
-                      skip beneath the header.
-
-        Returns:
-            That table as a frame.
-        """
-        return read_csv(StringIO(cls.answered(url).text), **options)
-
-    @classmethod
     def from_service(cls) -> Self:
         """
         Searches the server for every dataset publishing a water level,
@@ -635,6 +839,7 @@ class ErddapCatalog(ErddapRecord):
         """
         server  = cls.tabledap()
         heights = cls.frame(
+            "griddap,",
             server.get_search_url(
                 response      = "csv",
                 standard_name = "sea_surface_height_above_geopotential_datum"
@@ -647,6 +852,7 @@ class ErddapCatalog(ErddapRecord):
         ]
         # Line 2 of the `csv` response carries each column's units.
         listing = cls.frame(
+            ",".join(server.variables),
             server.get_download_url(response="csv"),
             skip_rows_after_header = 1
         )
@@ -752,7 +958,7 @@ class ErddapVariables(ErddapRecord):
         Returns:
             Whether the datum the dataset names is NAVD 88.
         """
-        return self.datum == "NAVD88"
+        return self.datum == Datum.NAVD.listed
 
     @property
     def series(self) -> list[str]:
@@ -782,5 +988,183 @@ class ErddapVariables(ErddapRecord):
             names.
         """
         return cls.fetched(f"/info/{identifier}/index.json")
+
+
+class CoopsRoster(CoopsRecord):
+    """
+    The CO-OPS listing of every water level station NOAA still operates.
+    """
+
+    stations: list[CoopsEntry]
+    """
+    Every water level station the listing returned, with one entry for each.
+    """
+
+    @property
+    def maine(self) -> list[str]:
+        """
+        Picks the Maine stations out of the listing.
+
+        Returns:
+            The identifier of every Maine station the listing reports, in
+            ascending order.
+        """
+        return sorted(
+            entry.identifier for entry in self.stations if entry.state == "ME"
+        )
+
+    @classmethod
+    def from_service(cls) -> Self:
+        """
+        Asks CO-OPS for its water level stations.
+
+        Returns:
+            The listing of every station NOAA still operates.
+        """
+        return cls.fetched("/stations.json", type="waterlevels")
+
+
+class CoopsStation(CoopsRecord, Positioned):
+    """
+    One NOAA station, read out of the `stations` list that wraps it and the
+    details and datums blocks that `expand` folds into the same response.
+
+    The removal date and the datums carry no default, so a response fetched
+    without those blocks raises rather than reading a station NOAA has
+    removed as one it still operates or a station's datums as none.
+    """
+
+    accepted: Accepted = Field(
+        validation_alias = AliasPath("stations", 0, "datums", "accepted")
+    )
+    """
+    The date CO-OPS accepted the station's datum heights, which stays empty
+    where the datums block names none.
+    """
+
+    datums: dict[str, float | None] = Field(
+        validation_alias = AliasPath("stations", 0, "datums", "datums")
+    )
+    """
+    The height of every datum the station's datum table lists above the
+    station datum, keyed by its name, such as `MLLW` or `NAVD88`, read from
+    the `datums` list inside the response's `datums` block.
+    """
+
+    epoch: str = Field(validation_alias=AliasPath("stations", 0, "datums", "epoch"))
+    """
+    The years the station's tidal datums average over, such as `1983-2001`.
+    """
+
+    identifier: str = Field(validation_alias=AliasPath("stations", 0, "id"))
+    """
+    The station id NOAA files this gauge under, read from the first entry of
+    the response's `stations` list.
+    """
+
+    latitude: float = Field(validation_alias=AliasPath("stations", 0, "lat"))
+    """
+    Where the station sits in degrees north, which the response spells `lat`.
+    """
+
+    longitude: float = Field(validation_alias=AliasPath("stations", 0, "lng"))
+    """
+    Where the station sits in degrees east, which the response spells `lng`.
+    """
+
+    name: str = Field(validation_alias=AliasPath("stations", 0, "name"))
+    """
+    The place the station sits, as NOAA names it.
+    """
+
+    retired: Retired = Field(
+        validation_alias = AliasPath("stations", 0, "details", "removed")
+    )
+    """
+    The date NOAA removed the station, which stays empty while it operates.
+    """
+
+    units: Literal["meters"] = Field(
+        validation_alias = AliasPath("stations", 0, "datums", "units")
+    )
+    """
+    The unit the datums block gives every height in, which the request sets
+    to meters.
+    """
+
+    @property
+    def datum(self) -> Datum:
+        """
+        Picks the datum the station's series is read on, which is NAVD 88
+        wherever the datum table lists it and mean lower low water, the
+        nautical chart datum, otherwise.
+        """
+        return Datum.NAVD if Datum.NAVD.listed in self.datums else Datum.MLLW
+
+    @property
+    def key(self) -> str:
+        """
+        Builds the key the catalog files this station under.
+
+        A station NOAA still operates takes the `NWLON_<id>` dataset the
+        NERACOOS ERDDAP carries for it. A station NOAA has removed takes its
+        bare station id instead, because that server carries no dataset for
+        a station it no longer receives.
+
+        Returns:
+            Whichever of those two keys this station takes.
+        """
+        return self.identifier if self.retired else f"NWLON_{self.identifier}"
+
+    @property
+    def row(self) -> dict[str, object]:
+        """
+        Builds the row this station contributes to the catalog.
+
+        Returns:
+            That row, with the removal date written as a plain date.
+        """
+        return {
+            "anchor"         : True,
+            "coops_id"       : self.identifier,
+            "datum"          : self.datum,
+            "datum_accepted" : self.accepted.isoformat() if self.accepted else None,
+            "datum_epoch"    : self.epoch or None,
+            "latitude"       : self.latitude,
+            "longitude"      : self.longitude,
+            "mllw_stnd_m"    : self.datums.get(Datum.MLLW.listed),
+            "name"           : self.name,
+            "navd88_stnd_m"  : self.datums.get(Datum.NAVD.listed),
+            "operator"       : "NOAA CO-OPS",
+            "retired"        : self.retired.isoformat() if self.retired else None,
+            "source"         : COOPS,
+            "station"        : self.key
+        }
+
+    @classmethod
+    def from_identifier(cls, identifier: str) -> Self:
+        """
+        Asks CO-OPS for one station, requesting the dates that bracket its
+        series and its datum table in the same response, with every height
+        in meters.
+
+        Returns:
+            The station NOAA publishes under `identifier`.
+        """
+        return cls.fetched(
+            f"/stations/{identifier}.json",
+            expand = "details,datums",
+            units  = "metric"
+        )
+
+    @field_validator("datums", mode="before")
+    @classmethod
+    def heights(cls, table: list[dict[str, object]]) -> dict[object, object]:
+        """
+        Pairs each datum the table lists with its height, which every entry
+        of the table carries as `value` beside the datum's name and its
+        description.
+        """
+        return {datum["name"]: datum["value"] for datum in table}
 
 

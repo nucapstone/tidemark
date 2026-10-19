@@ -1,27 +1,36 @@
 """
-Holds the responses the station catalog's services, Earthdata's token
-request, and AVISO's THREDDS server answer with, so a test exercises the
-real request path offline and a malformed answer is as easy to pose as a
-well-formed one.
+Holds the responses the station catalog's services, the gauge fetch's
+services, Earthdata's token request, and AVISO's THREDDS server answer with,
+so a test exercises the real request path offline and a malformed answer is
+as easy to pose as a well-formed one.
 
-Each builder returns what `requests` would hand back, meaning an object
+`Answered` stands in for what `requests` hands back, meaning an object
 carrying `content`, `headers`, `ok`, `reason`, `status_code`, `text`,
-`json`, `url`, and `raise_for_status`, so a test patches the session rather
-than the record and the code under test runs unchanged.
+`json`, `url`, and `raise_for_status`, and each builder of a response
+returns one, so a test patches the session rather than the record and the
+code under test runs unchanged.
 """
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses     import dataclass, field
 from datetime        import UTC, datetime, timedelta
 from io              import BytesIO
 from json            import dumps
 from polars          import DataFrame, Float64, Int32, col
 from requests        import HTTPError
+from types           import MappingProxyType
 from typing          import Self
 
+from tidemark.gauges.ranges  import Tally
 from tidemark.gauges.schemas import ErddapDataset
 
-type Answering = Callable[..., Recorded]
+type Answering    = Callable[..., Recorded]
+type CoopsReading = tuple[str, float | None, str]
+# `HOURLY`, `PRELIMINARY`, and `VERIFIED` name three kinds of stretch the
+# CO-OPS data inventory lists, the last two holding six-minute water levels.
+HOURLY      = "Verified Hourly Height Water Level"
+PRELIMINARY = "Preliminary 6-Minute Water Level"
+VERIFIED    = "Verified 6-Minute Water Level"
 
 
 @dataclass
@@ -38,6 +47,15 @@ class Answered:
     status_code : int            = 200
     text        : str            = ""
     url         : str            = "https://service.test/asked"
+
+    def __post_init__(self):
+        """
+        Fills whichever of `content` and `text` a case leaves empty from the
+        other, since `requests` reads the one body both ways, replacing any
+        byte a binary body holds that text cannot.
+        """
+        self.content = self.content or self.text.encode()
+        self.text    = self.text or self.content.decode(errors="replace")
 
     @property
     def ok(self) -> bool:
@@ -148,6 +166,56 @@ def erddap_readings(
     ).with_columns(col("^.*qartod.*$").cast(Int32), col("time").dt.cast_time_unit("ms"))
 
 
+def coops_inventory(*stretches: tuple[str, str, str]) -> Answered:
+    """
+    Builds the SOAP envelope the CO-OPS data inventory answers with.
+
+    Returns:
+        That answer, carrying the envelope's bytes as its `content`, which
+        hold one `parameter` element for each `(name, first, last)` triple in
+        the inventory's own namespace, with each instant written to the
+        minute.
+    """
+    parameters = "".join(
+        f'<parameter first="{first}" last="{last}" name="{name}"/>'
+        for name, first, last in stretches
+    )
+    envelope = (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/">'
+        "<soapenv:Body><DataInventory xmlns="
+        '"https://opendap.co-ops.nos.noaa.gov/axis/webservices/datainventory/wsdl">'
+        f'<station ID="8418150" name="Portland">{parameters}</station>'
+        "</DataInventory></soapenv:Body></soapenv:Envelope>"
+    )
+
+    return Answered(content=envelope.encode())
+
+
+def coops_levels(*readings: CoopsReading, flags: str = "0,0,0,0") -> Answered:
+    """
+    Builds the CSV the CO-OPS Data API answers a six-minute water level
+    query with, one row for each `(time, level, quality)` triple, a sigma
+    of 0.004 m, its four flags as `flags` writes them, unset unless a caller
+    names others, and its level left blank where it is `None`, as the Data
+    API leaves a missing one.
+
+    Returns:
+        That answer, which beneath its header carries the line the Data API
+        writes where no reading matches, where `readings` holds none.
+    """
+    return coops_table(
+        header = (
+            "Date Time, Water Level, Sigma, O or I (for verified), F, R, L, "
+            "Quality "
+        ),
+        rows = [
+            f"{time},{'' if level is None else level},0.004,{flags},{quality}"
+            for time, level, quality in readings
+        ]
+    )
+
+
 def coops_listing(*stations: tuple[str, str]) -> Answered:
     """
     Builds the station listing CO-OPS answers with.
@@ -160,20 +228,51 @@ def coops_listing(*stations: tuple[str, str]) -> Answered:
     )
 
 
+def coops_means(*months: tuple[int, int, float]) -> Answered:
+    """
+    Builds the CSV the CO-OPS Data API answers a `monthly_mean` query with,
+    one row for each `(year, month, msl)` triple, every other column as a
+    month CO-OPS has verified carries one.
+
+    Returns:
+        That answer, which beneath its header carries the line the Data API
+        writes where no month matches, where `months` holds none.
+    """
+    return coops_table(
+        header = (
+            "Year, Month,  Highest, MHHW, MHW, MSL, MTL, MLW, MLLW, DTL, GT, MN, DHQ, "
+            "DLQ, HWI, LWI, Lowest, Inferred "
+        ),
+        rows = [
+            f"{year},{month},6.1,5.6,5.5,{msl},4.1,2.7,2.6,4.1,3.0,2.8,0.1,0.1,3.5,"
+            "9.7,2.2,0"
+            for year, month, msl in months
+        ]
+    )
+
+
 def coops_station(
+    accepted   : str                 = "Sep 14 2017",
+    datums     : Mapping[str, float] = MappingProxyType(
+        {"MLLW": 4.502, "NAVD88": 6.068}
+    ),
     details    : bool  = True,
     identifier : str   = "8419317",
     latitude   : float = 43.32,
     longitude  : float = -70.5633,
     name       : str   = "Wells",
-    removed    : str   = ""
+    removed    : str   = "",
+    units      : str   = "meters"
 ) -> Answered:
     """
-    Builds the single-station response CO-OPS answers with.
+    Builds the single-station response CO-OPS answers with, carrying the
+    datum table `expand` folds in, which lists each datum `datums` names at
+    its height above the station datum in `units`, beside the date CO-OPS
+    accepted them and their epoch.
 
     Returns:
-        That response, omitting the details block `expand` folds in
-        where `details` is false.
+        That response, omitting the details and datums blocks `expand`
+        folds in where `details` is false.
     """
     station = {
         "id"   : identifier,
@@ -181,12 +280,56 @@ def coops_station(
         "lng"  : longitude,
         "name" : name
     }
+    expanded = {
+        "datums"  : {
+            "accepted" : accepted,
+            "datums"   : [
+                {"name": "STND", "value": 0.0},
+                *({"name": each, "value": height} for each, height in datums.items())
+            ],
+            "epoch"    : "1983-2001",
+            "units"    : units
+        },
+        "details" : {"removed": removed}
+    }
 
     return Answered(
-        body = {
-            "stations":
-                [station | ({"details": {"removed": removed}} if details else {})]
-        }
+        body = {"stations": [station | (expanded if details else {})]}
+    )
+
+
+def coops_table(header: str, rows: Sequence[str]) -> Answered:
+    """
+    Builds the CSV the CO-OPS Data API answers a query with, `header` and
+    then `rows`, or beneath the header the line the Data API writes where
+    nothing matches, where `rows` holds none.
+    """
+    return Answered(
+        text = "\n".join(
+            [
+                header,
+                *(
+                    rows or [
+                        "Error: No data was found. This product may not be offered "
+                        "at this station at the requested time."
+                    ]
+                ),
+                ""
+            ]
+        )
+    )
+
+
+def coops_throttled() -> Answered:
+    """
+    Builds the 403 CO-OPS refuses a caller sending too many requests with,
+    which names the refusal in its `x-amzn-ErrorType` header and carries
+    no `Retry-After`.
+    """
+    return Answered(
+        headers     = {"x-amzn-ErrorType": "ForbiddenException"},
+        status_code = 403,
+        text        = '{"message":"Forbidden"}'
     )
 
 
@@ -289,28 +432,24 @@ def erddap_series(
     return Answered(content=written.getvalue())
 
 
-def erddap_tally(
-    readings : DataFrame,
-    every    : str             = "1month",
-    since    : datetime | None = None
-) -> list[Answered]:
+def erddap_tally(readings: DataFrame, every: Tally = Tally.MONTH) -> list[Answered]:
     """
     Builds the answers an ERDDAP's `orderByCount` and `orderByMean` filters
-    give over `readings`, from `since` on where it is given, one row for
-    each day or month as CSV beneath the row of units the server writes.
+    give over `readings`, one row for each day or month as CSV beneath the
+    row of units the server writes.
 
     Returns:
         The count's answer and then the mean's, or the one 404 an ERDDAP
         answers with where no reading matches.
     """
-    held = readings if since is None else readings.filter(col("time") >= since)
-
-    if held.is_empty():
+    if readings.is_empty():
         return [erddap_nothing()]
 
-    columns = [name for name in held.columns if name != "time"]
-    keyed   = held.with_columns(col("navd88_meters").fill_nan(None)).group_by(
-        col("time").dt.truncate({"1day": "1d", "1month": "1mo"}[every])
+    # The server lists the columns in the order the query names them, sorted.
+    names   = sorted(readings.columns)
+    columns = [name for name in names if name != "time"]
+    keyed   = readings.with_columns(col("navd88_meters").fill_nan(None)).group_by(
+        col("time").dt.truncate(every.polars)
     )
     answers = []
 
@@ -320,13 +459,15 @@ def erddap_tally(
     ]:
         rows = [
             ",".join(
-                [f"{row['time']:%Y-%m-%dT%H:%M:%SZ}"]
-                + ["NaN" if row[name] is None else str(row[name]) for name in columns]
+                f"{row['time']:%Y-%m-%dT%H:%M:%SZ}" if name == "time" else
+                "NaN" if row[name] is None else
+                str(row[name])
+                for name in names
             )
             for row in tally.sort("time").iter_rows(named=True)
         ]
-        header = ",".join(["time", *columns]) + "\n" + ",".join(
-            ["UTC"] + [unit] * len(columns)
+        header = ",".join(names) + "\n" + ",".join(
+            "UTC" if name == "time" else unit for name in names
         )
         answers.append(Answered(content="\n".join([header, *rows, ""]).encode()))
 
