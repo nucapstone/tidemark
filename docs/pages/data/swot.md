@@ -200,7 +200,7 @@ AVISO builds its Level 3 product from the same Level 2 low rate product, in its 
 
 ## The Nadir Tracks
 
-Every Expert pass also carries, for each line across its swaths, the point directly beneath the satellite, the direction it was flying, and the instant the line was measured. The analysis's `tracks` step reads that track out of every Expert part the fetch kept on each run, and [Where a Gauge Sits](../methods/schedule.md#where-a-gauge-sits) measures how far each gauge sits from it. The pass schedule also ships one ground track for each pass whose track runs within 60 km of a gauge, read from the cycle the fetch kept the most lines of, as [`ground_tracks.parquet`](../methods/schedule.md#ground-tracks-parquet) sets out. [`mise run docs:render`](../reproduce/tasks.md#docs) writes the track's columns below from `TrackSchema`.
+Every Expert pass also carries, for each line across its swaths, the point directly beneath the satellite, the direction it was flying, and the instant the line was measured. The analysis's `tracks` step reads that track out of every Expert part the fetch kept on each run, and [Where a Gauge Sits](../methods/schedule.md#where-a-gauge-sits) measures how far each gauge sits from it. The pass schedule also ships the ground track of each pass near a gauge, as [`ground_tracks.parquet`](../methods/schedule.md#ground-tracks-parquet) sets out. [`mise run docs:render`](../reproduce/tasks.md#docs) writes the track's columns below from `TrackSchema`.
 
 <!-- tidemark-tables-tracks -->
 

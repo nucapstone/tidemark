@@ -96,7 +96,8 @@ def earthdata(*, check: bool = False) -> str:
     - `~/.netrc` holds a line the standard library cannot read
     - The token has expired, does not decode, or carries no readable expiry
     - Nothing answers the prompt
-    - Earthdata cannot be reached at all
+    - Earthdata cannot be reached at all, so the command points at its
+      status page
 
     Args:
         check: Reads the same sources without prompting and without writing

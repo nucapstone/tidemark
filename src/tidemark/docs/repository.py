@@ -15,9 +15,10 @@ only inside a checkout.
 from collections.abc import Mapping
 from cyclopts        import App
 from functools       import cached_property, partial
+from itertools       import pairwise
+from markdown_it     import MarkdownIt
 from pathlib         import Path
 from pydantic        import BaseModel
-from re              import MULTILINE, findall
 from tomllib         import loads
 from typing          import ClassVar, Self
 
@@ -176,7 +177,11 @@ class Tasks(BaseModel, extra="forbid", frozen=True):
         above = self.page.read_text(encoding="utf-8").partition(
             Region.marker(f"{self.prefix}{group}")
         )[0]
-        return findall(r"^### (.+)$", above, MULTILINE)[-1]
+        return [
+            inline.content
+            for opening, inline in pairwise(MarkdownIt().parse(above))
+            if opening.type == "heading_open" and opening.tag == "h3"
+        ][-1]
 
     def invocations(self, app: App) -> list[Invocation]:
         """
