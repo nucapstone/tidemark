@@ -18,7 +18,7 @@ export const IDENTITY = [
  */
 export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('identity', 'index')]     : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
-  [sectionPage('reproduce', 'clone')]    : [{ after: 'Install the Toolchain', draw: 'install', fence: 'git clone' }],
+  [sectionPage('reproduce', 'clone')]    : [{ after: 'Clone and Install', draw: 'install', fence: 'git clone' }],
   [sectionPage('reproduce', 'commands')] : [{ after: 'Running a Subcommand', draw: 'command-line' }],
 
   [sectionPage('data', 'index')]: [
@@ -28,7 +28,7 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
 
   [sectionPage('data', 'series')]: [
     { draw: 'flags', region: 'flags'                         },
-    { after: 'What a Gauge Keeps', draw: 'lanes', wraps: true }
+    { after: 'The Ranges on Disk', draw: 'lanes', wraps: true }
   ],
 
   [sectionPage('data', 'stations')]: [

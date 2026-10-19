@@ -1,6 +1,6 @@
 # Before a Change Lands
 
-A reader who reruns ***Tidemark*** should reach the same answer, and a reader who does not rerun it should still be able to see why the answer holds. This page covers what a change has to pass before it reaches `main`, which [`mise verify`](tasks.md#repository) runs on a laptop as well, and what those checks guarantee about the numbers and the tables published here.
+A reader who reruns ***Tidemark*** should reach the same answer, and a reader who does not rerun it should still be able to see why the answer holds. This page covers what a change has to pass before it reaches `main`, which [`mise verify`](tasks.md#repository) runs on a laptop as well, and what those checks show about the numbers and the tables published here.
 
 ## One Gate per Change
 
@@ -16,7 +16,7 @@ Each concern takes a row of its own, so a failure names which one broke. The row
 
 ## The Declarations Agree
 
-Most of what a repository states about itself sits in more than one file, and a statement that drifts in one of them is an error the whole suite still runs green over. One row, which runs [`repo:audit`](tasks.md#repository), exists for that alone, and it reads each declaration against the others, rather than against a description written by hand.
+Most of what a repository states about itself sits in more than one file, and a statement that drifts in one of them is an error the whole suite still runs green over. One row runs [`repo:audit`](tasks.md#repository) for that alone, reading each declaration against the others rather than against a hand-written description.
 
 - The authors, the license, and the address in `CITATION.cff` are held against the same fields in `pyproject.toml`
 - The owners `.github/CODEOWNERS` assigns every path to are held against the GitHub login `CITATION.cff` gives each author, in the citation's order
@@ -30,6 +30,6 @@ Most of what a repository states about itself sits in more than one file, and a 
 
 A check that fails names the two files that disagree and the values each holds, and where a file is malformed, rather than out of step, it names the key and what it expected there, and carries on, so one bad line hides no other disagreement.
 
-## Published Rather Than Claimed
+## The Coverage Figure
 
-The Python suite and the site's suite each run under coverage on every pull request that touches what they read, and each fails below **95%**. The figure this site shows pools both, counting the statements and branches the two suites ran against every one they could have, and the last workflow run on `main` writes it out for the badge to read, rather than a page stating it. Every workflow run that measures a suite attaches that suite's HTML report of the lines it ran and missed to the run itself, since the report prints the source it measures and the repository is private, and the summary of each deployed `🌊 Pages` run sets out how the pooled total moved across the most recent merges.
+The Python suite and the site's suite each run under coverage on every pull request that touches what they read, and each fails below **95%**. The figure this site shows pools both, counting the statements and branches the two suites ran against every one they could have, and the last workflow run on `main` writes it out for the badge to read, rather than a page stating it. Every workflow run that measures a suite attaches that suite's HTML report of the lines it ran and missed to the run itself, since the report prints the source it measures and the repository is private. The summary of each deployed `🌊 Pages` run shows how the pooled total moved across the most recent merges.

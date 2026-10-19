@@ -101,9 +101,9 @@ class Granule(Retrieved):
         validation_alias = AliasPath("umm", "RelatedUrls")
     )
     """
-    The address PO.DAAC's OPeNDAP service answers for the pass at, which
-    the UMM record lists among its `RelatedUrls` as the `USE SERVICE API`
-    entry with the subtype `OPENDAP DATA`, and empty where it lists none.
+    The pass's address on PO.DAAC's OPeNDAP service, the `USE SERVICE API`
+    entry of subtype `OPENDAP DATA` among the UMM record's `RelatedUrls`,
+    and empty where the record lists none.
     """
 
     pass_number: int = Field(

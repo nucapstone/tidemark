@@ -6,7 +6,7 @@ This is our first look at the data behind the goal in [`proposal.md`](proposal.m
 
 ![Every gauge the catalog carries on the Maine coast, beneath the half swaths of each pass that covers one](../pages/figures/network_map.svg)
 
-The map shows every gauge in the station catalog under the strips of water that each SWOT pass measures, the two halves of its swath. It is the view the ring map under **[Where a Gauge Sits](https://tidemark.fyi/methods/schedule#where-a-gauge-sits)** opens on, where pointing at a gauge gives its passes per cycle. SWOT's 21-day orbit repeats the same tracks every cycle, so the pass numbers that cover a gauge set how often we can compare at it. We found every gauge outside the Kennebec covered 0.9 to 3.8 times per cycle. The passes fetched so far already cross each covered gauge 51 to 213 times, before quality flags and gaps in a gauge's own record thin them out.
+The map shows every gauge in the station catalog under the strips of water that each SWOT pass measures, the two halves of its swath. It is the view the ring map under **[The Coverage Map](https://tidemark.fyi/methods/schedule#the-coverage-map)** opens on, where pointing at a gauge gives its passes per cycle. SWOT's 21-day orbit repeats the same tracks every cycle, so the pass numbers that cover a gauge set how often we can compare at it. We found every gauge outside the Kennebec covered 0.9 to 3.8 times per cycle. The passes fetched so far already cross each covered gauge 51 to 213 times, before quality flags and gaps in a gauge's own record thin them out.
 
 | **Pass Numbers** | **Passes per Cycle** | **Passes So Far** | **Gauges** |
 |---|---|---|---|
@@ -24,9 +24,9 @@ The map shows every gauge in the station catalog under the strips of water that 
 
 | **Finding** | **Source** |
 |---|---|
-| *Every gauge publishes a water surface elevation above NAVD 88, not its distance down to the water* | **[A Reading and Its Flags](https://tidemark.fyi/data/series#a-reading-and-its-flags)** |
-| *Every low-cost gauge but Scarborough publishes QARTOD quality flags, and the USGS gauges publish none* | **[A Reading and Its Flags](https://tidemark.fyi/data/series#a-reading-and-its-flags)** |
-| *The USGS gauges read every six minutes, the Greenstream gauges every six or fifteen, and a Hohonu gauge anywhere from every half minute to every twelve minutes, and the interval can change partway through a series* | **[A Reading and Its Flags](https://tidemark.fyi/data/series#a-reading-and-its-flags)** |
+| *Every gauge publishes a water surface elevation above NAVD 88, not its distance down to the water* | **[Readings and Flags](https://tidemark.fyi/data/series#readings-and-flags)** |
+| *Every low-cost gauge but Scarborough publishes QARTOD quality flags, and the USGS gauges publish none* | **[Readings and Flags](https://tidemark.fyi/data/series#readings-and-flags)** |
+| *The USGS gauges read every six minutes, the Greenstream gauges every six or fifteen, and a Hohonu gauge anywhere from every half minute to every twelve minutes, and the interval can change partway through a series* | **[Readings and Flags](https://tidemark.fyi/data/series#readings-and-flags)** |
 | *Each Hohonu gauge's flood thresholds are given both above NAVD 88 and as a distance to the water, and each pair adds up to within 0.01 ft of the sensor elevation the network uses wherever the dashboard's installation history gives that elevation, except at Machias, where the pair at each sensor adds up to 0.16 ft (4.9 cm) more* | **[The Surveyed Elevation](https://tidemark.fyi/data/stations#the-surveyed-elevation)** |
 | *The Fore River sensor has no water beneath it at a spring low tide* | [Its dashboard page](https://dashboard.hohonu.io/station/hohonu-191) |
 

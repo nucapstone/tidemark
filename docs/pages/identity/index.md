@@ -1,6 +1,6 @@
 # Identity
 
-***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`, and this page sets out each of those colors, the faces the site and the charts set, and which mark belongs where. [`mise run docs:render`](../reproduce/tasks.md#docs) writes every table on this page from that declaration, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex the site, the charts, and the marks all set. [The audit](../reproduce/gates.md#the-declarations-agree) fails a pull request where a table or a mark has drifted from the palette, and on the site, each hex opens on a swatch of its color.
+***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`, and this page sets out each color, the faces the site and the charts share, and which mark belongs where. [`mise run docs:render`](../reproduce/tasks.md#docs) writes every table on this page from that declaration, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex all three set. [The audit](../reproduce/gates.md#the-declarations-agree) fails a pull request where a table or a mark has drifted from the palette, and on the site, each hex opens on a swatch of its color.
 
 ## Color
 
@@ -145,6 +145,12 @@ Every mark is drawn as outlined paths, rather than as text, so each one renders 
 
 <!-- /tidemark-identity-emblems -->
 
+All three marks draw the same monogram inside the same margin, the one [Title Measurements](#title-measurements) gives.
+
+- **The title** splits the monogram at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e, and the right crest crosses the bowl of the a.
+- **The logo** draws the monogram 96 units tall.
+- **The favicon** centers the monogram in a square whose side is the monogram's longer side plus the margin on each edge.
+
 ### Title Measurements
 
 The title sets the word *Tidemark* in Young Serif and puts the monogram, the lowercase serif m whose three arches end in wave crests, in place of the face's own m. Each length below is measured from `title.svg` itself in its own units, which set the face at a type size of 200:
@@ -162,9 +168,3 @@ The title sets the word *Tidemark* in Young Serif and puts the monogram, the low
 - **The file, 1023 × 211 units.** The file's own box holds the word and the margin around it.
 
 <!-- /tidemark-identity-title -->
-
-All three marks draw the same monogram inside the same margin.
-
-- **The title** splits the monogram at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e, and the right crest crosses the bowl of the a.
-- **The logo** draws the monogram 96 units tall.
-- **The favicon** centers the monogram in a square whose side is the monogram's longer side plus that margin on each edge.

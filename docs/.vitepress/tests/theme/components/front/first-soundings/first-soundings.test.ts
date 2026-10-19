@@ -22,14 +22,14 @@ vi.mock('vitepress', async original => ({
  */
 vi.mock('../../../../../theme/components/front/first-soundings/live.ts', () => import('../../../../common/live.ts'))
 
-import { SOUNDINGS }             from '../../../../../lib/shared/front/plate/schemas.ts'
-import { RISE }                  from '../../../../../lib/shared/front/schemas.ts'
-import { openerOf }              from '../../../../../lib/shared/site/routes.ts'
-import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-schemas.ts'
-import { PAUSES }                from '../../../../../lib/shared/timing.ts'
-import { type Site, built }      from '../../../../common/front.ts'
-import { asking, holding, test } from '../../../../common/mounting.ts'
-import * as staffing             from '../../../../common/staff.ts'
+import { SOUNDINGS }                       from '../../../../../lib/shared/front/plate/schemas.ts'
+import { RISE }                            from '../../../../../lib/shared/front/schemas.ts'
+import { openerOf }                        from '../../../../../lib/shared/site/routes.ts'
+import { FRONT_KEY, type Front }           from '../../../../../lib/shared/site/content-schemas.ts'
+import { PAUSES }                          from '../../../../../lib/shared/timing.ts'
+import { type Site, built }                from '../../../../common/front.ts'
+import { asking, holding, resizing, test } from '../../../../common/mounting.ts'
+import * as staffing                       from '../../../../common/staff.ts'
 
 Object.assign(site, built())
 
@@ -157,7 +157,7 @@ describe('reaching for a rung with a pointer', () => {
 describe('reaching for a rung by touch', () => {
   test('raises the water to a rung a touch presses first, and lets a press on the lit rung open its page',
     async () => {
-      const { staff } = staffed(true)
+      const { staff } = staffed({ touches: true })
       const pressed   = (index: number): boolean => {
         const press = new MouseEvent('click', { cancelable: true })
         staff.findAll('.tm-soundings-rung')[index]!.element.dispatchEvent(press)
@@ -221,42 +221,72 @@ describe('the water’s layer and the staff’s ruling', () => {
 
 /**
  * The staff mounted where the page moves every part down `drop` and stands the
- * window's frame `framed` tall of itself once it lays the staff out again,
- * with the observer the staff hands its resize to held so the test can run it.
+ * window's frame `framed` tall of itself once it lays the staff out again, as
+ * `resized` tells the staff it has.
  */
 function relaid(
   drop   : number,
   framed : number = 0
-): Omit<ReturnType<typeof staffed>, 'tick'> & { resized: () => void } {
-  const observed: (() => void)[] = []
-  vi.stubGlobal('ResizeObserver', vi.fn(function observer(run: () => void) {
-    observed.push(run)
-    return { disconnect: vi.fn<() => void>(), observe: vi.fn<() => void>() }
-  }))
+): Omit<ReturnType<typeof staffed>, 'tick'> & { resized: () => Promise<void> } {
+  const resize         = resizing()
   const { staff, top } = staffed()
   staffing.laying(drop, framed)
-  return { resized: () => { for (const run of observed) run() }, staff, top }
+  return { resized: () => resize(staffing.WIDE), staff, top }
 }
 
 describe('a staff the page lays out anew', () => {
   test('stands the water at its rung again while the water is still', async () => {
     await asking('reduce')
     const { resized, top } = relaid(40)
-    resized()
+    await resized()
     expect(top()).toBe(rowTop(0) + 40 - RISE.head)
   })
 
-  test('leaves the moving water to run on toward the rung where the page now lays it', () => {
+  test('leaves the moving water to run on toward the rung where the page now lays it', async () => {
     const { resized, top } = relaid(40)
     const was              = top()
-    resized()
+    await resized()
     expect(top()).toBe(was)
   })
 
-  test('stands the staff as tall as the window of itself, read with its stretch to the staff let go', () => {
+  test('stands the staff as tall as the window of itself, read with its stretch to the staff let go', async () => {
     const { resized, staff } = relaid(0, 460)
-    resized()
+    await resized()
     expect(staffing.rowHeights(staff)).toStrictEqual(['120px', '120px', '120px', '120px'])
     expect(staff.get<HTMLElement>('.tm-soundings-browser').element.style.flex).toBe('')
+  })
+})
+
+/**
+ * Every path the staff draws, once the page has answered.
+ */
+async function drawn(staff: ReturnType<typeof staffed>['staff']): Promise<string[]> {
+  await nextTick()
+  return staff.findAll('.tm-soundings-staff path').flatMap(path => path.attributes('d') ?? [])
+}
+
+describe('a staff in a frame the page hides', () => {
+  test('draws nothing while the staff measures nothing, and draws the water once the page shows it', async () => {
+    const resize          = resizing()
+    const { staff, tick } = staffed({ laid: false })
+    staffing.running(tick, 0, 2)
+    expect(await drawn(staff)).toStrictEqual([])
+    staffing.laying()
+    await resize(staffing.WIDE)
+    staffing.running(tick, 2, 2)
+    expect((await drawn(staff)).filter(d => d.includes('NaN'))).toStrictEqual([])
+    expect(staff.findAll('.tm-soundings-water path').map(path => path.attributes('d')?.startsWith('M')))
+      .toStrictEqual([true, true, true])
+  })
+
+  test('keeps the layout it last had once the page hides a staff it laid out, and draws no NaN', async () => {
+    const resize          = resizing()
+    const { staff, tick } = staffed()
+    staffing.running(tick, 0, 2)
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(0)
+    await resize(0)
+    staffing.running(tick, 2, 2)
+    expect((await drawn(staff)).filter(d => d.includes('NaN'))).toStrictEqual([])
+    expect(staff.get('.tm-soundings-water').attributes('width')).toBe(String(staffing.WIDE))
   })
 })

@@ -1,6 +1,6 @@
 # The Unsurveyed Gauge
 
-A coastal flood forecast reaches a Maine town only where a tide gauge can check it, and a new gauge tells a forecaster nothing until a survey crew has measured how high its sensor sits. ***Tidemark*** asks whether a satellite can supply that height instead. This page sets out what the survey is for and what it achieves, drawing on the account that the team who installed Maine's low-cost gauge network published in 2026[^baranes2026].
+A coastal flood forecast reaches a Maine town only where a tide gauge can check it, and a new gauge tells a forecaster nothing until a survey crew has measured how high its sensor sits. ***Tidemark*** asks whether a satellite can supply that height instead. This page sets out what the survey is for and what it achieves, drawing on the 2026 account by the team who installed Maine's low-cost gauge network[^baranes2026].
 
 ## Forecast Coverage
 
@@ -23,7 +23,7 @@ NOAA's [National Water Level Observation Network](https://oceanservice.noaa.gov/
 | An NWLON station | *Long-term sea level trends and tidal datums* | \$75,000 to more than \$1,000,000 | \$25,000 to \$50,000 |
 | A low-cost gauge | *Flood monitoring, forecasting, and local flood thresholds* | A sensor costing hundreds of dollars, beside the siting, the survey, and the staff time around it | For a Hohonu gauge, a subscription under which the maker replaces or upgrades a failing sensor |
 
-The network's own team states that a low-cost series cannot measure long-term sea level change and may not be reliable enough for a high-consequence operational use. It runs the [QARTOD quality tests](../data/series.md#a-reading-and-its-flags) and publishes their flags beside the readings of every gauge but the one at Scarborough on the NERACOOS ERDDAP rather than dropping what they catch. [Inside the Station Catalog](../data/stations.md) describes how the project reads those gauges.
+The network's own team states that a low-cost series cannot measure long-term sea level change and may not be reliable enough for a high-consequence operational use. It runs the [QARTOD quality tests](../data/series.md#readings-and-flags) and publishes their flags beside the readings of every gauge but the one at Scarborough on the NERACOOS ERDDAP rather than dropping what they catch. [Inside the Station Catalog](../data/stations.md) describes how the project reads those gauges.
 
 ## Distance and Survey
 

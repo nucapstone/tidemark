@@ -123,6 +123,6 @@ describe('the window’s page card', () => {
   })
 
   test('gives a reader on a touch device the hint for pressing', () => {
-    expect(carded(staffed(true).staff).says).toBe('Press in background')
+    expect(carded(staffed({ touches: true }).staff).says).toBe('Press in background')
   })
 })

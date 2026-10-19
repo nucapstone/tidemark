@@ -16,11 +16,11 @@ Hamilton's own [glossary](https://hamilton.apache.org/concepts/glossary/), like 
 
 The [station catalog](../data/stations.md) holds two kinds of gauge, the [anchors and the targets](../data/stations.md#anchors-and-targets), and its `anchor` column says which is which. The graph's first steps read the catalog the package ships, and two of them narrow it to each kind, `anchors` to the anchors and `targets` to the targets. The comparison holds an anchor's vertical reference rather than estimating it, and judges a target that has a Global Navigation Satellite System (*GNSS*) survey against that survey.
 
-`Catalog.shipped()` reads the catalog, and its `low_cost`, `anchors`, and `unsurveyed` properties hold the targets, the anchors, and the gauges carrying no surveyed elevation.
-
 The split matters because the comparison reads a satellite pass across every gauge that pass crosses, and an anchor constrains what that pass contributes. The NOAA stations all sit on the open coast, whereas the [USGS gauges](../data/stations.md#the-services) sit up two rivers, where a pass covers only the one at Camp Ellis, as [Across the Network](schedule.md#across-the-network) sets out.
 
-## Each Run Computes Every Step
+`Catalog.shipped()` reads the catalog, and its `low_cost`, `anchors`, and `unsurveyed` properties hold the targets, the anchors, and the gauges carrying no surveyed elevation.
+
+## Every Step Recomputed
 
 `tidemark run` computes every step it is asked for on every run, rather than reading a result back from [Hamilton's cache](https://hamilton.apache.org/concepts/caching/) under `.cache/hamilton/`, because that cache files a result under a fingerprint of the step's own source and its inputs, which misses a file the graph did not write and the code a step calls. [`tidemark cache`](../reproduce/commands.md#tidemark-cache) lists what the cache holds, and since [`mise run data:clean`](../reproduce/tasks.md#data) reaches `data/` alone, the cache stays until `.cache/hamilton/` is deleted by hand.
 
@@ -33,7 +33,7 @@ The settings reach the steps as the single input `config`, and changing one take
 - **For one run**, *pass it to `tidemark run` as the flag named for its field*
 - **For every run**, *set it in a `[tool.tidemark]` table in `pyproject.toml`*
 
-## The Record of Each Run
+## Each Run's Record
 
 Every `tidemark run` records what it computed with under `data/runs/`, through Hamilton's experiment tracker, so a number in a finding traces back to the run behind it, and two runs compare without computing either again. Each run's record holds:
 
@@ -41,9 +41,9 @@ Every `tidemark run` records what it computed with under `data/runs/`, through H
 - **The commit**, *the git commit the clone had checked out*
 - **Whether the tree was dirty**, *meaning it differed from that commit, a file git does not track included unless `.gitignore` covers it, as it covers `data/` and `.cache/`*
 - **The lockfile**, *a SHA-256 digest of `uv.lock`, which pins the version of every library the run imported*
-- **The derived tables**, *each table a step derives from another table, written as Parquet into the run's own directory with every column but one of floats or of integers no wider than 64 bits as text, a list as its items joined by commas and an instant in ISO 8601, and named in the record wherever the table holds a row, so Hamilton's viewer shows each table the record names*
+- **The derived tables**, *each table a step derives from another table, written as Parquet into the run's own directory with every column as text unless it holds floats or integers no wider than 64 bits, a list as its items joined by commas and an instant in ISO 8601, and named in the record wherever the table holds a row, so Hamilton's viewer shows each table the record names*
 
-Hamilton records its own hash of every step's source beside these, which its viewer numbers as the graph's version, and the commit and the lockfile name what that hash leaves out, meaning the code the steps call and the libraries they run on. The request behind each fetched file is recorded beside that file rather than by the run, as [What a Gauge Keeps](../data/series.md#what-a-gauge-keeps) and [The Part Each Pass Keeps](../data/swot.md#the-part-each-pass-keeps) set out. The record stays on the machine that ran it, where [`mise run data:browse`](../reproduce/tasks.md#data) opens Hamilton's viewer over every recorded run at `http://127.0.0.1:8123`, with no account. `mise run data:clean` leaves `data/runs/` in place, so clearing the history means deleting that directory by hand.
+Hamilton records its own hash of every step's source beside these, which its viewer numbers as the graph's version, and the commit and the lockfile name what that hash leaves out, meaning the code the steps call and the libraries they run on. The request behind each fetched file is recorded beside that file rather than by the run, as [The Ranges on Disk](../data/series.md#the-ranges-on-disk) and [The Parts on Disk](../data/swot.md#the-parts-on-disk) set out. The record stays on the machine that ran it, where [`mise run data:browse`](../reproduce/tasks.md#data) opens Hamilton's viewer over every recorded run at `http://127.0.0.1:8123`, with no account. `mise run data:clean` leaves `data/runs/` in place, so clearing the history means deleting that directory by hand.
 
 ## Checking Each Table
 

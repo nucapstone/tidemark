@@ -2,7 +2,7 @@
 
 A page in this section says where each kind of data the comparison reads comes from, how ***Tidemark*** fetches and keeps it, and what each column it keeps holds.
 
-Each of the three lengths [The Unsurveyed Gauge](../background/network.md#the-height-from-orbit) adds up as $h + d = z$ comes from data of its own. The SWOT samples of the Level 2 files give the height of the sea surface above the WGS 84 ellipsoid, the satellite's reading of *h* before it is brought onto NAVD 88, whereas the Level 3 samples give its anomaly beside the terms that add back to it, as [Level 3 Beside Level 2](swot.md#level-3-beside-level-2) sets out. Each gauge's series gives the water surface elevation above NAVD 88 its network publishes, or at Bar Harbor above [mean lower low water](series.md#a-noaa-station-s-reading), from which the distance *d* follows through the flood thresholds the Hohonu dashboard gives, as [The Surveyed Elevation](stations.md#the-surveyed-elevation) sets out. The station catalog keeps a column for *z*, the elevation a survey establishes for a sensor.
+Each of the three lengths [The Unsurveyed Gauge](../background/network.md#the-height-from-orbit) adds up as $h + d = z$ comes from data of its own. The SWOT samples of the Level 2 files give the height of the sea surface above the WGS 84 ellipsoid, the satellite's reading of *h* before it is brought onto NAVD 88, whereas the [Level 3 samples](swot.md#level-3-s-differences) give its anomaly beside the terms that add back to it. Each gauge's series gives the water surface elevation above NAVD 88 its network publishes, or at Bar Harbor above [mean lower low water](series.md#a-noaa-station-s-reading), from which the distance *d* follows through the Hohonu dashboard's [flood thresholds](stations.md#the-surveyed-elevation). The station catalog keeps a column for *z*, the elevation a survey establishes for a sensor.
 
 The table below names each kind of data the project keeps, the side of the comparison it serves, and how a clone comes to hold it, written from the declaration in `tidemark.docs.holdings` by [`mise run docs:render`](../reproduce/tasks.md#docs).
 
@@ -35,7 +35,7 @@ Three columns join one table to another, each named the same way in every table 
 
 Each source's files, and the record of each run, sit in their own directory under `data/`, which git ignores, so nothing a fetch writes, the stakeholder shares, or a run records enters the repository. [`mise run data:clean`](../reproduce/tasks.md#data) clears what a fetch left behind there and keeps `data/provided/` and `data/runs/`.
 
-A file the stakeholder shares reaches a clone by hand rather than through a fetch, requested from the authors and placed under `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. A gauge's series takes the form [A Series the Stakeholder Provides](series.md#a-series-the-stakeholder-provides) sets out.
+A file the stakeholder shares reaches a clone by hand rather than through a fetch, requested from the authors and placed under `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. A gauge's series takes the form [The Stakeholder's Series](series.md#the-stakeholder-s-series) sets out.
 
 ## The Pages
 
@@ -43,7 +43,7 @@ A file the stakeholder shares reaches a clone by hand rather than through a fetc
 
 [The Gauge Series](series.md) then follows each of those gauges' water levels from the service that publishes them into one table.
 
-[The Satellite Passes](swot.md) follows each SWOT pass near a gauge from PO.DAAC and AVISO into a table of samples for each of the three products it keeps, and [The Pass Schedule](../methods/schedule.md#where-a-gauge-sits) measures each gauge's place across the swath from its nadir tracks.
+[The Satellite Passes](swot.md) follows each SWOT pass near a gauge from PO.DAAC and AVISO into a table of samples for each of the three products it keeps, and [The Pass Schedule](../methods/schedule.md#distance-across-the-swath) measures each gauge's place across the swath from its nadir tracks.
 
 [The Service Records](records.md) closes the section on the record each service answers in, for a reader adding a source.
 

@@ -12,7 +12,7 @@ Whatever follows the task name reaches the tool the task wraps wherever the task
 
 ### Data
 
-The `data:` group reaches the services the project reads, rebuilds the tables the package ships, opens [the record of each run](../methods/graph.md#the-record-of-each-run), and clears what a fetch left behind. A fetch writes under [`data/`](../data/index.md#the-data-directory), which git ignores, whereas a rebuild writes the [station catalog](../data/stations.md) or the [pass schedule](../methods/schedule.md) into the package.
+The `data:` group reaches the services the project reads, rebuilds the tables the package ships, opens [the record of each run](../methods/graph.md#each-run-s-record), and clears what a fetch left behind. A fetch writes under [`data/`](../data/index.md#the-data-directory), which git ignores, whereas a rebuild writes the [station catalog](../data/stations.md) or the [pass schedule](../methods/schedule.md) into the package.
 
 <!-- tidemark-tasks-data -->
 

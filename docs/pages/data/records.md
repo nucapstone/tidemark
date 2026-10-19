@@ -2,7 +2,7 @@
 
 Every request ***Tidemark*** sends to a public service is answered in that service's own shape, and the package reads each answer through a typed record, a [Pydantic](https://docs.pydantic.dev/) model that names the fields it expects and refuses a response that lacks one. A service that renames a field therefore stops a rebuild or a fetch with an error naming the field, rather than writing an empty column into a [table](index.md) the package keeps.
 
-[Inside the Station Catalog](stations.md#the-services), [The Gauge Series](series.md#fetching-the-series), and [The Satellite Passes](swot.md) say what each service the catalog or a fetch reads is for, and the table below, which [`mise run docs:render`](../reproduce/tasks.md#docs) writes from the declaration in `tidemark.docs.holdings`, names the records each one answers through.
+[Inside the Station Catalog](stations.md#the-services), [The Gauge Series](series.md#fetching-the-series), and [The Satellite Passes](swot.md) say what each service is for, and the table below names the records each one answers through, written from the declaration in `tidemark.docs.holdings` by [`mise run docs:render`](../reproduce/tasks.md#docs).
 
 <!-- tidemark-services -->
 
@@ -132,7 +132,7 @@ One pass as the listing NASA Earthdata returns describes it, read from the UMM r
 | `crid` | text | *The composite release identifier naming the processing software and inputs that produced the pass, which the UMM record lists among its `Identifiers` under the type `CRID`* |
 | `cycle_number` | whole number | *The cycle the pass belongs to, which the UMM record spells `Cycle` under its `Track`* |
 | `end` | date and time | *The last instant the pass covers, in UTC, which the UMM record spells `EndingDateTime`* |
-| `opendap` | text or empty | *The address PO.DAAC's OPeNDAP service answers for the pass at, which the UMM record lists among its `RelatedUrls` as the `USE SERVICE API` entry with the subtype `OPENDAP DATA`, and empty where it lists none* |
+| `opendap` | text or empty | *The pass's address on PO.DAAC's OPeNDAP service, the `USE SERVICE API` entry of subtype `OPENDAP DATA` among the UMM record's `RelatedUrls`, and empty where the record lists none* |
 | `pass_number` | whole number | *The pass within its cycle, which the UMM record spells `Pass` in the first of the `Passes` under its `Track`* |
 | `start` | date and time | *The first instant the pass covers, in UTC, which the UMM record spells `BeginningDateTime`* |
 | `url` | text | *The address the pass's file downloads from in PO.DAAC's archive, which the UMM record lists among its `RelatedUrls` as the `GET DATA` entry served over HTTPS* |

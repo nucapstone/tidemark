@@ -309,16 +309,16 @@ def test_the_bands_set_each_band_from_good_to_bad_beside_its_flag_values():
 def test_the_codes_open_the_series_page_ahead_of_its_columns():
     """
     Asserts the gauge series' page sets the codes a QARTOD column holds
-    under the section on a reading and its flags, ahead of the fetch, and
+    under the section on readings and their flags, ahead of the fetch, and
     the series' columns under the one table every gauge's series becomes.
     """
     at = placed(
         "series",
-        f"{'#' * 2} A Reading and Its Flags\n",
+        f"{'#' * 2} Readings and Flags\n",
         Region.marker(Kept.flagged),
         Region.marker(Kept.flagged, closing=True),
         f"{'#' * 2} Fetching the Series\n",
-        f"{'#' * 2} One Table Whatever the Gauge\n",
+        f"{'#' * 2} The Series Table\n",
         Region.marker(f"{Holding.prefix}series"),
         Region.marker(f"{Holding.prefix}series", closing=True)
     )

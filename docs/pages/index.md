@@ -12,13 +12,13 @@ The [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) satellite m
 
 ## The Network
 
-Each gauge the [station catalog](data/stations.md) carries on the Maine coast takes a ring for every pass whose swath covers it, as the passes come over one at a time through the 21-day cycle. That holds for every [anchor and target](data/stations.md#anchors-and-targets), and for Wells, which NOAA has [retired](data/stations.md#the-noaa-stations). A gauge that sits in the gap of every pass takes a dashed halo instead. [`mise draw`](reproduce/tasks.md#site) redraws the map from the pass schedule, and the map under [Where a Gauge Sits](methods/schedule.md#where-a-gauge-sits) zooms in on any one gauge.
+Each gauge the [station catalog](data/stations.md) carries on the Maine coast takes a ring for every pass whose swath covers it, as the passes come over one at a time through the 21-day cycle. That holds for every [anchor and target](data/stations.md#anchors-and-targets), and for Wells, which NOAA has [retired](data/stations.md#the-noaa-stations). A gauge that sits in the gap of every pass takes a dashed halo instead. [`mise draw`](reproduce/tasks.md#site) redraws the map from the pass schedule, and [the schedule's map](methods/schedule.md#the-coverage-map) zooms in on any one gauge.
 
 ![Every gauge on the Maine coast, ringed once for each pass whose swath covers it](figures/network_cycle.svg)
 
 ## First Soundings
 
-A crew coming into unfamiliar water takes its first soundings to find a way through, and a reader new to the project takes these sections first, which set out why a gauge waits on a survey, what data the project keeps, what it computes from them, and how to run it, each opening on the page named with it, whose own feature stands in the window beside the staff.
+A crew coming into unfamiliar water takes its first soundings to find a way through, and a reader new to the project takes these sections first. They set out why a gauge waits on a survey, what data the project keeps, what it computes from them, and how to run it, each opening on the page named with it, whose feature stands in the window beside the staff.
 
 ## The Data
 

@@ -104,13 +104,32 @@ function useResting(reach: (index: number) => void): Pick<Rising, 'leave' | 'res
 }
 
 /**
+ * Holds the staff's ruling as the page last laid it out, standing at least as
+ * tall as `least` reads, and lays it out again on `measure` only while the page
+ * gives the staff a width, since the water's surface tilts across that width,
+ * so a staff in a frame the page hides keeps its last layout and has none until
+ * the page first shows it.
+ */
+function useLaid(
+  staff : Ref<HTMLElement | undefined>,
+  least : () => number
+): { laid: Ref<tide.Laid | undefined>, measure: () => void } {
+  const laid = shallowRef<tide.Laid>()
+  return {
+    laid    : laid,
+    measure : () => { if (staff.value!.clientWidth > 0) laid.value = laidOut(staff.value!, least()) }
+  }
+}
+
+/**
  * Raises the water behind the staff to the top edge of whichever section `at`
  * names, on the browser's clock for as long as the staff is on the screen, and
  * straight to it while that clock stands still, as it does while the site's
  * drawings hold or the staff is off the screen. The staff hands back its
  * ruling as the page has laid it out, standing at least as tall as `least`
  * reads each time it is laid out, and what a rung calls as a reader reaches for
- * it, at once from a keyboard and after a rest from a pointer.
+ * it, at once from a keyboard and after a rest from a pointer. A staff the page
+ * has not yet laid out draws nothing.
  *
  * Args:
  *   staff : The element the rungs and the datum stand in.
@@ -125,21 +144,22 @@ export function useRising(
   at    : Ref<number>,
   least : () => number
 ): Rising {
-  const laid            = shallowRef<tide.Laid>()
-  let clock             = 0
-  let level: tide.Level = { a: 0, v: 0, y: 0 }
+  const { laid, measure } = useLaid(staff, least)
+  let clock               = 0
+  let level: tide.Level   = { a: 0, v: 0, y: 0 }
 
   const goal = (): number => laid.value!.tops[at.value]!
   const draw = (): void => {
     const { floor, width } = laid.value!
     poured(water.value!, tide.waterline(level, clock, width, floor), width)
   }
-  const measure = (): void => { laid.value = laidOut(staff.value!, least()) }
-  const settle  = (): void => {
+  const settle = (): void => {
+    if (!laid.value) return
     level = { a: 0, v: 0, y: goal() }
     draw()
   }
   const clocked = ticking(seconds => {
+    if (!laid.value) return
     clock += seconds
     level  = tide.risen(level, goal(), seconds)
     draw()

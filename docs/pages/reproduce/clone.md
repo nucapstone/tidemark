@@ -23,6 +23,8 @@ echo 'eval "$(mise activate zsh)"' >> ~/.zshrc
 echo 'eval "$(mise activate bash)"' >> ~/.bashrc
 ```
 
+### Clone and Install
+
 Then open a new terminal, since activation reaches only a shell started after the line is written, clone the repository (*which needs access to `nucapstone/tidemark` while the repository is private*), and install the rest:
 
 ```bash
@@ -36,7 +38,7 @@ tidemark
 1. `mise trust tidemark` marks the clone's own configuration as one `mise` may read, which mise 2026.10.9's `mise install` also does on its own, as mise's account of [implicit trust](https://mise.jdx.dev/security.html#implicit-trust) sets out
 2. `mise -C tidemark install` takes each pinned tool from the address the lockfile records for the machine's platform, and stops where the lockfile has none, rather than finding the tool some other way
 3. `cd tidemark` enters the clone once its tools are in place, so the shell's path gains each tool's folder and `.mise/bin` as the directory changes, and a block pasted whole runs `tidemark` on its last line
-4. `tidemark` runs `.mise/bin/tidemark`, which builds `.venv` from `uv.lock` through `uv run --exact --locked` on the interpreter `mise` installed, before the command prints its help, so no separate install step exists
+4. `tidemark` runs `.mise/bin/tidemark`, which builds `.venv` from `uv.lock` through `uv run --exact --locked` on the interpreter `mise` installed, before the command prints its help, so the package needs no install step of its own
 
 A bare `tidemark` is found only in a shell running [`mise activate`](https://mise.jdx.dev/cli/activate.html), since activation is what puts `.mise/bin` on the path. A shell relying on mise's shims alone or an editor's terminal that `mise` does not activate runs `mise x -- tidemark` instead, which applies the same configuration to that one command.
 
@@ -55,13 +57,13 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 
 ## Check the Machine
 
-`mise doctor project` runs one check for each thing a clone needs beyond the tools and prints whether each passed. The checks only read the machine, so on a fresh clone, the `venv` check fails until the first `tidemark` has built `.venv`, a `.venv` built on another interpreter fails it until the hint's two commands rebuild it, and the `earthdata` check fails until the login below is saved, whereas the `aviso` check passes until an AVISO+ login is saved and fails only where AVISO turns that saved login down. A failing check prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
+`mise doctor project` runs one check for each thing a clone needs beyond the tools and prints whether each passed. The checks only read the machine, so on a fresh clone, the `venv` check fails until the first `tidemark` has built `.venv`, and the `earthdata` check fails until the login below is saved, whereas the `aviso` check passes until an AVISO+ login is saved and fails only where AVISO turns that saved login down. A failing check prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
 
 <!-- tidemark-checks -->
 
 | **Check** | **What It Confirms** | **When It Fails** |
 |---|---|---|
-| `activated` | *`mise` is activated in the shell, which is what puts `.mise/bin` on the path* | On macOS, run `curl -fsSL https://mise.run/zsh \| sh`, and on Linux, WSL included, run `curl -fsSL https://mise.run/bash \| sh`, then open a new terminal, since activation reaches only a shell started after it. Where `mise` came from elsewhere, such as Homebrew, run `echo 'eval "$(mise activate zsh)"' >> ~/.zshrc`, or the bash form with `~/.bashrc`, in place of the installer |
+| `activated` | *`mise` is activated in the shell, which is what puts `.mise/bin` on the path* | Run `curl -fsSL https://mise.run/zsh \| sh` on macOS or `curl -fsSL https://mise.run/bash \| sh` on Linux, WSL included, then open a new terminal, since activation reaches only a shell started after it. Where `mise` came from elsewhere, such as Homebrew, run `echo 'eval "$(mise activate zsh)"' >> ~/.zshrc`, or the bash form with `~/.bashrc`, instead |
 | `aviso` | *An AVISO+ login, where one is saved, opens a SWOT Level 3 file on AVISO's THREDDS server, and a clone saving none passes while the login is optional* | Once the `venv` check passes, run `mise run data:login:aviso` to save the login again, or check that the account lists the SWOT Level 3 products under My products on https://www.aviso.altimetry.fr/en/my-aviso-plus.html |
 | `clone` | *The clone carries its full history rather than a shallow copy of it* | Run `git fetch --unshallow origin` to download the rest of the history |
 | `coops` | *The host serving NOAA's CO-OPS Data API and metadata API answers, so a fetch can read each NOAA station's water levels and a catalog rebuild its metadata* | Check https://tidesandcurrents.noaa.gov/ for an outage before rerunning `mise run data:fetch:gauges` or `mise run data:catalog` |
@@ -78,7 +80,7 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 
 <!-- /tidemark-checks -->
 
-The table above is written from the `[doctor.checks]` tables in `.mise/config.toml`, rather than by hand, so a check added there reaches this page through [`mise run docs:render`](tasks.md#docs).
+The table above is written from the `[doctor.checks]` tables in `.mise/config.toml`, so a check added there reaches this page through [`mise run docs:render`](tasks.md#docs).
 
 ## Save the Earthdata Login
 
@@ -98,14 +100,16 @@ After creating the account, log in once:
 mise run data:login:earthdata
 ```
 
-When none of the three is set, the task prompts for a username and password, offering the username the `urs.earthdata.nasa.gov` entry already holds, so a changed password is the one field left to fill, and refusing an entry holding nothing but whitespace. It checks what was typed against Earthdata before anything reaches disk, then writes that entry, changing no other line of `~/.netrc`, and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt. A new entry goes ahead of a `default` entry, which the [GNU Inetutils manual's description of the file](https://www.gnu.org/software/inetutils/manual/html_node/The-_002enetrc-file.html) places after every `machine` entry. It closes by printing the account, the day its token expires, and how many days remain, adding what to do once a week or less is left, a threshold this project sets rather than Earthdata. [`tidemark login earthdata`](commands.md#tidemark-login-earthdata), the subcommand behind the task, lists each way the login can fail.
+When none of the three is set, the task prompts for a username and password, offering the username the `urs.earthdata.nasa.gov` entry already holds, so a changed password is the one field left to fill, and refusing an entry holding nothing but whitespace. It checks what was typed against Earthdata before anything reaches disk, then writes that entry, changing no other line of `~/.netrc`, and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt.
+
+A new entry goes ahead of a `default` entry, which the [GNU Inetutils manual's description of the file](https://www.gnu.org/software/inetutils/manual/html_node/The-_002enetrc-file.html) places after every `machine` entry. The task closes by printing the account, the day its token expires, and how many days remain, adding what to do once a week or less is left, a threshold this project sets rather than Earthdata. [`tidemark login earthdata`](commands.md#tidemark-login-earthdata), the subcommand behind the task, lists each way the login can fail.
 
 ## Save the AVISO+ Login
 
-AVISO publishes the SWOT Level 3 products through its [THREDDS server](https://tds-odatis.aviso.altimetry.fr/thredds/catalog/dataset-l3-swot-karin-nadir-validated/l3_lr_ssh/v3_0/catalog.html), whose catalog lists every file without a login, whereas each download and each OPeNDAP request takes the username and password of a free [AVISO+ account](https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html). [`mise run data:fetch:swot l3`](../data/swot.md#fetching-the-level-3-passes) is the one command that fetches a Level 3 file, so the login is optional, and a clone without it fetches every Level 2 pass. A teammate fetching the Level 3 products registers an account of their own, as for Earthdata, adding the SWOT Level 3 products on the **My products** page of [MY AVISO+](https://www.aviso.altimetry.fr/en/my-aviso-plus.html) where an older account lacks them, since a new account holds every product from the start, and logs in once AVISO's emails with the login details arrive, the username being the account's email address:
+AVISO publishes the SWOT Level 3 products through its [THREDDS server](https://tds-odatis.aviso.altimetry.fr/thredds/catalog/dataset-l3-swot-karin-nadir-validated/l3_lr_ssh/v3_0/catalog.html), whose catalog lists every file without a login, whereas each download and each OPeNDAP request takes the username and password of a free [AVISO+ account](https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html). [`mise run data:fetch:swot l3`](../data/swot.md#fetching-level-3-passes) is the one command that fetches a Level 3 file, so the login is optional, and a clone without it fetches every Level 2 pass. A teammate fetching the Level 3 products registers an account of their own, as for Earthdata. On an older account, add the SWOT Level 3 products on the **My products** page of [MY AVISO+](https://www.aviso.altimetry.fr/en/my-aviso-plus.html), since a new account holds every product from the start. Once AVISO's emails with the login details arrive, log in with the account's email address as the username:
 
 ```bash
 mise run data:login:aviso
 ```
 
-The task prompts for a username and password, asks the server for the first file of the reprocessed Level 3 Expert product with them, since an account holding the SWOT Level 3 products opens its Unsmoothed files the same way, and only then writes the `tds-odatis.aviso.altimetry.fr` entry beside the Earthdata entry in `~/.netrc`, which [`requests`](https://requests.readthedocs.io/) reads on every later request, so each Level 3 file arrives without a prompt. The `aviso` check above runs `tidemark login aviso --check`, which asks for the same file with the saved entry and passes a clone saving none, and [`tidemark login aviso`](commands.md#tidemark-login-aviso), the subcommand behind the task, lists each way the login can fail.
+The task prompts for a username and password, asks the server for the first file of the reprocessed Level 3 Expert product with them, since an account holding the SWOT Level 3 products opens its Unsmoothed files the same way, and only then writes the `tds-odatis.aviso.altimetry.fr` entry beside the Earthdata entry in `~/.netrc`, which [`requests`](https://requests.readthedocs.io/) reads on every later request, so each Level 3 file arrives without a prompt. The `aviso` check above runs `tidemark login aviso --check`, which asks for the same file with the saved entry, and [`tidemark login aviso`](commands.md#tidemark-login-aviso), the subcommand behind the task, lists each way the login can fail.

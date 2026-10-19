@@ -6,11 +6,13 @@ import { touching }       from './mounting.ts'
 
 /**
  * Where the page lays the staff's datum, the row each section stands on a
- * hundred above the one below it, so the first row sits lowest, and how tall a
- * line of a section's question stands, so each row spans five of them.
+ * hundred above the one below it, so the first row sits lowest, how tall a line
+ * of a section's question stands, so each row spans five of them, and how wide
+ * the staff runs.
  */
 export const FLOOR = 400
 const LINE        = 20
+export const WIDE  = 240
 /**
  * How tall each row measures before the staff rounds it up to whole lines of
  * its question, where the second runs a hundredth of a line past five, which
@@ -24,11 +26,15 @@ const MEASURED = [91, 100.1, 101, 100]
 export const rowTop = (index: number): number => FLOOR - 100 * (index + 1)
 
 /**
- * Lays the staff's parts out `drop` further down the page, each number's
- * figures ending 62 across it, and the window's frame `framed` tall of itself
- * and a thousand taller where it stretches, since happy-dom lays out nothing.
+ * Lays the staff's parts out `drop` further down the page, the staff `WIDE`
+ * across, each number's figures ending 62 across it, and the window's frame
+ * `framed` tall of itself and a thousand taller where it stretches, since
+ * happy-dom lays out nothing.
  */
 export function laying(drop = 0, framed = 0): void {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function wide(this: HTMLElement) {
+    return this.classList.contains('tm-soundings-staff') ? WIDE : 0
+  })
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function laid(
     this: HTMLElement
   ) {
@@ -54,9 +60,13 @@ export function running(tick: (now: number) => void, from: number, frames: numbe
 /**
  * First Soundings mounted on a page that lays the staff out, its questions a
  * line `LINE` tall, with each frame it requests held back until `tick` runs it
- * at a moment the test names, on a device that hovers unless `touches`.
+ * at a moment the test names, on a device that hovers unless `touches`, or on
+ * a page that lays out nothing unless `laid`, as a frame the page hides
+ * measures nothing.
  */
-export function staffed(touches = false): { staff: VueWrapper, tick: (now: number) => void, top: () => number } {
+export function staffed(
+  { laid = true, touches = false }: { laid?: boolean, touches?: boolean } = {}
+): { staff: VueWrapper, tick: (now: number) => void, top: () => number } {
   let next: FrameRequestCallback | undefined
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => {
     next = run
@@ -64,7 +74,7 @@ export function staffed(touches = false): { staff: VueWrapper, tick: (now: numbe
   })
   touching(touches)
   document.head.insertAdjacentHTML('beforeend', `<style>.tm-soundings-asks { line-height: ${LINE}px }</style>`)
-  laying()
+  if (laid) laying()
   const staff = mount(FirstSoundings, { attachTo: document.body })
   return {
     staff : staff,
