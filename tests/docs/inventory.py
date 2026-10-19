@@ -1,18 +1,22 @@
 """
 Pins the files `docs:render` writes, meaning the footnotes of every tracked
 Markdown file, the paths the site imports each document from, the page
-the identity tables sit on, the pin table and the notes it keeps, and the
-documents written from the package's own records.
+the identity tables sit on, the markers each page carries for the regions
+written onto it, the pin table and the notes it keeps, and the documents
+written from the package's own records.
 """
 
-from common.graphs import built
-from common.hooks  import MISE
-from pathlib       import Path
-from pydantic_core import from_json
-from pytest        import fixture, mark, param
-from subprocess    import check_output
+from common.graphs  import built
+from common.hooks   import MISE
+from more_itertools import map_reduce
+from operator       import attrgetter
+from pathlib        import Path
+from pydantic_core  import from_json
+from pytest         import fixture, mark, param
+from re             import compile
+from subprocess     import check_output
 
-from tidemark.docs.outputs     import Document, Footnotes, Layout, Output, Table
+from tidemark.docs.outputs     import Document, Footnotes, Layout, Output, Region, Table
 from tidemark.docs.records     import Identity
 from tidemark.docs.repository  import Pins
 from tidemark.identity.schemas import Palette
@@ -52,6 +56,30 @@ def named(name: str, outputs: tuple[Output, ...]) -> Output:
     return next(output for output in outputs if output.name == name)
 
 
+def test_each_page_carries_the_markers_of_the_regions_written_onto_it(
+    outputs: tuple[Output, ...]
+):
+    """
+    Asserts the regions the task writes onto each page are exactly those
+    whose opening markers the page carries, so a region dropped from the
+    listing, such as the vendors table on the stations page or a count on
+    the schedule page, and a pair of markers no region fills each fail the
+    suite rather than leaving a page unrendered.
+    """
+    regions = [
+        output
+        for output in outputs
+        if isinstance(output, Region) and not isinstance(output, Document)
+    ]
+    declared = map_reduce(regions, attrgetter("page"), attrgetter("name"), set)
+    opening  = compile(Region.marker(r"([\w-]+)"))
+
+    assert declared == {
+        page: set(opening.findall(page.read_text(encoding="utf-8")))
+        for page in declared
+    }
+
+
 def test_every_tracked_json_file_is_rendered_or_laid_out_once(
     outputs: tuple[Output, ...]
 ):
@@ -83,20 +111,6 @@ def test_every_tracked_markdown_file_takes_its_footnotes(outputs: tuple[Output, 
     assert [note.page for note in notes] == list(map(Path, tracked))
 
 
-def test_the_authors_document_names_each_author_beside_their_profile(
-    outputs: tuple[Output, ...]
-):
-    """
-    Asserts the document the site stamps round the team's disk lists every
-    author the citation names, in its order, each by the name and the
-    profile address the site reads and nothing besides.
-    """
-    assert from_json(named("authors", outputs).rendered()) == [
-        {"name": author.name, "profile": author.profile}
-        for author in Citation.read().authors
-    ]
-
-
 @mark.parametrize("step", built().declared)
 def test_each_step_the_graph_document_writes_carries_every_field(
     drawn : dict[str, dict],
@@ -123,15 +137,18 @@ def test_each_step_the_graph_document_writes_reads_only_declared_steps(
     assert set(drawn[step]["reads"]) <= drawn.keys()
 
 
-def test_the_graph_document_writes_the_steps_the_package_declares(
-    drawn: dict[str, dict]
+def test_the_authors_document_names_each_author_beside_their_profile(
+    outputs: tuple[Output, ...]
 ):
     """
-    Asserts the graph document writes every step the package declares, in
-    name order, so the site's drawing follows a step being added or removed
-    without anything else changing.
+    Asserts the document the site stamps round the team's disk lists every
+    author the citation names, in its order, each by the name and the
+    profile address the site reads and nothing besides.
     """
-    assert list(drawn) == [step.name for step in built().shape]
+    assert from_json(named("authors", outputs).rendered()) == [
+        {"name": author.name, "profile": author.profile}
+        for author in Citation.read().authors
+    ]
 
 
 @mark.parametrize(
@@ -158,6 +175,17 @@ def test_an_output_carries_the_file_the_site_reads(
     site build.
     """
     assert pages[name] == Path("docs/.vitepress/lib/rendered", file)
+
+
+def test_the_graph_document_writes_the_steps_the_package_declares(
+    drawn: dict[str, dict]
+):
+    """
+    Asserts the graph document writes every step the package declares, in
+    name order, so the site's drawing follows a step being added or removed
+    without anything else changing.
+    """
+    assert list(drawn) == [step.name for step in built().shape]
 
 
 def test_the_identity_regions_sit_on_the_identity_page(pages: dict[str, Path]):

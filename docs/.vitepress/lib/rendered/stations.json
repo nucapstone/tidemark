@@ -9,7 +9,7 @@
         "retired"   : null,
         "sensor"    : null,
         "station"   : "Greenstream_tide_ME_RKL",
-        "vendor"    : "greenstream"
+        "vendor"    : "Greenstream"
     },
     {
         "anchor"    : false,
@@ -21,7 +21,7 @@
         "retired"   : null,
         "sensor"    : null,
         "station"   : "Greenstream_tide_ME_BRB",
-        "vendor"    : "greenstream"
+        "vendor"    : "Greenstream"
     },
     {
         "anchor"    : true,
@@ -45,7 +45,7 @@
         "retired"   : null,
         "sensor"    : null,
         "station"   : "Greenstream_tide_ME_BWD",
-        "vendor"    : "greenstream"
+        "vendor"    : "Greenstream"
     },
     {
         "anchor"    : false,
@@ -57,7 +57,7 @@
         "retired"   : null,
         "sensor"    : "ultrasonic",
         "station"   : "Hohonu_tide_Cape_Neddick_River_York_ME",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : false,
@@ -69,7 +69,7 @@
         "retired"   : null,
         "sensor"    : "ultrasonic",
         "station"   : "Hohonu_tide_Chebague_Island_ME",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : true,
@@ -93,7 +93,7 @@
         "retired"   : null,
         "sensor"    : "ultrasonic",
         "station"   : "Hohonu_tide_East_Boothbay_ME",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : false,
@@ -105,7 +105,7 @@
         "retired"   : null,
         "sensor"    : "ultrasonic",
         "station"   : "Hohonu_tide_Boothbay_Harbor_ME",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : true,
@@ -129,7 +129,7 @@
         "retired"   : null,
         "sensor"    : "ultrasonic",
         "station"   : "Hohonu_tide_Fore_River_Portland_ME",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : false,
@@ -141,7 +141,7 @@
         "retired"   : null,
         "sensor"    : null,
         "station"   : "Greenstream_tide_ME_FPP",
-        "vendor"    : "greenstream"
+        "vendor"    : "Greenstream"
     },
     {
         "anchor"    : false,
@@ -153,7 +153,7 @@
         "retired"   : null,
         "sensor"    : null,
         "station"   : "Hohonu_tide_GMRI_Pier_Portland_ME",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : false,
@@ -165,7 +165,7 @@
         "retired"   : null,
         "sensor"    : "ultrasonic",
         "station"   : "Hohonu_tide_Jordans_Pier_ME",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : true,
@@ -177,7 +177,7 @@
         "retired"   : null,
         "sensor"    : null,
         "station"   : "USGS_tide_Augusta_ME",
-        "vendor"    : "usgs"
+        "vendor"    : "USGS"
     },
     {
         "anchor"    : true,
@@ -189,7 +189,7 @@
         "retired"   : null,
         "sensor"    : null,
         "station"   : "USGS_tide_Gardiner_ME",
-        "vendor"    : "usgs"
+        "vendor"    : "USGS"
     },
     {
         "anchor"    : true,
@@ -201,7 +201,7 @@
         "retired"   : null,
         "sensor"    : null,
         "station"   : "USGS_tide_Hallowell_ME",
-        "vendor"    : "usgs"
+        "vendor"    : "USGS"
     },
     {
         "anchor"    : false,
@@ -213,7 +213,19 @@
         "retired"   : null,
         "sensor"    : "ultrasonic",
         "station"   : "Hohonu_tide_Kennebunkport_ME_KBT",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
+    },
+    {
+        "anchor"    : false,
+        "datum"     : "NAVD88",
+        "latitude"  : 44.10536,
+        "longitude" : -69.10987,
+        "name"      : "Lindsey Brook, Rockland, Maine",
+        "operator"  : "Brown University",
+        "retired"   : null,
+        "sensor"    : null,
+        "station"   : "brown_tide_ME_RLB",
+        "vendor"    : "Brown University"
     },
     {
         "anchor"    : false,
@@ -225,7 +237,7 @@
         "retired"   : null,
         "sensor"    : "radar",
         "station"   : "Hohonu_tide_Machias_radar",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : false,
@@ -237,7 +249,7 @@
         "retired"   : null,
         "sensor"    : "ultrasonic",
         "station"   : "Hohonu_tide_Machias_ultrasonic",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : false,
@@ -249,7 +261,7 @@
         "retired"   : null,
         "sensor"    : "ultrasonic",
         "station"   : "Hohonu_tide_Bath_ME",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : false,
@@ -261,7 +273,7 @@
         "retired"   : null,
         "sensor"    : "ultrasonic",
         "station"   : "Hohonu_tide_Port_Clyde_ME",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : true,
@@ -276,6 +288,18 @@
         "vendor"    : null
     },
     {
+        "anchor"    : false,
+        "datum"     : "NAVD88",
+        "latitude"  : 44.10041,
+        "longitude" : -69.10706,
+        "name"      : "Rockland Public Landing, Rockland, ME",
+        "operator"  : "Brown University",
+        "retired"   : null,
+        "sensor"    : null,
+        "station"   : "brown_tide_ME_RPL",
+        "vendor"    : "Brown University"
+    },
+    {
         "anchor"    : true,
         "datum"     : "NAVD88",
         "latitude"  : 43.46163,
@@ -285,7 +309,7 @@
         "retired"   : null,
         "sensor"    : null,
         "station"   : "USGS_tide_Saco_ME",
-        "vendor"    : "usgs"
+        "vendor"    : "USGS"
     },
     {
         "anchor"    : false,
@@ -297,7 +321,7 @@
         "retired"   : null,
         "sensor"    : "ultrasonic",
         "station"   : "Hohonu_tide_Scarborough_ME",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : true,
@@ -321,7 +345,7 @@
         "retired"   : null,
         "sensor"    : "ultrasonic",
         "station"   : "Hohonu_tide_Stonington_Harbor_ME",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : false,
@@ -333,7 +357,7 @@
         "retired"   : null,
         "sensor"    : "radar",
         "station"   : "Hohonu_tide_ME_JON",
-        "vendor"    : "hohonu"
+        "vendor"    : "Hohonu"
     },
     {
         "anchor"    : false,
@@ -345,7 +369,7 @@
         "retired"   : null,
         "sensor"    : null,
         "station"   : "Greenstream_tide_ME_BKS",
-        "vendor"    : "greenstream"
+        "vendor"    : "Greenstream"
     },
     {
         "anchor"    : true,

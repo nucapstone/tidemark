@@ -4,9 +4,9 @@ Each gauge records the water beneath it, one reading after another, and those re
 
 ## A Reading and Its Flags
 
-Every reading pairs the instant it was taken, in UTC, with its water surface elevation in meters above the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml) (*NAVD 88*) at every gauge but Bar Harbor, an elevation the ERDDAP names `navd88_meters` on every gauge fetched from it. The NOAA stations and the USGS gauges read every six minutes and the Greenstream gauges every six or fifteen, whereas a Hohonu gauge reads anywhere from every half minute to every twelve minutes, and one gauge's step can change partway through its series, so each reading carries its own instant rather than sitting on a fixed step.
+Every reading pairs the instant it was taken, in UTC, with its water surface elevation in meters above the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml) (*NAVD 88*) at every gauge but Bar Harbor, an elevation the ERDDAP names `navd88_meters` on every gauge fetched from it. The NOAA stations and the USGS gauges read every six minutes, the Greenstream gauges every six or fifteen, and the Brown University gauges about once a minute, whereas a Hohonu gauge reads anywhere from every half minute to every twelve minutes, and one gauge's step can change partway through its series, so each reading carries its own instant rather than sitting on a fixed step.
 
-Beside each elevation sit the flags the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests set, one column for each of the gross range, rate of change, spike, and flat line tests, and an aggregate flag summarizing the four. A flag is a code, which the ERDDAP's own attributes pair with a name:
+Beside each elevation sit the flags the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests set, one column for each of the gross range, rate of change, spike, and flat line tests, and an aggregate flag summarizing the tests' flags. A flag is a code, which the ERDDAP's own attributes pair with a name:
 
 | **Code** | **Meaning** |
 |---|---|
@@ -16,7 +16,7 @@ Beside each elevation sit the flags the [QARTOD](https://ioos.noaa.gov/project/q
 | 4 | *Failing* |
 | 9 | *Missing* |
 
-The gauge at Scarborough and the USGS gauges publish no flags at all, and the NOAA stations publish flags of their own in place of QARTOD's.
+The gauge at Scarborough and the USGS gauges publish no flags at all, the NOAA stations publish flags of their own in place of QARTOD's, and the Brown University gauge on Lindsey Brook publishes every flag but the flat line test's.
 
 ### A NOAA Station's Reading
 

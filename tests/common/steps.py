@@ -3,9 +3,10 @@ Defines a small set of analysis steps the pipeline's tests run in place of
 the real ones. The set covers the kinds of step the shipped modules do not
 carry, meaning a step standing for a fetch with its caching turned off, a
 step supplying the path a table is saved to, a step returning a table that
-is checked against a pandera schema, kept as a Parquet file, and saved to
-that path, and a step returning a record checked against a Pydantic model.
-Every step but the fetch opts in to reading its kept result back.
+is checked against a pandera schema, then kept as a Parquet file and saved
+to that path through the adapters `tidemark.pipeline.adapters` holds, and a
+step returning a record checked against a Pydantic model. Every step but the
+fetch opts in to reading its kept result back.
 """
 
 from hamilton import registry
@@ -127,8 +128,8 @@ def samples_path(config: PipelineConfig) -> str:
 
 
 @cache(behavior="default")
-@cache(format="parquet", target_="samples")
-@save_to.parquet(file=source("samples_path"), output_name_="saved_samples")
+@cache(format="polars_parquet", target_="samples")
+@save_to.polars_parquet(file=source("samples_path"), output_name_="saved_samples")
 # `h_pandera.check_output` reads the schema off the return annotation, as the
 # record check above reads its model, but it tests against
 # `pandera.DataFrameModel`, which resolves to the deprecated class rather than

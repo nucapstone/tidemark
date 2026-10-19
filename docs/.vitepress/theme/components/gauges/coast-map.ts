@@ -34,7 +34,7 @@ export const gaugeMarks = (): Named[] => gauges.KEY.map(one => ({
 const key = (): VNode => markKey('tm-chart-key', gaugeMarks())
 
 const listed = (values: readonly (string | null)[]): string | null =>
-  [...new Set(values.filter(one => one !== null).map(gauges.spelled))].join(', ') || null
+  [...new Set(values.filter(one => one !== null).map(capitalize))].join(', ') || null
 
 /**
  * What the chart says under itself before a reader points at a gauge, which

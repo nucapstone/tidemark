@@ -72,6 +72,24 @@ def test_catalog_command_exits_on_whether_the_table_matches(
     assert invoke("catalog", "--check").code == expected
 
 
+def test_catalog_command_checks_a_gauge_it_left_out_as_drift(
+    assembling : Assembling,
+    stations   : DataFrame
+):
+    """
+    Asserts that `tidemark catalog --check` reports a gauge the live answer
+    left out as one the services add and exits 1, however closely every
+    other gauge matches the shipped table.
+    """
+    assembling(Catalog(stations=stations, undeclared=["acme_tide_ME_X"]))
+    result = invoke("catalog", "--check")
+
+    assert result.code == 1
+    assert result.output.splitlines() == [
+        "acme_tide_ME_X is on the services and absent from the table"
+    ]
+
+
 def test_catalog_command_reads_under_a_bar_and_closes_on_the_folder_it_wrote(
     assembling  : Assembling,
     monkeypatch : MonkeyPatch,
@@ -151,3 +169,27 @@ def test_catalog_command_writes_only_when_it_is_not_checking(
 
     assert written.columns  == StationSchema.columns()
     assert len(written)     == len(table)
+
+
+def test_catalog_command_writes_the_rest_beside_a_gauge_it_left_out(
+    assembling : Assembling,
+    shipped    : Path,
+    stations   : DataFrame
+):
+    """
+    Asserts that a rebuild whose live answer left a gauge out, since no
+    vendor is declared under its prefix, still writes every other gauge and
+    exits zero, printing the notice naming it on a notice line.
+    """
+    notice = Notice(
+        item   = "acme_tide_ME_X",
+        reason = "opens on 'acme', which no vendor is declared under"
+    )
+    table = stations.slice(1)
+
+    assembling(Catalog(notices=[notice], stations=table, undeclared=["acme_tide_ME_X"]))
+    run = invoke("catalog")
+
+    assert run.code == 0
+    assert f"Notice ▌ {notice.item} {notice.reason}" in run.unwrapped
+    assert len(read_parquet(shipped)) == len(table)

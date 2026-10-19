@@ -17,13 +17,16 @@ def catalog(*, check: bool = False) -> int:
 
     A rebuild prints a notice line for each thing it could not read or
     settle, naming the gauge, or the column the table lost, beside the
-    reason, such as a sensor type left unread. It closes on the folder it
-    wrote beside the time the command took, over a ledger naming the table,
-    how many stations it holds, and how many each service supplied.
+    reason, such as a sensor type left unread, or a gauge left out of the
+    table because its dataset id opens on a prefix no vendor is declared
+    under. It closes on the folder it wrote beside the time the command
+    took, over a ledger naming the table, how many stations it holds, and
+    how many each service supplied.
 
     Args:
         check: Reads the same services without writing the table, prints
-               every station the live answer adds, drops, or changes, and
+               every station the live answer adds, drops, or changes, with
+               each gauge it left out of the table among the added, and
                exits 1 where anything differs.
 
     Examples:

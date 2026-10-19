@@ -16,7 +16,7 @@ from hamilton.io      import utils
 from hamilton.plugins import h_experiments
 from hamilton.plugins.polars_post_1_0_0_extensions import PolarsParquetWriter
 from hashlib          import sha256
-from polars           import Array, Binary, DataFrame, DataType, Expr, Int128, List, String, Struct, UInt128, col
+from polars           import Array, Binary, DataFrame, DataType, Expr, Int128, List, Map, String, Struct, UInt128, col
 from polars           import element, selectors, when
 from polars.datatypes import TemporalType
 from pydantic         import BaseModel, StringConstraints
@@ -76,6 +76,8 @@ class Legible(PolarsParquetWriter):
         empty text and each value in the form its kind takes:
 
         - A list or an array as the text of its items joined by commas
+        - A map as the text of its entries, each a struct of its `key` and
+          its `value`
         - A struct as JSON naming each field beside the text of its value
         - A date, an instant, a time of day, or a duration in ISO 8601
         - Bytes as hexadecimal digits
@@ -88,6 +90,12 @@ class Legible(PolarsParquetWriter):
                 ).list.join(", ")
 
             case Binary(): written = column.bin.encode("hex")
+
+            case Map(key=key, value=value):
+                written = cls.text(
+                    column.map.entries(),
+                    List(Struct({"key": key, "value": value}))
+                )
 
             # `json_encode` writes a missing struct as the text `null`, so `when`
             # leaves it a gap.

@@ -63,45 +63,61 @@ export interface Words {
  * face whose figures are tabular.
  */
 const FIGURE_SPACE = '\u2007'
-const ORDINALS     = ['first', 'second', 'third', 'fourth'] as const
-const WORDS        = ['no', 'one', 'two', 'three', 'four'] as const
+const ORDINAL      = new Intl.PluralRules('en-US', { type: 'ordinal' })
+const SUFFIXES     = { few: 'rd', many: 'th', one: 'st', other: 'th', two: 'nd', zero: 'th' }
 
 const cellOf = (place: Place, on: boolean): Cell => ({ anchor: place.kind === 'anchor', on })
 
 /**
- * The places of a pass lit so far, beside the anchors among them.
+ * The places of a pass lit so far, beside the anchors among them, the places
+ * padded to as many digits as the `slots` a strip holds and the anchors lit to
+ * as many as the anchors among them take.
  */
-function counted(cells: readonly Cell[]): Counted {
+function counted(cells: readonly Cell[], slots: number): Counted {
   const anchors = cells.filter(cell => cell.anchor)
   const lit     = anchors.filter(cell => cell.on).length
   return {
-    of    : ` of ${padded(cells.length)} · anchors ${lit} of ${anchors.length}`,
-    value : padded(cells.filter(cell => cell.on).length)
+    of    : ` of ${padded(cells.length, slots)} · anchors `
+          + `${padded(lit, anchors.length)} of ${anchors.length}`,
+    value : padded(cells.filter(cell => cell.on).length, slots)
   }
 }
 
 /**
- * A pass named on one line, its number, the way it flies, and its day.
+ * A pass named on one line, its number, the way it flies, and its day, the
+ * number padded to the network's highest and the day to the last of the
+ * cycle.
  */
-const flown = (flight: Flight): string =>
-  `${padded(flight.number, 3)} · ${flight.way} · day ${padded(flight.dated)}`
+const flown = (flight: Flight, network: Network): string =>
+  `${padded(flight.number, network.highest)} · ${flight.way} · day ${padded(flight.dated, network.days)}`
 
 /**
- * A noun as many of it as `count` calls for, taking its plural past one.
+ * A count in figures beside a noun as many of it as the count calls for,
+ * taking its plural for every count but one.
  */
-const noun = (count: number, one: string, many: string): string => count === 1 ? one : many
+const numbered = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
 
 /**
- * A count padded with figure spaces to `places` digits, so a slot set in
- * tabular figures keeps its width as the count grows.
+ * A count in figures as an ordinal, its suffix the one English writes under
+ * the plural rule `Intl.PluralRules` selects for it, as `1st`, `2nd`, `3rd`,
+ * or `11th`.
  */
-const padded = (count: number, places = 2): string => String(count).padStart(places, FIGURE_SPACE)
+const ordinal = (count: number): string => `${count}${SUFFIXES[ORDINAL.select(count)]}`
+
+/**
+ * A count padded with figure spaces to as many digits as `most` takes, so a
+ * slot set in tabular figures keeps its width as the count grows to `most`.
+ */
+const padded = (count: number, most: number): string =>
+  String(count).padStart(String(most).length, FIGURE_SPACE)
 
 /**
  * The cycle's tally, `settled` of every ring.
  */
-const tally = (network: Network, settled: number): Counted =>
-  ({ of: ` / ${network.ringed.length} rings`, value: padded(settled) })
+function tally(network: Network, settled: number): Counted {
+  const rings = network.ringed.length
+  return { of: ` / ${rings} rings`, value: padded(settled, rings) }
+}
 
 /**
  * What the line under the title says of a place: its kind, how many passes
@@ -111,7 +127,7 @@ function told(place: Place): string {
   const covering = place.numbers.length
   const kind     = nameOf(place.kind)
   if (covering === 0) return `${kind} · in the gap of every pass`
-  return `${kind} · covered by ${WORDS[covering]} ${noun(covering, 'pass', 'passes')}`
+  return `${kind} · covered by ${numbered(covering, 'pass', 'passes')}`
        + ` · ${place.perCycle.toFixed(2)} a cycle`
 }
 
@@ -166,16 +182,16 @@ export class Said {
       ...whole(network),
       band      : cycle.closes ? 'The cycle closes' : since < spec.settling ? 'Now settling' : 'Last settled',
       cells     : cells,
-      day       : `Day ${padded(flying.dated)} of ${network.days}`,
+      day       : `Day ${padded(flying.dated, network.days)} of ${network.days}`,
       label     : 'Pass',
       last      : latest?.title ?? 'None yet this cycle',
-      lastAs    : latest ? `Last reached · ${ORDINALS[rings - 1]} ring` : 'Last reached',
+      lastAs    : latest ? `Last reached · ${ordinal(rings)} ring` : 'Last reached',
       lit       : cycle.rings.map(({ age }) => age < 0 ? 0 : settled(age)),
-      next      : flown(cycle.next),
+      next      : flown(cycle.next, network),
       nextAs    : 'Next pass',
       north     : flying.north,
       number    : String(flying.number),
-      reached   : counted(cells),
+      reached   : counted(cells, network.slots),
       reachedAs : 'Gauges',
       rings     : { count: Math.max(1, rings), fresh: true, kind: latest?.kind ?? 'target' },
       tally     : tally(network, cycle.settled),
@@ -201,13 +217,13 @@ export class Said {
       heard     : sitting(place),
       label     : 'Passes',
       last      : place.title,
-      lastAs    : `${nameOf(place.kind)} · ${rings} ${noun(rings, 'ring', 'rings')} a cycle`,
+      lastAs    : `${nameOf(place.kind)} · ${numbered(rings, 'ring', 'rings')} a cycle`,
       lit       : network.ringed.map(other => Number(other === place)),
-      next      : first ? flown(first) : 'none',
+      next      : first ? flown(first, network) : 'none',
       nextAs    : 'First pass',
       north     : null,
       number    : String(rings),
-      reached   : { of: ` gauges · anchors ${anchors}`, value: padded(sharing.length) },
+      reached   : { of: ` gauges · anchors ${anchors}`, value: padded(sharing.length, network.slots) },
       reachedAs : 'Sharing',
       rings     : { count: rings, fresh: false, kind: place.kind },
       tally     : tally(network, rings),
@@ -232,13 +248,13 @@ export class Said {
       day       : `Every ${network.days} days`,
       label     : 'Passes',
       last      : listed(network.most.map(place => place.title)),
-      lastAs    : `Most covered · ${WORDS[most.numbers.length]} rings`,
+      lastAs    : `Most covered · ${numbered(most.numbers.length, 'ring', 'rings')}`,
       lit       : network.ringed.map(() => spec.settled),
-      next      : flown(network.flights[0]!),
+      next      : flown(network.flights[0]!, network),
       nextAs    : 'First pass',
       north     : null,
       number    : String(network.flights.length),
-      reached   : counted(cells),
+      reached   : counted(cells, network.slots),
       reachedAs : 'Most',
       rings     : { count: most.numbers.length, fresh: false, kind: most.kind },
       tally     : tally(network, network.ringed.length),

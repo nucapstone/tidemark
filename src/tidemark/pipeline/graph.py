@@ -27,14 +27,18 @@ from typing         import Any, Self, get_args, get_type_hints
 from weakref        import finalize
 
 from tidemark.identity.terminal import Computing, Item, Sheet
+from tidemark.pipeline.adapters import ParquetReader, ParquetWriter
 from tidemark.pipeline.config   import PipelineConfig
 from tidemark.pipeline.runs     import Legible, Recorder, Run
 from tidemark.pipeline.schemas  import CachedStep, DeclaredStep
 from tidemark.storage.store     import Store
 
 # Hamilton's autoload stays off, since it imports an extension for every
-# library installed, so this module loads the polars one its checks use.
+# library installed, so this module loads the polars one its checks use and
+# registers the Parquet reader and writer a step keeps a polars frame through.
 registry.load_extension("polars")
+registry.register_adapter(ParquetReader)
+registry.register_adapter(ParquetWriter)
 
 
 class Graph(BaseModel, extra="forbid"):

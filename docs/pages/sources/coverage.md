@@ -4,21 +4,23 @@
 
 ## The Two Filters
 
-Two filters decide which gauges reach the table at all.
+Two filters decide which gauges the catalog reads at all.
 
 1. The catalog searches the ERDDAP for every dataset publishing `sea_surface_height_above_geopotential_datum`, the CF standard name every water level on that server carries, so a gauge from any maker or operator is found, whatever pattern its dataset id follows.
 2. Of those, the catalog keeps the gauges in Maine, reading the state out of the dataset's id and its title together, since the server publishes no field naming it:
    - Neither field carries the state for every gauge, in that the two Machias datasets name Maine only in the title, while the Squamscott River dataset names New Hampshire only in the id.
    - A dataset naming no state, and one naming two different states, are both left out.
 
-Each gauge the catalog keeps then reports the datum its own water level sits on, read from the attribute the ERDDAP publishes on that variable, so the table records a verified reference rather than an assumed one. Every Maine gauge on that server names the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml), and one naming another datum, or none at all, raises a notice. The low-cost gauges also publish the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality flags beside each reading, which [The Gauge Series](series.md#a-reading-and-its-flags) sets out with the gauges that publish none.
+The catalog then writes a gauge it reads only where it declares the vendor that gauge's dataset id opens on, as [The Services](stations.md#the-services) sets out, and leaves any other out of the table.
+
+Each gauge the catalog writes from the ERDDAP reports the datum its own water level sits on, read from the attribute the ERDDAP publishes on that variable, so the table records a verified reference rather than an assumed one. Every Maine gauge on that server names the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml), and one naming another datum, or none at all, raises a notice. The low-cost gauges also publish the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality flags beside each reading, which [The Gauge Series](series.md#a-reading-and-its-flags) sets out with the gauges that publish none.
 
 ## Anchors and Targets
 
 The table holds two kinds of gauge, and the `anchor` column says which is which.
 
-- A **target** is a low-cost gauge whose sensor elevation this project estimates without a survey, and a target that has a Global Navigation Satellite System (*GNSS*) survey is judged against it.
-- An **anchor** is a gauge another agency operates, meaning the NOAA stations and the USGS gauges, and so arrives with the vertical reference that agency established, which the comparison holds rather than estimates. The catalog marks an anchor by its operator alone, since no service publishes one.
+- A **target** is a low-cost gauge whose sensor elevation this project estimates without a survey, meaning the gauges the Gulf of Maine Research Institute and Brown University run, and a target that has a Global Navigation Satellite System (*GNSS*) survey is judged against it.
+- An **anchor** is a gauge another agency operates, meaning the NOAA stations and the USGS gauges, and so arrives with the vertical reference that agency established, which the comparison holds rather than estimates. No service publishes which gauges are anchors, so the catalog reads every NOAA station as one, and a gauge on the ERDDAP as one wherever its vendor is declared as an agency, as the table under [The Services](stations.md#the-services) sets out.
 
 `Catalog.shipped()` reads the table, and its `low_cost`, `anchors`, and `unsurveyed` properties hold the targets, the anchors, and the gauges carrying no surveyed elevation.
 
@@ -45,7 +47,7 @@ The sensing technology matters because an ultrasonic sensor's reading depends on
 
 Some gauges carry no sensor type at all.
 
-- A Greenstream gauge appears under no Hohonu station, so the rebuild reports a notice, and the column stays empty.
+- A Greenstream gauge or a Brown University gauge appears under no Hohonu station, so the rebuild reports a notice, and the column stays empty.
 - The GMRI Pier gauge in Portland has a dashboard station whose page lists no sensor, which also raises a notice.
 - An anchor has no dashboard station, so the USGS gauges raise the same notice the Greenstream gauges do, whereas the NOAA stations reach the table from CO-OPS and are never looked up on the dashboard.
 
