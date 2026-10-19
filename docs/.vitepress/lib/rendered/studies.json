@@ -24,6 +24,13 @@
         "year"    : "2025"
     },
     {
+        "authors" : "Blewitt & Lavallée",
+        "journal" : "Journal of Geophysical Research: Solid Earth",
+        "key"     : "blewitt2002",
+        "title"   : "Effect of Annual Signals on Geodetic Velocity",
+        "year"    : "2002"
+    },
+    {
         "authors" : "Chen et al.",
         "journal" : "IEEE Transactions on Geoscience and Remote Sensing",
         "key"     : "chen2026",
