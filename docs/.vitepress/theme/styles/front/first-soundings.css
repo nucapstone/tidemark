@@ -344,7 +344,7 @@
    the card's end, and the whole card takes the press. The line over the title says what to do in the
    window until a reader holds something there, then what the page opens on. Each line's box stands as
    tall as its letters, 20 px for the line and 24 px for the title, 4 px apart, and the words and the
-   arrow keep the 12 px sides the window's other bars keep, so the card stands 64 px tall whatever it
+   arrow keep the 12 px sides the bookmarks bar keeps, so the card stands 64 px tall whatever it
    says. The ring stands inside the card's edge, following the window's lower corners. */
 .tm-soundings-card {
   position              : relative;

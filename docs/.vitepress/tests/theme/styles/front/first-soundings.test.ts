@@ -30,7 +30,7 @@ describe('the window beside the staff', () => {
       setBy('height', 'tm-soundings-window'),
       setBy('flex', 'tm-soundings-window'),
       setBy('flex', 'tm-soundings-browser')
-    ].map(declared => declared?.name)).toStrictEqual([undefined, 'flex', 'flex'])
+    ].map(declared => declared?.grow)).toStrictEqual([undefined, 1, 1])
   })
 
   it('keeps each line of its page card one line tall whatever it says, cut short rather than wrapped', () => {
@@ -40,8 +40,18 @@ describe('the window beside the staff', () => {
   })
 
   it('keeps its page card’s title in First Soundings’ ink under the pointer, over the theme’s link', () => {
-    expect(SHEET.rules.flatMap(rule => rule.statesSetting('color', 'tm-soundings-page')))
-      .toStrictEqual(['hover'])
+    expect(SHEET.rules.filter(rule => rule.statesSetting('color', 'tm-soundings-page').length > 0)
+      .map(rule => [rule.statesSetting('color', 'tm-soundings-page'), rule.declared.find(one => one.name === 'color')?.reads]))
+      .toStrictEqual([[['hover'], ['--tm-soundings-ink']]])
+  })
+
+  it('stands its page card 64 px tall, the title’s link covering the card and the ring inside its edge', () => {
+    const card = SHEET.declaredFor('tm-soundings-card')
+    const page = SHEET.declaredFor('tm-soundings-page')
+    expect([card.position?.keyword, page.position?.keyword, page.inset?.values, card['outline-offset']?.values])
+      .toStrictEqual(['relative', 'absolute', ['0px', '0px', '0px', '0px'], ['-4px']])
+    expect([card['border-top']?.values, card.padding?.values, card.gap?.values, page.font?.values])
+      .toStrictEqual([['1px', 'solid'], ['7px', '12px', '8px', '12px'], ['4px', '16px'], ['17px', '24px']])
   })
 
   it('keeps each row’s link close over the next row, so four rows stand as tall as the window', () => {
