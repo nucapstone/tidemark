@@ -2,7 +2,7 @@
 
 A satellite can set a tide gauge's elevation only as well as the two instruments can be compared. ***Tidemark*** sets the height the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) satellite reports for a patch of water beside the distance a low-cost gauge measures down to it, as [The Height From Orbit](../background/network.md#the-height-from-orbit) sets out, and checks each pass against the [anchors](../data/stations.md#anchors-and-targets), meaning [NOAA's stations](https://tidesandcurrents.noaa.gov/) and the USGS gauges in the estuaries, whose elevations are already known. An error can enter that comparison through the gauge's own measurement, the satellite's measurement, the height the sensor was installed at, or the water moving between the two readings, and this page sets the four side by side as published studies measured and handled them, none of it a *Tidemark* result.
 
-One drawing holds all four, numbered as the table below numbers them, and `mise draw` writes it from the module that draws it.
+One drawing holds all four, numbered as the table below numbers them, and [`mise draw`](../reproduce/tasks.md#site) writes it from the module that draws it.
 
 ![A satellite images the sea in two swaths that stop short of a pier, where a sensor reads the distance down to the same water. The water’s height is drawn solid and the sensor’s height dashed from a datum, numbered 1 to 4 where each error in the table below enters.](../figures/error_sources.svg)
 

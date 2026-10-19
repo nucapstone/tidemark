@@ -17,6 +17,7 @@ from cyclopts        import App
 from functools       import cached_property, partial
 from pathlib         import Path
 from pydantic        import BaseModel
+from re              import MULTILINE, findall
 from tomllib         import loads
 from typing          import ClassVar, Self
 
@@ -158,6 +159,25 @@ class Tasks(BaseModel, extra="forbid", frozen=True):
         """
         return Region.named(self.page, self.prefix)
 
+    @staticmethod
+    def group_of(name: str) -> str:
+        """
+        Names the group the task `name` is listed under, which is the part
+        of its name before the first colon.
+        """
+        return name.partition(":")[0]
+
+    def heading(self, group: str) -> str:
+        """
+        Reads the heading of the section holding the table of `group`,
+        which is the last third-level heading above the opening marker of
+        its region.
+        """
+        above = self.page.read_text(encoding="utf-8").partition(
+            Region.marker(f"{self.prefix}{group}")
+        )[0]
+        return findall(r"^### (.+)$", above, MULTILINE)[-1]
+
     def invocations(self, app: App) -> list[Invocation]:
         """
         Reads the command line each task runs `app` with, from the file of
@@ -206,7 +226,7 @@ class Tasks(BaseModel, extra="forbid", frozen=True):
                         f"*{Table.cell(task.description)}*"
                     ]
                     for task in self.declared
-                    if task.name.startswith(f"{group}:")
+                    if self.group_of(task.name) == group
                 ]
             )
         )

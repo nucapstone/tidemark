@@ -63,8 +63,8 @@ class Quality(StrEnum):
                 )
             case Quality.GOOD:
                 return (
-                    "A flag of 0, the band the handbook names as the one a reader "
-                    "would normally use."
+                    "A flag of 0, the band the mission's user handbook, JPL "
+                    "D-109532, names as the one a reader would normally use."
                 )
             case Quality.SUSPECT:
                 return (
@@ -320,7 +320,8 @@ class PipelineConfig(
     quality_flag: Quality = Quality.GOOD
     """
     A quality band of a SWOT sample's height, `good` by default, which the
-    handbook names as the band a reader would normally use.
+    mission's user handbook, JPL D-109532, names as the band a reader would
+    normally use.
     """
 
     radius_m: Meters = 5000

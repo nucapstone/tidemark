@@ -216,10 +216,10 @@ Prints the account it logged in as, and exits 1 when:
 
 - AVISO rejects the login
 - AVISO answers the request for the file with another client error, as an account missing the SWOT products under My products may meet
-- The password typed cannot be written as a `~/.netrc` line
+- The password typed holds a space or a backslash, which the entry, written unquoted, cannot carry, so the command puts `~/.netrc` back as it was and says to change the password
 - `~/.netrc` holds a line the standard library cannot read
 - Nothing answers the prompt
-- AVISO cannot be reached at all, or answers with a server error
+- AVISO cannot be reached at all, or answers with a server error, which usually means maintenance rather than an account problem, so the command points at AVISO's site
 
 ```console
 tidemark login aviso [OPTIONS]
@@ -255,9 +255,9 @@ Prompts for a username and password when none of those is set, and when Earthdat
 
 Prints the account it logged in as beside the day its token expires and how many days remain, and exits 1 when:
 
-- Earthdata rejects the variable pair, which every fetch reads first
+- Earthdata rejects the variable pair, since every fetch reads those variables first and would never reach a login the prompt saved to `~/.netrc`
 - Earthdata rejects the login typed at the prompt
-- The password typed cannot be written as a `~/.netrc` line
+- The password typed holds a space or a backslash, which the entry, written unquoted, cannot carry, so the command puts `~/.netrc` back as it was and says to set `EARTHDATA_TOKEN` or to change the password
 - `~/.netrc` holds a line the standard library cannot read
 - The token has expired, does not decode, or carries no readable expiry
 - Nothing answers the prompt
@@ -300,7 +300,7 @@ tidemark run [OPTIONS] [ARGS...]
 | `--collection-variant` | One of `basic`, `expert`, `unsmoothed`, `windwave` | Default `expert` | *The file a Level 2 fetch reads for every pass ahead of the Unsmoothed file, among the four the collection holds, or the Unsmoothed file alone where it names that one, and whose parts the `tracks` step reads each nadir track from. The default is the Expert file, which carries every variable the Basic and WindWave files hold beside the terms of each correction applied to it* |
 | `--collection-version` | Text | Default `D` | *The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries* |
 | `--min-coast-distance-m` | A whole number | Default `0` | *A distance in meters from the nearest coast, zero by default* |
-| `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | Default `good` | *A quality band of a SWOT sample's height, `good` by default, which the handbook names as the band a reader would normally use* |
+| `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | Default `good` | *A quality band of a SWOT sample's height, `good` by default, which the mission's user handbook, JPL D-109532, names as the band a reader would normally use* |
 | `--radius-m` | A whole number | Default `5000` | *A search radius in meters around a gauge, 5,000 meters by default* |
 | `--reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps a SWOT sample of a file on the 2 km grid, which bounds `radius_m`. The default of 50,000 meters is the radius Vega-Gimenez and colleagues settled on after testing radii out to 100 km, since the smallest differences from the gauges fell between 40 and 60 km* |
 | `--reference` | One of `ellipsoid`, `navd88` | Default `navd88` | *A height reference, NAVD 88 by default, the datum every gauge series uses but Bar Harbor's, which sits on mean lower low water* |

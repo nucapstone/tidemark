@@ -78,7 +78,7 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 
 <!-- /tidemark-checks -->
 
-The table above is written from the `[doctor.checks]` tables in `.mise/config.toml`, rather than by hand, so a check added there reaches this page through `mise run docs:render`.
+The table above is written from the `[doctor.checks]` tables in `.mise/config.toml`, rather than by hand, so a check added there reaches this page through [`mise run docs:render`](tasks.md#docs).
 
 ## Save the Earthdata Login
 
@@ -98,11 +98,11 @@ After creating the account, log in once:
 mise run data:login:earthdata
 ```
 
-When none of the three is set, the task prompts for a username and password, offering the username the `urs.earthdata.nasa.gov` entry already holds. It checks what was typed against Earthdata before anything reaches disk, then writes that entry, changing no other line of `~/.netrc`, and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt. It closes by printing the account, the day its token expires, and how many days remain, adding what to do once a week or less is left, a threshold this project sets rather than Earthdata. [`tidemark login earthdata`](commands.md#tidemark-login-earthdata), the subcommand behind the task, lists each way the login can fail.
+When none of the three is set, the task prompts for a username and password, offering the username the `urs.earthdata.nasa.gov` entry already holds, so a changed password is the one field left to fill, and refusing an entry holding nothing but whitespace. It checks what was typed against Earthdata before anything reaches disk, then writes that entry, changing no other line of `~/.netrc`, and creates `~/.urs_cookies` and `~/.dodsrc` wherever either is missing, so every later fetch authenticates without a prompt. A new entry goes ahead of a `default` entry, which the GNU Inetutils manual's description of the file places after every `machine` entry. It closes by printing the account, the day its token expires, and how many days remain, adding what to do once a week or less is left, a threshold this project sets rather than Earthdata. [`tidemark login earthdata`](commands.md#tidemark-login-earthdata), the subcommand behind the task, lists each way the login can fail.
 
 ## Save the AVISO+ Login
 
-AVISO publishes the SWOT Level 3 products through its [THREDDS server](https://tds-odatis.aviso.altimetry.fr/thredds/catalog/dataset-l3-swot-karin-nadir-validated/l3_lr_ssh/v3_0/catalog.html), whose catalog lists every file without a login, whereas each download and each OPeNDAP request takes the username and password of a free [AVISO+ account](https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html). [`mise run data:fetch:swot l3`](../data/swot.md#fetching-the-level-3-passes) is the one command that fetches a Level 3 file, so the login is optional, and a clone without it fetches every Level 2 pass. A teammate fetching the Level 3 products registers an account of their own, as for Earthdata, adding the SWOT Level 3 products on the **My products** page of [MY AVISO+](https://www.aviso.altimetry.fr/en/my-aviso-plus.html) where an older account lacks them, and logs in once AVISO's emails with the login details arrive, the username being the account's email address:
+AVISO publishes the SWOT Level 3 products through its [THREDDS server](https://tds-odatis.aviso.altimetry.fr/thredds/catalog/dataset-l3-swot-karin-nadir-validated/l3_lr_ssh/v3_0/catalog.html), whose catalog lists every file without a login, whereas each download and each OPeNDAP request takes the username and password of a free [AVISO+ account](https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html). [`mise run data:fetch:swot l3`](../data/swot.md#fetching-the-level-3-passes) is the one command that fetches a Level 3 file, so the login is optional, and a clone without it fetches every Level 2 pass. A teammate fetching the Level 3 products registers an account of their own, as for Earthdata, adding the SWOT Level 3 products on the **My products** page of [MY AVISO+](https://www.aviso.altimetry.fr/en/my-aviso-plus.html) where an older account lacks them, since a new account holds every product from the start, and logs in once AVISO's emails with the login details arrive, the username being the account's email address:
 
 ```bash
 mise run data:login:aviso

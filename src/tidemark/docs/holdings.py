@@ -22,6 +22,7 @@ from unicodedata    import normalize
 from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
 from tidemark.docs.outputs       import Region, Table
 from tidemark.docs.records       import Columns
+from tidemark.docs.repository    import Tasks
 from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.frames     import (
     COOPS,
@@ -615,10 +616,16 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         return "".join(
             [
                 f"from {Promises.listed([one.name for one in served])}",
-                f" by `{holding.fetch(argument)}`" if commanded else "",
+                f" by {self.ran(holding.fetch(argument), holding.task)}"
+                if commanded
+                else "",
                 *(
                     f", with {one.account}"
-                    + (f", which `{one.saving}` saves" if commanded else "")
+                    + (
+                        f", which {self.ran(one.saving, one.login)} saves"
+                        if commanded
+                        else ""
+                    )
                     for one in served
                     if one.saving
                 )
@@ -631,7 +638,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         sits in and what it is built from, beside the command that rebuilds
         data the package ships and the check that compares it with a
         rebuild, or each fetch that writes the rest beside the services it
-        reads from and each login it needs.
+        reads from and each login it needs, each command linked to the group
+        of the tasks page listing it.
 
         Args:
             holding   : The kind of data the sentence is about.
@@ -641,9 +649,13 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         """
         place = f"`{holding.directory}`"
         if holding.ships:
-            built   = Promises.listed([self.names[key] for key in holding.built])
-            check   = f"`{holding.check}`" if commanded else "its check"
-            rebuilt = f", rebuilt by `{holding.command}`," if commanded else ","
+            built = Promises.listed([self.names[key] for key in holding.built])
+            check = self.ran(holding.check, holding.task) if commanded else "its check"
+            rebuilt = (
+                f", rebuilt by {self.ran(holding.command, holding.task)},"
+                if commanded
+                else ","
+            )
             if self.computed(holding):
                 return (
                     f"Ships with the clone in {place} as tables computed from {built}"
@@ -673,6 +685,15 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         overview itself.
         """
         return page.relative_to(self.overview.parent, walk_up=True).as_posix()
+
+    def ran(self, command: str, task: str) -> str:
+        """
+        Writes `command` as a link to the group of the tasks page listing
+        `task`, relative to the Data overview.
+        """
+        tasks   = Tasks()
+        section = anchored(tasks.heading(tasks.group_of(task)))
+        return f"[`{command}`]({self.linked(tasks.page)}#{section})"
 
     def reading(
         self,

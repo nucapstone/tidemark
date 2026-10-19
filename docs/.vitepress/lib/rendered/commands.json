@@ -297,7 +297,7 @@
                     "flag"    : false,
 
                     "help":
-                        "A quality band of a SWOT sample's height, `good` by default, which the handbook names as the band a reader would normally use.",
+                        "A quality band of a SWOT sample's height, `good` by default, which the mission's user handbook, JPL D-109532, names as the band a reader would normally use.",
 
                     "left"       : "Default `good`",
                     "name"       : "--quality-flag",
@@ -312,7 +312,7 @@
                             "A flag from 2³⁰ up to 2³¹ − 1, which JPL D-56407 reads as degraded.",
 
                         "good":
-                            "A flag of 0, the band the handbook names as the one a reader would normally use.",
+                            "A flag of 0, the band the mission's user handbook, JPL D-109532, names as the one a reader would normally use.",
 
                         "suspect":
                             "A flag from 1 up to 2³⁰ − 1, which JPL D-56407 reads as suspect."

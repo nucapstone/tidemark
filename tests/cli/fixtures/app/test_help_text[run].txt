@@ -38,9 +38,10 @@ anything.
 │ --min-coast-distance-m INT   A distance in meters from the nearest coast,    │
 │                              zero by default. [default: 0]                   │
 │ --quality-flag CHOICE        A quality band of a SWOT sample's height, good  │
-│                              by default, which the handbook names as the     │
-│                              band a reader would normally use. [choices:     │
-│                              bad, degraded, good, suspect] [default: good]   │
+│                              by default, which the mission's user handbook,  │
+│                              JPL D-109532, names as the band a reader would  │
+│                              normally use. [choices: bad, degraded, good,    │
+│                              suspect] [default: good]                        │
 │ --radius-m INT               A search radius in meters around a gauge, 5,000 │
 │                              meters by default. [default: 5000]              │
 │ --reach-m INT                The distance in meters from a gauge within      │

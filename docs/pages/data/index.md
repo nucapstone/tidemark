@@ -10,10 +10,10 @@ The table below names each kind of data the project keeps, the side of the compa
 
 | **Data** | **Side** | **How a Clone Holds It** |
 |---|---|---|
-| [The station catalog](stations.md) | Gauge | *Ships with the clone in `src/tidemark/gauges/`, rebuilt by `mise run data:catalog`, and `mise run data:catalog -- --check` compares it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard* |
-| [Each gauge's series](series.md) | Gauge | *Fetched into `data/gauges/` from the NERACOOS ERDDAP and NOAA CO-OPS by `mise run data:fetch:gauges`* |
-| [The SWOT passes](swot.md) | Satellite | *Fetched into `data/swot/` from PO.DAAC by `mise run data:fetch:swot`, with a free NASA Earthdata login, which `mise run data:login:earthdata` saves, and from AVISO by `mise run data:fetch:swot l3`, with a free AVISO+ login, which `mise run data:login:aviso` saves* |
-| [The pass schedule](../methods/schedule.md) | Satellite | *Ships with the clone in `src/tidemark/swot/` as tables computed from the SWOT passes a fetch keeps, rebuilt by `mise run data:schedule`, and `mise run data:schedule -- --check` compares them with a rebuild* |
+| [The station catalog](stations.md) | Gauge | *Ships with the clone in `src/tidemark/gauges/`, rebuilt by [`mise run data:catalog`](../reproduce/tasks.md#data), and [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) compares it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard* |
+| [Each gauge's series](series.md) | Gauge | *Fetched into `data/gauges/` from the NERACOOS ERDDAP and NOAA CO-OPS by [`mise run data:fetch:gauges`](../reproduce/tasks.md#data)* |
+| [The SWOT passes](swot.md) | Satellite | *Fetched into `data/swot/` from PO.DAAC by [`mise run data:fetch:swot`](../reproduce/tasks.md#data), with a free NASA Earthdata login, which [`mise run data:login:earthdata`](../reproduce/tasks.md#data) saves, and from AVISO by [`mise run data:fetch:swot l3`](../reproduce/tasks.md#data), with a free AVISO+ login, which [`mise run data:login:aviso`](../reproduce/tasks.md#data) saves* |
+| [The pass schedule](../methods/schedule.md) | Satellite | *Ships with the clone in `src/tidemark/swot/` as tables computed from the SWOT passes a fetch keeps, rebuilt by [`mise run data:schedule`](../reproduce/tasks.md#data), and [`mise run data:schedule -- --check`](../reproduce/tasks.md#data) compares them with a rebuild* |
 
 <!-- /tidemark-holdings -->
 

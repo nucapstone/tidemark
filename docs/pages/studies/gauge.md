@@ -10,7 +10,7 @@ The shift the conditions around the sensor add matters more than the scatter fro
 
 The Severn study's low-cost gauges instead read the water level from navigation-satellite signals reflected off the surface[^lichtman2025], so the size of their scatter does not carry over. Their scatter came from the patch of water each one reads moving as the navigation satellites pass overhead, from wind and waves roughening the surface, and from the delay in the troposphere, reflections off other surfaces, and the time each reading aggregates, and it grew at the gauge mounted higher, since it samples a wider area[^lichtman2025].
 
-The drawing below cuts the gauge and the cone it reads down through out of the coast on [The Four Error Sources](errors.md), and `mise draw` writes it from the module that draws it.
+The drawing below cuts the gauge and the cone it reads down through out of the coast on [The Four Error Sources](errors.md), and [`mise draw`](../reproduce/tasks.md#site) writes it from the module that draws it.
 
 ![The gauge and the cone it reads down through at full strength, with the rest of the coast faded.](../figures/error_gauge.svg)
 

@@ -14,7 +14,7 @@ The Severn team's chain of references shows where such constants enter. Each gau
 
 Land moving under a gauge shifts its sensor in the same way, although slowly. Around the Severn, it came to about 1 cm over ten years, and the GNSS stations at Newport and Swansea recorded ranges of about 20 mm and 25 mm over the years each ran. The team left it uncorrected, since it was small over three months of data and the nearest GNSS station, at Newport, had closed in 2009, whereas GNSS stations near each gauge could correct it over a longer comparison[^lichtman2025].
 
-The drawing below cuts the dashed height the sensor was installed at out of the coast on [The Four Error Sources](errors.md), and `mise draw` writes it from the module that draws it.
+The drawing below cuts the dashed height the sensor was installed at out of the coast on [The Four Error Sources](errors.md), and [`mise draw`](../reproduce/tasks.md#site) writes it from the module that draws it.
 
 ![The dashed height the sensor was installed at, at full strength, with the rest of the coast faded.](../figures/error_height.svg)
 

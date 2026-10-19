@@ -24,6 +24,10 @@ from tidemark.swot.schedule    import Schedule
 SHIPPED = Holdings.shipped()
 KINDS   = [param(one, id=one.key) for one in SHIPPED.holdings]
 
+# `TASKS` is the link the Data overview takes to the group of the tasks page
+# listing every task its table names.
+TASKS = "../reproduce/tasks.md#data"
+
 
 @fixture(scope="module")
 def document() -> dict:
@@ -108,8 +112,9 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
         param(
             "catalog",
             "Ships with the clone in `src/tidemark/gauges/`, rebuilt by "
-            "`mise run data:catalog`, and `mise run data:catalog -- --check` compares "
-            "it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard",
+            f"[`mise run data:catalog`]({TASKS}), and "
+            f"[`mise run data:catalog -- --check`]({TASKS}) compares it with the "
+            "NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard",
             "Ships with the clone in `src/tidemark/gauges/`, and its check compares it "
             "with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard",
             id = "shipped"
@@ -117,16 +122,17 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
         param(
             "series",
             "Fetched into `data/gauges/` from the NERACOOS ERDDAP and NOAA CO-OPS by "
-            "`mise run data:fetch:gauges`",
+            f"[`mise run data:fetch:gauges`]({TASKS})",
             "Fetched into `data/gauges/` from the NERACOOS ERDDAP and NOAA CO-OPS",
             id = "fetched"
         ),
         param(
             "passes",
-            "Fetched into `data/swot/` from PO.DAAC by `mise run data:fetch:swot`, "
-            "with a free NASA Earthdata login, which `mise run data:login:earthdata` "
-            "saves, and from AVISO by `mise run data:fetch:swot l3`, with a free "
-            "AVISO+ login, which `mise run data:login:aviso` saves",
+            f"Fetched into `data/swot/` from PO.DAAC by [`mise run data:fetch:swot`]"
+            f"({TASKS}), with a free NASA Earthdata login, which "
+            f"[`mise run data:login:earthdata`]({TASKS}) saves, and from AVISO by "
+            f"[`mise run data:fetch:swot l3`]({TASKS}), with a free AVISO+ login, "
+            f"which [`mise run data:login:aviso`]({TASKS}) saves",
             "Fetched into `data/swot/` from PO.DAAC, with a free NASA Earthdata login, "
             "and from AVISO, with a free AVISO+ login",
             id = "logged-in"
@@ -134,8 +140,10 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
         param(
             "schedule",
             "Ships with the clone in `src/tidemark/swot/` as tables computed from the "
-            "SWOT passes a fetch keeps, rebuilt by `mise run data:schedule`, "
-            "and `mise run data:schedule -- --check` compares them with a rebuild",
+            "SWOT passes a fetch keeps, rebuilt by "
+            f"[`mise run data:schedule`]({TASKS}), and "
+            f"[`mise run data:schedule -- --check`]({TASKS}) compares them with a "
+            "rebuild",
             "Ships with the clone in `src/tidemark/swot/` as tables computed from the "
             "SWOT passes a fetch keeps, and its check compares them with a "
             "rebuild",
@@ -149,7 +157,8 @@ def test_each_kind_of_data_says_how_a_clone_holds_it(held: str, key: str, said: 
     rebuild, and the check comparing it with what it is built from, or with
     a rebuild where it is computed from another kind, and a kind a fetch
     writes names its directory, then each service beside the fetch that
-    reads it and any login that fetch needs, each sentence set above those
+    reads it and any login that fetch needs, each command linked to the
+    group of the tasks page listing it, and each sentence set above those
     commands leaving them out.
     """
     assert (

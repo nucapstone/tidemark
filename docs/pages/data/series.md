@@ -51,7 +51,7 @@ A rerun asks the ERDDAP how many readings each month or day holds and what each 
 
 - A reading that reaches the ERDDAP after a rerun has already asked past its time, and one the ERDDAP revises, each change the tally of their day, so the next rerun finds them, wherever they fall.
 - The newest reading's spike flag reads 2 until the next reading arrives, since the [QARTOD spike test](https://ioos.github.io/ioos_qc/api/ioos_qc.html#ioos_qc.qartod.spike_test) judges a reading against the ones on either side of it, so its day's tally changes, and the next rerun reads that day again.
-- The first run of days reaching past the newest reading held is asked for up to now and saved as a range of its own, so a day the gauge was silent stays inside a range for a reading the ERDDAP receives late. An earlier day that differs is written into the file already holding it.
+- The first run of days reaching past the newest reading held is asked for up to now and saved as a range of its own, so a day the gauge was silent stays inside a range for a reading the ERDDAP receives late. An earlier day that differs is written into the file already holding it, so each instant is still read from the file fetched last.
 - The fetch asks for no reading at all at a gauge whose tallies all agree.
 
 ### Columns and Failures
@@ -63,7 +63,7 @@ A rerun asks the ERDDAP how many readings each month or day holds and what each 
 
 ### Revised Readings
 
-The USGS publishes its gauges' readings as [provisional](https://waterdata.usgs.gov/provisional-data-statement/), and a [Water Mission Area policy memorandum](https://water.usgs.gov/water-resources/memos/memo.php?id=452) sets how long their approval may take by the category of the site, so a USGS reading can change long after it was first fetched. A revision changes its day's tally, so the next rerun fetches that day again with no `--refresh` needed.
+The USGS publishes its gauges' readings as [provisional](https://waterdata.usgs.gov/provisional-data-statement/), and a [Water Mission Area policy memorandum](https://water.usgs.gov/water-resources/memos/memo.php?id=452) requires their approval within 150 days, within 240 days, or by June 1 of the following year, by the category of the site, so a USGS reading can change long after it was first fetched. A revision changes its day's tally, so the next rerun fetches that day again with no `--refresh` needed.
 
 ### A NOAA Station's Months
 

@@ -12,7 +12,7 @@ Imperfect knowledge of the satellite's roll to one side, of the radar's phase an
 
 Some of these errors change slowly rather than from pass to pass. The mast's length changes as it expands and contracts with heat, and a varying vertical velocity of the spacecraft can leave a slowly changing height error of up to **2.5 cm**, which the crossover correction could remove in part. As the Severn team read the mission's release notes, slow variations of about 1 cm were not yet corrected, and a further calibration of about 1 cm was due in later releases[^lichtman2025]. Near the coast, the satellite's reading degrades for reasons of its own, since land inside the radar's footprint contaminates the returned signal, the dry troposphere correction degrades toward the shore, and the wet troposphere correction varies strongly there[^lichtman2025].
 
-The drawing below cuts the satellite and the swaths it images the sea in out of the coast on [The Four Error Sources](errors.md), and `mise draw` writes it from the module that draws it.
+The drawing below cuts the satellite and the swaths it images the sea in out of the coast on [The Four Error Sources](errors.md), and [`mise draw`](../reproduce/tasks.md#site) writes it from the module that draws it.
 
 ![The satellite and the swaths it images the sea in at full strength, with the rest of the coast faded.](../figures/error_satellite.svg)
 
