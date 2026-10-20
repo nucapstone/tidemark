@@ -2,8 +2,9 @@
 Pins the kinds of file `docs:render` writes, covering a region spliced
 between its markers and refused where they do not enclose it exactly once,
 a region keeping the notes written by hand on its page, a document written
-whole, the footnotes of a Markdown file, and the form every table the task
-writes shares, which `Table.read` reads back.
+whole, the footnotes of a Markdown file, the form every table the task
+writes shares, which `Table.read` reads back, and the form every list it
+writes shares.
 """
 
 from common.docs   import StaleRegion
@@ -14,7 +15,7 @@ from pytest        import mark, param, raises
 from subprocess    import CalledProcessError
 
 from tidemark.citations.schemas import Bibliography
-from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Region, Table
+from tidemark.docs.outputs      import Bullets, Document, Footnotes, Layout, Noted, Region, Table
 
 
 def test_a_document_is_written_whole_and_then_found_in_step(tmp_path: Path):
@@ -209,6 +210,26 @@ def test_a_region_is_named_for_the_markers_its_page_carries(tmp_path: Path):
     )
 
     assert Region.named(page, "tasks-") == ["data", "site"]
+
+
+@mark.parametrize(
+    "items, written",
+    [
+        param(["a", "b"], "- a\n- b", id="two items"),
+        param(["a", "b", "a"], "- a\n- b", id="an item named twice"),
+        param([], "", id="no item")
+    ]
+)
+def test_a_list_names_each_item_once_on_a_line_of_its_own(
+    items   : list[str],
+    written : str
+):
+    """
+    Asserts a list writes each item once on a line of its own opening on a
+    dash, in the order the items first appear, so two gauges under one name
+    share a line.
+    """
+    assert str(Bullets(items=items)) == written
 
 
 @mark.parametrize(

@@ -22,7 +22,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "greenstream"
+        "vendor"               : "Greenstream"
     },
     {
         "anchor"               : false,
@@ -47,7 +47,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "greenstream"
+        "vendor"               : "Greenstream"
     },
     {
         "anchor"               : true,
@@ -97,7 +97,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "greenstream"
+        "vendor"               : "Greenstream"
     },
     {
         "anchor"               : false,
@@ -122,7 +122,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : false,
@@ -147,7 +147,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : true,
@@ -197,7 +197,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : false,
@@ -222,7 +222,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : true,
@@ -272,7 +272,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : false,
@@ -297,7 +297,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "greenstream"
+        "vendor"               : "Greenstream"
     },
     {
         "anchor"               : false,
@@ -322,7 +322,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : false,
@@ -347,7 +347,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : true,
@@ -372,7 +372,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "usgs"
+        "vendor"               : "USGS"
     },
     {
         "anchor"               : true,
@@ -397,7 +397,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "usgs"
+        "vendor"               : "USGS"
     },
     {
         "anchor"               : true,
@@ -422,7 +422,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "usgs"
+        "vendor"               : "USGS"
     },
     {
         "anchor"               : false,
@@ -447,7 +447,32 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
+    },
+    {
+        "anchor"               : false,
+        "coops_id"             : null,
+        "datum"                : "NAVD88",
+        "datum_accepted"       : null,
+        "datum_epoch"          : null,
+        "hohonu"               : null,
+        "latitude"             : 44.10536,
+        "longitude"            : -69.10987,
+        "mllw_stnd_m"          : null,
+        "name"                 : "Lindsey Brook, Rockland, Maine",
+        "navd88_stnd_m"        : null,
+        "operator"             : "Brown University",
+        "retired"              : null,
+        "sensor"               : null,
+        "sensor_navd88_m"      : null,
+        "source"               : "neracoos",
+        "station"              : "brown_tide_ME_RLB",
+        "survey_date"          : null,
+        "survey_frame"         : null,
+        "survey_geoid"         : null,
+        "survey_method"        : null,
+        "survey_uncertainty_m" : null,
+        "vendor"               : "Brown University"
     },
     {
         "anchor"               : false,
@@ -472,7 +497,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : false,
@@ -497,7 +522,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : false,
@@ -522,7 +547,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : false,
@@ -547,7 +572,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : true,
@@ -575,6 +600,31 @@
         "vendor"               : null
     },
     {
+        "anchor"               : false,
+        "coops_id"             : null,
+        "datum"                : "NAVD88",
+        "datum_accepted"       : null,
+        "datum_epoch"          : null,
+        "hohonu"               : null,
+        "latitude"             : 44.10041,
+        "longitude"            : -69.10706,
+        "mllw_stnd_m"          : null,
+        "name"                 : "Rockland Public Landing, Rockland, ME",
+        "navd88_stnd_m"        : null,
+        "operator"             : "Brown University",
+        "retired"              : null,
+        "sensor"               : null,
+        "sensor_navd88_m"      : null,
+        "source"               : "neracoos",
+        "station"              : "brown_tide_ME_RPL",
+        "survey_date"          : null,
+        "survey_frame"         : null,
+        "survey_geoid"         : null,
+        "survey_method"        : null,
+        "survey_uncertainty_m" : null,
+        "vendor"               : "Brown University"
+    },
+    {
         "anchor"               : true,
         "coops_id"             : null,
         "datum"                : "NAVD88",
@@ -597,7 +647,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "usgs"
+        "vendor"               : "USGS"
     },
     {
         "anchor"               : false,
@@ -622,7 +672,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : true,
@@ -672,7 +722,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : false,
@@ -697,7 +747,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "hohonu"
+        "vendor"               : "Hohonu"
     },
     {
         "anchor"               : false,
@@ -722,7 +772,7 @@
         "survey_geoid"         : null,
         "survey_method"        : null,
         "survey_uncertainty_m" : null,
-        "vendor"               : "greenstream"
+        "vendor"               : "Greenstream"
     },
     {
         "anchor"               : true,

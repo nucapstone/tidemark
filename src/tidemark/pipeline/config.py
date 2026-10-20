@@ -81,10 +81,11 @@ class Quality(StrEnum):
         Returns:
             The band as text, empty wherever the flag holds nothing.
         """
-        return (
-            col(flag).cut([0, 2**30 - 1, 2**31 - 1], labels=cls.ranked())
-                     .cast(String)
-        )
+        return col(flag).bin_intervals(
+            [0, 2**30 - 1, 2**31 - 1],
+            labels       = cls.ranked(),
+            right_closed = True
+        ).cast(String)
 
     @classmethod
     def ranked(cls) -> list[Self]:

@@ -40,12 +40,12 @@ class CachedStep(BaseModel, extra="ignore", frozen=True):
         """
         Finds the file holding the result.
 
-        For a step saved in a particular file format, such as Parquet,
-        Hamilton writes the result to a file named for the fingerprint
-        with that format's extension, and keeps in the file named for the
-        fingerprint alone only the instructions for reading it back. The
-        file with the extension is returned wherever one exists, and the
-        plain file otherwise.
+        For a step whose `@cache(format=...)` names an adapter, such as
+        `polars_parquet`, Hamilton writes the result to a file named for the
+        fingerprint with the adapter's name as its extension, and keeps in
+        the file named for the fingerprint alone only the instructions for
+        reading it back. The file with the extension is returned wherever
+        one exists, and the plain file otherwise.
         """
         return next(
             self.directory.glob(f"{self.fingerprint}.*"),

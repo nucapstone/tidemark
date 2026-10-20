@@ -6,19 +6,19 @@ This is our first look at the data behind the goal in [`proposal.md`](proposal.m
 
 ![Every gauge the catalog carries on the Maine coast, beneath the half swaths of each pass that covers one](../pages/figures/network_map.svg)
 
-The map shows every gauge in the station catalog under the strips of water that each SWOT pass measures, the two halves of its swath. It is the view the ring map under **[The Coverage Map](https://tidemark.fyi/methods/schedule#the-coverage-map)** opens on, where pointing at a gauge gives its passes per cycle. SWOT's 21-day orbit repeats the same tracks every cycle, so the pass numbers that cover a gauge set how often we can compare at it. We found every gauge outside the Kennebec covered 0.9 to 3.8 times per cycle. The passes fetched so far already cross each covered gauge 51 to 213 times, before quality flags and gaps in a gauge's own record thin them out.
+The map shows every gauge in the station catalog under the strips of water that each SWOT pass measures, the two halves of its swath. It is the view the ring map under **[The Coverage Map](https://tidemark.fyi/methods/schedule#the-coverage-map)** opens on, where pointing at a gauge gives its passes per cycle. SWOT's 21-day orbit repeats the same tracks every cycle, so the pass numbers that cover a gauge set how often we can compare at it. We found every gauge outside the Kennebec covered 0.9 to 3.8 times per cycle. The passes fetched so far already cross each covered gauge 51 to 216 times, before quality flags and gaps in a gauge's own record thin them out.
 
 | **Pass Numbers** | **Passes per Cycle** | **Passes So Far** | **Gauges** |
 |---|---|---|---|
-| Four | 3.80 | 213 | Port Clyde and the Apprenticeshop in Rockland |
-| Three | 2.80 to 2.89 | 157 to 162 | Bar Harbor, Jordan's Pier in Milbridge, Portland, GMRI Pier, Fore River, Scarborough River, and Wells |
-| Two | 1.86 to 1.93 | 104 to 108 | Eastport, Jonesport, the Damariscotta River, Chebeague Island, Camp Ellis, Kennebunkport, Cape Neddick, and Seavey Island |
-| One | 0.91 to 0.96 | 51 to 54 | Cutler Farris Wharf, both Machias sensors, Verona Bridge, Stonington Harbor, and Boothbay Harbor |
+| Four | 3.79 | 216 | Port Clyde and the Apprenticeshop, Lindsey Brook, and the Public Landing in Rockland |
+| Three | 2.79 to 2.86 | 159 to 163 | Bar Harbor, Jordan's Pier in Milbridge, Portland, GMRI Pier, Fore River, Scarborough River, and Wells |
+| Two | 1.84 to 1.93 | 105 to 110 | Eastport, Jonesport, the Damariscotta River, Chebeague Island, Camp Ellis, Kennebunkport, Cape Neddick, and Seavey Island |
+| One | 0.89 to 0.95 | 51 to 54 | Cutler Farris Wharf, both Machias sensors, Verona Bridge, Stonington Harbor, and Boothbay Harbor |
 | None | 0 | 0 | The seven on the Kennebec, from Fort Popham at its mouth to Augusta |
 
 - The seven Kennebec gauges sit in the gap beneath the satellite on both passes that cross the river, as **[Across the Network](https://tidemark.fyi/methods/schedule#across-the-network)** shows.
 - Gauges covered by only one pass number rely most on the anchors, as **[One Pass Number Alone](https://tidemark.fyi/methods/schedule#one-pass-number-alone)** explains.
-- Of the 2,834 times a pass was due over a gauge, the passes we fetched hold 2,716, as listed in **[Looks Held and Missing](https://tidemark.fyi/methods/schedule#looks-held-and-missing)**.
+- Of the 3,309 times a pass was due over a gauge, the passes we fetched hold 3,173, as listed in **[Looks Held and Missing](https://tidemark.fyi/methods/schedule#looks-held-and-missing)**.
 
 ## The Gauge Records
 

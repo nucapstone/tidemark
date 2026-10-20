@@ -94,11 +94,13 @@ export const GROUPS: readonly Group[] = [...Map.groupBy(COLUMNS, column => colum
 const VALUES: ReadonlyMap<string, Values> = new Map(COLUMNS.map(column => [column.name, tallied(column.name)]))
 
 /**
- * The places a Filled From cell names, either one place or the pair it joins
- * by `and`.
+ * The places a Filled From cell names, either the one place the whole cell
+ * names, such as the vendor beside CO-OPS that `anchor` is set from, or the
+ * pair it joins by `and`.
  */
 function placesOf(filled: string): Place[] {
-  return filled.split(' and ').map(part => CATALOG.places.find(place => place.filled === part)!)
+  const whole = CATALOG.places.find(place => place.filled === filled)
+  return whole ? [whole] : filled.split(' and ').map(part => CATALOG.places.find(place => place.filled === part)!)
 }
 
 /**

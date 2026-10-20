@@ -25,15 +25,16 @@ from threading          import Event, get_ident
 from xarray             import open_dataset, open_datatree
 from xarray.testing     import assert_identical
 
-from tidemark.cli.fetch       import swot
-from tidemark.gauges.schemas  import Fetched
-from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import PipelineConfig, Quality, Variant
-from tidemark.storage.store   import Store
-from tidemark.swot            import schemas
-from tidemark.swot.exceptions import Unserved
-from tidemark.swot.frames     import Held, Orbit, SampleSchema, TrackSchema, UnsmoothedSampleSchema
-from tidemark.swot.schemas    import Granule, Listing, OpendapPass, Reach, Subset, Tally, Window
+from tidemark.cli.fetch         import swot
+from tidemark.gauges.schemas    import Fetched
+from tidemark.geodesy.sphere    import Position
+from tidemark.identity.terminal import Item
+from tidemark.pipeline.config   import PipelineConfig, Quality, Variant
+from tidemark.storage.store     import Store
+from tidemark.swot              import schemas
+from tidemark.swot.exceptions   import Unserved
+from tidemark.swot.frames       import Held, Orbit, SampleSchema, TrackSchema, UnsmoothedSampleSchema
+from tidemark.swot.schemas      import Granule, Listing, OpendapPass, Reach, Subset, Tally, Window
 
 
 class Stalled(Executor):
@@ -941,14 +942,16 @@ def test_a_subset_slices_the_window_once_and_names_the_variables_asked_for(
     assert written.read_bytes() == b"the response"
 
 
-def test_a_tally_words_what_a_fetch_did(subset: Subset):
+@mark.parametrize("failed", [0, 1], ids=["every pass fetched", "a pass failing"])
+def test_a_tally_lists_what_a_fetch_did_as_its_ledger(failed: int, subset: Subset):
     """
-    Asserts that a tally words its counts as the line the command prints and
-    the passes that failed as the message beside it.
+    Asserts that a tally lists its counts as the ledger the command closes
+    on, with a row of the passes that failed only where one did, and the
+    table of samples last, opening the file it was written to.
     """
     tally = Tally(
         empty   = 1,
-        failed  = 1,
+        failed  = failed,
         fetched = 2,
         kept    = 3,
         listed  = 6,
@@ -957,15 +960,19 @@ def test_a_tally_words_what_a_fetch_did(subset: Subset):
         table   = subset.table
     )
 
-    assert tally.line == (
-        "Listed 6 passes over the box around every gauge's 50 km reach, "
-        "fetching 2 and keeping 3 from an earlier fetch, where 1 hold no "
-        f"sample within reach, and wrote 1,234 samples to {subset.table}"
-    )
-    assert tally.shortfall == (
-        "1 of the passes listed failed to fetch, and the next fetch requests them "
-        "again"
-    )
+    assert tally.ledger.items == [
+        Item(count=6, label="listed", rest=("pass", "over 50 km reaches")),
+        Item(count=2, label="fetched", rest=("pass",)),
+        Item(count=3, label="kept", rest=("pass", "from an earlier fetch")),
+        Item(count=1, label="empty", rest=("pass", "no sample in reach")),
+        *[Item(count=1, label="failed", rest=("pass",))] * failed,
+        Item(
+            count = 1234,
+            label = "samples.parquet",
+            link  = subset.table,
+            rest  = ("sample",)
+        )
+    ]
 
 
 def test_a_track_names_the_orbit_beside_the_pass_number():

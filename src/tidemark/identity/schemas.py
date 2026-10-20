@@ -1,11 +1,12 @@
 """
 Holds the project's palette, which `Palette.shipped()` declares, with the
 `Color` and `Emblem` records it files each color and each mark under, the
-`Roles` every surface reads it through, and the `Report` holding what the
-two coverage reports draw beyond those roles. A figure reads the palette
-directly, and `docs:render` writes it out for the site, as the tables of
-the identity page, and as the stylesheet both coverage reports take, so each
-color and the role it plays are declared once.
+`Roles` every surface reads it through, the `Report` holding what the two
+coverage reports draw beyond those roles, and the `Terminal` styles every
+`tidemark` command prints in. A figure reads the palette directly, and
+`docs:render` writes it out for the site, as the tables of the identity
+page, and as the stylesheet both coverage reports take, so each color and
+the role it plays are declared once.
 """
 
 from abc                 import abstractmethod
@@ -16,8 +17,11 @@ from pathlib             import PurePath
 from pydantic            import (
     BaseModel, Field, PositiveInt, SerializeAsAny, StringConstraints, computed_field, model_validator
 )
-from re     import findall
-from typing import Annotated, ClassVar, Literal, Self
+from re           import findall
+from rich.console import Console
+from rich.style   import Style
+from rich.theme   import Theme
+from typing       import Annotated, Any, ClassVar, Literal, Self
 
 # `DIGITS` holds the six lowercase hex digits a color is written in, which a
 # label's color takes bare. `SCHEMES` lists each scheme a role carries a value
@@ -168,6 +172,41 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         which holds every palette color under its name.
         """
         return {colors[color] for color in self.colors}
+
+
+class Ink(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The style one part of what a command prints takes in the terminal, in
+    the terminal's own ink unless it names a palette color.
+    """
+
+    bold: bool = False
+    """
+    Whether the part is set in bold.
+    """
+
+    color: str | None = None
+    """
+    The palette color the part is drawn in, named as `Palette.colors` names
+    it, or none for the terminal's own ink.
+    """
+
+    dim: bool = False
+    """
+    Whether the terminal dims the part, which a terminal draws by blending
+    its color toward the background.
+    """
+
+    def style(self, palette: Palette) -> Style:
+        """
+        Writes the part as a Rich style, its color read from `palette`,
+        leaving unset whatever the part does not turn on.
+        """
+        return Style(
+            bold  = self.bold or None,
+            color = palette.colors[self.color] if self.color else None,
+            dim   = self.dim or None
+        )
 
 
 class Role(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -1475,3 +1514,95 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         under `scheme`.
         """
         return f"`{name}` `{self.shade(name, scheme)}`"
+
+
+class Terminal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The style each part of what a `tidemark` command prints takes in the
+    terminal, which both consoles the app builds read as one Rich theme.
+    Words stay in the terminal's own ink but for a status word, whose color
+    names its kind, and a column's name, which is Toronto.
+    """
+
+    styles: dict[str, Ink]
+    """
+    The style of each part, under the name a line sets it by, which is
+    Rich's own name where a column or a prompt Rich ships sets it.
+    """
+
+    palette: Palette = Field(default_factory=Palette.shipped)
+    """
+    The palette each color is read from.
+    """
+
+    @property
+    def theme(self) -> Theme:
+        """
+        Gathers every style into the Rich theme both consoles print in, each
+        color read from the palette.
+        """
+        return Theme(
+            {name: ink.style(self.palette) for name, ink in self.styles.items()}
+        )
+
+    def console(self, **settings: Any) -> Console:
+        """
+        Builds a console in `theme` that prints a message as written,
+        reading no markup, highlighting nothing, and replacing no emoji
+        code, so a bracket or a word between colons in what a service
+        answered stays in the line.
+
+        Args:
+            settings: Whatever else the console takes, such as `stderr`.
+        """
+        return Console(
+            emoji     = False,
+            highlight = False,
+            markup    = False,
+            theme     = self.theme,
+            **settings
+        )
+
+    @classmethod
+    def shipped(cls) -> Self:
+        """
+        Declares the terminal's styles. Each kind of status word is bold in
+        a color of its own: a step under way in Toronto, a finished step in
+        Seacaller, a step that found nothing new in the muted ink, the Read
+        and Next lines in Ube, a notice in the cashmere ink, and a failure
+        in the apricot ink, the last two also coloring the stripe beside
+        their line. A column's name is bold Toronto over a rule in the muted
+        ink, and the bed still ahead of the water is the dimmed muted ink.
+        Rich's elapsed column, whose own style is yellow, prints the time
+        a step has taken in the terminal's own ink, as Rich's prompt prints
+        its choices, its default, and the line refusing an answer, in place
+        of its own bold magenta, bold cyan, and red.
+        """
+        return cls(
+            styles = {
+                "bed"              : Ink(color="muted-ink", dim=True),
+                "failure"          : Ink(bold=True, color="apricot-ink"),
+                "finished"         : Ink(bold=True, color="seacaller"),
+                "guide"            : Ink(bold=True, color="ube"),
+                "head"             : Ink(bold=True, color="toronto"),
+                "notice"           : Ink(bold=True, color="cashmere-ink"),
+                "progress.elapsed" : Ink(),
+                "prompt.choices"   : Ink(),
+                "prompt.default"   : Ink(),
+                "prompt.invalid"   : Ink(),
+                "rule"             : Ink(color="muted-ink"),
+                "unchanged"        : Ink(bold=True, color="muted-ink"),
+                "underway"         : Ink(bold=True, color="toronto")
+            }
+        )
+
+    @model_validator(mode="after")
+    def styles_take_palette_colors(self) -> Self:
+        """
+        Raises where a style names a color the palette does not hold.
+        """
+        Palette.require(
+            known = self.palette.colors,
+            names = {ink.color for ink in self.styles.values() if ink.color}
+        )
+        return self

@@ -4,9 +4,9 @@ Each gauge records the water beneath it, one reading after another, and those re
 
 ## Readings and Flags
 
-Every reading pairs an instant with a water surface elevation, and the gauges read at steps of their own, the NOAA stations and the USGS gauges every six minutes, the Greenstream gauges every six or fifteen, and a Hohonu gauge anywhere from every half minute to every twelve minutes. One gauge's step can change partway through its series, so each reading carries its own instant rather than sitting on a fixed step.
+Every reading pairs an instant with a water surface elevation, and the gauges read at steps of their own, the NOAA stations and the USGS gauges every six minutes, the Greenstream gauges every six or fifteen, the Brown University gauges about once a minute, and a Hohonu gauge anywhere from every half minute to every twelve minutes. One gauge's step can change partway through its series, so each reading carries its own instant rather than sitting on a fixed step.
 
-Beside each elevation sit the flags the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests set, one column for each test and an aggregate flag summarizing them. The gauge at Scarborough and the USGS gauges publish none, and the NOAA stations publish their own in place of QARTOD's.
+Beside each elevation sit the flags the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests set, one column for each test and an aggregate flag summarizing them. The gauge at Scarborough and the USGS gauges publish none, the NOAA stations publish their own in place of QARTOD's, and the Brown University gauge on Lindsey Brook publishes every flag but the flat line test's.
 
 <!-- tidemark-flags -->
 
@@ -63,7 +63,7 @@ The USGS publishes its gauges' readings as [provisional](https://waterdata.usgs.
 - A whole fetch and each join read the columns from the [information table](records.md#erddapvariables) the ERDDAP keeps for the dataset, and every other fetch reads them from `manifest.json`, turning to that table where the server refuses a tally or a query naming them.
 - A gauge that publishes other columns than its `manifest.json` names, such as one that starts publishing a flag, is fetched whole again, so every range carries the same columns.
 - A fetch or a join that stops partway, or an answer that is not Parquet, leaves no file under a range's name, so the next fetch asks again.
-- A gauge whose dataset holds no reading keeps its series as an empty table, whereas an answer holding no reading leaves the readings a gauge already holds in place.
+- A gauge whose dataset holds no reading keeps its series as an empty table, whereas an answer holding no reading leaves the readings a gauge already holds in place, and where no other answer adds one, the gauge's row in the ledger the fetch prints reads `Found`.
 
 ### A NOAA Station's Months
 
@@ -135,7 +135,7 @@ The stakeholder may provide a gauge's series as a file, above all for the months
 | `navd88_meters_qartod_gross_range_test` | *The QARTOD flag the gross range test set on the reading* |
 | `navd88_meters_qartod_rate_of_change_test` | *The QARTOD flag the rate of change test set on the reading* |
 | `navd88_meters_qartod_spike_test` | *The QARTOD flag the spike test set on the reading* |
-| `qartod_qc_rollup` | *The aggregate QARTOD flag, which summarizes the four tests' flags on the reading* |
+| `qartod_qc_rollup` | *The aggregate QARTOD flag, which summarizes the flags the tests set on the reading* |
 | `sigma_meters` | *The standard deviation of the one-second samples behind a NOAA reading, in meters* |
 | `verified` | *Whether the agency has verified the reading, which stays empty where the gauge's source publishes no such status* |
 

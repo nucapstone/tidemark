@@ -919,11 +919,11 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                         "Which passes cover each gauge, when, and how far across the "
                         "swath"
                     ),
-                    key   = "schedule",
-                    name  = "The pass schedule",
-                    page  = Path("docs/pages/methods/schedule.md"),
-                    place = Schedule.destination(next(iter(Schedule.schemas()))).parent,
-                    side  = "satellite",
+                    key    = "schedule",
+                    name   = "The pass schedule",
+                    page   = Path("docs/pages/methods/schedule.md"),
+                    place  = Schedule.folder(),
+                    side   = "satellite",
                     tables = scheduled,
                     task   = "data:schedule"
                 )

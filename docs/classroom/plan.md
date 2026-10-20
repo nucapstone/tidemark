@@ -13,7 +13,7 @@ $$
 - $z$ is the gauge's sensor elevation, one for each gauge, and the number we are after
 - $a$ and $b$ are the offset and the tilt of each pass
 - $x$ is how far across the swath the gauge sits
-- $\varepsilon$ is everything else, including the smaller parts of the satellite's error, each 6 cm or less before correction, and the part of it that changes from pass to pass averages down over the 51 to 213 passes each covered gauge has seen so far
+- $\varepsilon$ is everything else, including the smaller parts of the satellite's error, each 6 cm or less before correction, and the part of it that changes from pass to pass averages down over the 51 to 216 passes each covered gauge has seen so far
 
 The NOAA stations and the USGS gauges, whose elevations an agency has already established, act as anchors. They fix the overall level and pin down the offset and the tilt of every pass that crosses one, and a gauge that two passes both cross carries that information on to a pass that misses every anchor. An error that stays fixed at a single gauge, such as a mistake in converting its readings to NAVD 88, ends up in that gauge's elevation, as **[Taking the Sources Together](https://tidemark.fyi/studies/errors#taking-the-sources-together)** explains.
 

@@ -24,9 +24,14 @@ export class Network {
    */
   readonly eastward : readonly Place[]
   readonly flights  : readonly Flight[]
-  readonly length   : number
-  readonly places   : readonly Place[]
-  readonly plate    : Plate
+  /**
+   * The highest number among the passes, whose digits the card pads every
+   * pass's number to.
+   */
+  readonly highest : number
+  readonly length  : number
+  readonly places  : readonly Place[]
+  readonly plate   : Plate
   /**
    * How many places a strip lists at most, as a pass covers them or as they
    * share a pass with one place.
@@ -44,6 +49,7 @@ export class Network {
     this.flights  = [...numbers]
       .map(number => new Flight(schedule.PASSES.get(number)!, places, this.plate))
       .toSorted((one, other) => one.day - other.day)
+    this.highest  = Math.max(...numbers)
     this.length   = (schedule.CYCLES[1]!.start - schedule.CYCLES[0]!.start) / DAY
     this.#flown   = new Map(this.flights.map(flight => [flight.number, flight]))
     this.#placed  = new Map(places.map(place => [place.station, place]))

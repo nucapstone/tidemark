@@ -1,17 +1,20 @@
 """
 Pins the files `docs:render` writes, meaning the footnotes of every tracked
 Markdown file, the paths the site imports each document from, the pages the
-identity and each table's columns sit on, the pin table and the notes it
-keeps, and the documents written from the package's own records.
+identity and each table's columns sit on, the markers each page carries for
+the regions written onto it, the pin table and the notes it keeps, and the
+documents written from the package's own records.
 """
 
-from common.graphs import built
-from common.hooks  import MISE
-from pathlib       import Path
-from pydantic_core import from_json
-from pytest        import fixture, mark, param
-from re            import escape, findall
-from subprocess    import check_output
+from common.graphs  import built
+from common.hooks   import MISE
+from more_itertools import map_reduce
+from operator       import attrgetter
+from pathlib        import Path
+from pydantic_core  import from_json
+from pytest         import fixture, mark, param
+from re             import compile
+from subprocess     import check_output
 
 from tidemark.docs.holdings    import Holding, Holdings
 from tidemark.docs.outputs     import Document, Footnotes, Layout, Output, Region, Table
@@ -71,28 +74,34 @@ def test_each_kind_of_data_lists_its_columns_on_the_page_explaining_it(
     }
 
 
-def test_every_region_a_page_marks_is_written_onto_that_page(
+def test_each_page_carries_the_markers_of_the_regions_written_onto_it(
     outputs: tuple[Output, ...]
 ):
     """
-    Asserts each region a page under `docs/pages/` marks is one the task
-    writes onto that page, so a region dropped from its declaration fails
-    here rather than leaving the page's table as it last stood.
+    Asserts the regions the task writes onto each page are exactly those
+    whose opening markers the page carries, across every page a region is
+    written onto and every page under `docs/pages/`, so a region dropped
+    from the listing, such as the vendors table on the stations page or a
+    count on the schedule page, and a pair of markers no region fills each
+    fail the suite rather than leaving a page unrendered.
     """
-    marker  = escape(Region.marker("@")).replace("@", "([a-z-]+)")
-    tracked = check_output(
+    regions = [
+        output
+        for output in outputs
+        if isinstance(output, Region) and not isinstance(output, Document)
+    ]
+    declared = map_reduce(regions, attrgetter("page"), attrgetter("name"), set)
+    opening  = compile(Region.marker(r"([\w-]+)"))
+    tracked  = check_output(
         ["git", "ls-files", "docs/pages/*.md"],
         encoding = "utf-8"
     ).splitlines()
     marked = {
-        (name, Path(page))
-        for page in tracked
-        for name in findall(marker, Path(page).read_text(encoding="utf-8"))
+        page: set(opening.findall(page.read_text(encoding="utf-8")))
+        for page in {*declared, *map(Path, tracked)}
     }
 
-    assert marked <= {
-        (output.name, output.page) for output in outputs if isinstance(output, Region)
-    }
+    assert declared == {page: names for page, names in marked.items() if names}
 
 
 def test_every_tracked_json_file_is_rendered_or_laid_out_once(

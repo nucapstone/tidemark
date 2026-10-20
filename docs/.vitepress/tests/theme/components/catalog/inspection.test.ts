@@ -35,8 +35,8 @@ describe('opening a place', () => {
 
   test('shows the place a reader points at ahead of the one open', () => {
     const inspection = new Inspection()
-    inspection.peeking.value = 'The operator'
-    expect(inspection.showing.value).toBe('The operator')
+    inspection.peeking.value = 'The vendor and CO-OPS'
+    expect(inspection.showing.value).toBe('The vendor and CO-OPS')
     inspection.peeking.value = null
     expect(inspection.showing.value).toBe(inspection.opened.value)
   })

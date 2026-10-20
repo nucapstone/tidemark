@@ -3,7 +3,7 @@ Pins the station catalog itself, covering the table the package ships, the
 rebuild that reads every service, and the lines a drift comparison reports.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from common.series   import saved_levels, whole_month
 from common.services     import (
     Answering,
@@ -13,15 +13,17 @@ from common.services     import (
     erddap_info,
     hohonu_page
 )
+from common.tables       import tabulated
 from datetime            import date
 from importlib.resources import files
 from pathlib             import Path
-from polars              import DataFrame, col, read_parquet, when
+from polars              import DataFrame, col, concat, read_parquet, when
 from polars.testing      import assert_frame_equal
 from pytest              import MonkeyPatch, fixture, mark, param
 
+from tidemark.docs.outputs   import Table
 from tidemark.gauges.catalog import Catalog, load_series
-from tidemark.gauges.frames  import KEY, SeriesSchema, StationSchema
+from tidemark.gauges.frames  import COOPS, KEY, NERACOOS, SeriesSchema, StationSchema
 from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
@@ -30,9 +32,11 @@ from tidemark.gauges.schemas import (
     ErddapVariables,
     HohonuStation
 )
-from tidemark.gauges.series   import ErddapSeries
-from tidemark.geodesy.datums  import Datum
-from tidemark.pipeline.config import Span
+from tidemark.gauges.series     import ErddapSeries
+from tidemark.gauges.vendors    import Vendor
+from tidemark.geodesy.datums    import Datum
+from tidemark.identity.terminal import Item, Notice, Sheet
+from tidemark.pipeline.config   import Span
 
 
 def cell(frame: DataFrame, key: str, name: str) -> object:
@@ -149,7 +153,7 @@ def test_assembled_notices_a_gauge_not_on_navd88(
     built = Catalog.assembled()
 
     assert built.notices == [
-        f"Hohonu_tide_Bath_ME names {named} for its water level rather than NAVD 88"
+        Notice(item="Hohonu_tide_Bath_ME", reason=f"names {named} rather than NAVD 88")
     ]
     assert cell(built.stations, "Hohonu_tide_Bath_ME", "datum") == spelled
 
@@ -171,7 +175,7 @@ def test_assembled_adds_a_gauge_the_table_never_carried(
 
     assert cell(built.stations, "Hohonu_tide_Castine_ME", "hohonu") is None
     assert built.notices == [
-        "Hohonu_tide_Castine_ME maps to no Hohonu station, so its sensor stays unread"
+        Notice(item="Hohonu_tide_Castine_ME", reason="no Hohonu station, sensor unread")
     ]
 
 
@@ -199,9 +203,14 @@ def test_assembled_notices_a_gauge_the_two_services_place_apart(
     )
 
     assert Catalog.assembled().notices == [
-        "Hohonu_tide_Boothbay_Harbor_ME reads no sensor type from hohonu-169",
-        "Hohonu_tide_Boothbay_Harbor_ME sits at 43.8423,-69.6400 where hohonu-169 "
-        "places it at 43.8445,-69.6409"
+        Notice(
+            item   = "Hohonu_tide_Boothbay_Harbor_ME",
+            reason = "no sensor type from hohonu-169"
+        ),
+        Notice(
+            item   = "Hohonu_tide_Boothbay_Harbor_ME",
+            reason = "hohonu-169 places it at 43.8445,-69.6409, not 43.8423,-69.6400"
+        )
     ]
 
 
@@ -219,7 +228,46 @@ def test_assembled_notices_a_supplied_column_the_table_no_longer_carries(
     read_parquet(shipped).drop("survey_date").write_parquet(shipped)
 
     assert Catalog.assembled().notices == [
-        "survey_date is absent from the shipped table, so every gauge reads it as empty"
+        Notice(
+            item   = "survey_date",
+            reason = "absent from the shipped table, read as empty"
+        )
+    ]
+
+
+@mark.usefixtures("rostered", "shipped")
+def test_assembled_sets_aside_a_gauge_no_vendor_is_declared_for(
+    answering  : Answering,
+    publishing : Callable
+):
+    """
+    Asserts that a gauge whose dataset id opens on a prefix no vendor is
+    declared under stays out of the rebuilt table, unread, and is named in
+    a notice and in `undeclared`, while the rebuild still writes every gauge
+    it can, so a gauge the ERDDAP adds under a vendor the catalog has not
+    met leaves the rest of the rebuild standing.
+    """
+    answering(ErddapVariables, erddap_info())
+    publishing(
+        erddap_dataset("acme_tide_ME_X", "Somewhere, ME"),
+        erddap_dataset("Hohonu_tide_Castine_ME", "Castine, ME")
+    )
+    built = Catalog.assembled()
+
+    assert built.stations[KEY].to_list() == ["8419317", "Hohonu_tide_Castine_ME"]
+    assert built.undeclared == ["acme_tide_ME_X"]
+    assert built.notices == [
+        Notice(
+            item   = "Hohonu_tide_Castine_ME",
+            reason = "no Hohonu station, sensor unread"
+        ),
+        Notice(
+            item   = "acme_tide_ME_X",
+            reason = (
+                "opens on 'acme', which no vendor is declared under, so the table "
+                "leaves it out"
+            )
+        )
     ]
 
 
@@ -299,8 +347,44 @@ def test_assembled_reconciles_every_service_into_one_table(
         ("NWLON_8418150", "mllw")
     ]
     assert built.notices == [
-        "Greenstream_tide_ME_BKS maps to no Hohonu station, so its sensor stays unread"
+        Notice(
+            item   = "Greenstream_tide_ME_BKS",
+            reason = "no Hohonu station, sensor unread"
+        )
     ]
+
+
+@mark.usefixtures("shipped")
+def test_assembled_makes_each_read_as_the_track_hands_it_over(
+    answering  : Answering,
+    publishing : Callable
+):
+    """
+    Asserts that a rebuild hands every station's read to the track it is
+    given, the ERDDAP gauges and the NOAA stations together, so a bar counts
+    each read as it is made.
+    """
+    answering(CoopsRoster, coops_listing(("8418150", "ME")))
+    answering(
+        CoopsStation,
+        coops_station(identifier="8418150"),
+        coops_station(name="Wells")
+    )
+    answering(ErddapVariables, erddap_info())
+    publishing(
+        erddap_dataset("Greenstream_tide_ME_BKS", "Verona Bridge, Bucksport, ME")
+    )
+    handed = []
+
+    def track(reads: list) -> Iterator:
+        """
+        Records how many reads the rebuild handed over before making them.
+        """
+        handed.append(len(reads))
+        return iter(reads)
+
+    assert len(Catalog.assembled(track=track).stations) == 3
+    assert handed == [3]
 
 
 def test_drift_compares_tables_whose_columns_arrive_in_different_orders(
@@ -334,6 +418,29 @@ def test_drift_names_a_cell_filled_on_one_side_only():
     ]
 
 
+def test_drift_names_a_gauge_left_out_as_undeclared_as_added():
+    """
+    Asserts that a gauge the live answer left out because no vendor is
+    declared under its prefix reads as a station the services add, sorted
+    among the stations its table adds, so `tidemark catalog --check` reports
+    it and exits 1.
+    """
+    live = Catalog(
+        stations = concat(
+            [
+                one_station("Greenstream_tide_ME_RKL"),
+                one_station("Hohonu_tide_Castine_ME")
+            ]
+        ),
+        undeclared = ["Acme_tide_ME_X"]
+    )
+
+    assert Catalog(stations=one_station("Greenstream_tide_ME_RKL")).drift(live) == [
+        "Acme_tide_ME_X is on the services and absent from the table",
+        "Hohonu_tide_Castine_ME is on the services and absent from the table"
+    ]
+
+
 def test_drift_names_a_station_on_only_one_side():
     """
     Asserts that a station the services add and one they no longer carry
@@ -347,6 +454,24 @@ def test_drift_names_a_station_on_only_one_side():
     assert committed.drift(live) == [
         "Greenstream_tide_ME_RKL is on the services and absent from the table",
         "Greenstream_tide_ME_BKS is in the table and absent from the services"
+    ]
+
+
+def test_drift_names_the_committed_side_first():
+    """
+    Asserts that a changed cell reports the station, the column, the value
+    this catalog carries, and the value the live one reads, in that order,
+    and that a column matching on that station stays out of the report.
+    """
+    committed = Catalog(
+        stations = one_station("NWLON_8418150", name="Portland Harbor", sensor="radar")
+    )
+    live = Catalog(
+        stations = one_station("NWLON_8418150", name="Portland", sensor="radar")
+    )
+
+    assert committed.drift(live) == [
+        "NWLON_8418150 carries name as 'Portland Harbor' and reads 'Portland'"
     ]
 
 
@@ -404,22 +529,33 @@ def test_drift_names_a_revision_of_a_noaa_stations_datums(
     ]
 
 
-def test_drift_names_the_committed_side_first():
+@mark.parametrize("order", [KEY, "source"], ids=["by key", "smaller share first"])
+def test_the_ledger_counts_the_stations_each_service_supplied(
+    catalog : Catalog,
+    order   : str
+):
     """
-    Asserts that a changed cell reports the station, the column, the value
-    this catalog carries, and the value the live one reads, in that order,
-    and that a column matching on that station stays out of the report.
+    Asserts that the ledger `tidemark catalog` closes on counts the stations
+    the table holds beside how many each service supplied, the largest share
+    first whichever service's rows the table holds first, the name opening
+    the table the package ships.
     """
-    committed = Catalog(
-        stations = one_station("NWLON_8418150", name="Portland Harbor", sensor="radar")
-    )
-    live = Catalog(
-        stations = one_station("NWLON_8418150", name="Portland", sensor="radar")
-    )
+    ordered = Catalog(stations=catalog.stations.sort(order))
+    coops   = ordered.stations.filter(col("source") == COOPS).height
 
-    assert committed.drift(live) == [
-        "NWLON_8418150 carries name as 'Portland Harbor' and reads 'Portland'"
-    ]
+    assert ordered.ledger == Sheet.tables(
+        [
+            Item(
+                count = ordered.stations.height,
+                label = "stations.parquet",
+                link  = Catalog.destination(),
+                rest  = (
+                    "station",
+                    f"{ordered.stations.height - coops} {NERACOOS}, {coops} {COOPS}"
+                )
+            )
+        ]
+    )
 
 
 @mark.parametrize(
@@ -443,6 +579,26 @@ def test_the_positions_name_each_datum_as_the_services_list_it(
     [gauge] = [gauge for gauge in catalog.positions if gauge["station"] == station]
 
     assert gauge["datum"] == datum
+
+
+def test_the_positions_name_each_vendor_as_it_is_declared(vendor: Vendor):
+    """
+    Asserts that the site reads a gauge's vendor by the name its declaration
+    spells rather than by the prefix the table holds.
+    """
+    [gauge] = Catalog(stations=one_station("x", vendor=vendor.prefix)).positions
+
+    assert gauge["vendor"] == vendor.name
+
+
+def test_the_positions_name_no_vendor_where_the_table_files_none():
+    """
+    Asserts that a gauge the table files under no vendor, as it files every
+    NOAA station, names none in the positions the site reads.
+    """
+    [gauge] = Catalog(stations=one_station("NWLON_8418150")).positions
+
+    assert gauge["vendor"] is None
 
 
 def test_the_positions_read_an_empty_or_blank_text_cell_and_no_datum_as_null():
@@ -541,6 +697,23 @@ def test_the_shipped_table_still_matches_the_services(catalog: Catalog):
     assert catalog.drift(Catalog.assembled()) == []
 
 
+@mark.parametrize("station", ["brown_tide_ME_RLB", "brown_tide_ME_RPL"])
+def test_the_shipped_table_holds_the_rockland_gauges_as_brown_university_targets(
+    catalog : Catalog,
+    station : str
+):
+    """
+    Asserts that both gauges Brown University runs at Rockland reach the
+    table under that operator, on NAVD 88, as targets whose sensor elevation
+    the comparison estimates rather than as anchors.
+    """
+    assert catalog.stations.filter(col(KEY) == station).select(
+        "operator",
+        "datum",
+        "anchor"
+    ).rows() == [("Brown University", Datum.NAVD, False)]
+
+
 def test_the_shipped_table_separates_the_anchors_from_the_targets(catalog: Catalog):
     """
     Asserts that the shipped table carries both anchors and targets, so the
@@ -550,17 +723,31 @@ def test_the_shipped_table_separates_the_anchors_from_the_targets(catalog: Catal
     assert not catalog.anchors.is_empty()
 
 
+def test_the_vendors_table_sets_out_every_declared_vendor_in_its_declared_order(
+    catalog: Catalog
+):
+    """
+    Asserts that the table the page on the catalog carries opens on
+    its headers and holds one row per declared vendor, in the order the
+    declaration gives, with no cell left empty.
+    """
+    tabulated(
+        headers =
+            "| **Prefix** | **Vendor** | **Its Gauges** | **Gauges in the Table** |",
+        keys     = list(Vendor.known()),
+        rendered = catalog.vendors
+    )
+
+
 def test_unlisted_names_each_gauge_the_table_does_not_carry(catalog: Catalog):
     """
     Asserts that every name the table carries, a NOAA station's among them,
-    passes, and that each name it does not carry takes a line of its own
-    ahead of the one naming every gauge the table lists.
+    passes, and that each name it does not carry is named in the order
+    given.
     """
     assert catalog.unlisted("Hohonu_tide_Bath_ME", "NWLON_8418150") == []
     assert catalog.unlisted("Hohonu_tide_Bath_ME", "Nowhere", "Elsewhere") == [
-        "Nowhere is not in the station catalog",
-        "Elsewhere is not in the station catalog",
-        f"The station catalog lists {', '.join(catalog.stations[KEY])}"
+        "Nowhere", "Elsewhere"
     ]
 
 
@@ -613,6 +800,30 @@ def test_written_puts_the_columns_in_the_order_the_schema_declares(
     committed file stays reviewable as a diff.
     """
     assert Catalog(stations=reordered).written.columns == StationSchema.columns()
+
+
+@mark.parametrize(
+    "row",
+    [
+        param(
+            ["`brown`", "[Brown University](https://www.brown.edu/)", "Targets", "2"],
+            id = "linked"
+        ),
+        param(["`greenstream`", "Greenstream", "Targets", "0"], id="unlinked"),
+        param(["`usgs`", "[USGS](https://www.usgs.gov/)", "Anchors", "0"], id="anchors")
+    ]
+)
+def test_the_vendors_table_links_each_vendor_and_counts_its_gauges(row: list[str]):
+    """
+    Asserts that each vendor's row links its name to its home page where it
+    has one, names whether its gauges are anchors or targets, and counts the
+    gauges the table files under its prefix, none where it files none.
+    """
+    stations = concat(
+        [one_station(f"brown_tide_ME_{place}", vendor="brown") for place in "AB"]
+    )
+
+    assert row in Table.read(Catalog(stations=stations).vendors).rows
 
 
 @mark.usefixtures("stocked")

@@ -28,7 +28,7 @@
                         "name"   : "station"
                     },
                     {
-                        "filled" : "The operator",
+                        "filled" : "The vendor and CO-OPS",
                         "holds"  :
                             "Whether an agency has already established this gauge's vertical reference",
                         "name"   : "anchor"
@@ -154,7 +154,7 @@
                     {
                         "filled" : "The ERDDAP",
                         "holds"  :
-                            "The maker of a low-cost gauge or the operator of a gauge from another network, read from the dataset id's prefix",
+                            "The gauge's maker or the network running it, read from the dataset id's prefix",
                         "name"   : "vendor"
                     }
                 ]
@@ -289,7 +289,7 @@
                         },
                         {
                             "holds" :
-                                "The aggregate QARTOD flag, which summarizes the four tests' flags on the reading",
+                                "The aggregate QARTOD flag, which summarizes the flags the tests set on the reading",
                             "name"  : "qartod_qc_rollup"
                         },
                         {

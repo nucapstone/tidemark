@@ -247,8 +247,5 @@ def test_unknown_names_each_key_no_entry_holds_in_order(tmp_path: Path):
     """
     studied = bibliography(entry("Smith, Anna"), tmp_path)
 
-    assert studied.unknown("zhu2099", "smith2024", "abe2001") == [
-        "zhu2099 names no entry in docs/references.bib",
-        "abe2001 names no entry in docs/references.bib"
-    ]
+    assert studied.unknown("zhu2099", "smith2024", "abe2001") == ["zhu2099", "abe2001"]
     assert studied.unknown("smith2024") == []

@@ -87,7 +87,7 @@ export const CATALOG: {
     { filled: 'The ERDDAP', icon: 'server', short: 'ERDDAP' },
     { filled: 'CO-OPS', icon: 'server', short: 'CO-OPS' },
     { filled: 'The Hohonu dashboard', icon: 'server', short: 'Hohonu' },
-    { filled: 'The operator', icon: 'join', short: 'Operator' },
+    { filled: 'The vendor and CO-OPS', icon: 'join', short: 'Vendor' },
     { filled: 'The previous table', icon: 'keep', short: 'Previous table' }
   ],
 
