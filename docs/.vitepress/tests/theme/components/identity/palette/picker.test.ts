@@ -52,8 +52,8 @@ describe('the palette picker', () => {
   })
 
   test.each([
-    { from: 'seacaller', key: 'ArrowRight', to: 'apricot' },
-    { from: 'apricot',   key: 'ArrowLeft',  to: 'seacaller' },
+    { from: 'heath',     key: 'ArrowRight', to: 'apricot' },
+    { from: 'apricot',   key: 'ArrowLeft',  to: 'heath' },
     { from: 'eureka',    key: 'Home',       to: COLORS[0]! },
     { from: 'toronto',   key: 'End',        to: COLORS.at(-1)! }
   ] as const)('walks from $from to $to on $key, across the rows', async ({ from, key, to }) => {

@@ -31,7 +31,11 @@ const markdownH1 = (content: string, md: MarkdownRenderer): string | undefined =
     .trim()
 }
 
-function pageTitle(file: string, md: MarkdownRenderer): string {
+/**
+ * Reads the title VitePress gives the page at `file`, its first first-level
+ * heading, and throws where the page carries none.
+ */
+export function pageTitle(file: string, md: MarkdownRenderer): string {
   return requireString(
     markdownH1(fs.readFileSync(file, 'utf8'), md),
     `${file} carries no first-level heading to name it by`

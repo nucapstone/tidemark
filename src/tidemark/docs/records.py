@@ -1,24 +1,27 @@
 """
 Holds what `docs:render` reads off the package to document it, meaning
-each service record `tidemark.gauges.schemas` reads a response through, the
-columns of the station table, and the palette. The records fill the records
-page and the file the front page reads, the columns fill the table on the
-stations page, and the palette fills the tables of the identity page.
+each service record `tidemark.gauges.schemas`, `tidemark.swot.schemas`, and
+`tidemark.swot.aviso` read a response through, the columns of a table the
+package keeps, and the palette. The records fill the records page and the
+file the front page reads, `tidemark.docs.holdings` sets the columns out,
+and the palette fills the tables of the identity page.
 """
 
-from functools      import cached_property
-from inspect        import getmembers, isclass
-from pandera.polars import DataFrameModel
-from pathlib        import Path
-from pydantic       import BaseModel, Field
-from typing         import ClassVar, Self
+from functools import cached_property
+from inspect   import getmembers, isclass
+from pathlib   import Path
+from pydantic  import BaseModel, Field
+from typing    import ClassVar, Self
 
 from tidemark.docs.outputs     import Region, Table
 from tidemark.figures.theme    import Faces
-from tidemark.gauges           import schemas
+from tidemark.gauges           import schemas as gauges
+from tidemark.gauges.frames    import TableSchema
+from tidemark.gauges.schemas   import Retrieved
 from tidemark.identity.schemas import Palette
 from tidemark.identity.title   import Title
 from tidemark.pipeline.schemas import DeclaredStep
+from tidemark.swot             import aviso, schemas as swot
 
 
 class Attribute(BaseModel, extra="forbid", frozen=True):
@@ -40,16 +43,19 @@ class Attribute(BaseModel, extra="forbid", frozen=True):
     def kind(self) -> str:
         """
         Names the type the field holds in plain words, reading a reference
-        as the record it names, a union as its alternatives, an array as
-        a list of whatever it holds, and an object as a map from text to
-        whatever each of its values holds.
+        as the record it names, a union as its alternatives, an array as a
+        list of whatever it holds, an object as a map from text to whatever
+        each of its values holds, and a format, such as a date, ahead of the
+        type it is written in.
         """
         named = {
-            "boolean" : "true or false",
-            "integer" : "whole number",
-            "null"    : "empty",
-            "number"  : "number",
-            "string"  : "text"
+            "boolean"   : "true or false",
+            "date"      : "date",
+            "date-time" : "date and time",
+            "integer"   : "whole number",
+            "null"      : "empty",
+            "number"    : "number",
+            "string"    : "text"
         }
         match self.declared:
             case {"$ref": reference}: return f"`{reference.rpartition('/')[2]}`"
@@ -61,36 +67,70 @@ class Attribute(BaseModel, extra="forbid", frozen=True):
                 return f"list of {Attribute(declared=items).kind}"
             case {"additionalProperties": values, "type": "object"}:
                 return f"map from text to {Attribute(declared=values).kind}"
-            case {"format": written}: return written
+            case {"format": written}: return named[written]
             case _: return named[self.declared["type"]]
 
 
-class Columns(BaseModel, extra="forbid", frozen=True):
+class Columns(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The columns of a table the package writes, in the order the frame
-    schema's `columns` lists them, the key first, each carrying the service
-    that fills it.
+    schema's `columns` lists them, the key first, each beside what it holds
+    and, where the schema names one, the service that fills it.
     """
 
-    model: type[DataFrameModel]
+    model: type[TableSchema]
+    """
+    The schema the table is checked against.
+    """
+
+    joined: dict[str, str] = {}
+    """
+    What each column the tables join on holds in the written table, by the
+    column's name, in place of its own description.
+    """
+
+    @property
+    def listed(self) -> list[dict[str, str]]:
+        """
+        Lists each column by name beside what it holds, on one line without
+        the closing period a docstring carries, and beside the service that
+        fills it wherever the schema names one in the column's metadata, as
+        the station table's schema does for every column.
+        """
+        declared = self.model.to_schema().columns
+        return [
+            {
+                "holds" : DeclaredStep.summarized(declared[name].description),
+                "name"  : name
+            }
+            | (
+                {"filled": source}
+                if (source := (declared[name].metadata or {}).get("source"))
+                else {}
+            )
+            for name in self.model.columns()
+        ]
 
     @property
     def table(self) -> str:
         """
-        Writes one row per column, naming what it holds and the service that
-        fills it.
+        Writes one row per column, naming what it holds, or what `joined`
+        gives a column the tables join on, and, where the schema names one,
+        the service that fills it.
         """
-        declared = self.model.to_schema().columns
+        listed = self.listed
+        filled = any("filled" in column for column in listed)
+        told   = {column["name"]: column["holds"] for column in listed} | self.joined
         return str(
             Table(
-                headers = ["Column", "Holds", "Filled From"],
+                headers = ["Column", "Holds", *(["Filled From"] if filled else [])],
                 rows    = [
                     [
-                        f"`{name}`",
-                        f"*{Table.cell(declared[name].description)}*",
-                        declared[name].metadata["source"]
+                        f"`{column['name']}`",
+                        f"*{Table.cell(told[column['name']])}*",
+                        *([column["filled"]] if filled else [])
                     ]
-                    for name in self.model.columns()
+                    for column in listed
                 ]
             )
         )
@@ -108,7 +148,7 @@ class Identity(BaseModel, extra="forbid", frozen=True):
     """
 
     faces   : Faces   = Field(default_factory=Faces)
-    page    : Path    = Path("docs/pages/reference/identity.md")
+    page    : Path    = Path("docs/pages/identity/index.md")
     palette : Palette = Field(default_factory=Palette.shipped)
     title   : Title   = Field(default_factory=Title.measured)
 
@@ -328,21 +368,22 @@ class Record(BaseModel, extra="forbid", frozen=True):
         )
 
 
-class Records(BaseModel, extra="forbid", frozen=True):
+class Records(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    Every service record the site documents, in the alphabetical order
-    `inspect.getmembers` lists them in.
+    Every service record the site documents, the gauge services' records
+    first, each module's in the alphabetical order `inspect.getmembers`
+    lists them in.
     """
 
     records: list[Record]
+    """
+    Each record the records page sets out.
+    """
 
-    @property
-    def fields(self) -> dict[str, dict[str, str]]:
-        """
-        Names each record's fields beside the type each holds, which
-        `docs:render` writes to the JSON file the front page reads.
-        """
-        return {record.model.__name__: record.fields for record in self.records}
+    page: Path = Path("docs/pages/data/records.md")
+    """
+    The page that sets the records out.
+    """
 
     @property
     def sections(self) -> str:
@@ -354,15 +395,18 @@ class Records(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def documented(cls) -> Self:
         """
-        Gathers each record in `tidemark.gauges.schemas` that carries fields
-        and that no other record extends.
+        Gathers each record that reads a service's response, in
+        `tidemark.gauges.schemas`, `tidemark.swot.schemas`, and
+        `tidemark.swot.aviso`, that carries fields and that no other record
+        extends.
         """
         return cls(
             records = [
                 Record(model=model)
-                for _, model in getmembers(schemas, isclass)
-                if issubclass(model, BaseModel)
-                and model.__module__ == schemas.__name__
+                for module in (gauges, swot, aviso)
+                for _, model in getmembers(module, isclass)
+                if issubclass(model, Retrieved)
+                and model.__module__ == module.__name__
                 and model.model_fields
                 and not model.__subclasses__()
             ]

@@ -4,7 +4,7 @@ import * as schemas from './schemas.ts'
 import * as svg     from '../svg.ts'
 
 /**
- * Where the reading order's staff stands once the page has laid it out, as
+ * Where First Soundings' staff stands once the page has laid it out, as
  * the top edge of each section's row, where its graduation runs and the water
  * rests, how tall a line of a section's question stands, how far across the
  * graduations run to clear the numbers, where the datum stands, and how wide
@@ -19,7 +19,7 @@ export interface Laid {
 }
 
 /**
- * Where the water behind the reading order stands, how fast it moves, and how
+ * Where the water behind First Soundings stands, how fast it moves, and how
  * fast that motion is changing, each in the units of the page it is drawn on.
  */
 export interface Level {
@@ -29,7 +29,7 @@ export interface Level {
 }
 
 /**
- * How the reading order's surface stands at one moment, as how many seconds the
+ * How First Soundings' surface stands at one moment, as how many seconds the
  * swells have drifted, how tall they stand, how far along their cycle a line
  * runs, how far the surface tilts, and how wide it runs.
  */
@@ -55,7 +55,7 @@ export interface Waterline {
 }
 
 /**
- * The surface of the reading order's water at a place, as the sum of its
+ * The surface of First Soundings' water at a place, as the sum of its
  * swells drifting with the clock, tilted across the width it runs.
  */
 function swelled(x: number, at: Swelling, rise: schemas.Rise): number {
@@ -91,7 +91,7 @@ export function risen(
 }
 
 /**
- * The reading order's staff as the page has laid it out, meaning its rail, a
+ * First Soundings' staff as the page has laid it out, meaning its rail, a
  * graduation every step of a line of a section's question from the datum up to
  * the last section's top edge, less the one each section's own graduation
  * stands on, and the datum across the whole width. Every section spans whole
@@ -114,7 +114,19 @@ export function ruling(
 }
 
 /**
- * The reading order's water at one moment. The swells stand taller the faster
+ * Raises the shortest of the staff's rows to one height, in whole lines, until
+ * the rows together run at least `least` lines, so the rungs over the raised
+ * rows stand evenly apart, and leaves every row as it is where they already run
+ * that far.
+ */
+export function spread(lines: readonly number[], least: number): number[] {
+  const raised = (even: number): number[] => lines.map(one => Math.max(one, even))
+  const total  = (even: number): number => raised(even).reduce((sum, one) => sum + one, 0)
+  return raised(svg.range(0, least, 1).find(even => total(even) >= least) ?? least)
+}
+
+/**
+ * First Soundings' water at one moment. The swells stand taller the faster
  * the water moves and the surface tilts with its acceleration, so the water is
  * choppy while it rises and calms as it settles, and the body fills down to
  * the datum at `floor`.

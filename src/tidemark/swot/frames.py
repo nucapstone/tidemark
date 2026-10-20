@@ -124,7 +124,7 @@ def cycled() -> Any:
     holds as a global attribute.
     """
     return sourced(
-        description = "The number of the cycle",
+        description = "Which repeat of SWOT's ground track a row comes from",
         kind        = Held.ATTRIBUTE
     )
 
@@ -169,7 +169,7 @@ def numbered() -> Any:
     holds as a global attribute.
     """
     return sourced(
-        description = "The number of the pass within its cycle",
+        description = "Which pass a row comes from, a number it keeps every cycle",
         kind        = Held.ATTRIBUTE
     )
 
@@ -364,10 +364,10 @@ class HeightSchema(PartSchema):
 
 class SampleSchema(HeightSchema):
     """
-    The samples table of the Expert file, on its 2 km grid, holding every
-    column `HeightSchema` declares beside the terms of each correction
-    the product applies to an anomaly, the flags of rain and ice, and the
-    significant wave height.
+    The samples table of the Expert file, on its 2 km grid, holding where
+    and when each sample was measured, its two heights, and their quality
+    beside the terms of each correction the product applies to an anomaly,
+    the flags of rain and ice, and the significant wave height.
     """
 
     dac: float = measured(
@@ -439,8 +439,9 @@ def carried(name: str) -> Any:
 class UnsmoothedSampleSchema(HeightSchema):
     """
     The samples table of the Unsmoothed file, on its grid of 250 meters,
-    holding every column `HeightSchema` declares across both half swaths,
-    beside the anomaly the file computes from `ssh_karin_2` and its flag.
+    holding where and when each sample was measured, its two heights, and
+    their quality across both half swaths, beside the anomaly the file
+    computes from `ssh_karin_2` and its flag.
 
     JPL D-56407 gives the Unsmoothed file none of the terms of the
     corrections it applies to the anomaly, so each column `carried` declares

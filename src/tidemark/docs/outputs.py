@@ -8,7 +8,8 @@ disk has drifted from what it renders:
 - `Footnotes`, the footnote definitions of a Markdown file
 - `Layout`, a JSON file written by hand
 
-`Table` beside them writes every table the task renders.
+`Table` beside them writes every table the task renders, and `Bullets` the
+list of items a region names.
 """
 
 from abc             import abstractmethod
@@ -24,6 +25,22 @@ from typing          import Self
 from tidemark.citations.pages   import Page
 from tidemark.citations.schemas import Bibliography
 from tidemark.repo.schemas      import Finding
+
+
+class Bullets(BaseModel, extra="forbid", frozen=True):
+    """
+    A Markdown list of the items a region names, built from one line per
+    item.
+    """
+
+    items: list[str]
+
+    def __str__(self) -> str:
+        """
+        Writes the list as Markdown, one item to a line, naming each item
+        once in the order it first appears.
+        """
+        return "\n".join(f"- {item}" for item in dict.fromkeys(self.items))
 
 
 class Output(BaseModel, extra="forbid", frozen=True):

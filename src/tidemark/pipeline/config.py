@@ -63,8 +63,8 @@ class Quality(StrEnum):
                 )
             case Quality.GOOD:
                 return (
-                    "A flag of 0, the band the handbook names as the one a reader "
-                    "would normally use."
+                    "A flag of 0, the band the mission's user handbook, JPL "
+                    "D-109532, names as the one a reader would normally use."
                 )
             case Quality.SUSPECT:
                 return (
@@ -81,10 +81,19 @@ class Quality(StrEnum):
         Returns:
             The band as text, empty wherever the flag holds nothing.
         """
-        return col(flag).cut(
+        return col(flag).bin_intervals(
             [0, 2**30 - 1, 2**31 - 1],
-            labels = [cls.GOOD, cls.SUSPECT, cls.DEGRADED, cls.BAD]
+            labels       = cls.ranked(),
+            right_closed = True
         ).cast(String)
+
+    @classmethod
+    def ranked(cls) -> list[Self]:
+        """
+        Orders the bands from good to bad, the order the values of the
+        quality flag rise through.
+        """
+        return [cls.GOOD, cls.SUSPECT, cls.DEGRADED, cls.BAD]
 
 
 def to_kebab(field: str) -> str:
@@ -289,10 +298,12 @@ class PipelineConfig(
 
     collection_variant: Variant = Variant.EXPERT
     """
-    The file each pass is read from, among the four the collection holds
-    for every pass. The default is the Expert file, which carries every
-    variable the Basic and WindWave files hold beside the terms of each
-    correction applied to it.
+    The file of the four the collection holds that a Level 2 fetch reads
+    for every pass ahead of the Unsmoothed file, or the Unsmoothed file
+    alone where this setting names it, and from whose parts the `tracks`
+    step reads each nadir track. The default is the Expert file, which
+    carries every variable of the Basic and WindWave files beside the
+    terms of each correction applied to it.
     """
 
     collection_version: Identifier = "D"
@@ -310,7 +321,8 @@ class PipelineConfig(
     quality_flag: Quality = Quality.GOOD
     """
     A quality band of a SWOT sample's height, `good` by default, which the
-    handbook names as the band a reader would normally use.
+    mission's user handbook, JPL D-109532, names as the band a reader would
+    normally use.
     """
 
     radius_m: Meters = 5000
@@ -320,11 +332,11 @@ class PipelineConfig(
 
     reach_m: Meters = 50_000
     """
-    The distance in meters from a gauge within which a fetch keeps a SWOT
-    sample of a file on the 2 km grid, which bounds `radius_m`. The default
-    of 50,000 meters is the radius Vega-Gimenez and colleagues settled on
-    after testing radii out to 100 km, since the smallest differences from
-    the gauges fell between 40 and 60 km.
+    The distance in meters from a gauge within which a fetch keeps the SWOT
+    samples of a file on the 2 km grid, bounding `radius_m`. The default of
+    50,000 meters is the radius Vega-Gimenez and colleagues kept after
+    testing radii out to 100 km, since the smallest differences from the
+    gauges fell between 40 and 60 km.
     """
 
     reference: Reference = Reference.NAVD88
@@ -335,13 +347,13 @@ class PipelineConfig(
 
     unsmoothed_reach_m: Meters = 50_000
     """
-    The distance in meters from a gauge within which a fetch keeps a SWOT
-    sample of a file on the 250 meter grid, meaning PO.DAAC's Level 2
-    Unsmoothed file and AVISO's Level 3 Unsmoothed product, which bounds
+    The distance in meters from a gauge within which a fetch keeps the SWOT
+    samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2
+    Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding
     `radius_m` as well. The default of 50,000 meters is the radius
-    Vega-Gimenez and colleagues took their median within for this product as
-    for the 2 km one, where a pass counted only if it held valid data within
-    10 km.
+    Vega-Gimenez and colleagues took their median within for this product
+    as for the 2 km one, counting a pass only where it held valid data
+    within 10 km.
     """
 
     @classmethod

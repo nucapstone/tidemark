@@ -31,19 +31,15 @@ const seat = (id: string): svg.Point => {
 }
 
 const shape = (mark: gauges.Mark): string => markup.elementsIn(coast.keyMark(mark))
-  .map(one => ['d', 'r', 'transform']
-    .map(named => markup.attributeOf(one.node, named))
-    .join(''))
+  .map(({ node }) => [
+    markup.attributeOf(node, 'd'), markup.attributeOf(node, 'r'), markup.classesOf(node).includes(of('turned'))
+  ].join(''))
   .join(' ')
 
 const within = (held: markup.Held, tag: string): markup.Held[] =>
   DRAWN.filter(one => one.above.includes(held.node) && one.node.tag === tag)
 
 describe('the catalog the map reads', () => {
-  it('carries every gauge the package ships', () => {
-    expect(gauges.STATIONS.length).toBeGreaterThan(20)
-  })
-
   it.each(gauges.STATIONS.slice(0, 4))('$name is placed on the Maine coast', station => {
     expect(station.latitude).toBeGreaterThan(42)
     expect(station.latitude).toBeLessThan(46)

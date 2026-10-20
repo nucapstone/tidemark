@@ -1,8 +1,8 @@
 """
 Declares the station catalog as the first steps of the analysis graph,
-which `tidemark run` computes. One step reads the catalog, a second returns
-the whole table, and the other two return the anchors and the targets,
-which `docs/pages/sources/coverage.md` tells apart. Each table step
+which `tidemark run` computes. One step reads the catalog, a second
+returns the whole table, and the other two return the anchors and the
+targets, which `docs/pages/methods/graph.md` tells apart. Each table step
 carries `checked`, which holds its table to the `StationSchema` its return
 annotation names.
 """

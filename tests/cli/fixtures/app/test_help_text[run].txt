@@ -4,8 +4,11 @@ Computes every analysis step, or only the steps named on the command line, and
 records the settings and the revision of the code that computed them under      
 data/runs/, which mise run data:browse opens.                                   
 
-Prints one line for each name the graph declares no step for, beside a line     
-naming the steps it does declare, and exits 1 without computing or recording    
+Closes on the run's directory beside the time the command took, over a ledger   
+counting the steps it computed and the tables it saved into the run's directory.
+
+Prints a failure line for each name the graph declares no step for, over a line 
+listing the steps it does declare, and exits 1 without computing or recording   
 anything.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
@@ -20,13 +23,16 @@ anything.
 │                              each pass and lists passes that the collection  │
 │                              of each file alone leaves out. [default:        │
 │                              SWOT_L2_LR_SSH_D]                               │
-│ --collection-variant CHOICE  The file each pass is read from, among the four │
-│                              the collection holds for every pass. The        │
-│                              default is the Expert file, which carries every │
-│                              variable the Basic and WindWave files hold      │
-│                              beside the terms of each correction applied to  │
-│                              it. [choices: basic, expert, unsmoothed,        │
-│                              windwave] [default: expert]                     │
+│ --collection-variant CHOICE  The file of the four the collection holds that  │
+│                              a Level 2 fetch reads for every pass ahead of   │
+│                              the Unsmoothed file, or the Unsmoothed file     │
+│                              alone where this setting names it, and from     │
+│                              whose parts the tracks step reads each nadir    │
+│                              track. The default is the Expert file, which    │
+│                              carries every variable of the Basic and         │
+│                              WindWave files beside the terms of each         │
+│                              correction applied to it. [choices: basic,      │
+│                              expert, unsmoothed, windwave] [default: expert] │
 │ --collection-version STR     The version of the collection that Earthdata    │
 │                              publishes, which the granule search sends       │
 │                              beside the collection's name. PO.DAAC ends each │
@@ -35,17 +41,18 @@ anything.
 │ --min-coast-distance-m INT   A distance in meters from the nearest coast,    │
 │                              zero by default. [default: 0]                   │
 │ --quality-flag CHOICE        A quality band of a SWOT sample's height, good  │
-│                              by default, which the handbook names as the     │
-│                              band a reader would normally use. [choices:     │
-│                              bad, degraded, good, suspect] [default: good]   │
+│                              by default, which the mission's user handbook,  │
+│                              JPL D-109532, names as the band a reader would  │
+│                              normally use. [choices: bad, degraded, good,    │
+│                              suspect] [default: good]                        │
 │ --radius-m INT               A search radius in meters around a gauge, 5,000 │
 │                              meters by default. [default: 5000]              │
 │ --reach-m INT                The distance in meters from a gauge within      │
-│                              which a fetch keeps a SWOT sample of a file on  │
-│                              the 2 km grid, which bounds radius_m. The       │
+│                              which a fetch keeps the SWOT samples of a file  │
+│                              on the 2 km grid, bounding radius_m. The        │
 │                              default of 50,000 meters is the radius          │
-│                              Vega-Gimenez and colleagues settled on after    │
-│                              testing radii out to 100 km, since the smallest │
+│                              Vega-Gimenez and colleagues kept after testing  │
+│                              radii out to 100 km, since the smallest         │
 │                              differences from the gauges fell between 40 and │
 │                              60 km. [default: 50000]                         │
 │ --reference CHOICE           A height reference, NAVD 88 by default, the     │
@@ -53,14 +60,14 @@ anything.
 │                              which sits on mean lower low water. [choices:   │
 │                              ellipsoid, navd88] [default: navd88]            │
 │ --unsmoothed-reach-m INT     The distance in meters from a gauge within      │
-│                              which a fetch keeps a SWOT sample of a file on  │
-│                              the 250 meter grid, meaning PO.DAAC's Level 2   │
-│                              Unsmoothed file and AVISO's Level 3 Unsmoothed  │
-│                              product, which bounds radius_m as well. The     │
-│                              default of 50,000 meters is the radius          │
+│                              which a fetch keeps the SWOT samples of a file  │
+│                              on the 250 meter grid, meaning PO.DAAC's Level  │
+│                              2 Unsmoothed file and AVISO's Level 3           │
+│                              Unsmoothed product, bounding radius_m as well.  │
+│                              The default of 50,000 meters is the radius      │
 │                              Vega-Gimenez and colleagues took their median   │
 │                              within for this product as for the 2 km one,    │
-│                              where a pass counted only if it held valid data │
+│                              counting a pass only where it held valid data   │
 │                              within 10 km. [default: 50000]                  │
 │ --verbose                    Print the log lines the analysis steps write to │
 │                              standard error. [default: False]                │

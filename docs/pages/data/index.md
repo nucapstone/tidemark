@@ -1,0 +1,50 @@
+# Data
+
+A page in this section says where each kind of data the comparison reads comes from, how ***Tidemark*** fetches and keeps it, and what each column it keeps holds.
+
+Each of the three lengths [The Unsurveyed Gauge](../background/network.md#the-height-from-orbit) adds up as $h + d = z$ comes from data of its own. The SWOT samples of the Level 2 files give the height of the sea surface above the WGS 84 ellipsoid, the satellite's reading of *h* before it is brought onto NAVD 88, whereas the [Level 3 samples](swot.md#level-3-s-differences) give its anomaly beside the terms that add back to it. Each gauge's series gives the water surface elevation above NAVD 88 its network publishes, or at Bar Harbor above [mean lower low water](series.md#a-noaa-station-s-reading), from which the distance *d* follows through the Hohonu dashboard's [flood thresholds](stations.md#the-surveyed-elevation). The station catalog keeps a column for *z*, the elevation a survey establishes for a sensor.
+
+The table below names each kind of data the project keeps, the side of the comparison it serves, and how a clone comes to hold it, written from the declaration in `tidemark.docs.holdings` by [`mise run docs:render`](../reproduce/tasks.md#docs).
+
+<!-- tidemark-holdings -->
+
+| **Data** | **Side** | **How a Clone Holds It** |
+|---|---|---|
+| [The station catalog](stations.md) | Gauge | *Ships with the clone in `src/tidemark/gauges/`, rebuilt by [`mise run data:catalog`](../reproduce/tasks.md#data), and [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) compares it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard* |
+| [Each gauge's series](series.md) | Gauge | *Fetched into `data/gauges/` from the NERACOOS ERDDAP and NOAA CO-OPS by [`mise run data:fetch:gauges`](../reproduce/tasks.md#data)* |
+| [The SWOT passes](swot.md) | Satellite | *Fetched into `data/swot/` from PO.DAAC by [`mise run data:fetch:swot`](../reproduce/tasks.md#data), with a free NASA Earthdata login, which [`mise run data:login:earthdata`](../reproduce/tasks.md#data) saves, and from AVISO by [`mise run data:fetch:swot l3`](../reproduce/tasks.md#data), with a free AVISO+ login, which [`mise run data:login:aviso`](../reproduce/tasks.md#data) saves* |
+| [The pass schedule](../methods/schedule.md) | Satellite | *Ships with the clone in `src/tidemark/swot/` as tables computed from the SWOT passes a fetch keeps, rebuilt by [`mise run data:schedule`](../reproduce/tasks.md#data), and [`mise run data:schedule -- --check`](../reproduce/tasks.md#data) compares them with a rebuild* |
+
+<!-- /tidemark-holdings -->
+
+## The Shared Key
+
+Three columns join one table to another, each named the same way in every table carrying it, so a gauge's rows in one table meet its rows in the next, and each table on the pages below marks them as a shared key rather than describing them again.
+
+<!-- tidemark-joins -->
+
+| **Column** | **Holds** |
+|---|---|
+| `station` | *Which gauge a row is about, named as the station catalog files it* |
+| `cycle_number` | *Which repeat of SWOT's ground track a row comes from* |
+| `pass_number` | *Which pass a row comes from, a number it keeps every cycle* |
+
+<!-- /tidemark-joins -->
+
+## The Data Directory
+
+Each source's files, and the record of each run, sit in their own directory under `data/`, which git ignores, so nothing a fetch writes, the stakeholder shares, or a run records enters the repository. [`mise run data:clean`](../reproduce/tasks.md#data) clears what a fetch left behind there and keeps `data/provided/` and `data/runs/`.
+
+A file the stakeholder shares reaches a clone by hand rather than through a fetch, requested from the authors and placed under `data/provided/`, which `mkdir -p data/provided` creates in a fresh clone. A gauge's series takes the form [The Stakeholder's Series](series.md#the-stakeholder-s-series) sets out.
+
+## The Pages
+
+[Inside the Station Catalog](stations.md) follows the table of every gauge back to the services behind it, and the first steps of [The Analysis Graph](../methods/graph.md#anchors-and-targets) read its anchors and its targets.
+
+[The Gauge Series](series.md) then follows each of those gauges' water levels from the service that publishes them into one table.
+
+[The Satellite Passes](swot.md) follows each SWOT pass near a gauge from PO.DAAC and AVISO into a table of samples for each of the three products it keeps, and [The Pass Schedule](../methods/schedule.md#distance-across-the-swath) measures each gauge's place across the swath from its nadir tracks.
+
+[The Service Records](records.md) closes the section on the record each service answers in, for a reader adding a source.
+
+Each kind of data brings an error of its own into the comparison, and [Studies](../studies/index.md) sets out how other teams have measured and worked around each place one can enter.

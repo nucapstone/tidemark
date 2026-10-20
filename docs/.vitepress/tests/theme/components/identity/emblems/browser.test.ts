@@ -33,11 +33,11 @@ describe('a browser window open on the site', () => {
   })
 
   test('names the page the reader is on in its address bar once the page is mounted', async () => {
-    browser().setURL('https://tidemark.fyi/reference/identity')
+    browser().setURL('https://tidemark.fyi/identity/')
     const drawing = drawn()
     const said    = () => [drawing.find('.tm-browser-host').text(), drawing.find('.tm-browser-route').text()]
     expect(said()).toStrictEqual(['', ''])
     await nextTick()
-    expect(said()).toStrictEqual(['tidemark.fyi', '/reference/identity'])
+    expect(said()).toStrictEqual(['tidemark.fyi', '/identity/'])
   })
 })

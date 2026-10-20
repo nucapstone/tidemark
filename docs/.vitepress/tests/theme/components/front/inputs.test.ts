@@ -1,8 +1,18 @@
 // @vitest-environment happy-dom
-import { mount }            from '@vue/test-utils'
-import { describe, expect } from 'vitest'
-import { h }                from 'vue'
+import { mount }                from '@vue/test-utils'
+import { describe, expect, vi } from 'vitest'
+import { h }                    from 'vue'
 
+/**
+ * VitePress resolves an address against the site's own base only inside a
+ * build.
+ */
+vi.mock('vitepress', async original => ({
+  ...await original<object>(),
+  withBase: (path: string) => `/under${path}`
+}))
+
+import { HOLDINGS }       from '../../../../lib/shared/holdings.ts'
 import { INPUTS, inputs } from '../../../../theme/components/front/inputs.ts'
 import { test }           from '../../../common/mounting.ts'
 
@@ -17,27 +27,35 @@ describe('the inputs', () => {
       .toStrictEqual(INPUTS.map(input => input.stamps))
   })
 
+  test('names every kind of data the Data overview’s table names, beside the stakeholder', () => {
+    expect(INPUTS.map(input => input.title).toSorted())
+      .toStrictEqual([...HOLDINGS.map(holding => holding.name), 'The stakeholder'].toSorted())
+  })
+
   test('stands every card on a bubble of its own', () => {
     expect(cards.findAll('.tm-input').every(card => card.classes('tm-bubble'))).toBe(true)
   })
 
-  test('sets the two readings the sum adds wider than the rest', () => {
+  test('sets the two readings the sum adds wider than the rest, ahead of them', () => {
     expect(cards.findAll('.tm-input-adds .tm-input-title').map(title => title.text()))
-      .toStrictEqual(['SWOT, through NASA Earthdata', 'The GMRI and NERACOOS gauges'])
+      .toStrictEqual(["Each gauge's series", 'The SWOT passes'])
+    expect(INPUTS.slice(0, 2).every(input => input.adds)).toBe(true)
   })
 
-  test('links each source it names to the address its glossary entry cites', () => {
+  test('links each kind of data to the page that explains it', () => {
     expect(cards.findAll('.tm-input-title a').map(link => [link.text(), link.attributes('href')]))
       .toStrictEqual([
-        ['NASA Earthdata', 'https://search.earthdata.nasa.gov/'],
-        ['GMRI', 'https://gmri.org/'],
-        ['NERACOOS', 'https://neracoos.org/'],
-        ['NOAA', 'https://tidesandcurrents.noaa.gov/']
+        ["Each gauge's series", '/under/data/series'],
+        ['The SWOT passes',     '/under/data/swot'],
+        ['The station catalog', '/under/data/stations'],
+        ['The pass schedule',   '/under/methods/schedule']
       ])
   })
 
-  test('stamps the anchor gauges once for each agency', () => {
-    expect(INPUTS[3]!.stamps).toStrictEqual(['NOAA · Public API', 'USGS · Public ERDDAP'])
+  test('stamps a kind a fetch writes with each way it reaches its services, once each, and one the clone ships as shipped', () => {
+    expect(INPUTS.map(input => input.stamps)).toStrictEqual([
+      ['Public ERDDAP', 'Public API'], ['Free account'], ['Shipped'], ['Shipped'], ['By hand']
+    ])
   })
 
   test.each(INPUTS)('says what $title provides in a full sentence', input => {

@@ -34,7 +34,7 @@ A subagent started with `isolation: worktree` gets a worktree branched from `mai
 
 ```bash
 S=$(mktemp -d /tmp/tidemark-<issue>-graybeard-<lens>.XXXXXX)
-git clone --mirror --quiet "$HOME/Documents/Projects/tidemark/.bare" "$S/mirror"
+git clone --mirror --quiet "$HOME/Projects/tidemark/.bare" "$S/mirror"
 git -C "$S/mirror" fetch --quiet https://github.com/nucapstone/tidemark.git '+refs/heads/*:refs/remotes/origin/*'
 mkdir "$S/tree" && git -C "$S/mirror" archive <sha> | tar -xf - -C "$S/tree"
 cd "$S/tree" && git init -q && git add -A
@@ -77,7 +77,7 @@ git -C "$S/mirror" merge-tree --write-tree --name-only <sha> "origin/<head>"
 
 ## Step 4: Report
 
-List the findings most severe first, each in the shape below and the whole report within about 1,500 words:
+List the findings most severe first, each in the shape below, keeping each to what the build needs to apply the fix or put the decision to the user:
 
 ````
 #### N. `path/to/file:line`, HIGH | MEDIUM | LOW, <label>

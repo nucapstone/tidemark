@@ -12,7 +12,6 @@ type Site = readonly gauges.Station[]
 
 const FACTS   = ['operator', 'vendor', 'sensor', 'datum', 'retired'] as const
 const SITES   = gauges.sites()
-const SITE_OF = new Map(SITES.flatMap(site => site.map(one => [one.station, site] as const)))
 
 const degrees = (station: gauges.Station): string =>
   `${Math.abs(station.latitude).toFixed(4)}° N, ${Math.abs(station.longitude).toFixed(4)}° W`
@@ -34,7 +33,7 @@ export const gaugeMarks = (): Named[] => gauges.KEY.map(one => ({
 const key = (): VNode => markKey('tm-chart-key', gaugeMarks())
 
 const listed = (values: readonly (string | null)[]): string | null =>
-  [...new Set(values.filter(one => one !== null).map(gauges.spelled))].join(', ') || null
+  [...new Set(values.filter(one => one !== null).map(capitalize))].join(', ') || null
 
 /**
  * What the chart says under itself before a reader points at a gauge, which
@@ -86,7 +85,7 @@ export const CoastMap = defineComponent({
       const at = reaching(event.target, 'station')
       if (!at) return
       card.hold()
-      const site = SITE_OF.get(at.dataset.station!)
+      const site = gauges.SITE_OF.get(at.dataset.station!)
       if (at === card.mark.value || !site) return
       card.open(site, at)
     }

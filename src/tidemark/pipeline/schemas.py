@@ -40,12 +40,12 @@ class CachedStep(BaseModel, extra="ignore", frozen=True):
         """
         Finds the file holding the result.
 
-        For a step saved in a particular file format, such as Parquet,
-        Hamilton writes the result to a file named for the fingerprint
-        with that format's extension, and keeps in the file named for the
-        fingerprint alone only the instructions for reading it back. The
-        file with the extension is returned wherever one exists, and the
-        plain file otherwise.
+        For a step whose `@cache(format=...)` names an adapter, such as
+        `polars_parquet`, Hamilton writes the result to a file named for the
+        fingerprint with the adapter's name as its extension, and keeps in
+        the file named for the fingerprint alone only the instructions for
+        reading it back. The file with the extension is returned wherever
+        one exists, and the plain file otherwise.
         """
         return next(
             self.directory.glob(f"{self.fingerprint}.*"),
@@ -101,12 +101,14 @@ class DeclaredStep(BaseModel, extra="forbid", frozen=True):
     @staticmethod
     def summarized(docstring: str | None) -> str:
         """
-        Joins the opening paragraph of `docstring` into one line without its
-        closing full stop, which the site's drawing shows for a step and the
-        records page opens each record's section on.
+        Joins the opening paragraph of `docstring` into one line without
+        its closing period, which the site's drawing shows for a step, the
+        records page opens each record's section on, and each page listing
+        a table's columns writes for each column and each table of the pass
+        schedule.
 
         The split is on the blank line the formatter leaves after the
-        summary rather than on a full stop, which an abbreviation inside the
+        summary rather than on a period, which an abbreviation inside the
         summary would otherwise cut the line at.
 
         Returns:

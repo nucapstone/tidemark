@@ -1,11 +1,12 @@
 import { type PropType, type VNode, defineComponent, h } from 'vue'
 
-import { ICONED, LANED, LIGHTS } from '../../../../lib/shared/gauges/lanes/icons.ts'
-import type { Stop }             from '../../../../lib/shared/gauges/lanes/route.ts'
-import { askable }               from '../../../../lib/shared/gauges/lanes/situation.ts'
-import * as steps                from '../../../../lib/shared/gauges/lanes/steps.ts'
-import { inline }                from '../../../inline.ts'
-import type { Reading }          from './reading.ts'
+import { LANED }         from '../../../../lib/shared/gauges/lanes/icons.ts'
+import type { Stop }     from '../../../../lib/shared/gauges/lanes/route.ts'
+import { askable }       from '../../../../lib/shared/gauges/lanes/situation.ts'
+import * as steps        from '../../../../lib/shared/gauges/lanes/steps.ts'
+import { inline }        from '../../../inline.ts'
+import { glyph, iconed } from '../glyph.ts'
+import type { Reading }  from './reading.ts'
 
 /**
  * A question's two answers down the right end of its card, the one taken
@@ -24,16 +25,6 @@ function answers(stop: Stop, reading: Reading): VNode {
     }, yes ? 'YES' : 'NO')
   }))
 }
-
-/**
- * An icon drawn inline beside the words it heads, with a server's lights
- * where it carries them.
- */
-const glyph = (d: string, lit = false): VNode => h('svg', {
-  'aria-hidden' : 'true',
-  'class'       : 'tm-lanes-glyph',
-  'viewBox'     : '-8 -8 16 16'
-}, [h('path', { d }), lit ? h('path', { class: 'tm-lanes-lights', d: LIGHTS }) : null])
 
 /**
  * One step of the route under the name of its lane, as a card bordered in the
@@ -55,7 +46,7 @@ function stopped(stop: Stop, index: number, reading: Reading): VNode {
       steps.NAMED[step.where]
     ]),
     h('div', { class: 'tm-lanes-card' }, [
-      glyph(ICONED[step.icon], step.icon === 'server'),
+      iconed(step.icon),
       h('span', { class: 'tm-lanes-said' }, inline(step.lines.join(' '))),
       step.kind === 'ask' ? answers(stop, reading) : null
     ])

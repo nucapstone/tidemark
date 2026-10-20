@@ -5,9 +5,10 @@ kept, meaning how many passes cover each gauge, when each cycle began, where
 each gauge sits across every pass that runs within 60 km of it, the ground track
 of each of those passes, and every look due at each gauge.                      
 
-A rebuild prints a line naming how many looks were due and how many of them the 
-fetched passes hold. Where the fetch has kept no pass, it prints a line saying  
-so and exits 1 without writing anything.
+A rebuild closes on the folder it wrote beside the time the command took, over a
+ledger naming each table's file, how many rows it holds, what one row is, and a 
+note read from the table. Where the fetch has kept no pass, it prints a failure 
+line saying so and exits 1 without writing anything.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --check    Computes the schedule without writing it, prints one line for     │

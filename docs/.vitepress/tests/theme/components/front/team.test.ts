@@ -10,13 +10,15 @@ const FRONT = vi.hoisted((): Record<string, unknown> => ({}))
  */
 vi.mock('vitepress', () => ({ useData: () => ({ frontmatter: { value: FRONT } }) }))
 
-import { frontPage }             from '../../../../lib/config/front-page.ts'
 import authors                   from '../../../../lib/rendered/authors.json' with { type: 'json' }
+import { FRONT_PAGE }            from '../../../../lib/shared/site/constants.ts'
 import { FRONT_KEY, type Front } from '../../../../lib/shared/site/content-schemas.ts'
 import { PARTNERS, Team }        from '../../../../theme/components/front/team.ts'
+import { built }                 from '../../../common/front.ts'
 import { test }                  from '../../../common/mounting.ts'
+import { markdownOf }            from '../../../common/pages.ts'
 
-Object.assign(FRONT, frontPage(import.meta.url, ''))
+Object.assign(FRONT, built().frontmatter)
 
 describe('the team', () => {
   const team = mount(Team, { slots: { default: () => h('p', { class: 'said' }, 'Advised by a professor.') } })
@@ -46,9 +48,11 @@ describe('the team', () => {
       .toStrictEqual(PARTNERS.map(one => one.name.join('')))
   })
 
-  test('links each partner’s disk to the place it names, and a partner with no address to none', () => {
+  test('links each partner’s disk to the address the section’s own words link that partner by', () => {
+    const [, words] = markdownOf(FRONT_PAGE).split('## The Team')
     expect(team.findAll('.tm-team-partner').map(link => link.attributes('href')))
       .toStrictEqual(PARTNERS.map(one => one.href))
+    expect(PARTNERS.filter(one => !words!.includes(`](${one.href})`))).toStrictEqual([])
   })
 
   test('stands the disk and the partners’ disks straight over the water, on no bubble', () => {

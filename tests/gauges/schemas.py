@@ -46,6 +46,7 @@ from tidemark.gauges.schemas import (
     HohonuStation,
     Positioned
 )
+from tidemark.gauges.vendors import Vendor
 from tidemark.geodesy.datums import Datum
 
 
@@ -406,6 +407,35 @@ def test_a_dataset_naming_no_elevation_is_still_asked_for_one():
     assert variables.series == ["navd88_meters", "time"]
 
 
+def test_a_dataset_takes_its_standing_and_its_column_from_its_vendor(vendor: Vendor):
+    """
+    Asserts that a gauge whose dataset id opens on a declared prefix, in any
+    case, reads as declared, reads as an anchor exactly where its vendor is
+    declared one, and files the vendor under the prefix lowercased, as the
+    `vendor` column holds it.
+    """
+    dataset = erddap_dataset(f"{vendor.prefix.upper()}_tide_ME_X", "Rockland, ME")
+
+    assert (dataset.declared, dataset.anchor, dataset.row["vendor"]) == (
+        True, vendor.anchor, vendor.prefix
+    )
+
+
+def test_a_dataset_under_an_undeclared_prefix_is_undeclared_and_names_no_vendor():
+    """
+    Asserts that a dataset whose prefix no vendor is declared under reads
+    as undeclared, which is how the catalog tells the gauges it leaves out
+    from those it writes, and that asking for its vendor raises rather than
+    reading it as any vendor.
+    """
+    dataset = erddap_dataset("acme_tide_ME_X", "Rockland, ME")
+
+    assert not dataset.declared
+
+    with raises(KeyError, match="acme"):
+        dataset.vendor
+
+
 @mark.parametrize(
     "record, expected",
     [
@@ -447,34 +477,25 @@ def test_every_position_reads_longitude_first(
 
 
 @mark.parametrize(
-    "identifier, title, expected",
+    "suffix",
     [
-        param(
-            "Hohonu_tide_ME_X",
-            "Maine Maritime Museum, Bath, Maine Hohonu tide gauge",
-            "Maine Maritime Museum, Bath, Maine",
-            id = "hohonu"
-        ),
-        param(
-            "Greenstream_tide_ME_X",
-            "Apprenticeshop, Rockland, ME Greenstream tide gauge",
-            "Apprenticeshop, Rockland, ME",
-            id = "greenstream"
-        ),
-        param("Hohonu_tide_ME_X", "Bowdoinham, ME", "Bowdoinham, ME", id="no-suffix")
+        param(" {} tide gauge", id="tide-gauge"),
+        param(", {} (RADAR) tide gauge", id="sensor"),
+        param("", id="no-suffix")
     ]
 )
-def test_a_place_drops_whichever_maker_the_title_names(
-    expected   : str,
-    identifier : str,
-    title      : str
-):
+def test_a_place_drops_whichever_vendor_the_title_names(suffix: str, vendor: Vendor):
     """
-    Asserts that the place name drops the trailing maker whichever vendor
-    the dataset belongs to, rather than only the one that happens to appear
-    in today's titles.
+    Asserts that the place name drops the vendor the title names, the words
+    after it, and a trailing comma, whichever vendor the dataset belongs to,
+    rather than only the ones that happen to appear in today's titles.
     """
-    assert erddap_dataset(identifier, title).place == expected
+    place = "Maine Maritime Museum, Bath, Maine"
+
+    assert erddap_dataset(
+        f"{vendor.prefix}_tide_ME_X",
+        place + suffix.format(vendor.name)
+    ).place == place
 
 
 def test_a_hohonu_page_without_its_data_element_names_the_address(answering: Answering):
@@ -853,7 +874,7 @@ def test_each_description_sits_on_the_field_it_documents(
     spelling the service itself gives that field. The formatter reorders a
     record's fields without moving the attribute docstrings beneath them, so
     every description can shift onto the field beside it, and `docs:render`
-    would then rewrite the reference page from the shifted declarations,
+    would then rewrite the records page from the shifted declarations,
     leaving no drift for `repo:audit` to report.
     """
     assert says in record.model_fields[field].description
