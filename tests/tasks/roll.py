@@ -254,27 +254,24 @@ def test_a_milestone_github_refuses_to_open_moves_nothing(
             "Milestone 0.5 is open due 2026-10-29 rather than 2026-10-22",
             id = "opened-another-day"
         ),
-        param(
-            {},
-            ["--next", "0.4"],
-            "--next 0.4 names no later version than milestone 0.4",
-            id = "next-released"
-        ),
-        param(
-            {},
-            ["--next", "0.3"],
-            "--next 0.3 names no later version than milestone 0.4",
-            id = "next-earlier"
+        *(
+            param(
+                {},
+                ["--next", title],
+                f"--next {escape(title)} names no later version than milestone 0.4",
+                id = f"next-{title}"
+            )
+            for title in ["0.3", "0.4", "0.4.0"]
         ),
         *(
             param(
                 {},
                 ["--next", title],
-                f"--next {escape(title)} is not a major and a minor version alone, "
-                "such as 1.0",
+                f"--next {escape(title)} is not a major and a minor version, such as "
+                "1.0, or one with a patch as well, such as 1.0.1",
                 id = f"next-{title}"
             )
-            for title in ["1.0.0", "1", "1.0rc1", "1.0.post1", "1.0+local"]
+            for title in ["1", "1.0rc1", "1.0.post1", "1.0+local", "1.0.0.0"]
         )
     ]
 )
@@ -287,12 +284,12 @@ def test_a_rollover_without_a_release_a_date_or_a_later_milestone_sends_nothing(
     words    : list[str]
 ):
     """
-    Asserts that the rollover sends no write where no milestone is open,
-    no release carries the released milestone's version, the next milestone
-    has no date, the next milestone an earlier run opened is due on a day
-    other than the one this run would give it, or `--next` names a version
-    no later than the released milestone's or one that is not a major and a
-    minor version alone.
+    Asserts that the rollover sends no write where no milestone is open, no
+    release carries the released milestone's version, the next milestone has
+    no date, the next milestone an earlier run opened is due on a day other
+    than the one this run would give it, or `--next` names a version no
+    later than the released milestone's or takes a form other than a major
+    and a minor version or one with a patch as well.
     """
     answered(**state)
 
@@ -431,15 +428,18 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             ],
             id = "resumed"
         ),
-        param(
-            {},
-            ["--next", "1.0"],
-            [
-                "publish 0.4.0", "open 1.0, due 2026-10-22, with {opening}",
-                "move 2 open issues and pull requests into 1.0: #99, #64",
-                "close 0.4 with {closing}"
-            ],
-            id = "next"
+        *(
+            param(
+                {},
+                ["--next", given],
+                [
+                    "publish 0.4.0", "open 1.0, due 2026-10-22, with {opening}",
+                    "move 2 open issues and pull requests into 1.0: #99, #64",
+                    "close 0.4 with {closing}"
+                ],
+                id = f"next-{given}"
+            )
+            for given in ["1.0", "1.0.0"]
         ),
         param(
             {},
@@ -452,14 +452,27 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             id = "next-two-digit-minor"
         ),
         param(
-            RESUMED | {"milestones": (RELEASED, NEXT | {"title": "1.0"})},
-            ["--next", "1.0"],
+            {},
+            ["--next", "0.4.1"],
             [
-                "0.4.0 is published", "1.0 is open as milestone 5, due 2026-10-22",
-                "move 1 open issues and pull requests into 1.0: #64",
+                "publish 0.4.0", "open 0.4.1, due 2026-10-22, with {opening}",
+                "move 2 open issues and pull requests into 0.4.1: #99, #64",
                 "close 0.4 with {closing}"
             ],
-            id = "next-resumed"
+            id = "next-patch"
+        ),
+        *(
+            param(
+                RESUMED | {"milestones": (RELEASED, NEXT | {"title": "1.0"})},
+                ["--next", given],
+                [
+                    "0.4.0 is published", "1.0 is open as milestone 5, due 2026-10-22",
+                    "move 1 open issues and pull requests into 1.0: #64",
+                    "close 0.4 with {closing}"
+                ],
+                id = f"next-{given}-resumed"
+            )
+            for given in ["1.0", "1.0.0"]
         )
     ]
 )
@@ -479,7 +492,8 @@ def test_the_plan_names_each_change_the_rollover_sends(
     step an earlier run already took, the date `--due` gives in place of
     a week after the released one, a released milestone with no due date
     included, and the milestone `--next` names in place of the next minor
-    release's, ordered by version rather than as text, an earlier run having
+    release's, ordered by version rather than as text, with a patch as well
+    or with a patch of zero left out of its title, an earlier run having
     opened it or not.
     """
     answered(**state)
@@ -491,49 +505,63 @@ def test_the_plan_names_each_change_the_rollover_sends(
 
 
 @mark.parametrize(
-    "title, successor",
+    "title, version, successor",
     [
-        param("0.4", "0.5", id="next-minor"),
-        param("0.9", "0.10", id="two-digit-minor"),
-        param("1.0", "1.1", id="next-major-line")
+        param("0.4", "0.4.0", "0.5", id="minor"),
+        param("0.9", "0.9.0", "0.10", id="two-digit-minor"),
+        param("1.0", "1.0.0", "1.1", id="major"),
+        param("1.0.1", "1.0.1", "1.1", id="patch")
     ]
 )
-def test_the_next_milestone_takes_the_next_minor_line(
+def test_a_milestone_names_the_release_it_ships_and_the_next_minor_line(
     roll      : ModuleType,
     successor : str,
-    title     : str
+    title     : str,
+    version   : str
 ):
     """
-    Asserts that the milestone after a released one is named for the next
-    minor release.
+    Asserts that the release a milestone ships is its title padded to
+    three parts, so a title naming a patch ships that patch, and that the
+    milestone after it is named for the next minor release.
     """
-    assert roll.Milestone.model_validate(RELEASED | {"title": title}).successor == (
-        successor
-    )
+    milestone = roll.Milestone.model_validate(RELEASED | {"title": title})
+
+    assert (milestone.version, milestone.successor) == (version, successor)
 
 
+@mark.parametrize(
+    "later, released, version",
+    [
+        param("0.10", "0.9", "0.9.0", id="minor"),
+        param("1.0.10", "1.0.9", "1.0.9", id="patch")
+    ]
+)
 def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
     answered : Answerer,
     capsys   : CaptureFixture[str],
+    later    : str,
     listed   : Lister,
-    rolled   : Roller
+    released : str,
+    rolled   : Roller,
+    version  : str
 ):
     """
     Asserts that the rollover reads the open milestone of the lowest version
-    as the released one, comparing each part of the version as a number,
-    so `0.9` ships ahead of `0.10`. The listing is registered ahead of the
-    defaults, so it is the first answer the task reads.
+    as the released one, comparing each part of the version as a number, so
+    `0.9` ships ahead of `0.10` and `1.0.9` ahead of `1.0.10`, and publishes
+    the release its title pads to three parts. The listing is registered
+    ahead of the defaults, so it is the first answer the task reads.
     """
     listed(
         "milestones",
-        [NEXT | {"number": 10, "title": "0.10"}, RELEASED | {"title": "0.9"}]
+        [NEXT | {"number": 10, "title": later}, RELEASED | {"title": released}]
     )
-    listed("releases", [{"draft": True, "html_url": "u", "tag_name": "0.9.0"}])
+    listed("releases", [{"draft": True, "html_url": "u", "tag_name": version}])
     answered()
 
     rolled("--dry-run")
 
-    assert capsys.readouterr().out.splitlines()[0] == "publish 0.9.0"
+    assert capsys.readouterr().out.splitlines()[0] == f"publish {version}"
 
 
 def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():

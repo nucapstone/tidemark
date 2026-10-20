@@ -115,7 +115,7 @@ class Milestone(BaseModel, extra="ignore", frozen=True):
     def line(self) -> Version:
         """
         Reads the version the title names, which orders the milestones, so
-        `0.10` follows `0.9`.
+        `0.10` follows `0.9` and `1.0.1` follows `1.0`.
         """
         return Version(self.title)
 
@@ -129,9 +129,10 @@ class Milestone(BaseModel, extra="ignore", frozen=True):
     @property
     def version(self) -> str:
         """
-        Names the release the milestone ships, such as `0.4.0` for `0.4`.
+        Names the release the milestone ships by padding its title to three
+        parts, such as `0.4.0` for `0.4` and `1.0.1` for `1.0.1`.
         """
-        return f"{self.title}.0"
+        return f"{self.line.major}.{self.line.minor}.{self.line.micro}"
 
 
 class Item(BaseModel, extra="ignore", frozen=True):
@@ -262,22 +263,28 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         open, and every open issue and pull request outside that milestone,
         beside the two descriptions, seeding each file that does not
         exist yet from the released milestone's own description. The next
-        milestone is the one `successor` names where it is given, and the
-        next minor release's otherwise.
+        milestone is the one `successor` names where it is given, its title
+        leaving out a patch of zero, so `1.0.0` names `1.0`, and the next
+        minor release's otherwise.
 
         Raises:
-            SystemExit: Where `successor` is not a major and a minor version
-                        alone or names no later version than the released
-                        milestone, no milestone is open, no release carries
-                        that milestone's version, the next milestone has
-                        no date or an open one is due on another, or either
+            SystemExit: Where `successor` takes a form other than a major
+                        and a minor version or one with a patch as well, or
+                        names no later version than the released milestone,
+                        no milestone is open, no release carries that
+                        milestone's version, the next milestone has no
+                        date or an open one is due on another, or either
                         description file was written, before anything is
                         sent.
         """
-        if successor and str(successor) != f"{successor.major}.{successor.minor}":
+        if successor and str(successor) not in {
+            f"{successor.major}.{successor.minor}",
+            f"{successor.major}.{successor.minor}.{successor.micro}"
+        }:
             raise SystemExit(
-                f"--next {successor} is not a major and a minor version alone, such "
-                "as 1.0, so mise run gha:roll sent nothing."
+                f"--next {successor} is not a major and a minor version, such as "
+                "1.0, or one with a patch as well, such as 1.0.1, so mise run "
+                "gha:roll sent nothing."
             )
 
         milestones = GhCall.listing("milestones").entries(Milestone.model_validate)
@@ -296,7 +303,11 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                 "nothing."
             )
 
-        title  = str(successor or released.successor)
+        title = (
+            ".".join(map(str, successor.release[: 3 if successor.micro else 2]))
+            if successor
+            else released.successor
+        )
         opened = {milestone.title: milestone for milestone in milestones}.get(title)
         if not (due := due or released.following):
             raise SystemExit(
@@ -357,10 +368,11 @@ def main(
         Version | None,
         Parameter(
             accepts_keys = False,
-            help = "The title of the next milestone, a major and a minor version "
-            "such as 1.0 after 0.5, in place of the next minor release's, refused "
-            "where it takes another form or names no later version than the released "
-            "one.",
+            help         = "The title of the next milestone in place of the next minor "
+            "release's, a major and a minor version such as 1.0 after 0.5 or one "
+            "with a patch as well such as 0.5.1, where 1.0.0 opens 1.0. A title of "
+            "another form, or one naming no later version than the released one, is "
+            "refused.",
             name = "--next"
         )
     ] = None
