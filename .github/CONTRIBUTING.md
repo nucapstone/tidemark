@@ -218,7 +218,7 @@ A fix merged mid-week ships in that week's release, because the version on `main
 | Version | Bare semver in `[project].version`, with no `v` prefix and no pre-release suffix, so the `uv` and PEP 440 spellings coincide |
 | Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
 | Tag | Landed by publishing the draft, never pushed by hand, and kept by the tag ruleset from moving or being deleted |
-| Milestone | Named for the minor line (*`0.2`*), one open at a time, due on the Thursday its release ships |
+| Milestone | Named for the minor line (*`0.2`*) or for a patch release (*`1.0.1`*), one open at a time, due on the Thursday its release ships |
 | Release | Titled with the bare version and published as the draft stands, its notes the generated list alone, with no file attached, since a reader reproduces the work from a clone |
 
 ---
