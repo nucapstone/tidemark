@@ -17,6 +17,7 @@ from tidemark.gauges.schemas       import Fetched
 from tidemark.geodesy.geoid        import GeoidGrid
 from tidemark.geodesy.realizations import FrameChange, decimal_year
 from tidemark.geodesy.sphere       import Position
+from tidemark.identity.terminal    import Item, Sheet
 from tidemark.pipeline.config      import PipelineConfig
 from tidemark.storage.store        import Request, Source, Store
 from tidemark.swot.schemas         import Reach
@@ -59,6 +60,25 @@ class MidasTable(Request):
             That directory, whether or not a fetch has created it yet.
         """
         return Store().directory(Source.GNSS)
+
+    @property
+    def ledger(self) -> Sheet:
+        """
+        Lists the table as the one row of the ledger `tidemark fetch gnss`
+        closes on, counting its stations beside the day NGL wrote it.
+        """
+        recorded = MidasTable.recorded(self.directory)
+
+        return Sheet.tables(
+            [
+                Item(
+                    count = self.read().height,
+                    label = self.path.name,
+                    link  = self.path,
+                    rest  = ("station", f"written by NGL on {recorded.published}")
+                )
+            ]
+        )
 
     @property
     def path(self) -> Path:
@@ -127,7 +147,7 @@ class MidasTable(Request):
             )
         )
 
-    def fetch(self, *, refresh: bool = False) -> str:
+    def fetch(self, *, refresh: bool = False) -> bool:
         """
         Downloads the table into `data/gnss/` where that directory does not
         hold it yet from the same address, or under `refresh` in any case,
@@ -138,8 +158,8 @@ class MidasTable(Request):
                      the directory holds.
 
         Returns:
-            The line `tidemark fetch gnss` prints, naming the file, the day
-            NGL wrote it, and whether this fetch downloaded it.
+            Whether this fetch downloaded the table, rather than keeping the
+            one the directory held.
 
         Raises:
             HTTPError: When NGL's server refuses the request, as
@@ -153,7 +173,7 @@ class MidasTable(Request):
             and recorded.address     == self.address
             and self.path.is_file()
         ):
-            return f"Kept NGL's table of {recorded.published} in place at {self.path}"
+            return False
 
         response = Fetched.answered(self.address)
         held     = self.model_copy(
@@ -169,7 +189,7 @@ class MidasTable(Request):
         partial.write_bytes(response.content)
         partial.replace(self.path)
 
-        return f"Fetched NGL's table of {held.published} into {self.path}"
+        return True
 
     def read(self) -> DataFrame:
         """

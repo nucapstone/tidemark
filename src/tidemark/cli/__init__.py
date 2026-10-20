@@ -1,30 +1,35 @@
 """
-Exposes the `tidemark` command, registering each subcommand from a module of
-its own, so importing a subcommand never imports the app, and supplies the
-package version through cyclopts as a `--version` flag. The console built
-here turns off rich's syntax highlighting, its markup reader, and its emoji
-codes, and the error console cyclopts derives from it inherits all three
-settings. A line a command returns and a message it writes therefore print
-as plain text, even where a service's response holds a bracket or a word
-between colons.
+Exposes the `tidemark` command, registering each subcommand from a module
+of its own, so importing a subcommand never imports the app, and supplies
+the package version through cyclopts as a `--version` flag. Both consoles
+the app carries print in the styles `Terminal` declares, the error console
+writing to standard error, and each turns off Rich's syntax highlighting,
+its markup reader, and its emoji codes, so a line a command prints stays as
+written even where a service's response holds a bracket or a word between
+colons. Each picks its color system from its own stream, so where nothing
+forces color on, neither writes a color code where its stream is not a
+terminal, `NO_COLOR` is set, or `TERM` is `dumb`.
 """
 
 from cyclopts           import App, Parameter
 from importlib.metadata import metadata
-from rich.console       import Console
 
-from tidemark.cli.cache    import cache
-from tidemark.cli.catalog  import catalog
-from tidemark.cli.cite     import cite
-from tidemark.cli.clean    import clean
-from tidemark.cli.fetch    import gauges, geoid, gnss, swot
-from tidemark.cli.login    import aviso, earthdata
-from tidemark.cli.run      import run
-from tidemark.cli.schedule import schedule
+from tidemark.cli.cache        import cache
+from tidemark.cli.catalog      import catalog
+from tidemark.cli.cite         import cite
+from tidemark.cli.clean        import clean
+from tidemark.cli.fetch        import gauges, geoid, gnss, swot
+from tidemark.cli.login        import aviso, earthdata
+from tidemark.cli.run          import run
+from tidemark.cli.schedule     import schedule
+from tidemark.identity.schemas import Terminal
+
+terminal = Terminal.shipped()
 
 app = App(
-    console           = Console(emoji=False, highlight=False, markup=False),
+    console           = terminal.console(),
     default_parameter = Parameter(negative=()),
+    error_console     = terminal.console(stderr=True),
     help              = metadata("tidemark")["Summary"],
     name              = "tidemark"
 )

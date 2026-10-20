@@ -7,6 +7,7 @@ NGS publishes for turning a height on the NAD83(2011) ellipsoid into one on NAVD
 Downloads the grid only where data/geoid/ does not hold it yet, and keeps it    
 only once its SHA-256 digest matches the one PROJ's catalog records.            
 
-Prints the path of the grid and whether this fetch downloaded it, and exits 1   
-when PROJ's CDN refuses the request or answers with bytes whose digest differs.
+Closes on Fetched or Kept beside the folder holding the grid, over a ledger     
+naming the grid's file and its size, and exits 1 when PROJ's CDN refuses the    
+request or answers with bytes whose digest differs.
 

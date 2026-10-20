@@ -7,8 +7,9 @@ land motion from.
 NGL rewrites the table every week, so a fetch keeps the table data/gnss/ holds  
 and records the day NGL wrote it, downloading the newest only under --refresh.  
 
-Prints the path of the table, the day NGL wrote it, and whether this fetch      
-downloaded it, and exits 1 when NGL's server refuses the request.
+Closes on Fetched or Kept beside the folder holding the table, over a ledger    
+naming the table's file, its stations, and the day NGL wrote it, and exits 1    
+when NGL's server refuses the request.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --refresh  Download the newest table again, replacing the one held.          │

@@ -277,7 +277,7 @@ def test_fetch_writes_the_table_and_records_the_day_ngl_wrote_it(answering: Answ
     )
     table = MidasTable()
 
-    assert table.fetch() == f"Fetched NGL's table of 2026-10-14 into {table.path}"
+    assert table.fetch()
     assert table.path.read_bytes() == b"table"
     assert sorted(path.name for path in table.directory.iterdir()) == [
         "manifest.json", "midas.IGS.txt"
@@ -306,7 +306,7 @@ def test_fetching_again_keeps_the_table_unless_asked_to_refresh(answering: Answe
     table = MidasTable()
     table.fetch()
 
-    assert table.fetch() == f"Kept NGL's table of 2026-10-07 in place at {table.path}"
+    assert not table.fetch()
     assert table.path.read_bytes() == b"old"
 
     table.fetch(refresh=True)
@@ -387,7 +387,7 @@ def test_a_table_lost_after_its_manifest_is_fetched_again(answering: Answering):
     table.fetch()
     table.path.unlink()
 
-    assert table.fetch() == f"Fetched NGL's table of 2026-10-14 into {table.path}"
+    assert table.fetch()
     assert table.path.read_bytes() == b"new"
 
 

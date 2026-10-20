@@ -47,9 +47,9 @@ Read each file in full once and fix, as you read, the things `.claude/docs/pytho
 
 - A module docstring naming what the module provides and the task or subcommand that runs it, a docstring on every function opening on the verb of the operation, and a `#` comment only where a line makes a non-default choice
 - Names that say what they hold, `df` alone when one frame is in scope, a noun such as `swath` for an `xarray.Dataset` rather than `ds`, and no `SCREAMING_CASE` instance
-- Vectorized pandas, numpy, and xarray over row iteration, `.loc` for assignment, `default_rng` over global seeding, and a seed passed explicitly
+- Polars expressions and vectorized numpy and xarray operations over row iteration, `default_rng` over global seeding, and a seed passed explicitly
 - Nothing read that a fetch task or the pipeline did not produce and nothing written outside `data/`, `docs/pages/figures/`, and the paths the README names
-- The chart theme imported from `src/tidemark/figures`, the shared helpers on every figure, and never `sns.set_style` or `sns.set_theme`
+- The chart theme imported from `src/tidemark/figures` and the shared helpers on every figure
 
 ## Step 5: Summary
 

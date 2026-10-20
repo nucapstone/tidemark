@@ -17,7 +17,7 @@ The gates run adversarially, treating every claim about state (*the merge having
 1. Never delete before the merge is confirmed, because the squash-merge strategy means `git branch -d` would refuse the branch (*its commits are not ancestors of `main`*), so this skill uses `branch -D`. The force flag is only safe because Step 2 proves the work already landed on `main`. Skip that proof and the `-D` silently discards unmerged commits.
 2. Never `--force` past a dirty worktree on your own, since uncommitted edits or untracked files mean `worktree remove` refuses, which is the right behavior. Surface the dirty state and wait for the user, listing what a force would discard rather than characterizing the loss as acceptable.
 3. Never run the removal from inside the worktree being removed, `cd`-ing to the parent project directory first so the shell's working directory survives the removal.
-4. All removal commands carry `-C ~/Documents/Projects/tidemark/.bare`, so they operate on the bare clone rather than whichever worktree the shell sits in.
+4. All removal commands carry `-C ~/Projects/tidemark/.bare`, so they operate on the bare clone rather than whichever worktree the shell sits in.
 5. Deleting the remote branch is GitHub-mutating and requires explicit approval per `CLAUDE.md` → Agent Authorization. GitHub deletes the head branch on squash-merge, so this is rarely needed and never automatic.
 
 ## Step 1: Resolve the Worktree
@@ -25,7 +25,7 @@ The gates run adversarially, treating every claim about state (*the merge having
 List the worktrees and find the one to remove:
 
 ```bash
-git -C ~/Documents/Projects/tidemark/.bare worktree list --porcelain
+git -C ~/Projects/tidemark/.bare worktree list --porcelain
 ```
 
 Each entry is a `worktree <path>` line paired with a `branch refs/heads/<name>` line. Match the argument against those entries:
@@ -33,7 +33,7 @@ Each entry is a `worktree <path>` line paired with a `branch refs/heads/<name>` 
 - A numeric issue number (*`12`*) matches the branch `12/<slug>` at worktree `worktrees/12-<slug>`. The branch keeps the slash form while its directory uses the dash form.
 - An empty argument means resolve from the shell's current directory. If the cwd sits inside one of the listed worktrees, that worktree is the one to remove. If it does not, ask the user which issue to clean up rather than guessing.
 
-If exactly one worktree matches, record its path and branch name and continue. If zero match, report that nothing matches (*the worktree may already be gone*) and run `git -C ~/Documents/Projects/tidemark/.bare worktree list` to show the user what remains. If more than one matches, list the candidates and ask which to remove.
+If exactly one worktree matches, record its path and branch name and continue. If zero match, report that nothing matches (*the worktree may already be gone*) and run `git -C ~/Projects/tidemark/.bare worktree list` to show the user what remains. If more than one matches, list the candidates and ask which to remove.
 
 ## Step 2: Verify the PR Merged
 
@@ -64,9 +64,9 @@ Empty output means clean, so continue to Step 4, whereas any output means the wo
 With the merge verified and the worktree clean, run the removal from outside that worktree:
 
 ```bash
-cd ~/Documents/Projects/tidemark
-git -C ~/Documents/Projects/tidemark/.bare worktree remove ../worktrees/<NN>-<slug>
-git -C ~/Documents/Projects/tidemark/.bare branch -D <NN>/<slug>
+cd ~/Projects/tidemark
+git -C ~/Projects/tidemark/.bare worktree remove ../worktrees/<NN>-<slug>
+git -C ~/Projects/tidemark/.bare branch -D <NN>/<slug>
 ```
 
 Substitute the resolved directory and branch names. The two commands may be `&&`-chained.
@@ -80,9 +80,9 @@ This deletion proceeds without a fresh approval prompt, because the user already
 Recovery runs only after Step 3 confirmed `git status --porcelain` is empty, which establishes that what remains is disposable build output rather than work at stake. It moves the de-registered directory into scratch under a name ending in `.junk` rather than removing it, since `hooks.bash` denies an `rm`, and the sweep removes it when the turn ends:
 
 ```bash
-git -C ~/Documents/Projects/tidemark/.bare worktree prune
-mv ~/Documents/Projects/tidemark/worktrees/<NN>-<slug> "$(mktemp -u /tmp/tidemark-<NN>-worktree.XXXXXX).junk"
-git -C ~/Documents/Projects/tidemark/.bare branch -D <NN>/<slug>
+git -C ~/Projects/tidemark/.bare worktree prune
+mv ~/Projects/tidemark/worktrees/<NN>-<slug> "$(mktemp -u /tmp/tidemark-<NN>-worktree.XXXXXX).junk"
+git -C ~/Projects/tidemark/.bare branch -D <NN>/<slug>
 ```
 
 The `mv` names the exact de-registered directory and nothing above it.
@@ -92,7 +92,7 @@ The `mv` names the exact de-registered directory and nothing above it.
 The sessions that worked on the issue named their scratch `/tmp/tidemark-<NN>-<purpose>.XXXXXX`, per `.claude/docs/git-workflow.md` → Scratch Work and Shared-Clone Hazards, so a match on the issue number finds what they left. Run the sweep through the `hooks:sweep` task of the checkout the workspace's `.claude` links to, since `hooks.bash` denies an `rm` and the task removes through the same code the hooks run. It removes every entry named for the issue whatever its age, but keeps one an unfiled spec cites as evidence and one changed in the last 90 minutes, since a session may still be writing there:
 
 ```bash
-mise -C "$(cd -P ~/Documents/Projects/tidemark/.claude/hooks/../.. && pwd)" run hooks:sweep -- <NN>
+mise -C "$(cd -P ~/Projects/tidemark/.claude/hooks/../.. && pwd)" run hooks:sweep -- <NN>
 ```
 
 Each line it prints opens on `clear`, `busy`, or `cited`, followed by the entry. The sweep proceeds without a fresh approval prompt for the same reason Step 4 does, and a directory it reports as busy or cited stays for the user to decide.
@@ -102,13 +102,13 @@ Each line it prints opens on `clear`, `busy`, or `cited`, followed by the entry.
 Show the resulting pool so the user sees the worktree is gone:
 
 ```bash
-git -C ~/Documents/Projects/tidemark/.bare worktree list
+git -C ~/Projects/tidemark/.bare worktree list
 ```
 
 Report which worktree and branch were removed in one line, and which scratch directories were cleared or left in another. If a remote branch lingered past the squash-merge, mention it and offer the explicit-approval recipe rather than running it:
 
 ```bash
-git -C ~/Documents/Projects/tidemark/.bare push origin --delete <NN>/<slug>
+git -C ~/Projects/tidemark/.bare push origin --delete <NN>/<slug>
 ```
 
 Stop there, because milestone closing and starting the next issue are the user's separate calls rather than part of cleanup.

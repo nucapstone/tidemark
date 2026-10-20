@@ -153,7 +153,7 @@ Before the draft is presented, `mise run drafts:lint` scans it and prints `clean
 
 | **Check** | **Catches** |
 |---|---|
-| Local-only path | `~/Documents/`, `~/.claude/`, `/Users/`, and each parent-level tree under `docs/` that `CLAUDE.md` → Hard Rules names |
+| Local-only path | `~/Projects/`, `~/Documents/`, `~/.claude/`, `/Users/`, and each parent-level tree under `docs/` that `CLAUDE.md` → Hard Rules names |
 | Connective | An em-dash, a semicolon joining two clauses |
 | Banned word | `footgun`, `namely` |
 | Supporting bullet | A Key Changes bullet whose every backticked path is a test, a Markdown file, or a path under `.claude/docs/` or `.claude/skills/`, beside another bullet naming code |

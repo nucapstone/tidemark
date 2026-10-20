@@ -81,9 +81,10 @@ class Quality(StrEnum):
         Returns:
             The band as text, empty wherever the flag holds nothing.
         """
-        return col(flag).cut(
+        return col(flag).bin_intervals(
             [0, 2**30 - 1, 2**31 - 1],
-            labels = [cls.GOOD, cls.SUSPECT, cls.DEGRADED, cls.BAD]
+            labels       = [cls.GOOD, cls.SUSPECT, cls.DEGRADED, cls.BAD],
+            right_closed = True
         ).cast(String)
 
 

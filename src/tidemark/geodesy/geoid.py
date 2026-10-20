@@ -16,6 +16,7 @@ from typing    import ClassVar
 
 from tidemark.gauges.schemas     import Fetched
 from tidemark.geodesy.exceptions import Unverified
+from tidemark.identity.terminal  import Item, Sheet
 from tidemark.storage.store      import Request, Source, Store
 
 
@@ -56,6 +57,23 @@ class GeoidGrid(Request):
         """
         return Store().directory(Source.GEOID)
 
+    @property
+    def ledger(self) -> Sheet:
+        """
+        Lists the grid as the one row of the ledger `tidemark fetch geoid`
+        closes on, naming its file beside the bytes it holds.
+        """
+        return Sheet.counts(
+            [
+                Item(
+                    count = self.path.stat().st_size,
+                    label = self.path.name,
+                    link  = self.path,
+                    rest = ("byte", "matches the SHA-256 digest PROJ's catalog records")
+                )
+            ]
+        )
+
     @cached_property
     def lookup(self) -> Transformer:
         """
@@ -94,7 +112,7 @@ class GeoidGrid(Request):
         """
         return self.directory / self.address.rsplit("/", 1)[-1]
 
-    def fetch(self) -> str:
+    def fetch(self) -> bool:
         """
         Downloads the grid into `data/geoid/` where that directory does not
         hold it yet under the same request.
@@ -103,8 +121,8 @@ class GeoidGrid(Request):
         beside the grid's file under a `.part` suffix and renamed over it.
 
         Returns:
-            The line `tidemark fetch geoid` prints, naming the file and
-            whether this fetch downloaded it.
+            Whether this fetch downloaded the grid, rather than keeping the
+            one the directory held.
 
         Raises:
             HTTPError  : When PROJ's CDN refuses the request, as
@@ -115,7 +133,7 @@ class GeoidGrid(Request):
         Store().prepare(self.directory, self)
 
         if self.path.is_file():
-            return f"Kept GEOID18 in place at {self.path}"
+            return False
 
         content = Fetched.answered(self.address).content
 
@@ -129,7 +147,7 @@ class GeoidGrid(Request):
         partial.write_bytes(content)
         partial.replace(self.path)
 
-        return f"Fetched GEOID18 into {self.path}, {len(content):,} bytes"
+        return True
 
     def heights(self, latitude: ndarray, longitude: ndarray) -> ndarray:
         """

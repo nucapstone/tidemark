@@ -95,7 +95,7 @@ def test_fetch_writes_the_grid_beside_the_request_that_filled_it(
     """
     session = answering(Fetched, Answered(content=b"grid"))
 
-    assert grid.fetch() == f"Fetched GEOID18 into {grid.path}, 4 bytes"
+    assert grid.fetch()
     assert [call["url"] for call in session.calls] == [grid.address]
     assert grid.path.name == "us_noaa_g2018u0.tif"
     assert grid.path.read_bytes() == b"grid"
@@ -118,7 +118,7 @@ def test_fetching_again_keeps_the_grid_without_a_request(
     answering(Fetched, Answered(content=b"grid"))
     grid.fetch()
 
-    assert grid.fetch() == f"Kept GEOID18 in place at {grid.path}"
+    assert not grid.fetch()
     assert grid.path.read_bytes() == b"grid"
 
 
