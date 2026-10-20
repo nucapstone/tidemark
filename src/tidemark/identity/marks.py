@@ -546,8 +546,8 @@ class Water(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
     The water the monogram stands on, declared once for the title and for
     the section cards, meaning how far the monogram's foot dips below the
-    horizon, the horizon drawn as a fine line, and the dashes its light
-    breaks into beneath it.
+    horizon where a cut leaves `footed` unset, the horizon drawn as a fine
+    line, and the dashes its light breaks into beneath it.
     """
 
     reach: PositiveFloat = 0.2
@@ -563,7 +563,8 @@ class Water(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     sunk: PositiveFloat = 0.035
     """
-    How far the monogram's foot dips below the horizon, in its heights.
+    How far the monogram's foot dips below the horizon where a cut leaves
+    `footed` unset, in its heights.
     """
 
     weight: PositiveFloat = 0.035

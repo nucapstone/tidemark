@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { PALETTE }                             from '../../../lib/shared/palette.ts'
 import { baseCard }                            from '../../../lib/shared/preview/chart.ts'
+import { fillsIn }                             from '../../../lib/shared/preview/elements.ts'
 import { Plot }                                from '../../../lib/shared/preview/plot.ts'
 import { PREVIEW, TONES }                      from '../../../lib/shared/preview/schemas.ts'
 import title                                   from '../../../lib/rendered/title.json' with { type: 'json' }
@@ -24,9 +25,10 @@ describe('the base card', () => {
     expect(decoded(LAID[1]!)).toContain(plot.crosses.join(''))
   })
 
-  it('sets the title in the card’s own tones, its monogram and the water beneath it pale', () => {
+  it('sets the title in the card’s own tones, its monogram and the water beneath it pale and its glints toward the ink', () => {
     const { ink, pale } = TONES
-    expect(decoded(WORDMARK)).toContain(`.h{fill:${pale}}.m{fill:${pale}}.r{fill:${pale}}.w{fill:${ink}}`)
+    expect(decoded(WORDMARK))
+      .toContain(`.g{fill:${fillsIn(pale).g}}.h{fill:${pale}}.m{fill:${pale}}.r{fill:${pale}}.w{fill:${ink}}`)
   })
 
   it('grounds the card in the land’s color', () => {

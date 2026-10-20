@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import title                                              from '../../../lib/rendered/title.json' with { type: 'json' }
-import { sectionCard }                                    from '../../../lib/shared/preview/halo.ts'
+import { fillsIn }                                        from '../../../lib/shared/preview/elements.ts'
+import { sectionCard }                                 from '../../../lib/shared/preview/halo.ts'
 import { Kit }                                            from '../../../lib/shared/preview/kit.ts'
 import { PREVIEW }                                        from '../../../lib/shared/preview/schemas.ts'
 import * as markup                                        from '../../common/markup.ts'
@@ -46,7 +47,7 @@ describe('the section card', () => {
     const [x, y, across] = KIT.risen.box
     const hue            = SOURCES.hue
     expect(decoded(MONOGRAM)).toContain(KIT.risen.inked)
-    expect(decoded(MONOGRAM)).toContain(`.h{fill:${hue}}.m{fill:${hue}}.r{fill:${hue}}`)
+    expect(decoded(MONOGRAM)).toContain(`.g{fill:${fillsIn(hue).g}}.h{fill:${hue}}.m{fill:${hue}}.r{fill:${hue}}`)
     expect([MONOGRAM.props.style!.left, MONOGRAM.props.style!.top, MONOGRAM.props.width])
       .toStrictEqual([PREVIEW.width / 2 + x * scale, SPEC.horizon + y * scale, across * scale])
     expect(title.monogram.tall * scale).toBeCloseTo(68, 0)

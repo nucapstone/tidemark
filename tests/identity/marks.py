@@ -6,14 +6,14 @@ the disk, and the drawing the section cards set, the title's water and the
 cards' from the one declaration.
 """
 
-from itertools import pairwise
+from itertools import islice, pairwise
 from math      import ceil
 from pathops   import Path
 from pytest    import approx, fixture, mark, param, raises
 from re        import findall
 from xml.etree.ElementTree import Element, fromstring
 
-from tidemark.identity.marks   import Cut, Marks, Monogram, SVG, Shimmer, Wordmark
+from tidemark.identity.marks   import Cut, Marks, Monogram, SVG, Shimmer, Wordmark, lcg
 from tidemark.identity.schemas import Palette
 from tidemark.identity.shapes  import Shape
 from tidemark.identity.title   import Extent, Glyph
@@ -126,23 +126,33 @@ def test_a_path_naming_neither_the_title_nor_a_tile_raises(marks: Marks):
         marks.file("docs/assets/other.svg")
 
 
-def test_the_card_glints_lie_among_the_upper_rows(
+def test_the_card_dashes_fall_inside_a_path_widening_toward_the_viewer(
     marks  : Marks,
     waters : dict[str, tuple[Element, Cut]]
 ):
     """
-    Asserts every glint on the section cards' water stands in the upper nine
-    twentieths of the recession beneath the horizon, while the streaks run
-    on below them.
+    Asserts every dash on the section cards' water centers inside the path
+    the shimmer widens from `narrow` of the monogram's width either side
+    at the horizon to `reach` at the foot of the card's cut, within the
+    half pixel a dash's rounded ends can move its center, and some dash in
+    the lower half of the water centers further out than the path reaches
+    halfway down.
     """
-    drawn, cut        = waters["card"]
-    _, top, _, bottom = outlines(drawn, "h")[0].bounds
-    glint             = max(dash.bounds[1] for dash in dashes(drawn, "g"))
+    drawn, cut = waters["card"]
+    shimmer    = marks.water.shimmer
+    px         = pixel(cut)
+    centers    = [
+        (abs(dash.bounds[0] + dash.bounds[2]) / 2 / px, dash.bounds[1] / px / cut.depth)
+        for dash in dashes(drawn, "g", "r")
+    ]
 
-    assert glint - (top + bottom) / 2 < 0.45 * marks.water.shimmer.card.depth * pixel(
-        cut = cut
+    assert all(
+        off <= (shimmer.narrow + (shimmer.reach - shimmer.narrow) * t) * cut.shown + 0.5
+        for off, t in centers
     )
-    assert max(dash.bounds[1] for dash in dashes(drawn, "r")) > glint
+    assert max(off for off, t in centers if t > 0.5) > (
+        (shimmer.narrow + shimmer.reach) / 2 * cut.shown
+    )
 
 
 @mark.parametrize(
@@ -236,6 +246,25 @@ def test_the_water_opens_a_pixel_below_the_horizon_and_stays_inside_its_depth(
     assert max(dash.bounds[3] for dash in laid) <= (top + bottom) / 2 + cut.depth * px
 
 
+def test_the_card_glints_lie_among_the_upper_rows(
+    marks  : Marks,
+    waters : dict[str, tuple[Element, Cut]]
+):
+    """
+    Asserts every glint on the section cards' water stands in the upper nine
+    twentieths of the recession beneath the horizon, while the streaks run
+    on below them.
+    """
+    drawn, cut        = waters["card"]
+    _, top, _, bottom = outlines(drawn, "h")[0].bounds
+    glint             = max(dash.bounds[1] for dash in dashes(drawn, "g"))
+
+    assert glint - (top + bottom) / 2 < 0.45 * marks.water.shimmer.card.depth * pixel(
+        cut = cut
+    )
+    assert max(dash.bounds[1] for dash in dashes(drawn, "r")) > glint
+
+
 def test_the_card_rows_open_and_thicken_toward_the_viewer(
     waters: dict[str, tuple[Element, Cut]]
 ):
@@ -260,6 +289,33 @@ def test_the_card_rows_open_and_thicken_toward_the_viewer(
     assert gaps == sorted(gaps)
     assert thicks == sorted(thicks)
     assert (gaps[-1], thicks[-1]) > (gaps[0], thicks[0])
+
+
+@mark.parametrize(
+    "seed, drawn",
+    [
+        param(0, [0.23606797284446657, 0.278566908556968, 0.8195337599609047], id="0"),
+        param(
+            128,
+            [0.2856746835168451, 0.8886488494463265, 0.462192619452253],
+            id = "128"
+        ),
+        param(
+            129,
+            [0.28606223594397306, 0.9793526146095246, 0.14690089179202914],
+            id = "129"
+        )
+    ]
+)
+def test_the_draws_fall_as_d3_random_draws_them_from_one_seed(
+    drawn : list[float],
+    seed  : int
+):
+    """
+    Asserts `lcg` opens on the three numbers d3-random's `randomLcg` returns
+    first from the same seed, the shimmer's own seed among them.
+    """
+    assert list(islice(lcg(seed), 3)) == drawn
 
 
 def test_the_dashes_fall_where_their_seed_lays_them_and_elsewhere_for_another(
