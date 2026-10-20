@@ -1,0 +1,151 @@
+# The Gauge Series
+
+Each gauge records the water beneath it, one reading after another, and those readings are what the comparison sets beside each satellite pass. This page follows the series of every gauge in [the station catalog](stations.md) from the service publishing it, through the fetch and the files a clone keeps, to the one table it becomes, whatever gauge it came from.
+
+## Readings and Flags
+
+Every reading pairs an instant with a water surface elevation, and the gauges read at steps of their own, the NOAA stations and the USGS gauges every six minutes, the Greenstream gauges every six or fifteen, the Brown University gauges about once a minute, and a Hohonu gauge anywhere from every half minute to every twelve minutes. One gauge's step can change partway through its series, so each reading carries its own instant rather than sitting on a fixed step.
+
+Beside each elevation sit the flags the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests set, one column for each test and an aggregate flag summarizing them. The gauge at Scarborough and the USGS gauges publish none, the NOAA stations publish their own in place of QARTOD's, and the Brown University gauge on Lindsey Brook publishes every flag but the flat line test's.
+
+<!-- tidemark-flags -->
+
+Each QARTOD column holds one of these codes on every reading of a gauge whose dataset publishes it.
+
+| **Code** | **Meaning** | **Manual's Name** | **Manual's Definition** |
+|---|---|---|---|
+| 1 | *Good* | Pass | *"Data have passed critical real-time quality control tests and are deemed adequate for use as preliminary data."* |
+| 2 | *Unknown* | Not evaluated | *"Data have not been QC-tested, or the information on quality is not available."* |
+| 3 | *Suspect* | Suspect or Of High Interest | *"Data are considered to be either suspect or of high interest to data providers and users. They are flagged suspect to draw further attention to them by operators."* |
+| 4 | *Fail* | Fail | *"Data are considered to have failed one or more critical real-time QC checks. If they are disseminated at all, it should be readily apparent that they are not of acceptable quality."* |
+| 9 | *Missing* | Missing data | *"Data are missing; used as a placeholder."* |
+
+The manual's name and definition for each code are quoted from Table 2 of the [Manual for Real-Time Oceanographic Data Quality Control Flags](https://doi.org/10.25923/w8y6-d298), version 1.2, which the U.S. Integrated Ocean Observing System published in 2020.
+
+<!-- /tidemark-flags -->
+
+### A NOAA Station's Reading
+
+A NOAA station's reading carries columns of its own beside its instant and its elevation, meaning the standard deviation of the one-second samples behind the elevation, the flags NOAA sets on it, and whether NOAA has verified it, each read as the Data API's [response help page](https://api.tidesandcurrents.noaa.gov/api/prod/responseHelp.html) defines it and listed under [The Series Table](#the-series-table).
+
+NOAA serves each elevation above the station datum, and the series reads it on the datum [the station catalog](stations.md#the-services) names for the station, so Bar Harbor's heights are read above mean lower low water and never enter an NAVD 88 column. Each height read is the elevation above the station datum less the catalog's height of that datum above it, worked out as the series is read, so a revision of the catalog's heights reaches every reading the station holds at once.
+
+## Fetching the Series
+
+[`mise run data:fetch:gauges`](../reproduce/tasks.md#data) fetches every gauge's whole series, from its first reading to now. Each NOAA station's comes from the CO-OPS Data API, as [A NOAA Station's Months](#a-noaa-station-s-months) and [The First Fetch](#the-first-fetch) set out, and every other gauge's from the NERACOOS ERDDAP, as the [Parquet response](https://data.neracoos.org/erddap/tabledap/documentation.html) the ERDDAP answers with through [erddapy](https://ioos.github.io/erddapy/). [`tidemark fetch gauges`](../reproduce/commands.md#tidemark-fetch-gauges), the subcommand behind the task, lists its options and what it prints.
+
+### The Ranges on Disk
+
+Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one Parquet file for each range of its series, named for the instants the range starts and ends, beside a `manifest.json` naming the columns every range carries.
+
+| **Fetch** | **Asks the ERDDAP For** |
+|---|---|
+| The first, and each under `--refresh` | *The whole series, from 1970-01-01, the instant ERDDAP counts time from* |
+| Every other | *A tally of each month, then of each day from the first month whose tally differs from the gauge's, and the readings of the days that differ* |
+
+The short ranges reruns leave are joined on disk into one range once they span 30 days together or number 30. A gauge therefore holds one file for its series up to its first fetch, about one for each month after, and at most 30 for the month since, however often it is fetched.
+
+### Catching Up
+
+A rerun asks the ERDDAP how many readings each month or day holds and what each column averages there, through the `orderByCount` and `orderByMean` filters its [tabledap service](https://data.neracoos.org/erddap/tabledap/documentation.html) offers, and compares both with the same tally of the readings the gauge holds. The ERDDAP answers a tally as CSV, since its Parquet response to an `orderBy` filter holds no bytes, and each tally of a whole series runs to a few kilobytes.
+
+- A reading that reaches the ERDDAP after a rerun has already asked past its time, and one the ERDDAP revises, each change the tally of their day, so the next rerun finds them wherever they fall, with no `--refresh` needed.
+- The newest reading's spike flag reads 2 until the next reading arrives, since the [QARTOD spike test](https://ioos.github.io/ioos_qc/api/ioos_qc.html#ioos_qc.qartod.spike_test) judges a reading against the ones on either side of it, so its day's tally changes, and the next rerun reads that day again.
+- The first run of days reaching past the newest reading held is asked for up to now and saved as a range of its own, so a day the gauge was silent stays inside a range for a reading the ERDDAP receives late. An earlier day that differs is written into the file already holding it, so each instant is still read from the file fetched last.
+- The fetch asks for no reading at a gauge whose tallies all agree.
+
+### Revised Readings
+
+The USGS publishes its gauges' readings as [provisional](https://waterdata.usgs.gov/provisional-data-statement/), and a [Water Mission Area policy memorandum](https://water.usgs.gov/water-resources/memos/memo.php?id=452) requires their approval within 150 days, within 240 days, or by June 1 of the following year, by the category of the site, so a USGS reading can change long after it was first fetched, and the next rerun reads its day again.
+
+### Columns and Failures
+
+- A whole fetch and each join read the columns from the [information table](records.md#erddapvariables) the ERDDAP keeps for the dataset, and every other fetch reads them from `manifest.json`, turning to that table where the server refuses a tally or a query naming them.
+- A gauge that publishes other columns than its `manifest.json` names, such as one that starts publishing a flag, is fetched whole again, so every range carries the same columns.
+- A fetch or a join that stops partway, or an answer that is not Parquet, leaves no file under a range's name, so the next fetch asks again.
+- A gauge whose dataset holds no reading keeps its series as an empty table, whereas an answer holding no reading leaves the readings a gauge already holds in place, and where no other answer adds one, the gauge's row in the ledger the fetch prints reads `Found`.
+
+### A NOAA Station's Months
+
+Each NOAA station's series comes from the [CO-OPS Data API](https://api.tidesandcurrents.noaa.gov/api/prod/) as its six-minute `water_level` product, in meters and GMT, a calendar month at a time, since the API serves at most a month of six-minute data a request. Every month is asked for on the station datum, which the API documents as the original reference all of a station's data is collected to, so a revision of another datum, such as a [new tidal epoch](https://tidesandcurrents.noaa.gov/datum-updates/ntde/) or [NAPGD2022](https://geodesy.noaa.gov/datums/newdatums/FAQNewDatums.shtml) in place of NAVD 88, changes that datum's height in the station catalog rather than any [reading held](#a-noaa-station-s-reading). The station keeps a directory under `data/gauges/` named for its catalog key (*`data/gauges/NWLON_8418150/`*), holding:
+
+- One Parquet file for each month, named for the instants the month spans, whose footer records the instant it was retrieved, the query, the datum heights the catalog kept then, and the commit of the code that fetched it
+- [`means.parquet`](#means-parquet), the verified monthly mean of every month as the Data API gave it at the last fetch
+- `manifest.json`, naming the station, the datum, and the columns each month holds
+
+| **Fetch** | **Asks the Data API For** |
+|---|---|
+| The first, each under `--refresh`, and any whose `manifest.json` records another request | *Every month a stretch of six-minute water levels reaches into, as the CO-OPS [data inventory](https://opendap.co-ops.nos.noaa.gov/axis/) lists the stretches, gaps left out* |
+| Every other | *Each month the inventory lists that the station lacks, that holds a reading past the newest one held, that NOAA has verified since, whose verified monthly mean the Data API gives otherwise than `means.parquet` records, and, at a station NOAA still operates, that holds a reading past the newest verified one the inventory lists* |
+
+- The inventory, rather than the date the metadata API gives for a station's establishment, sets where a series starts, since Portland, established in 1910, holds its first six-minute reading in 1996.
+- CO-OPS verifies each month in the month after it, replacing its preliminary readings, as the Data API's [documentation](https://api.tidesandcurrents.noaa.gov/api/prod/) states, so a month past the newest verified reading is read again, and once more as verified once the inventory's newest verified reading passes it.
+- A month holding readings NOAA never verified sits before the newest verified reading, as Bar Harbor's March 2000, Cutler's November 2010, and Seavey Island's June 2020 do, so a rerun leaves it as held.
+- NOAA reprocesses verified months after the fact, changing the verified monthly mean the Data API's `monthly_mean` product gives for up to 200 years in one request, so a rerun asks for that product once per station and compares each month's mean with the one `means.parquet` recorded, since a month's own six-minute mean differs from NOAA's, which averages hourly heights, by up to a few centimeters, most of all in a month with gaps.
+- Wells, which NOAA has [removed](stations.md#the-noaa-stations), keeps its readings from 2021 on preliminary, and its inventory lists nothing past its last reading, so a rerun asks for no month there.
+- At a station with nothing new, the fetch asks the Data API for the station's monthly means alone.
+- A month the Data API holds no reading for is kept as an empty file wherever the station holds no reading in that month, so a rerun counts it as held, whereas an empty answer for a month holding readings is set aside, since it would otherwise read as their removal.
+
+### The First Fetch
+
+Fetching every NOAA station's whole record takes about 17 minutes, including the waits [the CO-OPS throttle](#the-co-ops-throttle) sets, whereas a rerun asks only for the months a station lacks or NOAA has changed. Before it fetches any station whole, [`tidemark fetch gauges`](../reproduce/commands.md#tidemark-fetch-gauges) prints about how long the months it asks for take.
+
+### The CO-OPS Throttle
+
+CO-OPS limits the requests it accepts from one customer while its services are under heavy load, and the Data API's [documentation](https://api.tidesandcurrents.noaa.gov/api/prod/#APIThrottling) names no rate. The fetch therefore sends each request as soon as its station's thread reaches it, every station at once and oldest month first, and backs off only once CO-OPS refuses one.
+
+- A request the throttle refuses with its 403, whether to the metadata API, the inventory, or the Data API, is sent again through [tenacity](https://tenacity.readthedocs.io/) after a wait that starts at 15 seconds and doubles, lengthened by up to 15 seconds drawn at random and never longer than 2 minutes, until the next wait would end 10 minutes after the first attempt, following the exponential backoff with jitter and the overall deadline of Google Cloud's [retry strategy](https://docs.cloud.google.com/storage/docs/retry-strategy).
+- An inventory answer listing no stretch is asked again 5 seconds later, twice at most.
+- A month the Data API refuses, or an inventory answer that is not XML or still lists no stretch, fails its station, so the next fetch asks again for every month the station still lacks.
+
+### ERDDAP Request Limits
+
+A fetch runs two of the gauges fetched from the ERDDAP at a time, the number of requests the ERDDAP [processes at once from one address](https://erddap.github.io/docs/server-admin/datasets#ipaddressmaxrequestsactive) by default. A `429` the server answers past its [limit on the requests it accepts](https://erddap.github.io/docs/server-admin/datasets#ipaddressmaxrequests) carries no `Retry-After` header, so the fetch sends the request again up to three times, after no wait, then one second, then two, and a gauge the server still refuses fails alone while every other gauge is fetched.
+
+## The Stakeholder's Series
+
+The stakeholder may provide a gauge's series as a file, above all for the months before the gauge joined the ERDDAP. Place it at `data/provided/gauges/<station>.parquet`, named for the gauge's key in the [station catalog](stations.md), carrying `time` in UTC, `navd88_meters`, and any flag column under the names the ERDDAP uses, and no other column. Across each stretch of its readings, meaning readings no more than an hour apart, the file's readings replace the ones the gauge's source answered with, and the source's readings outside every stretch stay. The stretches are read from the whole file, so one reaching past either end of a span replaces the source's readings up to that end. A fetch of the gauge still has to run, since the loader reads the provided file beside what the source answered.
+
+## The Series Table
+
+`load_series` reads one gauge's series over a span from every range it holds into one table, carrying the columns below in the same order for every gauge.
+
+- Each instant reads from the range fetched last among those covering it, so a reading the server revised or removed between two fetches reads as the later fetch answered.
+- A column a gauge's source never publishes stays empty rather than absent, so the QARTOD columns stay empty at a NOAA station, and the NOAA columns at every gauge fetched from the ERDDAP.
+- The ERDDAP sometimes repeats the first reading of a month, every column alike, and the table keeps one.
+- An elevation the server wrote as its fill value, which marks a missing reading, reads as empty.
+- Every reading and every flag of one range stay, including two readings at one instant that differ.
+
+[`mise run docs:render`](../reproduce/tasks.md#docs) writes the table's columns below from `SeriesSchema`, and those of the monthly means a NOAA station's fetch records from `MeansSchema`.
+
+<!-- tidemark-tables-series -->
+
+| **Column** | **Holds** |
+|---|---|
+| `station` | *A [shared key](index.md#the-shared-key) the tables join on* |
+| `time` | *The instant the reading was taken, in UTC* |
+| `navd88_meters` | *The water surface elevation in meters above NAVD 88, as the network publishes it or, at a NOAA station, as worked out from its elevation above the station datum* |
+| `mllw_meters` | *The water surface elevation of a NOAA station without a NAVD 88 tie, in meters above mean lower low water, worked out from its elevation above the station datum* |
+| `stnd_meters` | *The water surface elevation a NOAA station publishes, in meters above its station datum* |
+| `coops_flat_tolerance` | *The NOAA flag set to 1 where the reading exceeded the flat tolerance limit* |
+| `coops_height_limit` | *The NOAA flag set to 1 where the reading exceeded the maximum or the minimum water level height expected at the station* |
+| `coops_outliers_or_inferred` | *How many of the one-second samples behind a preliminary NOAA reading fall outside three standard deviations of their mean, or on a verified one, 1 where NOAA inferred the value* |
+| `coops_rate_of_change` | *The NOAA flag set to 1 where the reading exceeded the rate of change tolerance limit* |
+| `navd88_meters_qartod_flat_line_test` | *The QARTOD flag the flat line test set on the reading* |
+| `navd88_meters_qartod_gross_range_test` | *The QARTOD flag the gross range test set on the reading* |
+| `navd88_meters_qartod_rate_of_change_test` | *The QARTOD flag the rate of change test set on the reading* |
+| `navd88_meters_qartod_spike_test` | *The QARTOD flag the spike test set on the reading* |
+| `qartod_qc_rollup` | *The aggregate QARTOD flag, which summarizes the flags the tests set on the reading* |
+| `sigma_meters` | *The standard deviation of the one-second samples behind a NOAA reading, in meters* |
+| `verified` | *Whether the agency has verified the reading, which stays empty where the gauge's source publishes no such status* |
+
+### `means.parquet`
+
+The verified monthly mean water levels NOAA's CO-OPS Data API gives for one NOAA station, one row per month, which `means.parquet` in the station's directory records.
+
+| **Column** | **Holds** |
+|---|---|
+| `msl` | *The month's mean sea level, in meters above the station datum* |
+| `time` | *The month's first instant, in UTC* |
+
+<!-- /tidemark-tables-series -->

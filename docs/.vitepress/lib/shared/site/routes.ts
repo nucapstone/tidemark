@@ -13,7 +13,7 @@ type Grouped = Extract<DefaultTheme.SidebarMulti[string], { base: string }>
  * A page a section lists, as the link a reader follows to it and the page's own
  * title.
  */
-interface Listed {
+export interface Listed {
   link  : string
   title : string
 }
@@ -40,7 +40,7 @@ export const fileOf = (route: string): string => `${route.replace(/\/$/u, '/inde
 
 /**
  * The page a section opens on, which is the first its sidebar lists after the
- * overview.
+ * overview, or the overview itself in a section holding no other page.
  *
  * Args:
  *   sidebar : The sidebar the configuration builds from each page's heading.
@@ -48,7 +48,7 @@ export const fileOf = (route: string): string => `${route.replace(/\/$/u, '/inde
  */
 export function openerOf(sidebar: DefaultTheme.SidebarMulti, section: SectionSlug): Listed {
   const [opener] = pagesOf(sidebar, section)
-  if (!opener) throw new Error(`the ${section} sidebar lists no page after its overview`)
+  if (!opener) throw new Error(`the ${section} sidebar lists no page`)
   return opener
 }
 
@@ -57,7 +57,7 @@ export const pageRoute = (section: SectionSlug, page: string): string =>
 
 /**
  * Every page a section's sidebar lists after its overview, in the order it
- * lists them.
+ * lists them, or the overview alone where it lists no other page.
  *
  * Args:
  *   sidebar : The sidebar the configuration builds from each page's heading.
@@ -66,10 +66,12 @@ export const pageRoute = (section: SectionSlug, page: string): string =>
 export function pagesOf(sidebar: DefaultTheme.SidebarMulti, section: SectionSlug): Listed[] {
   const { base, items } = sidebar[sectionRoute(section)] as Grouped
   const named           = `the ${section} sidebar lists a page with no link or no title`
-  return (items[0]?.items ?? []).filter(item => item.link !== OVERVIEW.link).map(item => ({
-    link  : `${base}${requireString(item.link, named)}`,
-    title : requireString(item.text, named)
-  }))
+  const listed          = (items[0]?.items ?? []).map(item => {
+    const link = requireString(item.link, named)
+    return { link: link === OVERVIEW.link ? base : `${base}${link}`, title: requireString(item.text, named) }
+  })
+  const pages = listed.filter(({ link }) => link !== base)
+  return pages.length > 0 ? pages : listed
 }
 
 export const sectionPage = (section: SectionSlug, page: string): string =>

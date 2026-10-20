@@ -17,6 +17,7 @@
         "grid"           : 50.0,
         "ground"         : 50.0,
         "ground-lift"    : 75.0,
+        "heath"          : 50.0,
         "muted"          : 50.0,
         "muted-ink"      : 45.0,
         "muted-lift"     : 55.0,
@@ -51,6 +52,7 @@
         "grid"           : "#535353",
         "ground"         : "#f2f1ee",
         "ground-lift"    : "#f8f8f6",
+        "heath"          : "#c08597",
         "muted"          : "#999999",
         "muted-ink"      : "#848484",
         "muted-lift"     : "#a3a3a3",
@@ -142,7 +144,8 @@
         {
             "label"  : "Series hues",
             "colors" : [
-                "toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"
+                "toronto", "cashmere", "celadon", "ube",
+                "chambray", "seacaller", "heath"
             ]
         },
         {"label": "State hues", "colors": ["apricot", "eureka"]},
@@ -182,6 +185,12 @@
             "name"    : null,
             "purpose" :
                 "The warning state, on a line a coverage report finds partly covered"
+        },
+
+        "heath": {
+            "hex"     : "#c08597",
+            "name"    : null,
+            "purpose" : "The shell's pink the docs label wears, and a chart series"
         },
 
         "seacaller": {
@@ -224,6 +233,7 @@
         "grid"           : "ground",
         "ground"         : "dark",
         "ground-lift"    : "dark",
+        "heath"          : "dark",
         "muted"          : "dark",
         "muted-ink"      : "dark",
         "muted-lift"     : "dark",
@@ -247,8 +257,6 @@
             "purpose" : "The forest night behind the sparkles"
         },
 
-        "heath": {"hex": "#c08597", "name": null, "purpose": "The shell's pink"},
-
         "titan-white": {
             "hex"     : "#e6e6ff",
             "name"    : null,
@@ -265,6 +273,7 @@
         "eureka"    : ["eureka"],
         "grid"      : ["grid"],
         "ground"    : ["ground", "ground-lift"],
+        "heath"     : ["heath"],
         "muted"     : ["muted-ink", "muted", "muted-lift"],
         "seacaller" : ["seacaller", "seacaller-lift"],
         "toronto"   : [
@@ -392,6 +401,7 @@
         "grid"           : "Emperor",
         "ground"         : "Cararra",
         "ground-lift"    : "Cararra Lift",
+        "heath"          : "Heath",
         "muted"          : "Mid Gray",
         "muted-ink"      : "Mid Gray Ink",
         "muted-lift"     : "Mid Gray Lift",
@@ -465,6 +475,7 @@
         "grid"           : "#535353",
         "ground"         : "#f2f1ee",
         "ground-lift"    : "#f8f8f6",
+        "heath"          : "#c08597",
         "ink"            : "light-dark(var(--tm-dark), var(--tm-ground))",
         "link"           : "light-dark(var(--tm-toronto), var(--tm-toronto-mid))",
         "muted"          : "#999999",
@@ -883,6 +894,7 @@
         "grid"           : "As declared",
         "ground"         : "As declared",
         "ground-lift"    : "50% toward white",
+        "heath"          : "As declared",
         "muted"          : "As declared",
         "muted-ink"      : "10% toward black",
         "muted-lift"     : "10% toward white",
@@ -1072,7 +1084,9 @@
         }
     },
 
-    "series": ["toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"],
+    "series": [
+        "toronto", "cashmere", "celadon", "ube", "chambray", "seacaller", "heath"
+    ],
 
     "shades": {
         "dark": {
@@ -1140,6 +1154,7 @@
         "grid"          : ["quiet · light"],
         "ground": ["cited · dark", "elevated · light", "ink · dark", "page · light"],
         "ground-lift"    : ["raised · light", "sunken · light", "sheer · light"],
+        "heath"          : ["series 7"],
         "muted"          : ["muted-shown · dark", "rule · both"],
         "muted-ink"      : ["muted-shown · light"],
         "muted-lift"     : ["quiet · dark"],

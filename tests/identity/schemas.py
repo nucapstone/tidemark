@@ -235,7 +235,7 @@ def test_a_label_may_wear_every_color_the_palette_sets_and_each_label_hue():
         *palette.colors.values(),
         *(hue.hex for hue in palette.labels.values())
     }
-    assert palette.labels["heath"].hex in palette.wearable
+    assert palette.labels["titan-white"].hex in palette.wearable
 
 
 @mark.parametrize(
@@ -524,7 +524,7 @@ def test_every_color_is_reachable_by_one_name():
     colors  = palette.colors
 
     assert colors["toronto"] == palette.hues["toronto"].hex
-    assert "heath" not in colors
+    assert "titan-white" not in colors
     assert colors["ground"] == palette.neutrals["ground"].hex
     assert colors["toronto-deep"] == palette.ramps["toronto"]["deep"].hex
     assert len(colors) == len(palette.declared) + sum(map(len, palette.ramps.values()))

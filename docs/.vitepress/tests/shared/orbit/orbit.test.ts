@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest'
 import * as circuit from '../../../lib/shared/orbit/circuit.ts'
 import * as orbit   from '../../../lib/shared/orbit/orbit.ts'
 import { ORBIT }    from '../../../lib/shared/orbit/schemas.ts'
+import { SECTIONS } from '../../../lib/shared/site/registries.ts'
 import * as svg     from '../../../lib/shared/svg.ts'
 import * as markup  from '../../common/markup.ts'
 
 const MIDDLE: svg.Point = [ORBIT.size / 2, ORBIT.size / 2]
-const NAMES             = ['Background', 'Sources', 'Related Work', 'Methods', 'Reference', 'Reproduce']
+const NAMES             = SECTIONS.map(section => section.label)
 const COUNT             = NAMES.length
 const HELD              = markup.elementsIn(orbit.orbitPlate(NAMES, 'An orbit'))
 

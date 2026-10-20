@@ -1,0 +1,387 @@
+{
+    "installer" : "curl -fsSL https://mise.run/zsh | sh",
+    "steps"     : [
+        {
+            "command" : "git clone https://github.com/nucapstone/tidemark.git",
+            "seconds" : null,
+            "printed" : [
+                [{"text": "Cloning into 'tidemark'...", "styles": []}],
+                [{"text": "remote: Enumerating objects: 7734, done.", "styles": []}],
+                [{
+                    "text"   : "remote: Counting objects: 100% (7734/7734), done.",
+                    "styles" : []
+                }],
+                [{
+                    "text"   : "remote: Compressing objects: 100% (4067/4067), done.",
+                    "styles" : []
+                }],
+                [{
+                    "text"   :
+                        "remote: Total 7734 (delta 5173), reused 5559 (delta 3376), pack-reused 0 (from 0)",
+                    "styles" : []
+                }],
+                [{
+                    "text"   :
+                        "Receiving objects: 100% (7734/7734), 4.91 MiB | 14.44 MiB/s, done.",
+                    "styles" : []
+                }],
+                [{"text": "Resolving deltas: 100% (5173/5173), done.", "styles": []}]
+            ]
+        },
+        {
+            "command" : "mise trust tidemark",
+            "seconds" : 0.02,
+            "printed" : [[{"text": "mise trusted /Users/you/tidemark", "styles": []}]]
+        },
+        {
+            "command" : "mise -C tidemark install",
+            "seconds" : 7.75,
+            "printed" : [[
+                {"text": "✓", "styles": ["bright-green"]},
+                {"text": " installed 7 tools in 7.6s: ", "styles": []},
+                {"text": "aqua:lycheeverse/lychee", "styles": ["blue"]},
+                {"text": "@0.24.2, ", "styles": []},
+                {"text": "bun", "styles": ["blue"]},
+                {"text": "@1.4.2, ", "styles": []},
+                {"text": "gh", "styles": ["blue"]},
+                {"text": "@2.102.0, ", "styles": []},
+                {"text": "node", "styles": ["blue"]},
+                {"text": "@26.10.0, ", "styles": []},
+                {"text": "python", "styles": ["blue"]},
+                {"text": "@3.14.8, ", "styles": []},
+                {"text": "uv", "styles": ["blue"]},
+                {"text": "@0.12.23, ", "styles": []},
+                {"text": "zizmor", "styles": ["blue"]},
+                {"text": "@1.30.1", "styles": []}
+            ]]
+        },
+        {"command": "cd tidemark", "seconds": null, "printed": []},
+        {
+            "command" : "tidemark",
+            "seconds" : 33.69,
+            "printed" : [
+                [
+                    {"text": "Using CPython 3.14.8 interpreter at: ", "styles": []},
+                    {
+                        "text"   :
+                            "/Users/you/.local/share/mise/installs/python/3.14.8/bin/python3",
+                        "styles" : ["cyan"]
+                    }
+                ],
+                [
+                    {"text": "Creating virtual environment at: ", "styles": []},
+                    {"text": ".venv", "styles": ["cyan"]}
+                ],
+                [
+                    {"text": "      ", "styles": []},
+                    {"text": "Built", "styles": ["bold", "green"]},
+                    {"text": " tidemark", "styles": []},
+                    {"text": " @ file:///Users/you/tidemark", "styles": ["dim"]}
+                ],
+                [
+                    {"text": "Installed ", "styles": ["dim"]},
+                    {"text": "103 packages", "styles": ["bold", "dim"]},
+                    {"text": " ", "styles": []},
+                    {"text": "in 314ms", "styles": ["dim"]}
+                ],
+                [
+                    {"text": "Usage: ", "styles": ["bold"]},
+                    {"text": "tidemark COMMAND", "styles": ["bold"]}
+                ],
+                [],
+                [{
+                    "text"   :
+                        "Estimates a coastal tide gauge's sensor elevation by comparing SWOT water       ",
+                    "styles" : []
+                }],
+                [{
+                    "text"   :
+                        "surface heights against the water levels Maine's tide gauges record.",
+                    "styles" : []
+                }],
+                [],
+                [{
+                    "text"   :
+                        "╭─ Commands ───────────────────────────────────────────────────────────────────╮",
+                    "styles" : []
+                }],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "cache      ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {"text": "Lists the file under ", "styles": []},
+                    {
+                        "text"   : ".cache/hamilton/",
+                        "styles" : ["bold", "cyan", "on-black"]
+                    },
+                    {"text": " holding each step's kept  │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "result, and the steps the most recent run computed.             │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "catalog    ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "CO-OPS metadata API, and the Hohonu dashboard.                  │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "cite       ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Prints the footnote definition citing each study named by its   │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "key in ", "styles": []},
+                    {
+                        "text"   : "docs/references.bib",
+                        "styles" : ["bold", "cyan", "on-black"]
+                    },
+                    {"text": ", in the form ", "styles": []},
+                    {
+                        "text"   : ".github/CONTRIBUTING.md",
+                        "styles" : ["bold", "cyan", "on-black"]
+                    },
+                    {"text": " │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "→ Citing a Study sets out. Each definition sits on one line     │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "with a blank line between two of them, ready to paste beneath   │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "the text that cites it.                                         │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "clean      ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {"text": "Removes every entry under ", "styles": []},
+                    {"text": "data/", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": " except ", "styles": []},
+                    {"text": "data/provided/", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": ", which    │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "holds the stakeholder's files, ", "styles": []},
+                    {"text": "data/runs/", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": ", which holds the      │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "record of each run, and ", "styles": []},
+                    {"text": ".gitkeep", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": ", which keeps the directory in  │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "git.                                                            │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "fetch      ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Fetches what each source publishes into its directory under     │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "data/", "styles": ["bold", "cyan", "on-black"]},
+                    {
+                        "text"   :
+                            ".                                                          │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "login      ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Logs in to a service a fetch reads from, saving the login to    │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "~/.netrc", "styles": ["bold", "cyan", "on-black"]},
+                    {
+                        "text"   :
+                            ".                                                       │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "run        ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Computes every analysis step, or only the steps named on the    │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "command line, and records the settings and the revision of the  │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "code that computed them under ", "styles": []},
+                    {"text": "data/runs/", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": ", which ", "styles": []},
+                    {"text": "mise run ", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": "       │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "data:browse", "styles": ["bold", "cyan", "on-black"]},
+                    {
+                        "text"   :
+                            " opens.                                              │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "schedule   ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Rebuilds the pass schedule the package ships from the passes    │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   : "tidemark fetch swot",
+                        "styles" : ["bold", "cyan", "on-black"]
+                    },
+                    {
+                        "text"   : " kept, meaning how many passes cover each    │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "gauge, when each cycle began, where each gauge sits across      │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "every pass that runs within 60 km of it, the ground track of    │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "each of those passes, and every look due at each gauge.         │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "--help (-h)", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Display this message and exit.                                  │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "--version  ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Display application version.                                    │",
+                        "styles" : []
+                    }
+                ],
+                [{
+                    "text"   :
+                        "╰──────────────────────────────────────────────────────────────────────────────╯",
+                    "styles" : []
+                }]
+            ]
+        }
+    ]
+}

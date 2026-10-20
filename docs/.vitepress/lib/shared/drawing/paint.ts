@@ -1,7 +1,7 @@
-import { FONTS, MATH }                                             from '../identity/faces.ts'
+import { FONTS, MATH } from '../identity/faces.ts'
 import { PALETTE, type Pair, type PaletteName, ROLES, SHOWN, type Scheme, swatch } from '../palette.ts'
-import * as svg                                                    from '../svg.ts'
-import { HALF }                                                     from './schemas.ts'
+import * as svg        from '../svg.ts'
+import { HALF }        from './schemas.ts'
 
 /**
  * A drawing before its root is written, which a page and a committed file each
@@ -101,6 +101,7 @@ const MARKS = {
   'tick-top'      : outline('sand', 1),
   trace           : outline('trace', 2.5, { ...CAPPED, strokeLinejoin: 'round' }),
   track           : outline('ink', 0.75, { strokeDasharray: '2 7', strokeOpacity: 0.28 }),
+  turned          : { rotate: '45deg', transformBox: 'fill-box', transformOrigin: 'center' },
   unknown         : outline('solve', 1.5, { strokeDasharray: '5 4' }),
   'wash-stop'     : { stopColor: token('trace') },
   witness         : outline('deep', 0.75, { strokeOpacity: 0.6 })

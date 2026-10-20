@@ -54,7 +54,7 @@ def catalog(*, check: bool = False) -> int:
     if not check:
         live.write()
         shown.closed(
-            guide = Guide(read="sources/stations"),
+            guide = Guide(read="data/stations"),
             sheet = live.ledger,
             where = Catalog.destination().parent,
             word  = "Wrote"

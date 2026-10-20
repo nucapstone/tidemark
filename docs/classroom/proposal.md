@@ -28,16 +28,16 @@ A low-cost gauge is a sensor mounted above the water and pointing down, so it me
 
 ## Data
 
-The [Data](project.md#data) section of `project.md` names the satellite, the gauge network, and the NOAA stations. The table lists the service behind each one, along with the services that fill in what those three leave out. **[Inside the Station Catalog](https://tidemark.fyi/sources/stations)** traces each gauge back to its service.
+The [Data](project.md#data) section of `project.md` names the satellite, the gauge network, and the NOAA stations. The table lists the service behind each one, along with the services that fill in what those three leave out. **[Inside the Station Catalog](https://tidemark.fyi/data/stations)** traces each gauge back to its service.
 
 | **Source** | **Provides** | **Access** | **Details** |
 |---|---|---|---|
-| The [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://podaac.jpl.nasa.gov/dataset/SWOT_L2_LR_SSH_D) collection at [PO.DAAC](https://podaac.jpl.nasa.gov/) | *Sea surface height along every pass within 50 km of each gauge[^vegagimenez2025]* | Public, with a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login | **[The Satellite Passes](https://tidemark.fyi/sources/swot)** |
-| The [NERACOOS ERDDAP](https://data.neracoos.org/erddap/) | *Each low-cost gauge's water surface elevation above NAVD 88, with quality flags at every gauge but Scarborough, plus a copy of each USGS gauge's record* | Public | **[The Gauge Series](https://tidemark.fyi/sources/series)** |
-| The stakeholder | *The surveyed sensor elevations and other records the network does not publish* | Not public | **[The Surveyed Elevation](https://tidemark.fyi/sources/coverage#the-surveyed-elevation)** |
-| The [NOAA CO-OPS](https://tidesandcurrents.noaa.gov/) [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/) and [Data API](https://api.tidesandcurrents.noaa.gov/api/prod/) | *Each NOAA station's position, datums, and water levels* | Public | **[The NOAA Stations](https://tidemark.fyi/sources/coverage#the-noaa-stations)** |
-| The [USGS Water Data API](https://api.waterdata.usgs.gov/docs/ogcapi/) | *Each USGS gauge's full record, including revisions* | Public | **[Revised Readings](https://tidemark.fyi/sources/series#revised-readings)** |
-| The [Hohonu dashboard](https://dashboard.hohonu.io/) | *Each Hohonu gauge's sensor type and flood thresholds, each threshold given both above NAVD 88 and as a distance to the water, so each pair adds up to the sensor elevation the network uses* | Public pages, though the [API](https://hohonu.readme.io/reference/viewwaterlevel) with the distance readings needs Hohonu's permission | **[Reading the Sensor Type](https://tidemark.fyi/sources/coverage#reading-the-sensor-type)** |
+| The [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://podaac.jpl.nasa.gov/dataset/SWOT_L2_LR_SSH_D) collection at [PO.DAAC](https://podaac.jpl.nasa.gov/) | *Sea surface height along every pass within 50 km of each gauge[^vegagimenez2025]* | Public, with a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login | **[The Satellite Passes](https://tidemark.fyi/data/swot)** |
+| The [NERACOOS ERDDAP](https://data.neracoos.org/erddap/) | *Each low-cost gauge's water surface elevation above NAVD 88, with quality flags at every gauge but Scarborough, plus a copy of each USGS gauge's record* | Public | **[The Gauge Series](https://tidemark.fyi/data/series)** |
+| The stakeholder | *The surveyed sensor elevations and other records the network does not publish* | Not public | **[The Surveyed Elevation](https://tidemark.fyi/data/stations#the-surveyed-elevation)** |
+| The [NOAA CO-OPS](https://tidesandcurrents.noaa.gov/) [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/) and [Data API](https://api.tidesandcurrents.noaa.gov/api/prod/) | *Each NOAA station's position, datums, and water levels* | Public | **[The NOAA Stations](https://tidemark.fyi/data/stations#the-noaa-stations)** |
+| The [USGS Water Data API](https://api.waterdata.usgs.gov/docs/ogcapi/) | *Each USGS gauge's full record, including revisions* | Public | **[Revised Readings](https://tidemark.fyi/data/series#revised-readings)** |
+| The [Hohonu dashboard](https://dashboard.hohonu.io/) | *Each Hohonu gauge's sensor type and flood thresholds, each threshold given both above NAVD 88 and as a distance to the water, so each pair adds up to the sensor elevation the network uses* | Public pages, though the [API](https://hohonu.readme.io/reference/viewwaterlevel) with the distance readings needs Hohonu's permission | **[Reading the Sensor Type](https://tidemark.fyi/data/stations#reading-the-sensor-type)** |
 
 None of these services publishes the two numbers the check depends on, so we are asking the lab for both in [#74](https://github.com/nucapstone/tidemark/issues/74).
 
@@ -48,7 +48,7 @@ None of these services publishes the two numbers the check depends on, so we are
 
 We keep the comparison the project entry describes, with three changes.
 
-- **Anchors**: The NOAA stations and the USGS gauges, whose vertical reference an agency has already established, serve as anchors, as **[Anchors and Targets](https://tidemark.fyi/sources/coverage#anchors-and-targets)** describes. A pass that crosses an anchor shows how far off that pass is. Even NOAA stations differ from SWOT by a constant of their own, so we give each anchor an uncertainty rather than treat it as exact[^fan2026].
+- **Anchors**: The NOAA stations and the USGS gauges, whose vertical reference an agency has already established, serve as anchors, as **[Anchors and Targets](https://tidemark.fyi/methods/graph#anchors-and-targets)** describes. A pass that crosses an anchor shows how far off that pass is. Even NOAA stations differ from SWOT by a constant of their own, so we give each anchor an uncertainty rather than treat it as exact[^fan2026].
 - **Estimating the elevation**: For each low-cost gauge, we estimate the sensor's elevation from the passes and the distance readings alone, and only then compare it with the survey. Satellite altimetry has found jumps of about a centimeter to a decimeter in the reference levels of established gauges[^ray2023], but here there is no survey to start from.
 - **The agencies' own records**: From 0.3 on, the anchors' water level series come directly from NOAA and the USGS, which reach years further back than the ERDDAP's copies.
 

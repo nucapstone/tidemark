@@ -55,7 +55,7 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
         shown.errors.print(
             Failure(
                 item    = relative(Store().directory(Source.SWOT)),
-                link    = documented("reference/commands#tidemark-fetch-swot"),
+                link    = documented("reproduce/commands#tidemark-fetch-swot"),
                 problem = "holds no pass",
                 remedy  = "mise run data:fetch:swot"
             )

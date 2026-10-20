@@ -9,7 +9,7 @@ from common.clones import RecordedRun
 from io            import StringIO
 from math          import pi, radians
 from numpy         import array
-from polars        import col, concat, lit, when
+from polars        import col, concat, lit, read_parquet, when
 from pydantic      import ValidationError
 from pytest        import MonkeyPatch, approx, fixture, mark, param, raises
 from rich.console  import Console
@@ -301,6 +301,18 @@ def test_every_pass_that_covers_a_gauge_takes_both_half_swaths():
     assert len(schedule.swaths) == 2 * schedule.covering.len()
 
 
+@mark.parametrize("table", Schedule.model_fields)
+def test_schemas_names_the_schema_each_shipped_table_is_checked_against(table: str):
+    """
+    Asserts the schema `schemas` names for each table accepts the file the
+    package ships it in, so the schedule's page lists the columns that check
+    holds the shipped file to.
+    """
+    shipped = read_parquet(Schedule.destination(table))
+
+    assert Schedule.schemas()[table].validate(shipped).equals(shipped)
+
+
 def test_the_document_draws_every_gauge_the_counts_hold():
     """
     Asserts that the site's schedule holds one entry for each gauge the
@@ -402,7 +414,8 @@ def test_the_held_sentence_counts_the_looks_due_and_those_held(schedule: Schedul
     )
 
     assert schedule.model_copy(update={"looks": looks}).held == (
-        "Of the 1,005 looks due at the gauges, the fetched passes hold 1,000."
+        "Of the 1,005 looks due at the gauges, which count two sensors at one "
+        "place apart, the fetched passes hold 1,000."
     )
 
 

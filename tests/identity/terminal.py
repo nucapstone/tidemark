@@ -507,7 +507,7 @@ def test_a_bar_prints_its_word_under_way_its_bed_dimmed_and_its_time_in_plain_in
         param(
             Guide(
                 next = "mise run data:browse",
-                read = "methods/graph#the-record-of-each-run"
+                read = "methods/graph#each-run-s-record"
             ),
             "     Read   tidemark.fyi/methods/graph\n     Next   mise run data:browse",
             id = "guide"
@@ -544,7 +544,7 @@ def test_a_closing_sets_the_time_taken_where_the_bar_timed_itself(
     monkeypatch.chdir(tmp_path)
     (tmp_path / "data").mkdir()
     closing = Closing(
-        guide = Guide(read="sources/swot"),
+        guide = Guide(read="data/swot"),
         sheet = Sheet(heads=("", "count"), items=[Item(count=2, label="listed")]),
         taken = "0:01:37",
         where = tmp_path / "data",
@@ -555,7 +555,7 @@ def test_a_closing_sets_the_time_taken_where_the_bar_timed_itself(
         f"  Fetched   data/{' ' * (min(width, 71) - 24)}0:01:37",
         "                     count",
         f"{' ' * 12}{'─' * 14}",
-        "            listed       2", "     Read   tidemark.fyi/sources/swot"
+        "            listed       2", "     Read   tidemark.fyi/data/swot"
     ]
 
 
@@ -707,16 +707,16 @@ def test_a_guide_links_the_page_it_names_and_the_tasks_a_next_command_sits_among
     words.
     """
     shown = drawn(
-        Guide(next="mise run data:browse", read="methods/graph#the-record-of-each-run"),
+        Guide(next="mise run data:browse", read="methods/graph#each-run-s-record"),
         terminal = True
     )
 
     assert findall(r"\x1b\]8;id=\d+;([^\x1b]+)\x1b\\([^\x1b]+)", shown) == [
         (
-            "https://tidemark.fyi/methods/graph#the-record-of-each-run",
+            "https://tidemark.fyi/methods/graph#each-run-s-record",
             "tidemark.fyi/methods/graph"
         ),
-        ("https://tidemark.fyi/reference/tasks#data", "mise run data:browse")
+        ("https://tidemark.fyi/reproduce/tasks#data", "mise run data:browse")
     ]
 
 
@@ -725,7 +725,7 @@ def test_a_page_is_addressed_under_the_documentation_the_manifest_names():
     Asserts that a page on the site is addressed under the `Documentation`
     address the manifest names.
     """
-    assert documented("sources/swot") == "https://tidemark.fyi/sources/swot"
+    assert documented("data/swot") == "https://tidemark.fyi/data/swot"
 
 
 def test_a_screen_computes_under_building_until_a_graph_starts_then_counts_its_nodes(

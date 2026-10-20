@@ -3,7 +3,7 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h }   from 'vue'
 
-import { drawn, markKey } from '../../../theme/controls/key.ts'
+import { type Tile, drawn, keyTiles, markKey } from '../../../theme/controls/key.ts'
 
 /**
  * A key in a chart's corner naming two marks, one in the hue of its kind and
@@ -16,6 +16,26 @@ const keyed = () => mount(defineComponent({
     { ink: 'var(--tr-sand)', mark: h('i', { class: 'tm-dot' }), name: 'came from', word: 'var(--tm-cashmere-text)' }
   ])
 }))
+
+/**
+ * Two tiles of a key, the second carrying a mark beside its drawing.
+ */
+const TILES: readonly Tile[] = [
+  { drawn: '<svg viewBox="0 0 20 20"></svg>', entry: 'station', hue: 'var(--tm-link)', name: h('code', {}, 'station'), told: 'Which gauge' },
+  {
+    beside : h('i', { class: 'tm-beside' }),
+    drawn  : '<svg viewBox="0 0 20 20"></svg>',
+    entry  : 'pass_number',
+    hue    : 'var(--tr-accent)',
+    name   : h('code', {}, 'pass_number'),
+    told   : 'Which pass'
+  }
+]
+
+/**
+ * A key set out in `TILES`, lighting the entry `lit`.
+ */
+const tiled = (lit?: string) => mount(defineComponent({ setup: () => () => keyTiles(TILES, lit) }))
 
 describe('the key in a chart’s corner', () => {
   it('stands in the corner its chart names, as a list a screen reader announces', () => {
@@ -46,5 +66,37 @@ describe('the key in a chart’s corner', () => {
 
   it('sets a mark drawn from markup at the size a key sets it', () => {
     expect(keyed().get('.tm-mark-key-mark').html()).toContain('viewBox="0 0 18 18"')
+  })
+})
+
+describe('a key set out in tiles', () => {
+  it('sets every entry out as a tile in the order given, each a stop for the keyboard naming its entry', () => {
+    expect(tiled().findAll('.tm-key-tile').map(tile => [tile.attributes('data-entry'), tile.attributes('tabindex')]))
+      .toStrictEqual([['station', '0'], ['pass_number', '0']])
+  })
+
+  it('draws each entry’s mark in its well over its name and what it records', () => {
+    const [first] = tiled().findAll('.tm-key-tile')
+    expect([first!.get('.tm-key-drawn').html(), first!.get('.tm-key-head').text(), first!.get('.tm-key-told').text()])
+      .toStrictEqual([expect.stringContaining('viewBox="0 0 20 20"'), 'station', 'Which gauge'])
+  })
+
+  it('sets anything a tile carries beside its mark in its well', () => {
+    const [, second] = tiled().findAll('.tm-key-tile')
+    expect(second!.find('.tm-key-well .tm-beside').exists()).toBe(true)
+  })
+
+  it('takes each tile’s hue from the entry it names', () => {
+    expect(tiled().findAll('.tm-key-tile').map(tile => tile.attributes('style')))
+      .toStrictEqual(['--tm-key-hue: var(--tm-link);', '--tm-key-hue: var(--tr-accent);'])
+  })
+
+  it.each([
+    { lighting: false, lit: undefined,     tiles: [false, false] },
+    { lighting: true,  lit: 'pass_number', tiles: [false, true]  }
+  ])('lights the tile of $lit alone and marks the key as lighting while one is lit', ({ lighting, lit, tiles }) => {
+    const wrapper = tiled(lit)
+    expect([wrapper.classes('tm-key-lighting'), wrapper.findAll('.tm-key-tile').map(tile => tile.classes('tm-key-lit'))])
+      .toStrictEqual([lighting, tiles])
   })
 })

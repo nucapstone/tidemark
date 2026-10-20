@@ -29,6 +29,10 @@
      and the network cycle's gauge the keyboard holds take alike. */
   --tm-grown: 1.32;
 
+  /* The size a key of marks draws each mark at, which the room a card on the ring map leaves the
+     key reads as well. */
+  --tm-key-mark: 18px;
+
   /* The shadow a surface raised over the page casts, a card, a menu, or the command line. */
   --tm-lift: 0 18px 38px -22px rgb(0 0 0 / 0.55);
 

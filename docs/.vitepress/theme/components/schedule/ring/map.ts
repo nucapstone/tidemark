@@ -1,14 +1,14 @@
-import { type SlotsType, type VNode, defineComponent, h, ref } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 
-import * as network    from '../../../../lib/shared/schedule/network.ts'
-import * as schedule   from '../../../../lib/shared/schedule/schedule.ts'
-import { everyValue }  from '../../../controls/values.ts'
-import { useFolding }  from '../../../motion.ts'
-import { toneOf }      from '../places.ts'
-import { RingChart }   from './chart.ts'
-import { networkKey }  from './network.ts'
-import type { Held }   from './picked.ts'
-import { side }        from './side.ts'
+import * as network          from '../../../../lib/shared/schedule/network.ts'
+import * as schedule         from '../../../../lib/shared/schedule/schedule.ts'
+import { WORDS, everyValue } from '../../../controls/values.ts'
+import { useFolding }        from '../../../motion.ts'
+import { toneOf }            from '../places.ts'
+import { RingChart }         from './chart.ts'
+import { networkKey }        from './network.ts'
+import type { Held }         from './picked.ts'
+import { side }              from './side.ts'
 
 /**
  * Where a gauge sits across the swath of every pass that runs near it, opening
@@ -25,7 +25,7 @@ import { side }        from './side.ts'
  */
 export const RingMap = defineComponent({
   name  : 'RingMap',
-  slots : Object as SlotsType<{ default?: () => VNode[] }>,
+  slots : WORDS,
 
   setup(_, { slots }) {
     const focused             = ref<number>()

@@ -192,6 +192,20 @@ describe('driving the backdrop', () => {
   })
 })
 
+describe('driving the backdrop in a frame the page hides', () => {
+  it('leaves the surface where it was carried while the window stands no height', () => {
+    const seen: number[] = []
+    const view           = viewing(travel => seen.push(travel))
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(0)
+    window.scrollTo(0, 800)
+    view.drive.start()
+    scrolled()
+    view.frames.slice().forEach(run => run(12_000))
+    expect([...new Set(seen)]).toStrictEqual([0])
+    expect(contours.contoursAt(seen.at(-1)!, 0).filter(d => d.includes('NaN'))).toStrictEqual([])
+  })
+})
+
 describe('the water’s roll', () => {
   it('rolls on from where it stood once the backdrop is stopped and started again', () => {
     const rolls: number[] = []

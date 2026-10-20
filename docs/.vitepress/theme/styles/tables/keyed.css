@@ -1,0 +1,82 @@
+/* The Data overview's key of the columns the tables join on. */
+.tm-keyed { margin: 22px 0 28px; }
+
+/* The front page's own tiles, abreast, each a column the tables join on, which the figure counts. */
+.vp-doc .tm-keyed .tm-key-tiles {
+  gap    : 12px;
+  margin : 0 0 14px;
+
+  @media (width >= 48rem) { grid-template-columns: repeat(var(--tm-keyed-joins), minmax(0, 1fr)); }
+}
+
+.tm-keyed .tm-key-well { height: 84px; }
+
+.tm-keyed .tm-key-drawn svg {
+  width  : 46px;
+  height : 46px;
+}
+
+.tm-keyed .tm-key-words { padding: 12px 10px 8px; }
+
+.vp-doc .tm-keyed-join {
+  padding     : 0;
+  background  : none;
+  font-size   : 14.5px;
+  font-weight : 600;
+  color       : var(--vp-c-text-1);
+}
+
+.tm-keyed .tm-key-tile .tm-key-head { line-height: normal; }
+
+.tm-keyed .tm-key-tile .tm-key-told {
+  margin-top  : 6px;
+  line-height : 1.45;
+}
+
+/* The join marks, painted from the drawings' own variables so each scheme reads them as it reads every
+   mark. */
+.tm-keyed-icon { overflow: visible; }
+
+.tm-keyed-loop {
+  fill           : none;
+  stroke         : var(--tr-accent);
+  stroke-width   : 1.5;
+  stroke-linecap : round;
+}
+
+.tm-keyed-arrow { fill: var(--tr-accent); }
+
+.tm-keyed-craft {
+  fill         : var(--tr-ground);
+  stroke       : var(--tr-ink);
+  stroke-width : 1.2;
+}
+
+.tm-keyed-wing {
+  fill           : none;
+  stroke         : var(--tr-ink);
+  stroke-width   : 1.2;
+  stroke-linecap : round;
+}
+
+.tm-keyed-beam { fill: color-mix(in srgb, var(--tr-accent) 34%, transparent); }
+
+.tm-keyed-strip {
+  fill           : none;
+  stroke         : var(--tr-accent);
+  stroke-width   : 2;
+  stroke-linecap : round;
+}
+
+@media (width < 48rem) {
+  .tm-keyed .tm-key-tile { grid-template-columns: 72px minmax(0, 1fr); }
+
+  .tm-keyed .tm-key-well { height: 72px; }
+
+  .tm-keyed .tm-key-drawn svg {
+    width  : 34px;
+    height : 34px;
+  }
+
+  .tm-keyed .tm-key-words { padding: 4px 12px 6px; }
+}
