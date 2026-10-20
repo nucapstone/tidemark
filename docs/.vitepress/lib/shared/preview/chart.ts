@@ -1,12 +1,12 @@
 import type { CSSProperties, JSXElement } from 'satori/jsx'
 
-import title                          from '../../rendered/title.json' with { type: 'json' }
-import { TAGLINE }                    from '../site/constants.ts'
-import { cartouche }                  from './cartouche.ts'
-import { at, box, card, mark }        from './elements.ts'
-import type { Kit }                   from './kit.ts'
-import { Plot }                       from './plot.ts'
-import { type Chart, PREVIEW, TONES } from './schemas.ts'
+import title                            from '../../rendered/title.json' with { type: 'json' }
+import { TAGLINE }                      from '../site/constants.ts'
+import { cartouche }                    from './cartouche.ts'
+import { at, box, card, fillsIn, mark } from './elements.ts'
+import type { Kit }                     from './kit.ts'
+import { Plot }                         from './plot.ts'
+import { type Chart, PREVIEW, TONES }   from './schemas.ts'
 
 /**
  * The base card, the whole Maine coast as a nautical chart with every gauge
@@ -33,12 +33,7 @@ export function baseCard(kit: Kit, spec: Chart = PREVIEW.chart): JSXElement {
     [left - clear, top - clear, spec.ink + clear * 2, bottom - top + clear * 2],
     [left - clear, under - clear, said + clear * 2, spec.tagline.size + clear * 2]
   ] as const
-  const fills = {
-    h : TONES.pale,
-    m : TONES.pale,
-    r : TONES.pale,
-    w : TONES.ink
-  }
+  const fills       = { ...fillsIn(TONES.pale), w: TONES.ink }
   const tagline: CSSProperties = {
     color      : TONES.sand,
     fontFamily : kit.faces.text.family,

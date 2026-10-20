@@ -31,6 +31,11 @@ describe('a mark', () => {
     expect(drawn).toContain(`viewBox="${LOGO.viewBox}"`)
   })
 
+  it('fills the monogram and its water in one hue, its glints taken 55 percent toward the card’s ink', () => {
+    const { toronto } = PALETTE
+    expect(elements.fillsIn(toronto)).toStrictEqual({ g: '#a9b4d1', h: toronto, m: toronto, r: toronto })
+  })
+
   it('stands as an image as tall as its file is for the width it is set at', () => {
     const image = elements.mark(LOGO, { m: PALETTE.cashmere }, 150) as Laid
     expect([image.props.width, image.props.height]).toStrictEqual([150, 150 * LOGO.down / LOGO.across])

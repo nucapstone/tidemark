@@ -1190,6 +1190,13 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             for scheme in SCHEMES
         }
 
+    def sheet(self, path: str) -> str:
+        """
+        Writes the stylesheet the mark filed under `path` opens on, in the
+        palette's own colors.
+        """
+        return self.emblems[path].sheet(self.colors)
+
     @classmethod
     def shipped(cls) -> Self:
         """
@@ -1284,6 +1291,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     carries = "The name with the monogram as its m, the monogram on a "
                     "fine horizon above the streaks its light breaks into on the water",
                     fills = {
+                        "g" : "toronto-pale",
                         "h" : "toronto",
                         "m" : "toronto",
                         "r" : "toronto",

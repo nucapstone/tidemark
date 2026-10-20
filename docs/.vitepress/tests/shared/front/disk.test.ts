@@ -1,4 +1,4 @@
-import title                         from '../../../../assets/title.svg?raw'
+import stamp                         from '../../../lib/rendered/stamp.svg?raw'
 import measured                      from '../../../lib/rendered/title.json' with { type: 'json' }
 import { type ElementNode, NodeTypes } from '@vue/compiler-dom'
 import { describe, expect, it }      from 'vitest'
@@ -174,9 +174,9 @@ describe('the stamping inside the rim', () => {
     expect(markup.placed(ring!, 'cx', 'cy', 'r')).toStrictEqual([160, 123.1, 3])
   })
 
-  it('nests the hero’s wordmark with its ink 152 wide on the middle, without the hero’s sheet', () => {
+  it('nests the stamped wordmark with its ink 152 wide on the middle, without the hero’s sheet', () => {
     const mark               = partOf('tm-disk-mark')
-    const box                = /viewBox="([^"]+)"/u.exec(title)![1]!
+    const box                = /viewBox="([^"]+)"/u.exec(stamp)![1]!
     const [, , across, down] = markup.numbersOf(box)
     const { ink }            = measured
     const scale              = DISK.mark.width / ink.wide
@@ -188,7 +188,7 @@ describe('the stamping inside the rim', () => {
     expect([x! + (ink.x0 + ink.x1) / 2 * scale, y! + (ink.y0 + ink.y1) / 2 * scale].map(Math.round))
       .toStrictEqual([160, 160])
     expect(DRAWN).not.toContain('<style')
-    expect(mark.children).toHaveLength(title.match(/<path /gu)!.length)
+    expect(mark.children).toHaveLength(stamp.match(/<path /gu)!.length)
   })
 
   it('stamps the address under the wordmark', () => {

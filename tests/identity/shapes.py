@@ -23,16 +23,6 @@ from tidemark.identity.shapes import Shape, tenths
             id = "band"
         ),
         param(
-            Shape.pill(
-                left  = 0,
-                right = 20,
-                tall  = 4,
-                top   = 5
-            ),
-            (0, 5, 20, 9),
-            id = "pill"
-        ),
-        param(
             Shape.lens(
                 left   = 0,
                 right  = 30,

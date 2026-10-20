@@ -175,13 +175,15 @@ def test_the_marks_are_written_first_each_at_the_path_the_palette_files_it(
 ):
     """
     Asserts the task writes each mark the palette files at its own path,
-    then the drawing the section cards set, ahead of every other file.
+    then the drawing the section cards set and the title the team's disk
+    stamps, ahead of every other file.
     """
     emblems = Palette.shipped().emblems
 
-    assert [output.page for output in outputs[: len(emblems) + 1]] == [
+    assert [output.page for output in outputs[: len(emblems) + 2]] == [
         *map(Path, emblems),
-        Path("docs/.vitepress/lib/rendered/risen.svg")
+        Path("docs/.vitepress/lib/rendered/risen.svg"),
+        Path("docs/.vitepress/lib/rendered/stamp.svg")
     ]
 
 

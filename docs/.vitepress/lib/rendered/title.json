@@ -115,12 +115,12 @@
             "length"   : 1023.2,
             "says"     :
                 "The file's box holds the word, the water beneath its monogram, and the margin round them.",
-            "value"    : "1023 × 247",
+            "value"    : "1023 × 244",
             "ends"     : [0.0, 1023.2],
             "outlines" : [0, 1, 2, 3, 4, 5, 6, 7, 8]
         }
     ],
 
     "stems" : [487.361, 633.736],
-    "view"  : [1023.2, 247.0]
+    "view"  : [1023.2, 243.8]
 }

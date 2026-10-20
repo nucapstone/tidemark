@@ -11,10 +11,8 @@ from fontTools.svgLib.path     import parse_path
 from pathops import Path, PathOp, op
 from typing  import Self
 
-# `KAPPA` sets the handles of the cubic that bends a quarter circle, at
-# 4(√2 − 1)/3 of its radius. `REACH` stands past every edge a mark draws, so
-# a band cut to it spans the whole drawing.
-KAPPA = 0.5522847498
+# `REACH` stands past every edge a mark draws, so a band cut to it spans the
+# whole drawing.
 REACH = 1e5
 
 
@@ -174,46 +172,6 @@ class Shape:
         return type(self)(
             self.path.transform(scale, 0, 0, scale if down is None else down, x, y)
         )
-
-    @classmethod
-    def pill(cls, *, left: float, right: float, tall: float, top: float) -> Self:
-        """
-        Draws a bar from `left` to `right`, `tall` high from `top`, its ends
-        rounded to half its height, or to half its length where the bar is
-        shorter than it is tall.
-        """
-        radius = min(tall, right - left) / 2
-        handle = KAPPA * radius
-        bottom = top + tall
-        path   = Path()
-        pen    = path.getPen()
-        pen.moveTo((left + radius, top))
-        pen.lineTo((right - radius, top))
-        pen.curveTo(
-            (right - radius + handle, top),
-            (right, top + radius - handle),
-            (right, top + radius)
-        )
-        pen.lineTo((right, bottom - radius))
-        pen.curveTo(
-            (right, bottom - radius + handle),
-            (right - radius + handle, bottom),
-            (right - radius, bottom)
-        )
-        pen.lineTo((left + radius, bottom))
-        pen.curveTo(
-            (left + radius - handle, bottom),
-            (left, bottom - radius + handle),
-            (left, bottom - radius)
-        )
-        pen.lineTo((left, top + radius))
-        pen.curveTo(
-            (left, top + radius - handle),
-            (left + radius - handle, top),
-            (left + radius, top)
-        )
-        pen.closePath()
-        return cls(path)
 
     @classmethod
     def read(cls, d: str) -> Self:

@@ -1,18 +1,19 @@
 """
-Pins how each mark is drawn, meaning the rows the light breaks into, the
-horizon beneath the monogram, the monogram alone centered on each tile, the
-name laid out above the water on the masthead, and the drawing the section
-cards set, the title's water and the cards' from the one declaration.
+Pins how each mark is drawn, meaning the dashes the light breaks into on
+the water, the horizon beneath the monogram, the monogram alone centered on
+each tile, the name laid out above the water on the masthead and alone on
+the disk, and the drawing the section cards set, the title's water and the
+cards' from the one declaration.
 """
 
-from functools import reduce
 from itertools import pairwise
-from operator  import or_
+from math      import ceil
+from pathops   import Path
 from pytest    import approx, fixture, mark, param, raises
 from re        import findall
 from xml.etree.ElementTree import Element, fromstring
 
-from tidemark.identity.marks   import Cut, Marks, Monogram, Ripples, Row, SVG, Wordmark
+from tidemark.identity.marks   import Cut, Marks, Monogram, SVG, Shimmer, Wordmark
 from tidemark.identity.schemas import Palette
 from tidemark.identity.shapes  import Shape
 from tidemark.identity.title   import Extent, Glyph
@@ -49,12 +50,50 @@ def files(marks: Marks) -> dict[str, Element]:
     return {path: fromstring(marks.file(path)) for path in marks.palette.emblems}
 
 
+@fixture(scope="module")
+def waters(files: dict[str, Element], marks: Marks) -> dict[str, tuple[Element, Cut]]:
+    """
+    Pairs each drawing that carries the water, the title and the drawing the
+    section cards set, read back as the element tree its file holds, with
+    the cut that keeps its water.
+    """
+    return {
+        "card"  : (fromstring(marks.risen), marks.water.shimmer.card),
+        "title" : (files[Marks.title], marks.masthead.cut)
+    }
+
+
 def classes(drawn: Element) -> list[str]:
     """
     Lists the class of each element a drawing paints, in the order it paints
     them.
     """
     return [named for element in drawn.iter() if (named := element.get("class"))]
+
+
+def dashes(drawn: Element, *names: str) -> list[Path]:
+    """
+    Reads each dash a drawing lays on its water in one of `names` as one
+    closed contour.
+    """
+    return [
+        contour for outline in outlines(
+            drawn,
+            *names
+        ) for contour in outline.path.contours
+    ]
+
+
+def opacities(drawn: Element, name: str) -> list[float]:
+    """
+    Reads the opacity of each path a drawing paints in `name`, in the order
+    it paints them.
+    """
+    return [
+        float(path.get("fill-opacity"))
+        for path in drawn.iter(f"{{{SVG}}}path")
+        if path.get("class") == name
+    ]
 
 
 def outlines(drawn: Element, *names: str) -> list[Shape]:
@@ -69,6 +108,15 @@ def outlines(drawn: Element, *names: str) -> list[Shape]:
     ]
 
 
+def pixel(cut: Cut) -> float:
+    """
+    Measures how many of the title's units one pixel spans where `cut` shows
+    the monogram, which the title and the section cards both set at the
+    width the name sets it.
+    """
+    return cut.pixel(Wordmark.set().mark)
+
+
 def test_a_path_naming_neither_the_title_nor_a_tile_raises(marks: Marks):
     """
     Asserts the marks draw nothing under a path they hold no drawing for,
@@ -78,124 +126,197 @@ def test_a_path_naming_neither_the_title_nor_a_tile_raises(marks: Marks):
         marks.file("docs/assets/other.svg")
 
 
-CUTS = [param(Marks().card, id="card"), param(Marks().masthead.cut, id="title")]
-
-
-@mark.parametrize("cut", CUTS)
-def test_each_row_stands_its_gap_below_the_line_above_it(cut: Cut):
+def test_the_card_glints_lie_among_the_upper_rows(
+    marks  : Marks,
+    waters : dict[str, tuple[Element, Cut]]
+):
     """
-    Asserts each row a mark keeps is drawn at least as thick as the mark
-    draws its lines, and stands at least its gap below the horizon's line or
-    the row above it, each row fainter than the one above.
+    Asserts every glint on the section cards' water stands in the upper nine
+    twentieths of the recession beneath the horizon, while the streaks run
+    on below them.
     """
-    rows = Ripples().rows(
-        below   = 52,
-        cut     = cut,
-        horizon = 50,
-        tall    = 68
+    drawn, cut        = waters["card"]
+    _, top, _, bottom = outlines(drawn, "h")[0].bounds
+    glint             = max(dash.bounds[1] for dash in dashes(drawn, "g"))
+
+    assert glint - (top + bottom) / 2 < 0.45 * marks.water.shimmer.card.depth * pixel(
+        cut = cut
     )
-    lines = [52, *(row.top + row.thick for row in rows)]
-
-    assert len(rows) == (cut.rows or Ripples().count)
-    assert round(min(row.top - line for row, line in zip(rows, lines)), 9) >= cut.gap
-    assert min(row.thick for row in rows) >= cut.least
-    assert all(lower.opacity < upper.opacity for upper, lower in pairwise(rows))
-
-
-@mark.parametrize("cut", CUTS)
-def test_the_streaks_lie_beneath_the_horizon_brightest_first(bar: Shape, cut: Cut):
-    """
-    Asserts every streak lies beneath the horizon's line, each opacity no
-    more than whole and no fainter than a tenth, the brightest first.
-    """
-    streaks = Ripples().laid(
-        below   = 52,
-        cut     = cut,
-        horizon = 50,
-        mark    = bar
-    )
-
-    assert min(shape.bounds[1] for shape in streaks.values()) > 52
-    assert list(streaks) == sorted(streaks, reverse=True)
-    assert 0.1 <= min(streaks) <= max(streaks) <= 1
+    assert max(dash.bounds[1] for dash in dashes(drawn, "r")) > glint
 
 
 @mark.parametrize(
-    "row",
-    [
-        param(row, id=f"row-{row.index}")
-        for row in Ripples().rows(
-            below   = 52,
-            cut     = Cut(),
-            horizon = 50,
-            tall    = 68
-        )
-    ]
+    "name, rows, total, glints",
+    [param("card", 24, 57, 10, id="card"), param("title", 5, 18, 3, id="title")]
 )
-def test_each_row_breaks_into_streaks_running_apart_across_its_reach(row: Row):
+def test_each_water_keeps_its_rows_of_dashes_and_glints(
+    glints : int,
+    name   : str,
+    rows   : int,
+    total  : int,
+    waters : dict[str, tuple[Element, Cut]]
+):
     """
-    Asserts each row breaks into one to five streaks running left to right
-    without overlapping, none reaching past the row's reach by more than the
-    jitter its pieces are shifted by.
+    Asserts the section cards keep every row of the water and the title the
+    rows nearest its horizon, each row's dashes drawn apart from the others
+    and its glints among them.
     """
-    spans = Ripples().spans(100, row)
-    ends  = [end for start, across in spans for end in (start, start + across)]
+    drawn, _ = waters[name]
+    laid     = dashes(drawn, "g", "r")
 
-    assert 1 <= len(spans) <= 5
-    assert ends == sorted(ends)
-    assert max(map(abs, ends)) <= 107.5
+    assert len({round(dash.bounds[1], 1) for dash in laid}) == rows
+    assert len(laid) == total
+    assert len(dashes(drawn, "g")) == glints
 
 
-def test_a_row_lies_alike_beneath_a_monogram_of_any_size(bar: Shape):
+@mark.parametrize("name", ["card", "title"])
+def test_each_dash_is_a_hard_edged_band_on_whole_pixels(
+    name   : str,
+    waters : dict[str, tuple[Element, Cut]]
+):
     """
-    Asserts the streaks each row breaks into stand at the same share of the
-    monogram's width and height whatever size the monogram is set at.
+    Asserts every dash is drawn as a rectangle of straight edges, never
+    rounded, its corners standing on the whole pixels of the size its mark
+    is shown at, to the tenth of a unit the file writes.
     """
-    laid = [
-        Ripples().laid(
-            below   = shape.bounds[3],
-            cut     = Cut(),
-            horizon = shape.bounds[3],
-            mark    = shape
-        )
-        for shape in (bar, bar.moved(3, 0, 0))
+    drawn, cut = waters[name]
+    px         = pixel(cut)
+    laid       = dashes(drawn, "g", "r")
+
+    assert {verb for dash in laid for verb, _ in dash.segments} == {
+        "closePath", "lineTo", "moveTo"
+    }
+    assert [set(dash.points) for dash in laid] == [
+        {(x, y) for x in dash.bounds[::2] for y in dash.bounds[1::2]} for dash in laid
     ]
-
-    assert list(laid[0]) == list(laid[1])
-    assert [side for shape in laid[1].values() for side in shape.bounds] == approx(
-        [3 * side for shape in laid[0].values() for side in shape.bounds]
+    assert [side / px for dash in laid for side in dash.bounds] == approx(
+        [round(side / px) for dash in laid for side in dash.bounds],
+        abs = 0.06 / px
     )
 
 
-def test_the_first_row_lies_as_one_streak_across_the_middle_of_its_reach():
+@mark.parametrize("name", ["card", "title"])
+def test_no_dash_or_horizon_stands_thinner_than_its_cut_draws_at_least(
+    name   : str,
+    waters : dict[str, tuple[Element, Cut]]
+):
     """
-    Asserts the row nearest the horizon lies as one streak running across
-    the middle four fifths of its reach.
+    Asserts the thinnest dash a water lays stands as many pixels tall as its
+    cut draws at least, and its horizon at least as thick.
     """
-    first, *_ = Ripples().rows(
-        below   = 52,
-        cut     = Cut(),
-        horizon = 50,
-        tall    = 68
+    drawn, cut = waters[name]
+    px         = pixel(cut)
+    thinnest   = min(
+        dash.bounds[3] - dash.bounds[1] for dash in dashes(drawn, "g", "r")
     )
 
-    assert Ripples().spans(100, first) == [(-80, 160)]
+    assert thinnest / px == approx(cut.least, abs=0.1)
+    assert outlines(drawn, "h")[0].tall / px >= cut.least - 0.05
 
 
-def test_the_horizon_runs_past_either_side_of_the_monogram(marks: Marks):
+@mark.parametrize("name", ["card", "title"])
+def test_the_water_opens_a_pixel_below_the_horizon_and_stays_inside_its_depth(
+    name   : str,
+    waters : dict[str, tuple[Element, Cut]]
+):
     """
-    Asserts the horizon stands where the monogram's foot dips below it,
-    drawn as thick as the cut draws its lines at least, running past either
-    side of the monogram by the share of its width the water declares.
+    Asserts the first row of dashes stands one whole pixel clear of the
+    horizon's foot and the last row's foot no further below the horizon's
+    middle than the cut's depth.
     """
-    mark  = Monogram.shipped().placed(foot=100, left=40, wide=100)
-    water = marks.water
-    y     = 100 - water.sunk * mark.tall
+    drawn, cut        = waters[name]
+    px                = pixel(cut)
+    _, top, _, bottom = outlines(drawn, "h")[0].bounds
+    laid              = dashes(drawn, "g", "r")
 
-    assert water.lit(cut=Cut(least=4), mark=mark).line.bounds == approx(
-        (40 - water.reach * 100, y - 2, 140 + water.reach * 100, y + 2),
-        abs = 0.01
+    assert min(dash.bounds[1] for dash in laid) / px == approx(
+        ceil(bottom / px) + 1,
+        abs = 0.05
     )
+    assert max(dash.bounds[3] for dash in laid) <= (top + bottom) / 2 + cut.depth * px
+
+
+def test_the_card_rows_open_and_thicken_toward_the_viewer(
+    waters: dict[str, tuple[Element, Cut]]
+):
+    """
+    Asserts each row of dashes on the section cards' water stands at least
+    as far below the row above it as that row stands below its own, and is
+    drawn at least as thick, the rows at the foot standing further apart and
+    thicker than the rows under the horizon, so the water recedes toward it.
+    """
+    drawn, cut = waters["card"]
+    px         = pixel(cut)
+    rows       = sorted(
+        {
+            (round(dash.bounds[1] / px), round((dash.bounds[3] - dash.bounds[1]) / px))
+            for dash in dashes(drawn, "g", "r")
+        }
+    )
+    gaps   = [lower - upper for (upper, _), (lower, _) in pairwise(rows)]
+    thicks = [thick for _, thick in rows]
+
+    assert len(rows) == len({top for top, _ in rows})
+    assert gaps == sorted(gaps)
+    assert thicks == sorted(thicks)
+    assert (gaps[-1], thicks[-1]) > (gaps[0], thicks[0])
+
+
+def test_the_dashes_fall_where_their_seed_lays_them_and_elsewhere_for_another(
+    bar: Shape
+):
+    """
+    Asserts the dashes lie the same way every time they are drawn from one
+    seed, and another way from another.
+    """
+    laid = lambda shimmer: {
+        kind: {opacity: shape.d for opacity, shape in held.items()}
+        for kind, held in shimmer.laid(
+            below   = 51,
+            cut     = Cut(depth=40, shown=150),
+            horizon = 50,
+            mark    = bar
+        ).items()
+    }
+
+    assert laid(Shimmer()) == laid(Shimmer())
+    assert laid(Shimmer()) != laid(Shimmer(seed=129))
+
+
+@mark.parametrize("name", ["card", "title"])
+def test_each_class_of_dash_is_drawn_brightest_first(
+    name   : str,
+    waters : dict[str, tuple[Element, Cut]]
+):
+    """
+    Asserts the streaks and then the glints are each drawn from their
+    brightest opacity to their faintest, every opacity above nothing and no
+    more than whole.
+    """
+    drawn, _ = waters[name]
+    order    = [named for named in classes(drawn) if named in {"g", "r"}]
+    glints   = opacities(drawn, "g")
+    streaks  = opacities(drawn, "r")
+
+    assert order == sorted(order, reverse=True)
+    assert glints == sorted(set(glints), reverse=True)
+    assert streaks == sorted(set(streaks), reverse=True)
+    assert 0 < min(glints + streaks) <= max(glints + streaks) <= 1
+
+
+def test_the_disk_stamps_the_name_with_the_monogram_alone_as_its_m(marks: Marks):
+    """
+    Asserts the title the team's disk stamps sets the name with the monogram
+    alone as its m, no horizon and no water beneath it, its file ending the
+    masthead's margin below the name's ink.
+    """
+    drawn    = fromstring(marks.stamped)
+    *_, tall = view(drawn)
+    foot     = Extent.around(outlines(drawn, "m", "w")).y1
+
+    assert set(classes(drawn)) == {"m", "w"}
+    assert classes(drawn).count("m") == 2
+    assert foot + marks.masthead.margin == approx(tall, abs=0.06)
 
 
 def test_the_logo_box_fits_the_monogram_24_units_inside_every_edge(
@@ -213,6 +334,121 @@ def test_the_logo_box_fits_the_monogram_24_units_inside_every_edge(
         (24, 24, 24, 24),
         abs = 0.2
     )
+
+
+@mark.parametrize(
+    "footed, top",
+    [param(True, 100, id="on-the-foot"), param(False, 96.41, id="foot-dipping-below")]
+)
+def test_the_horizon_runs_past_either_side_of_the_monogram(
+    footed : bool,
+    marks  : Marks,
+    top    : float
+):
+    """
+    Asserts the horizon beneath a monogram 100 units wide and 45.34 tall,
+    its foot at 100, runs with its top along that foot where the cut is
+    footed and otherwise with its middle as far above that foot as the
+    water's `sunk` sets, drawn 4 units thick where the cut draws its lines
+    4 pixels thick at least, and running past either side of the monogram by
+    the share of its width the water declares.
+    """
+    water = marks.water
+
+    assert water.lit(
+        cut = Cut(
+            depth  = 40,
+            footed = footed,
+            least  = 4,
+            shown  = 100
+        ),
+        mark = Monogram.shipped().placed(foot=100, left=40, wide=100)
+    ).line.bounds == approx(
+        (40 - water.reach * 100, top, 140 + water.reach * 100, top + 4),
+        abs = 0.01
+    )
+
+
+def test_the_monogram_is_set_by_its_width_on_its_foot():
+    """
+    Asserts the monogram stands about two and a fifth times as wide as it
+    is tall, and is set to the width asked with its left edge and its foot
+    where they are asked for.
+    """
+    monogram = Monogram.shipped()
+
+    assert monogram.ratio == approx(2.2, abs=0.01)
+    assert monogram.placed(foot=80, left=10, wide=110).bounds == approx(
+        (10, 80 - 110 / monogram.ratio, 120, 80),
+        abs = 0.01
+    )
+
+
+def test_the_name_sets_the_monogram_as_its_m_with_the_letters_after_it_moved_left():
+    """
+    Asserts the name sets seven letters beside the monogram, the four before
+    it in place and the three after it moved left by one shift, and cuts the
+    monogram into two halves that overlap at its middle.
+    """
+    word  = Wordmark.set()
+    moves = [moved for _, moved in word.letters]
+
+    assert len(word.letters) == 7
+    assert moves[:4] == [0.0] * 4
+    assert len(set(moves[4:])) == 1
+    assert moves[4] < 0
+    assert word.before.bounds[2] > word.after.bounds[0]
+    assert word.mark.bounds == approx(
+        (
+            word.before.bounds[0],
+            word.before.bounds[1],
+            word.after.bounds[2],
+            word.after.bounds[3]
+        )
+    )
+
+
+def test_the_risen_drawing_stands_its_zero_on_the_horizon_at_the_monogram_middle(
+    marks: Marks
+):
+    """
+    Asserts the drawing the section cards set opens at the monogram's top,
+    reaches as far either side of its zero, and draws its horizon through
+    that zero, where the monogram's foot dips below it, beneath every streak
+    and glint and the monogram.
+    """
+    drawn              = fromstring(marks.risen)
+    left, top, wide, _ = view(drawn)
+    horizon, *_, mark  = drawn.iter(f"{{{SVG}}}path")
+    tall               = Wordmark.set().mark.tall
+
+    assert left == approx(-wide / 2, abs=0.1)
+    assert top == approx(-(1 - marks.water.sunk) * tall, abs=0.1)
+    assert Shape.read(horizon.get("d")).bounds[1::2] == approx(
+        (-marks.water.weight * tall / 2, marks.water.weight * tall / 2),
+        abs = 0.1
+    )
+    assert classes(drawn)[0] == "h"
+    assert set(classes(drawn)[1:-1]) == {"g", "r"}
+    assert mark.get("class") == "m"
+
+
+def test_the_title_horizon_tops_the_letters_foot_2_pixels_thick_at_512(
+    files: dict[str, Element]
+):
+    """
+    Asserts the title's horizon runs with its top along the foot of the flat
+    serifs of the T, the i, the r, and the k, at 184 units, and is drawn 2
+    pixels thick where the front page sets the title 512 wide.
+    """
+    drawn          = files[Marks.title]
+    *_, wide, _    = view(drawn)
+    horizon        = outlines(drawn, "h")[0]
+    t, i, *_, r, k = outlines(drawn, "w")
+
+    assert {round(letter.bounds[3], 1) for letter in (t, i, r, k)} == {184.0}
+    assert horizon.bounds[1] == approx(184.0, abs=0.05)
+    assert horizon.tall * 512 / wide == approx(2.0, abs=0.01)
 
 
 @mark.parametrize("path", list(Marks().tiles))
@@ -253,19 +489,23 @@ def test_each_tile_sets_the_monogram_alone_at_its_width(
     assert outlines(files[path], "m")[0].wide == approx(wide, abs=0.1)
 
 
-def test_the_monogram_is_set_by_its_width_on_its_foot():
+def test_the_title_sets_the_name_round_its_monogram(files: dict[str, Element]):
     """
-    Asserts the monogram stands about two and a fifth times as wide as it
-    is tall, and is set to the width asked with its left edge and its foot
-    where they are asked for.
+    Asserts the title paints its monogram's two halves round the seven
+    letters, each letter moved by one translation, the halves drawn where
+    they stand.
     """
-    monogram = Monogram.shipped()
+    drawn   = files[Marks.title]
+    painted = [
+        path for path in drawn.iter(f"{{{SVG}}}path") if path.get("class") in {"m", "w"}
+    ]
 
-    assert monogram.ratio == approx(2.2, abs=0.01)
-    assert monogram.placed(foot=80, left=10, wide=110).bounds == approx(
-        (10, 80 - 110 / monogram.ratio, 120, 80),
-        abs = 0.01
-    )
+    assert [path.get("class") for path in painted] == ["m", *["w"] * 7, "m"]
+    assert [path.get("transform") is None for path in painted] == [
+        True,
+        *[False] * 7,
+        True
+    ]
 
 
 @mark.parametrize("path", list(Palette.shipped().emblems))
@@ -275,11 +515,11 @@ def test_each_mark_holds_everything_it_draws_whole(
 ):
     """
     Asserts every outline a mark draws, the water's included, stands inside
-    the file's own box, so no streak is cut off at an edge.
+    the file's own box, so no dash is cut off at an edge.
     """
     drawn          = files[path]
-    box            = Extent.around(outlines(drawn, "h", "m", "r", "w"))
-    *_, wide, tall = map(float, drawn.get("viewBox").split())
+    box            = Extent.around(outlines(drawn, "g", "h", "m", "r", "w"))
+    *_, wide, tall = view(drawn)
 
     assert min(box.x0, box.y0) >= 0
     assert box.x1 <= wide
@@ -290,7 +530,7 @@ def test_each_mark_holds_everything_it_draws_whole(
     "path, painted",
     [
         param("docs/assets/logo.svg", {"m"}, id="logo"),
-        param("docs/assets/title.svg", {"h", "m", "r", "w"}, id="title"),
+        param("docs/assets/title.svg", {"g", "h", "m", "r", "w"}, id="title"),
         param("docs/assets/touch.svg", {"k", "m"}, id="touch"),
         param("docs/public/favicon.svg", {"m"}, id="favicon")
     ]
@@ -301,8 +541,8 @@ def test_the_title_alone_carries_the_water(
     path    : str
 ):
     """
-    Asserts the title draws its horizon and its streaks beneath the
-    monogram, the touch icon sets the monogram alone on a square of its
+    Asserts the title draws its horizon, its streaks, and its glints beneath
+    the monogram, the touch icon sets the monogram alone on a square of its
     own, and the logo and the favicon set it alone, the monogram drawn last
     wherever anything else is drawn.
     """
@@ -339,119 +579,17 @@ def test_each_mark_carries_exactly_the_hexes_its_fills_name(marks: Marks, path: 
     ) == marks.palette.carried[path]
 
 
-def test_the_name_sets_the_monogram_as_its_m_with_the_letters_after_it_moved_left():
-    """
-    Asserts the name sets seven letters beside the monogram, the four before
-    it in place and the three after it moved left by one shift, and cuts the
-    monogram into two halves that overlap at its middle.
-    """
-    word  = Wordmark.set()
-    moves = [moved for _, moved in word.letters]
-
-    assert len(word.letters) == 7
-    assert moves[:4] == [0.0] * 4
-    assert len(set(moves[4:])) == 1
-    assert moves[4] < 0
-    assert word.before.bounds[2] > word.after.bounds[0]
-    assert word.mark.bounds == approx(
-        (
-            word.before.bounds[0],
-            word.before.bounds[1],
-            word.after.bounds[2],
-            word.after.bounds[3]
-        )
-    )
-
-
-def test_the_risen_drawing_stands_its_zero_on_the_horizon_at_the_monogram_middle(
-    marks: Marks
+def test_the_title_stands_122_pixels_tall_where_the_front_page_sets_it_512_wide(
+    files: dict[str, Element]
 ):
     """
-    Asserts the drawing the section cards set opens at the monogram's top,
-    reaches as far either side of its zero, and draws its horizon through
-    that zero beneath every row of streaks and the monogram.
+    Asserts the title's file stands 1023 by 244 units, which the front page
+    sets 122 pixels tall at its 512 across.
     """
-    drawn              = fromstring(marks.risen)
-    left, top, wide, _ = map(float, drawn.get("viewBox").split())
-    horizon, *_, mark  = drawn.iter(f"{{{SVG}}}path")
-    tall               = Wordmark.set().mark.tall
+    *_, wide, tall = view(files[Marks.title])
 
-    assert left == approx(-wide / 2, abs=0.1)
-    assert top == approx(-(1 - marks.water.sunk) * tall, abs=0.1)
-    assert Shape.read(horizon.get("d")).bounds[1::2] == approx(
-        (-marks.water.weight * tall / 2, marks.water.weight * tall / 2),
-        abs = 0.1
-    )
-    assert classes(drawn)[0] == "h"
-    assert set(classes(drawn)[1:-1]) == {"r"}
-    assert mark.get("class") == "m"
-    assert len(
-        {
-            round(contour.bounds[1], 1)
-            for streak in outlines(drawn, "r")
-            for contour in streak.path.contours
-        }
-    ) == marks.water.ripples.count
-
-
-def test_the_rows_reach_wider_as_they_fall(bar: Shape):
-    """
-    Asserts the streaks of the rows beneath the second reach further either
-    side of the monogram's middle than the second row's own reach.
-    """
-    left, _, right, _ = reduce(
-        or_,
-        Ripples().laid(
-            below   = 52,
-            cut     = Cut(),
-            horizon = 50,
-            mark    = bar
-        ).values()
-    ).bounds
-
-    assert min(bar.middle - left, right - bar.middle) > (
-        Ripples().reach + Ripples().spread
-    ) * bar.wide
-
-
-def test_the_streaks_fall_where_their_seed_lays_them_and_elsewhere_for_another(
-    bar: Shape
-):
-    """
-    Asserts the streaks lie the same way every time they are drawn from one
-    seed, and another way from another.
-    """
-    laid = lambda ripples: {
-        step: shape.d
-        for step, shape in ripples.laid(
-            below   = 51,
-            cut     = Cut(),
-            horizon = 50,
-            mark    = bar
-        ).items()
-    }
-
-    assert laid(Ripples()) == laid(Ripples())
-    assert laid(Ripples()) != laid(Ripples(seed=24))
-
-
-def test_the_title_sets_the_name_round_its_monogram(files: dict[str, Element]):
-    """
-    Asserts the title paints its monogram's two halves round the seven
-    letters, each letter moved by one translation, the halves drawn where
-    they stand.
-    """
-    drawn   = files[Marks.title]
-    painted = [
-        path for path in drawn.iter(f"{{{SVG}}}path") if path.get("class") in {"m", "w"}
-    ]
-
-    assert [path.get("class") for path in painted] == ["m", *["w"] * 7, "m"]
-    assert [path.get("transform") is None for path in painted] == [
-        True,
-        *[False] * 7,
-        True
-    ]
+    assert (round(wide), round(tall)) == (1023, 244)
+    assert tall * 512 / wide == approx(122.0, abs=0.05)
 
 
 def test_the_title_stands_the_name_its_margin_inside_the_file(
@@ -465,10 +603,44 @@ def test_the_title_stands_the_name_its_margin_inside_the_file(
     """
     drawn          = files[Marks.title]
     name           = Extent.around(outlines(drawn, "m", "w"))
-    *_, wide, tall = map(float, drawn.get("viewBox").split())
+    *_, wide, tall = view(drawn)
     margin         = marks.masthead.margin
 
     assert (
         name.x0, name.y0, name.x1,
-        Extent.around(outlines(drawn, "h", "r")).y1
+        Extent.around(outlines(drawn, "g", "h", "r")).y1
     ) == approx((margin, margin, wide - margin, tall - margin), abs=0.06)
+
+
+def test_the_water_lies_alike_beneath_a_monogram_of_any_size(bar: Shape):
+    """
+    Asserts the dashes stand at the same share of the monogram's width and
+    height whatever size the monogram is set at, since a cut measures them
+    in the pixels the monogram spans where the mark is shown.
+    """
+    small, large = (
+        {
+            (kind, opacity): shape.bounds
+            for kind, held in Shimmer().laid(
+                below   = 52 * scale,
+                cut     = Cut(depth=40, shown=150),
+                horizon = 50 * scale,
+                mark    = bar.moved(scale, 0, 0)
+            ).items()
+            for opacity, shape in held.items()
+        }
+        for scale in (1, 3)
+    )
+
+    assert list(large) == list(small)
+    assert [side for box in large.values() for side in box] == approx(
+        [3 * side for box in small.values() for side in box]
+    )
+
+
+def view(drawn: Element) -> list[float]:
+    """
+    Reads the box a drawing's file shows, as its left, its top, its width,
+    and its height, in its own units.
+    """
+    return [float(side) for side in drawn.get("viewBox").split()]

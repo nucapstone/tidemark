@@ -1,11 +1,11 @@
 import type { JSXElement } from 'satori/jsx'
 
-import title                         from '../../rendered/title.json' with { type: 'json' }
-import type { Point }                from '../svg.ts'
-import { at, box, card, mark, mono } from './elements.ts'
-import type { Kit }                  from './kit.ts'
-import { Night }                     from './night.ts'
-import { type Halo, PREVIEW, TONES } from './schemas.ts'
+import title                                  from '../../rendered/title.json' with { type: 'json' }
+import type { Point }                         from '../svg.ts'
+import { at, box, card, fillsIn, mark, mono } from './elements.ts'
+import type { Kit }                           from './kit.ts'
+import { Night }                              from './night.ts'
+import { type Halo, PREVIEW, TONES }          from './schemas.ts'
 
 /**
  * The section a page sits in, as the label the site's menu gives it, its place
@@ -64,7 +64,7 @@ export function sectionCard(
     [lit.sky, lit.stars, lit.risen, dots],
     TONES.deep,
     ...letters,
-    mark(kit.risen, { h: hue, m: hue, r: hue }, across * scale,
+    mark(kit.risen, fillsIn(hue), across * scale,
       at(middle[0] + x * scale, spec.horizon + y * scale)),
     box(at(0, spec.title.top, {
       alignItems     : 'center',

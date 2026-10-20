@@ -76,6 +76,11 @@ class Outputs(RootModel[list[Output]]):
                 rendered = lambda: marks.risen
             ),
             Document(
+                name     = "stamp",
+                page     = RENDERED / "stamp.svg",
+                rendered = lambda: marks.stamped
+            ),
+            Document(
                 name     = "coverage",
                 page     = Path(Coverage().get_option("html:extra_css")),
                 rendered = lambda: Report.shipped().stylesheet

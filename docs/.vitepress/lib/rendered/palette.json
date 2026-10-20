@@ -97,6 +97,7 @@
             "dark": {},
 
             "fills": {
+                "g" : "toronto-pale",
                 "h" : "toronto",
                 "m" : "toronto",
                 "r" : "toronto",
@@ -1191,7 +1192,7 @@
         "toronto-haze"  : ["title.svg"],
         "toronto-mid"   : ["link · dark", "toronto-shown · dark", "tint · dark"],
         "toronto-night" : ["cited · light"],
-        "toronto-pale"  : ["deep · dark", "favicon.svg"],
+        "toronto-pale"  : ["deep · dark", "title.svg", "favicon.svg"],
         "ube"           : ["series 4"],
         "ube-ink"       : ["ube-shown · light", "ube-text · light"],
         "ube-lift"      : ["ube-shown · dark", "ube-text · dark"]

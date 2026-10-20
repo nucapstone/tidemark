@@ -138,7 +138,7 @@ Every mark is drawn as outlined paths, rather than as text, so each one renders 
 | **Mark** | **Carries** | **Appears On** | **Colors** |
 |---|---|---|---|
 | `docs/assets/logo.svg` | The monogram alone, its ink centered in the file | *The navigation bar of every page, where it stands for the site's name* | `toronto` `#5069ad` |
-| `docs/assets/title.svg` | The name with the monogram as its m, the monogram on a fine horizon above the streaks its light breaks into on the water | *The front page, the README, the base preview card, and the benchmark disk the team is stamped on, which sets the name in the disk's own tones* | `toronto` `#5069ad`, `toronto-haze` `#8792ac` |
+| `docs/assets/title.svg` | The name with the monogram as its m, the monogram on a fine horizon above the streaks its light breaks into on the water | *The front page, the README, the base preview card, and the benchmark disk the team is stamped on, which sets the name in the disk's own tones* | `toronto` `#5069ad`, `toronto-haze` `#8792ac`, `toronto-pale` `#9babd3` |
 | `docs/assets/touch.svg` | The monogram alone in Cararra, centered on a square of Toronto that a phone rounds | *The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels* | `ground` `#f2f1ee`, `toronto` `#5069ad` |
 | `docs/public/favicon.svg` | The monogram alone, centered in a square, in Toronto Pale under a dark color scheme | *The browser tab* | `toronto` `#5069ad`, `toronto-pale` `#9babd3` |
 
@@ -158,13 +158,13 @@ The title sets the word *Tidemark* in Young Serif and puts the monogram, the low
 - **Letters move left, 18.8 units.** The letters after the monogram move this far left, the width the face's m spans beyond the monogram's stems.
 - **Face's m span, 165.2 units.** The face's own m spans its stems and the distance the letters after it move left together.
 - **Margin, 24.0 units.** The word sits this far inside the file's top, left, and right edges, and the water beneath it as far inside the bottom edge.
-- **The file, 1023 × 247 units.** The file's box holds the word, the water beneath its monogram, and the margin round them.
+- **The file, 1023 × 244 units.** The file's box holds the word, the water beneath its monogram, and the margin round them.
 
 <!-- /tidemark-identity-title -->
 
-The title draws the water the site's preview cards show, the image a page carries wherever a link to it is shared. A page in a section takes the section card, its monogram lit on a night horizon in the section's color, and every other page takes the base card, the title over a chart of the coast. The title stands the monogram on a fine horizon above the streaks its light breaks into, the rows `tidemark.identity.marks` declares once for the title and the section cards alike, each keeping the rows that hold at the size it is set at. The logo, the touch icon, and the favicon each set the monogram alone, its own ink centered in its box.
+The title draws the water the site's preview cards show, the image a page carries wherever a link to it is shared. A page in a section takes the section card, its monogram lit on a night horizon in the section's color, and every other page takes the base card, the title over a chart of the coast. The title stands the monogram on a fine horizon along the foot of its letters, above the short dashes its light breaks into, which `tidemark.identity.marks` declares once for the title and the section cards alike. The dashes stand on whole pixels at the size each mark is shown at, packed close under the horizon and opening toward the viewer, and the title keeps the rows nearest its horizon where the section cards keep them all. The logo, the touch icon, and the favicon each set the monogram alone, its own ink centered in its box.
 
-- **The title** splits the monogram at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e, and the right crest crosses the bowl of the a. Its horizon and its streaks lie beneath the monogram alone, the base preview card setting them in its own tones and the team's disk stamping them in its two.
+- **The title** splits the monogram at the middle of its stem span, its left half drawn beneath the letters and its right half over them, so the left tail runs under the e, and the right crest crosses the bowl of the a. Its horizon runs along the foot of the letters, its streaks and their pale glints lie beneath the monogram alone, and the base preview card sets them in its own tones, whereas the team's disk stamps the name in its two with the monogram alone as its m.
 - **The logo** draws the monogram 96 units tall in Toronto, centered in a box 144 units tall, which the navigation bar sets at its logo height.
 - **The touch icon** sets it in Cararra on a square of Toronto left unrounded, since a phone rounds the corners itself.
 - **The favicon** sets it in Toronto, and in Toronto Pale under a dark color scheme.

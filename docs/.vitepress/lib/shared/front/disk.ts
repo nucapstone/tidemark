@@ -1,4 +1,4 @@
-import title from '../../../../assets/title.svg?raw'
+import stamp from '../../rendered/stamp.svg?raw'
 
 import measured from '../../rendered/title.json' with { type: 'json' }
 
@@ -30,11 +30,11 @@ export interface Partner {
 }
 
 /**
- * The hero's wordmark, read from its own file with the sheet that colors it
- * left behind, so the disk colors the monogram, the letters, the horizon, and
- * the streaks from its own classes.
+ * The wordmark the disk stamps, the name with the monogram alone as its m,
+ * read from its own file with the sheet that colors it left behind, so the
+ * disk colors the monogram and the letters from its own classes.
  */
-const WORDMARK = svg.drawnIn(title)
+const WORDMARK = svg.drawnIn(stamp)
 
 /**
  * The benchmark disk the team is stamped on, with each author's name over the
