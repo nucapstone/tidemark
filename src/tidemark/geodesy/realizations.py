@@ -45,9 +45,12 @@ class FrameChange(BaseModel, extra="forbid", frozen=True):
         refusing any route that needs a grid this machine lacks and any
         ballpark route that drops the frame's offsets.
 
-        Between the defaults that is EPSG:8970, ITRF2014 to NAD83(2011) (1),
-        a 14-parameter Helmert transformation at epoch 2010.0 whose EPSG
-        record names NGS as its source.
+        Between the defaults that is EPSG:8970, ITRF2014 to NAD83(2011)
+        (1), a 14-parameter Helmert transformation at epoch 2010.0 whose
+        EPSG record names NGS as its source, and which gives the heights
+        NGS's HTDP 3.6.0, the tool Fan et al. 2026 moved their gauges
+        through, gives at Portland, 8418150, and Eastport, 8410140, to the
+        millimeter.
 
         Returns:
             The transformer taking a longitude, a latitude, an ellipsoidal
@@ -125,10 +128,11 @@ class FrameChange(BaseModel, extra="forbid", frozen=True):
         Adds each row's height in NAD83(2011) and how far the frame change
         moved it.
 
-        A row is one SWOT sample, read before a pass's samples reduce to
-        one height at a gauge, since the shift changes across a gauge's
-        reach, by 12 mm between Portland, 8418150, and a point 50 km to its
-        southeast in the middle of 2024.
+        A row is one SWOT sample, read before a pass's samples reduce to one
+        height at a gauge, since the shift changes across a gauge's reach,
+        between Portland, 8418150, and a point to its southeast in the
+        middle of 2024, by 1.2 mm at the 5,000 meters `radius_m` reads by
+        default and by 12 mm at the 50,000 meters of `reach_m`.
 
         Args:
             frame: One row for each height, with the `longitude` and

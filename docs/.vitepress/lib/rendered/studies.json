@@ -24,11 +24,12 @@
         "year"    : "2025"
     },
     {
-        "authors" : "Blewitt & Lavallée",
+        "authors" : "Blewitt et al.",
         "journal" : "Journal of Geophysical Research: Solid Earth",
-        "key"     : "blewitt2002",
-        "title"   : "Effect of Annual Signals on Geodetic Velocity",
-        "year"    : "2002"
+        "key"     : "blewitt2016",
+        "title"   :
+            "MIDAS Robust Trend Estimator for Accurate GPS Station Velocities Without Step Detection",
+        "year"    : "2016"
     },
     {
         "authors" : "Chen et al.",

@@ -309,15 +309,21 @@ class PipelineConfig(
     read from the GNSS station whose vertical rate NGL measures with the
     smallest uncertainty, 25,000 meters by default, among the stations whose
     series spans `gnss_span_years`. A gauge with no such station inside the
-    distance reads the nearest one beyond it.
+    distance reads the nearest one beyond it. NGL's long-running stations
+    along the Maine coast agree on one vertical rate within their
+    uncertainties, so the most certain station near a gauge stands for the
+    land beneath it as well as the nearest does.
     """
 
-    gnss_span_years: Annotated[float, Field(ge=0)] = 2.5
+    gnss_span_years: Annotated[float, Field(ge=0)] = 3.0
     """
     The fewest years a GNSS station's series spans for its vertical rate to
-    be read, 2.5 by default, the minimum span Blewitt and Lavallée 2002,
-    doi:10.1029/2001JB000570, recommend for a velocity, below which the
-    annual signal in a series can bias its rate.
+    be read, 3 by default, the shortest span over which the MIDAS estimator
+    NGL computes each rate with tolerates one step in the series, such as
+    an antenna change leaves, as Blewitt et al. 2016, doi:10.1002/2015JB012552,
+    derive, whereas a step in a shorter series can bias the rate without
+    bound. MIDAS pairs readings a year apart, so an annual signal leaves the
+    rate unbiased at any span.
     """
 
     min_coast_distance_m: Meters = 0

@@ -182,13 +182,15 @@ class GeoidGrid(Request):
         subtracting the geoid height from the height on the ellipsoid as NGS
         defines the orthometric height, `H = h - N`.
 
-        A row is one SWOT sample, read before a pass's samples reduce to one
-        height at a gauge, since the geoid height changes across a gauge's
-        reach, by 0.31 m between Portland, 8418150, and a point 50 km to
-        its southeast. The height is the one at the instant it was measured
-        rather than at `EPOCH`, since `MidasTable.to_reference` moves each
-        pass's height to that epoch afterward and every step adds, so the
-        order of the two leaves the height on NAVD 88 the same.
+        A row is one SWOT sample, read before a pass's samples reduce
+        to one height at a gauge, since the geoid height changes across
+        a gauge's reach, between Portland, 8418150, and a point to its
+        southeast, by 0.09 m at the 5,000 meters `radius_m` reads by default
+        and by 0.31 m at the 50,000 meters of `reach_m`. The height is the
+        one at the instant it was measured rather than at `EPOCH`, since
+        `MidasTable.to_reference` moves each pass's height to that epoch
+        afterward and every step adds, so the order of the two leaves the
+        height on NAVD 88 the same.
 
         Args:
             frame: One row for each height, with the `longitude` and

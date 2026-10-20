@@ -333,7 +333,7 @@ def test_the_rule_reads_the_nearer_of_two_equal_stations_for_each_gauge():
                     latitude  = 44.0 + north(10),
                     longitude = -69.0,
                     sigma     = 0.0004,
-                    span      = 2.5,
+                    span      = PipelineConfig().gnss_span_years,
                     station   = "SPAN",
                     up        = 0.0
                 ),

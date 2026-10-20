@@ -22,6 +22,7 @@ from tidemark.geodesy.exceptions   import Unverified
 from tidemark.geodesy.geoid        import GeoidGrid
 from tidemark.geodesy.realizations import FrameChange
 from tidemark.geodesy.sphere       import Position
+from tidemark.pipeline.config      import PipelineConfig
 from tidemark.storage.store        import Store
 from tidemark.swot.schemas         import Reach
 
@@ -255,21 +256,33 @@ def test_the_published_grid_reads_what_ngs_serves_at_each_anchor(
 
 
 @mark.network
-def test_the_published_grid_rises_across_a_gauges_reach(published: GeoidGrid):
+@mark.parametrize(
+    ("meters", "rise"),
+    [
+        param(PipelineConfig().radius_m, 0.09, id="radius"),
+        param(PipelineConfig().reach_m, 0.31, id="reach")
+    ]
+)
+def test_the_published_grid_rises_across_a_gauges_reach(
+    meters    : float,
+    published : GeoidGrid,
+    rise      : float
+):
     """
-    Asserts that the geoid height at a point 50 km southeast of Portland,
-    8418150, sits 0.31 m above the one at the station, the figure
+    Asserts that the geoid height at a point southeast of Portland,
+    8418150, sits 0.09 m above the one at the station at the default
+    `radius_m` and 0.31 m above it at the default `reach_m`, the figures
     `GeoidGrid.to_navd88` gives for reading each sample at its own position
     rather than at its gauge's.
     """
     station = Position(array([43.658054]), array([-70.24416]))
-    reached = station.toward(50_000 / Reach.RADIUS, 3 * pi / 4)
+    reached = station.toward(meters / Reach.RADIUS, 3 * pi / 4)
     heights = published.heights(
         latitude  = concatenate([station.latitude, reached.latitude]),
         longitude = concatenate([station.longitude, reached.longitude])
     )
 
-    assert heights[1] - heights[0] == approx(0.31, abs=0.005)
+    assert heights[1] - heights[0] == approx(rise, abs=0.005)
 
 
 @mark.network
