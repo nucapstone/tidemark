@@ -266,19 +266,26 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         next minor release's otherwise.
 
         Raises:
-            SystemExit: Where no milestone is open, no release carries the
-                        released milestone's version, `successor` names
-                        no later version than that milestone, the next
-                        milestone has no date or an open one is due on
-                        another, or either description file was written,
-                        before anything is sent.
+            SystemExit: Where `successor` is not a major and a minor version
+                        alone or names no later version than the released
+                        milestone, no milestone is open, no release carries
+                        that milestone's version, the next milestone has
+                        no date or an open one is due on another, or either
+                        description file was written, before anything is
+                        sent.
         """
+        if successor and str(successor) != f"{successor.major}.{successor.minor}":
+            raise SystemExit(
+                f"--next {successor} is not a major and a minor version alone, such "
+                "as 1.0, so mise run gha:roll sent nothing."
+            )
+
         milestones = GhCall.listing("milestones").entries(Milestone.model_validate)
         if not milestones:
             raise SystemExit("No milestone is open, so mise run gha:roll sent nothing.")
 
         released = min(milestones, key=attrgetter("line"))
-        if successor is not None and successor <= released.line:
+        if successor and successor <= released.line:
             raise SystemExit(
                 f"--next {successor} names no later version than milestone "
                 f"{released.title}, so mise run gha:roll sent nothing."
@@ -350,9 +357,10 @@ def main(
         Version | None,
         Parameter(
             accepts_keys = False,
-            help         = "The title of the next milestone, such as 1.0 after 0.5, in "
-            "place of the next minor release's, refused where it names no later "
-            "version than the released one.",
+            help = "The title of the next milestone, a major and a minor version "
+            "such as 1.0 after 0.5, in place of the next minor release's, refused "
+            "where it takes another form or names no later version than the released "
+            "one.",
             name = "--next"
         )
     ] = None

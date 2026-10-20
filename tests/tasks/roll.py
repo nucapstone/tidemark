@@ -264,6 +264,15 @@ def test_a_milestone_github_refuses_to_open_moves_nothing(
             ["--next", "0.3"],
             "--next 0.3 names no later version than milestone 0.4",
             id = "next-earlier"
+        ),
+        *(
+            param(
+                {},
+                ["--next", title],
+                f"--next {title} is not a major and a minor version alone, such as 1.0",
+                id = f"next-{title}"
+            )
+            for title in ["1.0.0", "1", "1.0rc1"]
         )
     ]
 )
@@ -276,11 +285,12 @@ def test_a_rollover_without_a_release_a_date_or_a_later_milestone_sends_nothing(
     words    : list[str]
 ):
     """
-    Asserts that the rollover sends no write where no milestone is open, no
-    release carries the released milestone's version, the next milestone has
-    no date, the next milestone an earlier run opened is due on a day other
-    than the one this run would give it, or `--next` names a version no
-    later than the released milestone's.
+    Asserts that the rollover sends no write where no milestone is open,
+    no release carries the released milestone's version, the next milestone
+    has no date, the next milestone an earlier run opened is due on a day
+    other than the one this run would give it, or `--next` names a version
+    no later than the released milestone's or one that is not a major and a
+    minor version alone.
     """
     answered(**state)
 
