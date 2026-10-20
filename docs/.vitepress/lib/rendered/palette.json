@@ -89,12 +89,10 @@
 
         "docs/assets/title.svg": {
             "carries":
-                "The name with the monogram as its m, the monogram on a fine horizon above the streaks its light breaks into on the water",
+                "The name with the monogram as its m, the monogram on a fine horizon along the foot of its letters above the short dashes its light breaks into on the water, with pale glints among them",
 
-            "surface":
-                "The front page, the README, the base preview card, and the benchmark disk the team is stamped on, which sets the name in the disk's own tones",
-
-            "dark": {},
+            "surface" : "The front page, the README, and the base preview card",
+            "dark"    : {},
 
             "fills": {
                 "g" : "toronto-pale",

@@ -1289,7 +1289,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
                 "docs/assets/title.svg": Emblem(
                     carries = "The name with the monogram as its m, the monogram on a "
-                    "fine horizon above the streaks its light breaks into on the water",
+                    "fine horizon along the foot of its letters above the short dashes "
+                    "its light breaks into on the water, with pale glints among them",
                     fills = {
                         "g" : "toronto-pale",
                         "h" : "toronto",
@@ -1303,9 +1304,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                         shown = 320,
                         side  = "width"
                     ),
-                    surface = "The front page, the README, the base preview card, and "
-                    "the benchmark disk the team is stamped on, which sets the name "
-                    "in the disk's own tones"
+                    surface = "The front page, the README, and the base preview card"
                 ),
 
                 "docs/assets/touch.svg": Emblem(

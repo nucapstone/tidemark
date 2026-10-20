@@ -138,7 +138,7 @@ Every mark is drawn as outlined paths, rather than as text, so each one renders 
 | **Mark** | **Carries** | **Appears On** | **Colors** |
 |---|---|---|---|
 | `docs/assets/logo.svg` | The monogram alone, its ink centered in the file | *The navigation bar of every page, where it stands for the site's name* | `toronto` `#5069ad` |
-| `docs/assets/title.svg` | The name with the monogram as its m, the monogram on a fine horizon above the streaks its light breaks into on the water | *The front page, the README, the base preview card, and the benchmark disk the team is stamped on, which sets the name in the disk's own tones* | `toronto` `#5069ad`, `toronto-haze` `#8792ac`, `toronto-pale` `#9babd3` |
+| `docs/assets/title.svg` | The name with the monogram as its m, the monogram on a fine horizon along the foot of its letters above the short dashes its light breaks into on the water, with pale glints among them | *The front page, the README, and the base preview card* | `toronto` `#5069ad`, `toronto-haze` `#8792ac`, `toronto-pale` `#9babd3` |
 | `docs/assets/touch.svg` | The monogram alone in Cararra, centered on a square of Toronto that a phone rounds | *The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels* | `ground` `#f2f1ee`, `toronto` `#5069ad` |
 | `docs/public/favicon.svg` | The monogram alone, centered in a square, in Toronto Pale under a dark color scheme | *The browser tab* | `toronto` `#5069ad`, `toronto-pale` `#9babd3` |
 

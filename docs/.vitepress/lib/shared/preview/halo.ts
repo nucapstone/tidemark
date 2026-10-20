@@ -26,10 +26,10 @@ const figures = (count: number): string => String(count).padStart(2, '0')
 
 /**
  * The section card, the monogram lit on a night horizon in the section's color
- * with a halo half risen round it above the streaks its light breaks into on
- * the water, lettered with the address and the version, over a ruled
+ * with a halo half risen round it above the short dashes its light breaks into
+ * on the water, lettered with the address and the version, over a ruled
  * breadcrumb naming the section's place and the page's title beneath it. The
- * monogram, its horizon, and its streaks come from the drawing `docs:render`
+ * monogram, its horizon, and its dashes come from the drawing `docs:render`
  * writes, whose zero stands at the monogram's middle on the horizon, scaled to
  * the width the title sets the monogram at.
  *
