@@ -14,6 +14,7 @@ from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, FixtureRequest, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
+from re                import escape
 from subprocess        import CalledProcessError, DEVNULL, run
 from syrupy.assertion  import SnapshotAssertion
 from task_io           import GhCall
@@ -269,10 +270,11 @@ def test_a_milestone_github_refuses_to_open_moves_nothing(
             param(
                 {},
                 ["--next", title],
-                f"--next {title} is not a major and a minor version alone, such as 1.0",
+                f"--next {escape(title)} is not a major and a minor version alone, "
+                "such as 1.0",
                 id = f"next-{title}"
             )
-            for title in ["1.0.0", "1", "1.0rc1"]
+            for title in ["1.0.0", "1", "1.0rc1", "1.0.post1", "1.0+local"]
         )
     ]
 )
