@@ -2,11 +2,11 @@
 Reads the newest release the project's repository has published through
 `gh`, as `Release`, beside `Asset`, one file it carries, and `Pack`, the
 Zstandard tar a gauge source's files or one SWOT file's travel in, which
-seeds a store from the newest release, carries the `Credit` of its source,
-and travels in `Pieces` wherever it is too large for one release file.
-`tidemark pack`, which the `data:pack` task runs, writes the tars the `🌊
-Data` workflow attaches to each weekly release, and `tidemark fetch` seeds
-from them.
+seeds a store from the newest release, printing what it seeded as `Seeded`,
+carries the `Credit` of its source, and travels in `Pieces` wherever it
+is too large for one release file. `tidemark pack`, which the `data:pack`
+task runs, writes the tars the `🌊 Data` workflow attaches to each weekly
+release, and `tidemark fetch` seeds from them.
 """
 
 from collections.abc  import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
@@ -19,6 +19,8 @@ from io               import BytesIO, RawIOBase
 from itertools        import count, takewhile
 from pathlib          import Path
 from pydantic         import AwareDatetime, BaseModel, Field
+from rich.table       import Table
+from rich.text        import Text
 from subprocess       import run
 from tarfile          import ReadError, TarInfo, open as opened
 from tempfile         import TemporaryDirectory
@@ -26,6 +28,7 @@ from typing           import BinaryIO, ClassVar, Self
 from urllib.parse     import urlparse
 
 from tidemark.gauges.schemas     import Fetched
+from tidemark.identity.terminal  import Status, Unit, indented
 from tidemark.storage.exceptions import Unseeded
 from tidemark.storage.store      import Store
 
@@ -162,23 +165,31 @@ class Pack(StrEnum):
         return f"{self}.tar.zst"
 
     @property
-    def units(self) -> tuple[str, str]:
+    def fetch(self) -> str:
         """
-        Names what one file of the tar holds and what several do, such as
-        `NOAA month` and `NOAA months`.
+        Writes the command that fetches the files the tar holds into
+        `data/`, which a pack finding none of them names.
         """
         return {
-            Pack.COOPS       : ("NOAA month", "NOAA months"),
-            Pack.ERDDAP      : ("ERDDAP range", "ERDDAP ranges"),
-            Pack.SWOT_EXPERT : ("Level 2 Expert pass", "Level 2 Expert passes"),
+            Pack.COOPS              : "mise run data:fetch:gauges",
+            Pack.ERDDAP             : "mise run data:fetch:gauges",
+            Pack.SWOT_EXPERT        : "mise run data:fetch:swot",
+            Pack.SWOT_L3_UNSMOOTHED : "mise run data:fetch:swot l3",
+            Pack.SWOT_UNSMOOTHED    : "mise run data:fetch:swot"
+        }[self]
 
-            Pack.SWOT_L3_UNSMOOTHED: (
-                "Level 3 Unsmoothed pass", "Level 3 Unsmoothed passes"
-            ),
-
-            Pack.SWOT_UNSMOOTHED: (
-                "Level 2 Unsmoothed pass", "Level 2 Unsmoothed passes"
-            )
+    @property
+    def unit(self) -> tuple[str, Unit]:
+        """
+        Names what one file of the tar holds, as its source beside the unit
+        it counts in, such as `NOAA` beside `Unit.MONTH`.
+        """
+        return {
+            Pack.COOPS              : ("NOAA", Unit.MONTH),
+            Pack.ERDDAP             : ("ERDDAP", Unit.RANGE),
+            Pack.SWOT_EXPERT        : ("Level 2 Expert", Unit.PASS),
+            Pack.SWOT_L3_UNSMOOTHED : ("Level 3 Unsmoothed", Unit.PASS),
+            Pack.SWOT_UNSMOOTHED    : ("Level 2 Unsmoothed", Unit.PASS)
         }[self]
 
     def counted(self, files: int) -> str:
@@ -186,7 +197,7 @@ class Pack(StrEnum):
         Counts `files` of the tar in the unit each one holds, such as `1,561
         NOAA months` or `1 Level 2 Expert pass`.
         """
-        return f"{files:,} {self.units[files != 1]}"
+        return f"{files:,} {self.named(files)}"
 
     def held(self, sizes: Mapping[str, int]) -> bool:
         """
@@ -200,6 +211,13 @@ class Pack(StrEnum):
         return pieces == [self.asset] or (
             bool(pieces) and sizes[pieces[-1]] < Release.largest
         )
+
+    def named(self, files: int) -> str:
+        """
+        Names what `files` of the tar hold without the count, in the
+        singular for one and the plural otherwise, such as `NOAA month`.
+        """
+        return f"{self.unit[0]} {self.unit[1].counted(files)}"
 
     @staticmethod
     def normalized(entry: TarInfo) -> TarInfo:
@@ -245,7 +263,7 @@ class Pack(StrEnum):
         *,
         lagging : Callable[[datetime], Sequence[T]],
         take    : Callable[[Sequence[T], Path], int]
-    ) -> str | None:
+    ) -> Seeded | None:
         """
         Seeds what a store lacks from the tar of this pack the newest
         release the repository has published carries, downloading the tar
@@ -260,9 +278,9 @@ class Pack(StrEnum):
                       unpacked tar, returning how many files it moved.
 
         Returns:
-            The line naming the release, how long ago it was published, and
-            how many files it seeded, or, where `Unseeded` stopped the seed,
-            why it seeded none, and `None` where `lagging` names no record.
+            How many files it seeded beside the release, or, where `Unseeded`
+            stopped the seed, why it seeded none, and `None` where `lagging`
+            names no record.
         """
         try:
             release = Release.newest()
@@ -273,9 +291,9 @@ class Pack(StrEnum):
             with release.unpacked(self, Store().root) as staged:
                 taken = take(wanted, staged)
         except Unseeded as why:
-            return f"Seeded no {self.units[0]}, since {why}"
+            return Seeded(pack=self, why=str(why))
 
-        return f"Seeded {self.counted(taken)} from {release.named}"
+        return Seeded(pack=self, release=release.named, taken=taken)
 
     def write(
         self,
@@ -609,3 +627,56 @@ class Pieces(RawIOBase):
             written     += len(taken)
 
         return written
+
+
+class Seeded(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    What one seed from the tar of `pack` did, which `tidemark fetch` prints
+    as one line, the files it moved beside the release they came from after
+    `Seeded` in the gutter, or why it moved none beside a stripe after
+    `Notice`, as a notice prints.
+    """
+
+    pack: Pack
+    """
+    The tar the seed read.
+    """
+
+    release: str | None = None
+    """
+    The release the files came from, as `Release.named` names it.
+    """
+
+    taken: int = 0
+    """
+    How many files the seed moved into place.
+    """
+
+    why: str | None = None
+    """
+    Why the seed moved nothing, where `Unseeded` stopped it.
+    """
+
+    def __rich__(self) -> Table:
+        """
+        Sets the files moved beside the release, in the color of a finished
+        step where the seed moved any and of one that found nothing new
+        otherwise, or the tar beside why the seed moved nothing, in the
+        color of a notice.
+        """
+        if self.why is not None:
+            return indented(
+                Text(
+                    f"{self.pack.asset}  no {self.pack.named(1)} seeded, "
+                    f"since {self.why}"
+                ),
+                status  = Status.NOTICE,
+                striped = True,
+                word    = "Notice"
+            )
+
+        return indented(
+            Text(f"{self.pack.counted(self.taken)} from {self.release}"),
+            status = Status.FINISHED if self.taken else Status.UNCHANGED,
+            word   = "Seeded"
+        )

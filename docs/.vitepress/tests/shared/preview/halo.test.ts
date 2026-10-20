@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { sectionCard }                                    from '../../../lib/shared/preview/halo.ts'
-import { Kit }                                            from '../../../lib/shared/preview/kit.ts'
-import { PREVIEW }                                        from '../../../lib/shared/preview/schemas.ts'
-import * as markup                                        from '../../common/markup.ts'
-import { KIT, type Laid, SOURCES, decoded, laid, worded } from '../../common/preview.ts'
+import { sectionCard }                                   from '../../../lib/shared/preview/halo.ts'
+import { Kit }                                           from '../../../lib/shared/preview/kit.ts'
+import { PREVIEW }                                       from '../../../lib/shared/preview/schemas.ts'
+import * as markup                                       from '../../common/markup.ts'
+import { KIT, type Laid, SECOND, decoded, laid, worded } from '../../common/preview.ts'
 
 const SPEC  = PREVIEW.halo
 const TITLE = 'Inside the Station Catalog'
-const CARD  = sectionCard(KIT, SOURCES, TITLE)
+const CARD  = sectionCard(KIT, SECOND, TITLE)
 /**
  * The words the card sets apart from the halo's letters, each set on its own.
  */
@@ -26,7 +26,7 @@ const LONG     = new Kit(KIT.faces, KIT.marks, { ...KIT.facts, host: 'a-longer-h
 /**
  * Each letter of the halo, as the box turned to stand on its circle.
  */
-const lettersOf = (kit: Kit): Laid[] => [...laid(sectionCard(kit, SOURCES, TITLE))]
+const lettersOf = (kit: Kit): Laid[] => [...laid(sectionCard(kit, SECOND, TITLE))]
   .filter(element => element.props.style?.transformOrigin)
 
 /**
@@ -37,7 +37,7 @@ const turnsOf = (kit: Kit): number[] => lettersOf(kit)
 
 describe('the section card', () => {
   it('names the section’s place between rules over the title, counted against every section', () => {
-    expect(WORDS[0]).toBe('SOURCES · SECTION 02 OF 06')
+    expect(WORDS[0]).toBe(`${SECOND.label.toUpperCase()} · SECTION 02 OF ${String(SECOND.total).padStart(2, '0')}`)
   })
 
   it('sets the page’s title beneath the breadcrumb, a line at a time', () => {
@@ -45,7 +45,7 @@ describe('the section card', () => {
   })
 
   it('lights the monogram in the section’s color', () => {
-    expect(decoded(MONOGRAM)).toContain(`.m{fill:${SOURCES.hue}}`)
+    expect(decoded(MONOGRAM)).toContain(`.m{fill:${SECOND.hue}}`)
   })
 })
 

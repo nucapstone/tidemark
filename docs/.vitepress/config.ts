@@ -1,14 +1,14 @@
 import { defineConfig } from 'vitepress'
 
-import * as head                     from './lib/config/head.ts'
-import { buildNav, buildSidebar }    from './lib/config/navigation.ts'
-import { pageData }                  from './lib/config/page-data.ts'
-import { buildPlates, plateModules } from './lib/config/plates.ts'
-import { stylesheets }               from './lib/config/stylesheets.ts'
-import { markdownRules }             from './lib/markdown/rules.ts'
-import { PAGES_DIR, SITE_TITLE }     from './lib/shared/site/constants.ts'
-import { projectFacts }              from './lib/shared/site/manifest.ts'
-import * as paths                    from './lib/shared/site/paths.ts'
+import * as head                  from './lib/config/head.ts'
+import { buildNav, buildSidebar } from './lib/config/navigation.ts'
+import { pageData }               from './lib/config/page-data.ts'
+import { buildPlates }            from './lib/config/plates.ts'
+import { stylesheets }            from './lib/config/stylesheets.ts'
+import { markdownRules }          from './lib/markdown/rules.ts'
+import { PAGES_DIR, SITE_TITLE }  from './lib/shared/site/constants.ts'
+import { projectFacts }           from './lib/shared/site/manifest.ts'
+import * as paths                 from './lib/shared/site/paths.ts'
 
 const { base, description, homepage } = projectFacts(import.meta.url)
 const pages                           = paths.pagesDir(import.meta.url)
@@ -28,7 +28,7 @@ export default defineConfig({
   srcDir            : PAGES_DIR,
   title             : SITE_TITLE,
   transformHead     : context => [...head.fontPreloads(context.assets), ...previews.head(context)],
-  transformPageData : await pageData(import.meta.url, sidebar),
+  transformPageData : await pageData(import.meta.url, sidebar, plates),
 
   themeConfig: {
     nav       : buildNav(),
@@ -39,7 +39,7 @@ export default defineConfig({
   },
 
   vite: {
-    plugins   : [stylesheets(), plateModules(plates)],
+    plugins   : [stylesheets()],
     publicDir : paths.publicDir(import.meta.url)
   }
 })

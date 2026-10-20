@@ -20,10 +20,11 @@ Where the directory of a Level 2 file lacks a pass that began before the newest
 release the repository has published, read through gh, it first downloads the   
 release's tar of that file's passes, or each of its pieces, checks each against 
 the SHA-256 digest GitHub lists for it, and moves each part it holds of a pass  
-the directory lacks into place, printing the release, how long ago it was       
-published, and how many passes it seeded, or why it seeded none. It seeds only a
-directory holding nothing yet or recording the same fetch, so the seed empties  
-nothing before the answer below.                                                
+the directory lacks into place, printing a line naming how many passes it seeded
+and the release they came from, beside how long ago it was published, or a      
+notice naming why it seeded none. It seeds only a directory holding nothing yet 
+or recording the same fetch, so the seed empties nothing before the answer      
+below.                                                                          
 
 For l3, it lists every pass of AVISO's Level 3 Unsmoothed product on a track    
 whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed 
@@ -35,21 +36,25 @@ and TIDEMARK_AVISO_PASSWORD pair where both are set and otherwise the login
 tidemark login aviso saved, which only this level needs.                        
 
 It lists every file before it requests any pass, and where the passes still     
-missing come to a gigabyte or more, it names each file's passes, their size, and
-the time they take, then asks at the terminal whether to fetch them, which --yes
-answers ahead of time, and empties no directory before the answer. A fetch of   
-every file from nothing downloads about 9 GB, most of it the Level 3 passes. It 
-refuses outright where a file provider such as iCloud Drive syncs data/, which  
-would upload every pass.                                                        
+missing come to a gigabyte or more, it prints a notice naming each file's       
+passes, their size, and the time they take, then asks at the terminal whether to
+fetch them, which --yes answers ahead of time, and empties no directory before  
+the answer. A fetch of every file from nothing downloads about 9 GB, most of it 
+the Level 3 passes. It refuses outright where a file provider such as iCloud    
+Drive syncs data/, which would upload every pass.                               
 
-Prints, for each file of each level, how many passes it listed, fetched, and    
-kept, and how many samples it wrote and where, and exits 1 when:                
+Closes each file it fetched on the folder it fetched into beside the time the   
+command has taken, over a ledger counting the passes it listed, fetched, kept,  
+and found empty, and the samples it wrote. The fetch then closes on the page    
+that explains the passes and, for l2, the task that rebuilds the pass schedule  
+from them, and prints a failure line and exits 1 when:                          
 
  • A file provider syncs data/                                                  
- • Earthdata lists no Level 2 pass, or AVISO's catalog no Level 3 pass, on the  
-   box around every gauge's reach, or AVISO's catalog does not answer           
+ • Earthdata lists no Level 2 pass on the box around every gauge's reach, or    
+   AVISO's catalog no Level 3 pass on a covering track, or AVISO's catalog does 
+   not answer                                                                   
  • The fetch comes to a gigabyte or more, --yes is not set, and no terminal is  
-   attached to ask at                                                           
+   attached to ask at or nothing answers the prompt                             
  • A Level 2 pass has to be fetched, no login is saved, and no terminal is      
    attached to type one at, or Earthdata rejects the login                      
  • A Level 3 pass has to be fetched and no AVISO+ login is set or saved         

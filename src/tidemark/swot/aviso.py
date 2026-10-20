@@ -68,23 +68,26 @@ class AvisoPass(Fetched):
 
     cycle_number: int
     """
-    The cycle the pass belongs to.
+    The cycle the pass belongs to, which the file's name carries as the
+    handbook spells it (§3.3).
     """
 
     pass_number: int
     """
-    The pass within its cycle.
+    The pass within its cycle, which the file's name carries after its
+    cycle.
     """
 
     path: str
     """
-    The path the catalog gives the pass's file, which follows the server's
-    `fileServer` and `dodsC` services alike.
+    The path the catalog gives the pass's file as the `urlPath` of its
+    `dataset`, which follows the server's `fileServer` and `dodsC` services
+    alike.
     """
 
     stream: Literal["forward", "reproc"]
     """
-    The directory the catalog lists the file under.
+    The directory the catalog lists the file under, `forward` or `reproc`.
     """
 
     service: ClassVar[str] = "https://tds-odatis.aviso.altimetry.fr/thredds"

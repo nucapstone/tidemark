@@ -40,6 +40,11 @@ describe('the gauges', () => {
     ])
   })
 
+  it('read a gauge its vendor runs by the vendor alone', () => {
+    const said = ['Rockland Public Landing, Rockland, a Brown University gauge.', 'Rockland Public Landing, Rockland.']
+    expect(valued(found, 'brown_tide_ME_RPL').readings).toStrictEqual(said)
+  })
+
   it.each([
     {
       readings: [

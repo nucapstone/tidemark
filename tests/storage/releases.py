@@ -4,7 +4,7 @@ Pins the release a fetch seeds from and the tars it carries, covering what
 release reads as published, the digest check and the staging directory a
 download unpacks in, the bytes and the names a tar is written with and the
 credits it opens on, beside the numbered pieces it is written across and
-read back from one at a time.
+read back from one at a time, and the line a seed prints.
 """
 
 from collections.abc  import Iterable, Iterator
@@ -12,6 +12,7 @@ from common.releases  import CREDIT, Releasing, tarred
 from compression.zstd import CompressionParameter
 from datetime         import UTC, datetime
 from hashlib          import sha256
+from io               import StringIO
 from numpy.random     import default_rng
 from os               import utime
 from pathlib          import Path
@@ -19,9 +20,11 @@ from pytest           import MonkeyPatch, fixture, mark, param, raises
 from tarfile          import OutsideDestinationError, TarInfo, open as opened
 from unittest.mock    import Mock
 
+from tidemark.identity.schemas   import Terminal
+from tidemark.identity.terminal  import Status
 from tidemark.storage            import releases
 from tidemark.storage.exceptions import Unseeded
-from tidemark.storage.releases   import Asset, Credit, Joined, Pack, Pieces, Release
+from tidemark.storage.releases   import Asset, Credit, Joined, Pack, Pieces, Release, Seeded
 
 
 @fixture
@@ -857,3 +860,47 @@ def test_unpacking_pieces_of_two_tars_moves_nothing(
             raise AssertionError("the block ran")
 
     assert list(root.iterdir()) == []
+
+
+@mark.parametrize(
+    "seeded, line, status",
+    [
+        param(
+            Seeded(pack=Pack.COOPS, release="release 0.4.0, published today", taken=2),
+            "Seeded 2 NOAA months from release 0.4.0, published today",
+            Status.FINISHED,
+            id = "seeded"
+        ),
+        param(
+            Seeded(pack=Pack.COOPS, release="release 0.4.0, published today"),
+            "Seeded 0 NOAA months from release 0.4.0, published today",
+            Status.UNCHANGED,
+            id = "nothing moved"
+        ),
+        param(
+            Seeded(pack=Pack.COOPS, why="gh answered release not found"),
+            (
+                "Notice ▌ coops.tar.zst no NOAA month seeded, since gh answered "
+                "release not found"
+            ),
+            Status.NOTICE,
+            id = "unseeded"
+        )
+    ]
+)
+def test_a_seed_prints_one_line_in_the_color_of_what_it_did(
+    line   : str,
+    seeded : Seeded,
+    status : Status
+):
+    """
+    Asserts that a seed prints the files it moved beside the release after
+    `Seeded`, in the color of a finished step where it moved any and of one
+    that found nothing new otherwise, or the tar beside why it moved nothing
+    after `Notice` and a stripe, in the color of a notice.
+    """
+    console = Terminal.shipped().console(file=StringIO(), width=120)
+    console.print(seeded)
+    word = next(iter(seeded.__rich__().columns[0].cells))
+
+    assert (" ".join(console.file.getvalue().split()), word.style) == (line, status)

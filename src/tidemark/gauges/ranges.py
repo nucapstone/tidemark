@@ -42,17 +42,14 @@ class Extent(BaseModel, extra="forbid", frozen=True):
     rows  : int
 
     @property
-    def holding(self) -> str:
+    def days(self) -> tuple[str, str]:
         """
-        Names the days the files hold readings over.
-
-        Returns:
-            The days of the first and the newest reading, or `none` where the
-            files hold no reading.
+        Writes the days of the first and the newest reading, each empty
+        where the files hold no reading.
         """
         return (
-            "none" if self.first is None else
-            f"readings from {self.first:%Y-%m-%d} to {self.last:%Y-%m-%d}"
+            ("", "") if self.first is None else
+            (f"{self.first:%Y-%m-%d}", f"{self.last:%Y-%m-%d}")
         )
 
     @classmethod

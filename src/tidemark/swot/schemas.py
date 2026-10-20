@@ -32,20 +32,21 @@ from typing             import ClassVar, NamedTuple, Protocol, Self
 from xarray             import DataTree, Dataset, concat as combined, decode_cf, open_datatree
 from xml.etree.ElementTree import Element, fromstring
 
-from tidemark.gauges.catalog   import Catalog
-from tidemark.gauges.schemas   import Fetched
-from tidemark.geodesy.sphere   import Position
-from tidemark.pipeline.config  import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
-from tidemark.storage.releases import Credit, Pack
-from tidemark.storage.store    import Request, Source, Store
-from tidemark.swot.exceptions  import Unserved
-from tidemark.swot.frames      import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
-from tidemark.swot.frames      import UnsmoothedSampleSchema
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.schemas    import Fetched, Retrieved
+from tidemark.geodesy.sphere    import Position
+from tidemark.identity.terminal import Item, Sheet
+from tidemark.pipeline.config   import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
+from tidemark.storage.releases  import Credit, Pack, Seeded
+from tidemark.storage.store     import Request, Source, Store
+from tidemark.swot.exceptions   import Unserved
+from tidemark.swot.frames       import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
+from tidemark.swot.frames       import UnsmoothedSampleSchema
 
 type Track = tuple[Orbit, int]
 
 
-class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
+class Granule(Retrieved):
     """
     One pass as the listing NASA Earthdata returns describes it, read from
     the UMM record `earthaccess.search_data` hands back for each granule.
@@ -56,7 +57,8 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     )
     """
     The product counter, which rises each time the archive makes the pass's
-    file again under the same CRID.
+    file again under the same CRID, and which the UMM record names
+    `ProductCounter` among its `Identifiers`.
     """
 
     crid: str = Field(
@@ -64,7 +66,8 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     )
     """
     The composite release identifier naming the processing software and
-    inputs that produced the pass.
+    inputs that produced the pass, which the UMM record lists among its
+    `Identifiers` under the type `CRID`.
     """
 
     cycle_number: int = Field(
@@ -77,7 +80,8 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The cycle the pass belongs to.
+    The cycle the pass belongs to, which the UMM record spells `Cycle`
+    under its `Track`.
     """
 
     end: datetime = Field(
@@ -89,15 +93,17 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The last instant the pass covers, in UTC.
+    The last instant the pass covers, in UTC, which the UMM record spells
+    `EndingDateTime`.
     """
 
     opendap: str | None = Field(
         validation_alias = AliasPath("umm", "RelatedUrls")
     )
     """
-    The address PO.DAAC's OPeNDAP service answers for the pass at, or
-    `None` where the pass's UMM record names none.
+    The pass's address on PO.DAAC's OPeNDAP service, the `USE SERVICE API`
+    entry of subtype `OPENDAP DATA` among the UMM record's `RelatedUrls`,
+    and empty where the record lists none.
     """
 
     pass_number: int = Field(
@@ -112,7 +118,8 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The pass within its cycle.
+    The pass within its cycle, which the UMM record spells `Pass` in the
+    first of the `Passes` under its `Track`.
     """
 
     start: datetime = Field(
@@ -124,14 +131,17 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The first instant the pass covers, in UTC.
+    The first instant the pass covers, in UTC, which the UMM record spells
+    `BeginningDateTime`.
     """
 
     url: str = Field(
         validation_alias = AliasPath("umm", "RelatedUrls")
     )
     """
-    The address the pass's file downloads from in PO.DAAC's archive.
+    The address the pass's file downloads from in PO.DAAC's archive, which
+    the UMM record lists among its `RelatedUrls` as the `GET DATA` entry
+    served over HTTPS.
     """
 
     @field_validator("counter", mode="before")
@@ -1127,7 +1137,7 @@ class Parts(Request):
 
         return len(taken)
 
-    def seeded(self, listing: Iterable[Named]) -> str | None:
+    def seeded(self, listing: Iterable[Named]) -> Seeded | None:
         """
         Seeds the passes of `listing` the fetch's directory lacks from the
         tar of `pack` the newest release carries, handing `seed` each that
@@ -1136,7 +1146,7 @@ class Parts(Request):
         so the seed empties no directory.
 
         Returns:
-            The line `Pack.seed` returns, or `None` where no tar carries the
+            What `Pack.seed` returns, or `None` where no tar carries the
             fetch's file, the directory records another manifest, or it
             lacks no pass of `listing`.
         """
@@ -1641,6 +1651,25 @@ class Subset(Parts):
                 for future in cutting:
                     future.cancel()
 
+    @classmethod
+    def kept(
+        cls,
+        config  : PipelineConfig | None = None,
+        variant : Variant | None        = None
+    ) -> list[Self]:
+        """
+        Builds the manifest of each fetch `tidemark fetch swot l2` runs, the
+        one file `variant` names, or where it names none, the file `config`
+        names and then the Unsmoothed file, whose samples take their
+        corrections from the Expert parts.
+        """
+        settings = config or PipelineConfig()
+        variants = [variant] if variant else dict.fromkeys(
+            [settings.collection_variant, Variant.UNSMOOTHED]
+        )
+
+        return [cls.over(config=settings, variant=each) for each in variants]
+
     def lookup(self, granule: Granule) -> Track | str:
         """
         Names the lookup of the window that `granule` waits on, which is
@@ -1884,7 +1913,7 @@ class Subset(Parts):
 class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     What one fetch did, counted pass by pass, which `tidemark fetch swot`
-    prints as its last line.
+    closes on.
     """
 
     empty: int
@@ -1930,27 +1959,43 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
 
     @property
-    def line(self) -> str:
+    def ledger(self) -> Sheet:
         """
-        Words the counts as the line `tidemark fetch swot` prints once it
-        has written the table.
+        Lists the counts as the ledger `tidemark fetch swot` closes on, the
+        passes it listed, fetched, kept from an earlier fetch, found holding
+        no sample within reach, and, where any did, failed to fetch, then
+        the table of samples it wrote.
         """
-        return (
-            f"Listed {self.listed:,} passes {self.reach.over}, fetching "
-            f"{self.fetched:,} and keeping {self.kept:,} from an earlier fetch, "
-            f"where {self.empty:,} hold no sample within reach, and wrote "
-            f"{self.samples:,} samples to {self.table}"
-        )
-
-    @property
-    def shortfall(self) -> str:
-        """
-        Words the passes that failed as the message `tidemark fetch swot`
-        prints beside `line` before it exits 1.
-        """
-        return (
-            f"{self.failed:,} of the passes listed failed to fetch, and the next fetch "
-            "requests them again"
+        return Sheet.counts(
+            [
+                Item(
+                    count = self.listed,
+                    label = "listed",
+                    rest  = ("pass", f"over {self.reach.meters / 1000:g} km reaches")
+                ),
+                Item(count=self.fetched, label="fetched", rest=("pass",)),
+                Item(
+                    count = self.kept,
+                    label = "kept",
+                    rest  = ("pass", "from an earlier fetch")
+                ),
+                Item(
+                    count = self.empty,
+                    label = "empty",
+                    rest  = ("pass", "no sample in reach")
+                ),
+                *([Item(
+                    count = self.failed,
+                    label = "failed",
+                    rest  = ("pass",)
+                )] if self.failed else []),
+                Item(
+                    count = self.samples,
+                    label = self.table.name,
+                    link  = self.table,
+                    rest  = ("sample",)
+                )
+            ]
         )
 
     @classmethod

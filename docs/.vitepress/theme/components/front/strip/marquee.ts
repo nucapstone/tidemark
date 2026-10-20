@@ -1,12 +1,12 @@
 import { type VNode, defineComponent, h, ref } from 'vue'
 
-import { driving }                     from '../../../../lib/shared/front/frames.ts'
-import { heroStrip }                   from '../../../../lib/shared/front/strip/hero.ts'
-import { type Frame, type Hook, hook } from '../../../../lib/shared/front/strip/strip.ts'
-import { fixed, fmt }                  from '../../../../lib/shared/svg.ts'
-import { useDriven }                   from '../../../motion.ts'
-import { StripKey }                    from './key.ts'
-import { Lighting }                    from './lighting.ts'
+import { driving }                              from '../../../../lib/shared/front/frames.ts'
+import { heroStrip }                            from '../../../../lib/shared/front/strip/hero.ts'
+import { ENTRIES, type Frame, type Hook, hook } from '../../../../lib/shared/front/strip/strip.ts'
+import { fixed, fmt }                           from '../../../../lib/shared/svg.ts'
+import { Lighting }                             from '../../../lighting.ts'
+import { useDriven }                            from '../../../motion.ts'
+import { StripKey }                             from './key.ts'
 
 type Bead = Pin['beads'][number]
 
@@ -93,17 +93,11 @@ export const Marquee = defineComponent({
   name: 'Marquee',
 
   setup() {
-    const lighting = new Lighting()
+    const lighting = new Lighting(ENTRIES)
 
     return (): VNode => h('figure', { class: 'tm-strip', 'data-lit': lighting.lit.value }, [
       h(Plate, { class: 'tm-strip-plate', innerHTML: strip }),
-      h('figcaption', {
-        onClick        : lighting.reach,
-        onFocusin      : lighting.reach,
-        onPointerleave : lighting.leave,
-        onPointerover  : lighting.point,
-        ref            : lighting.key
-      }, [StripKey(lighting.lit.value)])
+      h('figcaption', lighting.keyed, [StripKey(lighting.lit.value)])
     ])
   }
 })

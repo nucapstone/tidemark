@@ -8,13 +8,14 @@ to the week's draft release.
 from cyclopts import Parameter
 from typing   import Annotated
 
-from tidemark.cli.consoles     import cli
-from tidemark.gauges.catalog   import Catalog
-from tidemark.gauges.series    import CoopsSeries, ErddapSeries
-from tidemark.storage.releases import Pack
-from tidemark.storage.store    import Store
-from tidemark.swot.aviso       import AvisoSubset
-from tidemark.swot.schemas     import Subset
+from tidemark.cli.screen        import screen
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries
+from tidemark.identity.terminal import Failure, Guide, Item, Sheet, documented
+from tidemark.storage.releases  import Pack
+from tidemark.storage.store     import Store
+from tidemark.swot.aviso        import AvisoSubset
+from tidemark.swot.schemas      import Subset
 
 
 def holders(
@@ -42,7 +43,7 @@ def pack(
             )
         )
     ] = False
-) -> int | None:
+) -> int:
     """
     Packs the files each source's fetch keeps under `data/` into the
     Zstandard tars a release carries, one for each gauge source and one
@@ -64,10 +65,13 @@ def pack(
     the 2 GiB GitHub allows a release file is written across numbered
     pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
-    Prints one line for each tar as it is written, naming how many files and
-    bytes it holds and, for a tar written across pieces, how many it takes,
-    and exits 1, writing no later tar, where `data/` holds no file of a
-    source named.
+    Draws a bar with no count while each tar is written, then closes on the
+    folder it packed into beside the time the command took, over a ledger
+    naming each tar, how many files it holds, and its size in bytes, beside
+    how many pieces it takes where it takes more than one. Where `data/`
+    holds no file of a source named, it closes on the tars written before
+    it, prints a failure line naming the fetch that keeps that source's
+    files, and exits 1, writing no later tar.
 
     Examples:
         Pack every source's files into `data/packs/`:
@@ -90,31 +94,54 @@ def pack(
         mise run data:pack -- swot-unsmoothed --remove
         ```
     """
-    held  = holders(Catalog.shipped())
-    store = Store()
+    shown   = screen()
+    held    = holders(Catalog.shipped())
+    store   = Store()
+    written = []
+    refused = None
 
     for each in packs or Pack:
         holding = [holder for holder in held if holder.pack is each]
         files   = [file for holder in holding for file in holder.files]
 
         if not files:
-            cli().error_console.print(
-                f"data/ holds none of the files {each.asset} packs"
+            refused = Failure(
+                item    = each.asset,
+                link    = documented("reproduce/commands#tidemark-pack"),
+                problem = "no file under data/ to pack",
+                remedy  = each.fetch
             )
-            return 1
+            break
 
-        paths = each.write(
-            files,
-            credit    = holding[0].credit,
-            directory = store.packs,
-            remove    = remove,
-            root      = store.root
+        with shown.waiting("Packing"):
+            paths = each.write(
+                files,
+                credit    = holding[0].credit,
+                directory = store.packs,
+                remove    = remove,
+                root      = store.root
+            )
+
+        size = f"{sum(path.stat().st_size for path in paths):,} bytes"
+        written.append(
+            Item(
+                count = len(files),
+                label = each.asset,
+                link  = paths[0],
+                rest = ("file", f"{size} in {len(paths)} pieces" if paths[1:] else size)
+            )
         )
-        pieces = f" across {len(paths)} pieces" if len(paths) > 1 else ""
 
-        cli().console.print(
-            f"Packed {each.asset}, holding {len(files):,} files in "
-            f"{sum(path.stat().st_size for path in paths):,} bytes{pieces}"
+    if written:
+        shown.closed(
+            guide = Guide(read="data/#the-weekly-release"),
+            sheet = Sheet.counts(written),
+            where = store.packs,
+            word  = "Packed"
         )
 
-    return None
+    if refused:
+        shown.errors.print(refused)
+        return 1
+
+    return 0

@@ -1,8 +1,8 @@
 """
 Pins the `tidemark pack` command, covering the tar it writes for each
-source, the files each holds beneath the credits of its source, the line
-it prints for each, the files `--remove` leaves, the pieces a tar too large
-for one release file is written across, and the source holding no file that
+source, the files each holds beneath the credits of its source, the ledger
+it closes on, the files `--remove` leaves, the pieces a tar too large for
+one release file is written across, and the source holding no file that
 it refuses.
 """
 
@@ -11,6 +11,7 @@ from common.series   import saved, saved_levels, whole_month
 from common.services import Answering, erddap_readings
 from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark, param
+from re              import escape, search
 from tarfile         import open as opened
 
 from tidemark.cli.pack         import holders
@@ -22,12 +23,17 @@ from tidemark.swot.schemas     import Subset
 
 
 @fixture
-def filled(answering: Answering, catalog: Catalog, clone: Store) -> Store:
+def filled(
+    answering : Answering,
+    catalog   : Catalog,
+    clone     : Store,
+    landing   : Store
+) -> Store:
     """
     Fills the data root with one month of the NOAA station at Portland,
     one range of the Hohonu gauge at Bath, and the manifest and one part of
     the fetch of each Level 2 file and of the Level 3 file, the files each
-    source's tar packs.
+    source's tar packs, with the command run from the folder holding it.
 
     Returns:
         The store holding them.
@@ -100,9 +106,11 @@ def test_pack_writes_one_tar_per_source_named_holding_each_file_it_keeps(
 ):
     """
     Asserts that each source named, or every source where none is named,
-    takes one tar in `data/packs/`, holding `CREDITS.md` and then each file
-    its fetch keeps under its path below `data/`, and that a line names each
-    tar, how many files of its source it holds, and its size in bytes.
+    takes one tar in `data/packs/`, holding `CREDITS.md` and then each
+    file its fetch keeps under its path below `data/`, and that the command
+    closes on `data/packs/` over a ledger row for each tar naming how many
+    files of its source it holds and its size in bytes, above the page
+    section that explains the weekly release.
     """
     result = invoke("pack", *named)
     tars   = sorted(filled.packs.iterdir())
@@ -111,11 +119,17 @@ def test_pack_writes_one_tar_per_source_named_holding_each_file_it_keeps(
         0,
         {name: ["CREDITS.md", *files] for name, files in packed.items()}
     )
-    assert result.output.splitlines() == [
-        f"Packed {tar.name}, holding {len(packed[tar.name])} files in "
-        f"{tar.stat().st_size:,} bytes"
-        for tar in tars
-    ]
+    assert search(
+        r"^Packed data/packs/ \d+:\d\d:\d\d count each note ─+ "
+        + escape(
+            " ".join(
+                f"{tar.name} {len(packed[tar.name])} file {tar.stat().st_size:,} bytes"
+                for tar in tars
+            )
+        )
+        + r" Read tidemark\.fyi/data/$",
+        result.unwrapped
+    )
 
 
 def members(tar: Path) -> list[str]:
@@ -130,14 +144,44 @@ def members(tar: Path) -> list[str]:
 def test_pack_refuses_a_source_holding_no_file(data: Store):
     """
     Asserts that a source whose fetch keeps no file under `data/` exits 1
-    naming its tar, writing nothing.
+    on a failure line naming its tar and the fetch that keeps its files,
+    writing nothing and closing on no ledger.
     """
     result = invoke("pack", "swot-expert")
 
-    assert (result.code, result.reported) == (
-        1, "data/ holds none of the files swot-expert.tar.zst packs"
+    assert (result.code, result.output, result.refused) == (
+        1, "",
+        "swot-expert.tar.zst no file under data/ to pack · mise run data:fetch:swot"
     )
     assert not data.packs.exists()
+
+
+@mark.usefixtures("landing")
+def test_pack_closes_on_the_tars_it_wrote_before_a_source_holding_no_file(
+    answering : Answering,
+    catalog   : Catalog,
+    clone     : Store
+):
+    """
+    Asserts that a source holding no file, named after one holding its
+    files, stops the pack there, closing on the tar written before it ahead
+    of the failure line and writing no later tar.
+    """
+    (portland,) = catalog.series("NWLON_8418150")
+    saved_levels(
+        answering,
+        whole_month(2025, 6),
+        portland,
+        ("2025-06-01 00:00", 1.0, "v")
+    )
+    result = invoke("pack", "coops", "swot-expert", "erddap")
+
+    assert (result.code, sorted(path.name for path in clone.packs.iterdir())) == (
+        1,
+        [Pack.COOPS.asset]
+    )
+    assert search(r"^Packed data/packs/ .* coops\.tar\.zst 2 file ", result.unwrapped)
+    assert result.refused.startswith("swot-expert.tar.zst no file under data/ to pack")
 
 
 @mark.parametrize("pack", Pack)
@@ -184,7 +228,7 @@ def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(
 ):
     """
     Asserts that a tar larger than the largest file GitHub attaches to a
-    release is written across pieces, beneath a line naming the bytes they
+    release is written across pieces, on a ledger row naming the bytes they
     hold between them and how many it takes.
     """
     monkeypatch.setattr(Release, "largest", 64)
@@ -193,4 +237,6 @@ def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(
     held   = sum(path.stat().st_size for path in filled.packs.iterdir())
 
     assert (result.code, pieces > 1) == (0, True)
-    assert result.output.strip().endswith(f"{held:,} bytes across {pieces} pieces")
+    assert f" coops.tar.zst 2 file {held:,} bytes in {pieces} pieces " in (
+        result.unwrapped
+    )

@@ -6,33 +6,33 @@ This is our first look at the data behind the goal in [`proposal.md`](proposal.m
 
 ![Every gauge the catalog carries on the Maine coast, beneath the half swaths of each pass that covers one](../pages/figures/network_map.svg)
 
-The map shows every gauge in the station catalog under the strips of water that each SWOT pass measures, the two halves of its swath. It is the view the ring map under **[Where a Gauge Sits](https://tidemark.fyi/methods/schedule#where-a-gauge-sits)** opens on, where pointing at a gauge gives its passes per cycle. SWOT's 21-day orbit repeats the same tracks every cycle, so the pass numbers that cover a gauge set how often we can compare at it. We found every gauge outside the Kennebec covered 0.9 to 3.8 times per cycle. The passes fetched so far already cross each covered gauge 51 to 213 times, before quality flags and gaps in a gauge's own record thin them out.
+The map shows every gauge in the station catalog under the strips of water that each SWOT pass measures, the two halves of its swath. It is the view the ring map under **[The Coverage Map](https://tidemark.fyi/methods/schedule#the-coverage-map)** opens on, where pointing at a gauge gives its passes per cycle. SWOT's 21-day orbit repeats the same tracks every cycle, so the pass numbers that cover a gauge set how often we can compare at it. We found every gauge outside the Kennebec covered 0.9 to 3.8 times per cycle. The passes fetched so far already cross each covered gauge 51 to 216 times, before quality flags and gaps in a gauge's own record thin them out.
 
 | **Pass Numbers** | **Passes per Cycle** | **Passes So Far** | **Gauges** |
 |---|---|---|---|
-| Four | 3.80 | 213 | Port Clyde and the Apprenticeshop in Rockland |
-| Three | 2.80 to 2.89 | 157 to 162 | Bar Harbor, Jordan's Pier in Milbridge, Portland, GMRI Pier, Fore River, Scarborough River, and Wells |
-| Two | 1.86 to 1.93 | 104 to 108 | Eastport, Jonesport, the Damariscotta River, Chebeague Island, Camp Ellis, Kennebunkport, Cape Neddick, and Seavey Island |
-| One | 0.91 to 0.96 | 51 to 54 | Cutler Farris Wharf, both Machias sensors, Verona Bridge, Stonington Harbor, and Boothbay Harbor |
+| Four | 3.79 | 216 | Port Clyde and the Apprenticeshop, Lindsey Brook, and the Public Landing in Rockland |
+| Three | 2.79 to 2.86 | 159 to 163 | Bar Harbor, Jordan's Pier in Milbridge, Portland, GMRI Pier, Fore River, Scarborough River, and Wells |
+| Two | 1.84 to 1.93 | 105 to 110 | Eastport, Jonesport, the Damariscotta River, Chebeague Island, Camp Ellis, Kennebunkport, Cape Neddick, and Seavey Island |
+| One | 0.89 to 0.95 | 51 to 54 | Cutler Farris Wharf, both Machias sensors, Verona Bridge, Stonington Harbor, and Boothbay Harbor |
 | None | 0 | 0 | The seven on the Kennebec, from Fort Popham at its mouth to Augusta |
 
 - The seven Kennebec gauges sit in the gap beneath the satellite on both passes that cross the river, as **[Across the Network](https://tidemark.fyi/methods/schedule#across-the-network)** shows.
 - Gauges covered by only one pass number rely most on the anchors, as **[One Pass Number Alone](https://tidemark.fyi/methods/schedule#one-pass-number-alone)** explains.
-- Of the 2,834 times a pass was due over a gauge, the passes we fetched hold 2,716, as listed in **[Looks Held and Missing](https://tidemark.fyi/methods/schedule#looks-held-and-missing)**.
+- Of the 3,309 times a pass was due over a gauge, the passes we fetched hold 3,173, as listed in **[Looks Held and Missing](https://tidemark.fyi/methods/schedule#looks-held-and-missing)**.
 
 ## The Gauge Records
 
 | **Finding** | **Source** |
 |---|---|
-| *Every gauge publishes a water surface elevation above NAVD 88, not its distance down to the water* | **[A Reading and Its Flags](https://tidemark.fyi/sources/series#a-reading-and-its-flags)** |
-| *Every low-cost gauge but Scarborough publishes QARTOD quality flags, and the USGS gauges publish none* | **[A Reading and Its Flags](https://tidemark.fyi/sources/series#a-reading-and-its-flags)** |
-| *The USGS gauges read every six minutes, the Greenstream gauges every six or fifteen, and a Hohonu gauge anywhere from every half minute to every twelve minutes, and the interval can change partway through a series* | **[A Reading and Its Flags](https://tidemark.fyi/sources/series#a-reading-and-its-flags)** |
-| *Each Hohonu gauge's flood thresholds are given both above NAVD 88 and as a distance to the water, and each pair adds up to within 0.01 ft of the sensor elevation the network uses wherever the dashboard's installation history gives that elevation, except at Machias, where the pair at each sensor adds up to 0.16 ft (4.9 cm) more* | **[The Surveyed Elevation](https://tidemark.fyi/sources/coverage#the-surveyed-elevation)** |
+| *Every gauge publishes a water surface elevation above NAVD 88, not its distance down to the water* | **[Readings and Flags](https://tidemark.fyi/data/series#readings-and-flags)** |
+| *Every low-cost gauge but Scarborough publishes QARTOD quality flags, and the USGS gauges publish none* | **[Readings and Flags](https://tidemark.fyi/data/series#readings-and-flags)** |
+| *The USGS gauges read every six minutes, the Greenstream gauges every six or fifteen, and a Hohonu gauge anywhere from every half minute to every twelve minutes, and the interval can change partway through a series* | **[Readings and Flags](https://tidemark.fyi/data/series#readings-and-flags)** |
+| *Each Hohonu gauge's flood thresholds are given both above NAVD 88 and as a distance to the water, and each pair adds up to within 0.01 ft of the sensor elevation the network uses wherever the dashboard's installation history gives that elevation, except at Machias, where the pair at each sensor adds up to 0.16 ft (4.9 cm) more* | **[The Surveyed Elevation](https://tidemark.fyi/data/stations#the-surveyed-elevation)** |
 | *The Fore River sensor has no water beneath it at a spring low tide* | [Its dashboard page](https://dashboard.hohonu.io/station/hohonu-191) |
 
 ## The Machias Sensors
 
-Both sensors at Machias, which **[The Machias Pair](https://tidemark.fyi/sources/coverage#the-machias-pair)** describes, were raised about a meter between 2024-09-27 and 2024-10-02, and a new sensor took over the radar's record from 2025-10-20. The installation history behind the dashboard pages of the [radar](https://dashboard.hohonu.io/station/hohonu-149) and the [ultrasonic](https://dashboard.hohonu.io/station/hohonu-148) gives the sensor elevation the network used in each period, above NAVD 88.
+Both sensors at Machias, which **[The Machias Pair](https://tidemark.fyi/data/stations#the-machias-pair)** describes, were raised about a meter between 2024-09-27 and 2024-10-02, and a new sensor took over the radar's record from 2025-10-20. The installation history behind the dashboard pages of the [radar](https://dashboard.hohonu.io/station/hohonu-149) and the [ultrasonic](https://dashboard.hohonu.io/station/hohonu-148) gives the sensor elevation the network used in each period, above NAVD 88.
 
 | **Sensor** | **Until 2024-09-27** | **From 2024-10-02** | **From 2025-10-20** |
 |---|---|---|---|
@@ -43,7 +43,7 @@ We found that the water surface elevations the [NERACOOS ERDDAP](https://data.ne
 
 ## The Anchors
 
-The NOAA stations and the USGS gauges come with a vertical reference an agency has already established, as **[Anchors and Targets](https://tidemark.fyi/sources/coverage#anchors-and-targets)** describes. The passes reach them unevenly.
+The NOAA stations and the USGS gauges come with a vertical reference an agency has already established, as **[Anchors and Targets](https://tidemark.fyi/methods/graph#anchors-and-targets)** describes. The passes reach them unevenly.
 
 | **Anchor** | **Pass Numbers** | **Note** |
 |---|---|---|
@@ -60,7 +60,7 @@ That leaves Eastport, Cutler, Portland, Seavey Island, and Camp Ellis to set the
 
 ## Data and Code
 
-- **Gauges**: The station catalog, `src/tidemark/gauges/stations.parquet`, comes from the [NERACOOS ERDDAP](https://data.neracoos.org/erddap/), the [NOAA CO-OPS metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), and the [Hohonu dashboard](https://dashboard.hohonu.io/), as **[Inside the Station Catalog](https://tidemark.fyi/sources/stations)** explains.
+- **Gauges**: The station catalog, `src/tidemark/gauges/stations.parquet`, comes from the [NERACOOS ERDDAP](https://data.neracoos.org/erddap/), the [NOAA CO-OPS metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), and the [Hohonu dashboard](https://dashboard.hohonu.io/), as **[Inside the Station Catalog](https://tidemark.fyi/data/stations)** explains.
 - **Passes**: The passes come from the [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://podaac.jpl.nasa.gov/dataset/SWOT_L2_LR_SSH_D) collection at [PO.DAAC](https://podaac.jpl.nasa.gov/), fetched into `data/swot/`, which git ignores, so nothing fetched enters the repository.
 - **Schedule**: The pass schedule the package ships under `src/tidemark/swot/` holds each gauge's distance from every pass, and which passes we have and which are missing, as **[The Pass Schedule](https://tidemark.fyi/methods/schedule)** explains.
 - **Figure**: `docs/.vitepress/lib/shared/schedule/network.ts` draws the map from the catalog and the schedule.

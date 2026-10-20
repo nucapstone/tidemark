@@ -1,4 +1,4 @@
-import { type Ref, type VNode, defineComponent, h, ref, watch, withKeys, withModifiers } from 'vue'
+import { type Ref, type VNode, defineComponent, h, onMounted, ref, watch, withKeys, withModifiers } from 'vue'
 
 import * as plate    from '../../../lib/shared/analysis/plate.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
@@ -42,16 +42,17 @@ const ringed = (mark: analysis.Mark): boolean => analysis.TIDES.some(tide => tid
 /**
  * How the plate answers a reader reaching for a step, beside the element the
  * drawing is set into. Reaching holds the step and every step it touches,
- * raises the tide behind it, and opens its card, once per step rather than once
- * per pointer move, while a playing run sets the lighting aside and stages the
- * drawing in its place until it rests.
+ * raises the tide behind it, and opens its card where the graph opens cards,
+ * once per step rather than once per pointer move, while a playing run sets the
+ * lighting aside and stages the drawing in its place until it rests.
  *
  * Args:
- *   plan : The laid-out graph.
- *   card : The card each step opens in.
- *   run  : The run the command line plays on the drawing.
+ *   plan  : The laid-out graph.
+ *   card  : The card each step opens in.
+ *   run   : The run the command line plays on the drawing.
+ *   cards : Whether reaching for a step opens its card.
  */
-function useReach(plan: analysis.Laid, card: Card<analysis.Step>, run: Run): {
+function useReach(plan: analysis.Laid, card: Card<analysis.Step>, run: Run, cards: boolean): {
   frame : Ref<HTMLElement | undefined>
   leave : () => void
   reach : (event: Event) => void
@@ -67,7 +68,7 @@ function useReach(plan: analysis.Laid, card: Card<analysis.Step>, run: Run): {
     light(svg, name, plan)
   }
 
-  card.marking()
+  if (cards) card.marking()
   watch([run.at, run.order], () => {
     const svg = drawn()
     if (!svg) return
@@ -88,7 +89,7 @@ function useReach(plan: analysis.Laid, card: Card<analysis.Step>, run: Run): {
       const at   = reaching(event.target, 'step')
       const step = at ? analysis.by(plan.steps, at.dataset.step!) : undefined
       hold(step?.name ?? null)
-      if (!at || !step) return
+      if (!at || !step || !cards) return
       card.hold()
       if (at !== card.mark.value) card.open(step, at)
     }
@@ -126,27 +127,36 @@ export function light(drawn: SVGSVGElement, name: string | null, plan: analysis.
  * The analysis graph, drawn from the steps the package declares and lit a step
  * at a time, under the command line that runs it.
  *
- * Reaching for a step lights it and opens its card, pressing one types its
- * name onto the command line, and running the line plays the run on the
- * drawing. Nothing here is written down about the graph, which is read from
- * `graph.json` as the `docs:render` task wrote it out of the package.
+ * Reaching for a step lights it and, where `cards` holds, opens its card,
+ * pressing one types its name onto the command line and says which step it
+ * pressed, and running the line plays the run on the drawing. A page opened
+ * with a step named under `step` in its address opens with that step typed
+ * onto the line. Nothing here is written down about the graph, which is read
+ * from `graph.json` as the `docs:render` task wrote it out of the package.
  */
 export const AnalysisGraph = defineComponent({
-  name: 'AnalysisGraph',
+  name  : 'AnalysisGraph',
+  props : { cards: { default: true, type: Boolean } },
+  emits : { pressed: (step: string) => step.length > 0 },
 
-  setup() {
+  setup(props, { emit }) {
     const plan                    = analysis.laid()
     const card                    = new Card<analysis.Step>(PAUSES.step)
     const run                     = new Run(plan)
     const command                 = new Command(plan.steps.map(step => step.name), run.start)
-    const { frame, leave, reach } = useReach(plan, card, run)
+    const { frame, leave, reach } = useReach(plan, card, run, props.cards)
     const press = (event: Event): void => {
       const at = reaching(event.target, 'step')
       if (!at) return
       reach(event)
       run.rest()
       command.write(at.dataset.step!, event instanceof KeyboardEvent)
+      emit('pressed', at.dataset.step!)
     }
+    onMounted(() => {
+      const named = new URLSearchParams(location.search).get('step')
+      if (named && analysis.by(plan.steps, named)) command.write(named, false)
+    })
 
     return () => h('div', { class: 'tr tm-dag-frame' }, [
       command.drawn(run.bands(), run.open.value),
@@ -165,7 +175,7 @@ export const AnalysisGraph = defineComponent({
         ref            : frame
       }),
       key([...analysis.kinds(plan.steps), ...analysis.TIDES]),
-      card.shown(step => stepCard(step, plan, card))
+      props.cards ? card.shown(step => stepCard(step, plan, card)) : null
     ])
   }
 })

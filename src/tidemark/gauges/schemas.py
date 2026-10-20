@@ -35,6 +35,7 @@ from xml.etree.ElementTree import ParseError, fromstring
 from tidemark.gauges.exceptions import Unlisted
 from tidemark.gauges.frames     import COOPS, Instant, KEY, NERACOOS, SeriesSchema
 from tidemark.gauges.pacing     import Pace
+from tidemark.gauges.vendors    import Vendor
 from tidemark.geodesy.datums    import Datum
 
 # `Accepted` reads the date CO-OPS accepted a station's datums, which the metadata
@@ -409,7 +410,7 @@ class ErddapDataset(Positioned):
     One tide dataset as the NERACOOS ERDDAP's `allDatasets` table describes
     it.
 
-    The state, the maker, and the place name all come out of the dataset's
+    The state, the vendor, and the place name all come out of the dataset's
     own id and title, since the server publishes no separate field for any
     of them.
     """
@@ -447,15 +448,22 @@ class ErddapDataset(Positioned):
     @property
     def anchor(self) -> bool:
         """
-        Sorts this gauge by its operator, where a gauge an agency other
-        than the Gulf of Maine Research Institute operates arrives with a
-        vertical reference that agency established.
+        Sorts this gauge by the vendor its dataset id names, as
+        `Vendor.known` declares it.
 
         Returns:
             Whether an agency has already established this gauge's
             vertical reference.
         """
-        return self.institution != "Gulf of Maine Research Institute"
+        return self.vendor.anchor
+
+    @property
+    def declared(self) -> bool:
+        """
+        Reads whether `Vendor.known` declares a vendor under the prefix the
+        dataset id opens on.
+        """
+        return self.prefix in Vendor.known()
 
     @property
     def in_maine(self) -> bool:
@@ -470,13 +478,21 @@ class ErddapDataset(Positioned):
     @property
     def place(self) -> str:
         """
-        Cuts the dataset's title at the maker's name, which removes that
+        Cuts the dataset's title at the vendor's name, which removes that
         name, the words after it such as `tide gauge`, and a trailing comma.
 
         Returns:
             The place the gauge sits.
         """
-        return self.title.partition(f" {self.vendor.title()}")[0].rstrip(",")
+        return self.title.partition(f" {self.vendor.name}")[0].rstrip(",")
+
+    @property
+    def prefix(self) -> str:
+        """
+        Reads the prefix the dataset id opens on, lowercased, which is the
+        key `Vendor.known` declares each vendor under.
+        """
+        return self.identifier.partition("_")[0].lower()
 
     @property
     def row(self) -> dict[str, object]:
@@ -494,7 +510,7 @@ class ErddapDataset(Positioned):
             "operator"  : self.institution,
             "source"    : NERACOOS,
             "station"   : self.identifier,
-            "vendor"    : self.vendor
+            "vendor"    : self.prefix
         }
 
     @property
@@ -532,15 +548,17 @@ class ErddapDataset(Positioned):
         return named.pop() if len(named) == 1 else None
 
     @property
-    def vendor(self) -> str:
+    def vendor(self) -> Vendor:
         """
-        Reads the prefix the dataset id opens on, lowercased.
+        Finds the vendor the prefix of the dataset id names, which is the
+        gauge's maker across the low-cost network and the operator of a
+        gauge another network runs.
 
-        Returns:
-            The gauge's maker across the low-cost network, and the
-            operator for a gauge another agency runs.
+        Raises:
+            KeyError: When `Vendor.known` declares no vendor under the
+                      prefix.
         """
-        return self.identifier.partition("_")[0].lower()
+        return Vendor.known()[self.prefix]
 
 
 class ErddapRecord(Fetched):

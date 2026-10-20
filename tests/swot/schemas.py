@@ -26,14 +26,15 @@ from unittest.mock      import Mock, call
 from xarray             import open_dataset, open_datatree
 from xarray.testing     import assert_identical
 
-from tidemark.geodesy.sphere   import Position
-from tidemark.pipeline.config  import Quality, Variant
-from tidemark.storage.releases import Pack
-from tidemark.storage.store    import Store
-from tidemark.swot             import schemas
-from tidemark.swot.exceptions  import Unserved
-from tidemark.swot.frames      import Held, Orbit, SampleSchema, TrackSchema, UnsmoothedSampleSchema
-from tidemark.swot.schemas     import Granule, Listing, OpendapPass, Reach, Subset, Tally, Window
+from tidemark.geodesy.sphere    import Position
+from tidemark.identity.terminal import Item
+from tidemark.pipeline.config   import PipelineConfig, Quality, Variant
+from tidemark.storage.releases  import Pack, Seeded
+from tidemark.storage.store     import Store
+from tidemark.swot              import schemas
+from tidemark.swot.exceptions   import Unserved
+from tidemark.swot.frames       import Held, Orbit, SampleSchema, TrackSchema, UnsmoothedSampleSchema
+from tidemark.swot.schemas      import Granule, Listing, OpendapPass, Reach, Subset, Tally, Window
 
 
 class Stalled(Executor):
@@ -237,6 +238,28 @@ def stem(granule: Granule) -> str:
     Reads the stem a request to the OPeNDAP service names `granule` by.
     """
     return granule.opendap.rsplit("/", 1)[-1]
+
+
+@mark.parametrize(
+    ("named", "files"),
+    [
+        param(Variant.EXPERT, [Variant.EXPERT, Variant.UNSMOOTHED], id="expert"),
+        param(Variant.BASIC, [Variant.BASIC, Variant.UNSMOOTHED], id="basic"),
+        param(Variant.UNSMOOTHED, [Variant.UNSMOOTHED], id="unsmoothed")
+    ]
+)
+def test_a_level_2_fetch_keeps_the_named_file_and_then_the_unsmoothed_one(
+    files : list[Variant],
+    named : Variant
+):
+    """
+    Asserts the fetches a Level 2 fetch runs read the file the settings
+    name and then the Unsmoothed file, once each where the settings name the
+    Unsmoothed file itself.
+    """
+    kept = Subset.kept(PipelineConfig(collection_variant=named))
+
+    assert [subset.variant for subset in kept] == files
 
 
 @mark.parametrize(
@@ -982,14 +1005,16 @@ def test_a_pass_the_service_answers_with_a_404_downloads_whole(
     assert subset.absent(Listing(track)) == []
 
 
-def test_a_tally_words_what_a_fetch_did(subset: Subset):
+@mark.parametrize("failed", [0, 1], ids=["every pass fetched", "a pass failing"])
+def test_a_tally_lists_what_a_fetch_did_as_its_ledger(failed: int, subset: Subset):
     """
-    Asserts that a tally words its counts as the line the command prints and
-    the passes that failed as the message beside it.
+    Asserts that a tally lists its counts as the ledger the command closes
+    on, with a row of the passes that failed only where one did, and the
+    table of samples last, opening the file it was written to.
     """
     tally = Tally(
         empty   = 1,
-        failed  = 1,
+        failed  = failed,
         fetched = 2,
         kept    = 3,
         listed  = 6,
@@ -998,15 +1023,19 @@ def test_a_tally_words_what_a_fetch_did(subset: Subset):
         table   = subset.table
     )
 
-    assert tally.line == (
-        "Listed 6 passes over the box around every gauge's 50 km reach, "
-        "fetching 2 and keeping 3 from an earlier fetch, where 1 hold no "
-        f"sample within reach, and wrote 1,234 samples to {subset.table}"
-    )
-    assert tally.shortfall == (
-        "1 of the passes listed failed to fetch, and the next fetch requests them "
-        "again"
-    )
+    assert tally.ledger.items == [
+        Item(count=6, label="listed", rest=("pass", "over 50 km reaches")),
+        Item(count=2, label="fetched", rest=("pass",)),
+        Item(count=3, label="kept", rest=("pass", "from an earlier fetch")),
+        Item(count=1, label="empty", rest=("pass", "no sample in reach")),
+        *[Item(count=1, label="failed", rest=("pass",))] * failed,
+        Item(
+            count = 1234,
+            label = "samples.parquet",
+            link  = subset.table,
+            rest  = ("sample",)
+        )
+    ]
 
 
 def test_a_track_names_the_orbit_beside_the_pass_number():
@@ -1705,11 +1734,15 @@ def test_the_unsmoothed_lines_are_found_once_for_each_pass(
 
 
 @mark.parametrize(
-    "ready, line, read, present, matched",
+    "ready, seeded, read, present, matched",
     [
         param(
             lambda granule, subset: None,
-            "Seeded 1 Level 2 Expert pass from release 0.4.0, published 2 days ago",
+            Seeded(
+                pack    = Pack.SWOT_EXPERT,
+                release = "release 0.4.0, published 2 days ago",
+                taken   = 1
+            ),
             True,
             True,
             True,
@@ -1722,12 +1755,12 @@ def test_the_unsmoothed_lines_are_found_once_for_each_pass(
 def test_a_seed_fills_only_a_directory_holding_nothing_or_this_fetch(
     data     : Store,
     granules : list[Granule],
-    line     : str | None,
     matched  : bool,
     present  : bool,
     read     : bool,
     ready    : Callable[[Granule, Subset], None],
     released : Releasing,
+    seeded   : Seeded | None,
     tmp_path : Path
 ):
     """
@@ -1755,7 +1788,7 @@ def test_a_seed_fills_only_a_directory_holding_nothing_or_this_fetch(
 
     ready(granules[0], subset)
 
-    assert subset.seeded(granules[:1]) == line
+    assert subset.seeded(granules[:1]) == seeded
     assert (subset.directory / granules[0].name).is_file() is present
     assert bool(process.calls) is read
     assert Store.matches(subset.directory, subset) is matched

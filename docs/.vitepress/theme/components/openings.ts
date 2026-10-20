@@ -5,8 +5,8 @@ import { besides }      from '../../lib/config/sources.ts'
 import type { Opening } from '../../lib/shared/site/content-schemas.ts'
 import { anchors }      from './network/anchors.ts'
 import { CoastMap }     from './gauges/coast-map.ts'
+import * as loaded      from './loaded.ts'
 import { inputs }       from './front/inputs.ts'
-import { ReadingOrder } from './front/reading-order/reading-order.ts'
 import { Team }         from './front/team.ts'
 import * as ways        from './network/ways.ts'
 
@@ -20,15 +20,20 @@ export interface Placed {
 }
 
 /**
- * The analysis graph, loaded only on the page that draws it, since its layout
- * carries dagre.
- */
-const AnalysisGraph = defineAsyncComponent(async () => (await import('./analysis/graph.ts')).AnalysisGraph)
-/**
  * The calendar of a gauge's looks, loaded only on the schedule page, since it
  * carries the pass schedule the page draws from.
  */
 const Calendar = defineAsyncComponent(async () => (await import('./schedule/calendar/calendar.ts')).Calendar)
+/**
+ * The Station Catalog's figure, loaded only on the page that carries it, since
+ * it draws the coast and reads every column the catalog writes.
+ */
+const StationCatalog = defineAsyncComponent(async () => (await import('./catalog/catalog.ts')).StationCatalog)
+/**
+ * The figure of a fresh clone, loaded only on the Data overview, since
+ * it draws each instrument and wires every kind of data to its services.
+ */
+const FreshClone = defineAsyncComponent(async () => (await import('./data/clone.ts')).FreshClone)
 /**
  * The command panel, loaded only on the page that carries it, since it reads
  * every subcommand the command reference holds.
@@ -49,6 +54,16 @@ const Faces   = defineAsyncComponent(async () => (await import('./identity/faces
  * them.
  */
 const FetchLanes = defineAsyncComponent(async () => (await import('./gauges/lanes/lanes.ts')).FetchLanes)
+/**
+ * The key of the columns the tables join on, loaded only on the Data
+ * overview, the one page that sets it.
+ */
+const DataKey = defineAsyncComponent(async () => (await import('./tables/keyed.ts')).DataKey)
+/**
+ * The scale of the codes a QARTOD column holds, loaded only on the gauge
+ * series page, since it carries the manual's definition of every code.
+ */
+const FlagScale = defineAsyncComponent(async () => (await import('./tables/flags.ts')).FlagScale)
 /**
  * The network's cycle, loaded apart from the theme, since it carries the pass
  * schedule it plays.
@@ -88,18 +103,24 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   anchors         : anchors,
   cadence         : ways.cadence,
   calendar        : ({ words }) => h(Calendar, null, { default: words }),
+  catalog         : ({ words }) => h(StationCatalog, null, { default: words }),
+  clone           : ({ words }) => h(FreshClone, null, { default: words }),
   coast           : () => h(CoastMap),
   'command-line'  : () => h(CommandLine),
   cycle           : () => h(NetworkCycle),
   emblems         : ({ words }) => h(Emblems, null, { default: words }),
+  establish       : () => h(loaded.EstablishZ),
   faces           : ({ words }) => h(Faces, null, { default: words }),
-  graph           : () => h(AnalysisGraph),
+  flags           : ({ words }) => h(FlagScale, null, { default: words }),
+  graph           : () => h(loaded.AnalysisGraph),
   identity        : ways.identity,
   inputs          : ({ words }) => inputs(words),
+  install         : () => h(loaded.InstallTerminal),
+  keyed           : ({ words }) => h(DataKey, null, { default: words }),
   lanes           : ({ words }) => h(FetchLanes, null, { default: words }),
   palette         : ({ words }) => h(Palette, null, { default: words }),
   promises        : () => h(TablePromises),
-  'reading-order' : () => h(ReadingOrder),
+  'first-soundings' : () => h(loaded.FirstSoundings),
   ring            : ({ words }) => h(RingMap, null, { default: words }),
   roles           : ({ words }) => h(Roles, null, { default: words }),
   series          : () => h(Series),
@@ -129,9 +150,9 @@ function sources(at?: string): VNode {
  * Args:
  *   named  : The drawing the page's frontmatter or the rule placing it names,
  *     which is absent on most pages.
- *   placed : Which page it is drawn under, which the rail of sources reads so it
- *     never leads back to the page a reader is already on, and the words of the
- *     section it wraps.
+ *   placed : Which page it is drawn under, which the rail of sources reads so
+ *     it never leads back to the page a reader is already on, and the words of
+ *     the section it wraps.
  */
 export const opening = (named: unknown, placed: Placed = {}): VNode | null =>
   typeof named === 'string' && Object.hasOwn(DRAWN, named) ? DRAWN[named as Opening](placed) : null

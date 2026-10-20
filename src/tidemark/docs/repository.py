@@ -15,6 +15,8 @@ only inside a checkout.
 from collections.abc import Mapping
 from cyclopts        import App
 from functools       import cached_property, partial
+from itertools       import pairwise
+from markdown_it     import MarkdownIt
 from pathlib         import Path
 from pydantic        import BaseModel
 from tomllib         import loads
@@ -125,7 +127,7 @@ class Pins(BaseModel, extra="forbid", frozen=True):
 
 class Tasks(BaseModel, extra="forbid", frozen=True):
     """
-    The task reference, read as the listing mise keeps rather than as the
+    The tasks page, read as the listing mise keeps rather than as the
     reference mise renders, so `docs:render` decides the shape the page
     takes. The listing is read through `tree` where one is given, and taken
     from mise afresh otherwise.
@@ -136,7 +138,7 @@ class Tasks(BaseModel, extra="forbid", frozen=True):
     What the name of each region the page carries opens with.
     """
 
-    page : Path        = Path("docs/pages/reference/tasks.md")
+    page : Path        = Path("docs/pages/reproduce/tasks.md")
     tree : Tree | None = None
 
     @cached_property
@@ -157,6 +159,29 @@ class Tasks(BaseModel, extra="forbid", frozen=True):
             Each group's own prefix, in alphabetical order.
         """
         return Region.named(self.page, self.prefix)
+
+    @staticmethod
+    def group_of(name: str) -> str:
+        """
+        Names the group the task `name` is listed under, which is the part
+        of its name before the first colon.
+        """
+        return name.partition(":")[0]
+
+    def heading(self, group: str) -> str:
+        """
+        Reads the heading of the section holding the table of `group`,
+        which is the last third-level heading above the opening marker of
+        its region.
+        """
+        above = self.page.read_text(encoding="utf-8").partition(
+            Region.marker(f"{self.prefix}{group}")
+        )[0]
+        return [
+            inline.content
+            for opening, inline in pairwise(MarkdownIt().parse(above))
+            if opening.type == "heading_open" and opening.tag == "h3"
+        ][-1]
 
     def invocations(self, app: App) -> list[Invocation]:
         """
@@ -206,7 +231,7 @@ class Tasks(BaseModel, extra="forbid", frozen=True):
                         f"*{Table.cell(task.description)}*"
                     ]
                     for task in self.declared
-                    if task.name.startswith(f"{group}:")
+                    if self.group_of(task.name) == group
                 ]
             )
         )

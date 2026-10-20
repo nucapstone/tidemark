@@ -18,9 +18,12 @@ onward to carry, which no seed moves into data/. A tar reaching the 2 GiB GitHub
 allows a release file is written across numbered pieces,                        
 swot-unsmoothed.tar.zst.1 and on, each under that size.                         
 
-Prints one line for each tar as it is written, naming how many files and bytes  
-it holds and, for a tar written across pieces, how many it takes, and exits 1,  
-writing no later tar, where data/ holds no file of a source named.
+Draws a bar with no count while each tar is written, then closes on the folder  
+it packed into beside the time the command took, over a ledger naming each tar, 
+how many files it holds, and its size in bytes, beside how many pieces it takes 
+where it takes more than one. Where data/ holds no file of a source named, it   
+closes on the tars written before it, prints a failure line naming the fetch    
+that keeps that source's files, and exits 1, writing no later tar.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
 │ PACKS  The tars to write, or none for every tar. [choices: coops, erddap,    │

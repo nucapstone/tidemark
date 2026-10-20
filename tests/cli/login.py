@@ -139,7 +139,7 @@ def test_login_check_reports_a_rejected_login(
     result = invoke("login", "earthdata", "--check")
 
     assert result.code == 1
-    assert result.reported.startswith(line)
+    assert result.refused.startswith(line)
 
 
 @mark.usefixtures("prompted")
@@ -221,7 +221,7 @@ def test_login_refuses_an_unusable_token(
     result = invoke("login", "earthdata", *flags)
 
     assert result.code == 1
-    assert result.reported.startswith("The token in EARTHDATA_TOKEN is unusable")
+    assert result.refused.startswith("The token in EARTHDATA_TOKEN is unusable")
 
 
 @mark.parametrize("command", ["aviso", "earthdata"])
@@ -295,7 +295,7 @@ def test_login_check_reports_no_available_login(authenticate: MagicMock):
     result = invoke("login", "earthdata", "--check")
 
     assert result.code == 1
-    assert result.reported.startswith(
+    assert result.refused.startswith(
         "No NASA Earthdata login is set in EARTHDATA_TOKEN, in the "
         "EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair, or in the "
         "urs.earthdata.nasa.gov entry in ~/.netrc."
@@ -317,7 +317,7 @@ def test_login_ends_on_a_rejected_variable_pair(
 
     assert result.code == 1
     typed.assert_not_called()
-    assert result.reported.startswith(
+    assert result.refused.startswith(
         "NASA Earthdata rejected the login the EARTHDATA_USERNAME and "
         "EARTHDATA_PASSWORD pair supplies (rejected), and every fetch reads those "
         "variables before ~/.netrc, so correct or unset both variables."
@@ -397,7 +397,7 @@ def test_login_names_the_kind_of_failure_it_could_not_reach_earthdata_with(
     result = invoke("login", "earthdata", "--check")
 
     assert result.code == 1
-    assert result.reported.startswith(
+    assert result.refused.startswith(
         "NASA Earthdata could not be reached (ConnectionError), so check"
     )
     assert "HTTPSConnectionPool" not in result.reported
@@ -419,7 +419,7 @@ def test_login_refuses_when_nothing_answers_the_prompt(authenticate: MagicMock):
     result = invoke("login", "earthdata")
 
     assert result.code == 1
-    assert result.reported.startswith(
+    assert result.refused.startswith(
         "Nothing answered the prompt for a NASA Earthdata login, so set "
         "EARTHDATA_TOKEN or the EARTHDATA_USERNAME and EARTHDATA_PASSWORD pair to "
         "log in where no terminal can answer."
@@ -446,7 +446,7 @@ def test_login_reports_a_password_the_entry_cannot_carry(authenticate: MagicMock
     result = invoke("login", "earthdata")
 
     assert result.code == 1
-    assert result.reported.startswith(
+    assert result.refused.startswith(
         "The login typed at the prompt did not read back from the ~/.netrc entry "
         "written for it"
     )
@@ -469,7 +469,7 @@ def test_login_reports_a_typed_credential_earthdata_rejects(authenticate: MagicM
 
     assert result.code == 1
     assert not netrc_path().exists()
-    assert result.reported.startswith(
+    assert result.refused.startswith(
         "NASA Earthdata rejected the login typed at the prompt (rejected), so "
         "nothing was written."
     )
@@ -587,8 +587,8 @@ def test_every_login_failure_names_the_task_and_the_account_page(
 
     assert result.code == 1
     assert result.reported.endswith(
-        "Run `mise run data:login:earthdata` to save a new login, or register a free "
-        "account at https://urs.earthdata.nasa.gov."
+        "· Run `mise run data:login:earthdata` to save a new login, or register a "
+        "free account at https://urs.earthdata.nasa.gov."
     )
 
 
@@ -724,7 +724,7 @@ def test_aviso_writes_nothing_for_a_login_the_server_turns_down(line: str):
     result = invoke("login", "aviso")
 
     assert result.code == 1
-    assert result.reported.startswith(line)
+    assert result.refused.startswith(line)
     assert not netrc_path().exists()
 
 
@@ -744,7 +744,7 @@ def test_aviso_restores_the_file_when_the_entry_does_not_read_back(machine: Mach
     result = invoke("login", "aviso")
 
     assert result.code == 1
-    assert result.reported.startswith(
+    assert result.refused.startswith(
         "The login typed at the prompt did not read back from the ~/.netrc entry "
         "written for it"
     )
@@ -766,7 +766,7 @@ def test_aviso_restores_the_file_when_the_entry_does_not_read_back(machine: Mach
         param(
             Answered(reason="Unauthorized", status_code=401),
             1,
-            "reported",
+            "refused",
             "AVISO rejected the tds-odatis.aviso.altimetry.fr entry in ~/.netrc (401 "
             "Unauthorized).",
             id = "rejected"
@@ -866,14 +866,20 @@ def test_every_aviso_failure_names_the_task_and_the_account_page(
     """
     Asserts that each failure `tidemark login aviso` reports exits 1 and
     closes on the sentence naming the task that saves an AVISO+ login and
-    the page a free account is registered on.
+    the page a free account is registered on, which runs past the line an
+    80-column console leaves it and folds onto the next, so the comparison
+    reads the failure with every space and line break taken out.
     """
     result = invoke("login", "aviso", *flags)
 
     assert result.code == 1
-    assert result.reported.endswith(
-        "Run `mise run data:login:aviso` to save a new login, or register a free "
-        f"account at {AvisoLogin.registration}."
+    assert "".join(result.reported.split()).endswith(
+        "".join(
+            (
+                "· Run `mise run data:login:aviso` to save a new login, or register a "
+                f"free account at {AvisoLogin.registration}."
+            ).split()
+        )
     )
 
 
