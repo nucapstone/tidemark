@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import title                                              from '../../../lib/rendered/title.json' with { type: 'json' }
 import { fillsIn }                                        from '../../../lib/shared/preview/elements.ts'
-import { sectionCard }                                 from '../../../lib/shared/preview/halo.ts'
+import { sectionCard }                                    from '../../../lib/shared/preview/halo.ts'
 import { Kit }                                            from '../../../lib/shared/preview/kit.ts'
 import { PREVIEW }                                        from '../../../lib/shared/preview/schemas.ts'
 import * as markup                                        from '../../common/markup.ts'
