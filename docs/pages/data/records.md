@@ -1,0 +1,161 @@
+# The Service Records
+
+Every request ***Tidemark*** sends to a public service is answered in that service's own shape, and the package reads each answer through a typed record, a [Pydantic](https://docs.pydantic.dev/) model that names the fields it expects and refuses a response that lacks one. A service that renames a field therefore stops a rebuild or a fetch with an error naming the field, rather than writing an empty column into a [table](index.md) the package keeps.
+
+[Inside the Station Catalog](stations.md#the-services), [The Gauge Series](series.md#fetching-the-series), and [The Satellite Passes](swot.md) say what each service is for, and the table below names the records each one answers through, written from the declaration in `tidemark.docs.holdings` by [`mise run docs:render`](../reproduce/tasks.md#docs).
+
+<!-- tidemark-services -->
+
+| **Service** | **Records** | **Documented At** |
+|---|---|---|
+| The NERACOOS ERDDAP | [`ErddapCatalog`](#erddapcatalog), [`ErddapDataset`](#erddapdataset), [`ErddapVariables`](#erddapvariables) | The [ERDDAP documentation](https://data.neracoos.org/erddap/information.html) on its `allDatasets` table and its `info` responses |
+| NOAA CO-OPS | [`CoopsRoster`](#coopsroster), [`CoopsEntry`](#coopsentry), [`CoopsStation`](#coopsstation), [`CoopsInventory`](#coopsinventory), [`CoopsStretch`](#coopsstretch) | The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/), and the [CO-OPS web services](https://opendap.co-ops.nos.noaa.gov/axis/) listing the Water Level/Met Data Inventory the last two read |
+| The Hohonu dashboard | [`HohonuStation`](#hohonustation), [`HohonuSensor`](#hohonusensor) | No published interface, since the record reads the data a station's [dashboard page](https://dashboard.hohonu.io/) embeds |
+| PO.DAAC | [`Granule`](#granule), [`OpendapPass`](#opendappass) | The [CMR Search API](https://cmr.earthdata.nasa.gov/search/site/docs/search/api.html) on the UMM record NASA Earthdata's search returns for each granule, and the [DAP4 specification](https://opendap.github.io/dap4-specification/DAP4.html) on the metadata response PO.DAAC's OPeNDAP service answers for each pass |
+| AVISO | [`AvisoPass`](#avisopass) | The THREDDS [Client Catalog Primer](https://docs.unidata.ucar.edu/tds/current/userguide/basic_client_catalog.html) on the `urlPath` of each `dataset` AVISO's THREDDS catalog lists, and the [DUACS Level 3 handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) on the name each file takes (§3.3) |
+
+<!-- /tidemark-services -->
+
+A record keeps only the fields the catalog or a fetch reads and ignores the rest of a response, so a service that adds a field changes nothing here. Where a service spells a field differently from the name the package gives it, the meaning says so, because that spelling is what a reader will find in the raw response.
+
+## The Records
+
+`mise run docs:render` writes each section below from the record's own declaration, the sentence beneath a heading from the record's docstring and each row from a field's.
+
+<!-- tidemark-records -->
+
+### `CoopsEntry`
+
+One station in the CO-OPS listing, which reports only the stations NOAA still operates.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `identifier` | text | *The station id NOAA files this gauge under, which the listing spells `id`* |
+| `state` | text or empty | *The two-letter state code the listing carries, which is absent where the listing files none* |
+
+### `CoopsInventory`
+
+Every stretch of readings one NOAA station holds, as the CO-OPS Water Level/Met Data Inventory lists them, naming the first and the last reading of each unbroken stretch.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `stretches` | list of `CoopsStretch` | *Every stretch the inventory lists, one for each `parameter` element* |
+
+### `CoopsRoster`
+
+The CO-OPS listing of every water level station NOAA still operates.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `stations` | list of `CoopsEntry` | *Every water level station the listing returned, with one entry for each* |
+
+### `CoopsStation`
+
+One NOAA station, read out of the `stations` list that wraps it and the details and datums blocks that `expand` folds into the same response.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `latitude` | number | *Where the station sits in degrees north, which the response spells `lat`* |
+| `longitude` | number | *Where the station sits in degrees east, which the response spells `lng`* |
+| `accepted` | date or empty | *The date CO-OPS accepted the station's datum heights, which stays empty where the datums block names none* |
+| `datums` | map from text to number or empty | *The height of every datum the station's datum table lists above the station datum, keyed by its name, such as `MLLW` or `NAVD88`, read from the `datums` list inside the response's `datums` block* |
+| `epoch` | text | *The years the station's tidal datums average over, such as `1983-2001`* |
+| `identifier` | text | *The station id NOAA files this gauge under, read from the first entry of the response's `stations` list* |
+| `name` | text | *The place the station sits, as NOAA names it* |
+| `retired` | date or empty | *The date NOAA removed the station, which stays empty while it operates* |
+| `units` | text | *The unit the datums block gives every height in, which the request sets to meters* |
+
+### `CoopsStretch`
+
+One unbroken stretch of one kind of reading a NOAA station holds, as the CO-OPS data inventory lists it.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `first` | date and time | *The instant of the stretch's first reading, to the minute in UTC* |
+| `last` | date and time | *The instant of the stretch's last reading, to the minute in UTC* |
+| `name` | text | *What the stretch holds, such as `Verified 6-Minute Water Level`* |
+
+### `ErddapCatalog`
+
+Every dataset the NERACOOS ERDDAP publishes a water level for, read from `allDatasets`, the table the server keeps about its own holdings.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `datasets` | list of `ErddapDataset` | *Every dataset the `allDatasets` table returned, with one entry for each* |
+
+### `ErddapDataset`
+
+One tide dataset as the NERACOOS ERDDAP's `allDatasets` table describes it.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `latitude` | number | *Where the gauge sits in degrees north, which the listing spells `minLatitude`* |
+| `longitude` | number | *Where the gauge sits in degrees east, which the listing spells `minLongitude`* |
+| `institution` | text | *The organization the server's listing names for the dataset, which the catalog records as the gauge's operator* |
+| `title` | text | *The dataset's title, from which the record reads the gauge's place name and, together with the id, its state* |
+| `identifier` | text | *The dataset id the server files this gauge under, which the listing spells `datasetID`* |
+
+### `ErddapVariables`
+
+The variables and attributes one ERDDAP dataset publishes, read from the information table the server keeps for it.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `columns` | list of text | *The column names of the information table, read from `table.columnNames`* |
+| `rows` | list of list of text | *Every row of the information table, each a list of cells in the order `columns` gives* |
+
+### `HohonuSensor`
+
+One water level sensor the Hohonu dashboard lists against a gauge.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `sensor_type` | text | *How this sensor measures the water, in the dashboard's own wording* |
+
+### `HohonuStation`
+
+One gauge's sensors and position as the Hohonu dashboard holds them, which is the only public source naming whether a gauge measures by ultrasound or by radar.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `latitude` | number | *Where the gauge sits in degrees north* |
+| `longitude` | number | *Where the gauge sits in degrees east* |
+| `sensors` | list of `HohonuSensor` | *Every sensor installed at the gauge, which the page data spells `installation_sensors`* |
+
+### `Granule`
+
+One pass as the listing NASA Earthdata returns describes it, read from the UMM record `earthaccess.search_data` hands back for each granule.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `counter` | whole number | *The product counter, which rises each time the archive makes the pass's file again under the same CRID, and which the UMM record names `ProductCounter` among its `Identifiers`* |
+| `crid` | text | *The composite release identifier naming the processing software and inputs that produced the pass, which the UMM record lists among its `Identifiers` under the type `CRID`* |
+| `cycle_number` | whole number | *The cycle the pass belongs to, which the UMM record spells `Cycle` under its `Track`* |
+| `end` | date and time | *The last instant the pass covers, in UTC, which the UMM record spells `EndingDateTime`* |
+| `opendap` | text or empty | *The pass's address on PO.DAAC's OPeNDAP service, the `USE SERVICE API` entry of subtype `OPENDAP DATA` among the UMM record's `RelatedUrls`, and empty where the record lists none* |
+| `pass_number` | whole number | *The pass within its cycle, which the UMM record spells `Pass` in the first of the `Passes` under its `Track`* |
+| `start` | date and time | *The first instant the pass covers, in UTC, which the UMM record spells `BeginningDateTime`* |
+| `url` | text | *The address the pass's file downloads from in PO.DAAC's archive, which the UMM record lists among its `RelatedUrls` as the `GET DATA` entry served over HTTPS* |
+
+### `OpendapPass`
+
+One pass as PO.DAAC's OPeNDAP service describes it in its DAP4 metadata response, its DMR, which names every dimension and every variable the pass holds, at the root or within a group.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `sizes` | map from text to whole number | *The size of every dimension the DMR names, under the dimension's path, such as `/num_lines` at the root or `/left/num_lines` within a group* |
+| `url` | text | *The address the service answers for the pass at, which the pass's UMM record names* |
+| `variables` | list of text | *The path of every variable the DMR names, in the order it names them* |
+
+### `AvisoPass`
+
+One pass of the Level 3 Unsmoothed product as AVISO's THREDDS catalog lists it, under one of the two directories the handbook names, `reproc` for the files calibrated from the delayed-time nadir products and `forward` for those calibrated from the near-real-time ones (§5.8).
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `cycle_number` | whole number | *The cycle the pass belongs to, which the file's name carries as the handbook spells it (§3.3)* |
+| `pass_number` | whole number | *The pass within its cycle, which the file's name carries after its cycle* |
+| `path` | text | *The path the catalog gives the pass's file as the `urlPath` of its `dataset`, which follows the server's `fileServer` and `dodsC` services alike* |
+| `stream` | text | *The directory the catalog lists the file under, `forward` or `reproc`* |
+
+<!-- /tidemark-records -->

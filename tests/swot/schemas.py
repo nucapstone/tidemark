@@ -29,7 +29,7 @@ from tidemark.cli.fetch         import swot
 from tidemark.gauges.schemas    import Fetched
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item
-from tidemark.pipeline.config   import Quality, Variant
+from tidemark.pipeline.config   import PipelineConfig, Quality, Variant
 from tidemark.storage.store     import Store
 from tidemark.swot              import schemas
 from tidemark.swot.exceptions   import Unserved
@@ -267,6 +267,28 @@ def test_a_fetch_fills_a_directory_per_collection_and_file(data: Store):
 
     assert subset.directory == data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
     assert subset.table == subset.directory / "samples.parquet"
+
+
+@mark.parametrize(
+    ("named", "files"),
+    [
+        param(Variant.EXPERT, [Variant.EXPERT, Variant.UNSMOOTHED], id="expert"),
+        param(Variant.BASIC, [Variant.BASIC, Variant.UNSMOOTHED], id="basic"),
+        param(Variant.UNSMOOTHED, [Variant.UNSMOOTHED], id="unsmoothed")
+    ]
+)
+def test_a_level_2_fetch_keeps_the_named_file_and_then_the_unsmoothed_one(
+    files : list[Variant],
+    named : Variant
+):
+    """
+    Asserts the fetches a Level 2 fetch runs read the file the settings
+    name and then the Unsmoothed file, once each where the settings name the
+    Unsmoothed file itself.
+    """
+    kept = Subset.kept(PipelineConfig(collection_variant=named))
+
+    assert [subset.variant for subset in kept] == files
 
 
 @mark.parametrize(

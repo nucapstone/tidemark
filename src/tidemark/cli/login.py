@@ -30,10 +30,14 @@ def aviso(*, check: bool = False) -> str:
     - AVISO rejects the login
     - AVISO answers the request for the file with another client error,
       as an account missing the SWOT products under My products may meet
-    - The password typed cannot be written as a `~/.netrc` line
+    - The password typed holds a space or a backslash, which the entry,
+      written unquoted, cannot carry, so the command puts `~/.netrc` back
+      as it was and says to change the password
     - `~/.netrc` holds a line the standard library cannot read
     - Nothing answers the prompt
-    - AVISO cannot be reached at all, or answers with a server error
+    - AVISO cannot be reached at all, or answers with a server error, which
+      usually means maintenance rather than an account problem, so the
+      command points at AVISO's site
 
     Args:
         check: Reads the `tds-odatis.aviso.altimetry.fr` entry without
@@ -83,13 +87,18 @@ def earthdata(*, check: bool = False) -> str:
     Prints the account it logged in as beside the day its token expires and
     how many days remain, and exits 1 when:
 
-    - Earthdata rejects the variable pair, which every fetch reads first
+    - Earthdata rejects the variable pair, since every fetch reads those
+      variables first and would never reach a login the prompt saved to
+      `~/.netrc`
     - Earthdata rejects the login typed at the prompt
-    - The password typed cannot be written as a `~/.netrc` line
+    - The password typed holds a space or a backslash, which the entry,
+      written unquoted, cannot carry, so the command puts `~/.netrc` back
+      as it was and says to set `EARTHDATA_TOKEN` or to change the password
     - `~/.netrc` holds a line the standard library cannot read
     - The token has expired, does not decode, or carries no readable expiry
     - Nothing answers the prompt
-    - Earthdata cannot be reached at all
+    - Earthdata cannot be reached at all, so the command points at its
+      status page
 
     Args:
         check: Reads the same sources without prompting and without writing

@@ -205,3 +205,40 @@ describe('a run the command line plays', () => {
     expect(drawn.find<HTMLInputElement>('.tm-dag-line-field').element.value).toBe('')
   })
 })
+
+describe('a graph standing where no card opens', () => {
+  test('lights a step a reader reaches without opening its card or naming a mark for one', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body, props: { cards: false } })
+    await drawn.find(`[data-step="${ROOT}"]`).trigger('pointermove')
+    await after(PAUSES.step)
+    expect(drawn.find('.tm-dag-plate svg').attributes('data-lit')).toBe('1')
+    expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
+    expect(drawn.find(`[data-step="${ROOT}"]`).attributes('aria-describedby')).toBeUndefined()
+  })
+
+  test('opens the card of a step a reader reaches where cards open, as on its own page', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    await drawn.find(`[data-step="${ROOT}"]`).trigger('pointermove')
+    await after(PAUSES.step)
+    expect(document.body.querySelector('[role="tooltip"]')).not.toBeNull()
+  })
+
+  test('says which step a reader presses', async () => {
+    const drawn = mount(AnalysisGraph, { attachTo: document.body, props: { cards: false } })
+    await drawn.find(`[data-step="${LEAF}"] .tm-dag-reach`).trigger('pointerdown')
+    expect(drawn.emitted('pressed')).toStrictEqual([[LEAF]])
+  })
+})
+
+describe('a page opened at a step', () => {
+  test.each([
+    { search: `?step=${LEAF}`,  typed: LEAF },
+    { search: '?step=no-step',  typed: ''   },
+    { search: '',               typed: ''   }
+  ])('types $typed onto the line for an address reading $search', async ({ search, typed }) => {
+    window.history.replaceState(null, '', `/methods/graph${search}`)
+    const drawn = mount(AnalysisGraph, { attachTo: document.body })
+    await after(DURATIONS.type * (LEAF.length + 2))
+    expect(drawn.find<HTMLInputElement>('.tm-dag-line-field').element.value).toBe(typed)
+  })
+})

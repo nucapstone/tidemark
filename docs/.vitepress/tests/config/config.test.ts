@@ -54,9 +54,9 @@ describe('the site configuration', () => {
     expect(page?.frontmatter).toMatchObject({ layout: 'home' })
   })
 
-  it('serves the generated stylesheets and each section’s plate as modules no file stands behind', () => {
+  it('serves the generated stylesheets as modules no file stands behind', () => {
     expect(config.vite?.plugins?.map(plugin => (plugin as { name: string }).name))
-      .toStrictEqual(['tidemark-stylesheets', 'tidemark-plates'])
+      .toStrictEqual(['tidemark-stylesheets'])
   })
 
   it('writes a page’s preview tags into its head beside the faces it preloads', async () => {
@@ -64,7 +64,7 @@ describe('the site configuration', () => {
     expect(head).toContainEqual(['meta', { content: SITE_TITLE, property: 'og:site_name' }])
   })
 
-  it.each([pageAt('index.md'), pageAt('sources/index.md'), pageAt('sources/stations.md'), notFoundPageData])(
+  it.each([pageAt('index.md'), pageAt('data/index.md'), pageAt('data/stations.md'), notFoundPageData])(
     'describes $relativePath alike in its meta description and its og:description', async page => {
       const { head, meta } = await rendered(page)
       expect(head).toContainEqual(['meta', { content: meta, property: 'og:description' }])

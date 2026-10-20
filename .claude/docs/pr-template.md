@@ -46,7 +46,7 @@ Optional and usually absent. Keep only what a reviewer has to know before readin
 | Dividers | A single `---` between sections |
 | Anchors | The project marks in order, 🌊 on Quick Summary, 🗺️ on Key Changes, 🔭 on Implementation Notes, ⚓ on Files to Review, 🪢 on Related Issues |
 | Files to Review | Written once `gh pr create` returns the number its links need, per `.claude/docs/git-workflow.md` → Opening the PR, and left out where the branch changes no file under `src/` and leaves `pyproject.toml` alone |
-| Page References | A page on the site or one of its sections the body names or changes, written as a bold link to its address (*"Adds **[The Gauge Series](https://tidemark.fyi/sources/series)** page to the site's **[Sources](https://tidemark.fyi/sources/)** section"*), per `.claude/docs/writing-style.md` → Site References |
+| Page References | A page on the site or one of its sections the body names or changes, written as a bold link to its address (*"Adds **[The Gauge Series](https://tidemark.fyi/data/series)** page to the site's **[Data](https://tidemark.fyi/data/)** section"*), per `.claude/docs/writing-style.md` → Site References |
 | Related Issues | `- Closes #N` lines and nothing else, because a *"Builds on"*, *"Depends on"*, *"Related to"*, or *"Extends"* bullet describes a dependency that belongs in GitHub's native issue dependencies |
 | Citations | A study the body cites takes a Markdown footnote named for its key in `docs/references.bib`, the definitions after the Related Issues list in the form `.github/CONTRIBUTING.md` → Citing a Study sets out |
 

@@ -1,14 +1,14 @@
-import { type SlotsType, type VNode, computed, defineComponent, h, ref, shallowRef } from 'vue'
+import { type VNode, computed, defineComponent, h, ref, shallowRef } from 'vue'
 
-import * as calendar       from '../../../../lib/shared/schedule/calendar.ts'
-import * as dates          from '../../../../lib/shared/dates.ts'
-import * as schedule       from '../../../../lib/shared/schedule/schedule.ts'
-import { Menu }            from '../../../controls/menu.ts'
-import { useSettled }      from '../../../motion.ts'
-import { everyValue }      from '../../../controls/values.ts'
-import { SpanStrip }       from './strip.ts'
-import { SwathSpots }      from './spots.ts'
-import { offered, toneOf } from '../places.ts'
+import * as calendar         from '../../../../lib/shared/schedule/calendar.ts'
+import * as dates            from '../../../../lib/shared/dates.ts'
+import * as schedule         from '../../../../lib/shared/schedule/schedule.ts'
+import { Menu }              from '../../../controls/menu.ts'
+import { useSettled }        from '../../../motion.ts'
+import { WORDS, everyValue } from '../../../controls/values.ts'
+import { SpanStrip }         from './strip.ts'
+import { SwathSpots }        from './spots.ts'
+import { offered, toneOf }   from '../places.ts'
 
 /**
  * What the calendar shows at a moment and the moves that change it, meaning
@@ -183,7 +183,7 @@ function weeksOf(reading: Reading, shown: number): VNode {
  */
 export const Calendar = defineComponent({
   name  : 'Calendar',
-  slots : Object as SlotsType<{ default?: () => VNode[] }>,
+  slots : WORDS,
 
   setup(_, { slots }) {
     const groups  = offered(true)

@@ -30,7 +30,6 @@ from tidemark.gauges.series      import CoopsSeries
 from tidemark.identity.logs      import pool
 from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented, indented
 from tidemark.identity.terminal  import relative
-from tidemark.pipeline.config    import PipelineConfig, Variant
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
 from tidemark.swot.schemas       import Granule, Level, Listing, Parts, Subset, Tally
@@ -115,14 +114,14 @@ def gauges(
     Where a NOAA station holds no month yet or records another request
     than it is fetched with, or under `--refresh`, it first prints a notice
     naming how many months it fetches from NOAA and about how long they
-    take. Each NOAA station is fetched a calendar month at a time, every
-    station at once, each request sent again after a growing wait wherever
-    the CO-OPS throttle refuses it, asking for each month the inventory
-    lists that the station lacks, that falls past its newest reading, that
-    NOAA has verified or revised since it was fetched, or, at a station
-    NOAA still operates, that is still preliminary. A terminal shows a bar
-    counting the gauges fetched, beside one counting the NOAA months while
-    any is fetched. A NOAA station's months hold its elevation above its
+    take. Every NOAA station is fetched at once, a calendar month at a
+    time, each request sent again after a growing wait wherever the CO-OPS
+    throttle refuses it, and a terminal shows a bar counting the gauges
+    fetched beside one counting the NOAA months while any is fetched. The
+    fetch asks for each month the inventory lists that the station lacks,
+    that falls past its newest reading, that NOAA has verified or revised
+    since it was fetched, or, at a station NOAA still operates, that is
+    still preliminary. A NOAA station's months hold its elevation above its
     station datum as `stnd_meters`, which the series reads on NAVD 88 or, at
     Bar Harbor, above mean lower low water, beside `sigma_meters`, the four
     `coops_` flags, and `verified`, which every other gauge leaves empty.
@@ -159,7 +158,7 @@ def gauges(
     """
     shown   = screen()
     catalog = Catalog.shipped()
-    page    = documented("reference/commands#tidemark-fetch-gauges")
+    page    = documented("reproduce/commands#tidemark-fetch-gauges")
 
     if unlisted := catalog.unlisted(*gauges):
         shown.errors.print(
@@ -248,7 +247,7 @@ def gauges(
                 taken = shown.taken
             )
         ),
-        Guide(read="sources/series")
+        Guide(read="data/series")
     )
     if failed:
         shown.errors.print(
@@ -402,7 +401,7 @@ class Planned:
         """
         return Failure(
             item    = self.subset.kind,
-            link    = documented("reference/commands#tidemark-fetch-swot"),
+            link    = documented("reproduce/commands#tidemark-fetch-swot"),
             problem = f"{Unit.PASS.amount(passes)} failed to fetch",
             remedy  = f"mise run data:fetch:swot {self.level}"
         )
@@ -528,7 +527,7 @@ def swot(
         shown.errors.print(
             Failure(
                 item    = relative(folder),
-                link    = documented("reproduce/clone#the-data-directory"),
+                link    = documented("data/swot#the-local-machine"),
                 problem = "synced by a file provider such as iCloud Drive",
                 remedy  = f"xattr -w com.apple.fileprovider.ignore#P 1 '{store.root}'"
             )
@@ -565,7 +564,7 @@ def swot(
         shown.console.print(
             Guide(
                 next = "mise run data:schedule" if Level.L2 in named else None,
-                read = "sources/swot"
+                read = "data/swot"
             )
         )
 
@@ -607,7 +606,7 @@ def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
     shown.errors.print(
         Failure(
             item    = f"{gigabytes:.1f} GB",
-            link    = documented("sources/swot#fetching-the-passes"),
+            link    = documented("data/swot#the-local-machine"),
             problem = "to fetch with no answer at a terminal to confirm it",
             remedy  = " ".join(
                 [
@@ -624,17 +623,14 @@ def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
 def level2(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
     """
     Lists every pass of PO.DAAC's SWOT Level 2 product within reach of a
-    gauge, first in the file the settings name and then in the Unsmoothed
-    file, whose samples take their corrections from the Expert parts, which
-    `swot` runs for `l2`, each under a bar on `shown`.
+    gauge in each file `Subset.kept` names, which `swot` runs for `l2`, each
+    under a bar on `shown`.
 
     Yields:
         The plan of each file, or the failure naming a file Earthdata lists
         no pass of, where each plan logs in to NASA Earthdata at most once
         across both.
     """
-    variants = dict.fromkeys([PipelineConfig().collection_variant, Variant.UNSMOOTHED])
-
     @cache
     def login():
         """
@@ -645,9 +641,7 @@ def level2(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
             if line := earthdata.obtained():
                 shown.console.print(line)
 
-    for variant in variants:
-        subset = Subset.over(variant=variant)
-
+    for subset in Subset.kept():
         with shown.waiting("Listing"):
             listing = Listing.searched(subset)
 
@@ -695,7 +689,7 @@ def level3(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
     except RequestException as error:
         yield Failure(
             item    = subset.kind,
-            link    = documented("sources/swot#fetching-the-level-3-passes"),
+            link    = documented("data/swot#fetching-level-3-passes"),
             problem = f"AVISO's catalog could not be read ({type(error).__name__})",
             remedy  = f"mise run data:fetch:swot {Level.L3}"
         )

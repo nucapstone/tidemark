@@ -108,7 +108,7 @@ def test_catalog_command_reads_under_a_bar_and_closes_on_the_folder_it_wrote(
 
     assert opened == [("Reading", 1, Unit.STATION)]
     assert result.output.split()[:2] == ["Wrote", relative(shipped.parent)]
-    assert result.unwrapped.endswith("Read tidemark.fyi/sources/stations")
+    assert result.unwrapped.endswith("Read tidemark.fyi/data/stations")
 
 
 def test_catalog_command_reports_every_notice_above_the_drift(

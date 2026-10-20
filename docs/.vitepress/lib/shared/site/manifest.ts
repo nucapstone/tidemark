@@ -26,6 +26,7 @@ export interface ProjectFacts {
   gate        : number
   homepage    : string
   host        : string
+  repository  : string
   sheet       : string
   version     : string
 }
@@ -49,9 +50,9 @@ function requireHomepage(value: unknown, file: string): string {
 /**
  * Reads what the site states about the project out of `pyproject.toml`, where
  * the base path the site is served under is the homepage's own path and the
- * host it is served from is the homepage's own host, beside the version the
- * package declares, the coverage gate, and the stylesheet both suites' reports
- * take.
+ * host it is served from is the homepage's own host, beside the address the
+ * repository is cloned from, the version the package declares, the coverage
+ * gate, and the stylesheet both suites' reports take.
  */
 export function projectFacts(metaUrl: string): ProjectFacts {
   const root               = repoRoot(metaUrl)
@@ -68,6 +69,7 @@ export function projectFacts(metaUrl: string): ProjectFacts {
     gate        : requireGate(coverage?.report?.fail_under, file),
     homepage    : homepage,
     host        : host,
+    repository  : requireString(manifest.project?.urls?.Repository, `no project.urls.Repository in ${file}`),
     sheet       : path.join(root, sheet),
     version     : requireString(manifest.project?.version, `no project.version in ${file}`)
   }

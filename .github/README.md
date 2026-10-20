@@ -13,7 +13,7 @@
 
 ***Tidemark*** tests whether the [Surface Water and Ocean Topography](https://swot.jpl.nasa.gov/) (*SWOT*) mission can set the elevation of a coastal tide gauge without a field survey. A low-cost gauge measures only the distance from its sensor down to the water, so turning that distance into a water surface elevation needs the elevation of the sensor itself, which today comes from surveying each site with high-precision equipment. SWOT measures sea level near the coast from orbit, so every pass over an existing gauge is a second reading of the same water surface.
 
-*Tidemark* compares the two readings at the low-cost gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast. It holds the NOAA stations on the open coast and the USGS gauges in its estuaries as the standard, since an agency has already established the vertical reference of each. The [documentation site](https://tidemark.fyi/) explains the problem, the inputs, and how the analysis is computed.
+*Tidemark* compares the two readings at the low-cost gauges the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast. It holds the NOAA stations on the open coast and the USGS gauges in its estuaries as the standard, since an agency has already established the vertical reference of each. The [documentation site](https://tidemark.fyi/) explains the problem, the data, and how the analysis is computed.
 
 > [!NOTE]
 > Each week's release gathers every change merged since the one before it.
@@ -34,7 +34,7 @@ The survey protocol the network follows is designed to hold a sensor's vertical 
 
 ## 🚤 Quickstart
 
-[mise](https://mise.jdx.dev) reads `.mise/config.toml` and installs the Python interpreter, `uv`, and the Bun and Node.js the site under `docs/` builds with, each at the version that file pins, so one `mise install` sets up every tool. *Tidemark* runs on macOS and Linux, including the Linux that WSL 2 runs on Windows, which **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone#on-windows)** walks through setting up. [mise's installer](https://mise.jdx.dev/installing-mise.html) for each shell installs mise and appends the line activating it to that shell's startup file, and activation is what puts the clone's commands on the path. On macOS, whose default shell is zsh, run:
+[mise](https://mise.jdx.dev) reads `.mise/config.toml` and installs every tool that file pins, meaning the Python interpreter, `uv`, the Bun and Node.js the site under `docs/` builds with, and the `gh`, lychee, and zizmor the GitHub tasks, the link check, and the workflow audit run, each at its pinned version, so one `mise install` sets up every tool. *Tidemark* runs on macOS and Linux, including the Linux that WSL 2 runs on Windows, which **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone#on-windows)** walks through setting up. [mise's installer](https://mise.jdx.dev/installing-mise.html) for each shell installs mise and appends the line activating it to that shell's startup file, and activation is what puts the clone's commands on the path. On macOS, whose default shell is zsh, run:
 
 ```bash
 curl -fsSL https://mise.run/zsh | sh
@@ -64,9 +64,9 @@ tidemark
 mise doctor project
 ```
 
-`mise trust tidemark` marks the clone's own `.mise/config.toml` as a file mise may read, and `mise -C tidemark install` installs the tools it pins, before the shell enters the clone, so mise puts `uv` and the `tidemark` script under `.mise/bin` on the path as soon as `cd` runs, even when the block is pasted whole. The script runs the command through `uv run --exact --locked`, which builds `.venv` from `uv.lock` first, so the package needs no install step of its own. `mise doctor project` then prints a success or a failure for each thing a clone needs beyond the tools, naming the command that supplies whatever is missing or the status page to read when a service is down. On a machine that has not saved a login yet, the one check still failing is `earthdata`, which passes once `mise run data:login:earthdata` saves a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login. The [AVISO+](https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html) login for the SWOT Level 3 products, which `mise run data:login:aviso` saves, is optional, since only `mise run data:fetch:swot l3` reads it.
+`mise trust tidemark` marks the clone's own `.mise/config.toml` as a file mise may read, and `mise -C tidemark install` installs the tools it pins, before the shell enters the clone, so mise puts every tool's folder and the `tidemark` script under `.mise/bin` on the path as soon as `cd` runs, even when the block is pasted whole. The script runs the command through `uv run --exact --locked`, which builds `.venv` from `uv.lock` first, so the package needs no install step of its own. `mise doctor project` then prints a success or a failure for each thing a clone needs beyond the tools, naming the command that supplies whatever is missing or the status page to read when a service is down. On a machine that has not saved a login yet, the one check still failing is `earthdata`, which passes once `mise run data:login:earthdata` saves a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login. The [AVISO+](https://www.aviso.altimetry.fr/en/data/data-access/registration-form.html) login for the SWOT Level 3 products, which `mise run data:login:aviso` saves, is optional, since only `mise run data:fetch:swot l3` reads it.
 
-Each source's files go into a directory of their own under `data/`, which git ignores, so neither what a fetch writes nor a file shared by hand enters the repository. A fetch of every SWOT pass from nothing downloads about 9 GB and holds about 10 GB under `data/` once its tables are written, and `mise run data:fetch:swot` asks before a fetch that large and refuses to write into a folder iCloud Drive syncs. **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** lists every check, how to save the login, and where each source's files go.
+**[Data](https://tidemark.fyi/data/)** names where each kind of data lands, and **[The Data Directory](https://tidemark.fyi/data/#the-data-directory)** on that page sets out what a clone keeps under `data/`. A fetch of every SWOT pass from nothing downloads about 9 GB and holds about 10 GB under `data/` once its tables are written, and `mise run data:fetch:swot` asks before a fetch that large and refuses to write into a folder iCloud Drive syncs, as **[The Local Machine](https://tidemark.fyi/data/swot#the-local-machine)** sets out. **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** lists every check and how to save the logins.
 
 `tidemark run` computes every step of the analysis, and a flag changes one setting for that run. Each run records its settings and the revision of the code that computed it, and saves each table derived from another, under `data/runs/`, which `mise run data:browse` opens. **[The Analysis Graph](https://tidemark.fyi/methods/graph)** sets out how a step is declared, where each setting is written down, and what each run records.
 
@@ -86,23 +86,23 @@ Each source's files go into a directory of their own under `data/`, which git ig
 | `mise build` | *Builds the site exactly as the deployment serves it* |
 | `mise audit` | *Reports every place two files state one value differently, and every install a task or a script under `.mise/bin` runs without its lockfile* |
 
-`mise lint`, `mise cover`, `mise build`, and `mise audit` are also checks GitHub Actions runs on a pull request, so a pull request fails on the same command that fails locally. **[The Task Reference](https://tidemark.fyi/reference/tasks)** names every task beside the aliases above, and **[The Command Line](https://tidemark.fyi/reference/commands)** names each `tidemark` subcommand and what its options accept. [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release, and it lists every check a pull request runs.
+`mise lint`, `mise cover`, `mise build`, and `mise audit` are also checks GitHub Actions runs on a pull request, so a pull request fails on the same command that fails locally. **[The Tasks](https://tidemark.fyi/reproduce/tasks)** names every task beside the aliases above, and **[The Command Line](https://tidemark.fyi/reproduce/commands)** names each `tidemark` subcommand and what its options accept. [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release, and it lists every check a pull request runs.
 
 
 ---
 
 ## 📚 Documentation
 
-Each section of the [site](https://tidemark.fyi/) opens on a page summarizing what the section covers.
+Each section of the [site](https://tidemark.fyi/) answers the question beside it.
 
 | **Section** | **What It Covers** |
 |---|---|
 | **[Background](https://tidemark.fyi/background/)** | *Why a gauge's reading is unusable until its sensor has been surveyed, and what a satellite could change* |
-| **[Sources](https://tidemark.fyi/sources/)** | *Which service publishes each input, and what that service leaves unanswered* |
-| **[Related Work](https://tidemark.fyi/related-work/)** | *How other teams measured and worked around each place an error enters the comparison* |
-| **[Methods](https://tidemark.fyi/methods/)** | *How the comparison is computed, and why each part of it is built the way it is* |
-| **[Reference](https://tidemark.fyi/reference/)** | *Every subcommand, every task, what each service's response carries, and the palette, the faces, and the marks* |
-| **[Reproduce](https://tidemark.fyi/reproduce/)** | *The path from an empty directory to a machine ready to fetch the data* |
+| **[Data](https://tidemark.fyi/data/)** | *Where each kind of data the comparison reads comes from, how the project fetches and keeps it, and what each column it keeps holds* |
+| **[Studies](https://tidemark.fyi/studies/)** | *How other teams have measured and worked around each place an error can enter the comparison* |
+| **[Methods](https://tidemark.fyi/methods/)** | *What the project computes from the data, the pass schedule included, and why each step is built the way it is* |
+| **[Reproduce](https://tidemark.fyi/reproduce/)** | *How a reader gets from an empty directory to a machine that fetches the data and runs the comparison, and what a change passes before it reaches the main branch* |
+| **[Identity](https://tidemark.fyi/identity/)** | *Which colors, faces, and marks the site and its charts set, and where each one belongs* |
 
 ---
 
@@ -114,7 +114,7 @@ Each section of the [site](https://tidemark.fyi/) opens on a page summarizing wh
 
 ## 🐚 Attribution
 
-*Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by Professor Bogden. The [Gulf of Maine Research Institute](https://gmri.org/) runs the low-cost gauge network with NERACOOS, and its Coastal Dynamics Lab holds the surveyed sensor elevations and shares them as the project's stakeholder.
+*Tidemark* is written by Kaylee Faherty, Emma Morse, and James Parkington as a DS5500 capstone at Northeastern University's [Roux Institute](https://roux.northeastern.edu/), advised by [Professor Bogden](https://www.khoury.northeastern.edu/people/philip-bogden/). The [Gulf of Maine Research Institute](https://gmri.org/) runs the low-cost gauge network with NERACOOS, and its Coastal Dynamics Lab, where [Dr. Baranes](https://www.researchgate.net/profile/Hannah-Baranes) is the project's stakeholder, holds the surveyed sensor elevations and shares them.
 
 SWOT data are produced by NASA, CNES, the Canadian Space Agency, and the UK Space Agency, and distributed through the [Physical Oceanography Distributed Active Archive Center](https://podaac.jpl.nasa.gov/). The SWOT Level 3 Unsmoothed product (*[doi:10.24400/527896/A01-2024.003](https://doi.org/10.24400/527896/A01-2024.003)*) is produced by AVISO and licensed by CNES under the [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf), and the figures and statistics *Tidemark* computes from it modify it, whereas the product's own values stay under `data/`, with no endorsement by CNES or AVISO implied. Tide gauge series come from the GMRI and NERACOOS coastal flood forecasting network, from the USGS gauges and the Brown University gauges the NERACOOS ERDDAP also serves, and from NOAA's [Center for Operational Oceanographic Products and Services](https://tidesandcurrents.noaa.gov/). The code is released under the MIT License in `LICENSE.md`, the faces the figures are drawn in ship under the SIL Open Font License each one carries beside it in `src/tidemark/figures/fonts/`, and `CITATION.cff` carries the citation.
 

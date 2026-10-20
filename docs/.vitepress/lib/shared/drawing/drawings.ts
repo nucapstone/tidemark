@@ -255,3 +255,15 @@ export function measurementChain(chain: schemas.Chain = schemas.CHAIN): paint.Dr
     ]
   }
 }
+
+/**
+ * The water across `box`, its surface traced by `sea` at every `step` of the
+ * box's width and washed beneath that trace.
+ */
+export function seaIn([, , across, down]: svg.Box, sea: (x: number) => number, step: number): string[] {
+  const surface = svg.trail(svg.sampled(0, across, step, sea))
+  return [
+    svg.el('path', { class: paint.of('sea'), d: `${surface} V${down} H0 Z` }),
+    svg.el('path', { class: paint.of('trace'), d: surface })
+  ]
+}

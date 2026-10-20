@@ -15,12 +15,21 @@ export const GLOSSARY: Record<string, Entry> = {
                + 'distance from anything on the ground.'
   },
 
+  AVISO: {
+    aliases    : ['AVISO+'],
+    definition : 'The service that builds the SWOT Level 3 products from the Level 2 heights under '
+               + 'the license of CNES, whose THREDDS server answers a fetch with the part of each '
+               + 'pass near the gauges for a free AVISO+ account.',
+    href       : pageRoute('data', 'swot'),
+    source     : { said: 'Visit AVISO', url: 'https://www.aviso.altimetry.fr/' }
+  },
+
   'CO-OPS': {
     aliases    : ['Center for Operational Oceanographic Products and Services'],
     definition : 'The NOAA office that runs the national network of tide stations and '
                + 'publishes their water levels. Its Maine stations have datums an agency has already '
                + 'established, which is why they serve here as anchors beside the USGS gauges.',
-    href       : pageRoute('sources', 'stations'),
+    href       : pageRoute('data', 'stations'),
     source     : { said: 'Visit CO-OPS', url: 'https://tidesandcurrents.noaa.gov/' }
   },
 
@@ -29,7 +38,7 @@ export const GLOSSARY: Record<string, Entry> = {
     definition : 'A place where a northbound pass and a southbound pass cover the same water, so '
                + 'the same surface is measured twice a short time apart. The difference between '
                + 'the two is what a crossover correction reduces.',
-    href       : pageRoute('related-work', 'satellite')
+    href       : pageRoute('studies', 'satellite')
   },
 
   cycle: {
@@ -61,7 +70,7 @@ export const GLOSSARY: Record<string, Entry> = {
     definition : 'A data server that publishes a table or a grid over the web, with the query '
                + 'written into the address. The Maine gauge network serves its water levels '
                + 'through one.',
-    href       : pageRoute('sources', 'stations'),
+    href       : pageRoute('data', 'stations'),
     source     : { said: 'ERDDAP documentation', url: 'https://data.neracoos.org/erddap/information.html' }
   },
 
@@ -70,7 +79,7 @@ export const GLOSSARY: Record<string, Entry> = {
     definition : 'Where a river meets the sea and the water is part fresh and part salt. A gauge '
                + 'at the head of one records a different tide from a gauge on the open coast, which '
                + 'is why the comparison is run across both.',
-    href       : pageRoute('related-work', 'water')
+    href       : pageRoute('studies', 'water')
   },
 
   geoid: {
@@ -100,20 +109,20 @@ export const GLOSSARY: Record<string, Entry> = {
                + 'of time, which for the SWOT product this project reads is the whole of a pass, '
                + 'half an orbit. A fetch requests the granules that cover a place rather than the '
                + 'whole archive.',
-    href       : pageRoute('sources', 'swot')
+    href       : pageRoute('data', 'swot')
   },
 
   Greenstream: {
     definition : 'One of the two makers of the low-cost gauges in Maine’s network, beside '
                + 'Hohonu. The catalog records which maker a gauge came from, read from the prefix '
                + 'of its dataset id.',
-    href       : pageRoute('sources', 'stations')
+    href       : pageRoute('data', 'stations')
   },
 
   Hohonu: {
     definition : 'One of the two makers of the low-cost gauges in Maine’s network, whose '
                + 'dashboard publishes the kind of sensor at each of its stations.',
-    href       : pageRoute('sources', 'stations'),
+    href       : pageRoute('data', 'stations'),
     source     : { said: 'Visit Hohonu', url: 'https://www.hohonu.io/' }
   },
 
@@ -122,7 +131,7 @@ export const GLOSSARY: Record<string, Entry> = {
     definition : 'The instrument on the satellite that measures water height across two wide '
                + 'strips at once rather than along a single line beneath it. It is what makes a '
                + 'reading near a coast possible at all.',
-    href       : pageRoute('related-work', 'satellite'),
+    href       : pageRoute('studies', 'satellite'),
     source     : { said: 'The SWOT mission', url: 'https://swot.jpl.nasa.gov/' }
   },
 
@@ -145,7 +154,7 @@ export const GLOSSARY: Record<string, Entry> = {
     definition : 'The point directly beneath the satellite. The instrument reads two strips either '
                + 'side of it and leaves a gap along the line itself, which is why a drawing of a '
                + 'pass shows two swaths rather than one.',
-    href       : pageRoute('related-work', 'satellite')
+    href       : pageRoute('studies', 'satellite')
   },
 
   'NAVD 88': {
@@ -164,7 +173,7 @@ export const GLOSSARY: Record<string, Entry> = {
     definition : 'The regional observing association that publishes the series of the Maine '
                + 'low-cost gauges and the USGS gauges this project reads, serving them through an '
                + 'ERDDAP server.',
-    href       : pageRoute('sources', 'stations'),
+    href       : pageRoute('data', 'stations'),
     source     : { said: 'Visit NERACOOS', url: 'https://neracoos.org/' }
   },
 
@@ -180,7 +189,7 @@ export const GLOSSARY: Record<string, Entry> = {
 
   'PO.DAAC': {
     aliases    : ['Physical Oceanography Distributed Active Archive Center'],
-    definition : 'The NASA archive that distributes the SWOT products, whose OPeNDAP service '
+    definition : 'The NASA archive that distributes the SWOT Level 2 products, whose OPeNDAP service '
                + 'answers a fetch with the part of each pass near the gauges, a pass the '
                + 'service does not serve downloading whole first.',
     source     : { said: 'Visit PO.DAAC', url: 'https://podaac.jpl.nasa.gov/' }
@@ -191,7 +200,7 @@ export const GLOSSARY: Record<string, Entry> = {
                + 'which flag a value that falls out of range, spikes, changes too fast, or sits '
                + 'flat. The network publishes the flags beside the reading rather than dropping '
                + 'what they catch.',
-    href       : pageRoute('sources', 'stations'),
+    href       : pageRoute('data', 'series'),
     source     : { said: 'IOOS on QARTOD', url: 'https://ioos.noaa.gov/project/qartod/' }
   },
 
@@ -212,7 +221,7 @@ export const GLOSSARY: Record<string, Entry> = {
     definition : 'What is left of a measurement once the part being modeled has been taken out. '
                + 'Here it is the disagreement between the two readings of one water surface after '
                + 'both are on the same datum.',
-    href       : pageRoute('related-work', 'gauge')
+    href       : pageRoute('studies', 'gauge')
   },
 
   'root mean square': {
@@ -221,7 +230,7 @@ export const GLOSSARY: Record<string, Entry> = {
                + 'difference, averaging those, and taking the square root. It is the figure a '
                + 'published study reports when it says how far a satellite height sat from a '
                + 'gauge reading.',
-    href       : pageRoute('related-work', ALL_SOURCES)
+    href       : pageRoute('studies', ALL_SOURCES)
   },
 
   'sea surface height': {
@@ -229,7 +238,7 @@ export const GLOSSARY: Record<string, Entry> = {
     definition : 'The height of the sea measured from orbit against a reference surface. It is the '
                + 'satellite’s side of the comparison, and it arrives as an elevation rather than '
                + 'as a distance.',
-    href       : pageRoute('related-work', 'satellite')
+    href       : pageRoute('studies', 'satellite')
   },
 
   sensor: {
@@ -253,14 +262,14 @@ export const GLOSSARY: Record<string, Entry> = {
     definition : 'The strip of water one side of the instrument covers on a single pass. Two of '
                + 'them run either side of the track, with a gap along the line directly beneath '
                + 'the satellite.',
-    href       : pageRoute('related-work', 'satellite')
+    href       : pageRoute('studies', 'satellite')
   },
 
   'tidal range': {
     definition : 'How far the water rises and falls between low tide and high tide at a place. A '
                + 'large range gives a gauge more to measure and gives any timing error more room '
                + 'to matter.',
-    href       : pageRoute('related-work', 'water')
+    href       : pageRoute('studies', 'water')
   },
 
   'tide gauge': {

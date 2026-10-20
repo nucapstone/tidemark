@@ -16,7 +16,7 @@ from itertools           import chain
 from more_itertools      import partition
 from operator            import attrgetter
 from pathlib             import Path
-from polars              import col, from_dicts, read_parquet, struct, when
+from polars              import String, col, from_dicts, read_parquet, struct, when
 from pydantic            import BaseModel
 from typing              import Self
 
@@ -125,30 +125,32 @@ class Catalog(BaseModel, extra="forbid"):
     @property
     def positions(self) -> list[dict[str, object]]:
         """
-        Lists every gauge the way the site reads it, naming what each one
-        is, where it sits, who runs it, the datum its series is read on as
-        the services list it, and whether an agency has already established
-        its vertical reference. Every position keeps its full precision,
-        each vendor is named as `Vendor.known` spells it, and an empty or
-        blank `retired` becomes null.
+        Lists every gauge the way the site reads it, meaning every column
+        the table carries, each datum named as the services list it and each
+        vendor as `Vendor.known` spells it. Every position keeps its full
+        precision, and an empty or blank string becomes null.
 
         Returns:
             One entry per gauge, in the order of their names.
         """
-        return self.stations.sort("name").select(
-            "anchor",
-            col("datum").replace({datum.value: datum.listed for datum in Datum}),
-            "latitude",
-            "longitude",
-            "name",
-            "operator",
-            "station",
-            "sensor",
-            col("vendor").replace(
-                {prefix: vendor.name for prefix, vendor in Vendor.known().items()}
-            ),
-            when(col("retired").str.strip_chars() != "").then(col("retired"))
-        ).to_dicts()
+        return (
+            self.stations.sort("name")
+                .with_columns(
+                    when(col(String).str.strip_chars() != "").then(col(String))
+                )
+                .with_columns(
+                    col("datum").replace(
+                        {datum.value: datum.listed for datum in Datum}
+                    ),
+                    col("vendor").replace(
+                        {prefix: vendor.name for prefix, vendor in (
+                            Vendor.known()
+                                  .items()
+                        )}
+                    )
+                )
+                .to_dicts()
+        )
 
     @property
     def unsurveyed(self) -> StationFrame:

@@ -1,4 +1,4 @@
-import { type VNode, h } from 'vue'
+import { type SlotsType, type VNode, h } from 'vue'
 
 /**
  * A section's own words around the one table a widget stands in for.
@@ -8,6 +8,12 @@ interface Around {
   before : VNode[]
   table? : () => VNode[]
 }
+
+/**
+ * The slot a drawing standing over a section or a region takes its words in,
+ * empty where it stands beside none.
+ */
+export const WORDS = Object as SlotsType<{ default?: () => VNode[] }>
 
 /**
  * A section's own words split around the one table a widget stands in for,

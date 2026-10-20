@@ -31,9 +31,9 @@ const seat = (id: string): svg.Point => {
 }
 
 const shape = (mark: gauges.Mark): string => markup.elementsIn(coast.keyMark(mark))
-  .map(one => ['d', 'r', 'transform']
-    .map(named => markup.attributeOf(one.node, named))
-    .join(''))
+  .map(({ node }) => [
+    markup.attributeOf(node, 'd'), markup.attributeOf(node, 'r'), markup.classesOf(node).includes(of('turned'))
+  ].join(''))
   .join(' ')
 
 const within = (held: markup.Held, tag: string): markup.Held[] =>

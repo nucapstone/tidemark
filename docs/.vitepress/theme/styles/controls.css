@@ -416,6 +416,116 @@
   }
 }
 
+/* A key set out in tiles, each entry's mark drawn large in a well above its name and what it records,
+   which the front page sets under its drawing and a page sets over what it keys. */
+.tm-key-tiles {
+  display : grid;
+  gap     : 16px;
+}
+
+/* A key a page sets among its own words drops the indent and the spacing `.vp-doc` gives a list. */
+.vp-doc .tm-key-tiles { padding: 0; }
+
+.vp-doc .tm-key-tile { margin: 0; }
+
+/* A tile is its own layer, so the wash a lit tile takes lies beneath its words. */
+.tm-key-tile {
+  position       : relative;
+  isolation      : isolate;
+  display        : flex;
+  flex-direction : column;
+  min-width      : 0;
+  padding        : 8px;
+
+  > * { transition: opacity var(--tm-time-fade) var(--tm-glide); }
+}
+
+/* The well sits one inset in from its tile, so its corner is concentric with the tile's. */
+.tm-key-well {
+  position      : relative;
+  display       : grid;
+  flex          : none;
+  place-items   : center;
+  height        : 96px;
+  border-radius : 4px;
+  background    : var(--vp-c-bg-alt);
+}
+
+.tm-key-drawn svg {
+  width  : 60px;
+  height : 64px;
+}
+
+/* The words start as far in from the tile's edge as a bubble sets its content. */
+.tm-key-words { padding: 16px; }
+
+/* The name and the words under it hold their own margins on a page whose paragraphs take wider ones. */
+.tm-key-tile .tm-key-head {
+  margin      : 0;
+  line-height : 24px;
+}
+
+.tm-key-tile .tm-key-told {
+  margin      : 8px 0 0;
+  font-size   : 14px;
+  font-weight : 500;
+  line-height : 24px;
+  color       : var(--vp-c-text-2);
+  text-wrap   : pretty;
+}
+
+/* A lit tile takes a hairline ring and a wash in the paint its marks are drawn in. */
+.tm-key-tile::before {
+  content        : '';
+  position       : absolute;
+  inset          : 0;
+  z-index        : -1;
+  border-radius  : inherit;
+  background     : color-mix(in srgb, var(--tm-key-hue) 9%, transparent);
+  box-shadow     : inset 0 0 0 1px color-mix(in srgb, var(--tm-key-hue) 55%, transparent);
+  opacity        : 0;
+  pointer-events : none;
+  transition     : opacity var(--tm-time-fade) var(--tm-glide);
+}
+
+.tm-key-lit::before { opacity: 1; }
+
+/* A tile the keyboard's focus stands on rings in the full paint of its own marks. */
+.tm-key-tile:focus-visible {
+  outline: none;
+
+  &::before {
+    opacity    : 1;
+    box-shadow : inset 0 0 0 2px var(--tm-key-hue);
+  }
+}
+
+/* The rest of the key dims its tiles' contents rather than the tiles, so each bubble keeps the water
+   out from beneath its words. */
+.tm-key-lighting .tm-key-tile:not(.tm-key-lit) > * { opacity: 0.45; }
+
+/* A phone sets the entries one beneath another, each well a square at its tile's left. */
+@media (width < 48rem) {
+  .tm-key-tiles { grid-template-columns: minmax(0, 1fr); }
+
+  .tm-key-tile {
+    display               : grid;
+    grid-template-columns : 88px minmax(0, 1fr);
+    align-items           : start;
+  }
+
+  .tm-key-well { height: 88px; }
+
+  .tm-key-drawn svg {
+    width  : 45px;
+    height : 48px;
+  }
+
+  .tm-key-words { padding: 6px 16px 10px; }
+
+  .tm-key-tile .tm-key-told { margin-top: 4px; }
+}
+
 /* A chart's key, a column of marks in a corner of the drawing, each holding its name back until a
    reader reaches for it. A name takes the ink its row sets, or the hue of its row's kind where the
    row sets none, and reaches over the drawing on a ground of its own, while a pointer passes
@@ -444,8 +554,8 @@
 
 .tm-mark-key-mark svg {
   display : block;
-  width   : 18px;
-  height  : 18px;
+  width   : var(--tm-key-mark);
+  height  : var(--tm-key-mark);
 }
 
 .tm-mark-key-name {
@@ -469,4 +579,27 @@
 .tm-mark-key-row:is(:hover, :focus-visible) .tm-mark-key-name {
   opacity   : 1;
   transform : translateY(-50%);
+}
+
+/* An icon of the fetch's lanes a widget sets among its words, a server with its lights, the join,
+   or the kept file, drawn in round strokes with the lights heavier, which each widget sizes and
+   inks in its own sheet. */
+:is(.tm-catalog-glyph, .tm-clone-glyph) {
+  flex            : none;
+  fill            : none;
+  stroke-width    : 1.25;
+  stroke-linecap  : round;
+  stroke-linejoin : round;
+}
+
+:is(.tm-catalog-lights, .tm-clone-lights) { stroke-width: 2.2; }
+
+/* The three lights a window's title bar leads with, in the hues a Mac gives them, which each widget
+   sizes and spaces in its own sheet. */
+:is(.tm-browser-lights, .tm-install-lights) {
+  > i:nth-child(1) { background: var(--tm-apricot); }
+
+  > i:nth-child(2) { background: var(--tm-eureka); }
+
+  > i:nth-child(3) { background: var(--tm-celadon); }
 }
