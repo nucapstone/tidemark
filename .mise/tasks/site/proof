@@ -8,11 +8,13 @@ node --input-type=module <<'NODE'
 import { readFileSync } from "node:fs"
 import { globSync }     from "tinyglobby"
 
-import { SHEETS }                                                   from "./.vitepress/lib/config/stylesheets.ts"
-import { PLATE_MARK, SLOTS }                                        from "./.vitepress/lib/shared/drawing/paint.ts"
-import { elementsIn, figured, marksIn, nested, styledIn, stylesIn } from "./.vitepress/tests/common/markup.ts"
-import { declaredIn }                                               from "./.vitepress/tests/common/sheet/declared.ts"
-import { Sheet }                                                    from "./.vitepress/tests/common/sheet/sheet.ts"
+import { SHEETS }            from "./.vitepress/lib/config/stylesheets.ts"
+import { PLATE_MARK, SLOTS } from "./.vitepress/lib/shared/drawing/paint.ts"
+import { declaredIn }        from "./.vitepress/tests/common/sheet/declared.ts"
+import { Sheet }             from "./.vitepress/tests/common/sheet/sheet.ts"
+import {
+  HIGHLIGHTED, elementsIn, figured, marksIn, nested, styledIn, stylesIn
+} from "./.vitepress/tests/common/markup.ts"
 
 const under = (suffix, cwd = ".vitepress/dist") => globSync(`**/*${suffix}`, { absolute: true, cwd })
   .map((file) => readFileSync(file, "utf8"))
@@ -24,8 +26,10 @@ const blocks    = pages.flatMap(stylesIn)
 const drawn     = [...generated, ...under(".svg", "pages/figures").flatMap(stylesIn), ...blocks]
 const written   = [sheet.outside("legacy").outside("properties"), ...drawn.map((css) => Sheet.read(css))]
   .flatMap((read) => read.literals)
-const styled    = pages.flatMap(styledIn).flatMap(declaredIn).filter((declared) => !declared.places)
+const styled    = pages.flatMap((page) => styledIn(page)).flatMap(declaredIn).filter((declared) => !declared.places)
   .flatMap((declared) => declared.written)
+const tinted    = pages.flatMap((page) => styledIn(page, [HIGHLIGHTED])).flatMap(declaredIn)
+  .flatMap((declared) => declared.tints)
 
 const painted = sheet.classes
 const carried = new Set(
@@ -53,8 +57,8 @@ if (queried.size > 0) {
 if (written.length > 0) {
   faults.push("a sheet or a drawing writes " + [...new Set(written)].join(", ") + ", which no --tm-* value supplies")
 }
-if (styled.length > 0) {
-  faults.push("a page's style attribute writes " + [...new Set(styled)].join(", ") + ", which no --tm-* value supplies")
+if (styled.length + tinted.length > 0) {
+  faults.push("a page's style attribute writes " + [...new Set([...styled, ...tinted])].join(", ") + ", which no --tm-* value supplies")
 }
 if (pages.some((page) => elementsIn(page).some(figured))) {
   faults.push("a page reaches a drawing through an image, which reads the desktop scheme")

@@ -1,9 +1,21 @@
 import { Features, type Rule, transform } from 'lightningcss'
 
+import values from '../../../lib/rendered/values.json' with { type: 'json' }
+
+import { SLOTS }                   from '../../../lib/shared/drawing/paint.ts'
 import { ContainerRule }           from './container.ts'
 import type { Declared }           from './declared.ts'
 import { MediaRule }               from './media.ts'
 import { type Matched, StyleRule } from './style.ts'
+
+/**
+ * The custom property of every value the site declares and of every slot a
+ * drawing paints from, which is where each one is written out.
+ */
+const OWN = new Set([
+  ...Object.keys(values.properties).map(name => `--tm-${name}`),
+  ...SLOTS.map(slot => `--tr-${slot}`)
+])
 
 /**
  * Every rule a list holds, at any depth of the at-rules around it, such as a
@@ -70,12 +82,12 @@ export class Sheet {
   /**
    * Every length, stroke width, time, curve, and color a declaration writes
    * out rather than reads, beside the property writing it, leaving out the
-   * custom properties the site declares its values as and the slots a drawing
-   * paints from, which is where each value and each color is written out.
+   * custom property of each value the site declares and of each slot a
+   * drawing paints from.
    */
   get literals(): string[] {
     return this.rules.flatMap(rule => rule.declared)
-      .filter(declared => !/^--t[mr]-/u.test(declared.name))
+      .filter(declared => !OWN.has(declared.name))
       .flatMap(declared => declared.written)
   }
 

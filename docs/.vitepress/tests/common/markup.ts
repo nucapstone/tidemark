@@ -5,10 +5,15 @@ import { type AttributeNode, type ElementNode, NodeTypes, parse } from '@vue/com
 import { FIGURES } from '../../lib/config/figures.ts'
 
 /**
- * The class at the root of what KaTeX sets for a formula and of what Shiki
- * sets for highlighted code.
+ * The class at the root of what KaTeX sets for a formula, whose styles size
+ * its glyphs and color what a formula's `\color` names.
  */
-const FOREIGN = new Set(['katex', 'shiki'])
+const FORMULA = 'katex'
+/**
+ * The class at the root of what Shiki sets for highlighted code, whose styles
+ * color its tokens.
+ */
+export const HIGHLIGHTED = 'shiki'
 
 export interface Held {
   above : readonly ElementNode[]
@@ -73,12 +78,13 @@ export const placed = (part: ElementNode, ...names: string[]): number[] =>
 
 /**
  * The `style` attribute of every element the markup carries, leaving out each
- * element KaTeX or Shiki sets, whose styles size a formula's glyphs and color
- * highlighted code.
+ * element inside one carrying a class among `foreign`, by default what KaTeX
+ * and Shiki set.
  */
-export const styledIn = (markup: string): string[] => elementsIn(markup)
-  .filter(one => ![one.node, ...one.above].some(node => classesOf(node).some(named => FOREIGN.has(named))))
-  .flatMap(one => attributeOf(one.node, 'style') ?? [])
+export const styledIn = (markup: string, foreign: readonly string[] = [FORMULA, HIGHLIGHTED]): string[] =>
+  elementsIn(markup)
+    .filter(one => ![one.node, ...one.above].some(node => classesOf(node).some(named => foreign.includes(named))))
+    .flatMap(one => attributeOf(one.node, 'style') ?? [])
 
 /**
  * The text of every `<style>` the markup carries, which is a sheet of its own.

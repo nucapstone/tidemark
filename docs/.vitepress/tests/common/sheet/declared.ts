@@ -1,26 +1,18 @@
-import { formatHex8 } from 'culori'
-import {
-  type Declaration, type EasingFunction, type RGBColor, type TokenOrValue, type Variable, transformStyleAttribute
-} from 'lightningcss'
+import { type Declaration, type TokenOrValue, type Variable, transformStyleAttribute } from 'lightningcss'
+
+import { CLEAR, colorsIn }                      from './colors.ts'
+import { curvesIn }                             from './curves.ts'
+import { nameOf, picked, thousandth, tokensOf } from './parsed.ts'
 
 /**
- * A color as `colorsIn` writes one whose alpha is nothing, which paints
- * nothing, such as `transparent`.
+ * Each unit that measures a distance, as the parser names every one it reads,
+ * which `site:lint` refuses in a sheet beside the units of a time.
  */
-const CLEAR = /00$/u
-/**
- * Each function a timing function is written as.
- */
-export const CURVED = new Set(['cubic-bezier', 'linear', 'steps'])
-/**
- * Each unit that measures a distance, which `site:lint` refuses in a sheet
- * beside the units of a time.
- */
-export const DISTANCES = ['px', 'rem', 'em', 'ex', 'ch', 'lh', 'vw', 'vh', 'vmin', 'vmax', 'cqi', 'cqw', 'cqh', 'cqb']
-/**
- * Each keyword a timing function is written as.
- */
-export const EASINGS = new Set(['ease', 'ease-in', 'ease-in-out', 'ease-out', 'linear', 'step-end', 'step-start'])
+export const DISTANCES = [
+  'px', 'in', 'cm', 'mm', 'q', 'pt', 'pc', 'em', 'rem', 'ex', 'rex', 'ch', 'rch', 'cap', 'rcap', 'ic', 'ric', 'lh', 'rlh',
+  'vw', 'lvw', 'svw', 'dvw', 'vh', 'lvh', 'svh', 'dvh', 'vi', 'svi', 'lvi', 'dvi', 'vb', 'svb', 'lvb', 'dvb',
+  'vmin', 'svmin', 'lvmin', 'dvmin', 'vmax', 'svmax', 'lvmax', 'dvmax', 'cqw', 'cqh', 'cqi', 'cqb', 'cqmin', 'cqmax'
+]
 /**
  * A length as `valuesIn` writes one, a number beside a unit that measures a
  * distance, which the parser gives a stroke width written as a bare number.
@@ -48,50 +40,6 @@ const amountOf = (setting: Declaration): number | undefined => {
   const integer = whole.type === 'integer' && typeof whole.value === 'number' ? whole.value : undefined
   const held    = typeof setting.value === 'number' ? setting.value : integer ?? counted
   return held === undefined ? undefined : thousandth(held)
-}
-
-/**
- * Every color a parsed value holds at any depth in sRGB, in order, as its
- * eight-digit hex, such as each stop of a gradient.
- */
-const colorsIn = (value: unknown): string[] => picked(value, node => {
-  const { alpha, b, g, r, type } = node as RGBColor
-  return type === 'rgb'
-    ? formatHex8({ alpha, b: b / 255, g: g / 255, mode: 'rgb', r: r / 255 })
-    : undefined
-})
-
-/**
- * A timing function as a sheet writes it, its keyword or its function, a
- * Bézier's points to the thousandth.
- */
-const curveOf = (easing: EasingFunction): string => {
-  if (easing.type === 'cubic-bezier') {
-    return `cubic-bezier(${[easing.x1, easing.y1, easing.x2, easing.y2].map(thousandth).join(', ')})`
-  }
-  return easing.type === 'steps' ? `steps(${easing.count})` : easing.type
-}
-
-/**
- * Every timing function a declaration eases along, whether the parser reads it
- * into a transition's or an animation's own fields, filling in the initial
- * `ease` where none is written, or leaves it in a token run, as a function
- * there or, in a transition or an animation, as a keyword, a fallback inside a
- * `var()` among them.
- */
-const curvesIn = (setting: Declaration): string[] => {
-  if (setting.property === 'transition-timing-function' || setting.property === 'animation-timing-function') {
-    return setting.value.map(curveOf)
-  }
-  const timed = /^(?:animation|transition)/u.test(nameOf(setting))
-  return [
-    ...picked(setting.value, ({ timingFunction }) =>
-      timingFunction === undefined ? undefined : curveOf(timingFunction as EasingFunction)),
-    ...picked(tokensOf(setting), ({ name, type, value }) => {
-      if (typeof name === 'string' && CURVED.has(name)) return `${name}()`
-      return type === 'ident' && timed && typeof value === 'string' && EASINGS.has(value) ? value : undefined
-    })
-  ]
 }
 
 /**
@@ -136,16 +84,6 @@ const loopsIn = (value: unknown): boolean => picked(value, ({ type, value: held 
   type === 'infinite' || type === 'ident' && held === 'infinite' ? true : undefined).length > 0
 
 /**
- * The name the parser files a declaration under, meaning a custom property's
- * own name, the property whose value it leaves as a token run, or the property
- * it parses.
- */
-const nameOf = (setting: Declaration): string => {
-  if (setting.property === 'custom') return setting.value.name
-  return setting.property === 'unparsed' ? setting.value.propertyId.property : setting.property
-}
-
-/**
  * Every bare number a parsed value holds at any depth, in order, such as the
  * weight and the line height a shorthand sets, each to the thousandth, since
  * the parser holds `1.6` a hair over it in single precision.
@@ -153,31 +91,7 @@ const nameOf = (setting: Declaration): string => {
 const numbersIn = (value: unknown): number[] => picked(value, ({ type, value: held }) =>
   type === 'number' && typeof held === 'number' ? thousandth(held) : undefined)
 
-/**
- * Every node of a parsed value, at any depth, that `pick` names, as the name it
- * gives, where a node `pick` names is not searched further.
- */
-const picked = <T>(value: unknown, pick: (node: Record<string, unknown>) => T | undefined): T[] => {
-  if (Array.isArray(value)) return value.flatMap(item => picked(item, pick))
-  if (typeof value !== 'object' || value === null) return []
-  const named = pick(value as Record<string, unknown>)
-  return named === undefined ? Object.values(value).flatMap(item => picked(item, pick)) : [named]
-}
-
 const readsOf = (tokens: TokenOrValue[]): string[] => varsIn(tokens).map(read => read.name.ident)
-
-/**
- * A number to the thousandth, since the parser holds one a hair off in single
- * precision.
- */
-const thousandth = (held: number): number => Math.round(held * 1000) / 1000
-
-/**
- * The raw token run a declaration sets, which the parser keeps whole for a
- * custom property and for a value it leaves unparsed.
- */
-const tokensOf = (setting: Declaration): TokenOrValue[] =>
-  setting.property === 'custom' || setting.property === 'unparsed' ? setting.value.value : []
 
 /**
  * Every `var()` a token run reads, those inside another's fallback included.
@@ -251,7 +165,14 @@ export class Declared {
   get literals(): string[] {
     return [...this.values.filter(value => LENGTH.test(value)), ...this.times]
       .filter(value => !ZERO.test(value))
-      .concat(this.curves, this.colors.filter(color => !CLEAR.test(color)))
+      .concat(this.curves, this.paints)
+  }
+
+  /**
+   * Every color the declaration writes out, apart from one painting nothing.
+   */
+  get paints(): string[] {
+    return this.colors.filter(color => !CLEAR.test(color))
   }
 
   /**
@@ -264,10 +185,17 @@ export class Declared {
   }
 
   /**
+   * Each color the declaration writes out, beside the property writing it.
+   */
+  get tints(): string[] {
+    return this.beside(this.paints)
+  }
+
+  /**
    * Each literal the declaration writes out, beside the property writing it.
    */
   get written(): string[] {
-    return this.literals.map(literal => `${this.name}: ${literal}`)
+    return this.beside(this.literals)
   }
 
   /**
@@ -276,6 +204,13 @@ export class Declared {
    */
   fallbacksOf(name: string): string[][] {
     return this.vars.filter(read => read.name.ident === name).map(read => readsOf(read.fallback ?? []))
+  }
+
+  /**
+   * Each of `literals` beside the property writing it.
+   */
+  private beside(literals: readonly string[]): string[] {
+    return literals.map(literal => `${this.name}: ${literal}`)
   }
 }
 

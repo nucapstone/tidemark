@@ -52,8 +52,13 @@
 
         "unit-disallowed-list": [
             [
-                "px", "rem", "em", "ex", "ch", "lh", "vw", "vh",
-                "vmin", "vmax", "cqi", "cqw", "cqh", "cqb", "ms", "s"
+                "px", "in", "cm", "mm", "q", "pt", "pc", "em",
+                "rem", "ex", "rex", "ch", "rch", "cap", "rcap", "ic",
+                "ric", "lh", "rlh", "vw", "lvw", "svw", "dvw",
+                "vh", "lvh", "svh", "dvh", "vi", "svi", "lvi",
+                "dvi", "vb", "svb", "lvb", "dvb", "vmin", "svmin",
+                "lvmin", "dvmin", "vmax", "svmax", "lvmax", "dvmax", "cqw",
+                "cqh", "cqi", "cqb", "cqmin", "cqmax", "ms", "s"
             ],
             {"ignoreMediaFeatureNames": {"rem": ["width"]}}
         ]
