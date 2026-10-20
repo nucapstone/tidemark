@@ -93,7 +93,7 @@ The `py:` group is the inner loop, covering the test suite, the list of test nam
 
 ### Repository
 
-The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release, where `repo:audit` checks the invariants no other gate covers and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml` and `uv.lock` through `uv version --bump minor`.
+The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release, where `repo:audit` checks the invariants no other gate covers and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml` and `uv.lock` through `uv version --bump minor`, or the next major version (*`0.5.0` to `1.0.0`*) through `uv version --bump major` under `--major`.
 
 <!-- tidemark-tasks-repo -->
 

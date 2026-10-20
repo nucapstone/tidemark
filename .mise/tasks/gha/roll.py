@@ -8,19 +8,20 @@ the open `Milestone` of the lowest version as the released one, the release
 carrying its version through `ListedRelease`, the next milestone where an
 earlier run already opened it, every open `Item` outside that milestone, and
 a `Description` for each milestone it changes. It then publishes the draft,
-opens the next minor release's milestone, moves every open issue and pull
-request into it, and closes the released one, skipping each step an earlier
-run already took.
+opens the next minor release's milestone or the one `--next` names, moves
+every open issue and pull request into it, and closes the released one,
+skipping each step an earlier run already took.
 """
 
-from cyclopts import App, Parameter
-from datetime import date, datetime, timedelta
-from operator import attrgetter
-from pathlib  import Path
-from pydantic import BaseModel
-from sys      import stderr
-from task_io  import GhCall, ListedRelease
-from typing   import Annotated, Self
+from cyclopts          import App, Parameter
+from datetime          import date, datetime, timedelta
+from operator          import attrgetter
+from packaging.version import Version
+from pathlib           import Path
+from pydantic          import BaseModel
+from sys               import stderr
+from task_io           import GhCall, ListedRelease
+from typing            import Annotated, Self
 
 from drafts.lint import Body
 
@@ -111,20 +112,19 @@ class Milestone(BaseModel, extra="ignore", frozen=True):
         return self.due and self.due + timedelta(weeks=1)
 
     @property
-    def line(self) -> tuple[int, int]:
+    def line(self) -> Version:
         """
-        Reads the major and the minor version the title names as two
-        numbers, which order the milestones, so `0.10` follows `0.9`.
+        Reads the version the title names, which orders the milestones, so
+        `0.10` follows `0.9`.
         """
-        major, minor = self.title.split(".")
-        return int(major), int(minor)
+        return Version(self.title)
 
     @property
     def successor(self) -> str:
         """
         Names the next minor release's milestone, such as `0.5` after `0.4`.
         """
-        return f"{self.line[0]}.{self.line[1] + 1}"
+        return f"{self.line.major}.{self.line.minor + 1}"
 
     @property
     def version(self) -> str:
@@ -156,19 +156,20 @@ class Item(BaseModel, extra="ignore", frozen=True):
 
 class Rollover(BaseModel, extra="forbid", frozen=True):
     """
-    The released milestone, whether its release is still a draft, the next
-    milestone where an earlier run opened it, the date that milestone takes,
-    every open issue and pull request outside it, and the description the
-    milestone that opens and the one that closes each take.
+    The released milestone, whether its release is still a draft, the title
+    of the next milestone, that milestone where an earlier run opened it,
+    the date it takes, every open issue and pull request outside it, and the
+    description the milestone that opens and the one that closes each take.
     """
 
-    closing  : Description
-    draft    : bool
-    due      : date
-    items    : list[int]
-    opened   : Milestone | None
-    opening  : Description
-    released : Milestone
+    closing   : Description
+    draft     : bool
+    due       : date
+    items     : list[int]
+    opened    : Milestone | None
+    opening   : Description
+    released  : Milestone
+    successor : str
 
     @property
     def plan(self) -> str:
@@ -177,7 +178,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         step an earlier run already took.
         """
         version = self.released.version
-        title   = self.released.successor
+        title   = self.successor
         return "\n".join(
             [
                 f"publish {version}" if self.draft else f"{version} is published",
@@ -231,7 +232,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                 body = {
                     "description" : self.opening.text,
                     "due_on"      : f"{self.due}T12:00:00Z",
-                    "title"       : self.released.successor
+                    "title"       : self.successor
                 },
                 method = "POST"
             ).read()
@@ -247,35 +248,49 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         return opened
 
     @classmethod
-    def read(cls, *, closing: Path, due: date | None, opening: Path) -> Self:
+    def read(
+        cls,
+        *,
+        closing   : Path,
+        due       : date | None,
+        opening   : Path,
+        successor : Version | None
+    ) -> Self:
         """
         Reads the open milestone of the lowest version as the released one,
         the releases carrying its version, the next milestone where it is
         open, and every open issue and pull request outside that milestone,
-        beside the two descriptions, seeding each file that does not exist
-        yet from the released milestone's own description.
+        beside the two descriptions, seeding each file that does not
+        exist yet from the released milestone's own description. The next
+        milestone is the one `successor` names where it is given, and the
+        next minor release's otherwise.
 
         Raises:
             SystemExit: Where no milestone is open, no release carries the
-                        released milestone's version, the next milestone
-                        has no date or an open one is due on another, or
-                        either description file was written, before anything
-                        is sent.
+                        released milestone's version, `successor` names
+                        no later version than that milestone, the next
+                        milestone has no date or an open one is due on
+                        another, or either description file was written,
+                        before anything is sent.
         """
         milestones = GhCall.listing("milestones").entries(Milestone.model_validate)
         if not milestones:
             raise SystemExit("No milestone is open, so mise run gha:roll sent nothing.")
 
         released = min(milestones, key=attrgetter("line"))
+        if successor is not None and successor <= released.line:
+            raise SystemExit(
+                f"--next {successor} names no later version than milestone "
+                f"{released.title}, so mise run gha:roll sent nothing."
+            )
         if not (releases := ListedRelease.tagged(released.version)):
             raise SystemExit(
                 f"No release carries {released.version}, so mise run gha:roll sent "
                 "nothing."
             )
 
-        opened = {milestone.title: milestone for milestone in milestones}.get(
-            released.successor
-        )
+        title  = str(successor or released.successor)
+        opened = {milestone.title: milestone for milestone in milestones}.get(title)
         if not (due := due or released.following):
             raise SystemExit(
                 f"Milestone {released.title} has no due date and no --due names one, "
@@ -291,27 +306,28 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
 
         items = GhCall.listing("issues?state=open").entries(Item.model_validate)
         return cls(
-            closing  = Description.read(closing),
-            draft    = not any(release.published for release in releases),
-            due      = due,
-            items    = [item.number for item in items if not item.within(opened)],
-            opened   = opened,
-            opening  = Description.read(opening),
-            released = released
+            closing   = Description.read(closing),
+            draft     = not any(release.published for release in releases),
+            due       = due,
+            items     = [item.number for item in items if not item.within(opened)],
+            opened    = opened,
+            opening   = Description.read(opening),
+            released  = released,
+            successor = title
         )
 
 
 @app.default
 def main(
     *,
-    closing : Annotated[
+    closing   : Annotated[
         Path,
         Parameter(
             help = "The file holding the released milestone's closing description, "
             "written from its live description where the file does not exist."
         )
     ],
-    opening : Annotated[
+    opening   : Annotated[
         Path,
         Parameter(
             help = "The file holding the next milestone's opening description, "
@@ -319,15 +335,24 @@ def main(
             "does not exist."
         )
     ],
-    dry_run : Annotated[
+    dry_run   : Annotated[
         bool,
         Parameter(help="Print the changes the rollover sends, and send none of them.")
     ] = False,
-    due     : Annotated[
+    due       : Annotated[
         date | None,
         Parameter(
             help = "The date the next milestone is due, for a week with no release, "
             "in place of a week after the released one's."
+        )
+    ] = None,
+    successor : Annotated[
+        Version | None,
+        Parameter(
+            help = "The title of the next milestone, such as 1.0 after 0.5, in place "
+            "of the next minor release's, refused where it names no later version "
+            "than the released one.",
+            name = "--next"
         )
     ] = None
 ):
@@ -335,7 +360,12 @@ def main(
     Prints each change the rollover sends, then sends them unless
     `--dry-run` is given.
     """
-    rollover = Rollover.read(closing=closing, due=due, opening=opening)
+    rollover = Rollover.read(
+        closing   = closing,
+        due       = due,
+        opening   = opening,
+        successor = successor
+    )
     print(rollover.plan)
     if not dry_run:
         rollover.apply()
