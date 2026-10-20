@@ -219,7 +219,7 @@ A fix merged mid-week ships in that week's release, because the version on `main
 | Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
 | Tag | Landed by publishing the draft, never pushed by hand, and kept by the tag ruleset from moving or being deleted |
 | Milestone | Named for the minor line (*`0.2`*), one open at a time, due on the Thursday its release ships |
-| Release | Titled with the bare version and published as the draft stands, its notes the generated list alone, carrying one Zstandard tar for each gauge source and one for each SWOT Level 2 file, which a clone's first fetch seeds from, and never a Level 3 pass |
+| Release | Titled with the bare version and published as the draft stands, its notes the generated list alone, carrying one Zstandard tar for each gauge source and one for each SWOT file, each opening on its source's credits, which a clone's first fetch seeds from |
 
 ---
 

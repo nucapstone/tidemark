@@ -18,11 +18,13 @@ Prints the account it logged in as, and exits 1 when:
  • AVISO cannot be reached at all, or answers with a server error
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
-│ --check  Reads the tds-odatis.aviso.altimetry.fr entry without prompting and │
-│          without writing ~/.netrc, asks for the same file with it, and exits │
-│          1 when AVISO rejects the one saved or answers with another error,   │
-│          or when AVISO cannot be reached at all or answers with a server     │
-│          error. A clone with no entry saved passes, since the login is       │
-│          optional, as only tidemark fetch swot l3 reads it. The aviso check  │
-│          in mise doctor project runs this mode. [default: False]             │
+│ --check  Reads the AVISO_USERNAME and AVISO_PASSWORD pair where both are set │
+│          and otherwise the tds-odatis.aviso.altimetry.fr entry, without      │
+│          prompting and without writing ~/.netrc, asks for the same file with │
+│          it, and exits 1 when AVISO rejects it or answers with another       │
+│          error, or when AVISO cannot be reached at all or answers with a     │
+│          server error. A clone holding neither passes, since the login is    │
+│          optional, as only a Level 3 pass the newest release lacks needs it. │
+│          The aviso check in mise doctor project runs this mode. [default:    │
+│          False]                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯

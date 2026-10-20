@@ -1,8 +1,9 @@
 """
 Pins the `tidemark pack` command, covering the tar it writes for each
-source, the files each holds, the line it prints for each, the pieces a tar
-too large for one release file is written across, and the source holding no
-file that it refuses.
+source, the files each holds beneath the credits of its source, the line
+it prints for each, the files `--remove` leaves, the pieces a tar too large
+for one release file is written across, and the source holding no file that
+it refuses.
 """
 
 from common.cli      import invoke
@@ -12,8 +13,9 @@ from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark, param
 from tarfile         import open as opened
 
+from tidemark.cli.pack         import holders
 from tidemark.gauges.catalog   import Catalog
-from tidemark.storage.releases import Pack, Release
+from tidemark.storage.releases import Credit, Pack, Release
 from tidemark.storage.store    import Store
 from tidemark.swot.aviso       import AvisoSubset
 from tidemark.swot.schemas     import Subset
@@ -22,10 +24,10 @@ from tidemark.swot.schemas     import Subset
 @fixture
 def filled(answering: Answering, catalog: Catalog, clone: Store) -> Store:
     """
-    Fills the data root with one month of the NOAA station at Portland, one
-    range of the Hohonu gauge at Bath, and the manifest and one part of the
-    fetch of each Level 2 file, the files each source's tar packs, beside
-    the manifest and one part of the Level 3 fetch, which no tar packs.
+    Fills the data root with one month of the NOAA station at Portland,
+    one range of the Hohonu gauge at Bath, and the manifest and one part of
+    the fetch of each Level 2 file and of the Level 3 file, the files each
+    source's tar packs.
 
     Returns:
         The store holding them.
@@ -77,6 +79,11 @@ def filled(answering: Answering, catalog: Catalog, clone: Store) -> Store:
                     "swot/SWOT_L2_LR_SSH_D/Expert/pass.nc"
                 ],
 
+                "swot-l3-unsmoothed.tar.zst": [
+                    "swot/SWOT_L3_LR_SSH/Unsmoothed/manifest.json",
+                    "swot/SWOT_L3_LR_SSH/Unsmoothed/pass.nc"
+                ],
+
                 "swot-unsmoothed.tar.zst": [
                     "swot/SWOT_L2_LR_SSH_D/Unsmoothed/manifest.json",
                     "swot/SWOT_L2_LR_SSH_D/Unsmoothed/pass.nc"
@@ -93,14 +100,17 @@ def test_pack_writes_one_tar_per_source_named_holding_each_file_it_keeps(
 ):
     """
     Asserts that each source named, or every source where none is named,
-    takes one tar in `data/packs/`, holding each file its fetch keeps under
-    its path below `data/` and no part of the Level 3 product, and that a
-    line names each tar, how many files it holds, and its size in bytes.
+    takes one tar in `data/packs/`, holding `CREDITS.md` and then each file
+    its fetch keeps under its path below `data/`, and that a line names each
+    tar, how many files of its source it holds, and its size in bytes.
     """
     result = invoke("pack", *named)
     tars   = sorted(filled.packs.iterdir())
 
-    assert (result.code, {tar.name: members(tar) for tar in tars}) == (0, packed)
+    assert (result.code, {tar.name: members(tar) for tar in tars}) == (
+        0,
+        {name: ["CREDITS.md", *files] for name, files in packed.items()}
+    )
     assert result.output.splitlines() == [
         f"Packed {tar.name}, holding {len(packed[tar.name])} files in "
         f"{tar.stat().st_size:,} bytes"
@@ -131,14 +141,41 @@ def test_pack_refuses_a_source_holding_no_file(data: Store):
 
 
 @mark.parametrize("pack", Pack)
-def test_every_source_takes_the_tar_its_holders_name(catalog: Catalog, pack: Pack):
+def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
+    catalog : Catalog,
+    filled  : Store,
+    pack    : Pack
+):
     """
     Asserts that each tar is the one some record holding a source's files
-    names, so `tidemark pack` writes every tar a release carries.
+    names, so `tidemark pack` writes every tar a release carries, and
+    that it opens on a `CREDITS.md` holding the credits every such record
+    declares alike.
     """
-    assert pack in {
-        holder.pack for holder in [*catalog.series(), *Subset.packed(catalog)]
-    }
+    (credit,) = {holder.credit for holder in holders(catalog) if holder.pack is pack}
+    invoke("pack", pack.value)
+
+    with opened(filled.packs / pack.asset, "r:zst") as tar:
+        assert (
+            tar.extractfile(Credit.path)
+               .read()
+               .decode()
+        ) == credit.text
+
+
+def test_pack_under_remove_leaves_none_of_the_files_its_tar_holds(filled: Store):
+    """
+    Asserts that `--remove` writes the same tar and removes each file it
+    holds from `data/`, leaving every other source's files in place.
+    """
+    invoke("pack", "swot-l3-unsmoothed")
+    kept = (filled.packs / Pack.SWOT_L3_UNSMOOTHED.asset).read_bytes()
+
+    result = invoke("pack", "swot-l3-unsmoothed", "--remove")
+
+    assert (result.code, list(AvisoSubset.over().directory.iterdir())) == (0, [])
+    assert (filled.packs / Pack.SWOT_L3_UNSMOOTHED.asset).read_bytes() == kept
+    assert list(Subset.over().directory.iterdir())
 
 
 def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(

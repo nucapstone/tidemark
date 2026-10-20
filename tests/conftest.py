@@ -99,11 +99,12 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
 
     login: tuple[str, ...] = (
-        "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "NETRC"
+        "AVISO_PASSWORD", "AVISO_USERNAME", "EARTHDATA_PASSWORD",
+        "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "NETRC"
     )
     """
-    The variables holding a NASA Earthdata login, and `NETRC`, which names
-    the file `earthaccess` reads a saved login from.
+    The variables holding an AVISO+ or a NASA Earthdata login, and `NETRC`,
+    which names the file `earthaccess` reads a saved login from.
     """
 
     prompts: tuple[str, ...] = ("CI", "MISE_YES")
@@ -422,23 +423,23 @@ def released(fp: FakeProcess) -> Iterator[Releasing]:
         A function registering, in a context stacked over every earlier
         one so it answers first, the newest release as published `days`
         days ago and carrying each tar `carried` names, whole or in pieces,
-        each file downloaded as the one given and listed under the digest
-        `digest` names or its own, or the release as one `gh` refuses with
+        each file downloaded alone as the one given of its name and listed
+        under the digest `digest` names or its own, or the release as one
+        `gh` refuses with
         the line `refused` names, the view or the refusal answering once for
         every tar a command can seed from. It returns the context, whose `calls` a
         case reads.
     """
     fp.allow_unregistered(True)
 
-    def downloaded(run: FakePopen, *, paths: Sequence[Path]):
+    def downloaded(run: FakePopen, *, files: Mapping[str, Path]):
         """
-        Copies each file of one tar, whole or in pieces, into the directory
-        `gh release download` names.
+        Copies the one file `gh release download` names in its `--pattern`
+        into the directory it names in its `--dir`.
         """
-        directory = Path(run.args[run.args.index("--dir") + 1])
+        name = run.args[run.args.index("--pattern") + 1]
 
-        for path in paths:
-            copyfile(path, directory / path.name)
+        copyfile(files[name], Path(run.args[run.args.index("--dir") + 1]) / name)
 
     with ExitStack() as stack:
 
@@ -469,16 +470,30 @@ def released(fp: FakeProcess) -> Iterator[Releasing]:
                 occurrences = len(Pack),
                 stdout      = viewed(carried, days=days, digest=digest)
             )
-            for paths in carried.values():
-                process.register(
-                    ["gh", "release", "download", fp.any()],
-                    callback        = downloaded,
-                    callback_kwargs = {"paths": paths}
-                )
+            files = {path.name: path for paths in carried.values() for path in paths}
+            process.register(
+                ["gh", "release", "download", fp.any()],
+                callback        = downloaded,
+                callback_kwargs = {"files": files},
+                occurrences     = len(files)
+            )
 
             return process
 
         yield answer
+
+
+@fixture
+def release(released: Releasing) -> FakeProcess:
+    """
+    Answers the read of the newest release as `gh` answers for a repository
+    with no published release, which a case answering otherwise stacks its
+    own release over.
+
+    Returns:
+        The context answering it, whose `calls` a case reads.
+    """
+    return released(refused="release not found")
 
 
 @fixture(scope="session")

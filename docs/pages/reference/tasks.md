@@ -12,7 +12,7 @@ Whatever follows the task name reaches the tool the task wraps wherever the task
 
 ### Data
 
-The `data:` group reaches the services the project reads, packs what each fetch keeps, the Level 3 passes aside, into the tars a weekly release carries, and clears what a fetch left behind. A fetch writes under [`data/`](../reproduce/clone.md#the-data-directory), which git ignores, whereas the catalog rebuild writes the station table the package ships, which [Inside the Station Catalog](../sources/stations.md) describes in full.
+The `data:` group reaches the services the project reads, packs what each fetch keeps into the tars a weekly release carries, and clears what a fetch left behind. A fetch writes under [`data/`](../reproduce/clone.md#the-data-directory), which git ignores, whereas the catalog rebuild writes the station table the package ships, which [Inside the Station Catalog](../sources/stations.md) describes in full.
 
 <!-- tidemark-tasks-data -->
 
@@ -22,7 +22,7 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:catalog` | `data:catalog` | *Rebuild the station catalog from the services that publish the gauge metadata* |
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
 | `mise run data:fetch:gauges` | `data:fetch:gauges` | *Seed the NOAA stations from the newest release, then fetch what each gauge's water level series lacks from the NERACOOS ERDDAP or NOAA's CO-OPS Data API into `data/gauges/`, or only the gauges named after `--`* |
-| `mise run data:fetch:swot` | `data:fetch:swot` | *Seed the Level 2 passes from the newest release, then fetch every SWOT pass within reach of a gauge into `data/swot/`, PO.DAAC's Level 2 Expert and Unsmoothed files and, for `l3`, AVISO's Level 3 Unsmoothed product, which no release carries, beside each file's table of samples* |
+| `mise run data:fetch:swot` | `data:fetch:swot` | *Seed each SWOT file from the newest release, then fetch every SWOT pass within reach of a gauge into `data/swot/`, PO.DAAC's Level 2 Expert and Unsmoothed files and, for `l3`, AVISO's Level 3 Unsmoothed product, beside each file's table of samples* |
 | `mise run data:login:aviso` | `data:login:aviso` | *Log in to AVISO+ once, saving a login typed at the prompt to `~/.netrc` beside the Earthdata one* |
 | `mise run data:login:earthdata` | `data:login:earthdata` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
 | `mise run data:pack` | `data:pack` | *Pack what each source's fetch keeps under `data/` into the Zstandard tars a release carries for it, or only the tars named after `--`* |
@@ -44,7 +44,7 @@ The `docs:` group rewrites every region a page takes from a declaration the repo
 
 ### GitHub Actions
 
-The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:attach`, `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on a pull request and in `mise verify` alike, whereas `gha:sync:labels` and `gha:sync:rulesets` apply a registry to the repository, `gha:roll` runs the `🌊 Data` workflow that attaches the week's data, publishes the release, and rolls the milestones over on release day, and `gha:place` places each open issue and pull request without a milestone in the open one, each run by hand once a maintainer has approved the change.
+The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:attach`, `gha:cut`, `gha:prune`, `gha:reuse`, `gha:summarize`, and `gha:sweep` on the runner, and `gha:lint` runs on a pull request and in `mise verify` alike, whereas `gha:sync:labels` and `gha:sync:rulesets` apply a registry to the repository, `gha:roll` runs the `🌊 Data` workflow that attaches the week's data, publishes the release, and rolls the milestones over on release day, and `gha:place` places each open issue and pull request without a milestone in the open one, each run by hand once a maintainer has approved the change.
 
 <!-- tidemark-tasks-gha -->
 
@@ -58,6 +58,7 @@ The `gha:` group holds the GitHub-side plumbing and the lint over the workflows,
 | `mise run gha:reuse` | `gha:reuse` | *Unpack each coverage report a run of the deployed tree attached* |
 | `mise run gha:roll` | `gha:roll` | *Attach the data, publish the release, and roll the open work over* |
 | `mise run gha:summarize` | `gha:summarize` | *Write a workflow step summary and exit with its gate verdict* |
+| `mise run gha:sweep` | `gha:sweep` | *Delete every artifact one workflow run uploaded* |
 | `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/labels.toml`* |
 | `mise run gha:sync:rulesets` | `gha:sync:rulesets` | *Apply the rulesets and the settings at `.github/settings.toml`* |
 

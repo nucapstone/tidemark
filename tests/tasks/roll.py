@@ -410,8 +410,8 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             None,
             [
                 "attach erddap.tar.zst, swot-expert.tar.zst, "
-                f"swot-unsmoothed.tar.zst to 0.4.0 through 🌊 Data on {TARGET}, then "
-                "publish 0.4.0",
+                "swot-l3-unsmoothed.tar.zst, swot-unsmoothed.tar.zst to 0.4.0 through "
+                f"🌊 Data on {TARGET}, then publish 0.4.0",
                 "open 0.5, due 2026-10-22, with {opening}",
                 "move 2 open issues and pull requests into 0.5: #99, #64",
                 "close 0.4 with {closing}"
@@ -421,7 +421,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
         param(
             {
                 "attached" : (
-                    *ATTACHED[:3],
+                    *ATTACHED[:4],
                     "swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2"
                 ),
                 "full"     : ("swot-unsmoothed.tar.zst.1",)
@@ -437,7 +437,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
         param(
             {
                 "attached" : (
-                    *ATTACHED[:3],
+                    *ATTACHED[:4],
                     "swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2"
                 ),
                 "full"     : ("swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2")

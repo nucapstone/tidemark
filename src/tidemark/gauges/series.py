@@ -25,7 +25,7 @@ from tidemark.gauges.schemas   import CoopsInventory, CoopsLevels, CoopsStretch,
 from tidemark.geodesy.datums   import Datum
 from tidemark.pipeline.config  import Days, Identifier, Names
 from tidemark.pipeline.runs    import Revision
-from tidemark.storage.releases import Pack
+from tidemark.storage.releases import Credit, Pack
 from tidemark.storage.store    import Request, Source, Store
 
 
@@ -521,6 +521,34 @@ class CoopsSeries(Series):
     above the station datum the catalog keeps.
     """
 
+    credit: ClassVar[Credit] = Credit(
+        cut = (
+            "This tar holds the water levels Tidemark's fetch kept for each NOAA "
+            "station, a month to a file on the station datum, beside the verified "
+            "monthly means the station records, as `tidemark fetch gauges` requested "
+            "them from the CO-OPS Data API."
+        ),
+        producer = (
+            "The data are NOAA's, produced by the National Ocean Service's Center for "
+            "Operational Oceanographic Products and Services (CO-OPS)."
+        ),
+        quoted = (
+            "NOS requests that attribution be given whenever NOS material is "
+            "reproduced and re-disseminated.",
+            "These raw data have not been subjected to the National Ocean Service's "
+            "quality control or quality assurance procedures and do not meet the "
+            "criteria and standards of official National Ocean Service data. They "
+            "are released for limited public use as preliminary data to be used only "
+            "with appropriate caution."
+        ),
+        source = "NOAA CO-OPS",
+        terms  = "https://tidesandcurrents.noaa.gov/disclaimers.html"
+    )
+    """
+    NOS's request for attribution of re-disseminated data, beside CO-OPS's
+    caution on raw data, which covers each preliminary reading a month holds.
+    """
+
     pack: ClassVar[Pack] = Pack.COOPS
 
     coops_id       : Identifier
@@ -826,6 +854,34 @@ class ErddapSeries(Series):
     One gauge's water level series as the NERACOOS ERDDAP publishes it under
     the gauge's own dataset id, fetched whole the first time and through the
     tallies of each month and day afterward.
+    """
+
+    credit: ClassVar[Credit] = Credit(
+        cut = (
+            "This tar holds the water levels Tidemark's fetch kept for each gauge "
+            "the NERACOOS ERDDAP serves, in the ranges `tidemark fetch gauges` "
+            "requested from it."
+        ),
+        producer = (
+            "Each dataset names the Gulf of Maine Research Institute (GMRI) or the "
+            "U.S. Geological Survey (USGS) as its institution, and NERACOOS serves "
+            "them through its ERDDAP."
+        ),
+        quoted = (
+            "The data may be used and redistributed for free but is not intended for "
+            "legal use, since it may contain inaccuracies. Neither the data "
+            "Contributor, ERD, NOAA, nor the United States Government, nor any of "
+            "their employees or contractors, makes any warranty, express or implied, "
+            "including warranties of merchantability and fitness for a particular "
+            "purpose, or assumes any legal liability for the accuracy, completeness, "
+            "or usefulness, of this information.",
+        ),
+        source = "the NERACOOS ERDDAP",
+        terms  = "https://data.neracoos.org/erddap/info/index.html"
+    )
+    """
+    The `license` attribute every gauge's dataset declares alike, beside
+    the institution each names.
     """
 
     pack: ClassVar[Pack] = Pack.ERDDAP

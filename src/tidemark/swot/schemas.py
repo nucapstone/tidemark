@@ -36,7 +36,7 @@ from tidemark.gauges.catalog   import Catalog
 from tidemark.gauges.schemas   import Fetched
 from tidemark.geodesy.sphere   import Position
 from tidemark.pipeline.config  import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
-from tidemark.storage.releases import Pack
+from tidemark.storage.releases import Credit, Pack
 from tidemark.storage.store    import Request, Source, Store
 from tidemark.swot.exceptions  import Unserved
 from tidemark.swot.frames      import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
@@ -267,13 +267,19 @@ class Level(StrEnum):
 class Named(Protocol):
     """
     A pass a listing names, by the name its file and the part a fetch keeps
-    of it both take.
+    of it both take, beside the instant it begins.
     """
 
     @property
     def name(self) -> str:
         """
         Reads the name of the pass's file.
+        """
+
+    @property
+    def start(self) -> datetime:
+        """
+        Reads the first instant the pass covers, in UTC.
         """
 
 
@@ -818,6 +824,18 @@ class Parts(Request):
         """
 
     @property
+    def files(self) -> list[Path]:
+        """
+        Locates every file the fetch's directory keeps, its `manifest.json`
+        and its table where a fetch has written them and every part, which
+        `tidemark pack` packs.
+        """
+        return [
+            *filter(Path.is_file, [Store.manifest(self.directory), self.table]),
+            *self.passes
+        ]
+
+    @property
     def groups(self) -> tuple[str, ...]:
         """
         Names the path of each group a part holds its variables in, which is
@@ -839,6 +857,14 @@ class Parts(Request):
         """
         Estimates the megabytes one pass's request downloads beside the
         seconds it spends fetching them.
+        """
+
+    @property
+    @abstractmethod
+    def pack(self) -> Pack | None:
+        """
+        Names the tar a release carries the fetch's files in, or none for a
+        file no tar carries.
         """
 
     @property
@@ -1071,6 +1097,63 @@ class Parts(Request):
             time      = col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC")
         )
 
+    def seed(self, absent: Iterable[Named], staged: Path) -> int:
+        """
+        Moves into the fetch's directory, through `keep`, the part of each
+        pass in `absent` that the release unpacked under `staged` holds,
+        where the release's `manifest.json` records this manifest, once
+        `prepare` has readied the directory.
+
+        Args:
+            absent : The passes the fetch's directory holds no part of yet,
+                     as `absent` lists them.
+            staged : The directory a release's tar of the passes was
+                     unpacked in, holding each file under its path below
+                     `data/`.
+
+        Returns:
+            How many parts it moved.
+        """
+        unpacked = Store().staged(self.directory, staged)
+
+        if not Store.matches(unpacked, self):
+            return 0
+
+        self.prepare()
+        taken = [found for found in absent if (unpacked / found.name).is_file()]
+
+        for found in taken:
+            self.keep(found, unpacked / found.name)
+
+        return len(taken)
+
+    def seeded(self, listing: Iterable[Named]) -> str | None:
+        """
+        Seeds the passes of `listing` the fetch's directory lacks from the
+        tar of `pack` the newest release carries, handing `seed` each that
+        began before the release was published, as `Pack.seed` sets out,
+        wherever the directory holds nothing yet or records this manifest,
+        so the seed empties no directory.
+
+        Returns:
+            The line `Pack.seed` returns, or `None` where no tar carries the
+            fetch's file, the directory records another manifest, or it
+            lacks no pass of `listing`.
+        """
+        if (
+            self.pack is None
+            or (self.directory.exists() and not Store.matches(self.directory, self))
+            or not (absent := self.absent(listing))
+        ):
+            return None
+
+        return self.pack.seed(
+            lagging = lambda instant: [
+                found for found in absent if found.start < instant
+            ],
+            take = self.seed
+        )
+
     def staged(self, path: Path, scratch: Path) -> int:
         """
         Reads the samples of the part at `path` through `read`, checks
@@ -1137,6 +1220,40 @@ class Subset(Parts):
     empties the directory, and the next fetch fetches every pass again.
     """
 
+    credit: ClassVar[Credit] = Credit(
+        citation = (
+            "Surface Water Ocean Topography (SWOT). 2025. SWOT Level 2 KaRIn Low Rate "
+            "Sea Surface Height Data Product, Version D. Ver. D. JPL NASA. "
+            "<https://doi.org/10.5067/SWOT-SSH-D>"
+        ),
+        cut = (
+            "This tar holds the part Tidemark's fetch kept of each pass of one file "
+            "of the product, the lines and the pixels within reach of a gauge of the "
+            "variables Tidemark's tables read, as `tidemark fetch swot` requested "
+            "them from PO.DAAC's OPeNDAP service or cut them from the whole pass "
+            "PO.DAAC's archive serves, beside the table of samples computed from "
+            "them."
+        ),
+        producer = (
+            "SWOT's data are produced by NASA, CNES, the Canadian Space Agency, and "
+            "the UK Space Agency, and distributed through NASA's Physical "
+            "Oceanography Distributed Active Archive Center (PO.DAAC)."
+        ),
+        quoted = (
+            "Unless the content is marked with a use restriction or license, data "
+            "provided from a NASA-led mission are licensed as Creative Commons Zero "
+            "(CC0). While there are no restrictions on the use of these data, data "
+            "users are very strongly urged to cite the data used in their work "
+            "products.",
+        ),
+        source = "SWOT Level 2 at PO.DAAC",
+        terms  = "https://www.earthdata.nasa.gov/earth-observation-data/data-use-policy"
+    )
+    """
+    NASA's data use policy and the product's citation, as Earthdata's record
+    of the collection gives it.
+    """
+
     packs: ClassVar[dict[Variant, Pack]] = {
         Variant.EXPERT     : Pack.SWOT_EXPERT,
         Variant.UNSMOOTHED : Pack.SWOT_UNSMOOTHED
@@ -1171,18 +1288,6 @@ class Subset(Parts):
             That directory, whether or not a fetch has created it yet.
         """
         return Store().directory(Source.SWOT) / self.short_name / self.variant
-
-    @property
-    def files(self) -> list[Path]:
-        """
-        Locates every file the fetch's directory keeps, its `manifest.json`
-        and its table where a fetch has written them and every part, which
-        `tidemark pack` packs.
-        """
-        return [
-            *filter(Path.is_file, [Store.manifest(self.directory), self.table]),
-            *self.passes
-        ]
 
     @property
     def groups(self) -> tuple[str, ...]:
@@ -1613,63 +1718,6 @@ class Subset(Parts):
         )
 
         return sides["latitude"].values, sides["longitude"].values
-
-    def seed(self, absent: Iterable[Granule], staged: Path) -> int:
-        """
-        Moves into the fetch's directory, through `keep`, the part of each
-        pass in `absent` that the release unpacked under `staged` holds,
-        where the release's `manifest.json` records this manifest, once
-        `prepare` has readied the directory.
-
-        Args:
-            absent : The passes the fetch's directory holds no part of yet,
-                     as `absent` lists them.
-            staged : The directory a release's tar of the passes was
-                     unpacked in, holding each file under its path below
-                     `data/`.
-
-        Returns:
-            How many parts it moved.
-        """
-        unpacked = Store().staged(self.directory, staged)
-
-        if not Store.matches(unpacked, self):
-            return 0
-
-        self.prepare()
-        taken = [granule for granule in absent if (unpacked / granule.name).is_file()]
-
-        for granule in taken:
-            self.keep(granule, unpacked / granule.name)
-
-        return len(taken)
-
-    def seeded(self, listing: Iterable[Granule]) -> str | None:
-        """
-        Seeds the passes of `listing` the fetch's directory lacks from the
-        tar of `pack` the newest release carries, handing `seed` each that
-        began before the release was published, as `Pack.seed` sets out,
-        wherever the directory holds nothing yet or records this manifest,
-        so the seed empties no directory.
-
-        Returns:
-            The line `Pack.seed` returns, or `None` where no tar carries the
-            fetch's file, the directory records another manifest, or it
-            lacks no pass of `listing`.
-        """
-        if (
-            self.pack is None
-            or (self.directory.exists() and not Store.matches(self.directory, self))
-            or not (absent := self.absent(listing))
-        ):
-            return None
-
-        return self.pack.seed(
-            lagging = lambda instant: [
-                granule for granule in absent if granule.start < instant
-            ],
-            take = self.seed
-        )
 
     def settled(self, granule: Granule, path: Path, window: Window) -> Path:
         """

@@ -8,15 +8,15 @@ and writes the table of their samples beside them.
 
 The DUACS Level 3 handbook (SALP-MU-P-EA-23629-CLS, Issue 3.2) names the
 product's variables, its quality flag, and the `forward` and `reproc`
-directories it is served from, and §3.2 of the AVISO License forbids sharing
-the original files through a platform meant for onward distribution, such
-as a web portal, a public API, or a cloud store, which is why the parts this
-fetch keeps live under `data/` alone and never reach a release, a workflow's
-cache, or anything else shared onward.
+directories it is served from. §3.2 of the AVISO License restricts sharing
+the original, unmodified files through a platform meant for onward mass
+distribution, which the parts this fetch cuts are not, so a release carries
+them, credited as §3.1 asks, and a clone seeds them from it.
 """
 
 from collections.abc    import Iterable, Iterator, Sequence
 from concurrent.futures import as_completed
+from datetime           import UTC, datetime
 from functools          import cache
 from io                 import BytesIO
 from numpy              import asarray, ndarray
@@ -27,18 +27,19 @@ from pydap.model        import BaseType, DatasetType
 from pydap.parsers.das  import add_attributes, parse_das
 from pydap.parsers.dds  import dds_to_dataset
 from requests           import Session
-from requests.utils     import get_netrc_auth
 from typing             import ClassVar, Literal, Self
 from xarray             import Dataset, Variable
 from xml.etree.ElementTree import fromstring
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.schemas  import Fetched
-from tidemark.pipeline.config import Identifier, PipelineConfig, Variant
-from tidemark.storage.store   import Source, Store
-from tidemark.swot.frames     import AvisoSampleSchema, Orbit
-from tidemark.swot.schedule   import Schedule
-from tidemark.swot.schemas    import Parts, Reach, Window
+from tidemark.credentials.logins import AvisoLogin
+from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.schemas     import Fetched
+from tidemark.pipeline.config    import Identifier, PipelineConfig, Variant
+from tidemark.storage.releases   import Credit, Pack
+from tidemark.storage.store      import Source, Store
+from tidemark.swot.frames        import AvisoSampleSchema, Orbit
+from tidemark.swot.schedule      import Schedule
+from tidemark.swot.schemas       import Parts, Reach, Window
 
 THREDDS = "{http://www.unidata.ucar.edu/namespaces/thredds/InvCatalog/v1.0}"
 XLINK   = "{http://www.w3.org/1999/xlink}href"
@@ -51,14 +52,14 @@ class AvisoPass(Fetched):
     for the files calibrated from the delayed-time nadir products and
     `forward` for those calibrated from the near-real-time ones (§5.8).
 
-    Every request carries the `tds-odatis.aviso.altimetry.fr` entry
-    in `~/.netrc`, which `tidemark login aviso` saves, read through
-    `requests.utils.get_netrc_auth`, the lookup `requests` itself runs, and
-    goes through the calling thread's session over HTTPS alone, with pydap
-    decoding each answer. `pydap.client.open_url` is never called, because
-    pydap sends a request through a session of its own, which takes only a
-    bearer token from the one it is given and retries a failed connection
-    over plain HTTP, where `requests` would send the login unencrypted.
+    Every request carries the login `AvisoLogin.supplied` reads, the
+    `AVISO_USERNAME` and `AVISO_PASSWORD` pair or the entry in `~/.netrc`
+    `tidemark login aviso` saves, where one is set, and goes through the
+    calling thread's session over HTTPS alone, with pydap decoding each
+    answer. `pydap.client.open_url` is never called, because pydap sends a
+    request through a session of its own, which takes only a bearer token
+    from the one it is given and retries a failed connection over plain
+    HTTP, where `requests` would send the login unencrypted.
     """
 
     folder: ClassVar[str] = (
@@ -111,6 +112,16 @@ class AvisoPass(Fetched):
         SWOT's first months numbers its passes on a scheme of its own.
         """
         return Orbit.flown(self.cycle_number)
+
+    @property
+    def start(self) -> datetime:
+        """
+        Reads the first instant the pass covers, in UTC, out of the name of
+        its file, as `named` reads the cycle and the pass.
+        """
+        return datetime.strptime(self.name.split("_")[7], "%Y%m%dT%H%M%S").replace(
+            tzinfo = UTC
+        )
 
     def boxed(self, reach: Reach, remote: DatasetType) -> Window:
         """
@@ -257,14 +268,15 @@ class AvisoPass(Fetched):
     @cache
     def opened(thread: int) -> Session:
         """
-        Opens the session one thread's requests go through, held open for
-        every request that thread sends, carrying the saved AVISO+ login.
+        Opens the session one thread's requests go through, held open
+        for every request that thread sends, carrying the AVISO+ login
+        `AvisoLogin.supplied` reads.
 
         Args:
             thread: The number `threading.get_ident` gives the thread.
         """
         session      = Session()
-        session.auth = get_netrc_auth(AvisoPass.service)
+        session.auth = AvisoLogin.supplied()
 
         return session
 
@@ -343,9 +355,45 @@ class AvisoPass(Fetched):
 class AvisoSubset(Parts):
     """
     What a fetch of the Level 3 Unsmoothed product keeps, written as the
-    `manifest.json` of the directory it fills beside one part per pass and
-    the table of their samples. No release tar carries these passes and no
-    seed fills them, so every clone fetches them itself.
+    `manifest.json` of the directory it fills beside one part per pass
+    and the table of their samples, which a release carries in the tar of
+    `pack`.
+    """
+
+    credit: ClassVar[Credit] = Credit(
+        citation = (
+            "AVISO/DUACS. 2024. SWOT Level-3 SSH Unsmoothed, version 3. CNES. "
+            "<https://doi.org/10.24400/527896/A01-2024.003>"
+        ),
+        cut = (
+            "Tidemark modified the data this tar holds from the product. Each "
+            "part holds only the lines and the pixels of one pass within reach of "
+            "a gauge and the variables Tidemark's tables read, cut through AVISO's "
+            "DAP2 service by `tidemark fetch swot l3`, and the table of samples "
+            "beside the parts is computed from them."
+        ),
+        producer = (
+            "The product is produced by AVISO/DUACS and licensed by CNES under the "
+            "AVISO License, and nothing here implies that CNES or AVISO endorses "
+            "Tidemark."
+        ),
+        quoted = (
+            "You must not Share the Licensed Material, in its original, unmodified "
+            "form, through any operational platform intended for onward mass "
+            "distribution — including but not limited to a web portal, public API, "
+            "or cloud data infrastructure — without prior written authorization "
+            "from CNES.",
+        ),
+        source = "SWOT Level 3 at AVISO",
+        terms  =
+            "https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf"
+    )
+    """
+    The four items §3.1 of the AVISO License asks a share to carry, meaning
+    the producer and CNES as the Licensor, the citation with its DOI as the
+    DOI resolver gives it, the license, and the statement that the data
+    were modified, beside §3.2 quoted unmodified, the condition §2.5 asks a
+    share of the original product to pass on.
     """
 
     kind: ClassVar[str] = "Level 3 Unsmoothed"
@@ -356,6 +404,8 @@ class AvisoSubset(Parts):
     fetching them, measured on cycle 52, pass 270 within the default reach
     of 50 km, which its part holds in about 2.2 MB once compressed.
     """
+
+    pack: ClassVar[Pack] = Pack.SWOT_L3_UNSMOOTHED
 
     version: Identifier = "3.0"
     """

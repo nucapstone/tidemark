@@ -23,9 +23,9 @@ surface heights against the water levels Maine's tide gauges record.
 │              ~/.netrc.                                                       │
 │ pack         Packs the files each source's fetch keeps under data/ into the  │
 │              Zstandard tars a release carries, one for each gauge source and │
-│              one for each SWOT Level 2 file, in data/packs/, each file under │
-│              its path below data/, in the order of those paths and with no   │
-│              time, owner, or group of its own:                               │
+│              one for each SWOT file, in data/packs/, each file under its     │
+│              path below data/, in the order of those paths and with no time, │
+│              owner, or group of its own:                                     │
 │ run          Computes every analysis step, or only the steps named on the    │
 │              command line, and records the settings and the revision of the  │
 │              code that computed them under data/runs/, which mise run        │

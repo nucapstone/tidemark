@@ -3,7 +3,7 @@ Holds `Releasing`, the type of the function the `released` fixture returns,
 which answers the `gh release view` and `gh release download` a seed runs,
 beside `viewed`, the JSON `gh release view` prints for a release carrying
 the tars given, and `tarred`, which packs a store's directories into the tar
-a release carries for them, or its pieces.
+a release carries for them, or its pieces, under the stand-in `CREDIT`.
 """
 
 from collections.abc   import Callable, Iterable, Mapping, Sequence
@@ -13,7 +13,18 @@ from json              import dumps
 from pathlib           import Path
 from pytest_subprocess import FakeProcess
 
-from tidemark.storage.releases import Pack
+from tidemark.storage.releases import Credit, Pack
+
+CREDIT = Credit(
+    cut      = "This tar holds what a test packed.",
+    producer = "The data are a test's own.",
+    quoted   = ("Use them freely.",),
+    source   = "a test",
+    terms    = "https://example.org/terms"
+)
+"""
+The credit every tar `tarred` writes carries, in place of its source's own.
+"""
 
 type Releasing = Callable[..., FakeProcess]
 
@@ -31,7 +42,7 @@ def tarred(pack: Pack, *within: Path, directory: Path, root: Path) -> list[Path]
         path for folder in within for path in folder.rglob("*") if path.is_file()
     )
 
-    return pack.write(files, directory=directory, root=root)
+    return pack.write(files, credit=CREDIT, directory=directory, root=root)
 
 
 def viewed(

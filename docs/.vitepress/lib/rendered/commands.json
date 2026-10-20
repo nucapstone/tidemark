@@ -152,6 +152,19 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "One of `basic`, `expert`, `unsmoothed`, `windwave`",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The one Level 2 file to fetch, or none for the file the settings name and then the Unsmoothed file, whose samples take their corrections from the Expert parts beside them.",
+                    "left"       : "Optional",
+                    "name"       : "--variant",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "No value",
                     "default"    : null,
                     "flag"       : true,
@@ -181,7 +194,7 @@
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
-                    "Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional, as only `tidemark fetch swot l3` reads it. The `aviso` check in `mise doctor project` runs this mode.",
+                    "Reads the `AVISO_USERNAME` and `AVISO_PASSWORD` pair where both are set and otherwise the `tds-odatis.aviso.altimetry.fr` entry, without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects it or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone holding neither passes, since the login is optional, as only a Level 3 pass the newest release lacks needs it. The `aviso` check in `mise doctor project` runs this mode.",
                 "left"       : "Off",
                 "name"       : "--check",
                 "positional" : false,
@@ -220,23 +233,44 @@
             "name": "tidemark pack",
 
             "summary":
-                "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each gauge source and one for each SWOT Level 2 file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
+                "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each gauge source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
 
-            "usage": "tidemark pack [ARGS...]",
+            "usage": "tidemark pack [OPTIONS] [ARGS...]",
 
-            "options": [{
-                "accepts"    :
-                    "One of `coops`, `erddap`, `swot-expert`, `swot-unsmoothed`, any number of times",
-                "default"    : null,
-                "flag"       : false,
-                "help"       : "The tars to write, or none for every tar.",
-                "left"       : "Optional",
-                "name"       : "PACKS",
-                "positional" : true,
-                "required"   : false,
-                "choices"    : ["coops", "erddap", "swot-expert", "swot-unsmoothed"],
-                "readings"   : {}
-            }],
+            "options": [
+                {
+                    "accepts":
+                        "One of `coops`, `erddap`, `swot-expert`, `swot-l3-unsmoothed`, `swot-unsmoothed`, any number of times",
+
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       : "The tars to write, or none for every tar.",
+                    "left"       : "Optional",
+                    "name"       : "PACKS",
+                    "positional" : true,
+                    "required"   : false,
+
+                    "choices": [
+                        "coops", "erddap", "swot-expert",
+                        "swot-l3-unsmoothed", "swot-unsmoothed"
+                    ],
+
+                    "readings": {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Remove each file from `data/` once its tar holds it, so the disk never holds a file and its packed copy whole at once, as a runner short of disk space needs.",
+                    "left"       : "Off",
+                    "name"       : "--remove",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
 
             "task": {"forwards": true, "name": "data:pack"}
         },

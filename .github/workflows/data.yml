@@ -44,8 +44,8 @@ jobs:
         uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with : { compression-level: 0, name: "${{ github.job }}", path: data/packs, retention-days: 1 }
 
-  swot:
-    name            : 🛰️ SWOT
+  expert:
+    name            : 🛰️ Expert
     environment     : earthdata
     permissions     : { contents: read }
     runs-on         : *ubuntu
@@ -56,18 +56,60 @@ jobs:
 
       - *provision
 
-      - name : Seed both Level 2 files from the release before, then fetch what the store lacks
-        env  : { EARTHDATA_PASSWORD: "${{ secrets.EARTHDATA_PASSWORD }}", EARTHDATA_USERNAME: "${{ secrets.EARTHDATA_USERNAME }}", GH_TOKEN: "${{ github.token }}" }
+      - name : Seed the Level 2 Expert file from the release before, then fetch what it lacks
+        env  : &earthdata { EARTHDATA_PASSWORD: "${{ secrets.EARTHDATA_PASSWORD }}", EARTHDATA_USERNAME: "${{ secrets.EARTHDATA_USERNAME }}", GH_TOKEN: "${{ github.token }}" }
+        run  : mise run data:fetch:swot -- --variant expert --yes
+
+      - name : Pack the Level 2 Expert file
+        run  : mise run data:pack -- swot-expert
+
+      - *carry
+
+  unsmoothed:
+    name            : 🛰️ Unsmoothed
+    environment     : earthdata
+    permissions     : { contents: read }
+    runs-on         : *ubuntu
+    timeout-minutes : *fetching
+
+    steps:
+      - *checkout
+
+      - *provision
+
+      - name : Seed both Level 2 files from the release before, then fetch what they lack, since the Unsmoothed samples read the Expert parts
+        env  : *earthdata
         run  : mise run data:fetch:swot -- --yes
 
-      - name : Pack both Level 2 files
-        run  : mise run data:pack -- swot-expert swot-unsmoothed
+      - name : Pack the Level 2 Unsmoothed file, removing each file once its tar holds it
+        run  : mise run data:pack -- swot-unsmoothed --remove
+
+      - *carry
+
+  level3:
+    name            : 🛰️ Level 3
+    environment     : aviso
+    permissions     : { contents: read }
+    runs-on         : *ubuntu
+    timeout-minutes : *fetching
+
+    steps:
+      - *checkout
+
+      - *provision
+
+      - name : Seed the Level 3 Unsmoothed file from the release before, then fetch what it lacks
+        env  : { AVISO_PASSWORD: "${{ secrets.AVISO_PASSWORD }}", AVISO_USERNAME: "${{ secrets.AVISO_USERNAME }}", GH_TOKEN: "${{ github.token }}" }
+        run  : mise run data:fetch:swot -- l3 --yes
+
+      - name : Pack the Level 3 Unsmoothed file
+        run  : mise run data:pack -- swot-l3-unsmoothed
 
       - *carry
 
   attach:
     name            : 🧺 Attach
-    needs           : [gauges, swot]
+    needs           : [gauges, expert, unsmoothed, level3]
     permissions     : { contents: write }
     runs-on         : *ubuntu
     timeout-minutes : &timeout 15
@@ -75,7 +117,7 @@ jobs:
     steps:
       - *checkout
 
-      - name : Gather the tars both fetch jobs carried
+      - name : Gather the tars every fetch job carried
         uses : actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with : { merge-multiple: true, path: "${{ runner.temp }}/packs" }
 
@@ -83,10 +125,24 @@ jobs:
         env  : { GH_TOKEN: "${{ github.token }}", VERSION: "${{ inputs.version }}" }
         run  : ./.mise/tasks/gha/attach.py "$VERSION" "$RUNNER_TEMP/packs"
 
+  sweep:
+    name            : 🧹 Sweep
+    needs           : [attach]
+    permissions     : { actions: write, contents: read }
+    runs-on         : *ubuntu
+    timeout-minutes : *timeout
+
+    steps:
+      - *checkout
+
+      - name : Delete the artifacts the fetch jobs carried, now the draft holds their tars
+        env  : { GH_TOKEN: "${{ github.token }}", RUN: "${{ github.run_id }}" }
+        run  : python3 .mise/tasks/gha/sweep.py "$RUN"
+
   gate:
     name            : ⚓ All Clear
     if              : always()
-    needs           : [gauges, swot, attach]
+    needs           : [gauges, expert, unsmoothed, level3, attach, sweep]
     runs-on         : *ubuntu
     timeout-minutes : *timeout
 

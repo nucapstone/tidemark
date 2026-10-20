@@ -31,17 +31,16 @@ from time_machine       import TimeMachineFixture
 from types              import SimpleNamespace
 from unittest.mock      import MagicMock, Mock, call
 
-from tidemark.cli.fetch          import estimated
-from tidemark.credentials.logins import AvisoLogin
-from tidemark.gauges.catalog     import Catalog
-from tidemark.gauges.frames      import KEY
-from tidemark.gauges.ranges      import Range
-from tidemark.gauges.series      import CoopsSeries, ErddapSeries
-from tidemark.pipeline.config    import Variant
-from tidemark.storage.releases   import Pack
-from tidemark.storage.store      import Store
-from tidemark.swot.aviso         import AvisoPass
-from tidemark.swot.schemas       import Granule, Listing, Subset
+from tidemark.cli.fetch        import estimated
+from tidemark.gauges.catalog   import Catalog
+from tidemark.gauges.frames    import KEY
+from tidemark.gauges.ranges    import Range
+from tidemark.gauges.series    import CoopsSeries, ErddapSeries
+from tidemark.pipeline.config  import Variant
+from tidemark.storage.releases import Credit, Pack
+from tidemark.storage.store    import Store
+from tidemark.swot.aviso       import AvisoPass
+from tidemark.swot.schemas     import Granule, Listing, Subset
 
 type Asked     = tuple[str, bool]
 type Searching = Callable[..., None]
@@ -621,6 +620,23 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     assert smoothed["dac"].is_in(expert["dac"].implode()).all()
 
 
+@mark.parametrize("variant", [Variant.EXPERT, Variant.UNSMOOTHED])
+@mark.usefixtures("archive", "listing", "threaded")
+def test_fetching_one_variant_fetches_that_file_alone(data: Store, variant: Variant):
+    """
+    Asserts that `--variant` seeds, lists, and fetches the Level 2 file it
+    names alone, leaving no directory for the other.
+    """
+    result = invoke("fetch", "swot", "--variant", variant.lower())
+    swot   = data.root / "swot" / "SWOT_L2_LR_SSH_D"
+
+    assert (result.code, result.unwrapped.count(" Listed 2 passes")) == (0, 1)
+    assert result.unwrapped.startswith(
+        f"Seeded no Level 2 {variant} pass, since gh answered release not found"
+    )
+    assert sorted(path.name for path in swot.iterdir()) == [variant]
+
+
 @mark.usefixtures("listing")
 def test_fetching_refuses_a_login_earthdata_rejects(authenticate: MagicMock):
     """
@@ -874,7 +890,6 @@ def test_a_level_that_fails_to_list_leaves_the_other_fetched(monkeypatch: Monkey
         """
         raise Unreachable("Connection reset by peer")
 
-    monkeypatch.setattr(AvisoLogin, "saved", lambda self: ("mira", "secret"))
     monkeypatch.setattr(AvisoPass, "listed", classmethod(unanswered))
     result = invoke("fetch", "swot", "l2", "l3")
 
@@ -884,35 +899,6 @@ def test_a_level_that_fails_to_list_leaves_the_other_fetched(monkeypatch: Monkey
         "AVISO's catalog could not be read (ConnectionError), so no Level 3 Unsmoothed "
         "pass was fetched"
     )
-
-
-@mark.usefixtures("data")
-def test_a_fetch_of_level_3_alone_reads_no_release(
-    monkeypatch : MonkeyPatch,
-    release     : FakeProcess
-):
-    """
-    Asserts that a fetch of the Level 3 passes alone never reads a release,
-    since no release carries a Level 3 pass.
-    """
-    monkeypatch.setattr(AvisoLogin, "saved", lambda self: ("mira", "secret"))
-    monkeypatch.setattr(AvisoPass, "listed", classmethod(lambda cls, tracks: []))
-    invoke("fetch", "swot", "l3")
-
-    assert not release.calls
-
-
-@fixture
-def release(released: Releasing) -> FakeProcess:
-    """
-    Answers the read of the newest release as `gh` answers for a repository
-    with no published release, which a case answering otherwise stacks its
-    own release over.
-
-    Returns:
-        The context answering it, whose `calls` a case reads.
-    """
-    return released(refused="release not found")
 
 
 @mark.parametrize(
@@ -1046,6 +1032,7 @@ def test_fetch_seeds_the_months_each_noaa_station_lacks_from_the_newest_release(
     assert [series.ranges.held for series in stations] == [
         [whole_month(2025, 4), whole_month(2025, 5)]
     ] * 2
+    assert not list(stations[0].store.root.rglob(Credit.path))
 
 
 @mark.usefixtures("fetching")

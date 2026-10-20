@@ -350,6 +350,16 @@ def swot(
             )
         )
     ] = None,
+    variant : Annotated[
+        Variant | None,
+        Parameter(
+            help = (
+                "The one Level 2 file to fetch, or none for the file the settings "
+                "name and then the Unsmoothed file, whose samples take their "
+                "corrections from the Expert parts beside them."
+            )
+        )
+    ] = None,
     yes     : Annotated[
         bool,
         Parameter(
@@ -374,28 +384,29 @@ def swot(
     fetches the file the settings name first, the Expert file by default,
     within `reach_m` of a gauge, and then the Unsmoothed file within
     `unsmoothed_reach_m`, whose samples take the terms of each correction
-    from the Expert sample nearest them. Every request goes through the
-    login `tidemark login earthdata` saved, or through that command's prompt
-    where none is saved.
+    from the Expert sample nearest them, or the one file `--variant` names
+    alone. Every request goes through the login `tidemark login earthdata`
+    saved, or through that command's prompt where none is saved.
 
-    Where the directory of either Level 2 file lacks a pass that began
-    before the newest release the repository has published, read through
-    `gh`, it first downloads the release's tar of that file's passes, or
-    each of its pieces, checks each against the SHA-256 digest GitHub lists
-    for it, and moves each part it holds of a pass the directory lacks into
-    place, printing the release, how long ago it was published, and how
-    many passes it seeded, or why it seeded none. It seeds only a directory
-    holding nothing yet or recording the same fetch, so the seed empties
-    nothing before the answer below.
+    Where the directory of a Level 2 file lacks a pass that began before
+    the newest release the repository has published, read through `gh`,
+    it first downloads the release's tar of that file's passes, or each of
+    its pieces, checks each against the SHA-256 digest GitHub lists for it,
+    and moves each part it holds of a pass the directory lacks into place,
+    printing the release, how long ago it was published, and how many passes
+    it seeded, or why it seeded none. It seeds only a directory holding
+    nothing yet or recording the same fetch, so the seed empties nothing
+    before the answer below.
 
     For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on
     a track whose swath covers a gauge from AVISO's THREDDS catalog, taking
     the reprocessed file of a pass wherever one sits beside its forward
-    file, and requests the lines and the pixels of each within reach through
-    the server's DAP2 service with the login `tidemark login aviso` saved,
-    which only this level needs. No release carries a Level 3 pass, since
-    the project reads §3.2 of the AVISO License as keeping every Level 3
-    part out of one, so a clone reading this level fetches each pass itself.
+    file, seeds the passes its directory lacks from the release's tar of
+    them the same way, which needs no AVISO+ login, and requests the lines
+    and the pixels of each pass still missing within reach through the
+    server's DAP2 service, with the `AVISO_USERNAME` and `AVISO_PASSWORD`
+    pair where both are set and otherwise the login `tidemark login aviso`
+    saved, which only this level needs.
 
     It lists every file before it requests any pass, and where the passes
     still missing come to a gigabyte or more, it names each file's passes,
@@ -417,7 +428,7 @@ def swot(
       terminal is attached to ask at
     - A Level 2 pass has to be fetched, no login is saved, and no terminal
       is attached to type one at, or Earthdata rejects the login
-    - `l3` is named and no AVISO+ login is saved
+    - A Level 3 pass has to be fetched and no AVISO+ login is set or saved
     - A pass fails to fetch, after its file's table is written from the
       rest
 
@@ -445,6 +456,13 @@ def swot(
         mise run data:fetch:swot --threads 64
         ```
 
+        Pass `--variant` to fetch one Level 2 file alone, such as the Expert
+        file the analysis reads:
+
+        ```bash
+        mise run data:fetch:swot --variant expert
+        ```
+
         Pass `--yes` to fetch without being asked, as an unattended run
         does:
 
@@ -462,8 +480,11 @@ def swot(
         )
         return 1
 
-    listings = {Level.L2: partial(level2, threads), Level.L3: partial(level3, threads)}
-    listed   = [
+    listings = {
+        Level.L2 : partial(level2, threads, variant),
+        Level.L3 : partial(level3, threads)
+    }
+    listed = [
         plan
         for level in Level
         if level in (levels or (Level.L2,))
@@ -578,19 +599,22 @@ def fetched(plan: Planned) -> int | str:
     return tally.line
 
 
-def level2(threads: int | None) -> Iterator[Planned | int]:
+def level2(threads: int | None, variant: Variant | None) -> Iterator[Planned | int]:
     """
     Lists every pass of PO.DAAC's SWOT Level 2 product within reach of a
-    gauge, first in the file the settings name and then in the Unsmoothed
-    file, whose samples take their corrections from the Expert parts, which
-    `swot` runs for `l2`, seeding each file from the newest release first,
-    as `Subset.seeded` sets out, and printing the line the seed prints.
+    gauge in the file `variant` names, or where it names none, first in the
+    file the settings name and then in the Unsmoothed file, whose samples
+    take their corrections from the Expert parts, which `swot` runs for
+    `l2`, seeding each file from the newest release first, as `Parts.seeded`
+    sets out, and printing the line the seed prints.
 
     Yields:
         The plan of each file, or 1 for a file Earthdata lists no pass of,
         where each plan logs in to NASA Earthdata at most once across both.
     """
-    variants = dict.fromkeys([PipelineConfig().collection_variant, Variant.UNSMOOTHED])
+    variants = (variant,) if variant else dict.fromkeys(
+        [PipelineConfig().collection_variant, Variant.UNSMOOTHED]
+    )
 
     @cache
     def login():
@@ -621,22 +645,22 @@ def level2(threads: int | None) -> Iterator[Planned | int]:
 
 def level3(threads: int | None) -> Iterator[Planned | int]:
     """
-    Lists every pass of AVISO's SWOT Level 3 Unsmoothed product on a track
-    whose swath covers a gauge, which `swot` runs for `l3`, to be fetched
-    `threads` requests at once, or one for each pass where `threads` is
-    `None`.
+    Lists every pass of AVISO's SWOT Level 3 Unsmoothed product on a
+    track whose swath covers a gauge, which `swot` runs for `l3`, seeding
+    the passes the directory lacks from the newest release first, as
+    `Parts.seeded` sets out, and printing the line the seed prints, to be
+    fetched `threads` requests at once, or one for each pass where `threads`
+    is `None`.
 
     Yields:
         The plan of the file, or 1 where the catalog lists no pass or does
         not answer.
 
     Raises:
-        Refused: When no AVISO+ login is saved.
+        SystemExit: With status 1, once the line naming the missing login
+                    is printed, where a pass is still missing after the seed
+                    and no AVISO+ login is set or saved.
     """
-    with logging_in(AvisoLogin) as login:
-        if login.saved() is None:
-            raise login.refused(f"No AVISO+ login is saved in {login.entry()}.")
-
     subset = AvisoSubset.over()
 
     try:
@@ -656,4 +680,11 @@ def level3(threads: int | None) -> Iterator[Planned | int]:
         yield 1
         return
 
-    yield Planned(subset.absent(listing), listing, None, subset, threads)
+    if line := subset.seeded(listing):
+        cli().console.print(line)
+
+    if (absent := subset.absent(listing)) and AvisoLogin.supplied() is None:
+        with logging_in(AvisoLogin) as login:
+            raise login.refused(f"{login.missing()}.")
+
+    yield Planned(absent, listing, None, subset, threads)

@@ -2,11 +2,13 @@
 Pins the release a fetch seeds from and the tars it carries, covering what
 `gh release view` reads and the line each refusal names, how long ago a
 release reads as published, the digest check and the staging directory a
-download unpacks in, and the bytes and the names a tar is written with,
-beside the numbered pieces it is written across and read back from.
+download unpacks in, the bytes and the names a tar is written with and the
+credits it opens on, beside the numbered pieces it is written across and
+read back from one at a time.
 """
 
-from common.releases import Releasing, tarred
+from collections.abc import Iterator
+from common.releases import CREDIT, Releasing, tarred
 from datetime        import UTC, datetime
 from hashlib         import sha256
 from numpy.random    import default_rng
@@ -16,7 +18,7 @@ from pytest          import MonkeyPatch, fixture, mark, param, raises
 from tarfile         import OutsideDestinationError, TarInfo, open as opened
 
 from tidemark.storage.exceptions import Unseeded
-from tidemark.storage.releases   import Asset, Pack, Pieces, Release
+from tidemark.storage.releases   import Asset, Credit, Joined, Pack, Pieces, Release
 
 
 @fixture
@@ -58,15 +60,46 @@ def test_an_asset_reading_otherwise_than_its_listed_digest_is_refused(
         Asset(digest=digest, name="coops.tar.zst").check(downloaded)
 
 
-def test_a_seed_where_gh_cannot_run_names_why(monkeypatch: MonkeyPatch, tmp_path: Path):
+def test_a_joined_stream_reads_each_file_in_turn_and_removes_it_once_read(
+    tmp_path: Path
+):
     """
-    Asserts that a machine whose path holds no `gh` stops the seed naming
-    why `gh` could not run.
+    Asserts that a stream joining three files takes no file before its first
+    read, reads their bytes in order as one, takes each file only once the
+    one before it is read to its end and removed, and leaves the file it was
+    reading in place where it is closed partway.
     """
-    monkeypatch.setenv("PATH", str(tmp_path))
+    paths = [tmp_path / f"coops.tar.zst.{piece}" for piece in (1, 2, 3)]
+    asked = []
 
-    with raises(Unseeded, match=r"^gh could not run \("):
-        Release.newest()
+    for path, data in zip(paths, (b"abc", b"de", b"f"), strict=True):
+        path.write_bytes(data)
+
+    def given() -> Iterator[Path]:
+        """
+        Yields each file, recording which of them remain each time one is
+        asked for.
+        """
+        for path in paths:
+            asked.append(sorted(each.name for each in tmp_path.iterdir()))
+            yield path
+
+    with Joined(given()) as stream:
+        unread   = list(asked)
+        readable = stream.readable()
+        read     = stream.read()
+
+    with Joined(iter([paths[0]])) as partway:
+        paths[0].write_bytes(b"abc")
+        partway.read(1)
+
+    assert (unread, readable, read) == ([], True, b"abcdef")
+    assert asked == [
+        ["coops.tar.zst.1", "coops.tar.zst.2", "coops.tar.zst.3"],
+        ["coops.tar.zst.2", "coops.tar.zst.3"],
+        ["coops.tar.zst.3"]
+    ]
+    assert [path.name for path in tmp_path.iterdir()] == ["coops.tar.zst.1"]
 
 
 @mark.parametrize(
@@ -122,42 +155,33 @@ def test_a_release_names_how_many_days_ago_it_was_published(
     assert Release.newest().named == f"release 0.4.0, published {ago}"
 
 
-def test_a_tar_holds_each_file_under_its_path_below_data_in_the_same_bytes_each_time(
-    station  : Path,
-    tmp_path : Path
+def test_a_release_downloads_each_file_only_as_the_reader_takes_it(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    station     : Path,
+    tmp_path    : Path
 ):
     """
-    Asserts that a tar holds each file under its path below the store's
-    root, in the order of those paths, with no time, owner, or group of its
-    own, and with mode `0o644` whatever mode the file holds, so packing the
-    same files again writes the same bytes.
+    Asserts that the files of a tar in pieces are downloaded through `gh
+    release download` one for each file the reader takes, none before the
+    first is taken, each once it reads as its listed digest.
     """
-    (station / "means.parquet").chmod(0o755)
-    (first,) = tarred(
-        Pack.COOPS,
-        station,
-        directory = tmp_path / "first",
-        root      = tmp_path / "data"
-    )
+    monkeypatch.setattr(Release, "largest", 64)
+    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    process = released(carried={Pack.COOPS: written})
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    files = Release.newest().downloaded(staging, [path.name for path in written])
 
-    for file in station.iterdir():
-        utime(file, (0, datetime.now(UTC).timestamp()))
+    def downloads() -> int:
+        """
+        Counts the downloads `gh` has been asked for.
+        """
+        return sum(call[:3] == ["gh", "release", "download"] for call in process.calls)
 
-    (again,) = tarred(
-        Pack.COOPS,
-        station,
-        directory = tmp_path / "again",
-        root      = tmp_path / "data"
-    )
+    taken = [downloads(), next(files).name, downloads(), next(files).name, downloads()]
 
-    with opened(first, "r:zst") as tar:
-        entries = [(entry.name, entry.mtime, entry.uid, entry.mode) for entry in tar]
-
-    assert entries == [
-        ("gauges/NWLON_8418150/manifest.json", 0, 0, 0o644),
-        ("gauges/NWLON_8418150/means.parquet", 0, 0, 0o644)
-    ]
-    assert first.read_bytes() == again.read_bytes()
+    assert taken == [0, written[0].name, 1, written[1].name, 2]
 
 
 @mark.parametrize(
@@ -197,54 +221,64 @@ def test_a_release_gh_refuses_names_the_first_line_it_answered(
     assert str(stopped.value) == line
 
 
-def test_a_tar_of_the_largest_file_github_attaches_is_written_whole(
-    monkeypatch : MonkeyPatch,
-    station     : Path,
-    tmp_path    : Path
+def test_a_seed_where_gh_cannot_run_names_why(monkeypatch: MonkeyPatch, tmp_path: Path):
+    """
+    Asserts that a machine whose path holds no `gh` stops the seed naming
+    why `gh` could not run.
+    """
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    with raises(Unseeded, match=r"^gh could not run \("):
+        Release.newest()
+
+
+def test_a_tar_holds_each_file_under_its_path_below_data_in_the_same_bytes_each_time(
+    station  : Path,
+    tmp_path : Path
 ):
     """
-    Asserts that the largest file written is one byte under the 2 GiB GitHub
-    allows a release file, and that a tar of exactly that size is written
-    whole under its own name.
+    Asserts that a tar opens on the credits of its source as `CREDITS.md`
+    and then holds each file under its path below the store's root, in the
+    order of those paths, every entry with no time, owner, or group of its
+    own and with mode `0o644` whatever mode the file holds, so packing the
+    same files again writes the same bytes.
     """
-    assert Release.largest == 2 * 1024**3 - 1
+    (station / "means.parquet").chmod(0o755)
+    (first,) = tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "first",
+        root      = tmp_path / "data"
+    )
 
-    (written,) = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    monkeypatch.setattr(Release, "largest", written.stat().st_size)
+    for file in station.iterdir():
+        utime(file, (0, datetime.now(UTC).timestamp()))
 
-    assert tarred(
+    (again,) = tarred(
         Pack.COOPS,
         station,
         directory = tmp_path / "again",
         root      = tmp_path / "data"
-    ) == [tmp_path / "again" / "coops.tar.zst"]
+    )
 
+    with opened(first, "r:zst") as tar:
+        entries = [
+            (entry.name, entry.mtime, entry.uid, entry.uname, entry.mode)
+            for entry in tar
+        ]
+        credits = (
+            tar.extractfile("CREDITS.md")
+               .read()
+               .decode()
+        )
 
-def test_a_tar_past_the_largest_file_github_attaches_is_written_in_pieces(
-    monkeypatch : MonkeyPatch,
-    station     : Path,
-    tmp_path    : Path
-):
-    """
-    Asserts that a tar larger than the largest file GitHub attaches to a
-    release is written across numbered pieces, each no larger than that
-    file, which joined in order hold the bytes the whole tar holds, once
-    every piece an earlier pack left beside them is removed.
-    """
-    (whole,) = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
-    monkeypatch.setattr(Release, "largest", 64)
-    pieces = tmp_path / "pieces"
-    pieces.mkdir()
-    (pieces / "coops.tar.zst.99").write_bytes(b"stale")
-
-    written = tarred(Pack.COOPS, station, directory=pieces, root=tmp_path / "data")
-
-    assert [path.name for path in written] == [
-        f"coops.tar.zst.{count}" for count in range(1, len(written) + 1)
+    assert credits == CREDIT.text
+    assert entries == [
+        ("CREDITS.md", 0, 0, "", 0o644),
+        ("gauges/NWLON_8418150/manifest.json", 0, 0, "", 0o644),
+        ("gauges/NWLON_8418150/means.parquet", 0, 0, "", 0o644)
     ]
-    assert sorted(pieces.iterdir()) == sorted(written)
-    assert max(path.stat().st_size for path in written) <= 64 < whole.stat().st_size
-    assert b"".join(path.read_bytes() for path in written) == whole.read_bytes()
+    assert first.read_bytes() == again.read_bytes()
 
 
 @mark.parametrize(
@@ -350,72 +384,79 @@ def test_a_stream_in_pieces_opens_a_piece_only_once_a_byte_reaches_it(
     assert b"".join(path.read_bytes() for path in stream.paths) == data
 
 
-def test_an_asset_reading_as_its_listed_digest_passes(tmp_path: Path):
-    """
-    Asserts that a downloaded file whose SHA-256 digest is the one GitHub
-    lists passes the check.
-    """
-    downloaded = tmp_path / "swot-expert.tar.zst"
-    downloaded.write_bytes(b"tar")
-
-    Asset(
-        digest = f"sha256:{sha256(b'tar').hexdigest()}",
-        name   = "swot-expert.tar.zst"
-    ).check(
-        downloaded
-    )
-
-
-def test_the_newest_release_is_read_through_gh_on_the_projects_repository(
-    released : Releasing,
-    tmp_path : Path
+def test_a_tar_matches_bytes_repeated_past_the_window_zstd_keeps_by_default(
+    tmp_path: Path
 ):
     """
-    Asserts that the newest release is read through `gh release view` on the
-    repository `[project.urls]` names, holding its tag, the instant it was
-    published, and each asset beside its digest.
-    """
-    tar = tmp_path / "coops.tar.zst"
-    tar.write_bytes(b"tar")
-    process = released(carried={Pack.COOPS: [tar]})
-    release = Release.newest()
-
-    assert (release.tag, [asset.name for asset in release.assets]) == (
-        "0.4.0",
-        ["coops.tar.zst"]
-    )
-    assert release.assets[0].digest == f"sha256:{sha256(b'tar').hexdigest()}"
-    assert process.calls[0][-2:] == ["--repo", "nucapstone/tidemark"]
-
-
-def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
-    released : Releasing,
-    tmp_path : Path
-):
-    """
-    Asserts that a tar whose zstd frame closes on a checksum its content
-    does not read as, though the file reads as its listed digest, stops the
-    seed before the block runs, leaving no staging directory behind.
+    Asserts that a tar holding the same 6 MB twice, farther apart than the
+    4 MB window zstd's level 10 keeps by default, packs to little more than
+    one copy, as the 2^27-byte window `Pack.write` opens finds the repeat.
     """
     station = tmp_path / "data" / "gauges" / "NWLON_8418150"
     station.mkdir(parents=True)
-    # The tar ends within the first 128 KiB ZstdFile reads, short of its checksum.
-    (station / "means.parquet").write_bytes(default_rng(1).bytes(125_000))
+    block = default_rng(1).bytes(6_000_000)
+
+    for name in ("first.parquet", "second.parquet"):
+        (station / name).write_bytes(block)
+
     (tar,) = tarred(
         Pack.COOPS,
         station,
         directory = tmp_path / "packs",
         root      = tmp_path / "data"
     )
-    tar.write_bytes(tar.read_bytes()[:-1] + bytes([tar.read_bytes()[-1] ^ 0xFF]))
-    released(carried={Pack.COOPS: [tar]})
-    root = tmp_path / "store"
 
-    with raises(Unseeded, match="carries no whole coops.tar.zst$"):
-        with Release.newest().unpacked(Pack.COOPS, root):
-            raise AssertionError("the block ran")
+    assert tar.stat().st_size < 7_000_000
 
-    assert list(root.iterdir()) == []
+
+def test_a_tar_of_the_largest_file_github_attaches_is_written_whole(
+    monkeypatch : MonkeyPatch,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that the largest file written is one byte under the 2 GiB GitHub
+    allows a release file, and that a tar of exactly that size is written
+    whole under its own name.
+    """
+    assert Release.largest == 2 * 1024**3 - 1
+
+    (written,) = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    monkeypatch.setattr(Release, "largest", written.stat().st_size)
+
+    assert tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "again",
+        root      = tmp_path / "data"
+    ) == [tmp_path / "again" / "coops.tar.zst"]
+
+
+def test_a_tar_packed_removing_its_files_holds_each_and_leaves_none_behind(
+    station  : Path,
+    tmp_path : Path
+):
+    """
+    Asserts that a tar packed with `remove` set holds every file it was
+    given, in the same bytes a tar packed without it holds, and removes each
+    file from its directory once the tar holds it.
+    """
+    (kept,) = tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "kept",
+        root      = tmp_path / "data"
+    )
+    (removed,) = Pack.COOPS.write(
+        sorted(station.iterdir()),
+        credit    = CREDIT,
+        directory = tmp_path / "removed",
+        remove    = True,
+        root      = tmp_path / "data"
+    )
+
+    assert removed.read_bytes() == kept.read_bytes()
+    assert list(station.iterdir()) == []
 
 
 @mark.parametrize(
@@ -432,10 +473,10 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
 ):
     """
     Asserts that a release's tar, whole or in pieces, is downloaded through
-    `gh release download`, naming every file whose name begins with the
-    tar's, into a staging directory under the root given, each piece joined
-    in order, unpacked there with each file under its path below `data/`,
-    and removed once the block ends.
+    `gh release download` one file at a time, each named alone and in order,
+    into a staging directory under the root given, read there as one stream
+    and removed once read, so the directory holds what the tar unpacks, each
+    file under its path below `data/`, and nothing once the block ends.
     """
     monkeypatch.setattr(Release, "largest", largest)
     written = tarred(
@@ -444,7 +485,8 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
         directory = tmp_path,
         root      = tmp_path / "data"
     )
-    process = released(carried={Pack.COOPS: written})
+    # The downloads are registered before the block runs and read after it.
+    process = released(carried={Pack.COOPS: written})  # prose: ignore[inlinable-bindings]
     root    = tmp_path / "store"
 
     with Release.newest().unpacked(Pack.COOPS, root) as staged:
@@ -458,14 +500,17 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
     assert (min(len(written), 2), unpacked, within, list(root.iterdir())) == (
         files,
         [
-            "coops.tar.zst", "gauges/NWLON_8418150/manifest.json",
+            "CREDITS.md", "gauges/NWLON_8418150/manifest.json",
             "gauges/NWLON_8418150/means.parquet"
         ],
         True,
         []
     )
-    assert process.calls[-1][:3] == ["gh", "release", "download"]
-    assert process.calls[-1][-4:-2] == ["--pattern", "coops.tar.zst*"]
+    assert [
+        call[call.index("--pattern") + 1]
+        for call in process.calls
+        if call[:3] == ["gh", "release", "download"]
+    ] == [path.name for path in written]
 
 
 @mark.parametrize(
@@ -547,6 +592,130 @@ def test_unpacking_a_tar_the_release_lacks_or_that_differs_moves_nothing(
             raise AssertionError("the block ran")
 
     assert not any(root.iterdir())
+
+
+def test_a_tar_past_the_largest_file_github_attaches_is_written_in_pieces(
+    monkeypatch : MonkeyPatch,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that a tar larger than the largest file GitHub attaches to a
+    release is written across numbered pieces, each no larger than that
+    file, which joined in order hold the bytes the whole tar holds, once
+    every piece an earlier pack left beside them is removed.
+    """
+    (whole,) = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    monkeypatch.setattr(Release, "largest", 64)
+    pieces = tmp_path / "pieces"
+    pieces.mkdir()
+    (pieces / "coops.tar.zst.99").write_bytes(b"stale")
+
+    written = tarred(Pack.COOPS, station, directory=pieces, root=tmp_path / "data")
+
+    assert [path.name for path in written] == [
+        f"coops.tar.zst.{count}" for count in range(1, len(written) + 1)
+    ]
+    assert sorted(pieces.iterdir()) == sorted(written)
+    assert max(path.stat().st_size for path in written) <= 64 < whole.stat().st_size
+    assert b"".join(path.read_bytes() for path in written) == whole.read_bytes()
+
+
+def test_an_asset_reading_as_its_listed_digest_passes(tmp_path: Path):
+    """
+    Asserts that a downloaded file whose SHA-256 digest is the one GitHub
+    lists passes the check.
+    """
+    downloaded = tmp_path / "swot-expert.tar.zst"
+    downloaded.write_bytes(b"tar")
+
+    Asset(
+        digest = f"sha256:{sha256(b'tar').hexdigest()}",
+        name   = "swot-expert.tar.zst"
+    ).check(
+        downloaded
+    )
+
+
+def test_the_newest_release_is_read_through_gh_on_the_projects_repository(
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that the newest release is read through `gh release view` on the
+    repository `[project.urls]` names, holding its tag, the instant it was
+    published, and each asset beside its digest.
+    """
+    tar = tmp_path / "coops.tar.zst"
+    tar.write_bytes(b"tar")
+    process = released(carried={Pack.COOPS: [tar]})
+    release = Release.newest()
+
+    assert (release.tag, [asset.name for asset in release.assets]) == (
+        "0.4.0",
+        ["coops.tar.zst"]
+    )
+    assert release.assets[0].digest == f"sha256:{sha256(b'tar').hexdigest()}"
+    assert process.calls[0][-2:] == ["--repo", "nucapstone/tidemark"]
+
+
+@mark.parametrize(
+    "citation, cited",
+    [
+        param(None, [], id="no citation"),
+        param("Producer. 2025. A product. <https://doi.org/x>", [1], id="a citation")
+    ]
+)
+def test_the_credits_name_the_source_above_the_cut_the_producer_and_the_terms(
+    cited    : list[int],
+    citation : str | None
+):
+    """
+    Asserts that the credits file opens on a heading naming its source, then
+    how the fetch cut the files, who produced them, the citation where the
+    source publishes one, and the terms' address above each passage quoted
+    from them, a paragraph apiece, closing on one newline.
+    """
+    assert CREDIT.model_copy(update={"citation": citation}).text == "\n\n".join(
+        [
+            "# Credits for a test", "This tar holds what a test packed.",
+            "The data are a test's own.",
+            *[citation for _ in cited],
+            "The terms at <https://example.org/terms> read, in part:",
+            "> Use them freely."
+        ]
+    ) + "\n"
+    assert Credit.path == "CREDITS.md"
+
+
+def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that a tar whose zstd frame closes on a checksum its content
+    does not read as, though the file reads as its listed digest, stops the
+    seed before the block runs, leaving no staging directory behind.
+    """
+    station = tmp_path / "data" / "gauges" / "NWLON_8418150"
+    station.mkdir(parents=True)
+    # The tar ends within the first 128 KiB ZstdFile reads, short of its checksum.
+    (station / "means.parquet").write_bytes(default_rng(1).bytes(125_000))
+    (tar,) = tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "packs",
+        root      = tmp_path / "data"
+    )
+    tar.write_bytes(tar.read_bytes()[:-1] + bytes([tar.read_bytes()[-1] ^ 0xFF]))
+    released(carried={Pack.COOPS: [tar]})
+    root = tmp_path / "store"
+
+    with raises(Unseeded, match="carries no whole coops.tar.zst$"):
+        with Release.newest().unpacked(Pack.COOPS, root):
+            raise AssertionError("the block ran")
+
+    assert list(root.iterdir()) == []
 
 
 def test_unpacking_a_tar_naming_a_path_outside_its_staging_directory_is_refused(

@@ -250,17 +250,18 @@ def test_a_malformed_netrc_ends_the_login_before_the_prompt(
 
 def test_aviso_check_passes_a_clone_with_no_entry(thredds: MagicMock, typed: MagicMock):
     """
-    Asserts that `tidemark login aviso --check` exits zero naming the entry
-    where none is saved, since the login is optional, as only `tidemark
-    fetch swot l3` reads it, asking the server for nothing, prompting for
-    nothing, and leaving no `~/.netrc` behind.
+    Asserts that `tidemark login aviso --check` exits zero naming the
+    pair and the entry where neither is set or saved, since the login is
+    optional, as only `tidemark fetch swot l3` reads it, asking the server
+    for nothing, prompting for nothing, and leaving no `~/.netrc` behind.
     """
     result = invoke("login", "aviso", "--check")
 
     assert result.code == 0
     assert result.unwrapped == (
-        "No AVISO+ login is saved in the tds-odatis.aviso.altimetry.fr entry in "
-        "~/.netrc, which only a comparison with the SWOT Level 3 products needs"
+        "No AVISO+ login is set in the AVISO_USERNAME and AVISO_PASSWORD pair or "
+        "saved in the tds-odatis.aviso.altimetry.fr entry in ~/.netrc, which only a "
+        "comparison with the SWOT Level 3 products needs"
     )
     thredds.assert_not_called()
     typed.assert_not_called()
@@ -794,6 +795,43 @@ def test_aviso_check_asks_for_the_file_with_the_saved_entry(
     typed.assert_not_called()
 
     assert netrc(netrc_path()).hosts[AvisoLogin.host] == ("mira", "", "secret")
+
+
+@mark.parametrize(
+    "username, line",
+    [
+        param(
+            "jybbs",
+            "A login to AVISO+ as jybbs comes from the AVISO_USERNAME and "
+            "AVISO_PASSWORD pair and opens a Level 3 file",
+            id = "both set"
+        ),
+        param(
+            "",
+            "A login to AVISO+ as mira comes from the tds-odatis.aviso.altimetry.fr "
+            "entry in ~/.netrc and opens a Level 3 file",
+            id = "one empty"
+        )
+    ]
+)
+@mark.usefixtures("thredds", "typed")
+def test_aviso_check_sends_the_pair_where_both_are_set_over_the_saved_entry(
+    line        : str,
+    monkeypatch : MonkeyPatch,
+    username    : str
+):
+    """
+    Asserts that `tidemark login aviso --check` sends the `AVISO_USERNAME`
+    and `AVISO_PASSWORD` pair where both are set, ahead of the saved entry,
+    and the entry where either is empty, naming where the login comes from.
+    """
+    stored(AvisoLogin.host)
+    monkeypatch.setenv("AVISO_PASSWORD", "other")
+    monkeypatch.setenv("AVISO_USERNAME", username)
+
+    result = invoke("login", "aviso", "--check")
+
+    assert (result.code, result.unwrapped) == (0, line)
 
 
 @mark.parametrize(

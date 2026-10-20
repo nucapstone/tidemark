@@ -155,11 +155,11 @@ mise run data:fetch:gauges -- --refresh
 
 Fetches every SWOT pass within reach of a gauge in the station catalog at each level named, keeping the part of each pass within reach and writing one table of each file's samples beside its passes.
 
-For `l2`, it lists every pass of the collection the settings name through NASA Earthdata, from the first the collection holds to the newest, requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for the lines and the pixels within reach of a gauge of each variable its table reads, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. It fetches the file the settings name first, the Expert file by default, within `reach_m` of a gauge, and then the Unsmoothed file within `unsmoothed_reach_m`, whose samples take the terms of each correction from the Expert sample nearest them. Every request goes through the login `tidemark login earthdata` saved, or through that command's prompt where none is saved.
+For `l2`, it lists every pass of the collection the settings name through NASA Earthdata, from the first the collection holds to the newest, requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for the lines and the pixels within reach of a gauge of each variable its table reads, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. It fetches the file the settings name first, the Expert file by default, within `reach_m` of a gauge, and then the Unsmoothed file within `unsmoothed_reach_m`, whose samples take the terms of each correction from the Expert sample nearest them, or the one file `--variant` names alone. Every request goes through the login `tidemark login earthdata` saved, or through that command's prompt where none is saved.
 
-Where the directory of either Level 2 file lacks a pass that began before the newest release the repository has published, read through `gh`, it first downloads the release's tar of that file's passes, or each of its pieces, checks each against the SHA-256 digest GitHub lists for it, and moves each part it holds of a pass the directory lacks into place, printing the release, how long ago it was published, and how many passes it seeded, or why it seeded none. It seeds only a directory holding nothing yet or recording the same fetch, so the seed empties nothing before the answer below.
+Where the directory of a Level 2 file lacks a pass that began before the newest release the repository has published, read through `gh`, it first downloads the release's tar of that file's passes, or each of its pieces, checks each against the SHA-256 digest GitHub lists for it, and moves each part it holds of a pass the directory lacks into place, printing the release, how long ago it was published, and how many passes it seeded, or why it seeded none. It seeds only a directory holding nothing yet or recording the same fetch, so the seed empties nothing before the answer below.
 
-For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on a track whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed file of a pass wherever one sits beside its forward file, and requests the lines and the pixels of each within reach through the server's DAP2 service with the login `tidemark login aviso` saved, which only this level needs. No release carries a Level 3 pass, since the project reads §3.2 of the AVISO License as keeping every Level 3 part out of one, so a clone reading this level fetches each pass itself.
+For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on a track whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed file of a pass wherever one sits beside its forward file, seeds the passes its directory lacks from the release's tar of them the same way, which needs no AVISO+ login, and requests the lines and the pixels of each pass still missing within reach through the server's DAP2 service, with the `AVISO_USERNAME` and `AVISO_PASSWORD` pair where both are set and otherwise the login `tidemark login aviso` saved, which only this level needs.
 
 It lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it names each file's passes, their size, and the time they take, then asks at the terminal whether to fetch them, which `--yes` answers ahead of time, and empties no directory before the answer. A fetch of every file from nothing downloads about 9 GB, most of it the Level 3 passes. It refuses outright where a file provider such as iCloud Drive syncs `data/`, which would upload every pass.
 
@@ -169,7 +169,7 @@ Prints, for each file of each level, how many passes it listed, fetched, and kep
 - Earthdata lists no Level 2 pass, or AVISO's catalog no Level 3 pass, on the box around every gauge's reach, or AVISO's catalog does not answer
 - The fetch comes to a gigabyte or more, `--yes` is not set, and no terminal is attached to ask at
 - A Level 2 pass has to be fetched, no login is saved, and no terminal is attached to type one at, or Earthdata rejects the login
-- `l3` is named and no AVISO+ login is saved
+- A Level 3 pass has to be fetched and no AVISO+ login is set or saved
 - A pass fails to fetch, after its file's table is written from the rest
 
 An answer of no at the prompt fetches nothing and exits 0.
@@ -182,6 +182,7 @@ tidemark fetch swot [OPTIONS] [ARGS...]
 |---|---|---|---|
 | `LEVELS` | One of `l2`, `l3`, any number of times | Optional | *The levels to fetch, `l2` for PO.DAAC's Level 2 product and `l3` for AVISO's Level 3 Unsmoothed product, or none for `l2` alone* |
 | `--threads` | A whole number | Optional | *The most requests to PO.DAAC's OPeNDAP service or AVISO's DAP2 service in flight at once, which is one for each pass a file lacks where none is given* |
+| `--variant` | One of `basic`, `expert`, `unsmoothed`, `windwave` | Optional | *The one Level 2 file to fetch, or none for the file the settings name and then the Unsmoothed file, whose samples take their corrections from the Expert parts beside them* |
 | `--yes` | No value | Off | *Fetch without asking first, however large the fetch, which a fetch run without a terminal needs once it comes to a gigabyte* |
 
 Fetch every Level 2 pass within reach of a gauge, beside the table of their samples:
@@ -201,6 +202,12 @@ Pass `--threads` to cap how many requests are in flight at once, such as to meas
 
 ```bash
 mise run data:fetch:swot --threads 64
+```
+
+Pass `--variant` to fetch one Level 2 file alone, such as the Expert file the analysis reads:
+
+```bash
+mise run data:fetch:swot --variant expert
 ```
 
 Pass `--yes` to fetch without being asked, as an unattended run does:
@@ -230,7 +237,7 @@ tidemark login aviso [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `--check` | No value | Off | *Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional, as only `tidemark fetch swot l3` reads it. The `aviso` check in `mise doctor project` runs this mode* |
+| `--check` | No value | Off | *Reads the `AVISO_USERNAME` and `AVISO_PASSWORD` pair where both are set and otherwise the `tds-odatis.aviso.altimetry.fr` entry, without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects it or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone holding neither passes, since the login is optional, as only a Level 3 pass the newest release lacks needs it. The `aviso` check in `mise doctor project` runs this mode* |
 
 Save an AVISO+ username and password to `~/.netrc` once, so every later request for a Level 3 file authenticates without a prompt:
 
@@ -288,23 +295,24 @@ tidemark login earthdata --check
 
 ### `tidemark pack`
 
-Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each gauge source and one for each SWOT Level 2 file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
+Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each gauge source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:
 
 - `coops.tar.zst`, every NOAA station's manifest, months, and recorded monthly means
 - `erddap.tar.zst`, every other gauge's manifest and ranges
-- `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each file of PO.DAAC's Level 2 product the SWOT fetch keeps, holding that file's manifest, every pass's part, and the table of their samples
+- `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each file of PO.DAAC's Level 2 product the SWOT fetch keeps, and `swot-l3-unsmoothed.tar.zst` for AVISO's Level 3 Unsmoothed file, each holding that file's manifest, every pass's part, and the table of their samples
 
-No tar holds AVISO's Level 3 passes, which the project reads §3.2 of the AVISO License as keeping out of a release. A tar reaching the 2 GiB GitHub allows a release file is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
+Each tar opens on `CREDITS.md`, the credit its source's terms ask a copy shared onward to carry, which no seed moves into `data/`. A tar reaching the 2 GiB GitHub allows a release file is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
 Prints one line for each tar as it is written, naming how many files and bytes it holds and, for a tar written across pieces, how many it takes, and exits 1, writing no later tar, where `data/` holds no file of a source named.
 
 ```console
-tidemark pack [ARGS...]
+tidemark pack [OPTIONS] [ARGS...]
 ```
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `PACKS` | One of `coops`, `erddap`, `swot-expert`, `swot-unsmoothed`, any number of times | Optional | *The tars to write, or none for every tar* |
+| `PACKS` | One of `coops`, `erddap`, `swot-expert`, `swot-l3-unsmoothed`, `swot-unsmoothed`, any number of times | Optional | *The tars to write, or none for every tar* |
+| `--remove` | No value | Off | *Remove each file from `data/` once its tar holds it, so the disk never holds a file and its packed copy whole at once, as a runner short of disk space needs* |
 
 Pack every source's files into `data/packs/`:
 
@@ -316,6 +324,12 @@ Name the tars to write the NOAA stations' and the ERDDAP gauges' alone:
 
 ```bash
 mise run data:pack -- coops erddap
+```
+
+Pass `--remove` to pack the Unsmoothed file on a disk too small to hold it twice, as the `🌊 Data` workflow does:
+
+```bash
+mise run data:pack -- swot-unsmoothed --remove
 ```
 
 ### `tidemark run`

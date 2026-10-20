@@ -1,11 +1,12 @@
 """
 Reads the newest release the project's repository has published through
 `gh`, as `Release`, beside `Asset`, one file it carries, and `Pack`, the
-Zstandard tar a gauge source's files or one SWOT Level 2 file's travel in,
-which seeds a store from the newest release and travels in `Pieces` wherever
-it is too large for one release file. `tidemark pack`, which the `data:pack`
-task runs, writes the tars the `🌊 Data` workflow attaches to each weekly
-release, and `tidemark fetch` seeds from them.
+Zstandard tar a gauge source's files or one SWOT file's travel in, which
+seeds a store from the newest release, carries the `Credit` of its source,
+and travels in `Pieces` wherever it is too large for one release file.
+`tidemark pack`, which the `data:pack` task runs, writes the tars the `🌊
+Data` workflow attaches to each weekly release, and `tidemark fetch` seeds
+from them.
 """
 
 from collections.abc  import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
@@ -14,11 +15,10 @@ from contextlib       import contextmanager
 from datetime         import UTC, datetime
 from enum             import StrEnum, auto
 from hashlib          import file_digest
-from io               import RawIOBase
+from io               import BytesIO, RawIOBase
 from itertools        import count, takewhile
 from pathlib          import Path
 from pydantic         import AwareDatetime, BaseModel, Field
-from shutil           import copyfileobj
 from subprocess       import run
 from tarfile          import ReadError, TarInfo, open as opened
 from tempfile         import TemporaryDirectory
@@ -58,24 +58,100 @@ class Asset(BaseModel, extra="ignore", frozen=True):
             )
 
 
+class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The credit a tar carries for the source its files come from, which
+    `Pack.write` writes into the tar as `path`, a file no seed moves into
+    `data/`, declared once for each source on the record that fetches it.
+    """
+
+    path: ClassVar[str] = "CREDITS.md"
+
+    cut: str
+    """
+    How the fetch cut the files the tar holds from what the source serves.
+    """
+
+    producer: str
+    """
+    Who produced the data and who distributes them, as the source names
+    them.
+    """
+
+    quoted: tuple[str, ...]
+    """
+    Each passage of the source's terms a copy shared onward keeps, quoted
+    as the terms state it.
+    """
+
+    source: str
+    """
+    The source, as the file's heading names it.
+    """
+
+    terms: str
+    """
+    The address the source publishes its terms at.
+    """
+
+    citation: str | None = None
+    """
+    The product's citation, closing on its DOI, where the source publishes
+    one.
+    """
+
+    @property
+    def entry(self) -> tuple[TarInfo, BytesIO]:
+        """
+        Builds the tar entry of the credits file, `path` holding `text`,
+        with no time, owner, or group of its own, beside the stream of its
+        bytes.
+        """
+        text      = self.text.encode()
+        info      = TarInfo(self.path)
+        info.size = len(text)
+
+        return info, BytesIO(text)
+
+    @property
+    def text(self) -> str:
+        """
+        Writes the credits file as Markdown, its heading naming the source
+        above how the fetch cut the files, who produced them, the citation,
+        and each passage of the terms quoted beneath their address.
+        """
+        return "\n\n".join(
+            [
+                f"# Credits for {self.source}",
+                self.cut, self.producer,
+                *filter(None, [self.citation]),
+                f"The terms at <{self.terms}> read, in part:",
+                *(f"> {passage}" for passage in self.quoted)
+            ]
+        ) + "\n"
+
+
 class Pack(StrEnum):
     """
     The tar a release carries for each source a fetch reads, named for the
     service its files come from, and for the SWOT passes, one for each file
-    of PO.DAAC's Level 2 product the fetch keeps, holding each file under
-    its path below `data/`.
+    of PO.DAAC's Level 2 product the fetch keeps and one for AVISO's Level 3
+    Unsmoothed file, holding each file under its path below `data/`.
 
-    No tar holds a pass of AVISO's Level 3 product, since the project reads
-    §3.2 of the AVISO License, which forbids sharing its original files
-    unmodified through a platform meant for onward mass distribution without
-    the written authorization of CNES, as keeping every Level 3 part out of
-    a release, so a clone fetches those passes itself.
+    A Level 3 part holds only the lines and the pixels of a pass within
+    reach of a gauge and the variables the tables read, which the project
+    reads as a Value-Added Product, modified from the product while keeping
+    its data structure (§1c of the AVISO License), and the samples table
+    as a Derivative Work, keeping no such structure (§1d). §3.2 restricts
+    sharing the original, unmodified files alone, so a release carries both,
+    each credited as §3.1 asks.
     """
 
-    COOPS           = auto()
-    ERDDAP          = auto()
-    SWOT_EXPERT     = "swot-expert"
-    SWOT_UNSMOOTHED = "swot-unsmoothed"
+    COOPS              = auto()
+    ERDDAP             = auto()
+    SWOT_EXPERT        = "swot-expert"
+    SWOT_L3_UNSMOOTHED = "swot-l3-unsmoothed"
+    SWOT_UNSMOOTHED    = "swot-unsmoothed"
 
     @property
     def asset(self) -> str:
@@ -92,10 +168,15 @@ class Pack(StrEnum):
         `NOAA month` and `NOAA months`.
         """
         return {
-            Pack.COOPS           : ("NOAA month", "NOAA months"),
-            Pack.ERDDAP          : ("ERDDAP range", "ERDDAP ranges"),
-            Pack.SWOT_EXPERT     : ("Level 2 Expert pass", "Level 2 Expert passes"),
-            Pack.SWOT_UNSMOOTHED : (
+            Pack.COOPS       : ("NOAA month", "NOAA months"),
+            Pack.ERDDAP      : ("ERDDAP range", "ERDDAP ranges"),
+            Pack.SWOT_EXPERT : ("Level 2 Expert pass", "Level 2 Expert passes"),
+
+            Pack.SWOT_L3_UNSMOOTHED: (
+                "Level 3 Unsmoothed pass", "Level 3 Unsmoothed passes"
+            ),
+
+            Pack.SWOT_UNSMOOTHED: (
                 "Level 2 Unsmoothed pass", "Level 2 Unsmoothed passes"
             )
         }[self]
@@ -200,16 +281,20 @@ class Pack(StrEnum):
         self,
         files     : Iterable[Path],
         *,
+        credit    : Credit,
         directory : Path,
-        root      : Path
+        root      : Path,
+        remove    : bool = False
     ) -> list[Path]:
         """
         Removes every file an earlier pack of the tar left in `directory`,
-        then packs `files` into the tar named `asset` there, each under its
-        path below `root` and in the order of those paths. A tar reaching
-        the 2 GiB GitHub allows a release file is written across numbered
-        pieces, as `Pieces` sets out. The tar's zstd frame closes on the
-        checksum of its content, which `Release.unpacked` reads.
+        then packs into the tar named `asset` there the text of `credit`
+        as `Credit.path`, followed by `files`, each under its path below
+        `root` and in the order of those paths, removing each file once
+        the tar holds it where `remove` is set. A tar reaching the 2 GiB
+        GitHub allows a release file is written across numbered pieces, as
+        `Pieces` sets out. The tar's zstd frame closes on the checksum of
+        its content, which `Release.unpacked` reads.
 
         Returns:
             The tar, or its pieces in order.
@@ -220,21 +305,29 @@ class Pack(StrEnum):
             stale.unlink()
 
         with Pieces(path=directory / self.asset, size=Release.largest) as written:
-            # Level 10 packs the ERDDAP gauges 12% smaller than zstd's default of 3.
+            # Level 10 packs the ERDDAP gauges 12% smaller than zstd's default of 3,
+            # and a 2^27-byte window is the largest zstd's default reader opens.
             with opened(
                 fileobj = written,
                 mode    = "w:zst",
                 options = {
-                    CompressionParameter.checksum_flag     : True,
-                    CompressionParameter.compression_level : 10
+                    CompressionParameter.checksum_flag                 : True,
+                    CompressionParameter.compression_level             : 10,
+                    CompressionParameter.enable_long_distance_matching : True,
+                    CompressionParameter.window_log: 27
                 }
             ) as tar:
+                tar.addfile(*credit.entry)
+
                 for file in sorted(files):
                     tar.add(
                         file,
                         arcname = file.relative_to(root),
                         filter  = self.normalized
                     )
+
+                    if remove:
+                        file.unlink()
 
         return written.paths
 
@@ -270,6 +363,34 @@ class Release(BaseModel, extra="ignore", frozen=True):
         ago  = "today" if not days else f"{days} {'day' if days == 1 else 'days'} ago"
 
         return f"release {self.tag}, published {ago}"
+
+    def downloaded(self, directory: Path, names: Iterable[str]) -> Iterator[Path]:
+        """
+        Downloads each file of `names` the release carries through `gh
+        release download` into `directory`, one at a time, so a file is
+        downloaded only once the reader has taken the one before, and checks
+        each against the digest GitHub lists.
+
+        Yields:
+            Each file, once it reads as its listed digest.
+
+        Raises:
+            Unseeded: When `gh` fails to download a file, as `gh` sets out,
+                      or a file differs from its listed digest.
+        """
+        for name in names:
+            self.gh(
+                "release",
+                "download",
+                self.tag,
+                "--dir",
+                str(directory),
+                "--pattern",
+                name
+            )
+            self.carried[name].check(directory / name)
+
+            yield directory / name
 
     @classmethod
     def gh(cls, *arguments: str) -> str:
@@ -324,24 +445,25 @@ class Release(BaseModel, extra="ignore", frozen=True):
     @contextmanager
     def unpacked(self, pack: Pack, root: Path) -> Iterator[Path]:
         """
-        Downloads the release's tar of `pack`, or each of its pieces,
-        through `gh release download` into a staging directory under `root`,
-        and checks each against the digest GitHub lists. It then joins
-        the pieces as `Pieces.joined` sets out and unpacks the tar there,
-        reading its zstd frame to the end, and removes the directory once
-        the block ends, however it ends.
+        Unpacks the release's tar of `pack` into a staging directory under
+        `root`, reading the tar, or each of its pieces in order, as one
+        stream, where each file is downloaded and checked as `downloaded`
+        sets out and removed once it is read, so the directory holds at
+        most one of them beside what the tar unpacks. It reads the tar's
+        zstd frame to the end and removes the directory once the block ends,
+        however it ends.
 
         Yields:
             The staging directory, holding each file of the tar under its
             path below `data/`.
 
         Raises:
-            Unseeded: When the release carries no tar of `pack`, `gh` fails
-                      to download it, as `gh` sets out, a digest differs
-                      from the listed one, or the joined tar ends early
-                      or differs from the checksum its frame closes on, as
-                      where the release holds some of its pieces or pieces
-                      of two packs.
+            Unseeded: When the release carries no tar of `pack`, a file
+                      cannot be downloaded or differs from its listed
+                      digest, as `downloaded` sets out, or the tar ends
+                      early or differs from the checksum its frame closes
+                      on, as where the release holds some of its pieces or
+                      pieces of two packs.
         """
         if not (pieces := pack.pieces(self.carried)):
             raise Unseeded(f"{self.named}, carries no {pack.asset}")
@@ -350,27 +472,13 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
         with TemporaryDirectory(dir=root, prefix=".seed-") as staging:
             staged = Path(staging)
-            self.gh(
-                "release",
-                "download",
-                self.tag,
-                "--dir",
-                staging,
-                "--pattern",
-                f"{pack.asset}*"
-            )
-
-            for name in pieces:
-                self.carried[name].check(staged / name)
-
-            joined = Pieces.joined(
-                into   = staged / pack.asset,
-                pieces = [staged / name for name in pieces]
-            )
 
             try:
-                with ZstdFile(joined) as whole:
-                    with opened(fileobj=whole, mode="r:") as tar:
+                with (
+                    Joined(self.downloaded(staged, pieces)) as stream,
+                    ZstdFile(stream) as whole
+                ):
+                    with opened(fileobj=whole, mode="r|") as tar:
                         tar.extractall(staged, filter="data")
                     # The checksum ends the frame, past the tar's last block.
                     whole.read()
@@ -380,6 +488,62 @@ class Release(BaseModel, extra="ignore", frozen=True):
                 ) from error
 
             yield staged
+
+
+class Joined(RawIOBase):
+    """
+    A stream reading each file `paths` yields in turn as one, such as a tar
+    and each piece `Pieces` wrote it across, removing each file once it is
+    read to its end.
+    """
+
+    def __init__(self, paths: Iterator[Path]):
+        """
+        Opens the stream, which takes no file from `paths` before the first
+        read.
+        """
+        super().__init__()
+        self.paths : Iterator[Path]  = paths
+        self.piece : BinaryIO | None = None
+
+    def close(self):
+        """
+        Closes the file being read, leaving it in place.
+        """
+        if not self.closed and self.piece is not None:
+            self.piece.close()
+
+        super().close()
+
+    def readable(self) -> bool:
+        """
+        Reads whether the stream takes reads, which it always does.
+        """
+        return True
+
+    def readinto(self, buffer: Buffer) -> int:
+        """
+        Reads into `buffer` from the file being read, moving on to the next
+        file `paths` yields, and removing the one before, wherever that file
+        is read to its end.
+
+        Returns:
+            How many bytes it read, which is none once `paths` yields no
+            further file.
+        """
+        while True:
+            if self.piece is None:
+                if (path := next(self.paths, None)) is None:
+                    return 0
+
+                self.piece = path.open("rb")
+
+            if read := self.piece.readinto(buffer):
+                return read
+
+            self.piece.close()
+            Path(self.piece.name).unlink()
+            self.piece = None
 
 
 class Pieces(RawIOBase):
@@ -412,26 +576,6 @@ class Pieces(RawIOBase):
                 self.paths = [self.paths[0].replace(self.path)]
 
         super().close()
-
-    @staticmethod
-    def joined(*, into: Path, pieces: Sequence[Path]) -> Path:
-        """
-        Joins `pieces` in their order into `into`, removing each piece once
-        it is copied, and leaves a lone piece already named `into` as it is.
-
-        Returns:
-            `into`, holding the whole stream.
-        """
-        if [*pieces] == [into]:
-            return into
-
-        with into.open("wb") as whole:
-            for piece in pieces:
-                with piece.open("rb") as part:
-                    copyfileobj(part, whole)
-                piece.unlink()
-
-        return into
 
     def writable(self) -> bool:
         """
