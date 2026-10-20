@@ -1,11 +1,35 @@
-import { formatHex8 }                                         from 'culori'
-import type { Declaration, RGBColor, TokenOrValue, Variable } from 'lightningcss'
+import { formatHex8 } from 'culori'
+import {
+  type Declaration, type EasingFunction, type RGBColor, type TokenOrValue, type Variable, transformStyleAttribute
+} from 'lightningcss'
 
+/**
+ * A color as `colorsIn` writes one whose alpha is nothing, which paints
+ * nothing, such as `transparent`.
+ */
+const CLEAR = /00$/u
+/**
+ * Each function a timing function is written as.
+ */
+export const CURVED = new Set(['cubic-bezier', 'linear', 'steps'])
+/**
+ * Each unit that measures a distance, which `site:lint` refuses in a sheet
+ * beside the units of a time.
+ */
+export const DISTANCES = ['px', 'rem', 'em', 'ex', 'ch', 'lh', 'vw', 'vh', 'vmin', 'vmax', 'cqi', 'cqw', 'cqh', 'cqb']
+/**
+ * Each keyword a timing function is written as.
+ */
+export const EASINGS = new Set(['ease', 'ease-in', 'ease-in-out', 'ease-out', 'linear', 'step-end', 'step-start'])
 /**
  * A length as `valuesIn` writes one, a number beside a unit that measures a
  * distance, which the parser gives a stroke width written as a bare number.
  */
-const LENGTH = /^-?[\d.]+(?:px|r?em|ex|ch|lh|vw|vh|vmin|vmax|cq[iwhb])$/u
+const LENGTH = new RegExp(String.raw`^-?[\d.]+(?:${DISTANCES.join('|')})$`, 'u')
+/**
+ * A property that places or sizes a box.
+ */
+const PLACING = /^(?:(?:max-|min-)?(?:block-size|height|inline-size|width)|bottom|left|right|top|transform(?:-origin)?|translate)$/u
 /**
  * A length or a time of nothing, which needs no declared value.
  */
@@ -36,6 +60,39 @@ const colorsIn = (value: unknown): string[] => picked(value, node => {
     ? formatHex8({ alpha, b: b / 255, g: g / 255, mode: 'rgb', r: r / 255 })
     : undefined
 })
+
+/**
+ * A timing function as a sheet writes it, its keyword or its function, a
+ * Bézier's points to the thousandth.
+ */
+const curveOf = (easing: EasingFunction): string => {
+  if (easing.type === 'cubic-bezier') {
+    return `cubic-bezier(${[easing.x1, easing.y1, easing.x2, easing.y2].map(thousandth).join(', ')})`
+  }
+  return easing.type === 'steps' ? `steps(${easing.count})` : easing.type
+}
+
+/**
+ * Every timing function a declaration eases along, whether the parser reads it
+ * into a transition's or an animation's own fields, filling in the initial
+ * `ease` where none is written, or leaves it in a token run, as a function
+ * there or, in a transition or an animation, as a keyword, a fallback inside a
+ * `var()` among them.
+ */
+const curvesIn = (setting: Declaration): string[] => {
+  if (setting.property === 'transition-timing-function' || setting.property === 'animation-timing-function') {
+    return setting.value.map(curveOf)
+  }
+  const timed = /^(?:animation|transition)/u.test(nameOf(setting))
+  return [
+    ...picked(setting.value, ({ timingFunction }) =>
+      timingFunction === undefined ? undefined : curveOf(timingFunction as EasingFunction)),
+    ...picked(tokensOf(setting), ({ name, type, value }) => {
+      if (typeof name === 'string' && CURVED.has(name)) return `${name}()`
+      return type === 'ident' && timed && typeof value === 'string' && EASINGS.has(value) ? value : undefined
+    })
+  ]
+}
 
 /**
  * The keyword a declaration sets where the parser types its whole value as that
@@ -148,13 +205,15 @@ export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, typ
  * One declaration a rule makes, read once, as the name the parser files it
  * under beside what its value holds, meaning the custom properties it reads,
  * its literal times, its lengths, keywords, and numeric font weights, its
- * colors, the bare numbers it holds at any depth, a percentage it sets, the
- * bare number it sets, whether it runs an animation for good, and every
- * length, stroke width, and time it writes out rather than reads.
+ * colors, its timing functions, the bare numbers it holds at any depth, a
+ * percentage it sets, the bare number it sets, whether it runs an animation
+ * for good, and every length, stroke width, time, curve, and color it writes
+ * out rather than reads.
  */
 export class Declared {
   readonly amount  : number | undefined
   readonly colors  : string[]
+  readonly curves  : string[]
   readonly keyword : string | undefined
   readonly loops   : boolean
   readonly name    : string
@@ -171,6 +230,7 @@ export class Declared {
     const shown  = (setting as { value?: { value?: { type: string, value: number } } }).value?.value
     this.amount  = amountOf(setting)
     this.colors  = colorsIn(setting.value)
+    this.curves  = curvesIn(setting)
     this.keyword = keywordOf(setting)
     this.loops   = loopsIn(setting.value)
     this.name    = nameOf(setting)
@@ -184,12 +244,30 @@ export class Declared {
   }
 
   /**
-   * Every length, stroke width, and time the declaration writes out rather
-   * than reads from a custom property, apart from a zero, which needs no
-   * declared value.
+   * Every length, stroke width, time, curve, and color the declaration writes
+   * out rather than reads from a custom property, apart from a zero and a
+   * color painting nothing, which need no declared value.
    */
   get literals(): string[] {
-    return [...this.values.filter(value => LENGTH.test(value)), ...this.times].filter(value => !ZERO.test(value))
+    return [...this.values.filter(value => LENGTH.test(value)), ...this.times]
+      .filter(value => !ZERO.test(value))
+      .concat(this.curves, this.colors.filter(color => !CLEAR.test(color)))
+  }
+
+  /**
+   * Whether the declaration places or sizes a box, a length a widget works out
+   * from what it lays out, what it measures, or what a reader sets, rather
+   * than one a declared scale holds.
+   */
+  get places(): boolean {
+    return PLACING.test(this.name)
+  }
+
+  /**
+   * Each literal the declaration writes out, beside the property writing it.
+   */
+  get written(): string[] {
+    return this.literals.map(literal => `${this.name}: ${literal}`)
   }
 
   /**
@@ -199,4 +277,16 @@ export class Declared {
   fallbacksOf(name: string): string[][] {
     return this.vars.filter(read => read.name.ident === name).map(read => readsOf(read.fallback ?? []))
   }
+}
+
+/**
+ * Every declaration a `style` attribute makes, each read once.
+ */
+export function declaredIn(attribute: string): Declared[] {
+  const read: Declared[] = []
+  transformStyleAttribute({
+    code    : Buffer.from(attribute),
+    visitor : { Declaration: setting => { read.push(new Declared(setting)) } }
+  })
+  return read
 }

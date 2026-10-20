@@ -83,3 +83,25 @@ describe('the sheer surface over the water', () => {
     for (const share of [light, dark]) expect(SERVED).toContain(`var(--tm-raised) ${share}%`)
   })
 })
+
+describe('the custom property a declared value takes', () => {
+  it.each([
+    { name: 'stroke-1.3', read: String.raw`var(--tm-stroke-1\.3)` },
+    { name: 'toronto',    read: 'var(--tm-toronto)'               }
+  ])('reads $name as $read, a point in its name escaped', ({ name, read }) => {
+    expect(palette.declared(name)).toBe(read)
+  })
+
+  it.each(palette.SCHEMES.flatMap(scheme => ROLES.map(role => ({ role, scheme }))))(
+    'reads $role under the $scheme scheme as the property of the palette color it takes there',
+    ({ role, scheme }) => {
+      const named = palette.swatchUnder(role, scheme).slice('var(--tm-'.length, -1) as palette.PaletteName
+      expect(palette.PALETTE[named]).toBe(palette.shadeOf(role, scheme))
+    }
+  )
+
+  it('reads a palette color under either scheme as its own property', () => {
+    expect(palette.SCHEMES.map(scheme => palette.swatchUnder('toronto', scheme)))
+      .toStrictEqual(palette.SCHEMES.map(() => 'var(--tm-toronto)'))
+  })
+})

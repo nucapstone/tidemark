@@ -1,13 +1,8 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
-import { h }                      from 'vue'
-import { renderToString }         from 'vue/server-renderer'
-
-import values from '../../../../lib/rendered/values.json' with { type: 'json' }
 
 import * as faces        from '../../../../lib/shared/identity/faces.ts'
-import { WIDGETS }       from '../../../../lib/shared/identity/schemas.ts'
 import { Faces, SAMPLE } from '../../../../theme/components/identity/faces.ts'
 import { test }          from '../../../common/mounting.ts'
 
@@ -78,10 +73,8 @@ describe('the faces widget’s look', () => {
     expect(ringed()).toStrictEqual(faces.ORDER.map((_, index) => index === 0))
   })
 
-  // The page's own document drops a size it cannot compute, so the size is read as the server writes it.
-  test('sets the sample at a type size the site declares, shrinking with the card below it', async () => {
-    const { fit, size } = WIDGETS.faces
-    expect(await renderToString(h(Faces))).toContain(`font-size:min(var(--tm-text-${size}), ${fit}cqi)`)
-    expect(values.sizes).toContain(size)
+  test('sets the sample at the type size the site declares for it, which shrinks with the card', () => {
+    const sample = placed().find<HTMLParagraphElement>('.tm-stack-layer:not([inert]) p')
+    expect([sample.classes('text-fit-sample'), sample.element.style.fontSize]).toStrictEqual([true, ''])
   })
 })

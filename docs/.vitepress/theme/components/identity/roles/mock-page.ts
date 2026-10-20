@@ -64,11 +64,16 @@ const body = ({ ground, words }: Painter): VNode => ground('surface', 'tm-mock-m
 ])
 
 /**
- * The stroke one of the water's lines takes, as the front page draws it.
+ * The stroke one of the water's lines takes, as the front page draws it, at the
+ * stroke weight the site declares for its width.
  */
 function inked(index: number): Record<string, string> {
   const ink = inkAt(index)
-  return { opacity: String(ink.opacity), stroke: palette.swatch(ink.stroke), strokeWidth: `${ink.width}px` }
+  return {
+    opacity     : String(ink.opacity),
+    stroke      : palette.swatch(ink.stroke),
+    strokeWidth : palette.declared(`stroke-${ink.width}`)
+  }
 }
 
 /**

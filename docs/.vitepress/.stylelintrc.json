@@ -8,8 +8,21 @@
     ],
 
     "rules": {
-        "color-no-hex"                 : true,
-        "no-unknown-custom-properties" : true,
+        "color-named"  : "never",
+        "color-no-hex" : true,
+        "no-unknown-custom-properties": true,
+
+        "declaration-property-value-disallowed-list": {
+            "/^(?:animation|transition)(?:-timing-function)?$/": [
+                "/(?:^|[\\s,])(?:ease(?:-in|-out|-in-out)?|linear|step-end|step-start)(?:$|[\\s,])/"
+            ],
+            "font": ["/\\/\\s*[\\d.]+(?:$|\\s)/"]
+        },
+
+        "function-disallowed-list": [
+            "color", "cubic-bezier", "hsl", "hsla", "hwb", "lab", "lch",
+            "linear", "oklab", "oklch", "rgb", "rgba", "steps"
+        ],
 
         "scale-unlimited/declaration-strict-value": [
             [
@@ -28,7 +41,9 @@
                 "box-shadow"
             ],
             {
-                "ignoreValues": [
+                "expandShorthand" : true,
+                "recurseLonghand" : true,
+                "ignoreValues"    : [
                     "0", "auto", "currentColor", "inherit", "initial",
                     "none", "normal", "transparent", "unset"
                 ]
@@ -36,7 +51,10 @@
         ],
 
         "unit-disallowed-list": [
-            ["px", "rem", "em", "ms", "s"],
+            [
+                "px", "rem", "em", "ex", "ch", "lh", "vw", "vh",
+                "vmin", "vmax", "cqi", "cqw", "cqh", "cqb", "ms", "s"
+            ],
             {"ignoreMediaFeatureNames": {"rem": ["width"]}}
         ]
     }

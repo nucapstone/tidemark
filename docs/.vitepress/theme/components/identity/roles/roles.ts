@@ -79,7 +79,7 @@ const kindOf = (role: Role): string =>
  */
 const line = (role: Role, scheme: palette.Scheme): VNode => h('div', {
   class : 'tm-roles-line',
-  style : { '--tm-roles-edge': palette.shadeOf(WIDGETS.roles.marker.hue, scheme) }
+  style : { '--tm-roles-edge': palette.swatchUnder(WIDGETS.roles.marker.hue, scheme) }
 }, [
   h('span', { class: 'tm-caps' }, scheme),
   h('span', { class: 'tm-roles-sample', style: palette.scopedTo(scheme) }, [sample(role)]),

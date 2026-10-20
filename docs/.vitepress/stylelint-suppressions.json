@@ -1,18 +1,21 @@
 {
   "docs/.vitepress/theme/styles/controls.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 44
+      "count": 51
     },
     "no-unknown-custom-properties": {
       "count": 4
     },
     "unit-disallowed-list": {
-      "count": 97
+      "count": 98
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 3
     }
   },
   "docs/.vitepress/theme/styles/motion.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 3
+      "count": 4
     },
     "unit-disallowed-list": {
       "count": 12
@@ -20,24 +23,27 @@
   },
   "docs/.vitepress/theme/styles/openings.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 28
+      "count": 30
     },
     "no-unknown-custom-properties": {
       "count": 5
     },
     "unit-disallowed-list": {
-      "count": 41
+      "count": 45
     }
   },
   "docs/.vitepress/theme/styles/page.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 21
+      "count": 24
     },
     "no-unknown-custom-properties": {
       "count": 5
     },
     "unit-disallowed-list": {
       "count": 38
+    },
+    "function-disallowed-list": {
+      "count": 1
     }
   },
   "docs/.vitepress/theme/styles/tokens.css": {
@@ -47,45 +53,54 @@
   },
   "docs/.vitepress/theme/styles/command/line.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 52
+      "count": 58
     },
     "no-unknown-custom-properties": {
       "count": 3
     },
     "unit-disallowed-list": {
-      "count": 109
+      "count": 113
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 3
     }
   },
   "docs/.vitepress/theme/styles/analysis/graph.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 57
+      "count": 64
     },
     "no-unknown-custom-properties": {
       "count": 19
     },
     "unit-disallowed-list": {
-      "count": 86
+      "count": 87
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 3
     }
   },
   "docs/.vitepress/theme/styles/analysis/promises.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 26
+      "count": 28
     },
     "no-unknown-custom-properties": {
       "count": 4
     },
     "unit-disallowed-list": {
       "count": 53
+    },
+    "function-disallowed-list": {
+      "count": 2
     }
   },
   "docs/.vitepress/theme/styles/front/contours.css": {
     "unit-disallowed-list": {
-      "count": 1
+      "count": 2
     }
   },
   "docs/.vitepress/theme/styles/front/cycle.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 25
+      "count": 27
     },
     "color-no-hex": {
       "count": 2
@@ -95,6 +110,9 @@
     },
     "unit-disallowed-list": {
       "count": 56
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
     }
   },
   "docs/.vitepress/theme/styles/front/hero.css": {
@@ -102,23 +120,26 @@
       "count": 3
     },
     "unit-disallowed-list": {
-      "count": 7
+      "count": 10
     }
   },
   "docs/.vitepress/theme/styles/front/inputs.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 11
+      "count": 12
     },
     "no-unknown-custom-properties": {
       "count": 1
     },
     "unit-disallowed-list": {
       "count": 22
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
     }
   },
   "docs/.vitepress/theme/styles/front/reading-order.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 47
+      "count": 53
     },
     "color-no-hex": {
       "count": 2
@@ -127,7 +148,10 @@
       "count": 18
     },
     "unit-disallowed-list": {
-      "count": 73
+      "count": 87
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 5
     }
   },
   "docs/.vitepress/theme/styles/front/strip.css": {
@@ -141,12 +165,12 @@
       "count": 3
     },
     "unit-disallowed-list": {
-      "count": 38
+      "count": 41
     }
   },
   "docs/.vitepress/theme/styles/front/team.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 12
+      "count": 14
     },
     "no-unknown-custom-properties": {
       "count": 1
@@ -163,23 +187,29 @@
       "count": 1
     },
     "unit-disallowed-list": {
-      "count": 27
+      "count": 28
     }
   },
   "docs/.vitepress/theme/styles/gauges/lanes.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 57
+      "count": 66
     },
     "unit-disallowed-list": {
       "count": 96
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 2
+    },
+    "function-disallowed-list": {
+      "count": 1
     }
   },
   "docs/.vitepress/theme/styles/glossary/term.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 7
+      "count": 8
     },
     "unit-disallowed-list": {
-      "count": 15
+      "count": 16
     }
   },
   "docs/.vitepress/theme/styles/network/anchors.css": {
@@ -192,7 +222,7 @@
   },
   "docs/.vitepress/theme/styles/network/ways.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 5
+      "count": 12
     },
     "color-no-hex": {
       "count": 1
@@ -202,44 +232,68 @@
     },
     "unit-disallowed-list": {
       "count": 21
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 2
     }
   },
   "docs/.vitepress/theme/styles/identity/emblems.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 45
+      "count": 48
     },
     "no-unknown-custom-properties": {
       "count": 4
     },
     "unit-disallowed-list": {
       "count": 86
+    },
+    "color-named": {
+      "count": 2
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 5
+    },
+    "function-disallowed-list": {
+      "count": 1
     }
   },
   "docs/.vitepress/theme/styles/identity/palette.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 50
+      "count": 55
     },
     "no-unknown-custom-properties": {
       "count": 11
     },
     "unit-disallowed-list": {
       "count": 89
+    },
+    "color-named": {
+      "count": 2
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 2
     }
   },
   "docs/.vitepress/theme/styles/identity/roles.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 60
+      "count": 69
     },
     "no-unknown-custom-properties": {
       "count": 15
     },
     "unit-disallowed-list": {
       "count": 110
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 3
+    },
+    "function-disallowed-list": {
+      "count": 4
     }
   },
   "docs/.vitepress/theme/styles/identity/series.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 10
+      "count": 11
     },
     "no-unknown-custom-properties": {
       "count": 3
@@ -257,11 +311,14 @@
     },
     "unit-disallowed-list": {
       "count": 3
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 1
     }
   },
   "docs/.vitepress/theme/styles/orbit/not-found.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 17
+      "count": 18
     },
     "no-unknown-custom-properties": {
       "count": 8
@@ -272,7 +329,7 @@
   },
   "docs/.vitepress/theme/styles/schedule/calendar.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 49
+      "count": 62
     },
     "no-unknown-custom-properties": {
       "count": 9
@@ -283,13 +340,19 @@
   },
   "docs/.vitepress/theme/styles/schedule/ring.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 56
+      "count": 68
     },
     "no-unknown-custom-properties": {
       "count": 14
     },
     "unit-disallowed-list": {
-      "count": 97
+      "count": 98
+    },
+    "declaration-property-value-disallowed-list": {
+      "count": 3
+    },
+    "function-disallowed-list": {
+      "count": 1
     }
   }
 }

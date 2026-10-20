@@ -15,6 +15,12 @@ const everyRule = (rules: readonly Rule[]): Rule[] => rules.flatMap(rule => {
 })
 
 /**
+ * Whether `rule` is the block of the cascade layer `name`.
+ */
+const layered = (rule: Rule, name: string): rule is Extract<Rule, { type: 'layer-block' }> =>
+  rule.type === 'layer-block' && rule.value.name?.join('.') === name
+
+/**
  * A stylesheet read once, its nesting flattened, as every style rule, every
  * media rule, and every container rule it sets at any depth, each nested rule
  * read under the whole selector it resolves to.
@@ -62,14 +68,15 @@ export class Sheet {
   }
 
   /**
-   * Every length, stroke width, and time a declaration writes out rather than
-   * reads, beside the property writing it, leaving out the custom properties
-   * the site declares its values as, which is where each one is written out.
+   * Every length, stroke width, time, curve, and color a declaration writes
+   * out rather than reads, beside the property writing it, leaving out the
+   * custom properties the site declares its values as and the slots a drawing
+   * paints from, which is where each value and each color is written out.
    */
   get literals(): string[] {
     return this.rules.flatMap(rule => rule.declared)
-      .filter(declared => !declared.name.startsWith('--tm-'))
-      .flatMap(declared => declared.literals.map(literal => `${declared.name}: ${literal}`))
+      .filter(declared => !/^--t[mr]-/u.test(declared.name))
+      .flatMap(declared => declared.written)
   }
 
   /**
@@ -151,8 +158,15 @@ export class Sheet {
    * The rules the cascade layer `name` holds, as a sheet of their own.
    */
   layer(name: string): Sheet {
-    return new Sheet(this.written.flatMap(rule =>
-      rule.type === 'layer-block' && rule.value.name?.join('.') === name ? rule.value.rules : []))
+    return new Sheet(this.written.flatMap(rule => layered(rule, name) ? rule.value.rules : []))
+  }
+
+  /**
+   * Every rule but those the cascade layer `name` holds, as a sheet of their
+   * own.
+   */
+  outside(name: string): Sheet {
+    return new Sheet(this.written.filter(rule => !layered(rule, name)))
   }
 
   /**

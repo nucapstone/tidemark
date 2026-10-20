@@ -10,8 +10,12 @@ import { virtualModules } from './virtual.ts'
  * The sheet the site's utilities are built from, which sets the order of the
  * cascade layers, under its path in the configuration's folder.
  */
-const ENTRY  = 'theme/tailwind/site.css'
-const SHEETS: Readonly<Record<string, () => Promise<string> | string>> = {
+const ENTRY = 'theme/tailwind/site.css'
+
+/**
+ * Each stylesheet a module writes, under the id the build imports it by.
+ */
+export const SHEETS: Readonly<Record<string, () => Promise<string> | string>> = {
   'virtual:tidemark-faces.css'    : facesCss,
   'virtual:tidemark-letters.css'  : lettersCss,
   'virtual:tidemark-recorder.css' : themedCss

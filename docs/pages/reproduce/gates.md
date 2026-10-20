@@ -12,7 +12,7 @@ Each concern takes a row of its own, so a failure names which one broke. The row
 - The repository's own declarations, which the section below covers
 - The Python source, meaning the formatter, the linter, and the suite under coverage
 - The workflows and the shared action that installs their tools, which [zizmor](https://docs.zizmor.sh/) audits for the security faults a workflow can carry, such as a checkout that leaves the job's token for the steps after it to read
-- The site, meaning the build, the linter, the type check, the suite under coverage, the unused-code sweep, the link check, and a read of the built pages confirming every drawing takes its colors from the site's own stylesheet in both color schemes
+- The site, meaning the build, the linters, the type check, the suite under coverage, the unused-code sweep, the link check, a size budget on its scripts and stylesheets, a comparison of every page with the site its base builds, and a read of the built pages confirming every drawing takes its colors from the site's own stylesheet in both color schemes and the utilities, the drawings, and the styles a page sets take their spacing, strokes, type sizes, timing, and colors from declared values
 
 ## The Declarations Agree
 

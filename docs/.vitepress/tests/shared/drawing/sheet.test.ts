@@ -5,12 +5,11 @@ import * as paint                            from '../../../lib/shared/drawing/p
 import { standalone, themedCss }             from '../../../lib/shared/drawing/sheet.ts'
 import { CHAIN }                             from '../../../lib/shared/drawing/schemas.ts'
 import { fmt }                               from '../../../lib/shared/svg.ts'
-import { COMMITTED }                         from '../../common/drawn.ts'
+import { COMMITTED, THEMED }                 from '../../common/drawn.ts'
 import { attributeOf, carrying, elementsIn } from '../../common/markup.ts'
 import { Sheet }                             from '../../common/sheet/sheet.ts'
 
-const FILE   = await standalone(drawings.measurementChain())
-const THEMED = Sheet.read(await themedCss())
+const FILE = await standalone(drawings.measurementChain())
 
 describe('the rules the site serves', () => {
   it('reads custom properties it defines for both schemes', () => {

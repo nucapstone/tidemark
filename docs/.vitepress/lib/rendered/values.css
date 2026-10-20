@@ -89,11 +89,13 @@
   --tm-stroke-1\.15: 1.15px;
   --tm-stroke-1\.2: 1.2px;
   --tm-stroke-1\.25: 1.25px;
+  --tm-stroke-1\.3: 1.3px;
   --tm-stroke-1\.5: 1.5px;
   --tm-stroke-1\.6: 1.6px;
   --tm-stroke-1\.75: 1.75px;
   --tm-stroke-2: 2px;
   --tm-stroke-2\.25: 2.25px;
+  --tm-stroke-2\.4: 2.4px;
   --tm-stroke-2\.5: 2.5px;
   --tm-stroke-3: 3px;
   --tm-stroke-3\.25: 3.25px;
@@ -120,9 +122,11 @@
   --tm-dash-gap: 2 2.5;
   --tm-dash-track: 2 7;
   --tm-dash-unknown: 5 4;
+  --tm-fit-sample: min(var(--tm-text-27), 4.6cqi);
   --tm-tint-band: 24%;
   --tm-tint-card: 16%;
   --tm-tint-land: 38%;
+  --tm-formula: 1.21em;
   --tm-glide: cubic-bezier(0.32, 0.72, 0, 1);
   --tm-grown: 1.32;
   --tm-half: 0.2;

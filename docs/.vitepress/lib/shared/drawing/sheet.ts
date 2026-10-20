@@ -7,7 +7,7 @@ import { compile }             from 'tailwindcss'
 import values from '../../rendered/values.json' with { type: 'json' }
 
 import { FONTS, MATH } from '../identity/faces.ts'
-import { PALETTE, type PaletteName, type Scheme, swatch } from '../palette.ts'
+import { PALETTE, type PaletteName, type Scheme, declared, property, swatch } from '../palette.ts'
 import * as svg        from '../svg.ts'
 import * as paint      from './paint.ts'
 
@@ -53,41 +53,31 @@ const STANDING: Reading = { color: name => PALETTE[name], dark: 'system-dark' }
  * property the site declares it as: each declared value and each font stack.
  */
 const DECLARED: Readonly<Record<string, string>> = {
-  ...Object.fromEntries(Object.entries(values.properties)
-    .map(([name, value]) => [`--tm-${escaped(name)}`, value])),
-  ...Object.fromEntries(Object.entries(STACKS).map(([name, stack]) => [`--tm-font-${name}`, stack]))
-}
-
-/**
- * Writes `name` as a custom property's name holds it, each point escaped, since
- * a scale's step is named for the value it holds, as in `1.75`.
- */
-function escaped(name: string): string {
-  return name.replaceAll('.', String.raw`\.`)
+  ...Object.fromEntries(Object.entries(values.properties).map(([name, value]) => [property(name), value])),
+  ...Object.fromEntries(Object.entries(STACKS).map(([name, stack]) => [property(`font-${name}`), stack]))
 }
 
 /**
  * Builds the rules Tailwind writes for `classes` from the marks' utilities,
  * with the theme the declared values set, each slot as a color, each length's
  * slot as its tone, and each font stack as a font, and the root `tr` utility
- * setting each slot under each scheme for `reading` beside `declared`, the
- * values a drawing declares for itself. The rules come out flat rather than
- * nested.
+ * setting each slot under each scheme for `reading` beside `own`, the values
+ * a drawing declares for itself. The rules come out flat rather than nested.
  */
-async function sheetOf(classes: readonly string[], reading: Reading, declared = ''): Promise<string> {
+async function sheetOf(classes: readonly string[], reading: Reading, own = ''): Promise<string> {
   const slots  = (scheme: Scheme): string =>
     paint.SLOTS.map(slot => `--tr-${slot}: ${reading.color(paint.PAINTS[scheme][slot])};`).join(' ')
   const themed = [
     ...paint.SLOTS.map(slot => `--color-${slot}: ${paint.token(slot)};`),
     ...Object.entries(paint.LENGTHS).map(([length, slot]) => `--tone-${length}: ${paint.token(slot)};`),
-    ...Object.keys(STACKS).map(name => `--font-${name}: var(--tm-font-${name});`)
+    ...Object.keys(STACKS).map(name => `--font-${name}: ${declared(`font-${name}`)};`)
   ]
   const source = [
     `@import '../../rendered/theme.css';`,
     `@theme inline { --color-*: initial; ${themed.join(' ')} }`,
     `@import '../../../theme/tailwind/shapes.css';`,
     `@import './paint.css';`,
-    `@utility tr { ${declared} ${slots('light')} @variant ${reading.dark} { ${slots('dark')} } }`,
+    `@utility tr { ${own} ${slots('light')} @variant ${reading.dark} { ${slots('dark')} } }`,
     '@tailwind utilities;'
   ]
   const compiled = await compile(source.join('\n'), { base: HERE, loadStylesheet: loaded })
@@ -124,8 +114,8 @@ export async function standalone(drawing: paint.Drawing): Promise<string> {
     .flatMap(([, named]) => named!.split(' ')))]
   const read     = new Set([...(await sheetOf(classes, STANDING)).matchAll(/var\((--tm-[\w\\.-]+)\)/gu)]
     .map(([, name]) => name!))
-  const declared = [...read].toSorted().map(name => `${name}: ${DECLARED[name]};`).join(' ')
-  const sheet    = await sheetOf(classes, STANDING, declared)
+  const own      = [...read].toSorted().map(name => `${name}: ${DECLARED[name]};`).join(' ')
+  const sheet    = await sheetOf(classes, STANDING, own)
   return paint.papered(drawing, sized, [svg.el('style', {}, [`\n${sheet}`])])
 }
 
@@ -136,6 +126,6 @@ export async function standalone(drawing: paint.Drawing): Promise<string> {
  * `--tm-font-*`, which the theme's own faces fall back on.
  */
 export async function themedCss(): Promise<string> {
-  const fonts = Object.entries(FONTS).map(([name, stack]) => `--tm-font-${name}: ${stack};`).join(' ')
+  const fonts = Object.entries(FONTS).map(([name, stack]) => `${property(`font-${name}`)}: ${stack};`).join(' ')
   return `:root { ${fonts} }\n${await sheetOf(CLASSES, ON_PAGE)}`
 }

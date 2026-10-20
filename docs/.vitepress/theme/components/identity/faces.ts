@@ -2,7 +2,6 @@ import { tv } from 'tailwind-variants/lite'
 import { type VNode, defineComponent, h, mergeProps, ref } from 'vue'
 
 import * as faces     from '../../../lib/shared/identity/faces.ts'
-import { WIDGETS }    from '../../../lib/shared/identity/schemas.ts'
 import { Choice }     from '../../controls/choice.ts'
 import { Stack }      from '../../controls/stack.ts'
 import { everyValue } from '../../controls/values.ts'
@@ -10,9 +9,10 @@ import { everyValue } from '../../controls/values.ts'
 /**
  * The widget's parts, a card holding the sample over what the face sets and
  * its package, above a row of tiles, one per face, that falls into a column
- * where the widget runs narrow. A tile lifts under the pointer, and the picked
- * one takes the link's color along its top edge and a ring of the same color
- * around it.
+ * where the widget runs narrow. The sample stands at the type size the site
+ * declares for it, which shrinks with the card where the card leaves it too
+ * little room. A tile lifts under the pointer, and the picked one takes the
+ * link's color along its top edge and a ring of the same color around it.
  */
 const PARTS = tv({
   slots: {
@@ -22,7 +22,7 @@ const PARTS = tv({
     letters : 'text-24 leading-1.05',
     name    : 'flex-1 truncate text-16 leading-1.25',
     said    : 'flex flex-wrap items-center justify-between gap-x-10 gap-y-6 text-quiet',
-    sample  : 'text-ink',
+    sample  : 'text-fit-sample text-ink',
     tiles   : 'grid auto-cols-fr grid-flow-col gap-8 @max-460:grid-flow-row',
 
     tile: [
@@ -45,11 +45,6 @@ const PARTS = tv({
  * one line in every face.
  */
 export const SAMPLE = 'SWOT against Maine’s tide gauges'
-/**
- * How large the sample stands, at the declared type size where the card
- * leaves it room and shrinking with the card below that.
- */
-const SAMPLED = `min(var(--tm-text-${WIDGETS.faces.size}), ${WIDGETS.faces.fit}cqi)`
 
 /**
  * What one face sets on the site and the package the site loads it from, the
@@ -69,7 +64,7 @@ function facts(kind: faces.Kind): VNode {
 const sample = (kind: faces.Kind): VNode => h('p', {
   class : PARTS.sample(),
   key   : kind,
-  style : { fontFamily: faces.familyOf(kind), fontSize: SAMPLED }
+  style : { fontFamily: faces.familyOf(kind) }
 }, SAMPLE)
 
 /**

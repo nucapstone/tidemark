@@ -9,7 +9,9 @@ from, so each value is declared once.
 """
 
 from collections.abc import Mapping
-from pydantic        import AfterValidator, BaseModel, Field, PositiveFloat, PositiveInt, computed_field
+from pydantic        import (
+    AfterValidator, BaseModel, Field, PositiveFloat, PositiveInt, computed_field, model_validator
+)
 from typing          import Annotated, ClassVar, NamedTuple, Self
 
 from tidemark.identity.schemas import Palette, Percent
@@ -118,6 +120,31 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     How long the ring map takes to zoom in on a picked gauge and back out to
     the whole network.
     """
+
+
+class Fit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    A type size words stand at where the box they sit in leaves them room,
+    shrinking with the box's width below that, so they stay on one line.
+    """
+
+    share: PositiveFloat
+    """
+    The hundredths of the box's width the words shrink to.
+    """
+
+    size: PositiveInt | PositiveFloat
+    """
+    The declared type size in pixels the words stand at.
+    """
+
+    @property
+    def written(self) -> str:
+        """
+        Writes the size as a stylesheet reads it, the declared type size's
+        custom property capped at the share of the box's width.
+        """
+        return f"min(var(--tm-text-{escaped(f'{self.size:g}')}), {self.share:g}cqi)"
 
 
 class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -293,6 +320,21 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     How long each kind of motion runs.
     """
 
+    fits: dict[str, Fit] = {"sample": Fit(share=4.6, size=27)}
+    """
+    Each type size that shrinks with the box it sits in, under the words it
+    sets, meaning the sample the identity page sets in each face, which
+    shrinks below the card's width at which the widest face sets it on one
+    line.
+    """
+
+    formula: PositiveFloat = 1.21
+    """
+    How large KaTeX sets a formula beside the words around it, as a multiple
+    of their size, which a length's letter set among words takes so it
+    matches the same letter inside a formula.
+    """
+
     glide: tuple[float, float, float, float] = (0.32, 0.72, 0, 1)
     """
     The site's glide, the four points of the cubic Bézier every transition
@@ -380,8 +422,9 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         every default and maps each of Tailwind's theme variables onto the
         custom property holding its value, inline so a utility reads that
         property itself, the bare border, outline, and ring among them,
-        which take the hairline's stroke. A container query reads no custom
-        property, so each container width is written as its value.
+        which take the hairline's stroke, and the bare transition, which
+        eases along the glide. A container query reads no custom property,
+        so each container width is written as its value.
         """
         palette = self.palette
         timed   = dict(self.durations)
@@ -392,8 +435,12 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 ["default-border-width", "default-outline-width", "default-ring-width"],
                 "stroke-1"
             )
-            | {"ease-glide": "glide"}
+            | dict.fromkeys(
+                ["default-transition-timing-function", "ease-glide"],
+                "glide"
+            )
             | {f"shadow-{name}": name for name in self.surfaces.shadows}
+            | {f"text-fit-{name}": f"fit-{name}" for name in self.fits}
             | {f"tint-{name}": f"tint-{name}" for name in self.shapes.tints}
             | {f"transition-duration-{name}": f"time-{name}" for name in timed}
             | {
@@ -409,6 +456,16 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         )
         return ruled(declared, "@theme inline")
 
+    @model_validator(mode="after")
+    def fits_declared_sizes(self) -> Self:
+        """
+        Raises where a type size that shrinks with its box stands at a size
+        `sizes` does not declare, whose custom property it would read.
+        """
+        if loose := {fit.size for fit in self.fits.values()} - set(self.sizes):
+            raise ValueError(f"no declared type size holds {sorted(loose)}")
+        return self
+
     @computed_field
     @property
     def properties(self) -> dict[str, str]:
@@ -416,7 +473,8 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Writes the value of every custom property the site declares on its
         root, under its name after `--tm-`, meaning each palette color and
         role as `Palette.properties` writes it, each scale's steps, each
-        surface, each dash and tint the shape language reads, the glide, and
+        surface, each dash and tint the shape language reads, each type size
+        that shrinks with its box, the size of a formula, the glide, and
         each duration and pause. The dump carries it, so a committed drawing
         declares the values its rules read.
         """
@@ -430,11 +488,13 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             }
             | dict(self.surfaces)
             | {f"dash-{name}": dash for name, dash in shapes.dashes.items()}
+            | {f"fit-{name}": fit.written for name, fit in self.fits.items()}
             | {f"tint-{name}": f"{share}%" for name, share in shapes.tints.items()}
             | {
-                "glide" : self.eased,
-                "grown" : f"{shapes.grown:g}",
-                "half"  : f"{shapes.half:g}"
+                "formula" : f"{self.formula:g}em",
+                "glide"   : self.eased,
+                "grown"   : f"{shapes.grown:g}",
+                "half"    : f"{shapes.half:g}"
             }
             | {f"time-{name}": f"{ms}ms" for name, ms in self.durations}
             | {f"pause-{name}": f"{ms}ms" for name, ms in self.pauses}
@@ -453,8 +513,9 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             sizes      = [11, 11.5, 12, 13, 14, 15, 16, 20, 21, 24, 27],
             spaces     = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 24],
             strokes    = [
-                0.75, 0.9, 1, 1.15, 1.2, 1.25, 1.5, 1.6,
-                1.75, 2, 2.25, 2.5, 3, 3.25, 4, 9
+                0.75, 0.9, 1, 1.15, 1.2, 1.25,
+                1.3, 1.5, 1.6, 1.75, 2, 2.25,
+                2.4, 2.5, 3, 3.25, 4, 9
             ]
         )
 

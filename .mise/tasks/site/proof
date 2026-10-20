@@ -1,25 +1,31 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "proof"
 #MISE depends     = ["site:build"]
-#MISE description = "Check every drawing in the built site against the sheet the build serves beside it, and every utility and drawing for a length or a time no declared value supplies"
+#MISE description = "Check every drawing in the built site against the sheet the build serves beside it, and every sheet, drawing, and style a page sets for a length, a time, a curve, or a color no declared value supplies"
 #MISE dir         = "docs"
 
 node --input-type=module <<'NODE'
 import { readFileSync } from "node:fs"
 import { globSync }     from "tinyglobby"
 
-import { PLATE_MARK, SLOTS }                             from "./.vitepress/lib/shared/drawing/paint.ts"
-import { themedCss }                                     from "./.vitepress/lib/shared/drawing/sheet.ts"
-import { elementsIn, figured, marksIn, nested, stylesIn } from "./.vitepress/tests/common/markup.ts"
-import { Sheet }                                         from "./.vitepress/tests/common/sheet/sheet.ts"
+import { SHEETS }                                                   from "./.vitepress/lib/config/stylesheets.ts"
+import { PLATE_MARK, SLOTS }                                        from "./.vitepress/lib/shared/drawing/paint.ts"
+import { elementsIn, figured, marksIn, nested, styledIn, stylesIn } from "./.vitepress/tests/common/markup.ts"
+import { declaredIn }                                               from "./.vitepress/tests/common/sheet/declared.ts"
+import { Sheet }                                                    from "./.vitepress/tests/common/sheet/sheet.ts"
 
 const under = (suffix, cwd = ".vitepress/dist") => globSync(`**/*${suffix}`, { absolute: true, cwd })
   .map((file) => readFileSync(file, "utf8"))
 
-const sheet   = Sheet.read(under(".css").join(""))
-const pages   = under(".html")
-const drawn   = [await themedCss(), ...under(".svg", "pages/figures").flatMap(stylesIn)]
-const written = [sheet.layer("utilities"), ...drawn.map((css) => Sheet.read(css))].flatMap((read) => read.literals)
+const sheet     = Sheet.read(under(".css").join(""))
+const pages     = under(".html")
+const generated = await Promise.all(Object.values(SHEETS).map((write) => write()))
+const blocks    = pages.flatMap(stylesIn)
+const drawn     = [...generated, ...under(".svg", "pages/figures").flatMap(stylesIn), ...blocks]
+const written   = [sheet.outside("legacy").outside("properties"), ...drawn.map((css) => Sheet.read(css))]
+  .flatMap((read) => read.literals)
+const styled    = pages.flatMap(styledIn).flatMap(declaredIn).filter((declared) => !declared.places)
+  .flatMap((declared) => declared.written)
 
 const painted = sheet.classes
 const carried = new Set(
@@ -31,7 +37,7 @@ const faults  = []
 const loose   = [...carried].filter((name) => !painted.has(name)).toSorted()
 const unset   = SLOTS.map((slot) => `--tr-${slot}`).filter((token) => !Object.hasOwn(dark, token))
 const queried = new Set(
-  [sheet, ...pages.flatMap(stylesIn).map((css) => Sheet.read(css))].flatMap((read) => [...read.schemed])
+  [sheet, ...blocks.map((css) => Sheet.read(css))].flatMap((read) => [...read.schemed])
     .filter((name) => name === "tr" || name.startsWith("tr-"))
 )
 
@@ -45,7 +51,10 @@ if (queried.size > 0) {
   faults.push("a scheme query paints " + [...queried].join(", ") + ", which follows the desktop scheme")
 }
 if (written.length > 0) {
-  faults.push("a utility or a drawing writes " + [...new Set(written)].join(", ") + ", which no --tm-* value supplies")
+  faults.push("a sheet or a drawing writes " + [...new Set(written)].join(", ") + ", which no --tm-* value supplies")
+}
+if (styled.length > 0) {
+  faults.push("a page's style attribute writes " + [...new Set(styled)].join(", ") + ", which no --tm-* value supplies")
 }
 if (pages.some((page) => elementsIn(page).some(figured))) {
   faults.push("a page reaches a drawing through an image, which reads the desktop scheme")
@@ -59,5 +68,5 @@ if (faults.length > 0) {
   process.exit(1)
 }
 
-console.log("🪟 " + carried.size + " marks served, every one painted by the sheet beside them, and every length and time read from a declared value.")
+console.log("🪟 " + carried.size + " marks served, every one painted by the sheet beside them, and every length, time, curve, and color read from a declared value.")
 NODE

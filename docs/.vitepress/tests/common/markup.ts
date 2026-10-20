@@ -4,6 +4,12 @@ import { type AttributeNode, type ElementNode, NodeTypes, parse } from '@vue/com
 
 import { FIGURES } from '../../lib/config/figures.ts'
 
+/**
+ * The class at the root of what KaTeX sets for a formula and of what Shiki
+ * sets for highlighted code.
+ */
+const FOREIGN = new Set(['katex', 'shiki'])
+
 export interface Held {
   above : readonly ElementNode[]
   node  : ElementNode
@@ -64,6 +70,15 @@ export const partsOf = (held: readonly Held[], named: string): ElementNode[] =>
  */
 export const placed = (part: ElementNode, ...names: string[]): number[] =>
   names.map(name => Number(attributeOf(part, name)))
+
+/**
+ * The `style` attribute of every element the markup carries, leaving out each
+ * element KaTeX or Shiki sets, whose styles size a formula's glyphs and color
+ * highlighted code.
+ */
+export const styledIn = (markup: string): string[] => elementsIn(markup)
+  .filter(one => ![one.node, ...one.above].some(node => classesOf(node).some(named => FOREIGN.has(named))))
+  .flatMap(one => attributeOf(one.node, 'style') ?? [])
 
 /**
  * The text of every `<style>` the markup carries, which is a sheet of its own.

@@ -1,5 +1,6 @@
 {
-    "containers": [460],
+    "formula"    : 1.21,
+    "containers" : [460],
 
     "durations": {
         "compute" : 720,
@@ -18,6 +19,7 @@
         "zoom"    : 680
     },
 
+    "fits"     : {"sample": {"share": 4.6, "size": 27}},
     "glide"    : [0.32, 0.72, 0, 1],
     "leadings" : [1, 1.05, 1.25, 1.4, 1.55],
 
@@ -61,6 +63,8 @@
         "deep"           : "light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale))",
         "elevated"       : "light-dark(var(--tm-ground), var(--tm-dark-lift))",
         "eureka"         : "#e8c840",
+        "fit-sample"     : "min(var(--tm-text-27), 4.6cqi)",
+        "formula"        : "1.21em",
         "glide"          : "cubic-bezier(0.32, 0.72, 0, 1)",
         "grid"           : "#535353",
         "ground"         : "#f2f1ee",
@@ -128,11 +132,13 @@
         "stroke-1.15"     : "1.15px",
         "stroke-1.2"      : "1.2px",
         "stroke-1.25"     : "1.25px",
+        "stroke-1.3"      : "1.3px",
         "stroke-1.5"      : "1.5px",
         "stroke-1.6"      : "1.6px",
         "stroke-1.75"     : "1.75px",
         "stroke-2"        : "2px",
         "stroke-2.25"     : "2.25px",
+        "stroke-2.4"      : "2.4px",
         "stroke-2.5"      : "2.5px",
         "stroke-3"        : "3px",
         "stroke-3.25"     : "3.25px",
@@ -206,8 +212,9 @@
     "spaces" : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 24],
 
     "strokes": [
-        0.75, 0.9, 1, 1.15, 1.2, 1.25, 1.5, 1.6,
-        1.75, 2, 2.25, 2.5, 3, 3.25, 4, 9
+        0.75, 0.9, 1, 1.15, 1.2, 1.25,
+        1.3, 1.5, 1.6, 1.75, 2, 2.25,
+        2.4, 2.5, 3, 3.25, 4, 9
     ],
 
     "surfaces": {

@@ -1,17 +1,18 @@
 """
 Pins what the design values guarantee, meaning that each scale's custom
 properties carry the step they are named for in its unit, that a scale
-out of order is refused, that the site's stylesheet declares every value
-and takes each duration to a millisecond for a reader who prefers reduced
-motion, and that the theme Tailwind builds from clears every default and
-reads only the properties the stylesheet declares.
+out of order is refused, that a type size shrinking with its box reads a
+declared size, that the site's stylesheet declares every value and takes
+each duration to a millisecond for a reader who prefers reduced motion, and
+that the theme Tailwind builds from clears every default and reads only the
+properties the stylesheet declares.
 """
 
 from pydantic import ValidationError
 from pytest   import fixture, mark, param, raises
 from re       import findall
 
-from tidemark.identity.values import Durations, Pauses, Values, ruled
+from tidemark.identity.values import Durations, Fit, Pauses, Values, ruled
 
 SHIPPED = Values.shipped()
 
@@ -38,6 +39,8 @@ def theme() -> str:
         param("dash-datum", "8 5", id="dash"),
         param("tint-band", "24%", id="tint"),
         param("glide", "cubic-bezier(0.32, 0.72, 0, 1)", id="glide"),
+        param("fit-sample", "min(var(--tm-text-27), 4.6cqi)", id="fitted-size"),
+        param("formula", "1.21em", id="formula"),
         param("hairline", "1px solid var(--tm-rule)", id="surface"),
         param("toronto", "#5069ad", id="palette-color")
     ]
@@ -65,6 +68,30 @@ def test_a_scale_out_of_ascending_order_is_refused(steps: list[int]):
     """
     with raises(ValidationError, match=r"spaces\n.*do not ascend once each"):
         Values(**SHIPPED.model_dump(exclude={"properties"}) | {"spaces": steps})
+
+
+@mark.parametrize(
+    "size, escaped",
+    [param(27, "27", id="whole"), param(11.5, "11\\.5", id="fractional")]
+)
+def test_a_fitted_size_reads_the_declared_size_it_stands_at(size: float, escaped: str):
+    """
+    Asserts a type size that shrinks with its box reads the custom property
+    of the declared size it stands at, a point in its name escaped.
+    """
+    assert Fit(share=4, size=size).written == f"min(var(--tm-text-{escaped}), 4cqi)"
+
+
+def test_a_fitted_size_no_size_declares_is_refused():
+    """
+    Asserts a type size that shrinks with its box at a size `sizes` does not
+    declare is refused, since its custom property would read nothing.
+    """
+    with raises(ValidationError, match=r"no declared type size holds \[26\]"):
+        Values(
+            **SHIPPED.model_dump(exclude={"properties"})
+            | {"fits": {"sample": Fit(share=4.6, size=26)}}
+        )
 
 
 @mark.parametrize("model", [Durations, Pauses])
@@ -119,6 +146,12 @@ def test_reduced_motion_takes_every_duration_to_a_millisecond_and_keeps_every_pa
         param("default-border-width", "var(--tm-stroke-1)", id="bare-border"),
         param("transition-duration-fade", "var(--tm-time-fade)", id="duration"),
         param("ease-glide", "var(--tm-glide)", id="glide"),
+        param(
+            "default-transition-timing-function",
+            "var(--tm-glide)",
+            id = "bare-transition"
+        ),
+        param("text-fit-sample", "var(--tm-fit-sample)", id="fitted-size"),
         param("shadow-rise", "var(--tm-rise)", id="shadow"),
         param("color-ink", "var(--tm-ink)", id="role"),
         param("container-460", "460px", id="container-as-its-width")
