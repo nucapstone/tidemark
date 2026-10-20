@@ -290,6 +290,21 @@ def test_a_rollover_without_a_release_a_date_or_a_later_milestone_sends_nothing(
     assert not writes(fp.calls)
 
 
+@mark.usefixtures("sent")
+def test_the_next_milestone_takes_its_title_as_one_word(rolled: Roller):
+    """
+    Asserts that `--next` reads the title as one word rather than as the
+    keys of `Version`'s constructor, so `--next.version` stops the rollover
+    with the status 2 cyclopts gives a usage error. The run is a dry run
+    with every `gh` command answered, so a parse that accepted it would
+    print its plan and send nothing.
+    """
+    with raises(SystemExit) as stopped:
+        rolled("--dry-run", "--next.version", "1.0")
+
+    assert stopped.value.code == 2
+
+
 @mark.parametrize("option", ["closing", "opening"])
 @mark.parametrize(
     "text",

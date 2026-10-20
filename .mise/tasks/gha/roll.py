@@ -349,9 +349,10 @@ def main(
     successor : Annotated[
         Version | None,
         Parameter(
-            help = "The title of the next milestone, such as 1.0 after 0.5, in place "
-            "of the next minor release's, refused where it names no later version "
-            "than the released one.",
+            accepts_keys = False,
+            help         = "The title of the next milestone, such as 1.0 after 0.5, in "
+            "place of the next minor release's, refused where it names no later "
+            "version than the released one.",
             name = "--next"
         )
     ] = None
