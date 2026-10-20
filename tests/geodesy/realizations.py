@@ -218,7 +218,8 @@ def test_the_change_from_itrf2020_matches_htdp_a_decade_apart(
     NAD83(2011) at the start of 2010 and of 2020, within the millimeter HTDP
     rounds to, with the input and output dates set as in the ITRF2014 case.
     The ten years between the two pin the drift `MidasTable.to_reference`
-    adds to an IGS20 rate to within 0.2 mm a year.
+    adds to an IGS20 rate to within 0.2 mm a year, twice the 0.1 mm a year
+    their rounding allows.
     """
     point = DataFrame(
         {
@@ -241,8 +242,8 @@ def test_the_drift_of_itrf2020_through_nad83_matches_htdp_at_portland():
     """
     Asserts that a point held still in ITRF2020 at the NOAA station in
     Portland, 8418150, sinks through NAD83(2011) by 0.6 mm a year, the rate
-    the two HTDP 3.6.0 heights above give between 2010 and 2020, within the
-    0.2 mm a year their rounding allows.
+    the two HTDP 3.6.0 heights above give between 2010 and 2020, within 0.2
+    mm a year, twice the 0.1 mm a year their rounding allows.
     """
     assert FrameChange(source="EPSG:9989").drift(
         latitude  = array([43.658054]),

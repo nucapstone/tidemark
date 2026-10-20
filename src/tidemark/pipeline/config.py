@@ -322,8 +322,9 @@ class PipelineConfig(
     NGL computes each rate with tolerates one step in the series, such as
     an antenna change leaves, as Blewitt et al. 2016, doi:10.1002/2015JB012552,
     derive, whereas a step in a shorter series can bias the rate without
-    bound. MIDAS pairs readings a year apart, so an annual signal leaves the
-    rate unbiased at any span.
+    bound, a figure derived for a series without gaps. MIDAS pairs readings
+    a year apart wherever the series allows, so a signal repeating each year
+    leaves the rate unbiased.
     """
 
     min_coast_distance_m: Meters = 0

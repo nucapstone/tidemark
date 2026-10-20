@@ -45,12 +45,12 @@ class FrameChange(BaseModel, extra="forbid", frozen=True):
         refusing any route that needs a grid this machine lacks and any
         ballpark route that drops the frame's offsets.
 
-        Between the defaults that is EPSG:8970, ITRF2014 to NAD83(2011)
-        (1), a 14-parameter Helmert transformation at epoch 2010.0 whose
-        EPSG record names NGS as its source, and which gives the heights
-        NGS's HTDP 3.6.0, the tool Fan et al. 2026 moved their gauges
-        through, gives at Portland, 8418150, and Eastport, 8410140, to the
-        millimeter.
+        Between the defaults that is EPSG:8970, ITRF2014 to NAD83(2011) (1),
+        a 14-parameter Helmert transformation at epoch 2010.0 whose EPSG
+        record names NGS as its source, and which gives the heights NGS's
+        HTDP 3.6.0 gives at Portland, 8418150, and Eastport, 8410140, to the
+        millimeter, HTDP being the tool Fan et al. 2026 moved their gauges
+        through in a version they leave unnamed.
 
         Returns:
             The transformer taking a longitude, a latitude, an ellipsoidal
