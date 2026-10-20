@@ -72,7 +72,7 @@ The manifest carries no second formatter or linter, because `prose format` is th
 
 The task tree under `.mise/tasks/` is the reproducibility contract, in that every command a reader runs to rebuild a result is a task mise discovers, listed by `mise tasks` and described by its own frontmatter. `mise verify` runs every check a pull request runs, and those rows are the same tasks run one per row, per `ci.md`.
 
-`CLAUDE.md` → Tooling tables every task beside its alias and what it runs, and the site's **[The Task Reference](https://tidemark.fyi/reference/tasks)**, which `docs:render` writes into `docs/pages/reference/tasks.md` from each task's own frontmatter, carries the same list for a reader.
+`CLAUDE.md` → Tooling tables every task beside its alias and what it runs, and the site's **[The Tasks](https://tidemark.fyi/reproduce/tasks)**, which `docs:render` writes into `docs/pages/reproduce/tasks.md` from each task's own frontmatter, carries the same list for a reader.
 
 - Every operation runs through its task, passing any further arguments after the task name (*`mise test -- -m network`, `mise format -- --diff`*), because the `[env]` block in `.mise/config.toml` routes every cache under `.cache/` and sets `UV_LOCKED` only under mise. A command with no task behind it runs as `mise x -- <command>`, whereas a bare `uv run pytest` writes `__pycache__/` beside the source and rewrites a `uv.lock` that lags the manifest rather than refusing it
 - An operation run by hand more than once becomes a task, or an argument an existing task forwards, in the change that needed it. The tasks built first are the ones that shorten the local loop and the ones a workflow or a remote machine calls, since a CI row and a laptop then run the same command

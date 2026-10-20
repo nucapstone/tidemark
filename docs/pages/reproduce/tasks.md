@@ -1,0 +1,143 @@
+# The Tasks
+
+Beside the subcommands [The Command Line](commands.md) sets out, [`mise`](https://mise.jdx.dev) runs the development loop as [tasks](https://mise.jdx.dev/tasks/), most of them an executable file at `.mise/tasks/<group>/<name>` and the rest declared inline in `.mise/config.toml`, and `mise tasks` lists both. This page says what each group is for and names every task in it, with the form a reader types first, whereas a task declaring `hide = true`, which exists for a workflow or a hook rather than for a reader, appears neither here nor in `mise tasks`.
+
+## Running a Task
+
+The tasks run most often answer to a one-word alias, so `mise audit` is the whole command, whereas a task carrying no alias runs by its full `<group>:<name>` name behind `mise run`, as in `mise run data:catalog`.
+
+Whatever follows the task name reaches the tool the task wraps wherever the task's file passes it on, so `mise test -k prepare` hands `-k prepare` to `pytest`.
+
+## The Groups
+
+### Data
+
+The `data:` group reaches the services the project reads, rebuilds the tables the package ships, opens [the record of each run](../methods/graph.md#each-run-s-record), and clears what a fetch left behind. A fetch writes under [`data/`](../data/index.md#the-data-directory), which git ignores, whereas a rebuild writes the [station catalog](../data/stations.md) or the [pass schedule](../methods/schedule.md) into the package.
+
+<!-- tidemark-tasks-data -->
+
+| **Run** | **Task** | **What It Does** |
+|---|---|---|
+| `mise run data:browse` | `data:browse` | *Open Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`* |
+| `mise run data:catalog` | `data:catalog` | *Rebuild the station catalog from the services that publish the gauge metadata* |
+| `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
+| `mise run data:fetch:gauges` | `data:fetch:gauges` | *Fetch what each gauge's water level series lacks from the NERACOOS ERDDAP or NOAA's CO-OPS Data API into `data/gauges/`, or only the gauges named after `--`* |
+| `mise run data:fetch:geoid` | `data:fetch:geoid` | *Fetch the GEOID18 grid NGS publishes, as PROJ's CDN serves it, into `data/geoid/`* |
+| `mise run data:fetch:gnss` | `data:fetch:gnss` | *Fetch the Nevada Geodetic Laboratory's table of GNSS station velocities into `data/gnss/`, or the newest under `-- --refresh`* |
+| `mise run data:fetch:swot` | `data:fetch:swot` | *Fetch every SWOT pass within reach of a gauge into `data/swot/`, PO.DAAC's Level 2 Expert and Unsmoothed files and, for `l3`, AVISO's Level 3 Unsmoothed product, beside each file's table of samples* |
+| `mise run data:login:aviso` | `data:login:aviso` | *Log in to AVISO+ once, saving a login typed at the prompt to `~/.netrc` beside the Earthdata one* |
+| `mise run data:login:earthdata` | `data:login:earthdata` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
+| `mise run data:schedule` | `data:schedule` | *Rebuild the pass schedule the package ships from the passes under `data/swot/`* |
+
+<!-- /tidemark-tasks-data -->
+
+### Docs
+
+The `docs:` group rewrites every region a page takes from a declaration the repository already carries, such as the subcommands on [The Command Line](commands.md) and the tables on this page, which read each task out of the listing `mise` keeps from the frontmatter every task declares.
+
+<!-- tidemark-tasks-docs -->
+
+| **Run** | **Task** | **What It Does** |
+|---|---|---|
+| `mise render` | `docs:render` | *Render each page's tables and footnotes from the declarations* |
+
+<!-- /tidemark-tasks-docs -->
+
+### GitHub Actions
+
+The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on [a pull request](gates.md#one-gate-per-change) and in [`mise verify`](#repository) alike, whereas `gha:place`, `gha:roll`, `gha:sync:labels`, and `gha:sync:rulesets` change the repository on GitHub, so each runs by hand once a maintainer has approved the change.
+
+<!-- tidemark-tasks-gha -->
+
+| **Run** | **Task** | **What It Does** |
+|---|---|---|
+| `mise run gha:cut` | `gha:cut` | *Create, refresh, or deny the draft for the manifest's version* |
+| `mise run gha:lint` | `gha:lint` | *Lint the workflows and the composite action with `zizmor`, as annotations under GitHub Actions* |
+| `mise run gha:place` | `gha:place` | *Place each open issue and pull request without a milestone in the open one* |
+| `mise run gha:prune` | `gha:prune` | *Delete the Actions cache entries newer workflow runs replaced* |
+| `mise run gha:reuse` | `gha:reuse` | *Unpack each coverage report a run of the deployed tree attached* |
+| `mise run gha:roll` | `gha:roll` | *Publish the release and roll the open work to the next milestone* |
+| `mise run gha:summarize` | `gha:summarize` | *Write a workflow step summary and exit with its gate verdict* |
+| `mise run gha:sync:labels` | `gha:sync:labels` | *Sync the GitHub labels to the registry at `.github/labels.toml`* |
+| `mise run gha:sync:rulesets` | `gha:sync:rulesets` | *Apply the rulesets and the settings at `.github/settings.toml`* |
+
+<!-- /tidemark-tasks-gha -->
+
+### Locks
+
+The `lock:` group keeps `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script declaring its own dependencies in step with the manifests they resolve, and `lock:check` also fails on a version a published advisory names. `lock:lift` reads the newest release of each pin from the manager that resolves it and lists every pin behind one, where `-- --try` lifts them all in a scratch clone and runs `mise verify` there and `-- --write` writes the lift into the checkout. Each runs every time.
+
+<!-- tidemark-tasks-lock -->
+
+| **Run** | **Task** | **What It Does** |
+|---|---|---|
+| `mise lockfile` | `lock:check` | *Verify every lockfile matches its manifest and no uv or bun lockfile pins a version a published advisory names* |
+| `mise lift` | `lock:lift` | *List the pins behind their newest release, and try or write them* |
+| `mise relock` | `lock:sync` | *Re-resolve every lockfile against its manifest* |
+
+<!-- /tidemark-tasks-lock -->
+
+### Python
+
+The `py:` group is the inner loop, covering the Python test suite and the formatter.
+
+<!-- tidemark-tasks-py -->
+
+| **Run** | **Task** | **What It Does** |
+|---|---|---|
+| `mise collect` | `py:collect` | *Print the name of every test the suite collects in sorted order, passing any further arguments to `pytest`* |
+| `mise cover` | `py:cover` | *Run the test suite under coverage, failing below `fail_under`, writing the HTML and JSON reports, and passing any further arguments to `pytest`* |
+| `mise format` | `py:format` | *Rewrite the Python source to the house style, passing any further arguments to the formatter* |
+| `mise lint` | `py:lint` | *Report every formatting rewrite and lint finding, as annotations under GitHub Actions* |
+| `mise test` | `py:test` | *Run the test suite, passing any further arguments to `pytest`* |
+
+<!-- /tidemark-tasks-py -->
+
+### Repository
+
+The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release, where `repo:audit` checks [the invariants no other gate covers](gates.md#the-declarations-agree) and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml` and `uv.lock` through [`uv version --bump minor`](https://docs.astral.sh/uv/reference/cli/#uv-version).
+
+<!-- tidemark-tasks-repo -->
+
+| **Run** | **Task** | **What It Does** |
+|---|---|---|
+| `mise audit` | `repo:audit` | *Audit the pins, the registries, the gates, and the task tree* |
+| `mise bump` | `repo:bump` | *Move the version to the next minor release* |
+| `mise tally` | `repo:tally` | *Print the pooled coverage total the README badge reads* |
+| `mise verify` | `repo:verify` | *Run the full local CI sweep* |
+
+<!-- /tidemark-tasks-repo -->
+
+### Site
+
+The `site:` group builds, serves, and checks the [VitePress](https://vitepress.dev/) site under `docs/`, and `mise verify` runs its checks beside the package's, as [One Gate per Change](gates.md#one-gate-per-change) lists.
+
+<!-- tidemark-tasks-site -->
+
+| **Run** | **Task** | **What It Does** |
+|---|---|---|
+| `mise build` | `site:build` | *Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys* |
+| `mise run site:cover` | `site:cover` | *Run the site suite under coverage, failing below the 95% thresholds* |
+| `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/ from the module that draws it* |
+| `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
+| `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
+| `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint`, as annotations under GitHub Actions* |
+| `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it* |
+| `mise scour` | `site:scour` | *Scour the site for unused files, exports, and dependencies and for import cycles* |
+| `mise serve` | `site:serve` | *Serve docs/ with hot reloading for local editing* |
+| `mise run site:test` | `site:test` | *Run the site suite with `vitest`, forwarding any further arguments* |
+| `mise typecheck` | `site:typecheck` | *Type-check the site's TypeScript with `tsc`, refusing a single-file component* |
+
+<!-- /tidemark-tasks-site -->
+
+### Workspace
+
+The `workspace:` group reaches the directory that holds every worktree, which is not itself a checkout. Its task links what a session reads from this checkout's `.claude/` into that directory, so a session started there reads the same configuration as one inside a worktree.
+
+<!-- tidemark-tasks-workspace -->
+
+| **Run** | **Task** | **What It Does** |
+|---|---|---|
+| `mise run workspace:link` | `workspace:link` | *Link this checkout's agents, settings, hooks, and skills into the `.claude` directory above the worktrees* |
+
+<!-- /tidemark-tasks-workspace -->

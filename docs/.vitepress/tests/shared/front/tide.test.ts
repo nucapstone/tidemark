@@ -55,9 +55,18 @@ describe('the staff the sections stand on', () => {
   it('runs each section’s graduation from the rail along its top edge until it clears the number', () => {
     expect(tide.graduations(LAID)).toStrictEqual(['M14 260 H48', 'M14 240 H48', 'M14 180 H48'])
   })
+
+  it.each([
+    { least: 20, lines: [5, 5, 6, 8],  rows: [5, 5, 6, 8],  stands: 'as they are where they already run that far'   },
+    { least: 32, lines: [5, 5, 6, 8],  rows: [8, 8, 8, 8],  stands: 'evenly apart where every row is raised'        },
+    { least: 32, lines: [5, 5, 6, 10], rows: [8, 8, 8, 10], stands: 'evenly apart below a row taller than the rest' },
+    { least: 30, lines: [5, 5, 6, 8],  rows: [8, 8, 8, 8],  stands: 'evenly apart, running past the least height'  }
+  ])('spreads the rows in whole lines to stand the rungs $stands', ({ least, lines, rows }) => {
+    expect(tide.spread(lines, least)).toStrictEqual(rows)
+  })
 })
 
-describe('the water behind the reading order', () => {
+describe('the water behind First Soundings', () => {
   it('sets off from rest, so the first step moves it less than any after it', () => {
     const [first, second] = settled(400, 1 / 30)
     expect(first).toBeGreaterThan(0)

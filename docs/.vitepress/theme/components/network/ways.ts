@@ -54,7 +54,7 @@ const pass = (late: boolean): VNode =>
 /**
  * The sum in the display face, each letter in the hue its length is drawn in.
  */
-export const sum = (): VNode => h('p', { 'aria-label': 'z equals h plus d', class: 'tm-sum', role: 'img' }, [
+const sum = (): VNode => h('p', { 'aria-label': 'z equals h plus d', class: 'tm-sum', role: 'img' }, [
   term('z'), h('span', { class: 'tm-sum-op' }, '='),
   term('h'), h('span', { class: 'tm-sum-op' }, '+'),
   term('d')

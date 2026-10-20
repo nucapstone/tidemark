@@ -1,17 +1,18 @@
 # Methods
 
-A page in this section sets out how ***Tidemark*** computes its comparison and why each part of it is built the way it is, for a reader who has followed the problem and the inputs, and now wants the reasoning behind the code. The [Sources](../sources/index.md) section says what the project reads, whereas a page here says what it does with those readings.
+A page in this section sets out what ***Tidemark*** computes from the data, the pass schedule included, and why each step is built the way it is, for a reader who wants the reasoning behind the code.
 
 [The Analysis Graph](graph.md) takes each part of that in turn:
 
 | **Section** | **What It Covers** |
 |---|---|
 | [Declaring a Step](graph.md#declaring-a-step) | *How a step is written, and how the order among them is read out of the functions* |
-| [Each Run Computes Every Step](graph.md#each-run-computes-every-step) | *Why no result is read back from Hamilton's cache* |
+| [Anchors and Targets](graph.md#anchors-and-targets) | *Which gauges the first steps hold as anchors and which as targets* |
+| [Every Step Recomputed](graph.md#every-step-recomputed) | *Why no result is read back from Hamilton's cache* |
 | [Every Setting Declared Once](graph.md#every-setting-declared-once) | *Where an analytic choice is written down, and how to change one* |
-| [The Record of Each Run](graph.md#the-record-of-each-run) | *What each run records beside its results, and where to browse the runs recorded so far* |
+| [Each Run's Record](graph.md#each-run-s-record) | *What each run records beside its results, and where to browse the runs recorded so far* |
 | [Checking Each Table](graph.md#checking-each-table) | *How a table breaking its schema stops the run where it was produced* |
 
-[The Pass Schedule](schedule.md) sets out which SWOT passes cover each gauge, where across the swath each gauge sits, and which gauges one pass number alone covers.
+[The Pass Schedule](schedule.md) then sets out the passes covering each gauge, each gauge's place across the swath, the looks due there and those the fetched passes hold, the gauges one pass number alone covers, and the columns of each table the package ships for it.
 
-The [Reproduce](../reproduce/index.md) section covers running any of this on a fresh machine, and the [Reference](../reference/index.md) section holds the field-by-field tables these pages refer to.
+[Reproduce](../reproduce/index.md) then takes a reader from an empty directory to a machine that fetches the data and runs the comparison, and sets out what a change passes before it reaches `main`.

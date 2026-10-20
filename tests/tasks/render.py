@@ -113,11 +113,11 @@ def test_the_python_report_names_the_commit_it_measured(
     [
         param(
             ".github/README.md",
-            ["reference/commands", "reference/tasks"],
+            ["reproduce/commands", "reproduce/tasks"],
             id = "readme"
         ),
-        param(".github/CONTRIBUTING.md", ["reference/commands"], id="contributing"),
-        param("docs/pages/sources/stations.md", ["reference/commands"], id="stations")
+        param(".github/CONTRIBUTING.md", ["reproduce/commands"], id="contributing"),
+        param("docs/pages/data/stations.md", ["reproduce/commands"], id="stations")
     ]
 )
 def test_every_general_page_links_down_to_the_reference(

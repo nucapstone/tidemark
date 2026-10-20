@@ -86,7 +86,7 @@ Pick the chart type that answers the question being asked rather than the one th
 | How do residuals vary by station or by tidal range? | Boxplot, violin, or stripplot by category |
 | How does the elevation estimate settle with more passes? | Lineplot of the running estimate against pass count |
 | How do several quantities relate pairwise? | Pairplot or correlation heatmap |
-| Where do the gauges and the swath sit on the coast? | No chart, since the ring map on **[The Pass Schedule](https://tidemark.fyi/methods/schedule#where-a-gauge-sits)** opens on every gauge beneath the half swaths |
+| Where do the gauges and the swath sit on the coast? | No chart, since the ring map on **[The Pass Schedule](https://tidemark.fyi/methods/schedule#the-coverage-map)** opens on every gauge beneath the half swaths |
 
 A residual histogram per station and a running-estimate line answer the project's own question most often, so reach for those first.
 

@@ -430,21 +430,21 @@ Each worktree is the repository:
 │   │   ├── index.md              The front page
 │   │   ├── background/           A section, an index.md overview beside network.md, why a gauge's
 │   │   │                         reading waits on a survey of its sensor
-│   │   ├── sources/              A section, an index.md overview beside stations.md, coverage.md,
-│   │   │                         series.md, and swot.md, each following one input back to the
-│   │   │                         service that provides it
-│   │   ├── related-work/         A section, an index.md overview beside one page per error source,
+│   │   ├── data/                 A section, an index.md overview opening on the data the project
+│   │   │                         keeps beside stations.md, series.md, swot.md, and records.md,
+│   │   │                         each kind of data followed from its source through its fetch
+│   │   │                         and its file to its table's columns
+│   │   ├── studies/              A section, an index.md overview beside one page per error source,
 │   │   │                         how other teams measured and worked around it
 │   │   ├── methods/              A section, an index.md overview beside graph.md and schedule.md,
-│   │   │                         how the analysis is computed and why each part of it is built
-│   │   │                         that way
-│   │   ├── reference/            A section of lookup tables, an index.md overview beside
-│   │   │                         commands.md, identity.md, records.md, and tasks.md, every
-│   │   │                         subcommand, every color and mark, every service response,
-│   │   │                         and every task
-│   │   ├── reproduce/            A section, an index.md overview beside clone.md and gates.md, the
-│   │   │                         path from a clone to a machine ready to fetch and the checks a
-│   │   │                         change passes before it lands
+│   │   │                         what the project computes from the data and why each step is
+│   │   │                         built that way
+│   │   ├── reproduce/            A section, an index.md overview beside clone.md, commands.md,
+│   │   │                         tasks.md, and gates.md, the path from a clone to a machine that
+│   │   │                         runs the comparison, every subcommand and every task, and what a
+│   │   │                         change passes before it reaches main
+│   │   ├── identity/             A section holding one page, index.md, every color, face, and mark
+│   │   │                         the site and the charts set
 │   │   └── figures/              The committed drawings the pages embed, each written by mise
 │   │                             draw and pinned by a snapshot
 │   ├── classroom/                Markdown a 🐟 classroom issue brings in, outside pages/, so
@@ -544,7 +544,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:login:aviso` | `tidemark login aviso`, the one-time AVISO+ login for the SWOT Level 3 products, which checks the username and password typed at its prompt against AVISO's THREDDS server and saves them to `~/.netrc` beside the Earthdata entry |
 | | `data:login:earthdata` | `tidemark login earthdata`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | | `data:schedule` | `tidemark schedule`, which rebuilds the pass schedule under `src/tidemark/swot/`, one Parquet file for each table the schedule's steps compute from the passes `data/swot/` holds, and under `-- --check` reports each table a rebuild would read differently without writing |
-| `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also rewrites the footnote definitions of every tracked Markdown file that cites a study in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
+| `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the data the project keeps and the columns of each of its tables, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also rewrites the footnote definitions of every tracked Markdown file that cites a study in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which builds `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
 | | `site:cover` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, and writing the HTML report and the JSON summary under `.cache/coverage/site` whether or not a test failed |
 | `mise draw` | `site:draw` | Writes each drawing a page embeds to `docs/pages/figures/` from the module that draws it, which the site's suite pins so a hand edit fails |

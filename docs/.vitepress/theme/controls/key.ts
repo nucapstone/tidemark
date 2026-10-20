@@ -17,6 +17,20 @@ export interface Named {
 }
 
 /**
+ * One tile of a key set out in tiles, meaning the entry it lights, the mark
+ * drawn large in its well beside anything set by the mark, its name, what it
+ * records, and the hue its ring and its wash take when it is lit.
+ */
+export interface Tile {
+  drawn   : string
+  entry   : string
+  hue     : string
+  name    : VNode
+  told    : string
+  beside? : VNode
+}
+
+/**
  * The glyph of a mark a chart draws from markup, at the size a key sets it.
  */
 export const drawn = (markup: string): VNode => h('span', { class: 'tm-mark-key-mark', innerHTML: markup })
@@ -45,3 +59,28 @@ export const markKey = (corner: string, marks: readonly Named[]): VNode => h('di
     : one.name),
   one.mark
 ])))
+
+/**
+ * A key set out in tiles, each entry's mark drawn large in a well above its
+ * name and what it records, which the front page sets under its drawing and a
+ * page sets over what it keys. All of them stand at once, each a stop for the
+ * keyboard's focus rather than a control to open, and the one a reader points
+ * at lights while the rest of the key dims.
+ *
+ * Args:
+ *   tiles : Every entry the key names, in the order it sets them out.
+ *   lit   : The entry a reader points at on the key.
+ */
+export const keyTiles = (tiles: readonly Tile[], lit?: string): VNode =>
+  h('ul', { class: ['tr', 'tm-key-tiles', { 'tm-key-lighting': lit }] }, tiles.map(tile => h('li', {
+    'class'      : ['tm-bubble', 'tm-key-tile', { 'tm-key-lit': tile.entry === lit }],
+    'data-entry' : tile.entry,
+    'style'      : { '--tm-key-hue': tile.hue },
+    'tabindex'   : 0
+  }, [
+    h('div', { class: 'tm-card-well tm-key-well' }, [h('span', { class: 'tm-key-drawn', innerHTML: tile.drawn }), tile.beside]),
+    h('div', { class: 'tm-key-words' }, [
+      h('p', { class: 'tm-key-head' }, [tile.name]),
+      h('p', { class: 'tm-key-told' }, tile.told)
+    ])
+  ])))

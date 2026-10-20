@@ -20,15 +20,15 @@ describe('what a page closes on', () => {
   })
 
   it('marks a page that closes on one', () => {
-    expect(closing('related-work/height.md')?.frontmatter?.[openings.CLOSING_KEY]).toBe('sources')
+    expect(closing('studies/height.md')?.frontmatter?.[openings.CLOSING_KEY]).toBe('sources')
   })
 
   it('leaves every other page unmarked, since most pages close on their own last words', () => {
-    expect(closing('sources/stations.md')).toBeUndefined()
+    expect(closing('data/stations.md')).toBeUndefined()
   })
 
   it('keeps whatever frontmatter the page already carried', () => {
-    expect(closing('related-work/height.md', { title: 'Kept' })?.frontmatter)
+    expect(closing('studies/height.md', { title: 'Kept' })?.frontmatter)
       .toMatchObject({ title: 'Kept' })
   })
 

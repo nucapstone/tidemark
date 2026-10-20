@@ -29,9 +29,9 @@ const SAID: Readonly<Record<Focus, Pick<Source, 'says' | 'title'>>> = {
  * beside a page and the number on the figure are one fact.
  */
 export const SOURCES: readonly Source[] = FOCUSES.map((focus, index) => Object.assign({
-  file   : sectionPage('related-work', focus),
+  file   : sectionPage('studies', focus),
   number : index + 1,
-  page   : pageRoute('related-work', focus)
+  page   : pageRoute('studies', focus)
 }, SAID[focus]))
 
 /**

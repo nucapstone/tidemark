@@ -23,11 +23,11 @@ from polars              import (
     when
 )
 from pydantic import BaseModel
-from typing   import Self
+from typing   import Self, get_args
 
 from tidemark.docs.outputs      import Bullets, Table
 from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.frames     import KEY, StationSchema
+from tidemark.gauges.frames     import KEY, StationSchema, TableSchema
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Computing, Item, Sheet, Unit
 from tidemark.pipeline.config   import PipelineConfig
@@ -121,11 +121,13 @@ class Schedule(BaseModel, extra="forbid"):
     def held(self) -> str:
         """
         Writes the sentence the page counts every look in, the looks due at
-        every gauge beside those the fetched passes hold.
+        every gauge, two sensors at one place counted apart, beside those
+        the fetched passes hold.
         """
         return (
-            f"Of the {self.looks.height:,} looks due at the gauges, the fetched "
-            f"passes hold {self.looks['seen'].sum():,}."
+            f"Of the {self.looks.height:,} looks due at the gauges, which count two "
+            f"sensors at one place apart, the fetched passes hold "
+            f"{self.looks['seen'].sum():,}."
         )
 
     @property
@@ -309,6 +311,20 @@ class Schedule(BaseModel, extra="forbid"):
             ),
             on = KEY
         ).sort("name", KEY)
+
+    @classmethod
+    def schemas(cls) -> dict[str, type[TableSchema]]:
+        """
+        Names the schema each table the package ships is checked against,
+        read off the annotation of the field holding the table.
+
+        Returns:
+            Each schema, under the name of the table it checks.
+        """
+        return {
+            table: get_args(field.annotation)[0]
+            for table, field in cls.model_fields.items()
+        }
 
     @classmethod
     def shipped(cls) -> Self:

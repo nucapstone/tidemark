@@ -15,6 +15,13 @@ const everyRule = (rules: readonly Rule[]): Rule[] => rules.flatMap(rule => {
 })
 
 /**
+ * A sheet's text with its nesting flattened into plain rules, as a reader that
+ * takes no nesting reads it.
+ */
+export const flattened = (css: string): string =>
+  transform({ code: Buffer.from(css), filename: 'sheet.css', include: Features.Nesting }).code.toString()
+
+/**
  * A stylesheet read once, its nesting flattened, as every style rule, every
  * media rule, and every container rule it sets at any depth, each nested rule
  * read under the whole selector it resolves to.
@@ -40,7 +47,7 @@ export class Sheet {
   static read(css: string): Sheet {
     let written: readonly Rule[] = []
     transform({
-      code     : transform({ code: Buffer.from(css), filename: 'sheet.css', include: Features.Nesting }).code,
+      code     : Buffer.from(flattened(css)),
       filename : 'sheet.css',
       visitor  : { StyleSheet: ({ rules }) => { written = rules } }
     })

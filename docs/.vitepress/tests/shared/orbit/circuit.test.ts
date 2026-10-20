@@ -30,12 +30,14 @@ const told = (frames: readonly circuit.Frame[]): Told[] => frames.flatMap(({ lap
 
 describe('the stations round the orbit', () => {
   it('stands the first at twelve o’clock and spreads the rest evenly round', () => {
-    expect(SECTIONS.map((_, index) => circuit.bearing(index, COUNT)))
-      .toStrictEqual([-90, -30, 30, 90, 150, 210])
+    const bearings = SECTIONS.map((_, index) => circuit.bearing(index, COUNT))
+    expect(bearings[0]).toBe(-90)
+    expect(bearings.slice(1).map((bearing, index) => bearing - bearings[index]!))
+      .toStrictEqual(bearings.slice(1).map(() => expect.closeTo(360 / COUNT)))
   })
 
   it('rests the craft halfway between the last station and the first', () => {
-    expect(REST).toBe(-120)
+    expect(REST).toBeCloseTo(-90 - 180 / COUNT)
   })
 
   it.each(SECTIONS.map((_, index) => index))('reads station %i under the craft, a turn on or back', index => {
@@ -70,7 +72,8 @@ describe('steering the circuit', () => {
   it('reads a station once the swaths reach it, and not again while they stay on it', () => {
     const flight = new circuit.Circuit(COUNT)
     flight.aim(2)
-    expect(flight.arrive()).toStrictEqual({ angle: circuit.bearing(2, COUNT), lapped: false, reached: 2 })
+    expect(flight.arrive())
+      .toStrictEqual({ angle: expect.closeTo(circuit.bearing(2, COUNT)), lapped: false, reached: 2 })
     expect(flight.advance(FRAME, true).reached).toBeNull()
   })
 
@@ -78,7 +81,11 @@ describe('steering the circuit', () => {
     const flight = new circuit.Circuit(COUNT)
     flight.aim(COUNT - 1)
     expect(flight.arrive())
-      .toStrictEqual({ angle: circuit.bearing(COUNT - 1, COUNT) - 360, lapped: false, reached: COUNT - 1 })
+      .toStrictEqual({
+        angle   : expect.closeTo(circuit.bearing(COUNT - 1, COUNT) - 360),
+        lapped  : false,
+        reached : COUNT - 1
+      })
   })
 
   it('ends a lap each time the craft passes forward through the gap, after stepping back across it', () => {

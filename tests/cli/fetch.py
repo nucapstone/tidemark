@@ -235,7 +235,7 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
         for station in ("USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME", "NWLON_8418150")
     ]
     assert search(
-        r" 3 \d+:\d\d:\d\d Read tidemark\.fyi/sources/series$",
+        r" 3 \d+:\d\d:\d\d Read tidemark\.fyi/data/series$",
         result.unwrapped
     )
     assert sorted(fetching) == [
@@ -948,7 +948,7 @@ def fetches(
     """
     return (
         f"^{expert} {unsmoothed} "
-        r"Read tidemark\.fyi/sources/swot Next mise run data:schedule$"
+        r"Read tidemark\.fyi/data/swot Next mise run data:schedule$"
     )
 
 

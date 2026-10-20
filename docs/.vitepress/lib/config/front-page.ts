@@ -1,13 +1,10 @@
 import type { PageData } from 'vitepress'
 
-import { PLATES }                 from '../shared/front/plate/schemas.ts'
-import { FRONT_KEY, type Front }  from '../shared/site/content-schemas.ts'
-import { FRONT_PAGE, TAGLINE }    from '../shared/site/constants.ts'
-import { projectFacts }           from '../shared/site/manifest.ts'
-import { pageRoute, sectionPage } from '../shared/site/routes.ts'
-import { ParsedPage }             from './reading.ts'
-import { rendering }              from './rendering.ts'
-
+import type { Plates }           from '../shared/front/plate/schemas.ts'
+import { FRONT_KEY, type Front } from '../shared/site/content-schemas.ts'
+import { FRONT_PAGE, TAGLINE }   from '../shared/site/constants.ts'
+import { projectFacts }          from '../shared/site/manifest.ts'
+import { pageRoute }             from '../shared/site/routes.ts'
 
 /**
  * The front page's frontmatter, meaning the default theme's home layout and its
@@ -15,12 +12,12 @@ import { rendering }              from './rendering.ts'
  *
  * Args:
  *   metaUrl : Where the configuration sits, from which the manifest is found.
- *   setup   : The setup page's first code block, as `setupBlock` renders it.
+ *   plates  : Each section's plate, as `buildPlates` reads them.
  */
-export function frontPage(metaUrl: string, setup: string): PageData['frontmatter'] {
+export function frontPage(metaUrl: string, plates: Plates): PageData['frontmatter'] {
   const front: Front = {
     address : projectFacts(metaUrl).host,
-    setup   : setup
+    plates  : plates
   }
 
   return {
@@ -44,27 +41,14 @@ export function frontPage(metaUrl: string, setup: string): PageData['frontmatter
  * Args:
  *   page    : The page VitePress is about to render.
  *   metaUrl : Where the configuration sits.
- *   setup   : The setup page's first code block, as `setupBlock` renders it.
+ *   plates  : Each section's plate, as `buildPlates` reads them.
  */
 export function withFrontPage(
   page    : Pick<PageData, 'frontmatter' | 'relativePath'>,
   metaUrl : string,
-  setup   : string
+  plates  : Plates
 ): Partial<PageData> | undefined {
   return page.relativePath === FRONT_PAGE
-    ? { frontmatter: { ...page.frontmatter, ...frontPage(metaUrl, setup) } }
+    ? { frontmatter: { ...page.frontmatter, ...frontPage(metaUrl, plates) } }
     : undefined
 }
-
-/**
- * Renders the code block the Reproduce plate shows, the setup page's first,
- * exactly as the site renders every code block, with its highlighting, its
- * label, and its copy button, through a renderer `rendering` releases after.
- *
- * Args:
- *   srcDir: The folder the site's pages sit in.
- */
-export const setupBlock = (srcDir: string): Promise<string> => rendering(srcDir, md => {
-  const page = ParsedPage.read(md, srcDir, sectionPage('reproduce', PLATES.reproduce.page))
-  return md.renderAsync(page.fenced(PLATES.reproduce.fence))
-})

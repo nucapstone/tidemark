@@ -1,19 +1,22 @@
-import { disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
-import type { DetachedWindowAPI }                from 'happy-dom'
-import { test as base, vi }                      from 'vitest'
-import { nextTick }                              from 'vue'
+import { DOMWrapper, disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
+import type { DetachedWindowAPI }                            from 'happy-dom'
+import { test as base, vi }                                  from 'vitest'
+import { nextTick }                                          from 'vue'
 
+import { PAUSES }    from '../../lib/shared/timing.ts'
 import { useMotion } from '../../theme/motion.ts'
 
 /**
- * An empty page on a stopped clock, in a window of the default size, whose
- * frames never fire and whose reader welcomes motion and has made no choice
- * about the site's drawings, which every component test starts from. Every
- * component the test mounts is taken off the page once it ends.
+ * An empty page at the site's root address on a stopped clock, in a window of
+ * the default size, whose frames never fire and whose reader welcomes motion
+ * and has made no choice about the site's drawings, which every component test
+ * starts from, so an address one test opens reaches no other. Every component
+ * the test mounts is taken off the page once it ends.
  */
 export const test = base.extend<{ page: void }>({
   page: [async ({ onTestFinished }, use) => {
     document.body.replaceChildren()
+    window.history.replaceState(null, '', '/')
     browser().setViewport({ height: 768, width: 1024 })
     await asking('no-preference')
     useMotion().choice.value = null
@@ -63,6 +66,19 @@ export async function asking(wanted: 'no-preference' | 'reduce'): Promise<void> 
 }
 
 /**
+ * Stands the page on a device whose pointer only touches, or on one that
+ * hovers where `touches` says not, as the `(hover: none)` query a widget asks
+ * reads it.
+ */
+export function touching(touches = true): void {
+  const matching = window.matchMedia.bind(window)
+  vi.spyOn(window, 'matchMedia').mockImplementation(query => {
+    const list = matching(query)
+    return query === '(hover: none)' ? Object.defineProperty(list, 'matches', { value: touches }) : list
+  })
+}
+
+/**
  * Moves the keyboard's focus onto what `selector` finds on the page, or off
  * whatever holds it where none is given, and waits for the page to answer.
  */
@@ -71,6 +87,15 @@ export async function focusing(selector?: string): Promise<void> {
   if (found) found.focus()
   else (document.activeElement as HTMLElement | null)?.blur()
   await nextTick()
+}
+
+/**
+ * A pointer of `kind` crossing onto what `selector` finds on the page, then
+ * waiting as long as a key waits to settle on the tile it reaches.
+ */
+export async function pointing(selector: string, kind = 'mouse'): Promise<void> {
+  await new DOMWrapper(document.querySelector(selector)!).trigger('pointerover', { pointerType: kind })
+  await after(PAUSES.tile)
 }
 
 /**
@@ -119,8 +144,8 @@ export function measuring(step = 10): void {
 /**
  * Holds every observer a component asks to be told whether an element is on
  * the screen, and hands back what tells each of them the element has come onto
- * it or gone off it and waits for the page to answer, since happy-dom tells no
- * observer anything.
+ * it or gone off it, once the page has set its observers up, and waits for the
+ * page to answer, since happy-dom tells no observer anything.
  */
 export function seeing(): (shown: boolean) => Promise<void> {
   const watching: IntersectionObserverCallback[] = []
@@ -130,6 +155,7 @@ export function seeing(): (shown: boolean) => Promise<void> {
     observe(): void {}
   })
   return async shown => {
+    await nextTick()
     const entries = [{ isIntersecting: shown, time: 0 }] as unknown as IntersectionObserverEntry[]
     for (const told of watching) told(entries, {} as IntersectionObserver)
     await nextTick()
