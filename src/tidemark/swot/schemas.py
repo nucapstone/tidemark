@@ -358,6 +358,24 @@ class Window(NamedTuple):
             {group: run or range(1) for group, run in self.pixels.items()}
         )
 
+    def sliced(self, group: str) -> dict[str, slice]:
+        """
+        Gives the lines and the pixels of the group at `group` as the slices
+        `Dataset.isel` reads, every pixel where the window names none of
+        that group, as at the root of a file holding its pixels in groups.
+        """
+        pixels = self.pixels.get(group)
+
+        # xarray reads a long run of lines beside an empty run of pixels as
+        # one h5py selection of both, which h5py refuses, so each run is a slice.
+        return {
+            "num_lines"  : slice(self.lines.start, self.lines.stop),
+            "num_pixels" : slice(None) if pixels is None else slice(
+                pixels.start,
+                pixels.stop
+            )
+        }
+
 
 class OpendapPass(Fetched):
     """
@@ -1397,14 +1415,7 @@ class Subset(Parts):
                 {
                     node.path: (dataset := node.to_dataset(inherit=False)).drop_vars(
                         set(dataset.variables).difference(self.variables)
-                    ).isel(
-                        missing_dims = "ignore",
-                        num_lines    = window.lines,
-                        num_pixels   = window.pixels.get(
-                            node.path.rstrip("/"),
-                            slice(None)
-                        )
-                    )
+                    ).isel(window.sliced(node.path.rstrip("/")), missing_dims="ignore")
                     for node in stored.subtree
                 }
             ).load()
