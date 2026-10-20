@@ -219,11 +219,12 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
 
 class AvisoLogin(Login):
     """
-    A login to AVISO+, whose THREDDS server reads it through HTTP Basic
-    authentication on every download and every OPeNDAP request, so a client
-    sending the `AVISO_USERNAME` and `AVISO_PASSWORD` pair, as the `🌊
-    Data` workflow sets it, or the `tds-odatis.aviso.altimetry.fr` entry in
-    `~/.netrc` reaches each SWOT Level 3 file without a prompt.
+    A login to AVISO+, whose THREDDS server reads it through
+    HTTP Basic authentication on every download and every OPeNDAP
+    request, so a client sending the `TIDEMARK_AVISO_USERNAME` and
+    `TIDEMARK_AVISO_PASSWORD` pair, as the `🌊 Data` workflow sets it, or
+    the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` reaches each
+    SWOT Level 3 file without a prompt.
 
     The check requests the head of `probe`, the first pass of version 3.0 of
     the reprocessed Level 3 Expert product, where the server answers 401 to
@@ -240,7 +241,9 @@ class AvisoLogin(Login):
     task       : ClassVar[str] = "data:login:aviso"
     unanswered : ClassVar[str] = "run the command at a terminal"
     unsaved    : ClassVar[str] = "change the password to one holding neither"
-    variables  : ClassVar[tuple[str, str]] = ("AVISO_USERNAME", "AVISO_PASSWORD")
+    variables  : ClassVar[tuple[str, str]] = (
+        "TIDEMARK_AVISO_USERNAME", "TIDEMARK_AVISO_PASSWORD"
+    )
 
     probe: ClassVar[str] = (
         f"https://{host}/thredds/fileServer/"
@@ -266,7 +269,8 @@ class AvisoLogin(Login):
     @classmethod
     def environed(cls) -> tuple[str, str] | None:
         """
-        Reads the `AVISO_USERNAME` and `AVISO_PASSWORD` pair.
+        Reads the `TIDEMARK_AVISO_USERNAME` and `TIDEMARK_AVISO_PASSWORD`
+        pair.
 
         Returns:
             The username and the password, or `None` where either is unset

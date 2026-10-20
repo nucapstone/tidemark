@@ -7,16 +7,19 @@ credits it opens on, beside the numbered pieces it is written across and
 read back from one at a time.
 """
 
-from collections.abc import Iterator
-from common.releases import CREDIT, Releasing, tarred
-from datetime        import UTC, datetime
-from hashlib         import sha256
-from numpy.random    import default_rng
-from os              import utime
-from pathlib         import Path
-from pytest          import MonkeyPatch, fixture, mark, param, raises
-from tarfile         import OutsideDestinationError, TarInfo, open as opened
+from collections.abc  import Iterable, Iterator
+from common.releases  import CREDIT, Releasing, tarred
+from compression.zstd import CompressionParameter
+from datetime         import UTC, datetime
+from hashlib          import sha256
+from numpy.random     import default_rng
+from os               import utime
+from pathlib          import Path
+from pytest           import MonkeyPatch, fixture, mark, param, raises
+from tarfile          import OutsideDestinationError, TarInfo, open as opened
+from unittest.mock    import Mock
 
+from tidemark.storage            import releases
 from tidemark.storage.exceptions import Unseeded
 from tidemark.storage.releases   import Asset, Credit, Joined, Pack, Pieces, Release
 
@@ -384,6 +387,26 @@ def test_a_stream_in_pieces_opens_a_piece_only_once_a_byte_reaches_it(
     assert b"".join(path.read_bytes() for path in stream.paths) == data
 
 
+def test_a_tar_is_written_with_long_distance_matching_over_a_2_27_byte_window(
+    monkeypatch : MonkeyPatch,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that `Pack.write` opens its tar with long-distance matching
+    over a 2^27-byte window, which leave no mark in the frame a reader could
+    check.
+    """
+    monkeypatch.setattr(releases, "opened", spy := Mock(wraps=releases.opened))
+    tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    options = spy.call_args.kwargs["options"]
+
+    assert (
+        options[CompressionParameter.enable_long_distance_matching],
+        options[CompressionParameter.window_log]
+    ) == (True, 27)
+
+
 def test_a_tar_matches_bytes_repeated_past_the_window_zstd_keeps_by_default(
     tmp_path: Path
 ):
@@ -430,33 +453,6 @@ def test_a_tar_of_the_largest_file_github_attaches_is_written_whole(
         directory = tmp_path / "again",
         root      = tmp_path / "data"
     ) == [tmp_path / "again" / "coops.tar.zst"]
-
-
-def test_a_tar_packed_removing_its_files_holds_each_and_leaves_none_behind(
-    station  : Path,
-    tmp_path : Path
-):
-    """
-    Asserts that a tar packed with `remove` set holds every file it was
-    given, in the same bytes a tar packed without it holds, and removes each
-    file from its directory once the tar holds it.
-    """
-    (kept,) = tarred(
-        Pack.COOPS,
-        station,
-        directory = tmp_path / "kept",
-        root      = tmp_path / "data"
-    )
-    (removed,) = Pack.COOPS.write(
-        sorted(station.iterdir()),
-        credit    = CREDIT,
-        directory = tmp_path / "removed",
-        remove    = True,
-        root      = tmp_path / "data"
-    )
-
-    assert removed.read_bytes() == kept.read_bytes()
-    assert list(station.iterdir()) == []
 
 
 @mark.parametrize(
@@ -594,6 +590,33 @@ def test_unpacking_a_tar_the_release_lacks_or_that_differs_moves_nothing(
     assert not any(root.iterdir())
 
 
+def test_a_tar_packed_removing_its_files_holds_each_and_leaves_none_behind(
+    station  : Path,
+    tmp_path : Path
+):
+    """
+    Asserts that a tar packed with `remove` set holds every file it was
+    given, in the same bytes a tar packed without it holds, and removes each
+    file from its directory once the tar holds it.
+    """
+    (kept,) = tarred(
+        Pack.COOPS,
+        station,
+        directory = tmp_path / "kept",
+        root      = tmp_path / "data"
+    )
+    (removed,) = Pack.COOPS.write(
+        sorted(station.iterdir()),
+        credit    = CREDIT,
+        directory = tmp_path / "removed",
+        remove    = True,
+        root      = tmp_path / "data"
+    )
+
+    assert removed.read_bytes() == kept.read_bytes()
+    assert list(station.iterdir()) == []
+
+
 def test_a_tar_past_the_largest_file_github_attaches_is_written_in_pieces(
     monkeypatch : MonkeyPatch,
     station     : Path,
@@ -637,28 +660,6 @@ def test_an_asset_reading_as_its_listed_digest_passes(tmp_path: Path):
     )
 
 
-def test_the_newest_release_is_read_through_gh_on_the_projects_repository(
-    released : Releasing,
-    tmp_path : Path
-):
-    """
-    Asserts that the newest release is read through `gh release view` on the
-    repository `[project.urls]` names, holding its tag, the instant it was
-    published, and each asset beside its digest.
-    """
-    tar = tmp_path / "coops.tar.zst"
-    tar.write_bytes(b"tar")
-    process = released(carried={Pack.COOPS: [tar]})
-    release = Release.newest()
-
-    assert (release.tag, [asset.name for asset in release.assets]) == (
-        "0.4.0",
-        ["coops.tar.zst"]
-    )
-    assert release.assets[0].digest == f"sha256:{sha256(b'tar').hexdigest()}"
-    assert process.calls[0][-2:] == ["--repo", "nucapstone/tidemark"]
-
-
 @mark.parametrize(
     "citation, cited",
     [
@@ -686,6 +687,28 @@ def test_the_credits_name_the_source_above_the_cut_the_producer_and_the_terms(
         ]
     ) + "\n"
     assert Credit.path == "CREDITS.md"
+
+
+def test_the_newest_release_is_read_through_gh_on_the_projects_repository(
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that the newest release is read through `gh release view` on the
+    repository `[project.urls]` names, holding its tag, the instant it was
+    published, and each asset beside its digest.
+    """
+    tar = tmp_path / "coops.tar.zst"
+    tar.write_bytes(b"tar")
+    process = released(carried={Pack.COOPS: [tar]})
+    release = Release.newest()
+
+    assert (release.tag, [asset.name for asset in release.assets]) == (
+        "0.4.0",
+        ["coops.tar.zst"]
+    )
+    assert release.assets[0].digest == f"sha256:{sha256(b'tar').hexdigest()}"
+    assert process.calls[0][-2:] == ["--repo", "nucapstone/tidemark"]
 
 
 def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
@@ -716,6 +739,43 @@ def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
             raise AssertionError("the block ran")
 
     assert list(root.iterdir()) == []
+
+
+def test_unpacking_a_tar_in_pieces_holds_one_piece_at_a_time(
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    station     : Path,
+    tmp_path    : Path
+):
+    """
+    Asserts that unpacking a tar written in pieces downloads each piece only
+    once the one before it is read and removed, so the staging directory
+    never holds two pieces at once.
+    """
+    monkeypatch.setattr(Release, "largest", 64)
+    written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    released(carried={Pack.COOPS: written})
+    held     = []
+    download = Release.downloaded
+
+    def downloading(
+        self      : Release,
+        directory : Path,
+        names     : Iterable[str]
+    ) -> Iterator[Path]:
+        """
+        Records the pieces the staging directory holds as each is handed on.
+        """
+        for path in download(self, directory, names):
+            held.append(sorted(each.name for each in directory.glob("coops.tar.zst*")))
+            yield path
+
+    monkeypatch.setattr(Release, "downloaded", downloading)
+
+    with Release.newest().unpacked(Pack.COOPS, tmp_path / "store"):
+        pass
+
+    assert held == [[path.name] for path in written]
 
 
 def test_unpacking_a_tar_naming_a_path_outside_its_staging_directory_is_refused(

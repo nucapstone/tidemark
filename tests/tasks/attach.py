@@ -167,7 +167,7 @@ def test_attaching_uploads_each_tar_the_draft_lacks_and_leaves_the_rest(
             {"contents": "read"},
             "aviso",
             ["false"],
-            ["AVISO_PASSWORD", "AVISO_USERNAME"],
+            ["TIDEMARK_AVISO_PASSWORD", "TIDEMARK_AVISO_USERNAME"],
             id = "level3"
         ),
         param("attach", {"contents": "write"}, None, [], [], id="attach"),

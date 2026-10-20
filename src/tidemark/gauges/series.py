@@ -864,8 +864,9 @@ class ErddapSeries(Series):
         ),
         producer = (
             "Each dataset names the Gulf of Maine Research Institute (GMRI) or the "
-            "U.S. Geological Survey (USGS) as its institution, and NERACOOS serves "
-            "them through its ERDDAP."
+            "U.S. Geological Survey (USGS) as its institution and declares the license "
+            "quoted below on its own page, as the Bath gauge's dataset does, and "
+            "NERACOOS serves them through its ERDDAP."
         ),
         quoted = (
             "The data may be used and redistributed for free but is not intended for "
@@ -877,7 +878,7 @@ class ErddapSeries(Series):
             "or usefulness, of this information.",
         ),
         source = "the NERACOOS ERDDAP",
-        terms  = "https://data.neracoos.org/erddap/info/index.html"
+        terms  = "https://data.neracoos.org/erddap/info/Hohonu_tide_Bath_ME/index.html"
     )
     """
     The `license` attribute every gauge's dataset declares alike, beside

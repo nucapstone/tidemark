@@ -99,8 +99,8 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
 
     login: tuple[str, ...] = (
-        "AVISO_PASSWORD", "AVISO_USERNAME", "EARTHDATA_PASSWORD",
-        "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "NETRC"
+        "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME",
+        "NETRC", "TIDEMARK_AVISO_PASSWORD", "TIDEMARK_AVISO_USERNAME"
     )
     """
     The variables holding an AVISO+ or a NASA Earthdata login, and `NETRC`,

@@ -53,13 +53,13 @@ class AvisoPass(Fetched):
     `forward` for those calibrated from the near-real-time ones (§5.8).
 
     Every request carries the login `AvisoLogin.supplied` reads, the
-    `AVISO_USERNAME` and `AVISO_PASSWORD` pair or the entry in `~/.netrc`
-    `tidemark login aviso` saves, where one is set, and goes through the
-    calling thread's session over HTTPS alone, with pydap decoding each
-    answer. `pydap.client.open_url` is never called, because pydap sends a
-    request through a session of its own, which takes only a bearer token
-    from the one it is given and retries a failed connection over plain
-    HTTP, where `requests` would send the login unencrypted.
+    `TIDEMARK_AVISO_USERNAME` and `TIDEMARK_AVISO_PASSWORD` pair or the
+    entry in `~/.netrc` `tidemark login aviso` saves, where one is set, and
+    goes through the calling thread's session over HTTPS alone, with pydap
+    decoding each answer. `pydap.client.open_url` is never called, because
+    pydap sends a request through a session of its own, which takes only a
+    bearer token from the one it is given and retries a failed connection
+    over plain HTTP, where `requests` would send the login unencrypted.
     """
 
     folder: ClassVar[str] = (

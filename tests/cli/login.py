@@ -259,9 +259,10 @@ def test_aviso_check_passes_a_clone_with_no_entry(thredds: MagicMock, typed: Mag
 
     assert result.code == 0
     assert result.unwrapped == (
-        "No AVISO+ login is set in the AVISO_USERNAME and AVISO_PASSWORD pair or "
-        "saved in the tds-odatis.aviso.altimetry.fr entry in ~/.netrc, which only a "
-        "comparison with the SWOT Level 3 products needs"
+        "No AVISO+ login is set in the TIDEMARK_AVISO_USERNAME and "
+        "TIDEMARK_AVISO_PASSWORD pair or saved in the tds-odatis.aviso.altimetry.fr "
+        "entry in ~/.netrc, which only a comparison with the SWOT Level 3 products "
+        "needs"
     )
     thredds.assert_not_called()
     typed.assert_not_called()
@@ -798,19 +799,28 @@ def test_aviso_check_asks_for_the_file_with_the_saved_entry(
 
 
 @mark.parametrize(
-    "username, line",
+    "username, password, line",
     [
         param(
             "jybbs",
-            "A login to AVISO+ as jybbs comes from the AVISO_USERNAME and "
-            "AVISO_PASSWORD pair and opens a Level 3 file",
+            "other",
+            "A login to AVISO+ as jybbs comes from the TIDEMARK_AVISO_USERNAME and "
+            "TIDEMARK_AVISO_PASSWORD pair and opens a Level 3 file",
             id = "both set"
         ),
         param(
             "",
+            "other",
             "A login to AVISO+ as mira comes from the tds-odatis.aviso.altimetry.fr "
             "entry in ~/.netrc and opens a Level 3 file",
-            id = "one empty"
+            id = "username empty"
+        ),
+        param(
+            "jybbs",
+            "",
+            "A login to AVISO+ as mira comes from the tds-odatis.aviso.altimetry.fr "
+            "entry in ~/.netrc and opens a Level 3 file",
+            id = "password empty"
         )
     ]
 )
@@ -818,16 +828,18 @@ def test_aviso_check_asks_for_the_file_with_the_saved_entry(
 def test_aviso_check_sends_the_pair_where_both_are_set_over_the_saved_entry(
     line        : str,
     monkeypatch : MonkeyPatch,
+    password    : str,
     username    : str
 ):
     """
-    Asserts that `tidemark login aviso --check` sends the `AVISO_USERNAME`
-    and `AVISO_PASSWORD` pair where both are set, ahead of the saved entry,
-    and the entry where either is empty, naming where the login comes from.
+    Asserts that `tidemark login aviso --check` sends the
+    `TIDEMARK_AVISO_USERNAME` and `TIDEMARK_AVISO_PASSWORD` pair where both
+    are set, ahead of the saved entry, and the entry where either is empty,
+    naming where the login comes from.
     """
     stored(AvisoLogin.host)
-    monkeypatch.setenv("AVISO_PASSWORD", "other")
-    monkeypatch.setenv("AVISO_USERNAME", username)
+    monkeypatch.setenv("TIDEMARK_AVISO_PASSWORD", password)
+    monkeypatch.setenv("TIDEMARK_AVISO_USERNAME", username)
 
     result = invoke("login", "aviso", "--check")
 

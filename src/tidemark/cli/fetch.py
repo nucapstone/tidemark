@@ -398,15 +398,15 @@ def swot(
     nothing yet or recording the same fetch, so the seed empties nothing
     before the answer below.
 
-    For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on
-    a track whose swath covers a gauge from AVISO's THREDDS catalog, taking
-    the reprocessed file of a pass wherever one sits beside its forward
-    file, seeds the passes its directory lacks from the release's tar of
-    them the same way, which needs no AVISO+ login, and requests the lines
-    and the pixels of each pass still missing within reach through the
-    server's DAP2 service, with the `AVISO_USERNAME` and `AVISO_PASSWORD`
-    pair where both are set and otherwise the login `tidemark login aviso`
-    saved, which only this level needs.
+    For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product
+    on a track whose swath covers a gauge from AVISO's THREDDS catalog,
+    taking the reprocessed file of a pass wherever one sits beside its
+    forward file, seeds the passes its directory lacks from the release's
+    tar of them the same way, which needs no AVISO+ login, and requests the
+    lines and the pixels of each pass still missing within reach through
+    the server's DAP2 service, with the `TIDEMARK_AVISO_USERNAME` and
+    `TIDEMARK_AVISO_PASSWORD` pair where both are set and otherwise the
+    login `tidemark login aviso` saved, which only this level needs.
 
     It lists every file before it requests any pass, and where the passes
     still missing come to a gigabyte or more, it names each file's passes,

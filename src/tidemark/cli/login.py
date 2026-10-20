@@ -35,16 +35,16 @@ def aviso(*, check: bool = False) -> str:
     - AVISO cannot be reached at all, or answers with a server error
 
     Args:
-        check: Reads the `AVISO_USERNAME` and `AVISO_PASSWORD`
-               pair where both are set and otherwise the
-               `tds-odatis.aviso.altimetry.fr` entry, without prompting and
-               without writing `~/.netrc`, asks for the same file with it,
-               and exits 1 when AVISO rejects it or answers with another
-               error, or when AVISO cannot be reached at all or answers with
-               a server error. A clone holding neither passes, since the
-               login is optional, as only a Level 3 pass the newest release
-               lacks needs it. The `aviso` check in `mise doctor project`
-               runs this mode.
+        check: Reads the `TIDEMARK_AVISO_USERNAME` and
+               `TIDEMARK_AVISO_PASSWORD` pair where both are set and
+               otherwise the `tds-odatis.aviso.altimetry.fr` entry, without
+               prompting and without writing `~/.netrc`, asks for the same
+               file with it, and exits 1 when AVISO rejects it or answers
+               with another error, or when AVISO cannot be reached at all
+               or answers with a server error. A clone holding neither
+               passes, since the login is optional, as only a Level 3 pass
+               the newest release lacks needs it. The `aviso` check in `mise
+               doctor project` runs this mode.
 
     Examples:
         Save an AVISO+ username and password to `~/.netrc` once, so every

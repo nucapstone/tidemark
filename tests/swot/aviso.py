@@ -179,12 +179,12 @@ def reach() -> Reach:
 @fixture
 def supplied(monkeypatch: MonkeyPatch):
     """
-    Sets an AVISO+ login in the `AVISO_USERNAME` and `AVISO_PASSWORD` pair,
-    as the `🌊 Data` workflow sets it, so a fetch of Level 3 passes reaches
-    the server without one in `~/.netrc`.
+    Sets an AVISO+ login in the `TIDEMARK_AVISO_USERNAME` and
+    `TIDEMARK_AVISO_PASSWORD` pair, as the `🌊 Data` workflow sets it, so a
+    fetch of Level 3 passes reaches the server without one in `~/.netrc`.
     """
-    monkeypatch.setenv("AVISO_PASSWORD", "secret")
-    monkeypatch.setenv("AVISO_USERNAME", "mira")
+    monkeypatch.setenv("TIDEMARK_AVISO_PASSWORD", "secret")
+    monkeypatch.setenv("TIDEMARK_AVISO_USERNAME", "mira")
 
 
 @fixture
@@ -372,9 +372,9 @@ def test_a_part_reads_back_as_samples_within_reach(
 @mark.usefixtures("supplied")
 def test_each_thread_holds_a_session_sending_the_login_over_https():
     """
-    Asserts that the session a thread opens on AVISO's server carries
-    the login the `AVISO_USERNAME` and `AVISO_PASSWORD` pair holds, on an
-    address served over HTTPS.
+    Asserts that the session a thread opens on AVISO's server carries the
+    login the `TIDEMARK_AVISO_USERNAME` and `TIDEMARK_AVISO_PASSWORD` pair
+    holds, on an address served over HTTPS.
     """
     assert AvisoPass.opened.__wrapped__(1).auth == ("mira", "secret")
     assert AvisoPass.service.startswith("https://")
@@ -436,8 +436,8 @@ def test_the_fetch_stops_without_a_login_where_the_seed_leaves_a_pass(
 
     assert result.code == 1
     assert result.reported.startswith(
-        "No AVISO+ login is set in the AVISO_USERNAME and AVISO_PASSWORD pair or "
-        "saved in"
+        "No AVISO+ login is set in the TIDEMARK_AVISO_USERNAME and "
+        "TIDEMARK_AVISO_PASSWORD pair or saved in"
     )
     assert "mise run data:login:aviso" in result.reported
     assert not AvisoSubset.over().directory.exists()
@@ -475,7 +475,7 @@ def test_a_fetch_seeds_each_absent_pass_the_newest_release_holds_without_a_login
         }
     )
     (subset.directory / found.name).unlink()
-    monkeypatch.delenv("AVISO_PASSWORD")
+    monkeypatch.delenv("TIDEMARK_AVISO_PASSWORD")
     served.clear()
 
     result = invoke("fetch", "swot", "l3")
@@ -505,7 +505,7 @@ def test_a_fetch_holding_every_pass_reads_no_release_and_needs_no_login(
     served[found.address] = remote([43.6, 43.65, 43.7])
     monkeypatch.setattr(AvisoPass, "listed", classmethod(lambda cls, tracks: [found]))
     invoke("fetch", "swot", "l3")
-    monkeypatch.delenv("AVISO_PASSWORD")
+    monkeypatch.delenv("TIDEMARK_AVISO_PASSWORD")
     served.clear()
     release.calls.clear()
 
