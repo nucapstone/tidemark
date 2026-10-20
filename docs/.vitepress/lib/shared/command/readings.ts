@@ -46,7 +46,7 @@ const clauseOf = (text: string): string => `${text.split(/,\s/u)[0]!.replace(/\.
 function gaugeOf(station: gauges.Station, twins: ReadonlySet<string>): Reading {
   const { name: where, title: place } = gauges.namesOf(station)
   const twin   = twins.has(station.name) ? `, ${station.sensor ?? station.vendor}` : ''
-  const maker  = station.vendor ? gauges.spelled(station.vendor) : station.operator
+  const maker  = station.vendor ?? station.operator
   const kind   = [maker, station.sensor].filter(Boolean).join(' ')
   const runs   = maker === station.operator ? '' : ` run by the ${station.operator}`
   const said   = `${where}, a ${kind} gauge${runs}.`
@@ -133,6 +133,13 @@ export function listed(name: string): Reading[] {
       names    : [step.name],
       readings : [sentenceOf(step.says), clauseOf(step.says)],
       value    : step.name
+    }))
+  }
+  if (name === 'LEVELS') {
+    return Object.entries(sentences.LEVELS).map(([value, level]) => ({
+      names    : [level.name],
+      readings : [level.says],
+      value
     }))
   }
   return name === 'KEYS' ? STUDIES.map(studyOf) : []

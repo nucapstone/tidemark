@@ -1,8 +1,8 @@
-min_version = "2026.10.3"
+min_version = "2026.10.10"
 
 [doctor.checks.activated]
 description = "`mise` is activated in the shell, which is what puts `.mise/bin` on the path"
-hint        = '''On macOS, run `curl -fsSL https://mise.run/zsh | sh`, and on Linux, WSL included, run `curl -fsSL https://mise.run/bash | sh`, then open a new terminal, since activation reaches only a shell started after it. Where `mise` came from elsewhere, such as Homebrew, run `echo 'eval "$(mise activate zsh)"' >> ~/.zshrc`, or the bash form with `~/.bashrc`, in place of the installer.'''
+hint        = '''Run `curl -fsSL https://mise.run/zsh | sh` on macOS or `curl -fsSL https://mise.run/bash | sh` on Linux, WSL included, then open a new terminal, since activation reaches only a shell started after it. Where `mise` came from elsewhere, such as Homebrew, run `echo 'eval "$(mise activate zsh)"' >> ~/.zshrc`, or the bash form with `~/.bashrc`, instead.'''
 run         = "mise doctor --json | jq -e .activated"
 timeout     = "5s"
 

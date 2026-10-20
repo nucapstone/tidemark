@@ -14,15 +14,18 @@ def test_cite_names_each_key_no_entry_holds_and_prints_no_definition(
     capsys: CaptureFixture
 ):
     """
-    Asserts that `tidemark cite` prints one line for each key naming no
-    entry and exits 1, printing no definition for the key among them that
+    Asserts that `tidemark cite` prints a failure line for each key naming
+    no entry and exits 1, printing no definition for the key among them that
     does name one.
     """
-    assert invoke("cite", "zhu2099", "lichtman2025", "abe2001").code == 1
-    assert capsys.readouterr().out == (
-        "zhu2099 names no entry in docs/references.bib\n"
-        "abe2001 names no entry in docs/references.bib\n"
-    )
+    result = invoke("cite", "zhu2099", "lichtman2025", "abe2001")
+
+    assert result.code == 1
+    assert result.errors.splitlines() == [
+        f"   Failed ▌ {key}  not in docs/references.bib  · add its entry there first"
+        for key in ("zhu2099", "abe2001")
+    ]
+    assert capsys.readouterr().out == ""
 
 
 def test_cite_prints_each_definition_on_one_line_a_blank_line_apart(

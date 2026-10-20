@@ -128,6 +128,13 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
         return "\n\n".join(self.studies[key].definition for key in keys)
 
     @classmethod
+    def located(cls) -> Path:
+        """
+        Locates `docs/references.bib` under the repository root.
+        """
+        return Store.repository() / cls.file
+
+    @classmethod
     def read(cls, path: Path) -> Self:
         """
         Reads every study in the BibTeX file at `path`, first decoding
@@ -164,20 +171,16 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
     @classmethod
     def shipped(cls) -> Self:
         """
-        Reads `docs/references.bib` under the repository root.
+        Reads the file `located` finds.
         """
-        return cls.read(Store.repository() / cls.file)
+        return cls.read(cls.located())
 
     def unknown(self, *keys: str) -> list[str]:
         """
         Names each of `keys` that no entry in the file holds.
 
         Returns:
-            One line per such key, in the order given, and an empty list where
-            every key names an entry.
+            Each such key, in the order given, and an empty list where every
+            key names an entry.
         """
-        return [
-            f"{key} names no entry in {self.file}"
-            for key in keys
-            if key not in self.studies
-        ]
+        return [key for key in keys if key not in self.studies]

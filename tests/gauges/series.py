@@ -27,13 +27,14 @@ from subprocess      import check_output
 from time_machine    import TimeMachineFixture
 from urllib.parse    import unquote
 
-from tidemark.gauges.frames   import KEY, SeriesSchema
-from tidemark.gauges.ranges   import Range, Tally
-from tidemark.gauges.schemas  import CoopsInventory, CoopsLevels, ErddapRecord
-from tidemark.gauges.series   import CoopsRequest, CoopsSeries, ErddapRequest, ErddapSeries, Series
-from tidemark.geodesy.datums  import Datum
-from tidemark.pipeline.config import Span
-from tidemark.storage.store   import Store
+from tidemark.gauges.frames     import KEY, SeriesSchema
+from tidemark.gauges.ranges     import Extent, Range, Tally
+from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, ErddapRecord
+from tidemark.gauges.series     import CoopsRequest, CoopsSeries, ErddapRequest, ErddapSeries, Fetch, Series
+from tidemark.geodesy.datums    import Datum
+from tidemark.identity.terminal import Item, Status
+from tidemark.pipeline.config   import Span
+from tidemark.storage.store     import Store
 
 # `VERIFIED_EDGES` and `PRELIMINARY_EDGES` hold the first and the last reading
 # of March 2025 and of April 2025, one verified and one preliminary.
@@ -199,7 +200,7 @@ def test_a_dataset_the_erddap_holds_no_reading_for_keeps_the_gauges_readings(
         erddap_nothing()
     )
 
-    assert bath.fetch().startswith("Kept the readings of Hohonu_tide_Bath_ME in place")
+    assert bath.fetch().added == 0
     assert len(session.calls) == 3
     assert bath.ranges.held == [stocked]
 
@@ -287,18 +288,14 @@ def test_a_fetch_names_how_many_readings_it_fetched_and_the_days_the_gauge_holds
         *erddap_tally(held)
     )
 
-    assert bath.fetch() == (
-        "Fetched 2 readings of Hohonu_tide_Bath_ME, holding readings from "
-        "2025-06-01 to 2025-06-02"
-    )
-    assert bath.fetch() == (
-        "Fetched 1 reading of Hohonu_tide_Bath_ME, holding readings from "
-        "2025-06-01 to 2025-06-03"
-    )
-    assert bath.fetch() == (
-        "Found nothing new for Hohonu_tide_Bath_ME, holding readings from "
-        "2025-06-01 to 2025-06-03"
-    )
+    assert [
+        (fetched.added, fetched.extent.days)
+        for fetched in (bath.fetch(), bath.fetch(), bath.fetch())
+    ] == [
+        (2, ("2025-06-01", "2025-06-02")),
+        (1, ("2025-06-01", "2025-06-03")),
+        (0, ("2025-06-01", "2025-06-03"))
+    ]
     assert bath.ranges.held == [
         Range.whole(frozen),
         Range(end=frozen, start=utc(2025, 6, 3))
@@ -411,10 +408,9 @@ def test_a_fetch_patches_the_days_it_revised_and_saves_the_days_after_as_a_range
         erddap_series([0.9], [60 * 96])
     )
 
-    assert bath.fetch() == (
-        "Fetched 3 readings of Hohonu_tide_Bath_ME, holding readings from "
-        "2025-06-01 to 2025-06-05"
-    )
+    fetched = bath.fetch()
+
+    assert (fetched.added, fetched.extent.days) == (3, ("2025-06-01", "2025-06-05"))
     assert bath.ranges.held == [
         Range.whole(utc(2025, 6, 5)),
         Range(end=frozen, start=utc(2025, 6, 5))
@@ -502,7 +498,7 @@ def test_a_fetch_saves_the_days_past_the_newest_reading_once_across_a_silent_day
         erddap_series([0.3, 0.4], [60 * 24, 60 * 72])
     )
 
-    assert bath.fetch().startswith("Fetched 2 readings")
+    assert bath.fetch().added == 2
     assert len(session.calls) == 5
     assert bath.ranges.held == [
         Range.whole(utc(2025, 6, 3)),
@@ -708,10 +704,9 @@ def test_a_noaa_fetch_asking_for_no_month_says_it_found_nothing_new(
     )
     session = answering(CoopsLevels, coops_means())
 
-    assert portland.save([]) == (
-        "Found nothing new for NWLON_8418150, holding readings from 2025-03-31 to "
-        "2025-03-31"
-    )
+    fetched = portland.save([])
+
+    assert (fetched.added, fetched.extent.days) == (0, ("2025-03-31", "2025-03-31"))
     assert [call["params"]["product"] for call in session.calls] == ["monthly_mean"]
 
 
@@ -754,12 +749,11 @@ def test_a_noaa_fetch_saves_each_month_it_asks_for(
         coops_means((2025, 3, 0.225))
     )
 
-    assert portland.save(
+    fetched = portland.save(
         [whole_month(2025, 3), whole_month(2025, 4), whole_month(2025, 5)]
-    ) == (
-        "Fetched 3 readings of NWLON_8418150, holding readings from 2025-03-01 to "
-        "2025-05-01"
     )
+
+    assert (fetched.added, fetched.extent.days) == (3, ("2025-03-01", "2025-05-01"))
     assert portland.ranges.held == [
         whole_month(2025, 3),
         whole_month(2025, 4),
@@ -1087,7 +1081,7 @@ def test_a_patch_the_erddap_answers_with_no_reading_leaves_the_day_as_it_was(
         erddap_nothing()
     )
 
-    assert bath.fetch().startswith("Kept the readings of Hohonu_tide_Bath_ME in place")
+    assert bath.fetch().added == 0
     assert bath.frame(june)["navd88_meters"].to_list() == [0.2, 0.3]
 
 
@@ -1279,7 +1273,8 @@ def test_a_range_the_erddap_holds_nothing_for_is_saved_as_an_empty_series(
         erddap_nothing()
     )
 
-    assert bath.fetch() == "Fetched 0 readings of Hohonu_tide_Bath_ME, holding none"
+    assert (fetched := bath.fetch()).added == 0
+    assert fetched.extent.days == ("", "")
 
     loaded = bath.frame(june)
 
@@ -1319,7 +1314,7 @@ def test_a_day_whose_tally_changed_before_the_newest_is_patched_into_its_file(
         erddap_series(revised[:-1], changed[:-1])
     )
 
-    assert bath.fetch().startswith(f"Fetched {len(revised) - 1} ")
+    assert bath.fetch().added == len(revised) - 1
     assert session.calls[4]["url"].endswith("&time>=1748736000.0")
     assert "time<1748822400.0" in session.calls[4]["url"]
     assert bath.ranges.held == [Range.whole(utc(2025, 6, 3))]
@@ -1359,7 +1354,7 @@ def test_a_day_whose_flag_the_erddap_revised_is_patched_into_its_file(
         erddap_series([0.2], [0], qartod_qc_rollup=[3])
     )
 
-    assert bath.fetch().startswith("Fetched 1 reading ")
+    assert bath.fetch().added == 1
     assert len(session.calls) == 5
     assert bath.frame(june)["qartod_qc_rollup"].to_list() == [3, 1]
 
@@ -1402,11 +1397,9 @@ def test_an_answer_holding_no_reading_leaves_the_readings_a_gauge_holds_in_place
         erddap_nothing()
     )
 
-    assert bath.fetch() == (
-        "Kept the readings of Hohonu_tide_Bath_ME in place, since the ERDDAP "
-        "answered with none from 2025-06-01 00:00 UTC on, holding readings from "
-        "2025-06-01 to 2025-06-01"
-    )
+    fetched = bath.fetch()
+
+    assert (fetched.added, fetched.extent.days) == (0, ("2025-06-01", "2025-06-01"))
     assert sorted(path.name for path in bath.directory.iterdir()) == [
         stocked.name, "manifest.json"
     ]
@@ -1420,15 +1413,12 @@ def test_a_refresh_the_erddap_answers_with_no_reading_keeps_the_gauges_readings(
     """
     Asserts that a fetch under `refresh` the ERDDAP answers with no reading,
     of a gauge holding readings, keeps every range the gauge holds and says
-    so, naming 1970-01-01, the instant the whole series is asked from.
+    so, adding no reading.
     """
     answering(ErddapRecord, erddap_info(), erddap_nothing())
+    fetched = bath.fetch(refresh=True)
 
-    assert bath.fetch(refresh=True) == (
-        "Kept the readings of Hohonu_tide_Bath_ME in place, since the ERDDAP "
-        "answered with none from 1970-01-01 00:00 UTC on, holding readings from "
-        "2025-06-01 to 2025-06-01"
-    )
+    assert (fetched.added, fetched.extent.days) == (0, ("2025-06-01", "2025-06-01"))
     assert bath.ranges.held == [stocked]
 
 
@@ -2062,7 +2052,7 @@ def test_an_erddap_gauge_whose_manifest_reads_as_its_request_keeps_its_ranges(
     manifest.write_text(manifest.read_text().replace("\n", "") + "\n", encoding="utf-8")
     answering(ErddapRecord, *erddap_tally(erddap_readings([0.2], [0])))
 
-    assert bath.fetch().startswith("Found nothing new for Hohonu_tide_Bath_ME")
+    assert bath.fetch().added == 0
     assert bath.ranges.held == [stocked]
 
 
@@ -2109,7 +2099,7 @@ def test_consecutive_days_whose_tallies_changed_are_patched_as_one_run(
         erddap_series([0.25, 0.35], [0, 60 * 24])
     )
 
-    assert bath.fetch().startswith("Fetched 2 readings")
+    assert bath.fetch().added == 2
     assert len(session.calls) == 5
     assert "time<1748908800.0" in session.calls[4]["url"]
     assert bath.ranges.held == [
@@ -2198,4 +2188,38 @@ def test_the_request_asks_the_erddap_for_every_reading_inside_the_range():
     assert request.url(Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1))) == (
         "https://data.neracoos.org/erddap/tabledap/Hohonu_tide_Bath_ME.parquet?"
         "navd88_meters,time&time<1748908800.0&time>=1748736000.0"
+    )
+
+
+@mark.parametrize(
+    "added, word, status",
+    [(0, "Found", Status.UNCHANGED), (3, "Fetched", Status.FINISHED)],
+    ids = ["nothing new", "readings added"]
+)
+def test_a_fetch_names_what_it_did_and_the_row_it_lands_as(
+    added  : int,
+    bath   : ErddapSeries,
+    status : Status,
+    word   : str
+):
+    """
+    Asserts that a fetch names itself `Fetched` where it added a reading and
+    `Found` where the series held every reading already, each in its kind's
+    color, and lands as a ledger row naming the gauge, the readings added,
+    and the days of the first and the newest reading held, opening the
+    gauge's own folder.
+    """
+    fetched = Fetch(
+        added     = added,
+        directory = bath.directory,
+        extent    = Extent(first=utc(2025, 6, 1), last=utc(2025, 6, 3), rows=3),
+        station   = bath.station
+    )
+
+    assert (fetched.word, fetched.status) == (word, status)
+    assert fetched.item == Item(
+        count = added,
+        label = "Hohonu_tide_Bath_ME",
+        link  = bath.directory,
+        rest  = ("2025-06-01", "2025-06-03")
     )

@@ -40,7 +40,7 @@ export const MARKS = [
   'gauge-anchor', 'gauge-retired', 'gauge-target', 'glow', 'ground', 'half', 'halo', 'key', 'known',
   'land', 'land-wash', 'lead', 'lead-edge', 'leader', 'leg', 'paper', 'pass-ring', 'pin', 'rail', 'reach',
   'ring', 'sea', 'sensor', 'serif', 'shade', 'swath', 'target', 'tick', 'tick-mid', 'tick-top', 'trace',
-  'track', 'unknown', 'wash-stop', 'witness'
+  'track', 'turned', 'unknown', 'wash-stop', 'witness'
 ] as const
 /**
  * What each slot is painted in. A slot naming a palette color takes that

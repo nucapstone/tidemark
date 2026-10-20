@@ -27,6 +27,13 @@ const everyRule = (rules: readonly Rule[]): Rule[] => rules.flatMap(rule => {
 })
 
 /**
+ * A sheet's text with its nesting flattened into plain rules, as a reader that
+ * takes no nesting reads it.
+ */
+export const flattened = (css: string): string =>
+  transform({ code: Buffer.from(css), filename: 'sheet.css', include: Features.Nesting }).code.toString()
+
+/**
  * Whether `rule` is the block of the cascade layer `name`.
  */
 const layered = (rule: Rule, name: string): rule is Extract<Rule, { type: 'layer-block' }> =>
@@ -58,7 +65,7 @@ export class Sheet {
   static read(css: string): Sheet {
     let written: readonly Rule[] = []
     transform({
-      code     : transform({ code: Buffer.from(css), filename: 'sheet.css', include: Features.Nesting }).code,
+      code     : Buffer.from(flattened(css)),
       filename : 'sheet.css',
       visitor  : { StyleSheet: ({ rules }) => { written = rules } }
     })

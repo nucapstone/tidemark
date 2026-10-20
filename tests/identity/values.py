@@ -38,6 +38,7 @@ def theme() -> str:
         param("pause-key", "150ms", id="pause"),
         param("dash-datum", "8 5", id="dash"),
         param("tint-band", "24%", id="tint"),
+        param("key-mark", "18px", id="shape"),
         param("glide", "cubic-bezier(0.32, 0.72, 0, 1)", id="glide"),
         param("fit-sample", "min(var(--tm-text-27), 4.6cqi)", id="fitted-size"),
         param("formula", "1.21em", id="formula"),

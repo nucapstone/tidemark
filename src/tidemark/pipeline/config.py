@@ -9,7 +9,7 @@ ends before it starts.
 """
 
 from datetime          import UTC, date, datetime, time, timedelta
-from enum              import StrEnum, auto
+from enum              import StrEnum, auto, nonmember
 from polars            import Expr, String, col
 from pydantic          import AfterValidator, Field, StringConstraints, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
@@ -63,8 +63,8 @@ class Quality(StrEnum):
                 )
             case Quality.GOOD:
                 return (
-                    "A flag of 0, the band the handbook names as the one a reader "
-                    "would normally use."
+                    "A flag of 0, the band the mission's user handbook, JPL "
+                    "D-109532, names as the one a reader would normally use."
                 )
             case Quality.SUSPECT:
                 return (
@@ -81,10 +81,19 @@ class Quality(StrEnum):
         Returns:
             The band as text, empty wherever the flag holds nothing.
         """
-        return col(flag).cut(
+        return col(flag).bin_intervals(
             [0, 2**30 - 1, 2**31 - 1],
-            labels = [cls.GOOD, cls.SUSPECT, cls.DEGRADED, cls.BAD]
+            labels       = cls.ranked(),
+            right_closed = True
         ).cast(String)
+
+    @classmethod
+    def ranked(cls) -> list[Self]:
+        """
+        Orders the bands from good to bad, the order the values of the
+        quality flag rise through.
+        """
+        return [cls.GOOD, cls.SUSPECT, cls.DEGRADED, cls.BAD]
 
 
 def to_kebab(field: str) -> str:
@@ -194,13 +203,30 @@ class Variant(StrEnum):
     Description`, JPL D-56407, describes four files for every pass, meaning
     Basic and WindWave on a grid of 2 km, Expert on the same grid holding
     everything the other two hold beside the terms of each correction, and
-    Unsmoothed on a grid of about 250 meters.
+    Unsmoothed on a grid of about 250 meters. `SPACING` holds the 2 km in
+    meters.
     """
 
     BASIC      = "Basic"
     EXPERT     = "Expert"
+    SPACING    = nonmember(2_000)
     UNSMOOTHED = "Unsmoothed"
     WINDWAVE   = "WindWave"
+
+    @property
+    def fixed(self) -> bool:
+        """
+        Tells whether every pass on one track holds the same lines in a
+        file of this kind. JPL D-56407 samples the files on the 2 km grid
+        on a geographically fixed grid aligned to the reference ground track
+        (§3.4.2), whereas it ties the Unsmoothed file's grid to KaRIn's
+        timing and the spacecraft's ephemeris, which vary from one pass to
+        another, and leaves out the gaps at a granule's ends (§3.4.3), so
+        the line crossing one place shifts from one cycle to the next, by a
+        few lines on most tracks and by 247 between cycles 52 and 53 of pass
+        285.
+        """
+        return self is not Variant.UNSMOOTHED
 
     @property
     def granules(self) -> str:
@@ -209,7 +235,38 @@ class Variant(StrEnum):
         which opens on `SWOT_L2_LR_SSH_` and this kind's own spelling, so a
         search of a collection holding all four kinds lists this one alone.
         """
-        return f"SWOT_L2_LR_SSH_{self}_*"
+        return self.named()
+
+    @property
+    def groups(self) -> tuple[str, ...]:
+        """
+        Names the path of each group a file of this kind holds its variables
+        in, joined to a variable's name with `/` to give the variable's
+        own path. JPL D-56407 lays the Unsmoothed file out as the two half
+        swaths, `left` and `right`, each on a grid of its own that can
+        differ slightly from the other's (§3.2, §3.4.3), and the other three
+        files hold every variable at the root, whose path is empty.
+        """
+        return ("/left", "/right") if self is Variant.UNSMOOTHED else ("",)
+
+    @property
+    def stride(self) -> int:
+        """
+        Counts the lines and the pixels of a file of this kind that span
+        the 2 km of the coarser grid, which is one on that grid and eight on
+        the Unsmoothed file's grid of 250 meters, so that a fetch reads the
+        positions of every pass on the same 2 km spacing.
+        """
+        return 8 if self is Variant.UNSMOOTHED else 1
+
+    def named(self, *fields: str) -> str:
+        """
+        Spells the pattern the name of every file of this kind matches whose
+        name carries `fields` after this kind's own spelling, such as the
+        cycle and the pass, each joined by `_` as the file's own name joins
+        them.
+        """
+        return "_".join(["SWOT_L2_LR_SSH", self, *fields, "*"])
 
 
 class PipelineConfig(
@@ -241,10 +298,12 @@ class PipelineConfig(
 
     collection_variant: Variant = Variant.EXPERT
     """
-    The file each pass is read from, among the four the collection holds
-    for every pass. The default is the Expert file, which carries every
-    variable the Basic and WindWave files hold beside the terms of each
-    correction applied to it.
+    The file of the four the collection holds that a Level 2 fetch reads
+    for every pass ahead of the Unsmoothed file, or the Unsmoothed file
+    alone where this setting names it, and from whose parts the `tracks`
+    step reads each nadir track. The default is the Expert file, which
+    carries every variable of the Basic and WindWave files beside the
+    terms of each correction applied to it.
     """
 
     collection_version: Identifier = "D"
@@ -262,7 +321,8 @@ class PipelineConfig(
     quality_flag: Quality = Quality.GOOD
     """
     A quality band of a SWOT sample's height, `good` by default, which the
-    handbook names as the band a reader would normally use.
+    mission's user handbook, JPL D-109532, names as the band a reader would
+    normally use.
     """
 
     radius_m: Meters = 5000
@@ -272,17 +332,28 @@ class PipelineConfig(
 
     reach_m: Meters = 50_000
     """
-    The distance in meters from a gauge within which a fetch keeps a SWOT
-    sample, which bounds `radius_m`. The default
-    of 50,000 meters is the radius Vega-Gimenez and colleagues settled on
-    after testing radii out to 100 km, since the smallest differences from
-    the gauges fell between 40 and 60 km.
+    The distance in meters from a gauge within which a fetch keeps the SWOT
+    samples of a file on the 2 km grid, bounding `radius_m`. The default of
+    50,000 meters is the radius Vega-Gimenez and colleagues kept after
+    testing radii out to 100 km, since the smallest differences from the
+    gauges fell between 40 and 60 km.
     """
 
     reference: Reference = Reference.NAVD88
     """
     A height reference, NAVD 88 by default, the datum every gauge series uses
     but Bar Harbor's, which sits on mean lower low water.
+    """
+
+    unsmoothed_reach_m: Meters = 50_000
+    """
+    The distance in meters from a gauge within which a fetch keeps the SWOT
+    samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2
+    Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding
+    `radius_m` as well. The default of 50,000 meters is the radius
+    Vega-Gimenez and colleagues took their median within for this product
+    as for the 2 km one, counting a pass only where it held valid data
+    within 10 km.
     """
 
     @classmethod
@@ -335,10 +406,10 @@ class PipelineConfig(
         Raises where the search radius reaches past the distance the fetch
         keeps a sample within, since the fetch keeps no sample beyond it.
         """
-        if self.radius_m > self.reach_m:
+        if self.radius_m > (reach := min(self.reach_m, self.unsmoothed_reach_m)):
             raise ValueError(
                 f"a search radius of {self.radius_m} m reaches past the "
-                f"{self.reach_m} m a fetch keeps around each gauge"
+                f"{reach} m a fetch keeps around each gauge"
             )
 
         return self

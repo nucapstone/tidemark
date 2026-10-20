@@ -188,6 +188,12 @@
   stroke-opacity: 0.28;
 }
 
+@utility tr-turned {
+  rotate           : 45deg;
+  transform-box    : fill-box;
+  transform-origin : center;
+}
+
 @utility tr-unknown { @apply pen-solve stroke-1.5 dash-unknown; }
 
 @utility tr-wash-stop { stop-color: --theme(--color-trace); }

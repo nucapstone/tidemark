@@ -153,6 +153,14 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     who prefers reduced motion keeps whole, since a wait moves nothing.
     """
 
+    aim: PositiveInt = 450
+    """
+    How long the pointer rests on a rung of First Soundings it crosses on
+    its way to the window beside the staff before the rung raises the
+    water, so a sweep across the rungs toward the window leaves the lit
+    one lit.
+    """
+
     glossary: PositiveInt = 250
     """
     How long a glossary card stays up once the reader leaves it, so a
@@ -163,6 +171,13 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     How long the pointer rests on a key's row before its panel opens, so a
     pointer crossing the key opens nothing.
+    """
+
+    reach: PositiveInt = 160
+    """
+    How long a place, a step, or a column a reader points at in one of the
+    data pages' widgets stays shown once the pointer leaves it, so a
+    pointer crossing the gap onto the next never flips the widget back.
     """
 
     run: PositiveInt = 1800
@@ -182,10 +197,10 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     leaves it.
     """
 
-    strip: PositiveInt = 90
+    tile: PositiveInt = 90
     """
-    How long an entry of the splash strip's key stays lit once the pointer
-    leaves it, so a pointer crossing the gap onto the next entry never
+    How long an entry of a key set out in tiles stays lit once the pointer
+    leaves it, so a pointer crossing the gap onto the next tile never
     lights the whole drawing between them.
     """
 
@@ -204,8 +219,8 @@ class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     The parameters of the shape language every drawing and widget shares,
     meaning the dashes its lines break into, how much a reached gauge grows,
-    how much a half swath covers, and how strongly each tinted band takes
-    its color.
+    how much a half swath covers, the size a key draws each mark at, and how
+    strongly each tinted band takes its color.
     """
 
     dashes: dict[str, str] = {
@@ -232,6 +247,13 @@ class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     How much of what lies beneath it a half swath covers, so one to four
     laid over one another cover 20, 36, 49, and 59% of the water.
+    """
+
+    mark: PositiveInt = 18
+    """
+    The size in pixels a key of marks draws each mark at, the square each
+    mark's glyph is drawn in, which the room a card on the ring map leaves
+    the key reads as well.
     """
 
     tints: dict[str, Percent] = {"band": 24, "card": 16, "land": 38}
@@ -473,9 +495,9 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Writes the value of every custom property the site declares on its
         root, under its name after `--tm-`, meaning each palette color and
         role as `Palette.properties` writes it, each scale's steps, each
-        surface, each dash and tint the shape language reads, each type size
-        that shrinks with its box, the size of a formula, the glide, and
-        each duration and pause. The dump carries it, so a committed drawing
+        surface, every parameter of the shape language, each type size that
+        shrinks with its box, the size of a formula, the glide, and each
+        duration and pause. The dump carries it, so a committed drawing
         declares the values its rules read.
         """
         shapes = self.shapes
@@ -491,10 +513,11 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             | {f"fit-{name}": fit.written for name, fit in self.fits.items()}
             | {f"tint-{name}": f"{share}%" for name, share in shapes.tints.items()}
             | {
-                "formula" : f"{self.formula:g}em",
-                "glide"   : self.eased,
-                "grown"   : f"{shapes.grown:g}",
-                "half"    : f"{shapes.half:g}"
+                "formula"  : f"{self.formula:g}em",
+                "glide"    : self.eased,
+                "grown"    : f"{shapes.grown:g}",
+                "half"     : f"{shapes.half:g}",
+                "key-mark" : f"{shapes.mark}px"
             }
             | {f"time-{name}": f"{ms}ms" for name, ms in self.durations}
             | {f"pause-{name}": f"{ms}ms" for name, ms in self.pauses}

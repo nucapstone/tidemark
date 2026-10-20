@@ -222,7 +222,6 @@
   .tm-command-open & { visibility: hidden; }
 
   .tm-command & code {
-    padding          : 0;
     background-color : transparent;
     color            : var(--vp-c-text-1);
     font             : 12px var(--vp-font-family-mono);
@@ -240,11 +239,17 @@
   font-size     : 0.6rem;
 }
 
-.tm-command .tm-command-task-line {
-  flex        : 1 1 auto;
-  min-width   : 0;
-  overflow    : hidden;
-  white-space : nowrap;
+/* The task's line shrinks to the room its row leaves and ends on an ellipsis where it is cut, named
+   through the block so it outranks the rule VitePress gives every code in a block, which holds the
+   code to the block's full width. */
+.tm-command div.tm-command-block .tm-command-task-line {
+  flex          : 1 1 auto;
+  min-width     : 0;
+  padding       : 0;
+  overflow      : hidden;
+  text-indent   : 0;
+  text-overflow : ellipsis;
+  white-space   : nowrap;
 }
 
 .tm-command-task-note {

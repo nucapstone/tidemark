@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { FRONT_CARD, type Named, named } from '../../../lib/shared/preview/naming.ts'
 import { Previewed }                     from '../../../lib/shared/preview/preview.ts'
 import { SECTIONS }                      from '../../../lib/shared/site/registries.ts'
-import { SOURCES }                       from '../../common/preview.ts'
+import { SECOND }                        from '../../common/preview.ts'
 
 /**
  * The card the page built from `relativePath` names, wherever it is met at its
@@ -15,8 +15,8 @@ const namedAt = (relativePath: string, title = 'T'): Named =>
 describe('naming a page’s card', () => {
   it.each([
     { address: '',                 card: FRONT_CARD,             file: 'index.md'            },
-    { address: 'sources/',         card: 'sources/index.png',    file: 'sources/index.md'    },
-    { address: 'sources/stations', card: 'sources/stations.png', file: 'sources/stations.md' }
+    { address: 'data/',         card: 'data/index.png',    file: 'data/index.md'    },
+    { address: 'data/stations', card: 'data/stations.png', file: 'data/stations.md' }
   ])('names $card beside $file, served at “$address”', ({ address, card, file }) => {
     expect(namedAt(file)).toMatchObject({ address, card })
   })
@@ -31,8 +31,8 @@ describe('naming a page’s card', () => {
   })
 
   it('draws a page in a section on the section card, colored by the series at the section’s place', () => {
-    expect(namedAt('sources/stations.md').preview)
-      .toStrictEqual(new Previewed('T', SOURCES))
+    expect(namedAt('data/stations.md').preview)
+      .toStrictEqual(new Previewed('T', SECOND))
   })
 
   it.each(SECTIONS.map(({ slug }, index) => ({ place: index + 1, slug })))(

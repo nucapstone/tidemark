@@ -1,14 +1,14 @@
-import { useElementSize, useElementVisibility, whenever }                       from '@vueuse/core'
-import { type SlotsType, type VNode, computed, defineComponent, h, ref, watch } from 'vue'
+import { useElementSize, useElementVisibility, whenever } from '@vueuse/core'
+import { computed, defineComponent, h, ref, watch }       from 'vue'
 
-import { Course }                  from '../../../../lib/shared/gauges/lanes/course.ts'
-import { LANES }                   from '../../../../lib/shared/gauges/lanes/schemas.ts'
-import { aroundTable, everyValue } from '../../../controls/values.ts'
-import { usePinned }               from '../../../pinning.ts'
-import { LanesPlate }              from './plate.ts'
-import { Reading }                 from './reading.ts'
-import { RouteSpine }              from './spine.ts'
-import { RouteStrip, lanesKey }    from './strip.ts'
+import { Course }                         from '../../../../lib/shared/gauges/lanes/course.ts'
+import { LANES }                          from '../../../../lib/shared/gauges/lanes/schemas.ts'
+import { WORDS, aroundTable, everyValue } from '../../../controls/values.ts'
+import { usePinned }                      from '../../../pinning.ts'
+import { LanesPlate }                     from './plate.ts'
+import { Reading }                        from './reading.ts'
+import { RouteSpine }                     from './spine.ts'
+import { RouteStrip, lanesKey }           from './strip.ts'
 
 /**
  * Every step `tidemark fetch gauges` can take for one gauge, drawn in three
@@ -25,7 +25,7 @@ import { RouteStrip, lanesKey }    from './strip.ts'
  */
 export const FetchLanes = defineComponent({
   name  : 'FetchLanes',
-  slots : Object as SlotsType<{ default?: () => VNode[] }>,
+  slots : WORDS,
 
   setup(_, { slots }) {
     const reading   = new Reading()

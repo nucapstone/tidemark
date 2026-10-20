@@ -8,7 +8,7 @@ You are preparing the delivery artifacts for a completed `tidemark` issue. The i
 
 Paths for this issue:
 
-- Worktree, found with `git -C ~/Documents/Projects/tidemark/.bare worktree list` (*look for the branch matching `$ARGUMENTS/<slug>`*)
+- Worktree, found with `git -C ~/Projects/tidemark/.bare worktree list` (*look for the branch matching `$ARGUMENTS/<slug>`*)
 - Issue spec, read off GitHub with `gh issue view $ARGUMENTS --repo nucapstone/tidemark --json title,body,labels,milestone`
 - PR body, drafted in this conversation and published from a scratch file under `/tmp`, renamed to end in `.junk` once `gh` returns
 
@@ -30,7 +30,7 @@ Read these in parallel:
 
 1. The issue spec, which is the filed issue body, via `gh issue view $ARGUMENTS --repo nucapstone/tidemark --json title,body,labels,milestone`
 2. The PR body already on GitHub if this issue's PR is open, via `gh pr list --repo nucapstone/tidemark --state all --search "$ARGUMENTS in:title" --json number,title,body`
-3. The two most recent merged PR bodies, read for section order and bullet shape alone, via `gh pr list --repo nucapstone/tidemark --state merged --limit 2 --json number,title,body -q '.[] | .body'`. Their Implementation Notes are not a reference and never were, because a merged corpus tends to carry behavior-summary sections that the bar in Step 4 rules out, so reading them as a model is what produces the drafted note that has to be cut
+3. The two most recent merged PR bodies, read for section order and bullet shape alone, via `gh pr list --repo nucapstone/tidemark --state merged --limit 2 --json number,title,body -q '.[] | .body'`. Their Implementation Notes are not a reference, because a merged corpus tends to carry behavior-summary sections that the bar in Step 4 rules out, so reading them as a model is what produces the drafted note that has to be cut
 4. `CLAUDE.md` sections covering Hard Rules, Git Workflow (*specifically PR title format*), and Writing Style, plus `.claude/docs/git-workflow.md` for Documentation Ceremony and Opening the PR, `.claude/docs/pr-template.md` for the body template, and `.claude/docs/reproducibility.md` for the six-month rule
 
 Then, inside the issue's worktree:
@@ -60,7 +60,7 @@ If any requirement was not met, stop and surface it to the user before proceedin
 
 This step runs only where the branch adds a page under the repository's `docs/` or analysis prose, since the review exists to hold new content against the precedent the repository already carries. An infrastructure or tooling branch skips it, and `/build` → Step 13b applies the same test, so a change reviewed there is not reviewed again here.
 
-Where it does apply, invoke `/adjudicate` via the `Skill` tool with the branch's changed files as scope, before the body is drafted. The review runs through a dispatched reader rather than in this session, per that skill's Step 3.
+Where it does apply, invoke `/adjudicate` via the `Skill` tool with the branch's changed files as scope, before the body is drafted. `/adjudicate` → Step 3 sets out how the reading runs.
 
 Each returned disagreement then faces one further judgment this skill owns. A disagreement the branch took deliberately is a departure rather than a defect, so it becomes a candidate Implementation Note and enters the Step 4 roster, where it faces the same two tests every other candidate note faces and is dropped unless no Key Changes bullet can absorb it. A disagreement the branch did not intend is a defect to fix on the branch through `/commit` before the body is drafted, exactly as a Step 2 requirement that was not met is. A gap in the account is a page to write rather than a note to draft, so it lands under the repository's `docs/` or in the docstring the sentence belongs to.
 
@@ -70,7 +70,7 @@ Before a single word of the body is drafted, clone the branch into a fresh tempo
 
 ```bash
 scratch=$(mktemp -d /tmp/tidemark-$ARGUMENTS-repro.XXXXXX)
-git clone --branch <branch> ~/Documents/Projects/tidemark/.bare "$scratch/repo"
+git clone --branch <branch> ~/Projects/tidemark/.bare "$scratch/repo"
 cd "$scratch/repo" && unset FORCE_COLOR CLICOLOR COLORTERM && export TERM=dumb
 mise trust && mise install && mise x -- tidemark && mise verify
 ```
@@ -92,17 +92,17 @@ Every other PR body is drafted in this conversation following the template at `.
 - Title mirrors the filed issue's title verbatim behind an `[N]` prefix. No 🌊 in the title, because the wave lives in the body's Quick Summary anchor instead
 - Labels mirror the filed issue's labels unless scope has genuinely changed, passing as one `--label` flag apiece
 - Single `---` dividers separate sections
-- Section anchors run in order 🌊 Quick Summary, 🗺️ Key Changes, 🔭 Implementation Notes (*optional*), 🪢 Related Issues
+- Section anchors run in order 🌊 Quick Summary, 🗺️ Key Changes, 🔭 Implementation Notes (*optional*), ⚓ Files to Review (*written once the pull request has its number, per Step 7*), 🪢 Related Issues
 - All sub-headers (*`##`, `###`, `####`*) use title case
 - Key Changes bullets use active present-tense verbs (*"Adds", "Wires", "Fetches", "Plots"*), with a blank line between each bullet so they render as separate visual blocks, naming the function, file, column, or task each one touches, and carrying only the changes `.claude/docs/pr-template.md` → Choosing the Key Changes keeps, so a test, a helper rename, or an instruction-file edit is named inside the bullet of the change it supports, and each bullet is one sentence that stops at the change and its effect
-- Quick Summary opener varies the verb. Do not open with *"Lands"*. Prefer the verb from the issue-spec title (*`Stand up` becomes "Stands up", `Build` becomes "Builds", `Wire` becomes "Wires"*). If the issue verb doesn't fit, reach for *"Introduces"*, *"Ships"*, *"Delivers"*, *"Establishes"*, or *"Brings online"*
+- Quick Summary opener varies the verb. Prefer the verb from the issue-spec title (*`Stand up` becomes "Stands up", `Build` becomes "Builds", `Wire` becomes "Wires"*). If the issue verb doesn't fit, reach for *"Introduces"*, *"Ships"*, *"Delivers"*, *"Establishes"*, or *"Brings online"*
 - Writing style carries no em-dashes, no colons or semicolons as clause connectives (*use "meaning", "in that", "whereas", "because", "resulting in", "such that", "wherein"*), no *"namely"* as a connective, and no anthropomorphized code or tools (*nothing "wants", "asks for", or "cares"*). Italicize parenthetical asides as `(*like this*)`. Italicize *Tidemark* (*the project*) in body prose, while `tidemark` the package and command stays as code. Inline code for identifiers, file paths, type names
 - Register fails in two opposite directions and both disqualify, per the paragraph below and the worked example at `.claude/docs/pr-template.md` → Plain Sentences Carrying Real Names
 - Wherever the body names a choice the build's log records, it credits that choice to the unattended build (*"Under `/build --no-user` the build kept the hand-written reader, since the parser adds a dependency"*) rather than presenting it as a ruling the user made
 
 **Compressed jargon** stacks three or four modifiers into a name for something the sentence never introduced (*"the pre-interpolation datum-shift residual"*), abbreviating a paragraph the reader never got. **Going vague to escape it** is the more damaging failure because it reads smooth, wherein *"improves how the matchup handles gaps"* and *"a fix to the height logic"* tell a reviewer nothing checkable against the diff and leave them asking which function and which column. Symbol names, type names, column names, task names, and file paths all stay, since naming `load_station`, `sel(method="nearest")`, and `py:cover` is precision rather than jargon. Write the sentence you would say aloud to another engineer, which stays fully technical while sounding like speech
 
-**Implementation Notes keeps only what a reviewer has to know before reading the diff and what no Key Changes bullet absorbs, so it defaults to absent and most PRs ship without it.** A drafted note passes both questions from Step 4 or it goes, because a fact that is interesting, hard-won, or expensive to discover is still not a fact this section exists to hold. Agents reach for it far too readily and the failure is always the same shape, a true and well-written paragraph that a bullet could have carried in a sentence.
+**Implementation Notes keeps only what a reviewer has to know before reading the diff and what no Key Changes bullet absorbs, so it defaults to absent and most PRs ship without it.** A drafted note passes both questions from Step 4 or it goes, because a fact that is interesting, hard-won, or expensive to discover is still not a fact this section exists to hold. The usual failure is a true and well-written paragraph that a bullet could have carried in a sentence.
 
 Two shapes recur and both are deletions rather than rewrites:
 
@@ -163,10 +163,10 @@ Lead with what the recipe itself does not carry:
 4. Any reversal from an earlier position in the conversation, such as a drafted note dropped once a Key Changes bullet absorbed what it carried
 5. Where the build ran under `--no-user`, every entry in its log as one numbered list, each decision beside the options the build weighed and the one it took, each contradiction with the findings behind it, and each merge note, so the user reverses any entry through `/commit` before choosing **Push and open the PR**
 
-Then show the recipe in two parts, the push and the create call reading the linted scratch file from Step 6:
+Then show the recipe in three parts, the push, the create call reading the linted scratch file from Step 6, and the edit writing the ⚓ Files to Review section from the number the create call returns, per `.claude/docs/git-workflow.md` → Opening the PR, which every pull request takes, the weekly bump included:
 
 ```bash
-cd ~/Documents/Projects/tidemark/worktrees/<NN>-<slug> && git push origin <NN>/<slug>
+cd ~/Projects/tidemark/worktrees/<NN>-<slug> && git push origin <NN>/<slug>
 ```
 
 ```bash
@@ -200,7 +200,19 @@ gh pr view <N> --repo nucapstone/tidemark \
   --json closingIssuesReferences,headRefOid,mergeStateStatus,mergeable,reviewDecision,statusCheckRollup
 ```
 
-## Step 8: Post-Merge Cleanup
+## Step 8: Refresh the Data Cheat Sheet
+
+The team's Data Cheat Sheet is a claude.ai artifact at https://claude.ai/artifact/6cFdL3dM7gsWDounSWQZAQ, setting out where each piece of the data comes from, the command that fetches it, and the open issues that bring in the rest. Once the user reports the PR merged, read the sheet through the Artifact tool's `read` action at that address. Where the read names this account a writer, bring the sheet up to date with what the merge changed in its data picture. Where it names no writer or cannot open the sheet, as from an account other than the one holding it, write the update the sheet would have taken into the session's handoff file instead, per `.claude/CLAUDE.md` → The Handoff File, as one row of its Open Work table listing each change, so the session that next reaches the sheet applies it.
+
+The sheet holds the data picture and nothing else, so an update stays inside what it already sets out:
+
+- A data source, a folder under `data/`, the command that writes it, or an item's gap the merge changed
+- The state of each open issue the sheet lists, read live through `gh`, so an issue the merge closed leaves the open work and its data joins what is on disk to use
+- The commit on `main` and the date the sheet says it was checked against, moved to the merge
+
+A merge that changes none of these, such as a change to tooling, the site's design, or the instruction files, leaves the sheet as it stands and adds nothing to the handoff file. An update never adds a section, restyles the page, or describes anything outside the data, and it republishes to the same address through the Artifact tool's `url`, keeping the title and every link the team shares.
+
+## Step 9: Post-Merge Cleanup
 
 The PR now lives on GitHub awaiting review and squash-merge, which the user handles. This skill does not end at the open PR. Once the user reports the PR merged (*"merged", "this is on main now", "cleanup", or similar*), invoke the `cleanup` skill with this issue number to remove the worktree and delete the local branch:
 

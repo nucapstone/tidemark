@@ -1,10 +1,13 @@
 """
-Holds what the hook and task test modules share, meaning the repository root
-the hooks resolve, the `.mise/config.toml` under it read once, the `Command`
-record that runs a task or a check it declares the way mise runs it, the
-hook package's folder, a scratch directory outside the checkout, and the
-`Payload` record that builds one Claude Code payload per hook event, reads
-it as the record every hook reads, and reports what the hooks make of it.
+Holds what the hook and task test modules share, meaning the repository
+root the hooks resolve, the `.mise/config.toml` under it read once, the
+`Command` record that runs a task or a check it declares the way mise runs
+it, the hook package's folder, a scratch directory outside the checkout,
+the `assistant` builder of one transcript line reporting input tokens, the
+`Project` record that poses a session's transcript and the handoff folder
+beside it, and the `Payload` record that builds one Claude Code payload per
+hook event, reads it as the record every hook reads, and reports what the
+hooks make of it.
 
 A case names a payload rather than a hook, because `Payload.verdict` routes
 through the same table `hooks.route` reads, so a payload wired to the wrong
@@ -14,6 +17,7 @@ module fails here rather than passing against a hook called directly.
 from dataclasses import dataclass
 from functools   import cached_property
 from importlib   import import_module
+from json        import dumps
 from os          import environ
 from pathlib     import Path
 from shlex       import split
@@ -28,6 +32,23 @@ ROOT    = Checkout.repository()
 MISE    = loads((ROOT / ".mise" / "config.toml").read_text(encoding="utf-8"))
 PACKAGE = ROOT / ".claude" / "hooks"
 SCRATCH = Path("/tmp/tidemark-scratch.abc123")
+
+
+def assistant(fresh: int, cached: int = 0, caching: int = 0, **fields: object) -> dict:
+    """
+    Builds an assistant line reporting `fresh`, `cached`, and `caching`
+    input tokens, beside any other top-level `fields`.
+    """
+    return {
+        "type"    : "assistant",
+        "message" : {
+            "usage": {
+                "cache_creation_input_tokens" : caching,
+                "cache_read_input_tokens"     : cached,
+                "input_tokens"                : fresh
+            }
+        }
+    } | fields
 
 
 @dataclass(frozen=True)
@@ -100,6 +121,97 @@ class Command:
 
 
 @dataclass(frozen=True)
+class Project:
+    """
+    A posed folder in Claude Code's own directory for the project, holding
+    this session's transcript, any other session's, and the handoff folder
+    beside them.
+    """
+
+    root: Path
+
+    @property
+    def folder(self) -> Path:
+        """
+        Names the handoff folder beside the transcripts.
+        """
+        return self.root / "handoff"
+
+    @property
+    def transcript(self) -> Path:
+        """
+        Names this session's transcript, which the fixture creates empty.
+        """
+        return self.root / "own.jsonl"
+
+    def cleared(self, session: str, *lines: str) -> Path:
+        """
+        Writes the record of the last clear of `session` as `lines`, one
+        value to a line, the way `Handoff.record` writes it.
+        """
+        path = self.folder / "clears" / session
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_text("\n".join(lines), encoding="utf-8")
+
+        return path
+
+    def handed(self, name: str, written: str = "") -> Path:
+        """
+        Writes the handoff file of the session `name` as the header table,
+        its `Written` row holding `written`, or carrying no such row where
+        `written` is empty.
+        """
+        rows = [
+            "| Header | Value |", "|---|---|",
+            f"| Session | {name} |",
+            *([f"| Written | {written} |"] if written else [])
+        ]
+        path = self.folder / f"{name}.md"
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+        return path
+
+    def logged(self, name: str, *entries: dict) -> Path:
+        """
+        Writes the transcript `name` beside this session's, one JSON line
+        per entry in `entries`.
+        """
+        path = self.root / name
+        path.write_text(
+            "".join(f"{dumps(entry)}\n" for entry in entries),
+            encoding = "utf-8"
+        )
+
+        return path
+
+    def started(self, source: str, title: str = "tidemark") -> Payload:
+        """
+        Builds the `SessionStart` payload of the session `s2` starting from
+        `source`, titled `title` and naming this session's transcript.
+        """
+        return Payload.session(
+            source,
+            identifier      = "s2",
+            session_title   = title,
+            transcript_path = str(self.transcript)
+        )
+
+    def typed(self, session: str = "s2") -> Payload:
+        """
+        Builds the `UserPromptExpansion` payload of the session `session`
+        typing `/handoff` with no argument, naming this session's
+        transcript.
+        """
+        return Payload.slash(
+            "handoff",
+            args            = "",
+            session_id      = session,
+            transcript_path = str(self.transcript)
+        )
+
+
+@dataclass(frozen=True)
 class Payload:
     """
     Holds one Claude Code hook payload beside the verdict the hook it routes
@@ -163,6 +275,14 @@ class Payload:
         """
         return cls({"hook_event_name": "PreToolUse", "session_id": "s1"} | fields)
 
+    @classmethod
+    def prompt(cls, **fields: str) -> Self:
+        """
+        Builds a `UserPromptSubmit` payload for a typed prompt, beside any
+        other top-level `fields` such as `transcript_path`.
+        """
+        return cls({"hook_event_name": "UserPromptSubmit", "prompt": "next"} | fields)
+
     def reply(self, verdict: Verdict) -> dict | None:
         """
         Renders the reply Claude Code reads for `verdict` under this
@@ -171,29 +291,45 @@ class Payload:
         return verdict.reply(self.request)
 
     @classmethod
-    def session(cls, source: str = "startup", *, identifier: str = "") -> Self:
+    def session(
+        cls,
+        source     : str = "startup",
+        *,
+        identifier : str = "",
+        **fields   : str
+    ) -> Self:
         """
-        Builds a `SessionStart` payload from `source`, carrying a session id
-        when `identifier` names one.
+        Builds a `SessionStart` payload from `source`, carrying a session
+        id when `identifier` names one, beside any other top-level `fields`
+        such as `session_title` or `transcript_path`.
         """
         return cls(
             {
                 "hook_event_name" : "SessionStart",
                 "source"          : source
-            } | ({"session_id": identifier} if identifier else {})
+            } | ({"session_id": identifier} if identifier else {}) | fields
         )
 
     @classmethod
-    def skill(cls, name: str, *, args: str = "") -> Self:
+    def skill(cls, name: str, *, args: str = "", **fields: str) -> Self:
         """
-        Builds a `Skill` payload running the skill `name` with `args`.
+        Builds a `Skill` payload running the skill `name` with `args`,
+        beside any other top-level `fields` such as `transcript_path`.
         """
-        return cls.tool_call("Skill", {"args": args, "skill": name})
+        return cls.tool_call("Skill", {"args": args, "skill": name}, **fields)
 
     @classmethod
-    def slash(cls, name: str, *, args: str = "12", kind: str = "slash_command") -> Self:
+    def slash(
+        cls,
+        name     : str,
+        *,
+        args     : str = "12",
+        kind     : str = "slash_command",
+        **fields : str
+    ) -> Self:
         """
-        Builds a `UserPromptExpansion` payload for typing `/name args`.
+        Builds a `UserPromptExpansion` payload for typing `/name args`,
+        beside any other top-level `fields` such as `transcript_path`.
         """
         return cls(
             {
@@ -202,7 +338,7 @@ class Payload:
                 "expansion_type"  : kind,
                 "hook_event_name" : "UserPromptExpansion",
                 "prompt"          : f"/{name} {args}"
-            }
+            } | fields
         )
 
     @classmethod

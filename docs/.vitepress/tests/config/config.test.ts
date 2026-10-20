@@ -54,14 +54,13 @@ describe('the site configuration', () => {
     expect(page?.frontmatter).toMatchObject({ layout: 'home' })
   })
 
-  it('layers the utilities over every other sheet and serves the modules no file stands behind', () => {
+  it('layers the utilities over every other sheet and serves the generated sheets as modules', () => {
     expect(config.vite?.plugins?.flat().map(plugin => (plugin as { name: string }).name)).toStrictEqual([
       '@tailwindcss/vite:scan',
       '@tailwindcss/vite:generate:serve',
       '@tailwindcss/vite:generate:build',
       'tidemark-legacy-layer',
-      'tidemark-stylesheets',
-      'tidemark-plates'
+      'tidemark-stylesheets'
     ])
   })
 
@@ -70,7 +69,7 @@ describe('the site configuration', () => {
     expect(head).toContainEqual(['meta', { content: SITE_TITLE, property: 'og:site_name' }])
   })
 
-  it.each([pageAt('index.md'), pageAt('sources/index.md'), pageAt('sources/stations.md'), notFoundPageData])(
+  it.each([pageAt('index.md'), pageAt('data/index.md'), pageAt('data/stations.md'), notFoundPageData])(
     'describes $relativePath alike in its meta description and its og:description', async page => {
       const { head, meta } = await rendered(page)
       expect(head).toContainEqual(['meta', { content: meta, property: 'og:description' }])

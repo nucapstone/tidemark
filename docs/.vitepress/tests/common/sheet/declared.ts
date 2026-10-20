@@ -119,15 +119,16 @@ export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, typ
  * One declaration a rule makes, read once, as the name the parser files it
  * under beside what its value holds, meaning the custom properties it reads,
  * its literal times, its lengths, keywords, and numeric font weights, its
- * colors, its timing functions, the bare numbers it holds at any depth, a
- * percentage it sets, the bare number it sets, whether it runs an animation
- * for good, and every length, stroke width, time, curve, and color it writes
- * out rather than reads.
+ * colors, its timing functions, the grow a `flex` shorthand sets, the bare
+ * numbers it holds at any depth, a percentage it sets, the bare number it sets,
+ * whether it runs an animation for good, and every length, stroke width, time,
+ * curve, and color it writes out rather than reads.
  */
 export class Declared {
   readonly amount  : number | undefined
   readonly colors  : string[]
   readonly curves  : string[]
+  readonly grow    : number | undefined
   readonly keyword : string | undefined
   readonly loops   : boolean
   readonly name    : string
@@ -145,6 +146,7 @@ export class Declared {
     this.amount  = amountOf(setting)
     this.colors  = colorsIn(setting.value)
     this.curves  = curvesIn(setting)
+    this.grow    = (setting.value as { grow?: number }).grow
     this.keyword = keywordOf(setting)
     this.loops   = loopsIn(setting.value)
     this.name    = nameOf(setting)

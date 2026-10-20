@@ -12,10 +12,14 @@ Prints the account it logged in as, and exits 1 when:
  • AVISO rejects the login                                                      
  • AVISO answers the request for the file with another client error, as an      
    account missing the SWOT products under My products may meet                 
- • The password typed cannot be written as a ~/.netrc line                      
+ • The password typed holds a space or a backslash, which the entry, written    
+   unquoted, cannot carry, so the command puts ~/.netrc back as it was and says 
+   to change the password                                                       
  • ~/.netrc holds a line the standard library cannot read                       
  • Nothing answers the prompt                                                   
- • AVISO cannot be reached at all, or answers with a server error
+ • AVISO cannot be reached at all, or answers with a server error, which usually
+   means maintenance rather than an account problem, so the command points at   
+   AVISO's site
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --check  Reads the tds-odatis.aviso.altimetry.fr entry without prompting and │
@@ -23,6 +27,6 @@ Prints the account it logged in as, and exits 1 when:
 │          1 when AVISO rejects the one saved or answers with another error,   │
 │          or when AVISO cannot be reached at all or answers with a server     │
 │          error. A clone with no entry saved passes, since the login is       │
-│          optional while the Level 3 products are assessed. The aviso check   │
+│          optional, as only tidemark fetch swot l3 reads it. The aviso check  │
 │          in mise doctor project runs this mode. [default: False]             │
 ╰──────────────────────────────────────────────────────────────────────────────╯

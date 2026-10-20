@@ -78,7 +78,7 @@ const BASE_PAGES = new Set(BASE.pages)
  * properties a rule wrote out whole, so the widget is held to the pixels it
  * draws rather than to its computed styles.
  */
-const MIGRATED: Readonly<Record<string, string>> = { 'reference/identity': '.tm-faces' }
+const MIGRATED: Readonly<Record<string, string>> = { 'identity/': '.tm-faces' }
 /**
  * What a reader does to a migrated widget before the two builds' pixels are
  * compared, under the state it leaves the widget in.

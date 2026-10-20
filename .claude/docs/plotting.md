@@ -86,7 +86,7 @@ Pick the chart type that answers the question being asked rather than the one th
 | How do residuals vary by station or by tidal range? | Boxplot, violin, or stripplot by category |
 | How does the elevation estimate settle with more passes? | Lineplot of the running estimate against pass count |
 | How do several quantities relate pairwise? | Pairplot or correlation heatmap |
-| Where do the gauges and the swath sit on the coast? | No chart, since the ring map on **[The Pass Schedule](https://tidemark.fyi/methods/schedule#where-a-gauge-sits)** opens on every gauge beneath the half swaths |
+| Where do the gauges and the swath sit on the coast? | No chart, since the ring map on **[The Pass Schedule](https://tidemark.fyi/methods/schedule#the-coverage-map)** opens on every gauge beneath the half swaths |
 
 A residual histogram per station and a running-estimate line answer the project's own question most often, so reach for those first.
 
@@ -141,7 +141,7 @@ Each figure is committed under `docs/pages/figures/` at a name that starts with 
 ![Water level at Portland across the August passes](../figures/portland_pass_matchup.png)
 ```
 
-The interpretation paragraph under the embed follows `writing-style.md` → Results Prose, and the task or subcommand that regenerates the figure is named in the sentence before it, so a reader goes from the picture to the command in one line.
+The interpretation paragraph under the embed follows `writing-style.md` → Results Prose, and the task or subcommand that regenerates the figure is named in the sentence before it, so a reader goes from the picture to the command in one line. A figure drawing a Level 3 value names in its caption the product, AVISO as producer, CNES as licensor, the DOI, and the license, and says the data were modified, as `swot-data.md` → The AVISO License sets out.
 
 ## Common Mistakes to Avoid
 

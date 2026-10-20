@@ -130,9 +130,9 @@ class Page(BaseModel, extra="forbid", frozen=True):
                         `bibliography`, naming the line of each such marker.
         """
         if unknown := [
-            f"line {line}: {problem}"
+            f"line {line}: {key} names no entry in {bibliography.file}"
             for line, key in self.citations
-            for problem in bibliography.unknown(key)
+            if key not in bibliography.studies
         ]:
             raise ValueError("\n".join(unknown))
 

@@ -155,7 +155,7 @@ Fix the root cause rather than the fastest path. Trace a problem to its origin, 
 
 ### Upstream Primitives First
 
-Catching reinvention is the most important thing the compaction discipline does, at write time here and at review time through `/tighten`, so work with a graybeard's assumption that the author wrote each bespoke shape unaware of the idiomatic one-liner or the installed package already shipping the behavior. Before a hand-rolled loop, interpolation, coordinate transform, unit conversion, time alignment, or statistic lands, check whether `xarray`, `polars`, `numpy`, `pyproj`, `earthaccess`, `erddapy`, `matplotlib`, `seaborn`, or `cyclopts` already exposes it, because the scientific stack is large and a surprising amount of *"obvious"* scaffolding is already there.
+Catching reinvention is the most important thing the compaction discipline does, at write time here and at review time through `/tighten`, so work with a graybeard's assumption that the author wrote each bespoke shape unaware of the idiomatic one-liner or the installed package already shipping the behavior. Before a hand-rolled loop, interpolation, coordinate transform, unit conversion, time alignment, or statistic lands, check whether `xarray`, `polars`, `numpy`, `earthaccess`, `erddapy`, `matplotlib`, or `cyclopts` already exposes it, because the scientific stack is large and a surprising amount of *"obvious"* scaffolding is already there.
 
 1. Print the installed packages' directory with `mise x -- uv run --locked python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"`, grep it for a function or method that matches what you are about to write, and read its docstring or signature there
 2. Verify the call against the installed version with `mise x -- uv run --locked python -c "import inspect, <module>; print(inspect.signature(<module>.<name>))"` rather than from memory, since a plausible-looking API the pinned version does not carry is worse than the hand-rolled block it would replace
@@ -280,6 +280,14 @@ Every gate that waits on the user, covering a staged commit plan, a publish reci
 - A typed reply that arrives instead of a selection is honored as the selection it names, whereas after a reply that only comments on the message's shape, the message is redrafted and presented again
 - Under `/build --no-user` the message still goes out first, and the build then takes the lead option itself with no modal, recording in its log each choice it made between two options, per `/build` → Mode Selection → Unattended Mode, whereas the publish recipe of `/deliver` keeps its modal and a visual decision's board still stops the build for the user's written pick, per `/build` → Step 5, and a build running as a subagent leaves both to the session that launched it, along with the recipe's commands
 
+### The Handoff File
+
+A session supervising open work (*pull requests in flight, builders it launched, relays and decisions awaiting a reply*) keeps one handoff file, the file `/handoff` writes before a clear and reads back after it, in the `handoff` folder beside the session's transcript and named for the session, so an unplanned compaction or a clear still finds the open work written down.
+
+- Write the file in full, in the table shape `/handoff` → The Handoff File sets, at the first item the session opens, then update it in the same turn the session reports an item opening, changing, or closing, editing the lines that changed
+- Keep those edits to one write per turn, since the folder sits in Claude Code's own directory for the project, outside every checkout, and every write there passes the auto-mode classifier
+- `/handoff` then only finalizes the file, and no message tells the user to type `/clear` other than the line its Write step 8 ends on
+
 ---
 
 ## Directory Layout
@@ -302,7 +310,7 @@ tidemark/
     └── <issue>-<slug>/           One worktree per issue branch
 ```
 
-No two `docs/` trees collide, in that `.claude/docs/` holds the agent references this file routes to, the parent-level `docs/` holds local material that is untracked and never cited from a GitHub-facing asset, and the repository's `docs/` holds the tracked site written for GitHub Pages. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute so the clone and every build directory stay out of iCloud sync, and every future worktree inherits the exclusion from its parent, whereas the parent-level `docs/` syncs for cross-device backup because nothing in it is on GitHub.
+No two `docs/` trees collide, in that `.claude/docs/` holds the agent references this file routes to, the parent-level `docs/` holds local material that is untracked and never cited from a GitHub-facing asset, and the repository's `docs/` holds the tracked site written for GitHub Pages.
 
 Claude Code reads settings, hooks, skills, and agents only from the directory a session starts in, and `.claude/` is tracked at the repository root, so a session launched in a worktree reads that worktree's own checkout of them. A session launched at the parent level reads them through the `.claude/` that `mise run workspace:link` puts there, whose `agents`, `hooks`, `settings.json`, and `skills` each link into the checkout of the worktree the task ran in. That entry carries no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it, which would lay the linked worktree's instructions over the branch each of those sessions is editing. The tracked `!.claude/` line in `.gitignore` states that the directory belongs to the repository, which overrides the `/.claude` line an older clone still carries in `.bare/info/exclude` for the worktrees whose link predates this layout.
 
@@ -332,10 +340,11 @@ The imports near the top of this file pull `.claude/docs/writing-style.md` and `
 | `route.py` | Holds `main`, which reads each payload as a `Request` and passes it to the module `advice.toml` names for its event and tool |
 | `advice.toml` | Every advisory, every denial reason, the routing table, the ordered path rules, and the `[scratch]` limits the sweep reads, each written once |
 | `command.scm` | The tree-sitter query capturing each command, the destination of each writing redirection, and each heredoc body, in the format tree-sitter's own tooling reads |
-| `protocol.py` | Declares the records the hooks share as frozen dataclasses. `Request` and the `Arguments` block inside it declare every field a hook reads off the payload beside the default each takes when Claude Code leaves it out, and `parsed` checks each field's type. `Advice` validates the whole of `advice.toml` on the first read, so a malformed entry fails there rather than as a missing key inside a running hook. `Verdict` renders its own reply, `Route` names the module for one event and tool, `Rule` matches one path pattern, `Scratch` holds the limits the sweep reads, and `Ledger` shows each advisory once per session and agent, with `session.py` clearing the main agent's ledger when a session restarts after a compaction or a clear |
+| `protocol.py` | Declares the records the hooks share as frozen dataclasses. `Request` and the `Arguments` block inside it declare every field a hook reads off the payload beside the default each takes when Claude Code leaves it out, and `parsed` checks each field's type. `Advice` validates the whole of `advice.toml` on the first read, so a malformed entry fails there rather than as a missing key inside a running hook. `Verdict` renders its own reply, `Route` names the module for one event and tool, `Rule` matches one path pattern, `Scratch` holds the limits the sweep reads, and `Ledger` shows each advisory once per session and agent, with `session.py` clearing the main agent's ledger when a session restarts after a compaction or a clear and `Advice.repeated` naming the advisories a reply carries every time. `Handoff` reads the handoff folder beside a session's transcript, and `Clear` holds the record of a session's last clear that `session.py` writes there and `skills.py` reports on every `/handoff` |
 | `shell.py` | Reads a `Bash` command through tree-sitter's bash grammar into the `Script` record, and `Git.from_argv` in `git.py` and `Gh.from_argv` in `gh.py` read each `git` and `gh` call out of that record's commands, so a quoted string, or a heredoc no shell reads, that names a denied command is not taken for running it. It reads past each wrapper the `Wrapper` record declares and each launch the `Launcher` record declares, such as `mise exec`, `uv run`, and `uvx`, and finds the program a shell or Python runs through the `Interpreter` record, all three reading the options their `Usage` from `options.py` declares, as the `Pflag` record in `gh.py` reads each `gh` command's, so a command behind `sudo -u root`, `timeout -s KILL 30`, `mise -C . x --`, `uv run --color never`, an `env -S` string, or `bash -c` meets the same rules |
 | `paths.py` | Declares `Checkout`, which resolves the repository root from the module's own location beside the workspace above it, finds the checkout holding a path and reads whether a merge is in progress there, names the skills directory a skill brief sits under, and expands a written word into an absolute path. `Checkout` matches a written file against the rules in `advice.toml` by trying the worktree beside this checkout that holds the file, then this checkout itself where no worktree beside it holds the file, then the workspace above them both, so a file written through `Bash` gets the same advisory as one written through `Edit` and a session writing into a sibling keeps every rule. A test points its `repository` classmethod at a directory it owns exactly as `tests/conftest.py` points `Store.repository` |
 | `sweep.py` | Clears the project's scratch under `/tmp` whenever a session starts and whenever a turn ends, removing in a detached process every entry renamed to end in `.junk` and every entry holding no file changed in three days. When a session starts on a data volume below the floor the `[scratch]` table sets, it names the largest scratch entries beside their sizes, measured through one `du` call, and then each worktree's build folders. `bash.py` denies every `rm`, so finished scratch is renamed rather than removed |
+| `window.py` | Answers `UserPromptSubmit`, which a typed prompt, a wakeup, a background subagent's report, and a peer's message each send, by reading the input token counts of the last assistant message from the tail of the session's transcript and telling the session to suggest `/handoff` once the context fills half of its window and again at 60 percent, staying silent wherever the transcript carries no usage |
 | `tests/hooks/` | A module per hook, plus the parser, ledger, advice, and settings checks, each case naming what its input must produce |
 
 After changing a hook, run `mise test` and `mise lint` from the worktree, because a failing hook reports a non-blocking error and lets every call through unchecked. An edit to `.claude/settings.json` reaches running sessions at once, and an edit to a module, to `advice.toml`, or to `command.scm` reaches them on the next call, since the package is read out of the worktree rather than installed.
@@ -372,8 +381,8 @@ Each worktree is the repository:
 │   │                             module per hook, the modules they share, advice.toml holding every
 │   │                             advisory, the routes, and the path rules, and command.scm holding
 │   │                             the bash grammar query
-│   └── skills/                   adjudicate · build · cleanup · commit · deliver · file · style ·
-│                                 tighten
+│   └── skills/                   adjudicate · build · cleanup · commit · deliver · file · handoff ·
+│                                 style · tighten
 ├── .mise/
 │   ├── bin/                      tidemark, the script [env] puts on the path, which runs the
 │   │                             program of its name in its checkout's .venv through uv run
@@ -423,19 +432,21 @@ Each worktree is the repository:
 │   │   ├── index.md              The front page
 │   │   ├── background/           A section, an index.md overview beside network.md, why a gauge's
 │   │   │                         reading waits on a survey of its sensor
-│   │   ├── sources/              A section, an index.md overview beside stations.md, where each
-│   │   │                         part of the station catalog comes from
-│   │   ├── related-work/         A section, an index.md overview beside one page per error source,
+│   │   ├── data/                 A section, an index.md overview opening on the data the project
+│   │   │                         keeps beside stations.md, series.md, swot.md, and records.md,
+│   │   │                         each kind of data followed from its source through its fetch
+│   │   │                         and its file to its table's columns
+│   │   ├── studies/              A section, an index.md overview beside one page per error source,
 │   │   │                         how other teams measured and worked around it
 │   │   ├── methods/              A section, an index.md overview beside graph.md and schedule.md,
-│   │   │                         how the analysis is computed and why each part of it is built
-│   │   │                         that way
-│   │   ├── reference/            A section of lookup tables, an index.md overview beside
-│   │   │                         commands.md, identity.md, records.md, and tasks.md, every
-│   │   │                         subcommand, every color and mark, every service response,
-│   │   │                         and every task
-│   │   ├── reproduce/            A section, an index.md overview beside clone.md, the path from a
-│   │   │                         clone to a machine ready to fetch
+│   │   │                         what the project computes from the data and why each step is
+│   │   │                         built that way
+│   │   ├── reproduce/            A section, an index.md overview beside clone.md, commands.md,
+│   │   │                         tasks.md, and gates.md, the path from a clone to a machine that
+│   │   │                         runs the comparison, every subcommand and every task, and what a
+│   │   │                         change passes before it reaches main
+│   │   ├── identity/             A section holding one page, index.md, every color, face, and mark
+│   │   │                         the site and the charts set
 │   │   └── figures/              The committed drawings the pages embed, each written by mise
 │   │                             draw and pinned by a snapshot
 │   ├── classroom/                Markdown a 🐟 classroom issue brings in, outside pages/, so
@@ -472,7 +483,8 @@ Each worktree is the repository:
 │                                 exception it raises. Within it, identity/ holds the palette, the
 │                                 one declaration of every color and of the role each takes under
 │                                 each scheme, beside every other design value the site and the
-│                                 charts read, which docs:render writes out for the site, citations/
+│                                 charts read, which docs:render writes out for the site, and the
+│                                 styles every command prints in the terminal, citations/
 │                                 holds the footnote definition each study in docs/references.bib
 │                                 takes, docs/ holds the kinds of file docs:render writes and the
 │                                 tables it builds from the repository's declarations, repo/ holds
@@ -533,11 +545,11 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:fetch:gauges` | `tidemark fetch gauges`, which fetches what each gauge's water level series lacks into `data/gauges/`, from its first reading to now, a NOAA station's from NOAA's CO-OPS Data API a month at a time on its station datum, each request sent again after a growing wait wherever the CO-OPS throttle refuses it, first naming about how long those months take where a station holds none or records another request, or under `--refresh`, and every other gauge's from the NERACOOS ERDDAP, in one directory per gauge holding a file per range fetched, where naming gauges after `--` fetches those alone and `-- --refresh` fetches each whole series again |
-| | `data:fetch:swot` | `tidemark fetch swot`, which lists every SWOT pass within reach of a gauge from the first the collection holds to the newest, requests every variable on the run of lines crossing the box around every gauge's reach of each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, many at once, downloads whole from PO.DAAC's archive and cuts each pass the service does not serve, and writes the table of their samples beside them |
+| | `data:fetch:swot` | `tidemark fetch swot`, which lists every SWOT pass within reach of a gauge from the first the collection holds to the newest, requests the variables its tables read on the lines and the pixels within reach of a gauge of each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, many at once, in the Expert file and then the Unsmoothed file, downloads whole from PO.DAAC's archive and cuts each pass the service does not serve, and writes each file's table of samples beside its passes. Naming `l3` fetches AVISO's Level 3 Unsmoothed passes through its DAP2 service instead, and `l2 l3` both, asking first wherever the passes missing come to a gigabyte, which `--yes` answers ahead of time, and refusing to write where a file provider such as iCloud Drive syncs `data/` |
 | | `data:login:aviso` | `tidemark login aviso`, the one-time AVISO+ login for the SWOT Level 3 products, which checks the username and password typed at its prompt against AVISO's THREDDS server and saves them to `~/.netrc` beside the Earthdata entry |
 | | `data:login:earthdata` | `tidemark login earthdata`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | | `data:schedule` | `tidemark schedule`, which rebuilds the pass schedule under `src/tidemark/swot/`, one Parquet file for each table the schedule's steps compute from the passes `data/swot/` holds, and under `-- --check` reports each table a rebuild would read differently without writing |
-| `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also rewrites the footnote definitions of every tracked Markdown file that cites a study in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike, leaving out one `.gitattributes` marks generated, which a tool writes whole. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
+| `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the data the project keeps and the columns of each of its tables, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also rewrites the footnote definitions of every tracked Markdown file that cites a study in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike, leaving out one `.gitattributes` marks generated, which a tool writes whole. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which builds `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
 | `mise compare` | `site:compare` | Builds the site a base commit builds in a clone under `.cache/compare`, where the branch leaves `origin/main` unless `--base` names another, previews both builds, and runs the Playwright comparison in Chromium, failing where a page whose markup matches the base's computes another style at one width inside each band a page is laid out in under either scheme, a widget moved onto utilities draws other pixels, or a changed drawing does, forwarding any further arguments to Playwright |
 | | `site:cover` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, and writing the HTML report and the JSON summary under `.cache/coverage/site` whether or not a test failed |
@@ -601,6 +613,7 @@ Typography, logo, color palette, tagline, and tone lookups live at `.claude/docs
 | 🌊 wave, the primary | The PR body's Quick Summary section and every workflow name |
 | 🗺️ chart, the secondary | The Key Changes section |
 | 🔭 telescope, the tertiary | The Implementation Notes section |
+| ⚓ anchor | The Files to Review section and the `⚓ All Clear` gate every workflow ends on |
 | 🪢 knot | The Related Issues section |
 
 ### Domain Tag Emojis

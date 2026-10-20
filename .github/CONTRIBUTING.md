@@ -25,7 +25,7 @@ The Quickstart in `.github/README.md` covers installing mise, the pinned interpr
 | Diagnostics | `mise doctor project` runs the checks that `.mise/config.toml` declares under `[doctor.checks]`, which the table on the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page lists. A step that later needs something else from the machine, such as the geoid grid the datum transform will read, adds its own check under `[doctor.checks]` in the same pull request as the code that reads it, with a `description` saying what the check confirms and a `hint` naming what fixes a failure, and `mise run docs:render` writes both into that table. No workflow runs these checks, because a runner holds no NASA Earthdata login, and a check that reaches a live service would fail a pull request whenever that service is down |
 | Caches | Every tool writes under `.cache/<tool>/`, which is gitignored, so every cache sits under that one directory, covering `.cache/pytest`, `.cache/coverage`, `.cache/prose`, `.cache/pycache`, `.cache/hamilton`, `.cache/matplotlib`, `.cache/node`, and `.cache/ledger` for the package, and `.cache/bun`, `.cache/vitepress`, and `.cache/vitest` for the site |
 | Environment | Every command runs through its mise task or `mise x --`, and `tidemark`, `prose`, and `pytest` also run bare in a shell `mise activate` set up, each of which applies the `[env]` block, so `uv` builds `.venv` from `uv.lock` on the interpreter mise pins |
-| Data | Nothing under `data/` is committed, and no credential enters the repository, with the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone#the-data-directory)** page naming each source's directory and what `mise run data:clean` removes |
+| Data | Nothing under `data/` is committed, and no credential enters the repository, with the site's **[Data](https://tidemark.fyi/data/)** overview naming where each kind of data lands and, under **[The Data Directory](https://tidemark.fyi/data/#the-data-directory)**, what `mise run data:clean` keeps |
 | Agent tooling | `.claude/` is tracked, so a clone carries the project instructions, the skills, the review agent the unattended build launches, and the hook modules that check each editing tool call. A plain clone provisions nothing further for them, in that `uv sync` installs the parsing libraries they read as part of the dev group, `[tool.pytest].pythonpath` reaches them without an install, and `mise test` and `mise lint` cover them beside the rest of the tree. A bare clone takes one step more, `mise run workspace:link`, per `.claude/docs/git-workflow.md` → Setting Up the Bare Clone, which links what a session reads from a worktree's `.claude/` into the directory holding every worktree, and the `workspace` check reports when nothing is linked there or when the worktree it named is gone |
 | Tasks | `mise tasks` lists every task a reader runs, `mise test`, `mise cover`, and `mise format` pass further arguments to the tool they wrap (*`mise test tests/storage/store.py -k prepare`, `mise format -- --diff`*), and `mise verify` runs every check a pull request runs |
 
@@ -99,7 +99,7 @@ EOF
 
 ## 🪢 Opening a Pull Request
 
-GitHub pre-fills the body from `.github/PULL_REQUEST_TEMPLATE.md`, which carries every section below apart from Implementation Notes, named there in a comment for the author to add where a reviewer has to know something no bullet carries. The template drops its own author-only comments on submit, and `.github/CODEOWNERS` requests a review from the team.
+GitHub pre-fills the body from `.github/PULL_REQUEST_TEMPLATE.md`, which carries every section below apart from Implementation Notes and Files to Review, each named there in a comment, the first for the author to add where a reviewer has to know something no bullet carries and the second once the pull request has its number. The template drops its own author-only comments on submit, and `.github/CODEOWNERS` requests a review from the team.
 
 | **Field** | **Value** |
 |---|---|
@@ -132,6 +132,12 @@ Optional and usually absent, kept only for a point no Key Changes bullet can abs
 
 ---
 
+### ⚓ Files to Review
+
+- [`pyproject.toml`](https://github.com/nucapstone/tidemark/pull/15/files#diff-<SHA-256 of the path>)
+
+---
+
 ### 🪢 Related Issues
 
 - Closes #12
@@ -142,6 +148,7 @@ Optional and usually absent, kept only for a point no Key Changes bullet can abs
 | 🌊 Quick Summary | Two or three sentences naming what the pull request delivers |
 | 🗺️ Key Changes | One change a reviewer or a reader of the site notices per bullet, in one present-tense sentence that stops at what changed and what a reader notices, with a blank line between bullets, and the tests and instruction-file edits that support it named inside it |
 | 🔭 Implementation Notes | Optional and usually absent, kept for a point no bullet can absorb, such as a data-access constraint the reviewer has to know, since a boundary or a visible side effect folds into its bullet as a clause |
+| ⚓ Files to Review | One link per file the pull request changes under `src/` and for `pyproject.toml`, each opening that file's diff on the Files tab, so a reviewer reading the package alone reaches each file in one click, and left out where the pull request changes none of them |
 | 🪢 Related Issues | `Closes #N` lines and nothing else |
 
 When GitHub generates the release notes, it reads a pull request's labels in the order `.github/release.yml` lists its categories, so a pull request carrying two labels files under the earlier category, and one carrying none files under *Other*.
@@ -172,7 +179,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 
 After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version, whereas one lands in `docs/package.json` at an exact version, which `docs/bunfig.toml` sets as Bun's default.
 
-Moving a pin to its newest release starts from `mise lift`, which prints every pin behind one, then `mise lift -- --try` lifts them all in a scratch clone and runs `mise verify` there, and `mise lift -- --write` writes the lift and relocks, as **[The Task Reference](https://tidemark.fyi/reference/tasks#locks)** sets out.
+Moving a pin to its newest release starts from `mise lift`, which prints every pin behind one, then `mise lift -- --try` lifts them all in a scratch clone and runs `mise verify` there, and `mise lift -- --write` writes the lift and relocks, as **[The Tasks](https://tidemark.fyi/reproduce/tasks#locks)** sets out.
 
 The site's tools install only from `docs/bun.lock`. Every site task runs its tool from `docs/node_modules/.bin`, so a tool the lockfile lacks stops the task with an error, rather than being downloaded at its newest release, and the `🦈 Audit` row fails a task that runs `bunx` instead.
 
@@ -307,5 +314,5 @@ A study is added to `docs/references.bib` only after someone on the team has rea
 | Name | A single lowercase verb naming the operation (*`tidemark catalog`, `tidemark run`*), taking a noun argument where the verb has one (*`tidemark run targets`*) |
 | Parameters | Typed, with defaults, so the help lists each one with its type and the tokens it accepts |
 | Help | `--help` on the app and on every subcommand, and `--version` from the package metadata |
-| Examples | The docstring closes on an `Examples:` section, each example a sentence ending on a colon above a fenced `bash` block, which `--help` leaves out, and **[The Command Line](https://tidemark.fyi/reference/commands)** sets beneath the subcommand's options |
-| Reference | **[The Command Line](https://tidemark.fyi/reference/commands)** carries a section per subcommand rendered from that docstring and from the file of the task that runs it, which `mise run docs:render` brings forward, and the `🦈 Audit` row gates against drift |
+| Examples | The docstring closes on an `Examples:` section, each example a sentence ending on a colon above a fenced `bash` block, which `--help` leaves out, and **[The Command Line](https://tidemark.fyi/reproduce/commands)** sets beneath the subcommand's options |
+| Reference | **[The Command Line](https://tidemark.fyi/reproduce/commands)** carries a section per subcommand rendered from that docstring and from the file of the task that runs it, which `mise run docs:render` brings forward, and the `🦈 Audit` row gates against drift |

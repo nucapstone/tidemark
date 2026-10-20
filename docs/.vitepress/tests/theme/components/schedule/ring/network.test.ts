@@ -17,6 +17,7 @@ import { markdownOf } from '../../../../common/pages.ts'
  */
 const TABLED = new Map(markdownOf('methods/schedule.md')
   .split('<!-- tidemark-schedule-looks -->')[1]!
+  .split('<!-- /tidemark-schedule-looks -->')[0]!
   .split('\n')
   .filter(line => line.startsWith('| ') && !line.startsWith('| **'))
   .map(line => line.split(' | ').map(cell => cell.replaceAll('|', '').trim()))

@@ -1,16 +1,18 @@
 """
-Defines the fixtures the gauge tests share, meaning `bath`, the series of
-the Hohonu gauge at Bath, `june`, the span its readings fall inside, and
-`stocked`, which saves one reading of that series.
+Defines the fixtures the gauge tests share, meaning `bath`, the series
+of the Hohonu gauge at Bath, `june`, the span its readings fall inside,
+`stocked`, which saves one reading of that series, and `vendor`, which hands
+a case each vendor the station catalog declares.
 """
 
 from common.series   import saved, utc
 from common.services import erddap_readings
 from datetime        import date
-from pytest          import fixture
+from pytest          import FixtureRequest, fixture
 
 from tidemark.gauges.ranges   import Range
 from tidemark.gauges.series   import ErddapSeries
+from tidemark.gauges.vendors  import Vendor
 from tidemark.pipeline.config import Span
 from tidemark.storage.store   import Store
 
@@ -46,3 +48,12 @@ def stocked(bath: ErddapSeries) -> Range:
     saved(bath, covered=covered, readings=erddap_readings([0.2], [0]))
 
     return covered
+
+
+@fixture(params=Vendor.known().values(), ids=list(Vendor.known()))
+def vendor(request: FixtureRequest) -> Vendor:
+    """
+    Hands a case each vendor `Vendor.known` declares, one case per vendor,
+    named for its prefix.
+    """
+    return request.param

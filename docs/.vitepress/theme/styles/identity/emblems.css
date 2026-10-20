@@ -42,12 +42,6 @@
     height        : 10px;
     border-radius : 50%;
   }
-
-  > i:nth-child(1) { background: var(--tm-apricot); }
-
-  > i:nth-child(2) { background: var(--tm-eureka); }
-
-  > i:nth-child(3) { background: var(--tm-celadon); }
 }
 
 .tm-browser-tab {

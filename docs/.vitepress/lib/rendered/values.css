@@ -4,6 +4,7 @@
   --tm-celadon: #8cc5a3;
   --tm-chambray: #7db3e0;
   --tm-eureka: #e8c840;
+  --tm-heath: #c08597;
   --tm-seacaller: #4b8488;
   --tm-toronto: #5069ad;
   --tm-ube: #8a80cb;
@@ -130,6 +131,7 @@
   --tm-glide: cubic-bezier(0.32, 0.72, 0, 1);
   --tm-grown: 1.32;
   --tm-half: 0.2;
+  --tm-key-mark: 18px;
   --tm-time-compute: 720ms;
   --tm-time-enter: 300ms;
   --tm-time-fade: 200ms;
@@ -144,12 +146,14 @@
   --tm-time-travel: 900ms;
   --tm-time-type: 28ms;
   --tm-time-zoom: 680ms;
+  --tm-pause-aim: 450ms;
   --tm-pause-glossary: 250ms;
   --tm-pause-key: 150ms;
+  --tm-pause-reach: 160ms;
   --tm-pause-run: 1800ms;
   --tm-pause-station: 200ms;
   --tm-pause-step: 200ms;
-  --tm-pause-strip: 90ms;
+  --tm-pause-tile: 90ms;
 }
 
 @media (prefers-reduced-motion: reduce) {

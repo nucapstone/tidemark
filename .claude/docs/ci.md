@@ -170,11 +170,7 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 
 ### Held Back
 
-A major lift the code cannot meet stays where it stands, so the table keeps listing it and a write names it under `--hold` until the release that blocks it moves:
-
-| **Pin** | **Held At** | **Newest** | **Because** |
-|---|---|---|---|
-| `polars`, with `polars-runtime-32` beside it | *1.44.2* | *2.0.0* | *apache-hamilton 1.90.0, its newest release, reads a step result kept as Parquet through `rechunk` and `row_count_offset`, two `read_parquet` arguments polars 2.0 removed, so every kept result fails to load* |
+A major lift the code cannot meet stays where it stands, so the table keeps listing it and a write names it under `--hold` until the release that blocks it moves.
 
 ## The Registries
 

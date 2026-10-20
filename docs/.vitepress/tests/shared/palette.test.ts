@@ -3,11 +3,9 @@ import { readFileSync } from 'node:fs'
 import { displayable, formatHex, wcagContrast } from 'culori'
 import { describe, expect, it }                 from 'vitest'
 
-import { mixed }                   from '../../lib/shared/identity/color.ts'
-import * as palette                from '../../lib/shared/palette.ts'
-import { setup }                   from '../common/front.ts'
-import { attributeOf, elementsIn } from '../common/markup.ts'
-import { leastOnSheer }            from '../common/sheer.ts'
+import { mixed }        from '../../lib/shared/identity/color.ts'
+import * as palette     from '../../lib/shared/palette.ts'
+import { leastOnSheer } from '../common/sheer.ts'
 
 const RAMP_STEPS = Object.entries(palette.RAMP_STEPS)
   .map(([token, { color, step }]) => ({ color, step, token }))
@@ -17,16 +15,6 @@ const GROUNDS = ROLES.filter(role => palette.ROLES[role].kind === 'ground')
 const TEXTS   = ROLES.filter(role => palette.ROLES[role].kind === 'text')
 // A link on the sheer surface takes the deeper link, so the surface holds every other word role.
 const SHEER_TEXTS = TEXTS.filter(role => role !== 'link')
-
-/**
- * Each color the setup block's highlighting gives its words under `scheme`,
- * read off the style every token of the block carries.
- */
-const highlighted = (scheme: palette.Scheme): string[] => [...new Set(elementsIn(setup).flatMap(({ node }) =>
-  (attributeOf(node, 'style') ?? '').split(';').flatMap(setting => {
-    const [name, value] = setting.split(':')
-    return name === `--shiki-${scheme}` && value ? [value] : []
-  })))]
 
 describe('the ramps', () => {
   // A mix outside sRGB would be mapped back by the browser and clipped by the hex, so the two could part.
@@ -64,18 +52,6 @@ describe('the sheer surface over the water', () => {
         .toBeGreaterThanOrEqual(palette.CONTRASTS.text)
     }
   )
-
-  // The setup block's words keep the colors its highlighting gives them, on a plate standing on the surface.
-  it.each(palette.SCHEMES.flatMap(scheme => highlighted(scheme).map(color => ({ color, scheme }))))(
-    'holds the setup block’s $color at the AA ratio on the sheer surface under the $scheme scheme',
-    ({ color, scheme }) => {
-      expect(leastOnSheer(color, scheme)).toBeGreaterThanOrEqual(palette.CONTRASTS.text)
-    }
-  )
-
-  it('finds a highlighted color in the setup block under both schemes', () => {
-    expect(palette.SCHEMES.map(scheme => highlighted(scheme).length)).not.toContain(0)
-  })
 
   it('declares the sheer surface in the sheet the site serves, laying the raised role', () => {
     const { dark, light } = palette.TRANSLUCENT.sheer

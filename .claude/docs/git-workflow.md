@@ -11,7 +11,7 @@ The recipes below are the executable procedure for the bare-clone-and-worktrees 
 | `worktrees/<issue>-<slug>/` | One worktree per issue branch `<issue>/<slug>`, dash-separated where the branch is slash-separated |
 | `.claude/` | Links into one worktree's `.claude/`, which `mise run workspace:link` writes here so a session started at this level reads what a session in that worktree reads |
 
-The parent `tidemark/` directory is not itself a git repository. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute, so the clone and every build directory stay out of iCloud sync and a new worktree inherits the exclusion from its parent with no per-worktree step, whereas the parent-level `docs/` syncs because nothing in it is on GitHub. `.claude/` is tracked in the repository, so every worktree checks out its own copy and a session launched there reads the paths `CLAUDE.md` → The Paths Claude Code Reads names from that checkout. A session launched at the parent reads those paths through the `.claude/` that `mise run workspace:link` links into it from one worktree, and `.claude/hooks/hook.sh` then resolves each payload against the checkout its `cwd` sits in.
+The parent `tidemark/` directory is not itself a git repository. `.claude/` is tracked in the repository, so every worktree checks out its own copy and a session launched there reads the paths `CLAUDE.md` → The Paths Claude Code Reads names from that checkout. A session launched at the parent reads those paths through the `.claude/` that `mise run workspace:link` links into it from one worktree, and `.claude/hooks/hook.sh` then resolves each payload against the checkout its `cwd` sits in.
 
 ## Setting Up the Bare Clone
 
@@ -60,7 +60,7 @@ Before the recipe runs, confirm on GitHub that the issue carries an assignee and
 1. Link the branch to the issue from inside `.bare/`, since `gh issue develop` needs a git directory even with `--repo`, and the bare clone is one:
 
    ```bash
-   cd ~/Documents/Projects/tidemark/.bare && gh issue develop 12 --name 12/gauge-catalog --base main --repo nucapstone/tidemark
+   cd ~/Projects/tidemark/.bare && gh issue develop 12 --name 12/gauge-catalog --base main --repo nucapstone/tidemark
    ```
 
 2. Prove the link landed, because an empty list means the branch is unlinked, which is a genuine error to surface rather than proceed past:
@@ -72,14 +72,14 @@ Before the recipe runs, confirm on GitHub that the issue carries an assignee and
 3. Fetch and add the worktree, both carrying `-C` so they run from anywhere:
 
    ```bash
-   git -C ~/Documents/Projects/tidemark/.bare fetch origin
-   git -C ~/Documents/Projects/tidemark/.bare worktree add -b 12/gauge-catalog ../worktrees/12-gauge-catalog origin/12/gauge-catalog
+   git -C ~/Projects/tidemark/.bare fetch origin
+   git -C ~/Projects/tidemark/.bare worktree add -b 12/gauge-catalog ../worktrees/12-gauge-catalog origin/12/gauge-catalog
    ```
 
 4. Enter the worktree and create its environment with `mise x -- uv sync`, which builds it from `uv.lock` against the interpreter mise pins. The `[tool.uv]` table in `pyproject.toml` sets `python-preference` to `only-system` and `python-downloads` to `never`, so uv builds on that interpreter or stops with an error, and `UV_LOCKED` in the `[env]` block of `.mise/config.toml` makes the sync refuse a `uv.lock` that lags the manifest rather than rewrite it:
 
    ```bash
-   cd ~/Documents/Projects/tidemark/worktrees/12-gauge-catalog
+   cd ~/Projects/tidemark/worktrees/12-gauge-catalog
    mise trust
    mise x -- uv sync
    ```
@@ -89,8 +89,8 @@ Before the recipe runs, confirm on GitHub that the issue carries an assignee and
 Removal runs through `/cleanup <issue>` at `.claude/skills/cleanup/`, which resolves the worktree and branch from an issue number, verifies the PR merged and the worktree is clean, and only then runs the two commands below. Reach for the skill rather than the raw commands, because the merge-verification and clean-worktree gates are what make the force `branch -D` safe.
 
 ```bash
-git -C ~/Documents/Projects/tidemark/.bare worktree remove ../worktrees/12-gauge-catalog
-git -C ~/Documents/Projects/tidemark/.bare branch -D 12/gauge-catalog
+git -C ~/Projects/tidemark/.bare worktree remove ../worktrees/12-gauge-catalog
+git -C ~/Projects/tidemark/.bare branch -D 12/gauge-catalog
 ```
 
 Where the worktree removed is the one the level above links into, `mise run workspace:link` runs again from a surviving worktree, because the links left at the parent still name a checkout that is gone and the `workspace` check in `mise doctor project` fails until they are repointed.
@@ -132,7 +132,7 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
 2. Push from inside the issue's worktree:
 
    ```bash
-   cd ~/Documents/Projects/tidemark/worktrees/<NN>-<slug> && git push origin <NN>/<slug>
+   cd ~/Projects/tidemark/worktrees/<NN>-<slug> && git push origin <NN>/<slug>
    ```
 
 3. Create a scratch file with `mktemp` and name it in every later command by the path `mktemp` prints, since each Bash call starts a shell of its own and a variable set in one call is empty in the next, where `<suffix>` stands for the characters `mktemp` wrote in place of the `X`s:
@@ -177,6 +177,40 @@ Every command below that reaches GitHub waits for explicit approval per `CLAUDE.
 
    ```bash
    gh pr view <PR_NUMBER> --repo nucapstone/tidemark --json milestone,labels,assignees
+   ```
+
+7. Write the ⚓ Files to Review section above Related Issues, or at the end of a body carrying none, as the weekly bump's does, linking each file the pull request changes under `src/` and `pyproject.toml` to its diff on the Files tab, whose anchor GitHub forms as `diff-` followed by the SHA-256 of the file's path. The script reads the body and the changed files back from GitHub into a fresh scratch file from `mktemp /tmp/tidemark-<N>-pr-body.XXXXXX`, replaces a section an earlier run wrote rather than adding a second, and leaves the section out where the pull request changes none of those files:
+
+   ```bash
+   python3 - <PR_NUMBER> /tmp/tidemark-<N>-pr-body.<suffix> <<'PY'
+   import hashlib, subprocess, sys
+   number, out = sys.argv[1:]
+   def gh(*args):
+       return subprocess.run(['gh', *args], capture_output=True, text=True, check=True).stdout
+   anchor  = '#' * 3
+   heading = f'{anchor} ⚓ Files to Review'
+   related = f'{anchor} 🪢 Related Issues'
+   changed = gh('api', '--paginate', f'repos/nucapstone/tidemark/pulls/{number}/files', '--jq', '.[].filename')
+   paths   = sorted(path for path in changed.splitlines() if path.startswith('src/') or path == 'pyproject.toml')
+   links   = [f'- [`{path}`](https://github.com/nucapstone/tidemark/pull/{number}/files#diff-{hashlib.sha256(path.encode()).hexdigest()})' for path in paths]
+   text    = gh('pr', 'view', number, '--repo', 'nucapstone/tidemark', '--json', 'body', '--jq', '.body').rstrip()
+   if heading in text:
+       start = text.index(heading)
+       end   = text.find(related, start)
+       text  = text[:start].rstrip().removesuffix('---').rstrip() + (f'\n\n---\n\n{text[end:]}' if end != -1 else '')
+   if links:
+       section = '\n'.join([heading, '', *links])
+       text    = text.replace(related, f'{section}\n\n---\n\n{related}', 1) if related in text else f'{text}\n\n---\n\n{section}'
+   open(out, 'w').write(f'{text}\n')
+   PY
+   ```
+
+   Then lint the body, replace the pull request's with it, and rename the file to end in `.junk`:
+
+   ```bash
+   mise run drafts:lint /tmp/tidemark-<N>-pr-body.<suffix>
+   gh pr edit <PR_NUMBER> --repo nucapstone/tidemark --body-file /tmp/tidemark-<N>-pr-body.<suffix>
+   mv /tmp/tidemark-<N>-pr-body.<suffix> /tmp/tidemark-<N>-pr-body.<suffix>.junk
    ```
 
 | **Detail** | **Why It Is Load-Bearing** |
