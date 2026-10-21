@@ -2,26 +2,30 @@
 Pins the pass schedule's steps, covering where a gauge sits across the swath
 of a pass and which half swath holds it, the passes each gauge counts and
 the gauges one pass number alone covers, when each cycle began, the ground
-track of each pass near a gauge, every look due at a gauge, and the nadir
-tracks the schedule reads out of the passes a fetch kept.
+track of each pass near a gauge, every look due at a gauge, the nadir tracks
+the schedule reads out of the passes a fetch kept, the samples near each
+gauge, the level and the height each pass gives there, and the report of
+what the selection keeps.
 """
 
 from common.granules import STARTED, whole
 from common.graphs   import built
+from common.samples  import kept, sample, surrounding
 from datetime        import UTC, datetime, timedelta
 from math            import asin, cos, radians, sin
-from polars          import DataFrame, Datetime, Int64, concat, duration, int_range, lit, select
+from polars          import DataFrame, Datetime, Int64, LazyFrame, concat, duration, int_range, lit, select
 from pytest          import approx, mark, raises
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY
 from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import PipelineConfig
+from tidemark.pipeline.config import Level, PipelineConfig
 from tidemark.swot            import steps
-from tidemark.swot.frames     import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema
+from tidemark.swot.frames     import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema, PassHeightSchema
 from tidemark.swot.schedule   import Schedule
 from tidemark.swot.schemas    import Reach, Subset
 
+GAUGE    = "NWLON_8413320"
 LATITUDE = 44.0
 MERIDIAN = -68.0
 PERIOD   = timedelta(seconds=584 * 3_000)
@@ -130,6 +134,16 @@ def gauges(*offsets: float, latitude: float = LATITUDE) -> DataFrame:
     )
 
 
+def near(config: PipelineConfig) -> LazyFrame:
+    """
+    Gathers the samples the test kept within the search radius of a gauge
+    under `config`.
+    """
+    catalog = Catalog.shipped()
+
+    return steps.nearby(catalog, config, catalog.stations)
+
+
 def opened(*cycles: int) -> DataFrame:
     """
     Starts each of `cycles` an hour before the instant `due` names for it.
@@ -140,6 +154,17 @@ def opened(*cycles: int) -> DataFrame:
             "start"        : [due(cycle) - timedelta(hours=1) for cycle in cycles]
         }
     )
+
+
+def reduced(**settings: object) -> DataFrame:
+    """
+    Reduces the samples tables the test kept around Bar Harbor to the
+    heights the default settings with `settings` set give, beside crossings
+    that place the gauge 30 km right of every pass's track.
+    """
+    config = PipelineConfig(**settings)
+
+    return steps.heights(config, gathered(crossing(29, 214, GAUGE)), near(config))
 
 
 def test_a_crossing_in_the_gap_counts_toward_no_gauge():
@@ -154,27 +179,6 @@ def test_a_crossing_in_the_gap_counts_toward_no_gauge():
     )
 
     assert counts.select("passes", "passes_per_cycle").rows() == [(0, 0.0), (1, 1.0)]
-
-
-def test_a_crossing_over_no_fetched_line_is_an_empty_table():
-    """
-    Asserts that crossing the gauges with no fetched line yields no row in
-    the columns `CrossingSchema` declares, rather than failing on an empty
-    join, since a clone that fetched no pass still computes every step.
-    """
-    crossed = steps.crossings(gauges(0.4), track(0.0).clear())
-
-    assert crossed.is_empty()
-    assert crossed.columns == CrossingSchema.columns()
-
-
-def test_a_fetch_holding_no_pass_number_twice_names_why_no_cycle_is_dated():
-    """
-    Asserts that a fetch keeping passes of a single cycle raises an error
-    naming the unmeasured repeat period.
-    """
-    with raises(ValueError, match="no pass number in two cycles"):
-        steps.cycles(DataFrame([began(1, 7), began(1, 242)]))
 
 
 @mark.parametrize(
@@ -265,6 +269,27 @@ def test_a_gauge_past_the_swath_is_not_crossed(offset: float):
     assert crossed(offset).is_empty()
 
 
+def test_a_crossing_over_no_fetched_line_is_an_empty_table():
+    """
+    Asserts that crossing the gauges with no fetched line yields no row in
+    the columns `CrossingSchema` declares, rather than failing on an empty
+    join, since a clone that fetched no pass still computes every step.
+    """
+    crossed = steps.crossings(gauges(0.4), track(0.0).clear())
+
+    assert crossed.is_empty()
+    assert crossed.columns == CrossingSchema.columns()
+
+
+def test_a_fetch_holding_no_pass_number_twice_names_why_no_cycle_is_dated():
+    """
+    Asserts that a fetch keeping passes of a single cycle raises an error
+    naming the unmeasured repeat period.
+    """
+    with raises(ValueError, match="no pass number in two cycles"):
+        steps.cycles(DataFrame([began(1, 7), began(1, 242)]))
+
+
 def test_a_gauge_counts_every_pass_of_the_21_day_orbit_that_covers_it():
     """
     Asserts that a gauge counts each pass whose swath held it, the pass
@@ -340,6 +365,15 @@ def test_a_gauge_sits_at_the_median_distance_its_crossings_of_a_pass_put_it():
     ]
 
 
+@mark.parametrize("latitude", [43.0, 45.0])
+def test_a_gauge_the_lines_stop_short_of_is_not_covered(latitude: float):
+    """
+    Asserts that a gauge beyond the first or the last line a pass kept
+    counts as no crossing, since no line of the part runs across it.
+    """
+    assert crossed(0.4, latitude=latitude).is_empty()
+
+
 def test_a_ground_track_reads_the_fullest_cycle_of_each_pass_near_a_gauge():
     """
     Asserts that each pass a gauge sits near is traced from the cycle the
@@ -403,15 +437,6 @@ def test_a_look_due_outside_the_fetched_passes_is_listed_nowhere():
     ]
 
 
-@mark.parametrize("latitude", [43.0, 45.0])
-def test_a_gauge_the_lines_stop_short_of_is_not_covered(latitude: float):
-    """
-    Asserts that a gauge beyond the first or the last line a pass kept
-    counts as no crossing, since no line of the part runs across it.
-    """
-    assert crossed(0.4, latitude=latitude).is_empty()
-
-
 def test_a_look_the_fetched_passes_lack_is_due_the_same_time_into_its_cycle():
     """
     Asserts that each cycle of a pass covering a gauge makes a look due,
@@ -460,6 +485,16 @@ def test_a_pass_of_the_1_day_orbit_counts_toward_no_gauge():
     )
 
     assert counts.select("passes", "passes_per_cycle").rows() == [(0, 0.0), (2, 1.0)]
+
+
+@mark.parametrize("step", built(steps.__name__).declared)
+def test_every_pass_step_is_read_again_on_every_run(step: str):
+    """
+    Asserts that no step the module declares opts in to reading a kept
+    result back, since the tracks come from files the graph did not write
+    and every step calls code outside its own source.
+    """
+    assert step not in built(steps.__name__).reused
 
 
 def test_a_record_of_no_pass_dates_no_cycle_and_lists_no_look():
@@ -511,41 +546,6 @@ def test_every_cycle_from_the_first_to_the_last_starts_one_period_after_another(
     ]
 
 
-@mark.parametrize("step", built(steps.__name__).declared)
-def test_every_pass_step_is_read_again_on_every_run(step: str):
-    """
-    Asserts that no step the module declares opts in to reading a kept
-    result back, since the tracks come from files the graph did not write
-    and every step calls code outside its own source.
-    """
-    assert step not in built(steps.__name__).reused
-
-
-def test_the_crossing_carries_the_time_of_the_line_across_the_gauge():
-    """
-    Asserts that the crossing takes the instant of the line nearest the
-    gauge along the track, which is the line every sample at the gauge was
-    measured on.
-    """
-    (row,) = crossed(0.4).to_dicts()
-
-    assert row["time"] == OPENING + timedelta(seconds=0.31 * 28)
-    assert row["cycle_number"] == 1
-    assert row["pass_number"] == 7
-
-
-def test_the_module_declares_the_tracks_the_crossings_and_each_schedule_table():
-    """
-    Asserts that the module declares the nadir tracks, the crossings read
-    from them, and a step for each table the pass schedule holds.
-    """
-    assert set(built(steps.__name__).declared) == {
-        "crossings",
-        "tracks",
-        *Schedule.model_fields
-    }
-
-
 @mark.usefixtures("data")
 def test_the_tracks_step_reads_every_part_the_fetch_kept():
     """
@@ -565,6 +565,36 @@ def test_the_tracks_step_reads_every_part_the_fetch_kept():
     assert tracked["longitude_nadir"].unique().to_list() == approx([-68.5])
 
 
+def test_the_crossing_carries_the_time_of_the_line_across_the_gauge():
+    """
+    Asserts that the crossing takes the instant of the line nearest the
+    gauge along the track, which is the line every sample at the gauge was
+    measured on.
+    """
+    (row,) = crossed(0.4).to_dicts()
+
+    assert row["time"] == OPENING + timedelta(seconds=0.31 * 28)
+    assert row["cycle_number"] == 1
+    assert row["pass_number"] == 7
+
+
+def test_the_module_declares_the_schedule_and_the_heights_at_each_gauge():
+    """
+    Asserts that the module declares the nadir tracks, the crossings read
+    from them, a step for each table the pass schedule holds, and the
+    samples near each gauge beside the heights and the selection read from
+    them.
+    """
+    assert set(built(steps.__name__).declared) == {
+        "crossings",
+        "heights",
+        "nearby",
+        "selection",
+        "tracks",
+        *Schedule.model_fields
+    }
+
+
 def track(heading: float) -> DataFrame:
     """
     Flies one pass along the meridian from 43.5 to 44.5 degrees north, or
@@ -581,3 +611,188 @@ def track(heading: float) -> DataFrame:
         time             = lit(OPENING) + duration(milliseconds=310 * line),
         velocity_heading = lit(heading)
     )
+
+
+@mark.usefixtures("data")
+def test_a_pass_whose_level_3_samples_suffice_takes_its_height_from_level_3():
+    """
+    Asserts that a pass keeping enough usable Level 3 samples takes its
+    height from them even where its Level 2 samples suffice as well, beside
+    where the gauge sits across the pass, and leaves every column read from
+    the product's random error empty, since Level 3 states none.
+    """
+    surrounding(6, Level.L3)
+    surrounding(9, Level.L2)
+
+    (row,) = reduced().to_dicts()
+
+    assert row["product"] == Level.L3
+    assert row["samples"] == 6
+    assert row["cross_track_distance"] == 30_000.0
+    assert row["half_swath"] == Half.RIGHT
+    assert row["sample_uncertainty"] is None
+    assert row["uncertainty_swot"] is None
+    assert row["spread_excess"] is None
+
+
+@mark.usefixtures("data")
+def test_a_pass_draws_the_same_bootstrap_whatever_other_passes_a_run_reduces():
+    """
+    Asserts that a pass's bootstrap uncertainty is the same whether the
+    run reduces it alone or beside a pass of another cycle, since each pass
+    draws from a generator of its own.
+    """
+    alone = [
+        sample(-27.0 + k / 100, Level.L3, meters=500.0 * (k + 1)) for k in range(8)
+    ]
+    beside = [
+        sample(-26.0 + k / 50, Level.L3, cycle_number=30, meters=500.0 * (k + 1))
+        for k in range(8)
+    ]
+
+    kept(Level.L3, alone)
+    (first,) = reduced().to_dicts()
+
+    kept(Level.L3, alone + beside)
+    (second,) = reduced().filter(cycle_number=29).to_dicts()
+
+    assert second["uncertainty_bootstrap"] == first["uncertainty_bootstrap"]
+
+
+@mark.usefixtures("data")
+def test_nearby_reaches_as_far_east_and_west_as_north():
+    """
+    Asserts that a sample due east or due west of a gauge is gathered within
+    the search radius and left out past it, as one due north is.
+    """
+    radius = PipelineConfig().radius_m
+    kept(
+        Level.L3,
+        [
+            sample(-27.0, Level.L3, azimuth=azimuth, meters=meters)
+            for azimuth in (90.0, 270.0)
+            for meters in (radius - 100.0, radius + 100.0)
+        ]
+    )
+
+    assert near(PipelineConfig()).collect()["distance"].to_list() == approx(
+        [radius - 100.0] * 2
+    )
+
+
+@mark.usefixtures("data")
+def test_a_pass_whose_level_3_samples_fall_short_falls_back_to_level_2():
+    """
+    Asserts that a pass keeping fewer usable Level 3 samples than the
+    settings ask takes its height from its Level 2 samples.
+    """
+    surrounding(4, Level.L3)
+    surrounding(9, Level.L2)
+
+    (row,) = reduced().to_dicts()
+
+    assert row["product"] == Level.L2
+    assert row["samples"] == 9
+
+
+@mark.usefixtures("data")
+def test_a_pass_whose_levels_both_fall_short_gives_no_height():
+    """
+    Asserts that a pass whose two levels each keep fewer usable samples than
+    the settings ask gives no height, and that the table keeps its columns.
+    """
+    surrounding(4, Level.L3)
+    surrounding(9, Level.L2, quality="degraded")
+
+    heights = reduced()
+
+    assert heights.is_empty()
+    assert heights.columns == PassHeightSchema.columns()
+    assert reduced(min_samples=4)["product"].to_list() == [Level.L3]
+
+
+@mark.usefixtures("data")
+def test_no_samples_table_gives_no_height_and_no_selection():
+    """
+    Asserts that a run before any fetch kept a samples table reduces no pass
+    and reports nothing selected, rather than failing on the missing files.
+    """
+    config  = PipelineConfig()
+    heights = reduced()
+
+    assert heights.is_empty()
+    assert steps.selection(config, heights, near(config)).is_empty()
+
+
+@mark.usefixtures("data")
+def test_nearby_keeps_the_samples_within_the_radius_beside_their_distance():
+    """
+    Asserts that only the samples within the search radius of a gauge are
+    gathered, each beside its distance from the gauge in meters.
+    """
+    surrounding(12, Level.L3)
+
+    nearby = near(PipelineConfig()).collect()
+
+    assert nearby[KEY].unique().to_list() == [GAUGE]
+    assert nearby.sort("distance")["distance"].to_list() == approx(
+        [500.0 * (k + 1) for k in range(10)]
+    )
+
+
+@mark.usefixtures("data")
+def test_a_sample_failing_a_condition_is_gathered_but_not_usable():
+    """
+    Asserts that a sample failing the quality condition is still gathered,
+    so the report can count it, but is not marked usable, whereas a Level 3
+    sample carrying nothing for the coast and the surface stays usable.
+    """
+    kept(
+        Level.L3,
+        [
+            sample(-27.0, Level.L3),
+            sample(-27.0, Level.L3, meters=2_000.0, quality="rain")
+        ]
+    )
+
+    nearby = near(PipelineConfig()).collect()
+
+    assert nearby.sort("distance")["usable"].to_list() == [True, False]
+
+
+@mark.usefixtures("data")
+def test_the_selection_reports_the_share_each_condition_removes_at_each_level():
+    """
+    Asserts that the report counts the passes and samples of each level near
+    a gauge, the share each condition removes, the passes left with enough
+    usable samples, and the passes whose height that level gave, leaving the
+    coast and the surface empty for Level 3.
+    """
+    surrounding(4, Level.L3)
+    kept(
+        Level.L2,
+        [
+            sample(-27.0, Level.L2, meters=500.0 * (k + 1), surface=surface)
+            for k, surface in enumerate(["open_ocean"] * 6 + ["land"] * 2)
+        ]
+    )
+    config = PipelineConfig()
+
+    level2, level3 = steps.selection(config, reduced(), near(config)).to_dicts()
+
+    assert level2 | {"surface_removed": approx(0.25)} == {
+        "chosen_passes"   : 1,
+        "coast_removed"   : 0.0,
+        "passes"          : 1,
+        "product"         : Level.L2,
+        "quality_removed" : 0.0,
+        "samples"         : 8,
+        "usable"          : 6,
+        "surface_removed" : approx(0.25),
+        "usable_passes"   : 1,
+        KEY               : GAUGE
+    }
+    assert level3["chosen_passes"] == 0
+    assert level3["usable_passes"] == 0
+    assert level3["coast_removed"] is None
+    assert level3["surface_removed"] is None

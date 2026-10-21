@@ -26,10 +26,10 @@ from tidemark.cli.login          import logging_in
 from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.series      import CoopsSeries
-from tidemark.pipeline.config    import PipelineConfig, Variant
+from tidemark.pipeline.config    import Level, PipelineConfig, Variant
 from tidemark.storage.store      import Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
-from tidemark.swot.schemas       import Granule, Level, Listing, Parts, Subset, Tally
+from tidemark.swot.schemas       import Granule, Listing, Parts, Subset, Tally
 
 ASKED_FROM = 1
 """

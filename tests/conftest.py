@@ -38,6 +38,7 @@ from tidemark.docs.outputs        import Output, Region
 from tidemark.gauges.catalog      import Catalog
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas
+from tidemark.swot.example        import Example
 from tidemark.swot.schedule       import Schedule
 from tidemark.swot.schemas        import OpendapPass
 
@@ -226,6 +227,24 @@ def environment(isolated: Path, monkeypatch: MonkeyPatch):
     top of the variables `isolated` sets for the whole run.
     """
     withhold(monkeypatch, isolated)
+
+
+@fixture
+def excerpted(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Points every read and write of the example pass's Parquet file at a copy
+    inside `tmp_path` and returns that directory, so a test copies the pass
+    without touching the file the package ships.
+    """
+    Example.destination().copy(tmp_path / "example.parquet")
+
+    monkeypatch.setattr(
+        Example,
+        "destination",
+        classmethod(lambda cls: tmp_path / "example.parquet")
+    )
+
+    return tmp_path
 
 
 @fixture(autouse=True, scope="session")

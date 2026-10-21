@@ -207,7 +207,7 @@ export const label = (plan: Laid): string =>
  * Every box is as wide as the longest name the graph declares, rounded up to
  * an even width so every box's middle lands on a whole unit, and the plate
  * holds every box and every column with `rows.edge` and half a gutter to spare,
- * so a graph declaring no step lays a plate one box wide.
+ * so a graph declaring no step lays a plate one box wide, the same on each side.
  *
  * Args:
  *   steps : The steps to lay out, which default to the ones the package
@@ -230,9 +230,11 @@ export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH): Laid
     .filter(one => depth.get(one.to)! > depth.get(one.from)! + 1)
     .map(one => [one, plot.column(one)]))
   const xs     = steps.map(step => plot.center(step.name)[0])
-  const across = [0, w, ...xs.flatMap(x => [x - w / 2, x + w / 2]), ...down.values()]
   const reach  = rows.edge + box.gutter / 2
-  const lo     = Math.min(...across) - reach
+  const first  = Math.min(0, ...xs.map(x => x - w / 2))
+  const last   = Math.max(w, ...xs.map(x => x + w / 2))
+  const room   = reach + Math.max(0, ...[...down.values()].map(x => Math.max(first - x, x - last)))
+  const lo     = first - room
   const at     = new Map<string, Seat>()
 
   bands.forEach((band, index) => band.forEach(step => {
@@ -257,7 +259,7 @@ export function laid(steps: readonly Step[] = STEPS, graph: Graph = GRAPH): Laid
     graph   : graph,
     height  : rows.top * 2 + Math.max(box.height, plot.height),
     steps   : steps,
-    width   : Math.max(...across) + reach - lo
+    width   : last + room - lo
   }
 }
 

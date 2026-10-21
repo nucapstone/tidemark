@@ -426,7 +426,8 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     another table, and that a graph recording nothing saves none.
     """
     assert set(Graph.over(config, recorded=True).saved) == {
-        "counts", "crossings", "cycles", "distances", "ground_tracks", "looks"
+        "counts", "crossings", "cycles", "distances",
+        "ground_tracks", "heights", "looks", "selection"
     }
     assert Graph.over(config).saved == {}
 
@@ -585,7 +586,10 @@ def test_the_shipped_graph_draws_its_own_steps():
         "cycles"        : ("tracks",),
         "distances"     : ("crossings",),
         "ground_tracks" : ("distances", "tracks"),
+        "heights"       : ("crossings", "nearby"),
         "looks"         : ("crossings", "cycles"),
+        "nearby"        : ("catalog", "stations"),
+        "selection"     : ("heights", "nearby"),
         "stations"      : ("catalog",),
         "targets"       : ("catalog",),
         "tracks"        : ("catalog",)

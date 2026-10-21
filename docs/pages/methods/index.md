@@ -14,4 +14,6 @@ A page in this section sets out how ***Tidemark*** computes its comparison and w
 
 [The Pass Schedule](schedule.md) sets out which SWOT passes cover each gauge, where across the swath each gauge sits, and which gauges one pass number alone covers.
 
+[From Samples to One Height](heights.md) sets out which samples around a gauge count toward a pass, which level of product each pass reads, and how each pass reduces to one height beside its uncertainty.
+
 The [Reproduce](../reproduce/index.md) section covers running any of this on a fresh machine, and the [Reference](../reference/index.md) section holds the field-by-field tables these pages refer to.

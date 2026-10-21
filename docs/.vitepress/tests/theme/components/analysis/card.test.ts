@@ -79,7 +79,7 @@ describe('the well of the card', () => {
       .toStrictEqual(['stations', 'tracks'])
     expect(row('Reads')!.querySelector('.tm-step-count .visually-hidden')!.textContent).toBe('3 steps above')
     expect(row('Read by')!.querySelector('.tm-step-count .visually-hidden')!.textContent)
-      .toBe('4 steps below')
+      .toBe('6 steps below')
   })
 
   test('counts one step in the singular', async () => {

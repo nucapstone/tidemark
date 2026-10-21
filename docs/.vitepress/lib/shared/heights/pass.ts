@@ -1,0 +1,284 @@
+import { randomInt, randomLcg } from 'd3-random'
+
+import shipped        from '../../rendered/example.json' with { type: 'json' }
+import type { Point } from '../svg.ts'
+import { HEIGHTS }    from './schemas.ts'
+
+/**
+ * How the samples of a pass reduce to one height, as `Reduction` in
+ * `tidemark.pipeline.config` names each.
+ */
+export type Reduction = 'clipped' | 'median'
+
+/**
+ * One height a pass gives at its gauge, beside the samples it rests on.
+ * `kept` marks each usable sample the reduction keeps, `spread` is their
+ * standard deviation read through the median absolute deviation, and each
+ * uncertainty is in meters, `swot` empty where no sample states its random
+ * error.
+ */
+export interface Reduced {
+  analytic  : number
+  bootstrap : number
+  count     : number
+  height    : number
+  kept      : readonly boolean[]
+  spread    : number
+  swot      : number | null
+}
+
+/**
+ * One sample of the pass, meaning where it sits east and north of the gauge,
+ * its distance from the gauge, and its distance across the swath, all in
+ * meters, the line it was measured on, its height above the ellipsoid and its
+ * random error in meters, its surface type, its distance to the coast, and how
+ * far its cell reaches toward each neighbor along its line.
+ */
+export interface Sample {
+  coast    : number | null
+  cross    : number
+  distance : number
+  east     : number
+  error    : number | null
+  height   : number
+  left     : number
+  line     : number
+  north    : number
+  right    : number
+  surface  : string
+}
+
+/**
+ * What a reader sets, as `tidemark run` takes each: the search radius, the
+ * coast distance, and the fewest samples in meters and as a count, the
+ * reduction, and the surface types a sample may sit over.
+ */
+export interface Settings {
+  coast     : number
+  fewest    : number
+  radius    : number
+  reduction : Reduction
+  surfaces  : readonly string[]
+}
+
+/**
+ * The samples of the pass a reader's settings leave, meaning every sample
+ * within the radius and those among them that meet every condition.
+ */
+export interface Selected {
+  usable : readonly Sample[]
+  within : readonly Sample[]
+}
+
+/**
+ * How many pixels of the Unsmoothed file share one resolution cell, since each
+ * pixel of 250 meters is a quarter of a cell of 500 meters (JPL D-56407
+ * §4.1.3), so a quarter of the samples count as independent.
+ */
+const OVERSAMPLED = 4
+/**
+ * The scale that turns a median absolute deviation into a standard deviation
+ * over normally distributed values, 1/Φ⁻¹(3/4), which `Reduction.deviation`
+ * takes from scipy as `normal`.
+ */
+const NORMAL = 1.482_602_218_505_602
+
+/**
+ * The pass the page draws, as `Example.document` in `tidemark.swot.example`
+ * gathers it, without its samples.
+ */
+export const PASS = {
+  cycle   : shipped.cycle,
+  day     : shipped.day,
+  edge    : shipped.edge,
+  gauge   : shipped.gauge,
+  grid    : { cross: paired(shipped.grid.cross), line: paired(shipped.grid.line), origin: paired(shipped.grid.origin) },
+  number  : shipped.number,
+  radius  : shipped.radius,
+  station : shipped.station
+}
+
+/**
+ * The settings the widget opens on, the default `tidemark run` takes for each.
+ */
+export const DEFAULTS: Settings = {
+  coast     : shipped.defaults.coast,
+  fewest    : shipped.defaults.fewest,
+  radius    : shipped.defaults.radius,
+  reduction : shipped.defaults.reduction as Reduction,
+  surfaces  : shipped.defaults.surfaces
+}
+
+/**
+ * How many resamples the bootstrap draws, the default `tidemark run` takes.
+ */
+export const RESAMPLES = shipped.defaults.resamples
+
+/**
+ * Every sample of the pass, each cell reaching halfway to its neighbor on
+ * either side along its line, and never past half a pixel.
+ */
+export const SAMPLES: readonly Sample[] = celled()
+
+/**
+ * Every surface type a sample of the pass sits over, in alphabetical order.
+ */
+export const SURFACES: readonly string[] = [...new Set(shipped.samples.surface)].toSorted()
+
+/**
+ * The corners of a sample's cell, east and north of the gauge in meters,
+ * reaching half a line either way along the track and as far as `left` and
+ * `right` across it.
+ */
+export function cell(sample: Sample): Point[] {
+  const [lineEast, lineNorth]   = PASS.grid.line
+  const [crossEast, crossNorth] = PASS.grid.cross
+  return [[-1, -sample.left], [1, -sample.left], [1, sample.right], [-1, sample.right]].map(([along, across]) => [
+    sample.east + along! * lineEast / 2 + across! * crossEast,
+    sample.north + along! * lineNorth / 2 + across! * crossNorth
+  ])
+}
+
+/**
+ * The swath's outer edge as a line, east and north of the gauge in meters,
+ * from a line before the pass's first to one after its last.
+ */
+export function edge(): [Point, Point] {
+  const lines = SAMPLES.map(sample => sample.line)
+  return [Math.min(...lines) - 20, Math.max(...lines) + 20].map(line => placed(line, PASS.edge)) as [Point, Point]
+}
+
+/**
+ * The median of `values`, the mean of the middle two where they are even in
+ * number.
+ */
+export function median(values: ArrayLike<number>): number {
+  const sorted = Float64Array.from(values).toSorted()
+  const middle = sorted.length >> 1
+  return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2
+}
+
+/**
+ * The spread of `values` as a standard deviation, read as their median
+ * absolute deviation scaled to equal it over normally distributed values.
+ */
+export function spread(values: ArrayLike<number>): number {
+  const middle = median(values)
+  return NORMAL * median(Array.from(values, value => Math.abs(value - middle)))
+}
+
+/**
+ * Marks each of `heights` that `reduction` keeps, every one for the median and
+ * for the clipped reduction only those within two standard deviations of their
+ * median.
+ */
+export function kept(heights: ArrayLike<number>, reduction: Reduction): boolean[] {
+  if (reduction === 'median') return Array.from(heights, () => true)
+  const middle = median(heights)
+  const reach  = 2 * spread(heights)
+  return Array.from(heights, height => Math.abs(height - middle) <= reach)
+}
+
+/**
+ * Reduces the usable samples of the pass to one height, by the rules
+ * `Gathered.reduced` in `tidemark.swot.heights` keeps. Every uncertainty reads
+ * a quarter of the samples as independent, as `OVERSAMPLED` sets out. The analytic
+ * and the product's own scale a spread by √(π/2) over the root of the
+ * independent samples. The bootstrap takes the standard error of the reduction
+ * over `resamples` resamples of every usable sample, scaled by the root of the
+ * count over the independent samples, drawing from a generator seeded with
+ * `seed`.
+ *
+ * Args:
+ *   usable    : The samples that meet every condition.
+ *   reduction : The reduction the height takes.
+ *   resamples : How many resamples the bootstrap draws.
+ *   seed      : The seed the bootstrap's generator starts from.
+ */
+export function reduced(usable: readonly Sample[], reduction: Reduction, resamples: number, seed = HEIGHTS.seed): Reduced {
+  const heights     = usable.map(sample => sample.height)
+  const marked      = kept(heights, reduction)
+  const held        = usable.filter((_, at) => marked[at])
+  const values      = held.map(sample => sample.height)
+  const independent = values.length / OVERSAMPLED
+  const deviation   = spread(values)
+  const scale       = Math.sqrt(Math.PI / 2 / independent)
+  const errors      = held.flatMap(sample => sample.error === null ? [] : [sample.error])
+  const draw        = randomInt.source(randomLcg(seed))(heights.length)
+  const draws       = Array.from({ length: resamples }, () => {
+    const drawn = Array.from(heights, () => heights[draw()]!)
+    const mask  = kept(drawn, reduction)
+    return median(drawn.filter((_, at) => mask[at]))
+  })
+  const mean = draws.reduce((sum, value) => sum + value, 0) / resamples
+  const se   = Math.sqrt(draws.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (resamples - 1))
+  return {
+    analytic  : scale * deviation,
+    bootstrap : se * Math.sqrt(OVERSAMPLED),
+    count     : values.length,
+    height    : median(values),
+    kept      : marked,
+    spread    : deviation,
+    swot      : errors.length > 0 ? scale * median(errors) : null
+  }
+}
+
+/**
+ * Separates out the samples within the radius `settings` names, then those
+ * among them over a surface it admits and at least its coast distance out to
+ * sea, where a coast distance of zero keeps every sample, and a sample whose
+ * file states no coast distance is kept, as `nearby` in `tidemark.swot.steps`
+ * keeps one.
+ */
+export function selected({ coast, radius, surfaces }: Settings): Selected {
+  const within = SAMPLES.filter(sample => sample.distance <= radius)
+  const usable = within.filter(sample =>
+    surfaces.includes(sample.surface)
+    && (!coast || sample.coast === null || sample.coast >= coast))
+  return { usable, within }
+}
+
+/**
+ * Every sample as the document gathers it, each with the reach of its cell
+ * toward the neighbor before it and after it on its line.
+ */
+function celled(): Sample[] {
+  const { samples } = shipped
+  const all: Sample[] = samples.height.map((height, at) => ({
+    coast    : samples.coast[at] ?? null,
+    cross    : samples.cross[at]!,
+    distance : samples.distance[at]!,
+    east     : samples.east[at]!,
+    error    : samples.error[at] ?? null,
+    height   : height,
+    left     : HEIGHTS.pixel / 2,
+    line     : samples.line[at]!,
+    north    : samples.north[at]!,
+    right    : HEIGHTS.pixel / 2,
+    surface  : samples.surface[at]!
+  }))
+  for (const line of Map.groupBy(all, sample => sample.line).values()) {
+    const row = line.toSorted((one, other) => one.cross - other.cross)
+    for (const [at, sample] of row.entries()) {
+      if (at > 0) sample.left = Math.min(sample.left, (sample.cross - row[at - 1]!.cross) / 2)
+      if (at < row.length - 1) sample.right = Math.min(sample.right, (row[at + 1]!.cross - sample.cross) / 2)
+    }
+  }
+  return all
+}
+
+/**
+ * Where `line` and `cross` meters across the swath sit east and north of the
+ * gauge, through the grid the document fits.
+ */
+function placed(line: number, cross: number): Point {
+  const { cross: across, line: along, origin } = PASS.grid
+  return [origin[0] + line * along[0] + cross * across[0], origin[1] + line * along[1] + cross * across[1]]
+}
+
+/**
+ * The first two of `values` as a point.
+ */
+function paired(values: readonly number[]): Point {
+  return [values[0]!, values[1]!]
+}

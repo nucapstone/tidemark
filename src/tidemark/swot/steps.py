@@ -1,22 +1,28 @@
 """
-Declares the pass schedule as steps of the analysis graph, which `tidemark
-run` computes over the passes `tidemark fetch swot` kept. The steps read the
-nadir track of every pass, find where each gauge sits across every pass that
-runs near it, count the passes whose swath covers each gauge, and list every
-look due at each gauge.
+Declares the pass schedule and the heights at each gauge as steps of the
+analysis graph, which `tidemark run` computes over the passes `tidemark
+fetch swot` kept. The steps read the nadir track of every pass, find where
+each gauge sits across every pass that runs near it, count the passes whose
+swath covers each gauge, list every look due at each gauge, reduce each
+pass at each gauge to one height, and report what the selection behind those
+heights keeps.
 """
 
-from concurrent.futures import ProcessPoolExecutor
-from polars             import Float64, Int64, coalesce, col, int_ranges, lit
+from concurrent.futures          import ProcessPoolExecutor
+from hamilton.function_modifiers import cache
+from polars import DataFrame, Float64, Int64, LazyFrame, all_horizontal, coalesce, col, concat, int_ranges, lit
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import Instant, KEY, StationFrame
 from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import PipelineConfig
+from tidemark.pipeline.config import Level, PipelineConfig, Variant
 from tidemark.pipeline.graph  import checked
+from tidemark.swot.aviso      import AvisoSubset
 from tidemark.swot.frames     import CountFrame, CountSchema, CrossingFrame, CrossingSchema, CycleFrame, CycleSchema
 from tidemark.swot.frames     import DistanceFrame, DistanceSchema, GroundTrackFrame, GroundTrackSchema, Half, LookFrame
-from tidemark.swot.frames     import LookSchema, PassSchema, TrackFrame
+from tidemark.swot.frames     import LookSchema, PassHeightFrame, PassHeightSchema, PassSchema, SelectionFrame
+from tidemark.swot.frames     import SelectionSchema, TrackFrame
+from tidemark.swot.heights    import Gathered
 from tidemark.swot.schemas    import Reach, Subset
 
 
@@ -288,6 +294,182 @@ def counts(crossings: CrossingFrame, stations: StationFrame) -> CountFrame:
         )
         .select(CountSchema.columns())
         .sort(KEY)
+    )
+
+
+@checked
+def heights(
+    config    : PipelineConfig,
+    crossings : CrossingFrame,
+    nearby    : LazyFrame
+) -> PassHeightFrame:
+    """
+    Reduces each pass at each gauge to one height, read from the Level 3
+    samples wherever they keep `min_samples` usable samples, from the Level
+    2 samples wherever those keep as many instead, and not at all otherwise,
+    beside where the gauge sits across the pass.
+
+    Each pass's samples reduce through `Gathered.reduced`, and the bootstrap
+    of each draws from the generator that `PipelineConfig.drawn` starts for
+    that pass at that gauge.
+
+    Args:
+        config    : The settings naming the fewest samples, the reduction,
+                    and the bootstrap.
+        crossings : Every pass whose nadir track runs within 60 km of
+                    a gauge.
+        nearby    : Every sample within the search radius of a gauge.
+    """
+    keys   = [KEY, "cycle_number", "pass_number"]
+    usable = nearby.filter("usable")
+    chosen = (
+        usable.group_by(*keys, "product")
+              .len()
+              .filter(col("len") >= config.min_samples)
+              .sort(col("product") == Level.L3, descending=True)
+              .unique(keys, keep="first", maintain_order=True)
+              .select(*keys, "product")
+    )
+    gathered = (
+        usable.join(chosen, on=[*keys, "product"])
+              .sort(*keys, "time")
+              .collect(engine="streaming")
+              .partition_by(*keys, "product", as_dict=True, maintain_order=True)
+    )
+    if not gathered:
+        return PassHeightSchema.empty().select(PassHeightSchema.columns())
+
+    rows = [
+        {
+            "cycle_number" : cycle,
+            "pass_number"  : number,
+            "product"      : product,
+            KEY            : station
+        }
+        | Gathered.read(part).reduced(config, config.drawn(cycle, number, station))
+        for (station, cycle, number, product), part in gathered.items()
+    ]
+
+    return (
+        DataFrame(rows, infer_schema_length=None)
+        .with_columns(col("time", "time_end", "time_start").cast(Instant))
+        .join(
+            crossings.select(*keys, "cross_track_distance", "half_swath"),
+            how = "left",
+            on  = keys
+        )
+        .select(PassHeightSchema.columns())
+        .sort(KEY, "time")
+    )
+
+
+@cache(behavior="disable")
+def nearby(
+    catalog  : Catalog,
+    config   : PipelineConfig,
+    stations : StationFrame
+) -> LazyFrame:
+    """
+    Gathers every sample of the Level 3 and the Level 2 Unsmoothed tables
+    within `radius_m` of a gauge, as the `selected` of each table's schema
+    reads it, marking each sample that meets every condition as usable.
+
+    A condition a level carries nothing for, such as the distance to the
+    coast on Level 3, leaves its column empty and keeps the sample, whereas
+    a sample with no height or no quality is never usable. The samples stay
+    lazy, so each step reading them scans the tables itself, and Hamilton's
+    cache keeps nothing of the step, since a lazy frame measuring distances
+    through numpy cannot be stored.
+
+    Args:
+        catalog  : The station catalog the package ships, whose gauges each
+                   fetch kept its passes around.
+        config   : The settings naming the radius and every condition.
+        stations : Every gauge the catalog holds.
+    """
+    parts = (
+        AvisoSubset.over(catalog, config),
+        Subset.over(catalog, config, Variant.UNSMOOTHED)
+    )
+
+    return concat(
+        [
+            part.near(config.radius_m, stations).select(
+                KEY,
+                "cycle_number",
+                "pass_number",
+                "time",
+                "distance",
+                *part.schema.selected(config)
+            )
+            for part in parts
+        ]
+    ).with_columns(col("quality").fill_null(False)).with_columns(
+        usable = all_horizontal(
+            col("height_ellipsoid").is_not_null(),
+            "quality",
+            col("coast", "surface").fill_null(True)
+        )
+    )
+
+
+@checked
+def selection(
+    config  : PipelineConfig,
+    heights : PassHeightFrame,
+    nearby  : LazyFrame
+) -> SelectionFrame:
+    """
+    Reports, for every gauge and each level holding a sample within the
+    search radius of it, the passes and the samples there, the share of
+    those samples each condition removes, and the passes and the samples the
+    selection leaves, beside the passes whose height the heights table reads
+    from that level.
+
+    A share counts each condition on its own, so a sample two conditions
+    remove counts in both, and it stays empty for a condition the level
+    carries nothing for.
+
+    Args:
+        config  : The settings naming the fewest usable samples a pass
+                  keeps.
+        heights : One height for each pass at each gauge.
+        nearby  : Every sample within the search radius of a gauge.
+    """
+    levels = [KEY, "product"]
+    passes = (
+        nearby.group_by(*levels, "cycle_number", "pass_number")
+        .agg(usable=col("usable").sum())
+        .group_by(levels)
+        .agg(
+            passes        = col("usable").len(),
+            usable_passes = (col("usable") >= config.min_samples).sum()
+        )
+    )
+    chosen = (
+        heights.lazy()
+               .group_by(levels)
+               .agg(chosen_passes=col("cycle_number").len())
+    )
+
+    return (
+        nearby.group_by(levels)
+        .agg(
+            coast_removed   = col("coast").not_().mean(),
+            quality_removed = col("quality").not_().mean(),
+            samples         = col("usable").len(),
+            surface_removed = col("surface").not_().mean(),
+            usable          = col("usable").sum()
+        )
+        .join(passes, on=levels)
+        .join(chosen, how="left", on=levels)
+        .with_columns(
+            col("chosen_passes").fill_null(0).cast(Int64),
+            col("passes", "samples", "usable", "usable_passes").cast(Int64)
+        )
+        .select(SelectionSchema.columns())
+        .sort(levels)
+        .collect(engine="streaming")
     )
 
 

@@ -5,6 +5,7 @@ run of the steps the package ships recorded in such a clone.
 """
 
 from common.granules import revisit
+from common.samples  import surrounding
 from functools       import partial
 from pathlib         import Path
 from pydantic        import BaseModel
@@ -12,16 +13,19 @@ from pytest          import MonkeyPatch
 from subprocess      import run
 from typing          import Self
 
-from tidemark.pipeline.graph import Graph
-from tidemark.storage.store  import Store
+from tidemark.pipeline.config import Level
+from tidemark.pipeline.graph  import Graph
+from tidemark.storage.store   import Store
 
 
 class RecordedRun(BaseModel, extra="forbid", frozen=True):
     """
     One run of the steps the package ships, recorded in a clone of its own
     that holds the pass over the Bar Harbor gauge `revisit` keeps in two
-    cycles, held as what the run returned under the name of each step beside
-    the clone's `data/runs/`, which holds the run's record.
+    cycles, with eight Level 3 samples near the gauge on the first and eight
+    Level 2 samples on the second, held as what the run returned under the
+    name of each step beside the clone's `data/runs/`, which holds the run's
+    record.
     """
 
     results : dict[str, object]
@@ -39,6 +43,8 @@ class RecordedRun(BaseModel, extra="forbid", frozen=True):
         with MonkeyPatch.context() as patch:
             patch.setattr(Store, "repository", classmethod(lambda cls: root))
             revisit()
+            surrounding(8, Level.L3)
+            surrounding(8, Level.L2, cycle_number=30, start=-27.2)
 
             return cls(results=Graph.over(recorded=True).compute(), runs=Store().runs)
 

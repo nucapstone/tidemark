@@ -68,7 +68,7 @@ mise doctor project
 
 Each source's files go into a directory of their own under `data/`, which git ignores, so neither what a fetch writes nor a file shared by hand enters the repository. A fetch of every SWOT pass from nothing downloads about 9 GB and holds about 10 GB under `data/` once its tables are written, and `mise run data:fetch:swot` asks before a fetch that large and refuses to write into a folder iCloud Drive syncs. **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** lists every check, how to save the login, and where each source's files go.
 
-`tidemark run` computes every step of the analysis, and a flag changes one setting for that run. Each run records its settings and the revision of the code that computed it, and saves each table derived from another, under `data/runs/`, which `mise run data:browse` opens. **[The Analysis Graph](https://tidemark.fyi/methods/graph)** sets out how a step is declared, where each setting is written down, and what each run records.
+`tidemark run` computes every step of the analysis, and a flag changes one setting for that run. Each run records its settings and the revision of the code that computed it, and saves each table derived from another, under `data/runs/`, which `mise run data:browse` opens. **[The Analysis Graph](https://tidemark.fyi/methods/graph)** sets out how a step is declared, where each setting is written down, and what each run records. Among those steps, `heights` reduces each pass at each gauge to one height beside its uncertainty, and `selection` reports what the choice of samples behind those heights keeps, as **[From Samples to One Height](https://tidemark.fyi/methods/heights)** sets out.
 
 ---
 

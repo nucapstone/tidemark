@@ -22,6 +22,7 @@ from tidemark.identity.schemas  import Report
 from tidemark.pipeline.graph    import Graph
 from tidemark.repo.schemas      import Citation
 from tidemark.repo.tree         import Tree
+from tidemark.swot.example      import Example
 from tidemark.swot.schedule     import Schedule
 
 # The directory holding each file the site reads that `docs:render` writes
@@ -76,6 +77,11 @@ class Outputs(RootModel[list[Output]]):
                 name  = "fields",
                 page  = RENDERED / "records.json",
                 value = lambda: records.fields
+            ),
+            Document.json(
+                name  = "example",
+                page  = RENDERED / "example.json",
+                value = lambda: Example.shipped().document(catalog())
             ),
             Document.json(
                 name  = "faces",
