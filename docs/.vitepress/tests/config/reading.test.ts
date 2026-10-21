@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { ParsedPage, sectionOpenings } from '../../lib/config/reading.ts'
 import { markdownRules }               from '../../lib/markdown/rules.ts'
 import { pagesDir }                    from '../../lib/shared/site/paths.ts'
-import { PAGES, SIDEBAR }              from '../common/pages.ts'
+import { PAGES }                       from '../common/pages.ts'
+import { SIDEBAR }                     from '../common/sidebar.ts'
 import { renderer }                    from '../common/renderer.ts'
 
 /**

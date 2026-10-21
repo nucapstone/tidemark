@@ -1,21 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { FIGURES }    from '../../../lib/config/figures.ts'
-import { coastChart } from '../../../lib/shared/gauges/coast.ts'
-import { heroStrip }  from '../../../lib/shared/front/strip/hero.ts'
-import * as marks     from '../../../lib/shared/drawing/marks.ts'
-import * as paint     from '../../../lib/shared/drawing/paint.ts'
-import { STRIP }      from '../../../lib/shared/front/strip/schemas.ts'
-import { READINGS }   from '../../../theme/components/front/strip/key.ts'
-import * as markup    from '../../common/markup.ts'
-import { Sheet }      from '../../common/sheet/sheet.ts'
-
-/**
- * The two classes the sheet names that hold its tokens rather than painting a
- * mark, since `.dark .tr` is where every custom property is set and neither
- * half of it is a mark.
- */
-const TOKENED = new Set(['dark', 'tr'])
+import { coastChart }        from '../../../lib/shared/gauges/coast.ts'
+import { heroStrip }         from '../../../lib/shared/front/strip/hero.ts'
+import * as marks            from '../../../lib/shared/drawing/marks.ts'
+import * as paint            from '../../../lib/shared/drawing/paint.ts'
+import { STRIP }             from '../../../lib/shared/front/strip/schemas.ts'
+import { READINGS }          from '../../../theme/components/front/strip/key.ts'
+import { COMMITTED, THEMED } from '../../common/drawn.ts'
+import * as markup           from '../../common/markup.ts'
 
 /**
  * Every mark anything on the site actually draws, which is each committed
@@ -24,29 +16,31 @@ const TOKENED = new Set(['dark', 'tr'])
  * of the survey's band, its benchmark, and the gauge the cadence starts from,
  * which the panels, the inputs, and the cadence set beside theirs.
  */
-const carried = (): Set<string> => new Set([
-  ...Object.values(FIGURES).map(draw => paint.standalone(draw())),
+const CARRIED = new Set([
+  ...Object.values(COMMITTED).map(({ file }) => file),
   heroStrip(),
   coastChart(),
   ...READINGS.map(reading => marks.key(reading.mark)),
   ...(['band', 'bench', 'gauge'] as const).map(marks.key)
 ].flatMap(drawn => Array.from(markup.marksIn(drawn))).filter(name => name.startsWith('tr-')))
-
-const declared = (): Set<string> =>
-  new Set([...Sheet.read(paint.themedCss()).classes].filter(name => !TOKENED.has(name)))
+/**
+ * The two classes the sheet names that hold its tokens rather than painting a
+ * mark, since `.dark .tr` is where every custom property is set and neither
+ * half of it is a mark.
+ */
+const TOKENED  = new Set(['dark', 'tr'])
+const DECLARED = new Set([...THEMED.classes].filter(name => !TOKENED.has(name)))
 
 const water = (): number => 300
 
 describe('the marks the sheet declares', () => {
   // The sheet writes a rule for every mark it declares, so what can fail is whether anything draws one.
   it('declares no mark that nothing on the site draws', () => {
-    const drawn = carried()
-    expect([...declared()].filter(mark => !drawn.has(mark)).toSorted()).toStrictEqual([])
+    expect([...DECLARED].filter(mark => !CARRIED.has(mark)).toSorted()).toStrictEqual([])
   })
 
   it('paints every mark the drawings carry, so none reaches a page unstyled', () => {
-    const names = declared()
-    expect([...carried()].filter(mark => !names.has(mark)).toSorted()).toStrictEqual([])
+    expect([...CARRIED].filter(mark => !DECLARED.has(mark)).toSorted()).toStrictEqual([])
   })
 })
 

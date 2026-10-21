@@ -1,3 +1,5 @@
+import values from '../../rendered/values.json' with { type: 'json' }
+
 import type { Length, Mark } from './paint.ts'
 
 export type Along = readonly [first: number, each: number]
@@ -53,7 +55,8 @@ export interface Chain extends Plate {
  * cover, so they fill it rather than crowding a band across its middle. Pins
  * nearer than the width of their seat fan out `fanned` from their place, and
  * `pin` sizes the mark, the seat behind it, the area a reader may reach for,
- * the dot a leader ends on, and the square the key draws a mark in.
+ * the dot a leader ends on, and the square the key draws a mark in, which
+ * `Shapes.mark` in `tidemark.identity.values` declares.
  */
 export interface Chart {
   fanned : number
@@ -151,7 +154,7 @@ export const CHART: Chart = {
   height : 494,
   inset  : 14,
   margin : 26,
-  pin    : { dot: 1, key: 18, mark: 4, reach: 13, seat: 7.5 },
+  pin    : { dot: 1, key: values.shapes.mark, mark: 4, reach: 13, seat: 7.5 },
   tick   : 7,
   width  : 720
 }
@@ -182,10 +185,10 @@ export const GAUGE: Gauge     = {
   post     : { at: 62, to: 96 }
 }
 /**
- * How much of what lies beneath it a half swath covers, so one to four laid
- * over one another cover 20, 36, 49, and 59% of the water.
+ * How much of what lies beneath it a half swath covers, as `Shapes.half` in
+ * `tidemark.identity.values` declares it.
  */
-export const HALF = 0.2
+export const HALF = values.shapes.half
 export const PLATE: Plate = {
   height : 300,
   inset  : 14,

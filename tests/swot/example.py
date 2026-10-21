@@ -73,10 +73,11 @@ def test_a_copy_of_a_fetch_that_kept_nothing_holds_no_sample():
 @mark.usefixtures("data")
 def test_the_document_places_each_kept_sample_and_fits_the_grid(catalog: Catalog):
     """
-    Asserts that the document keeps each sample carrying a height in a
-    band the default settings admit, places it east and north of the gauge,
-    numbers its line from the first, fits the grid to those places, and
-    carries the default of each setting.
+    Asserts that the document keeps each sample carrying a height in a band
+    the default settings admit and over no land, places it east and north
+    of the gauge, numbers its line from the first among every line the band
+    admits, land's included, fits the grid to those places, and carries the
+    default of each setting.
     """
     kept(
         Level.L2,
@@ -96,12 +97,13 @@ def test_the_document_places_each_kept_sample_and_fits_the_grid(catalog: Catalog
                 ]
             )
         ]
-        + [fetched(quality="bad", seconds=9.0)]
+        + [fetched(quality="bad", seconds=9.0), fetched(seconds=1.5, surface="land")]
     )
     document = Example.computed().document(catalog)
     samples  = document["samples"]
 
-    assert samples["line"] == [0, 1, 2, 3]
+    assert samples["line"] == [0, 1, 3, 4]
+    assert "land" not in samples["surface"]
     assert samples["north"] == approx([1000.0, 0.0, -1000.0, 0.0], abs=0.2)
     assert samples["east"] == approx([0.0, 1000.0, 0.0, -1000.0], abs=0.2)
     assert document["defaults"] == {

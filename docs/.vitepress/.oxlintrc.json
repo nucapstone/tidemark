@@ -8,16 +8,97 @@
         "suspicious"  : "deny"
     },
 
-    "options" : {"reportUnusedDisableDirectives": "deny"},
-    "plugins" : ["import", "oxc", "promise", "typescript", "unicorn", "vitest", "vue"],
+    "jsPlugins" : ["eslint-plugin-better-tailwindcss"],
+    "options"   : {"reportUnusedDisableDirectives": "deny"},
+
+    "overrides": [{
+        "files" : ["theme/components/identity/faces.ts"],
+        "rules" : {
+            "better-tailwindcss/enforce-canonical-classes" : "error",
+            "better-tailwindcss/no-concatenated-classes"   : "error",
+            "better-tailwindcss/no-unknown-classes"        : [
+                "error",
+                {"ignore": ["^tm-"]}
+            ]
+        }
+    }],
+
+    "plugins": ["import", "oxc", "promise", "typescript", "unicorn", "vitest", "vue"],
 
     "rules": {
-        "unicorn/no-array-callback-reference": "off",
+        "better-tailwindcss/enforce-consistent-class-order" : "error",
+        "better-tailwindcss/no-conflicting-classes"         : "error",
+        "better-tailwindcss/no-deprecated-classes"          : "error",
+        "better-tailwindcss/no-duplicate-classes"           : "error",
+        "better-tailwindcss/no-unnecessary-whitespace"      : "error",
+        "unicorn/no-array-callback-reference"               : "off",
+
+        "better-tailwindcss/no-restricted-classes": [
+            "error",
+            {
+                "restrict": [
+                    {
+                        "message" : "A bracketed value is no declared value",
+                        "pattern" : "\\["
+                    },
+                    {
+                        "message" : "A value in parentheses is no declared value",
+                        "pattern" : "\\("
+                    },
+                    {
+                        "message" : "Tailwind's own pixel is no declared value",
+                        "pattern" : "-px$"
+                    },
+                    {
+                        "message":
+                            "A motion utility runs only for a reader who has not asked for less motion",
+
+                        "pattern":
+                            "^(?!(?:[^:]+:)*motion-safe:)(?:[^:]+:)*!?(?:animate|transition)(?:-|!|$)"
+                    }
+                ]
+            }
+        ],
+
         "import/extensions"           : ["error", "always", {"ignorePackages": true}],
         "import/no-unassigned-import" : ["error", {"allow": ["**/*.css"]}],
-        "vitest/no-standalone-expect" : [
+
+        "vitest/no-standalone-expect": [
             "error",
             {"additionalTestBlockFunctions": ["test", "test.each", "test.for"]}
         ]
+    },
+
+    "settings": {
+        "better-tailwindcss": {
+            "cwd"        : "docs",
+            "entryPoint" : ".vitepress/theme/tailwind/site.css",
+            "selectors"  : [
+                {
+                    "kind"  : "callee",
+                    "name"  : "^tv$",
+                    "match" : [
+                        {"type": "strings"},
+                        {
+                            "path" : "^(?:base|slots.*|variants.*)$",
+                            "type" : "objectValues"
+                        },
+                        {
+                            "path" :
+                                "^compound(?:Slots|Variants)\\[\\d+\\]\\.class(?:Name)?.*$",
+                            "type" : "objectValues"
+                        }
+                    ]
+                },
+                {
+                    "kind"  : "callee",
+                    "name"  : "^(?:h|mergeProps)$",
+                    "match" : [
+                        {"path": "^class$", "type": "objectValues"},
+                        {"path": "^class[.\\[]", "type": "objectKeys"}
+                    ]
+                }
+            ]
+        }
     }
 }

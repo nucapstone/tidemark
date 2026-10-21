@@ -109,17 +109,18 @@ def test_every_tracked_json_file_is_rendered_or_laid_out_once(
 ):
     """
     Asserts each JSON file git tracks that no declaration writes is laid out
-    as written by hand, and that no file is both.
+    as written by hand, apart from a file `.gitattributes` marks as one a
+    tool writes whole, and that no file is both.
     """
     rendered = {
         output.page
         for output in outputs
         if isinstance(output, Document) and output.page.suffix == ".json"
     }
-    tracked = check_output(["git", "ls-files", "*.json"], encoding="utf-8").splitlines()
+    generated = set(Output.listed(":(attr:linguist-generated=true)"))
 
     assert [output.page for output in outputs if isinstance(output, Layout)] == [
-        page for page in map(Path, tracked) if page not in rendered
+        page for page in Output.listed("*.json") if page not in generated | rendered
     ]
 
 
@@ -184,8 +185,11 @@ def test_the_authors_document_names_each_author_beside_their_profile(
         param("kept", "holdings.json", id="kept"),
         param("palette", "palette.json", id="palette"),
         param("positions", "stations.json", id="positions"),
+        param("properties", "values.css", id="properties"),
         param("studies", "studies.json", id="studies"),
-        param("subcommands", "commands.json", id="subcommands")
+        param("subcommands", "commands.json", id="subcommands"),
+        param("theme", "theme.css", id="theme"),
+        param("values", "values.json", id="values")
     ]
 )
 def test_an_output_carries_the_file_the_site_reads(

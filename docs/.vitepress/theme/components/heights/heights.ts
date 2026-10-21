@@ -104,7 +104,7 @@ function readout(selected: pass.Selected, reduced: pass.Reduced | null, settings
  */
 function reductionChoice(chosen: Ref<pass.Reduction>, choice: Choice<pass.Reduction>): VNode {
   return h('div', { 'aria-label': 'Reduction', 'class': 'tm-heights-choice', ...choice.group }, REDUCTIONS.map(reduction =>
-    h('button', { class: 'tm-heights-option', type: 'button', ...choice.option(reduction) }, spoken(reduction))))
+    h('button', { class: 'tm-caps tm-heights-option', type: 'button', ...choice.option(reduction) }, spoken(reduction))))
 }
 
 /**

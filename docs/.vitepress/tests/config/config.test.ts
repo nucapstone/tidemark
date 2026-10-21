@@ -54,9 +54,14 @@ describe('the site configuration', () => {
     expect(page?.frontmatter).toMatchObject({ layout: 'home' })
   })
 
-  it('serves the generated stylesheets as modules no file stands behind', () => {
-    expect(config.vite?.plugins?.map(plugin => (plugin as { name: string }).name))
-      .toStrictEqual(['tidemark-stylesheets'])
+  it('layers the utilities over every other sheet and serves the generated sheets as modules', () => {
+    expect(config.vite?.plugins?.flat().map(plugin => (plugin as { name: string }).name)).toStrictEqual([
+      '@tailwindcss/vite:scan',
+      '@tailwindcss/vite:generate:serve',
+      '@tailwindcss/vite:generate:build',
+      'tidemark-legacy-layer',
+      'tidemark-stylesheets'
+    ])
   })
 
   it('writes a page’s preview tags into its head beside the faces it preloads', async () => {

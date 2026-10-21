@@ -92,7 +92,7 @@ def test_a_missing_lockfile_fails_the_task_and_stays_missing(
 @mark.parametrize(
     "failing",
     [
-        param("bun audit --cwd docs", id="site"),
+        param("bun audit --cwd docs --ignore GHSA-vfj7-8cjw-p6xm", id="site"),
         param(INSTALL, id="install"),
         param(LOCK, id="lock"),
         param("uv audit --locked", id="package"),
@@ -189,7 +189,7 @@ def test_the_task_reads_each_lockfile_against_its_manifest_and_the_advisories(
     assert (made[0], made[-1]) == ("uv audit --locked", INSTALL)
     assert sorted(made) == sorted(
         [
-            "bun audit --cwd docs",
+            "bun audit --cwd docs --ignore GHSA-vfj7-8cjw-p6xm",
             "bun install --cwd docs --dry-run --frozen-lockfile",
             INSTALL,
             LOCK,

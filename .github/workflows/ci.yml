@@ -9,6 +9,7 @@ on:
       - '**'
       - '!docs/.vitepress/**'
       - '!docs/pages/**'
+      - docs/.vitepress/lib/rendered/**
       - docs/pages/identity/index.md
 
   workflow_dispatch:

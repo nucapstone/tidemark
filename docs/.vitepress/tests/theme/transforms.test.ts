@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { FIGURES }   from '../../lib/config/figures.ts'
 import * as paint    from '../../lib/shared/drawing/paint.ts'
+import { themedCss } from '../../lib/shared/drawing/sheet.ts'
 import * as coast    from '../../lib/shared/gauges/coast.ts'
 import { KEY }       from '../../lib/shared/gauges/stations.ts'
 import { flattened } from '../common/sheet/sheet.ts'
@@ -13,7 +14,7 @@ import { WRITTEN, foldedIn } from '../common/sheet/written.ts'
  * Every sheet the site serves, the drawings' own rules among them, flattened
  * as one text a page's style element holds.
  */
-const SERVED = flattened([paint.themedCss(), ...WRITTEN.map(sheet => sheet.css)].join('\n'))
+const SERVED = flattened([await themedCss(), ...WRITTEN.map(sheet => sheet.css)].join('\n'))
 /**
  * Every place the site sets a gauge's mark, as the markup it sets it in: the
  * gauge map's plate, the key beside it, a plate a widget draws its places on,

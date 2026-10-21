@@ -116,10 +116,11 @@ export const DEFAULTS: Settings = {
 export const RESAMPLES = shipped.defaults.resamples
 
 /**
- * Every sample of the pass not classified as land, each cell reaching halfway
- * to its neighbor on either side along its line, and never past half a pixel.
+ * Every sample of the pass the document gathers, which leaves out each one over
+ * land, each cell reaching halfway to its neighbor on either side along its
+ * line, and never past half a pixel.
  */
-export const SAMPLES: readonly Sample[] = celled().filter(sample => sample.surface !== 'land')
+export const SAMPLES: readonly Sample[] = celled()
 
 /**
  * Every surface type a sample the widget draws sits over, in alphabetical

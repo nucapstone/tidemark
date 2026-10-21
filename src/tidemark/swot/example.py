@@ -18,7 +18,7 @@ from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import KEY
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
-from tidemark.pipeline.config   import PipelineConfig, Variant
+from tidemark.pipeline.config   import PipelineConfig, Surface, Variant
 from tidemark.swot.frames       import ExampleFrame, ExampleSchema, Half
 from tidemark.swot.schedule     import unmatched
 from tidemark.swot.schemas      import Reach, Subset
@@ -112,7 +112,8 @@ class Example(BaseModel, extra="forbid"):
         """
         Gathers the example the way the methods page's widget reads it,
         keeping each sample that carries a height and falls in a quality
-        band the default settings admit.
+        band the default settings admit, and leaving out each one the
+        surface map classifies as land, which the widget never draws.
 
         Each sample sits east and north of the gauge in meters, measured
         along and across true north as `Position.track_offsets` splits the
@@ -137,6 +138,8 @@ class Example(BaseModel, extra="forbid"):
             col("quality").is_in(config.quality_flag.admitted)
         ).with_columns(
             line = col("time").rank("dense").cast(Int64) - 1
+        ).filter(
+            col("ancillary_surface_classification_flag") != Surface.LAND
         )
         north, east = (
             Reach.RADIUS * angle
