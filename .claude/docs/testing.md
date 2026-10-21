@@ -12,7 +12,7 @@
 | Integration | Two or more steps over small committed fixtures, such as one clipped SWOT granule and one week of a gauge's series | pytest with `tests/<subpackage>/fixtures/` | *Lands with the first data issue* |
 | Regression | A committed number or figure that a rerun must reproduce | syrupy for a table, `pytest-mpl` for a figure | *Lands with the first figure, where `pytest-mpl` is chosen or declined then* |
 | End-to-end | The pipeline tasks from a fresh clone through to the figures | The six-month rule at `reproducibility.md` → The Six-Month Rule | *Runs in `/deliver` rather than in the suite* |
-| Live | A fetch against NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API | pytest with the `network` mark | *Deselected by default, run by hand before a release* |
+| Live | A fetch against NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, PROJ's CDN, NGS's geoid height service, or NOAA's VDatum | pytest with the `network` mark | *Deselected by default, run by hand before a release* |
 
 A research repository leans on the snapshot and regression kinds more than a service does, because the question is whether a number is right and stays right rather than whether a request succeeds.
 
@@ -170,7 +170,7 @@ The TypeScript under `docs/.vitepress/` has a suite of its own, because coverage
 
 | **Mark** | **Meaning** | **Selecting** |
 |---|---|---|
-| `network` | Reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API | *`mise test -- -m network` runs only these, the default run deselects them through `addopts`, and `tests/conftest.py` gives each one pytest-socket's `enable_socket` mark so the socket `--disable-socket` closed is open for it* |
+| `network` | Reaches NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, PROJ's CDN, NGS's geoid height service, or NOAA's VDatum | *`mise test -- -m network` runs only these, the default run deselects them through `addopts`, and `tests/conftest.py` gives each one pytest-socket's `enable_socket` mark so the socket `--disable-socket` closed is open for it* |
 | `slow` | Runs longer than a few seconds | *`mise test -- -m "not slow and not network"` for a fast local run, since a second `-m` replaces the one `addopts` sets* |
 
 Both marks are registered in `[tool.pytest].markers`, and `strict`, which turns on `strict_markers`, fails the run on any mark the table does not register.

@@ -28,6 +28,7 @@ dependencies    = [
     "pydantic-settings",
     "pydap",
     "pyjwt",
+    "pyproj",
     "pyyaml",
     "requests",
     "rich",
@@ -148,7 +149,7 @@ filterwarnings           = [
     "ignore:datetime.datetime.utcnow:DeprecationWarning:hamilton.io.utils"
 ]
 markers                  = [
-    "network: reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API, so the default run deselects it and a selected run lets it open a connection",
+    "network: reaches NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, PROJ's CDN, NGS's geoid height service, or NOAA's VDatum, so the default run deselects it and a selected run lets it open a connection",
     "slow: runs longer than a few seconds, so a fast local run deselects it"
 ]
 norecursedirs            = ["common", "fixtures"]
