@@ -276,6 +276,15 @@ class Reference(StrEnum):
     NAVD88    = auto()
 
     @property
+    def column(self) -> str:
+        """
+        Names the column holding a height on the surface the reference
+        names, in the samples a pass reduces from and in the heights table
+        alike.
+        """
+        return f"height_{self}"
+
+    @property
     def meaning(self) -> str:
         """
         States the surface the reference names.
@@ -288,6 +297,21 @@ class Reference(StrEnum):
                 )
             case Reference.NAVD88: return (
                 "NAVD 88, the datum every gauge series uses but Bar Harbor's."
+            )
+
+    @property
+    def terms(self) -> tuple[str, ...]:
+        """
+        Names the columns of a sample, beside its height, for which the
+        heights table records the median over the samples a pass keeps,
+        meaning the height above the ellipsoid a conversion to NAVD 88
+        starts from and what each of its steps adds, and none on the
+        ellipsoid itself.
+        """
+        match self:
+            case Reference.ELLIPSOID: return ()
+            case Reference.NAVD88: return (
+                "frame_shift", "geoid_height", "height_ellipsoid"
             )
 
 

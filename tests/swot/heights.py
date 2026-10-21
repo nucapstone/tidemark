@@ -6,6 +6,7 @@ each reads, the reduction and the uncertainty the settings name, and the
 columns it leaves empty for a level stating no random error.
 """
 
+from dataclasses   import replace
 from math          import pi, sqrt
 from numpy         import arange, array, full, moveaxis, nan
 from numpy.random  import default_rng
@@ -13,7 +14,7 @@ from pytest        import approx, mark
 from scipy.special import ndtri
 from scipy.stats   import bootstrap
 
-from tidemark.pipeline.config import PipelineConfig, Reduction, Uncertainty
+from tidemark.pipeline.config import PipelineConfig, Reduction, Reference, Uncertainty
 from tidemark.swot.heights    import Gathered
 
 HEIGHTS = [-27.00, -27.02, -26.98, -27.01, -26.99, -27.03, -26.97, -27.00]
@@ -21,9 +22,11 @@ HEIGHTS = [-27.00, -27.02, -26.98, -27.01, -26.99, -27.03, -26.97, -27.00]
 
 def gathered(error: float = 0.03, heights: list[float] = HEIGHTS) -> Gathered:
     """
-    Gathers one sample for each of `heights`, each `error` in random error,
-    100 meters further from the gauge than the one before, and measured a
-    tenth of a second after it.
+    Gathers one sample for each of `heights` on NAVD 88, each `error` in
+    random error, 100 meters further from the gauge than the one before,
+    and measured a tenth of a second after it, beside a frame change of 1.1
+    m and a geoid height of -28 m at every sample, which places each 29.1 m
+    lower on the ellipsoid.
     """
     count = len(heights)
 
@@ -31,7 +34,12 @@ def gathered(error: float = 0.03, heights: list[float] = HEIGHTS) -> Gathered:
         distances = 100.0 * arange(1, count + 1),
         errors    = full(count, error),
         heights   = array(heights),
-        instants  = 1_000_000 + 100_000 * arange(count)
+        instants  = 1_000_000 + 100_000 * arange(count),
+        terms     = {
+            "frame_shift"      : full(count, 1.1),
+            "geoid_height"     : full(count, -28.0),
+            "height_ellipsoid" : array(heights) - 29.1
+        }
     )
 
 
@@ -43,7 +51,7 @@ def test_the_height_is_the_median_of_the_samples_beside_their_spread_and_count()
     """
     row = gathered().reduced(PipelineConfig(), default_rng(0))
 
-    assert row["height_ellipsoid"] == approx(-27.0)
+    assert row["height_navd88"] == approx(-27.0)
     assert row["mad"] == approx(0.015)
     assert row["samples"] == 8
     assert row["mean_distance"] == approx(450.0)
@@ -162,14 +170,36 @@ def test_the_row_names_the_uncertainty_the_settings_name_as_its_own(
 def test_the_clipped_reduction_leaves_an_outlier_out_of_every_column():
     """
     Asserts that a sample the clipped reduction drops counts toward neither
-    the height, the count, the distance, nor the instants.
+    the height, the count, the distance, the instants, nor the median of a
+    term the conversion to NAVD 88 adds.
     """
     row = gathered(heights=[*HEIGHTS, 5.0]).reduced(
         PipelineConfig(reduction=Reduction.CLIPPED),
         default_rng(0)
     )
 
-    assert row["height_ellipsoid"] == approx(-27.0)
+    assert row["height_navd88"] == approx(-27.0)
+    assert row["height_ellipsoid"] == approx(-56.1)
     assert row["samples"] == 8
     assert row["mean_distance"] == approx(450.0)
     assert row["time_end"] == 1_700_000
+
+
+@mark.usefixtures("data")
+def test_the_row_records_the_median_of_each_term_beside_the_height():
+    """
+    Asserts that the row on NAVD 88 carries the median over the kept
+    samples of the frame change, the geoid height, and the height above the
+    ellipsoid, and that a row on the ellipsoid carries the height alone.
+    """
+    navd88    = gathered().reduced(PipelineConfig(), default_rng(0))
+    ellipsoid = replace(gathered(), terms={}).reduced(
+        PipelineConfig(reference=Reference.ELLIPSOID),
+        default_rng(0)
+    )
+
+    assert {name: navd88[name] for name in Reference.NAVD88.terms} == approx(
+        {"frame_shift": 1.1, "geoid_height": -28.0, "height_ellipsoid": -56.1}
+    )
+    assert ellipsoid["height_ellipsoid"] == approx(-27.0)
+    assert {"frame_shift", "geoid_height", "height_navd88"}.isdisjoint(ellipsoid)

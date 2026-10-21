@@ -14,23 +14,25 @@ from polars       import DataFrame
 from scipy.stats  import bootstrap, median_abs_deviation
 from typing       import Self
 
-from tidemark.pipeline.config import PipelineConfig, Reduction
+from tidemark.pipeline.config import PipelineConfig, Reduction, Reference
 
 
 @dataclass(frozen=True, kw_only=True)
 class Gathered:
     """
     The usable samples of one level on one pass at one gauge, one entry per
-    sample in each array, holding the height in meters above the ellipsoid,
-    the random error in meters the product states, NaN for a level that
-    states none, the distance in meters from the gauge, and the instant in
-    microseconds since 1970 in UTC.
+    sample in each array, holding the height in meters on the reference the
+    settings name, the random error in meters the product states, NaN for a
+    level that states none, the distance in meters from the gauge, and the
+    instant in microseconds since 1970 in UTC, beside each column `terms`
+    holds under its name.
     """
 
     distances : ndarray
     errors    : ndarray
     heights   : ndarray
     instants  : ndarray
+    terms     : dict[str, ndarray]
 
     @property
     def independent(self) -> float:
@@ -52,20 +54,24 @@ class Gathered:
             distances = self.distances[marked],
             errors    = self.errors[marked],
             heights   = self.heights[marked],
-            instants  = self.instants[marked]
+            instants  = self.instants[marked],
+            terms     = {name: values[marked] for name, values in self.terms.items()}
         )
 
     @classmethod
-    def read(cls, part: DataFrame) -> Self:
+    def read(cls, part: DataFrame, reference: Reference) -> Self:
         """
         Reads the samples of one pass at one gauge out of `part`, one row
-        per sample, reading as NaN each random error the level leaves empty.
+        per sample, taking each height from the column `reference` names
+        beside the columns its `terms` name, and reading as NaN each random
+        error the level leaves empty.
         """
         return cls(
             distances = part["distance"].to_numpy(),
             errors    = part["sample_uncertainty"].to_numpy(),
-            heights   = part["height_ellipsoid"].to_numpy(),
-            instants  = part["time"].dt.epoch("us").to_numpy()
+            heights   = part[reference.column].to_numpy(),
+            instants  = part["time"].dt.epoch("us").to_numpy(),
+            terms     = {name: part[name].to_numpy() for name in reference.terms}
         )
 
     def reduced(self, config: PipelineConfig, rng: Generator) -> dict[str, object]:
@@ -105,7 +111,7 @@ class Gathered:
             vectorized  = True
         )
         row = {
-            "height_ellipsoid"   : float(median(kept.heights)),
+            config.reference.column: float(median(kept.heights)),
             "mad"                : float(median_abs_deviation(kept.heights)),
             "mean_distance"      : float(kept.distances.mean()),
             "sample_uncertainty" : error,
@@ -125,6 +131,6 @@ class Gathered:
             ),
 
             "uncertainty_swot": scale * error if error is not None else None
-        }
+        } | {name: float(median(values)) for name, values in kept.terms.items()}
 
         return row | {"uncertainty": row[config.uncertainty.column]}

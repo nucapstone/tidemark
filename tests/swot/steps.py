@@ -8,24 +8,29 @@ gauge, the level and the height each pass gives there, and the report of
 what the selection keeps.
 """
 
-from common.granules import STARTED, whole
+from common.geodesy  import converting, ground, gtx
+from common.granules import BAR_HARBOR, STARTED, whole
 from common.graphs   import built
+from common.midas    import line, written
 from common.samples  import kept, sample, surrounding
 from datetime        import UTC, datetime, timedelta
 from math            import asin, cos, radians, sin
 from polars          import DataFrame, Datetime, Int64, LazyFrame, concat, duration, int_range, lit, select
-from pytest          import MonkeyPatch, approx, mark, raises
+from pytest          import MonkeyPatch, approx, fixture, mark, raises
 from unittest.mock   import MagicMock
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.frames   import KEY
-from tidemark.geodesy.sphere  import Position
-from tidemark.identity.logs   import pool
-from tidemark.pipeline.config import Level, PipelineConfig
-from tidemark.swot            import steps
-from tidemark.swot.frames     import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema, PassHeightSchema
-from tidemark.swot.schedule   import Schedule
-from tidemark.swot.schemas    import Reach, Subset
+from tidemark.gauges.catalog       import Catalog
+from tidemark.gauges.frames        import KEY
+from tidemark.geodesy.realizations import FrameChange, decimal_year
+from tidemark.geodesy.sphere       import Position
+from tidemark.identity.logs        import pool
+from tidemark.pipeline.config      import Level, PipelineConfig, Reference
+from tidemark.storage.store        import Store
+from tidemark.swot                 import steps
+from tidemark.swot.frames          import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema
+from tidemark.swot.frames          import PassHeightSchema
+from tidemark.swot.schedule        import Schedule
+from tidemark.swot.schemas         import Reach, Subset
 
 GAUGE    = "NWLON_8413320"
 LATITUDE = 44.0
@@ -86,6 +91,15 @@ def crossing(
         KEY    : station,
         "time" : OPENING + timedelta(days=21 * cycle_number)
     }
+
+
+@fixture
+def converted(data: Store, monkeypatch: MonkeyPatch):
+    """
+    Writes the geoid grid and the GNSS table `converting` describes under
+    the test's own data root, so each pass converts to NAVD 88 offline.
+    """
+    converting(monkeypatch)
 
 
 def destination(heading: float, meters: float) -> Position:
@@ -166,7 +180,12 @@ def reduced(**settings: object) -> DataFrame:
     """
     config = PipelineConfig(**settings)
 
-    return steps.heights(config, gathered(crossing(29, 214, GAUGE)), near(config))
+    return steps.heights(
+        config,
+        gathered(crossing(29, 214, GAUGE)),
+        near(config),
+        Catalog.shipped().stations
+    )
 
 
 def test_a_crossing_in_the_gap_counts_toward_no_gauge():
@@ -619,7 +638,7 @@ def track(heading: float) -> DataFrame:
     )
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("converted")
 def test_a_pass_whose_level_3_samples_suffice_takes_its_height_from_level_3():
     """
     Asserts that a pass keeping enough usable Level 3 samples takes its
@@ -641,7 +660,7 @@ def test_a_pass_whose_level_3_samples_suffice_takes_its_height_from_level_3():
     assert row["spread_excess"] is None
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("converted")
 def test_a_pass_draws_the_same_bootstrap_whatever_other_passes_a_run_reduces():
     """
     Asserts that a pass's bootstrap uncertainty is the same whether the
@@ -686,7 +705,7 @@ def test_nearby_reaches_as_far_east_and_west_as_north():
     )
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("converted")
 def test_a_pass_whose_level_3_samples_fall_short_falls_back_to_level_2():
     """
     Asserts that a pass keeping fewer usable Level 3 samples than the
@@ -701,7 +720,7 @@ def test_a_pass_whose_level_3_samples_fall_short_falls_back_to_level_2():
     assert row["samples"] == 9
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("converted")
 def test_a_pass_whose_levels_both_fall_short_gives_no_height():
     """
     Asserts that a pass whose two levels each keep fewer usable samples than
@@ -766,7 +785,7 @@ def test_a_sample_failing_a_condition_is_gathered_but_not_usable():
     assert nearby.sort("distance")["usable"].to_list() == [True, False]
 
 
-@mark.usefixtures("data")
+@mark.usefixtures("converted")
 def test_the_selection_reports_the_share_each_condition_removes_at_each_level():
     """
     Asserts that the report counts the passes and samples of each level near
@@ -802,3 +821,110 @@ def test_the_selection_reports_the_share_each_condition_removes_at_each_level():
     assert level3["usable_passes"] == 0
     assert level3["coast_removed"] is None
     assert level3["surface_removed"] is None
+
+
+@mark.parametrize("level", list(Level))
+@mark.usefixtures("converted")
+def test_a_pass_on_navd88_takes_out_the_geoid_and_the_land_motion_since_2010(
+    level: Level
+):
+    """
+    Asserts that each sample's height moves through NAD83(2011) onto NAVD
+    88 before the pass reduces, the row recording the frame change and the
+    geoid height at the gauge's reach, and that the pass's height then moves
+    to epoch 2010.0 by the rate of the one GNSS station beside the gauge.
+    """
+    surrounding(6, level)
+
+    (row,)   = reduced().to_dicts()
+    (shift,) = FrameChange().to_nad83(
+        ground(float(BAR_HARBOR.latitude), float(BAR_HARBOR.longitude), OPENING)
+    )["frame_shift"]
+    (year,) = select(decimal_year(lit(row["time"]))).to_series()
+
+    assert row["product"] == level
+    assert row["frame_shift"] == approx(shift, abs=1e-3)
+    assert row["geoid_height"] == approx(-28.0)
+    assert row["height_navd88"] == approx(
+        row["height_ellipsoid"] + row["frame_shift"] + 28.0,
+        abs = 1e-4
+    )
+    assert row["gnss_station"] == "BARH"
+    assert row["rate_up_nad83"] == approx(0.002, abs=1e-3)
+    assert row["land_shift"] == approx(-row["rate_up_nad83"] * (year - 2010.0))
+    assert row["height_navd88_2010"] == approx(row["height_navd88"] + row["land_shift"])
+
+
+@mark.usefixtures("data")
+def test_a_pass_on_the_ellipsoid_reads_no_geoid_and_no_gnss_station():
+    """
+    Asserts that a pass reduced on the ellipsoid takes the median of its
+    samples' heights above it, and leaves every column the conversion to
+    NAVD 88 fills empty, reading neither the geoid grid nor the GNSS table
+    its data root lacks.
+    """
+    surrounding(6, Level.L3)
+
+    converted = (
+        "frame_shift", "geoid_height", "gnss_station", "height_navd88",
+        "height_navd88_2010", "land_shift", "rate_up_nad83"
+    )
+
+    (row,) = reduced(reference=Reference.ELLIPSOID).to_dicts()
+
+    assert row["height_ellipsoid"] == approx(-26.975)
+    assert [row[name] for name in converted] == [None] * len(converted)
+
+
+@mark.parametrize("withheld", ["geoid", "gnss"])
+@mark.usefixtures("converted")
+def test_a_pass_on_navd88_missing_a_conversion_file_names_the_task_that_fetches_it(
+    data     : Store,
+    withheld : str
+):
+    """
+    Asserts that reducing a pass on NAVD 88 while `data/` lacks the geoid
+    grid or the GNSS table stops on the task that fetches the one missing.
+    """
+    surrounding(6, Level.L3)
+    (data.root / withheld).rename(data.root / f"{withheld}.withheld")
+
+    with raises(FileNotFoundError, match=f"data:fetch:{withheld}"):
+        reduced()
+
+
+@mark.usefixtures("data")
+def test_a_pass_on_navd88_spreads_as_its_heights_on_navd88_spread(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that samples at one height above the ellipsoid, spread north
+    across a geoid rising 0.1 m every half degree, spread on NAVD 88 and not
+    on the ellipsoid, so the pass's spread and its uncertainties are those
+    of the heights on the reference the settings name.
+    """
+    grid = gtx(
+        heights = [[-28.0 + 0.1 * row] * 11 for row in range(7)],
+        south   = 43.0,
+        step    = 0.5,
+        west    = -71.0
+    )
+    written(
+        line(
+            latitude  = float(BAR_HARBOR.latitude),
+            longitude = float(BAR_HARBOR.longitude),
+            sigma     = 0.0005,
+            span      = 10.0,
+            station   = "BARH",
+            up        = 0.002
+        )
+    )
+    monkeypatch.setattr(steps, "GeoidGrid", lambda: grid)
+    kept(Level.L3, [sample(-27.0, Level.L3, meters=500.0 * (k + 1)) for k in range(8)])
+
+    (navd88,)    = reduced().to_dicts()
+    (ellipsoid,) = reduced(reference=Reference.ELLIPSOID).to_dicts()
+
+    assert ellipsoid["mad"] == approx(0.0, abs=1e-9)
+    assert navd88["mad"] > 1e-3
+    assert navd88["uncertainty_analytic"] > ellipsoid["uncertainty_analytic"]

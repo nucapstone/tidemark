@@ -632,7 +632,7 @@ def test_the_shipped_graph_draws_its_own_steps():
         "cycles"        : ("tracks",),
         "distances"     : ("crossings",),
         "ground_tracks" : ("distances", "tracks"),
-        "heights"       : ("crossings", "nearby"),
+        "heights"       : ("crossings", "nearby", "stations"),
         "looks"         : ("crossings", "cycles"),
         "nearby"        : ("catalog", "stations"),
         "selection"     : ("heights", "nearby"),

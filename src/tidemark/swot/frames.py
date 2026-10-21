@@ -929,6 +929,14 @@ def share() -> Any:
     )
 
 
+def converted(description: str) -> Any:
+    """
+    Declares a column the conversion to NAVD 88 fills, empty on the
+    ellipsoid, which no step converts to.
+    """
+    return Field(description=description, nullable=True)
+
+
 def uncertain(description: str) -> Any:
     """
     Declares a column holding one uncertainty of a pass's height, in meters,
@@ -943,7 +951,12 @@ class PassHeightSchema(PassSchema):
     within the search radius give a height, naming the level they were read
     from, the height they reduce to, how widely they spread, how many there
     are, every uncertainty of the height, and where the gauge sits across
-    the pass.
+    the pass, beside what each step of the conversion to NAVD 88 adds.
+
+    Each spread, count, and uncertainty is that of the heights on the
+    reference the settings name, and each column the conversion fills holds
+    the median over the kept samples of what its step adds, so the columns
+    need not sum to `height_navd88` exactly.
     """
 
     cross_track_distance: float = Field(
@@ -955,12 +968,43 @@ class PassHeightSchema(PassSchema):
         in_range = (-Half.OUTER, Half.OUTER),
         nullable = True
     )
+    frame_shift: float = converted(
+        description = (
+            "The median of the meters the change from ITRF2014 to NAD83(2011) adds to "
+            "each kept sample"
+        )
+    )
+    geoid_height: float = converted(
+        description = (
+            "The median of the GEOID18 geoid height in meters at each kept sample, "
+            "which the height on NAVD 88 subtracts"
+        )
+    )
+    gnss_station: str = converted(
+        description = "The GNSS station whose vertical rate gives the land's motion"
+    )
     half_swath       : str   = halved()
     height_ellipsoid : float = Field(
         description = (
             "The pass's sea surface height in meters above the WGS 84 ellipsoid, with "
             "the tides and the atmosphere's effect left in and the solid Earth tide "
-            "and the pole tide taken out"
+            "and the pole tide taken out, the median over the kept samples"
+        )
+    )
+    height_navd88: float = converted(
+        description =
+            "The pass's height in meters on NAVD 88 at the instant it was measured"
+    )
+    height_navd88_2010: float = converted(
+        description = (
+            "The pass's height in meters on NAVD 88 at epoch 2010.0, the epoch "
+            "GEOID18 is defined for, once the land's motion is taken out"
+        )
+    )
+    land_shift: float = converted(
+        description = (
+            "The meters added to move the pass's height back to epoch 2010.0, for the "
+            "land's motion beneath the gauge since then"
         )
     )
     mad: float = Field(
@@ -971,8 +1015,11 @@ class PassHeightSchema(PassSchema):
         description = "The mean distance in meters of the kept samples from the gauge",
         ge          = 0
     )
-    product            : str   = produced()
-    sample_uncertainty : float = uncertain(
+    product       : str   = produced()
+    rate_up_nad83 : float = converted(
+        description = "The land's vertical rate in meters a year in NAD83(2011)"
+    )
+    sample_uncertainty: float = uncertain(
         description = (
             "The median of the random error in meters the product states for each kept "
             "sample"

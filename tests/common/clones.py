@@ -4,6 +4,7 @@ recorded there reads its revision from that clone, and `RecordedRun`, one
 run of the steps the package ships recorded in such a clone.
 """
 
+from common.geodesy  import converting
 from common.granules import revisit
 from common.samples  import surrounding
 from functools       import partial
@@ -23,9 +24,9 @@ class RecordedRun(BaseModel, extra="forbid", frozen=True):
     One run of the steps the package ships, recorded in a clone of its own
     that holds the pass over the Bar Harbor gauge `revisit` keeps in two
     cycles, with eight Level 3 samples near the gauge on the first and eight
-    Level 2 samples on the second, held as what the run returned under the
-    name of each step beside the clone's `data/runs/`, which holds the run's
-    record.
+    Level 2 samples on the second, beside the geoid grid and the GNSS table
+    `converting` writes, held as what the run returned under the name of
+    each step beside the clone's `data/runs/`, which holds the run's record.
     """
 
     results : dict[str, object]
@@ -43,6 +44,7 @@ class RecordedRun(BaseModel, extra="forbid", frozen=True):
         with MonkeyPatch.context() as patch:
             patch.setattr(Store, "repository", classmethod(lambda cls: root))
             revisit()
+            converting(patch)
             surrounding(8, Level.L3)
             surrounding(8, Level.L2, cycle_number=30, start=-27.2)
 
