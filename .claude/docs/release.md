@@ -34,16 +34,18 @@ Every week's release follows one path from the version bump to a published GitHu
 
    It sends the due date at noon UTC, because GitHub keeps only a calendar date for `due_on`, read in a time zone behind UTC, so a midnight UTC timestamp reads back as the day before, and it stops before moving anything where GitHub reads the date back as another day. A run that stopped partway finishes on the next one, which skips each step the earlier run took rather than sending it again.
 
-## The Earthdata Environment
+## The Data Environments
 
-The `🛰️ SWOT` job of `🌊 Data` logs in to NASA Earthdata with the username and password the repository's `earthdata` environment holds as secrets, so the environment is set up once before the first release that carries data, and again whenever the account's password changes:
+The `🛰️ Expert` and `🛰️ Unsmoothed` jobs of `🌊 Data` log in to NASA Earthdata with the username and password the repository's `earthdata` environment holds as secrets, and the `🛰️ Level 3` job logs in to AVISO+ with the username and password the `aviso` environment holds, so both environments are set up once before the first release that carries data, and again whenever an account's password changes:
 
-1. Run `mise run --yes gha:sync:rulesets` once the user approves, which creates the environment `.github/settings.toml` declares, with its deployment branch policy limited to `main`
+1. Run `mise run --yes gha:sync:rulesets` once the user approves, which creates each environment `.github/settings.toml` declares, with its deployment branch policy limited to `main`
 2. Set each secret from a terminal, where `gh` prompts for the value rather than reading it from the command line:
 
    ```bash
    gh secret set EARTHDATA_USERNAME --env earthdata --repo nucapstone/tidemark
    gh secret set EARTHDATA_PASSWORD --env earthdata --repo nucapstone/tidemark
+   gh secret set AVISO_USERNAME --env aviso --repo nucapstone/tidemark
+   gh secret set AVISO_PASSWORD --env aviso --repo nucapstone/tidemark
    ```
 
 ## Placing an Issue in the Open Milestone
