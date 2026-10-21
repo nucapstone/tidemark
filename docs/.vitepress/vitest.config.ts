@@ -14,6 +14,8 @@ export default defineConfig({
   test     : {
     expect              : { requireAssertions: true },
     include             : ['.vitepress/tests/**/*.test.ts'],
+    isolate             : false,
+    maxWorkers          : '100%',
     pool                : 'threads',
     resolveSnapshotPath : (testPath, extension) => testPath + extension,
     restoreMocks        : true,
