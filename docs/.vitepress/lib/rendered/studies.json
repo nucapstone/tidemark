@@ -24,6 +24,14 @@
         "year"    : "2025"
     },
     {
+        "authors" : "Blewitt et al.",
+        "journal" : "Journal of Geophysical Research: Solid Earth",
+        "key"     : "blewitt2016",
+        "title"   :
+            "MIDAS Robust Trend Estimator for Accurate GPS Station Velocities Without Step Detection",
+        "year"    : "2016"
+    },
+    {
         "authors" : "Chen et al.",
         "journal" : "IEEE Transactions on Geoscience and Remote Sensing",
         "key"     : "chen2026",

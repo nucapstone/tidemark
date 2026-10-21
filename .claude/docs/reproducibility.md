@@ -141,6 +141,8 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 | The gauge series | The NERACOOS ERDDAP through `erddapy` for every gauge but the NOAA stations, or the stakeholder's files placed by hand at the path the site's **[From a Fresh Clone](https://tidemark.fyi/reproduce/clone)** page names | *None, or the stakeholder's handoff* | `data/`, never committed, with that page saying how to obtain a provided file and where to place it |
 | The NOAA station metadata | The CO-OPS metadata API, read by `mise run data:catalog` into the station catalog with the heights of each station's datums above its station datum | *None* | `src/tidemark/gauges/` |
 | The NOAA stations' series | The CO-OPS Data API on the station datum, a month at a time, each request sent again after a growing wait wherever the CO-OPS throttle refuses it, over the months the CO-OPS data inventory lists, through `mise run data:fetch:gauges` | *None* | `data/gauges/` |
+| The GEOID18 grid | PROJ's CDN, which serves NGS's model as the GeoTIFF PROJ reads, downloaded by `mise run data:fetch:geoid` and checked against the SHA-256 digest PROJ's catalog records | *None* | `data/geoid/` |
+| The GNSS station velocities | The Nevada Geodetic Laboratory's MIDAS table in the IGS20 frame, downloaded by `mise run data:fetch:gnss`, which keeps the table it holds and records the day NGL wrote it until `-- --refresh` replaces it | *None* | `data/gnss/` |
 
 A sample cleansed of anything the stakeholder has not cleared may be committed under `tests/<subpackage>/fixtures/` where a test needs a real shape to read, kept small enough that a reviewer can read it, per `testing.md`.
 
