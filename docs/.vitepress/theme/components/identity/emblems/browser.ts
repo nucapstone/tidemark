@@ -63,16 +63,22 @@ const toolbar = (located: Located): VNode => h('div', { class: 'tm-browser-toolb
 ])
 
 /**
- * A browser window open on the site, whose tab, navigation bar, and page each
- * carry the mark a widget hands it through the `icon`, `logo`, and `title`
- * slots, the site's sections beside the logo and the tagline beneath the title,
- * under an address bar naming the page the reader is on. The address stays
- * empty until the page is mounted, so the page the server renders and the one
- * the browser hydrates agree.
+ * A browser window open on the site, whose tab, favorites, navigation bar, and
+ * page each carry the mark a widget hands it through the `icon`, `touch`,
+ * `logo`, and `title` slots, the site's name beside the favorite, its sections
+ * beside the logo, and the tagline beneath the title, under an address bar
+ * naming the page the reader is on. The address stays empty until the page is
+ * mounted, so the page the server renders and the one the browser hydrates
+ * agree.
  */
 export const BrowserWindow = defineComponent({
   name  : 'BrowserWindow',
-  slots : Object as SlotsType<{ icon: () => VNode[], logo: () => VNode[], title: () => VNode[] }>,
+  slots : Object as SlotsType<{
+    icon  : () => VNode[]
+    logo  : () => VNode[]
+    title : () => VNode[]
+    touch : () => VNode[]
+  }>,
 
   setup(_, { slots }) {
     const location = useBrowserLocation()
@@ -81,6 +87,7 @@ export const BrowserWindow = defineComponent({
     return () => h('div', { class: 'tm-browser' }, [
       strip(slots.icon()),
       toolbar(located.value),
+      h('div', { class: 'tm-browser-favorites' }, [...slots.touch(), h('span', {}, SITE_TITLE)]),
       h('div', { class: 'tm-browser-nav' }, [
         ...slots.logo(),
         h('span', {}, SECTIONS.map(section => section.label).join(' · '))

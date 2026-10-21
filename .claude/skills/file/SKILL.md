@@ -24,13 +24,13 @@ Every step reads one draft, meaning a Markdown file opening on the frontmatter `
 | **Argument** | **The Draft** |
 |---|---|
 | An unfiled spec's path | *The spec itself, under the parent-level `docs/unfiled/`* |
-| `bump` | *A scratch file holding `bump.md` beside this skill, the weekly bump issue's one fixed body, with each `<version>` it holds replaced by the version the one open milestone ships, such as `0.5.0` for `0.5`* |
+| `bump` | *A scratch file holding `bump.md` beside this skill, the weekly bump issue's one fixed body, with each `<version>` it holds replaced by the version the one open milestone ships, its title padded to three parts, such as `0.5.0` for `0.5` and `1.0.1` for `1.0.1`* |
 | An issue's number | *A scratch file holding the issue's title, labels, and blockers as frontmatter above its current body* |
 
 For `bump`, write the draft from the one open milestone, which stops unless exactly one milestone is open and no release carries its version yet, so a bump filed between publishing and the rollover never names the version just released:
 
 ```bash
-scratch=$(mktemp -d /tmp/tidemark-file.XXXXXX) && version=$(gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq 'if length == 1 then .[0].title + ".0" else error("not one open milestone") end') && ! gh release view "$version" --repo nucapstone/tidemark > /dev/null 2>&1 && sed "s/<version>/$version/g" .claude/skills/file/bump.md > "$scratch/draft.md" && echo "$scratch $version"
+scratch=$(mktemp -d /tmp/tidemark-file.XXXXXX) && version=$(gh api 'repos/nucapstone/tidemark/milestones?state=open' --jq 'if length == 1 then .[0].title | split(".") | . + ["0"] | .[:3] | join(".") else error("not one open milestone") end') && ! gh release view "$version" --repo nucapstone/tidemark > /dev/null 2>&1 && sed "s/<version>/$version/g" .claude/skills/file/bump.md > "$scratch/draft.md" && echo "$scratch $version"
 ```
 
 For a number, confirm the issue's author against Hard Rule 2 and read its state, since Step 1 treats a closed issue's title differently:

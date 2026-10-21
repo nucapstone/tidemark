@@ -22,7 +22,7 @@ from pydantic           import ValidationError
 from pytest             import FixtureRequest, MonkeyPatch, approx, fixture, mark, param, raises
 from requests           import HTTPError
 from threading          import Event, get_ident
-from xarray             import open_dataset, open_datatree
+from xarray             import concat, open_dataset, open_datatree
 from xarray.testing     import assert_identical
 
 from tidemark.cli.fetch         import swot
@@ -212,6 +212,42 @@ def test_a_cut_keeps_the_window_the_reach_finds(
 
     with open_dataset(landed(granules[0], subset), engine="h5netcdf") as kept:
         assert dict(kept.sizes) == {"num_lines": 3, "num_pixels": 2}
+
+
+def test_a_cut_crossing_the_box_with_no_pixel_within_reach_keeps_its_lines_alone(
+    granules    : list[Granule],
+    monkeypatch : MonkeyPatch,
+    subset      : Subset
+):
+    """
+    Asserts that a whole pass whose lines cross the box while none of its
+    pixels sits within reach is cut to those lines holding no pixel, which
+    reads as no sample beside the nadir track of each line, on a pass ten
+    times as long as the stand-in, where xarray reads a long run of lines
+    beside no pixel through h5py's selection of both at once.
+    """
+    with open_dataset(
+        whole(subset.directory / "original.nc"),
+        decode_times   = False,
+        engine         = "h5netcdf",
+        mask_and_scale = False
+    ) as stored:
+        concat([stored.load()] * 10, dim="num_lines").to_netcdf(
+            subset.directory / granules[0].name,
+            engine = "h5netcdf"
+        )
+
+    monkeypatch.setattr(
+        Reach,
+        "windowed",
+        lambda self, *positions, **given: Window(range(1, 39), {"": range(0)})
+    )
+    part = subset.cut(granules[0], subset.directory / granules[0].name)
+
+    with open_dataset(part, engine="h5netcdf") as kept:
+        assert dict(kept.sizes) == {"num_lines": 38, "num_pixels": 0}
+
+    assert (subset.read(part).height, subset.track(part).height) == (0, 38)
 
 
 @mark.usefixtures("archive", "service")
@@ -1031,6 +1067,49 @@ def test_a_window_holds_the_lines_and_each_groups_pixels_within_reach(subset: Su
         {"/left": 3, "/right": 3},
         lines = 5
     ) == Window(range(2, 4), {"/left": range(0), "/right": range(1, 2)})
+
+
+def test_an_unsmoothed_cut_with_one_half_swath_out_of_reach_keeps_the_other(
+    monkeypatch : MonkeyPatch,
+    smoothed    : Subset
+):
+    """
+    Asserts that a whole Unsmoothed pass whose lines cross the box while
+    only the left half swath holds a pixel within reach is cut to those
+    lines in both groups, the right holding no pixel, on a pass ten times as
+    long as the stand-in, where xarray reads a long run of lines beside no
+    pixel through h5py's selection of both at once.
+    """
+    granule = listed(214, variant=Variant.UNSMOOTHED)[0]
+
+    with open_datatree(
+        whole(smoothed.directory / "original.nc", variant=Variant.UNSMOOTHED),
+        decode_times   = False,
+        engine         = "h5netcdf",
+        mask_and_scale = False
+    ) as stored:
+        stored.load().map_over_datasets(
+            lambda dataset: concat(
+                [dataset] * 10,
+                dim = "num_lines"
+            ) if dataset.sizes else dataset
+        ).to_netcdf(smoothed.directory / granule.name, engine="h5netcdf")
+
+    monkeypatch.setattr(
+        Reach,
+        "windowed",
+        lambda self, *positions, **given: Window(
+            range(1, 39),
+            {"/left": range(2), "/right": range(0)}
+        )
+    )
+    part = smoothed.cut(granule, smoothed.directory / granule.name)
+
+    with open_datatree(part, engine="h5netcdf") as kept:
+        assert [dict(kept[side].sizes) for side in ("left", "right")] == [
+            {"num_lines": 38, "num_pixels": 2},
+            {"num_lines": 38, "num_pixels": 0}
+        ]
 
 
 def test_each_thread_holds_a_session_sending_the_token_and_every_retry_but_a_500(
