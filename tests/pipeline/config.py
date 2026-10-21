@@ -418,15 +418,19 @@ def test_surfaces_out_of_sorted_order_are_refused():
         PipelineConfig(surfaces=[Surface.OPEN_OCEAN, Surface.CONTINENTAL_WATER])
 
 
+@mark.parametrize("count", [0, 1])
 @mark.parametrize("field", ["min_samples", "resamples"])
 @mark.usefixtures("data")
-def test_a_count_below_one_is_refused(field: str):
+def test_a_count_below_two_is_refused(count: int, field: str):
     """
-    Asserts that the fewest samples a pass keeps and the resamples the
-    bootstrap draws each refuse zero.
+    Asserts that the fewest samples a pass keeps and the resamples
+    the bootstrap draws each refuse a count below two, the fewest
+    `scipy.stats.bootstrap` gives a standard error for, and accept two.
     """
     with raises(ValidationError):
-        PipelineConfig(**{field: 0})
+        PipelineConfig(**{field: count})
+
+    assert getattr(PipelineConfig(**{field: 2}), field) == 2
 
 
 def test_the_names_sorted_returns_are_accepted():

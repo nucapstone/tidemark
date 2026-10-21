@@ -20,6 +20,7 @@ from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
 from tidemark.pipeline.config   import PipelineConfig, Variant
 from tidemark.swot.frames       import ExampleFrame, ExampleSchema, Half
+from tidemark.swot.schedule     import unmatched
 from tidemark.swot.schemas      import Reach, Subset
 
 
@@ -192,12 +193,14 @@ class Example(BaseModel, extra="forbid"):
         Compares the shipped example against `live`.
 
         Returns:
-            One line naming how many samples each holds where the two
-            differ, and an empty list where they agree.
+            One line naming how many samples each holds and how many of
+            them the two share where the two differ, and an empty list
+            where they agree.
         """
         return [] if self.samples.equals(live.samples) else [
             f"The example holds {len(self.samples)} samples in the package and "
-            f"{len(live.samples)} in a copy from the fetch"
+            f"{len(live.samples)} in a copy from the fetch, the two sharing "
+            f"{len(self.samples) - len(unmatched(self.samples, live.samples))}"
         ]
 
     @classmethod

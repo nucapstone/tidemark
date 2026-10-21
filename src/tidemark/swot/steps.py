@@ -420,10 +420,13 @@ def nearby(
 
     A condition a level carries nothing for, such as the distance to the
     coast on Level 3, leaves its column empty and keeps the sample, whereas
-    a sample with no height or no quality is never usable. The samples stay
-    lazy, so each step reading them scans the tables itself, and Hamilton's
-    cache keeps nothing of the step, since a lazy frame measuring distances
-    through numpy cannot be stored.
+    a sample with no height or no quality is never usable. Each Level 3
+    sample takes as `load_tide_fes` the median load tide of the Level 2
+    Expert samples of its pass within `radius_m` of its gauge, so a Level 3
+    sample whose pass the Expert fetch never kept has no height. The samples
+    stay lazy, so each step reading them scans the tables itself, and
+    Hamilton's cache keeps nothing of the step, since a lazy frame measuring
+    distances through numpy cannot be stored.
 
     Args:
         catalog  : The station catalog the package ships, whose gauges each
@@ -431,24 +434,37 @@ def nearby(
         config   : The settings naming the radius and every condition.
         stations : Every gauge the catalog holds.
     """
-    parts = (
-        AvisoSubset.over(catalog, config),
-        Subset.over(catalog, config, Variant.UNSMOOTHED)
+    keys   = [KEY, "cycle_number", "pass_number"]
+    aviso  = AvisoSubset.over(catalog, config)
+    level2 = Subset.over(catalog, config, Variant.UNSMOOTHED)
+    loads  = (
+        Subset.over(catalog, config, Variant.EXPERT)
+              .near(config.radius_m, stations)
+              .group_by(keys)
+              .agg(col("load_tide_fes").median())
+    )
+    gathered = (
+        (
+            aviso.schema,
+            (
+                aviso.near(config.radius_m, stations)
+                     .join(loads, how="left", on=keys)
+            )
+        ),
+        (level2.schema, level2.near(config.radius_m, stations))
     )
 
     return concat(
         [
-            part.near(config.radius_m, stations).select(
-                KEY,
-                "cycle_number",
-                "pass_number",
+            near.select(
+                *keys,
                 "time",
                 "latitude",
                 "longitude",
                 "distance",
-                *part.schema.selected(config)
+                *schema.selected(config)
             )
-            for part in parts
+            for schema, near in gathered
         ]
     ).with_columns(col("quality").fill_null(False)).with_columns(
         usable = all_horizontal(

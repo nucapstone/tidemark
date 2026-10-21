@@ -113,6 +113,6 @@ describe('the reduction', () => {
 
   it('reduces the real pass at the default settings to the median of its usable samples', () => {
     const reduced = pass.reduced(pass.selected(pass.DEFAULTS).usable, 'median', 100)
-    expect(reduced.height).toBeCloseTo(-24.025, 3)
+    expect(reduced.height).toBeCloseTo(-24.009, 3)
   })
 })

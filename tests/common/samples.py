@@ -17,12 +17,20 @@ from tidemark.pipeline.config import Level, Variant
 from tidemark.swot.aviso      import AvisoSubset
 from tidemark.swot.schemas    import Reach, Subset
 
+SHARED = ("cycle_number", "latitude", "longitude", "pass_number", "time")
+"""
+The columns a Level 3 sample shares with the Level 2 Expert sample its load
+tide comes from.
+"""
+
 
 def kept(level: Level, samples: Iterable[dict[str, object]]) -> Path:
     """
     Writes `samples` as the samples table a fetch of `level` keeps on the
     default settings, under whichever data root the store points at, every
     column the level's schema declares and a sample leaves out held empty.
+    Level 3 samples also write the Level 2 Expert samples their load tide
+    comes from, one at each Level 3 sample carrying its `load_tide_fes`.
 
     Returns:
         The table's path.
@@ -30,15 +38,16 @@ def kept(level: Level, samples: Iterable[dict[str, object]]) -> Path:
     parts = AvisoSubset.over() if level is Level.L3 else Subset.over(
         variant = Variant.UNSMOOTHED
     )
-    parts.directory.mkdir(exist_ok=True, parents=True)
-    concat(
-        [parts.schema.empty(), DataFrame(list(samples))],
-        how = "diagonal_relaxed"
-    ).write_parquet(
-        parts.table
-    )
+    posed = DataFrame(list(samples))
 
-    return parts.table
+    if level is Level.L3:
+        written(
+            parts   = Subset.over(variant=Variant.EXPERT),
+            samples = posed.select(*SHARED, "load_tide_fes")
+        )
+        posed = posed.drop("load_tide_fes")
+
+    return written(parts, posed)
 
 
 def sample(
@@ -50,6 +59,7 @@ def sample(
     cycle_number : int      = 29,
     error        : float    = 0.03,
     gauge        : Position = BAR_HARBOR,
+    load         : float    = 0.0,
     meters       : float    = 1_000.0,
     pass_number  : int      = 214,
     quality      : str      = "good",
@@ -63,25 +73,27 @@ def sample(
 
     A Level 3 sample carries `height` as its mean sea surface beside no
     anomaly and no correction, and takes `quality` as its `quality_flag`.
-    A Level 2 sample carries `height` as both of its heights beside no
-    crossover correction and no tide, and takes `quality` as the band of
-    both, `error` as its random error, `coast` as its distance to the coast,
-    and `surface` as its surface type.
+    Either level carries `load` as its load tide, which it takes out of
+    `height`. A Level 2 sample carries `height` as both of its heights
+    beside no crossover correction and no tide, and takes `quality` as the
+    band of both, `error` as its random error, `coast` as its distance to
+    the coast, and `surface` as its surface type.
     """
     placed = gauge.toward(meters / Reach.RADIUS, radians(azimuth))
     shared = {
-        "cycle_number" : cycle_number,
-        "latitude"     : float(placed.latitude),
-        "longitude"    : float(placed.longitude),
-        "pass_number"  : pass_number,
-        "time"         : STARTED.replace(tzinfo=UTC) + timedelta(seconds=seconds)
+        "cycle_number"  : cycle_number,
+        "latitude"      : float(placed.latitude),
+        "load_tide_fes" : load,
+        "longitude"     : float(placed.longitude),
+        "pass_number"   : pass_number,
+        "time"          : STARTED.replace(tzinfo=UTC) + timedelta(seconds=seconds)
     }
 
     if level is Level.L3:
         return shared | {
             "dac"             : 0.0,
             "internal_tide"   : 0.0,
-            "mss"             : height,
+            "mss"             : height + load,
             "ocean_tide"      : 0.0,
             "quality_flag"    : quality,
             "ssha_unfiltered" : 0.0
@@ -93,8 +105,8 @@ def sample(
         "height_cor_xover"    : 0.0,
         "pole_tide"           : 0.0,
         "solid_earth_tide"    : 0.0,
-        "ssh_karin"           : height,
-        "ssh_karin_2"         : height,
+        "ssh_karin"           : height + load,
+        "ssh_karin_2"         : height + load,
         "ssh_karin_2_quality" : quality,
         "ssh_karin_quality"   : quality,
         "ssh_karin_uncert"    : error
@@ -129,3 +141,19 @@ def surrounding(
             for k in range(count)
         ]
     )
+
+
+def written(parts: AvisoSubset | Subset, samples: DataFrame) -> Path:
+    """
+    Writes `samples` as the table of `parts`, every column its schema
+    declares and `samples` leaves out held empty.
+
+    Returns:
+        The table's path.
+    """
+    parts.directory.mkdir(exist_ok=True, parents=True)
+    concat([parts.schema.empty(), samples], how="diagonal_relaxed").write_parquet(
+        parts.table
+    )
+
+    return parts.table

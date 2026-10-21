@@ -131,7 +131,7 @@ export const PassHeights = defineComponent({
     const sliders: [keyof pass.Settings & ('coast' | 'fewest' | 'radius'), Dragged][] = [
       ['radius', { label: 'Radius', max: pass.PASS.radius, min: radius.min, shown: value => `${(value / 1000).toFixed(2)} km`, step: radius.step }],
       ['coast', { label: 'Coast distance', max: coast.max, min: 0, shown: value => `${value} m`, step: coast.step }],
-      ['fewest', { label: 'Fewest samples', max: fewest.max, min: 1, shown: String, step: fewest.step }]
+      ['fewest', { label: 'Fewest samples', max: fewest.max, min: fewest.min, shown: String, step: fewest.step }]
     ]
     const flip = (surface: string, on: boolean): void => {
       settings.surfaces = on ? [...settings.surfaces, surface].toSorted() : settings.surfaces.filter(kept => kept !== surface)

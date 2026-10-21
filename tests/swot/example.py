@@ -7,6 +7,7 @@ a copy.
 from common.granules import STARTED
 from common.samples  import kept, sample
 from pathlib         import Path
+from polars          import col, int_range, when
 from pytest          import approx, mark
 
 from tidemark.gauges.catalog  import Catalog
@@ -130,6 +131,27 @@ def test_the_shipped_example_reports_each_way_a_copy_differs(dropped: int):
     live    = Example(samples=shipped.samples.slice(dropped))
 
     assert bool(shipped.drift(live)) == bool(dropped)
+
+
+def test_the_shipped_example_names_how_many_samples_a_changed_copy_shares():
+    """
+    Asserts that a copy holding as many samples as the shipped example but
+    one height changed is named as sharing all but that one.
+    """
+    shipped = Example.shipped()
+    changed = shipped.samples.with_columns(
+        height_ellipsoid = (
+            when(int_range(len(shipped.samples)) == 0)
+            .then(col("height_ellipsoid") + 0.01)
+            .otherwise(col("height_ellipsoid"))
+        )
+    )
+    count = len(shipped.samples)
+
+    assert shipped.drift(Example(samples=changed)) == [
+        f"The example holds {count} samples in the package and {count} in a copy "
+        f"from the fetch, the two sharing {count - 1}"
+    ]
 
 
 def test_writing_the_example_reads_back_the_same_samples(excerpted: Path):

@@ -369,13 +369,16 @@ class HeightSchema(PartSchema):
         in the column the heights table reads it from.
 
         The height is the one `config` names, with the crossover correction
-        added and the solid Earth tide and the pole tide taken out. JPL
-        D-56407 computes the crossover correction without applying it to
-        any height, and leaves both tides in `ssh_karin` and `ssh_karin_2`,
-        taking them out only from the anomaly (§4.1.3). No Level 3 file
-        carries either tide to add back, so the height holds the terms the
-        Level 3 height holds. Both tables holding Level 2 heights carry the
-        tides and the distance to the coast this reads.
+        added and the solid Earth tide, the pole tide, and the load tide
+        taken out. JPL D-56407 computes the crossover correction without
+        applying it to any height, and leaves the three tides in `ssh_karin`
+        and `ssh_karin_2`, taking them out only from the anomaly, and over
+        land keeping only the load tide in `ocean_tide_fes` (§4.1.3). Each
+        tide moves the ground a gauge stands on, so the gauge records none
+        of them. No Level 3 file carries the solid Earth tide or the pole
+        tide to add back, so the height holds the terms the Level 3 height
+        holds. Both tables holding Level 2 heights carry the tides and the
+        distance to the coast this reads.
 
         The file signs `distance_to_coast`, negative on the land side of
         the coast, where river and estuary water sits, and positive at sea,
@@ -390,6 +393,7 @@ class HeightSchema(PartSchema):
                 + col("height_cor_xover")
                 - col("solid_earth_tide")
                 - col("pole_tide")
+                - col("load_tide_fes")
             ).alias("height_ellipsoid"),
             col("ssh_karin_uncert").alias("sample_uncertainty"),
             col(config.height.band).is_in(config.quality_flag.admitted).alias(
@@ -600,13 +604,19 @@ class AvisoSampleSchema(PartSchema):
         (§6.1). Rong and colleagues rebuilt the total water level from this
         product by adding back the first three, and the internal tide joins
         them since a gauge records the water's rise and fall with it. The
-        file names no ellipsoid for the sum, whereas it names its mean sea
-        surface as CNES_CLS_2025, which AVISO publishes above WGS 84. A
-        sample counts as good at a `quality_flag` of `good` or `eclipse`,
-        the values 0 and 3 the handbook recommends keeping (§2.5), whatever
-        band `config` names. The product carries no random error, distance
-        to the coast, or surface type, so those columns stay empty, and the
-        editing that set `quality_flag` already read the last two (§2.5).
+        load tide then comes out, as the Level 2 height takes it out, since
+        `ocean_tide` holds the ocean tide and its load tide summed (Table 5)
+        and only AVISO's Technical file separates the load tide (Table 6).
+        `nearby` gives each sample the load tide as `load_tide_fes`, which
+        the Level 2 Expert file of the same pass computes from the same
+        FES2022 model. The file names no ellipsoid for the sum, whereas it
+        names its mean sea surface as CNES_CLS_2025, which AVISO publishes
+        above WGS 84. A sample counts as good at a `quality_flag` of `good`
+        or `eclipse`, the values 0 and 3 the handbook recommends keeping
+        (§2.5), whatever band `config` names. The product carries no random
+        error, distance to the coast, or surface type, so those columns stay
+        empty, and the editing that set `quality_flag` already read the last
+        two (§2.5).
         """
         return [
             lit(Level.L3).alias("product"),
@@ -616,6 +626,7 @@ class AvisoSampleSchema(PartSchema):
                 + col("ocean_tide")
                 + col("dac")
                 + col("internal_tide")
+                - col("load_tide_fes")
             ).alias("height_ellipsoid"),
             lit(None, Float64).alias("sample_uncertainty"),
             col("quality_flag").is_in(["good", "eclipse"]).alias("quality"),

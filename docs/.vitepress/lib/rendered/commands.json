@@ -405,7 +405,7 @@
                     "default"    : "5",
                     "flag"       : false,
                     "help"       :
-                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5, since one sample has no spread and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height.",
+                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height.",
                     "left"       : "Default `5`",
                     "name"       : "--min-samples",
                     "positional" : false,
@@ -506,7 +506,7 @@
                     "default"    : "1000",
                     "flag"       : false,
                     "help"       :
-                        "The resamples the bootstrap draws of each pass's samples, 1,000 by default.",
+                        "The resamples the bootstrap draws of each pass's samples, 1,000 by default and at least 2, since the standard error of one resample is undefined.",
                     "left"       : "Default `1000`",
                     "name"       : "--resamples",
                     "positional" : false,

@@ -515,11 +515,12 @@ class PipelineConfig(
     A distance in meters from the nearest coast, zero by default.
     """
 
-    min_samples: Annotated[int, Field(ge=1)] = 5
+    min_samples: Annotated[int, Field(ge=2)] = 5
     """
     The fewest usable samples a level keeps of one pass at one gauge for
-    that pass to give a height, by default 5, since one sample has no
-    spread and two or three give an unstable one. A pass whose Level 3
+    that pass to give a height, by default 5 and at least 2, since one
+    sample has no spread, which `scipy.stats.bootstrap` refuses, and two or
+    three give an unstable one. A pass whose Level 3
     samples fall short takes its Level 2 samples, and one whose Level 2
     samples fall short as well gives no height.
     """
@@ -557,10 +558,11 @@ class PipelineConfig(
     but Bar Harbor's, which sits on mean lower low water.
     """
 
-    resamples: Annotated[int, Field(ge=1)] = 1000
+    resamples: Annotated[int, Field(ge=2)] = 1000
     """
     The resamples the bootstrap draws of each pass's samples, 1,000 by
-    default.
+    default and at least 2, since the standard error of one resample is
+    undefined.
     """
 
     seed: Annotated[int, Field(ge=0)] = 0

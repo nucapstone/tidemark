@@ -40,11 +40,12 @@ export interface Scatter {
  * The settings a reader moves, the radius from `radius.min` meters up to the
  * radius the samples were kept within in steps of `radius.step`, the coast
  * distance from 0 up to `coast.max` in steps of `coast.step`, and the fewest
- * samples from 1 up to `fewest.max`.
+ * samples from `fewest.min`, the fewest `tidemark run` accepts, up to
+ * `fewest.max`.
  */
 export interface Settings {
   coast  : { max: number, step: number }
-  fewest : { max: number, step: number }
+  fewest : { max: number, min: number, step: number }
   radius : { min: number, step: number }
 }
 
@@ -73,7 +74,7 @@ export const HEIGHTS: { grid: Grid, pixel: number, scatter: Scatter, seed: numbe
 
   settings: {
     coast  : { max: 3000, step: 250 },
-    fewest : { max: 200, step: 1 },
+    fewest : { max: 200, min: 2, step: 1 },
     radius : { min: 1000, step: 250 }
   }
 }

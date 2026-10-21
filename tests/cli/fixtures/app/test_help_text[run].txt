@@ -74,12 +74,13 @@ anything.
 │                              zero by default. [default: 0]                   │
 │ --min-samples INT            The fewest usable samples a level keeps of one  │
 │                              pass at one gauge for that pass to give a       │
-│                              height, by default 5, since one sample has no   │
-│                              spread and two or three give an unstable one. A │
-│                              pass whose Level 3 samples fall short takes its │
-│                              Level 2 samples, and one whose Level 2 samples  │
-│                              fall short as well gives no height. [default:   │
-│                              5]                                              │
+│                              height, by default 5 and at least 2, since one  │
+│                              sample has no spread, which                     │
+│                              scipy.stats.bootstrap refuses, and two or three │
+│                              give an unstable one. A pass whose Level 3      │
+│                              samples fall short takes its Level 2 samples,   │
+│                              and one whose Level 2 samples fall short as     │
+│                              well gives no height. [default: 5]              │
 │ --quality-flag CHOICE        A quality band of a SWOT sample's height, good  │
 │                              by default, which the mission's user handbook,  │
 │                              JPL D-109532, names as the band a reader would  │
@@ -104,8 +105,9 @@ anything.
 │                              which sits on mean lower low water. [choices:   │
 │                              ellipsoid, navd88] [default: navd88]            │
 │ --resamples INT              The resamples the bootstrap draws of each       │
-│                              pass's samples, 1,000 by default. [default:     │
-│                              1000]                                           │
+│                              pass's samples, 1,000 by default and at least   │
+│                              2, since the standard error of one resample is  │
+│                              undefined. [default: 1000]                      │
 │ --seed INT                   The seed the bootstrap's random draws start     │
 │                              from, so a run draws the same resamples every   │
 │                              time. [default: 0]                              │

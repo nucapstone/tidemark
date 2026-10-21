@@ -8,10 +8,9 @@ gauge, the level and the height each pass gives there, and the report of
 what the selection keeps.
 """
 
-from common.geodesy  import converting, ground, gtx
+from common.geodesy  import converting, ground
 from common.granules import BAR_HARBOR, STARTED, whole
 from common.graphs   import built
-from common.midas    import line, written
 from common.samples  import kept, sample, surrounding
 from datetime        import UTC, datetime, timedelta
 from math            import asin, cos, radians, sin
@@ -24,7 +23,7 @@ from tidemark.gauges.frames        import KEY
 from tidemark.geodesy.realizations import FrameChange, decimal_year
 from tidemark.geodesy.sphere       import Position
 from tidemark.identity.logs        import pool
-from tidemark.pipeline.config      import Level, PipelineConfig, Reference
+from tidemark.pipeline.config      import Level, PipelineConfig, Reference, Variant
 from tidemark.storage.store        import Store
 from tidemark.swot                 import steps
 from tidemark.swot.frames          import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema
@@ -876,6 +875,37 @@ def test_a_pass_on_the_ellipsoid_reads_no_geoid_and_no_gnss_station():
     assert [row[name] for name in converted] == [None] * len(converted)
 
 
+@mark.parametrize("level", list(Level))
+@mark.usefixtures("data")
+def test_a_pass_takes_the_load_tide_out_of_each_sample_on_either_level(level: Level):
+    """
+    Asserts that samples carrying a load tide of 3 cm on top of their
+    heights reduce to the height they would give without it, the Level
+    2 samples through their own `load_tide_fes` and the Level 3 samples
+    through that of the Level 2 Expert samples of their pass.
+    """
+    surrounding(6, level, load=0.03)
+
+    (row,) = reduced(reference=Reference.ELLIPSOID).to_dicts()
+
+    assert row["product"] == level
+    assert row["height_ellipsoid"] == approx(-26.975)
+
+
+@mark.usefixtures("data")
+def test_a_level_3_sample_whose_pass_holds_no_expert_sample_has_no_height():
+    """
+    Asserts that a Level 3 sample of a pass the Level 2 Expert fetch never
+    kept reads no load tide, so it has no height and is never usable.
+    """
+    kept(Level.L3, [sample(-27.0, Level.L3)])
+    Subset.over(variant=Variant.EXPERT).table.unlink()
+    nearby = near(PipelineConfig()).collect()
+
+    assert nearby["height_ellipsoid"].to_list() == [None]
+    assert nearby["usable"].to_list() == [False]
+
+
 @mark.parametrize("withheld", ["geoid", "gnss"])
 @mark.usefixtures("converted")
 def test_a_pass_on_navd88_missing_a_conversion_file_names_the_task_that_fetches_it(
@@ -903,23 +933,7 @@ def test_a_pass_on_navd88_spreads_as_its_heights_on_navd88_spread(
     on the ellipsoid, so the pass's spread and its uncertainties are those
     of the heights on the reference the settings name.
     """
-    grid = gtx(
-        heights = [[-28.0 + 0.1 * row] * 11 for row in range(7)],
-        south   = 43.0,
-        step    = 0.5,
-        west    = -71.0
-    )
-    written(
-        line(
-            latitude  = float(BAR_HARBOR.latitude),
-            longitude = float(BAR_HARBOR.longitude),
-            sigma     = 0.0005,
-            span      = 10.0,
-            station   = "BARH",
-            up        = 0.002
-        )
-    )
-    monkeypatch.setattr(steps, "GeoidGrid", lambda: grid)
+    converting(monkeypatch, rise=0.1)
     kept(Level.L3, [sample(-27.0, Level.L3, meters=500.0 * (k + 1)) for k in range(8)])
 
     (navd88,)    = reduced().to_dicts()

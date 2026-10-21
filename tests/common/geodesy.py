@@ -10,7 +10,7 @@ value is made up.
 from common.granules import BAR_HARBOR
 from common.midas    import line, written
 from datetime        import datetime
-from numpy           import array, full
+from numpy           import array
 from numpy.typing    import ArrayLike
 from polars          import DataFrame
 from pytest          import MonkeyPatch
@@ -19,15 +19,16 @@ from tidemark.geodesy.geoid import GeoidGrid
 from tidemark.swot          import steps
 
 
-def converting(patch: MonkeyPatch):
+def converting(patch: MonkeyPatch, rise: float = 0.0):
     """
-    Writes a grid holding a geoid height of -28 m at every node from 43 to
-    46 degrees north and 71 to 66 degrees west, and a table holding one GNSS
-    station at Bar Harbor rising 2 mm a year over 10 years, then points the
-    steps at that grid in place of GEOID18.
+    Writes a grid holding a geoid height of -28 m at its southern row of
+    nodes, rising `rise` meters with each row north, from 43 to 46 degrees
+    north and 71 to 66 degrees west, and a table holding one GNSS station
+    at Bar Harbor rising 2 mm a year over 10 years, then points the steps at
+    that grid in place of GEOID18.
     """
     grid = gtx(
-        heights = full((7, 11), -28.0),
+        heights = [[-28.0 + rise * row] * 11 for row in range(7)],
         south   = 43.0,
         step    = 0.5,
         west    = -71.0
