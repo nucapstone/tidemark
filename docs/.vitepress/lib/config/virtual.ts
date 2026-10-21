@@ -9,7 +9,10 @@ import type { Plugin } from 'vite'
  *   modules : What each module holds, under the id it is imported by.
  *   name    : The plugin's name, as Vite reports it.
  */
-export function virtualModules(modules: Readonly<Record<string, () => string>>, name: string) {
+export function virtualModules<Held extends Promise<string> | string>(
+  modules : Readonly<Record<string, () => Held>>,
+  name    : string
+) {
   return {
     load      : (id: string) => id.startsWith('\0') ? modules[id.slice(1)]?.() : undefined,
     name      : name,

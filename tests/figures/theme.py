@@ -239,7 +239,8 @@ def test_the_theme_reads_its_widths_and_faces_from_the_records_it_is_given():
     its lines and sets its words in them, so the theme follows its records
     rather than a copy.
     """
-    params = Theme(chrome=Chrome(trace=3), faces=Faces(text=Faces().title)).params
+    chrome = Chrome.shipped().model_copy(update={"trace": 3})
+    params = Theme(chrome=chrome, faces=Faces(text=Faces().title)).params
 
     assert (params["lines.linewidth"], params["font.family"]) == (3, ["Young Serif"])
 

@@ -1,9 +1,21 @@
 import { Features, type Rule, transform } from 'lightningcss'
 
+import values from '../../../lib/rendered/values.json' with { type: 'json' }
+
+import { SLOTS, slotted }          from '../../../lib/shared/drawing/paint.ts'
 import { ContainerRule }           from './container.ts'
 import type { Declared }           from './declared.ts'
 import { MediaRule }               from './media.ts'
 import { type Matched, StyleRule } from './style.ts'
+
+/**
+ * The custom property of every value the site declares and of every slot a
+ * drawing paints from, which is where each one is written out.
+ */
+const OWN = new Set([
+  ...Object.keys(values.properties).map(name => `--tm-${name}`),
+  ...SLOTS.map(slotted)
+])
 
 /**
  * Every rule a list holds, at any depth of the at-rules around it, such as a
@@ -20,6 +32,12 @@ const everyRule = (rules: readonly Rule[]): Rule[] => rules.flatMap(rule => {
  */
 export const flattened = (css: string): string =>
   transform({ code: Buffer.from(css), filename: 'sheet.css', include: Features.Nesting }).code.toString()
+
+/**
+ * Whether `rule` is the block of the cascade layer `name`.
+ */
+const layered = (rule: Rule, name: string): rule is Extract<Rule, { type: 'layer-block' }> =>
+  rule.type === 'layer-block' && rule.value.name?.join('.') === name
 
 /**
  * A stylesheet read once, its nesting flattened, as every style rule, every
@@ -66,6 +84,18 @@ export class Sheet {
    */
   get classes(): Set<string> {
     return new Set(this.rules.flatMap(rule => rule.classes))
+  }
+
+  /**
+   * Every length, stroke width, time, curve, and color a declaration writes
+   * out rather than reads, beside the property writing it, leaving out the
+   * custom property of each value the site declares and of each slot a
+   * drawing paints from.
+   */
+  get literals(): string[] {
+    return this.rules.flatMap(rule => rule.declared)
+      .filter(declared => !OWN.has(declared.name))
+      .flatMap(declared => declared.written)
   }
 
   /**
@@ -141,6 +171,14 @@ export class Sheet {
   fallbacksOf(name: string): [string, string[]][] {
     return this.rules.flatMap(rule => rule.declared.flatMap(declared => declared.fallbacksOf(name))
       .flatMap(ground => rule.classes.map((named): [string, string[]] => [named, ground])))
+  }
+
+  /**
+   * Every rule but those the cascade layer `name` holds, as a sheet of their
+   * own.
+   */
+  outside(name: string): Sheet {
+    return new Sheet(this.written.filter(rule => !layered(rule, name)))
   }
 
   /**

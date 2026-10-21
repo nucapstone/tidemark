@@ -15,7 +15,7 @@ A figure carrying a measured result and a schematic explaining an idea sit on th
 
 ## Chart Theme
 
-`Theme` in `tidemark.figures.theme` holds the style every chart shares, gathered from the palette, the `Faces` record naming the face each kind of text takes, which the site reads as well, and the `Chrome` record naming the width of each mark, and its `params` builds the rcParams matplotlib reads from them, so no hex is written a second time. A figure is drawn through `Chart` in `tidemark.figures.charts`, which holds the theme in force through `matplotlib.rc_context`, the way [matplotlib documents](https://matplotlib.org/stable/users/explain/customizing.html) for changing the rcParams in one block, so every chart drawn inside it shares one look and nothing it sets reaches code outside it.
+`Theme` in `tidemark.figures.theme` holds the style every chart shares, gathered from the palette, the `Faces` record naming the face each kind of text takes, which the site reads as well, and the `Chrome` record naming the width of each mark, read from the weights `Values.shipped()` declares, and its `params` builds the rcParams matplotlib reads from them, so no hex is written a second time. A figure is drawn through `Chart` in `tidemark.figures.charts`, which holds the theme in force through `matplotlib.rc_context`, the way [matplotlib documents](https://matplotlib.org/stable/users/explain/customizing.html) for changing the rcParams in one block, so every chart drawn inside it shares one look and nothing it sets reaches code outside it.
 
 | **Choice** | **Value** | **Reason** |
 |---|---|---|
@@ -26,7 +26,7 @@ A figure carrying a measured result and a schematic explaining an idea sit on th
 | Categorical order | `Palette.series`, taken in turn through `Palette.series_hexes` | *A cool hue beside a warm or a violet one, so adjacent series stay distinct* |
 | State colors | Eureka for a warning, Apricot for a failure or a rejected reading | *Kept out of the series so a series is never colored like an alarm* |
 | Size | 960 by 540 points, `Theme.plate`, one drawing plate wide, with tick values at 16 points, axis labels a step larger, and the title a step larger again | *A point on a chart draws as one unit does on a drawing, and the text stays legible at the width of the site's text column* |
-| Chrome | The rails, the ladder of ticks, the trace, and the open ring, at the widths the `Chrome` record declares under the names `paint.ts` gives the same marks, which `repo:audit` holds together | *The drawings' own marks, per Sharing the Drawings' Voice* |
+| Chrome | The rails, the ladder of ticks, the trace, and the open ring, at the weights `Shapes.weights` in `tidemark.identity.values` declares under the names `paint.ts` gives the same marks, which `paint.css` strokes them at as well | *The drawings' own marks, per Sharing the Drawings' Voice* |
 | Layout | Constrained layout, through `figure.constrained_layout.use` | *Keeps titles, labels, and grid rows apart without a call in each builder* |
 
 ```python

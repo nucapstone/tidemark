@@ -1,7 +1,15 @@
+import { readFileSync }  from 'node:fs'
+import { createRequire } from 'node:module'
+
 import { describe, expect, it } from 'vitest'
+
+import values from '../../../lib/rendered/values.json' with { type: 'json' }
 
 import * as letters from '../../../lib/shared/drawing/letters.ts'
 import * as paint   from '../../../lib/shared/drawing/paint.ts'
+import { Sheet }     from '../../common/sheet/sheet.ts'
+
+const required = createRequire(import.meta.url)
 
 const LENGTHS = Object.keys(paint.LENGTHS) as paint.Length[]
 
@@ -28,10 +36,15 @@ describe('a length’s letter among words', () => {
     }
   })
 
+  it('sets a lone letter at the declared size KaTeX sets a formula at', () => {
+    const katex = Sheet.read(readFileSync(required.resolve('katex/dist/katex.css'), 'utf8'))
+    expect(katex.declaredFor('katex').font?.values).toContain(values.properties.formula)
+  })
+
   it('serves KaTeX’s math italic, each length in the text ramp step the palette holds at 4.5:1', () => {
     expect(letters.lettersCss()).toMatchInlineSnapshot(`
       ":root { --tm-font-math: KaTeX_Math; }
-      .tm-length { font-family: var(--tm-font-math); font-size: 1.21em; font-style: italic; }
+      .tm-length { font-family: var(--tm-font-math); font-size: var(--tm-formula); font-style: italic; }
       .tm-length-d { color: var(--tm-celadon-text); }
       .tm-length-h { color: var(--tm-apricot-text); }
       .tm-length-z { color: var(--tm-ube-text); }"
