@@ -25,8 +25,9 @@ Most of what a repository states about itself sits in more than one file, and a 
 - An action pinned in one workflow is held against the commit another workflow names for it
 - The runner image one job names is held against every other job's
 - The label registry is held against the release-notes categories in both directions, so a label that files a pull request under a section of the notes cannot go missing from the registry that creates it
-- Every label's color, each hex in the logo, the title, and the favicon, and the color of each README badge are held against the [palette](../identity/index.md#palette-and-shades) the package declares, so a hex copied into one of them cannot drift from it
+- Every label's color, each hex in every mark, and the color of each README badge are held against the [palette](../identity/index.md#palette-and-shades) the package declares, so a hex copied into one of them cannot drift from it
 - A table on this site that [`docs:render`](tasks.md#docs) writes from one of the package's own declarations is held against that declaration, so a page cannot describe a field the declaration no longer holds
+- Every mark is held whole against the drawing the package writes for it, so a mark edited by hand cannot stand
 
 A check that fails names the two files that disagree and the values each holds, and where a file is malformed, rather than out of step, it names the key and what it expected there, and carries on, so one bad line hides no other disagreement.
 

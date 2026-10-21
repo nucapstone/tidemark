@@ -66,6 +66,7 @@ Repository    = "https://github.com/nucapstone/tidemark"
 dev = [
     "apache-hamilton[experiments]",
     "coverage",
+    "fonttools",
     "minijinja",
     "prose-formatter",
     "pytest",
@@ -74,11 +75,13 @@ dev = [
     "pytest-socket",
     "pytest-subprocess",
     "pytest-xdist",
+    "skia-pathops",
     "syrupy",
     "time-machine",
     "tomlkit",
     "tree-sitter",
-    "tree-sitter-bash"
+    "tree-sitter-bash",
+    "uharfbuzz"
 ]
 
 [tool.coverage.html]

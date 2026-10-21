@@ -24,7 +24,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 |---|---|---|
 | Research code, tests, figures, the site, the infrastructure | The repository | *As issues land* |
 | Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
-| The monogram source, the Young Serif file, and the script that renders the marks | The parent-level `docs/identity/` | *Never as themselves, only as the SVG files they render under the repository's `docs/assets/`, whereas the faces a chart is drawn in ship with the package under `src/tidemark/figures/fonts/` beside their licenses* |
+| The traced monogram as it was supplied | The parent-level `docs/identity/` | *Never as itself, only as the cut outline `src/tidemark/identity/monogram.svg`, which `tidemark.identity.marks` draws every mark from and `docs:render` writes under `docs/assets/` and `docs/public/`, whereas the faces a chart and the title are set in ship with the package under `src/tidemark/figures/fonts/` beside their licenses* |
 | The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
 | The source of the board a session publishes for each visual decision, per `.claude/docs/docs-site.md` → A Board of Takes | The parent-level `docs/boards/` | *Never as itself, only as the take the user picks, built into the page or the widget it shapes* |
 
@@ -302,7 +302,7 @@ tidemark/
 ├── docs/
 │   ├── unfiled/                  Issue specs staged for the user's review before /file files them
 │   ├── papers/                   The PDF of each study in the bibliography, named for its BibTeX key
-│   ├── identity/                 The monogram source, the Young Serif file, and the script that renders the marks
+│   ├── identity/                 The traced monogram the cut outline under src/tidemark/identity/ comes from
 │   ├── boards/                   The source of the board a session publishes for each visual decision
 │   └── class/                    Class-facilitative material that never enters the repository
 └── worktrees/
@@ -465,7 +465,7 @@ Each worktree is the repository:
 │   │                             page or feature, tests/ mirroring all of it, and every tool's own
 │   │                             configuration (tsconfig.json · vitest.config.ts · knip.ts ·
 │   │                             .oxlintrc.json)
-│   ├── assets/                   logo.svg, title.svg, and badges/ (python · coverage · docs)
+│   ├── assets/                   logo.svg, title.svg, touch.svg, and badges/ (python · coverage · docs)
 │   └── public/                   favicon.svg beside the generated coverage.json and
 │                                 coverage-history.json, each copied verbatim to the root of the
 │                                 deployment

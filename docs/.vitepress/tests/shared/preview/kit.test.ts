@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
+import risen            from '../../../lib/rendered/risen.svg?raw'
 import { FACES }        from '../../../lib/shared/identity/faces.ts'
 import { EMBLEMS }      from '../../../lib/shared/palette.ts'
 import { projectFacts } from '../../../lib/shared/site/manifest.ts'
+import * as svg         from '../../../lib/shared/svg.ts'
 import { KIT }          from '../../common/preview.ts'
 
 describe('the kit every card is drawn from', () => {
@@ -18,6 +20,10 @@ describe('the kit every card is drawn from', () => {
   it.each(Object.entries(KIT.marks))('reads what %s draws inside its own box', (_, drawn) => {
     expect(drawn.inked).toContain('class="m"')
     expect(drawn.box.slice(2)).toStrictEqual([drawn.across, drawn.down])
+  })
+
+  it('reads the drawing docs:render writes of the monogram risen on its horizon', () => {
+    expect(KIT.risen).toStrictEqual(svg.drawnIn(risen))
   })
 
   it('hands satori every face the site sets, by the family the site names it', () => {

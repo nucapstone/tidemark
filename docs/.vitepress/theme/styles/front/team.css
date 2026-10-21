@@ -94,7 +94,7 @@
   stroke-width : 1.5;
 }
 
-/* The wordmark's own file names its letters and its monogram, which the disk stamps in its two tones. */
+/* The wordmark the disk stamps names its letters and its monogram, which the disk stamps in its two tones. */
 .tm-disk-mark .w { fill: var(--tm-disk-stamp); }
 
 .tm-disk-mark .m { fill: var(--vp-c-brand-2); }
