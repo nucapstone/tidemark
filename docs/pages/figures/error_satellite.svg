@@ -1,82 +1,247 @@
 <svg aria-label="A satellite images the sea in two swaths that stop short of a pier, where a sensor reads the distance down to the same water, with the water’s height drawn solid and the sensor’s height dashed from a datum" class="tr" role="img" height="386" width="686.2" viewBox="0 10 686.2 386" xmlns="http://www.w3.org/2000/svg">
 <style>
-.tr { --tr-accent: #bb6c58; --tr-deep: #37497b; --tr-faint: #848484; --tr-ground: #f8f8f6; --tr-ink: #535353; --tr-leg: #f8f8f6; --tr-pulse: #4b8488; --tr-sand: #7f6c59; --tr-shore: #e3c3a3; --tr-solve: #5a5387; --tr-stand: #4c6d59; --tr-trace: #37497b; }
-@media (prefers-color-scheme: dark) { .tr { --tr-accent: #e8876f; --tr-deep: #9babd3; --tr-faint: #999999; --tr-ground: #232323; --tr-ink: #f2f1ee; --tr-leg: #f2f1ee; --tr-pulse: #78a2a5; --tr-sand: #e3c3a3; --tr-shore: #e3c3a3; --tr-solve: #9e97d5; --tr-stand: #8cc5a3; --tr-trace: #7c91c4; } }
-.tr-anchor { fill: none; stroke: var(--tr-stand); stroke-width: 1.75; stroke-linecap: round; }
-.tr-arrow { fill: var(--tr-deep); stroke: none; }
-.tr-arrow-unknown { fill: var(--tr-solve); stroke: none; }
-.tr-band { fill: color-mix(in oklch, var(--tr-solve) 24%, var(--tr-ground)); stroke: var(--tr-solve); stroke-width: 1; }
-.tr-bead { fill: var(--tr-pulse); stroke: none; }
-.tr-beam-stop { stop-color: var(--tr-accent); }
-.tr-bench { fill: var(--tr-ground); stroke: var(--tr-sand); stroke-width: 1.6; stroke-linejoin: round; }
-.tr-bench-line { fill: none; stroke: var(--tr-sand); stroke-width: 0.9; stroke-dasharray: 2 3; }
-.tr-built { fill: none; stroke: var(--tr-ink); stroke-width: 3; stroke-linecap: round; }
-.tr-coast { fill: none; stroke: var(--tr-sand); stroke-width: 0.75; stroke-opacity: 0.8; vector-effect: non-scaling-stroke; }
-.tr-cone { stroke: none; }
-.tr-cone-stop { stop-color: var(--tr-stand); }
-.tr-craft { fill: var(--tr-ground); stroke: var(--tr-ink); stroke-width: 1.25; stroke-linejoin: round; }
-.tr-datum { fill: none; stroke: var(--tr-sand); stroke-width: 1.25; stroke-dasharray: 8 5; }
-.tr-depth { stroke: none; }
-.tr-disc { fill: var(--tr-ground); stroke: var(--tr-deep); stroke-width: 1.25; }
-.tr-dotted { fill: none; stroke: var(--tr-deep); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 1.5 3.5; }
-.tr-edge { fill: none; stroke: var(--tr-accent); stroke-width: 2.25; }
-.tr-footprint { fill: none; stroke: var(--tr-accent); stroke-width: 4; stroke-opacity: 0.5; }
-.tr-gap { fill: none; stroke: var(--tr-faint); stroke-width: 1.2; stroke-dasharray: 2 2.5; vector-effect: non-scaling-stroke; }
-.tr-gauge-anchor { fill: var(--tr-stand); stroke: var(--tr-stand); }
-.tr-gauge-retired { fill: var(--tr-ground); stroke: var(--tr-faint); }
-.tr-gauge-target { fill: var(--tr-ground); stroke: var(--tr-stand); }
-.tr-glow { fill: none; stroke: var(--tr-accent); stroke-width: 9; stroke-opacity: 0.26; }
-.tr-ground { fill: none; stroke: var(--tr-ink); stroke-width: 1.25; stroke-linecap: round; }
-.tr-half { fill: var(--tr-accent); stroke: none; fill-opacity: 0.2; }
-.tr-halo { fill: var(--tr-ground); stroke: none; }
-.tr-key { overflow: visible; vertical-align: middle; }
-.tr-known { fill: none; stroke: var(--tr-deep); stroke-width: 1.5; }
-.tr-land { fill: color-mix(in oklch, var(--tr-shore) 38%, var(--tr-ground)); stroke: none; }
-.tr-land-wash { fill: var(--tr-shore); stroke: none; fill-opacity: 0.17; }
-.tr-lead { fill: none; stroke: var(--tr-ink); stroke-width: 1; stroke-opacity: 0.85; }
-.tr-lead-edge { fill: none; stroke: var(--tr-faint); stroke-width: 2; stroke-opacity: 0.2; }
-.tr-leader { fill: none; stroke: var(--tr-deep); stroke-width: 0.75; stroke-opacity: 0.75; }
-.tr-leg { fill: none; stroke: var(--tr-leg); stroke-width: 2; stroke-linecap: butt; }
-.tr-paper { fill: var(--tr-ground); stroke: var(--tr-faint); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.tr-pass-ring { fill: none; stroke: var(--tr-accent); stroke-width: 1.15; vector-effect: non-scaling-stroke; }
-.tr-pin { fill: var(--tr-accent); stroke: var(--tr-leg); stroke-width: 1; }
-.tr-rail { fill: none; stroke: var(--tr-faint); stroke-width: 1; }
-.tr-reach { fill: transparent; stroke: none; }
-.tr-ring { fill: none; stroke: var(--tr-pulse); stroke-width: 1.5; }
-.tr-sea { fill: var(--tr-trace); stroke: none; fill-opacity: 0.08; }
-.tr-sensor { fill: var(--tr-stand); stroke: none; }
-.tr-serif { fill: var(--tr-ink); font: italic 21px KaTeX_Math, Georgia, "Times New Roman", serif; text-anchor: middle; }
-.tr-shade { fill: none; stroke: var(--tr-faint); stroke-width: 3.25; stroke-linecap: butt; stroke-opacity: 0.3; }
-.tr-swath { stroke: none; }
-.tr-target { fill: var(--tr-ground); stroke: var(--tr-accent); stroke-width: 1.75; }
-.tr-tick { fill: none; stroke: var(--tr-sand); stroke-width: 0.75; }
-.tr-tick-mid { fill: none; stroke: var(--tr-sand); stroke-width: 1; }
-.tr-tick-top { fill: none; stroke: var(--tr-sand); stroke-width: 1; }
-.tr-trace { fill: none; stroke: var(--tr-trace); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.tr-track { fill: none; stroke: var(--tr-ink); stroke-width: 0.75; stroke-dasharray: 2 7; stroke-opacity: 0.28; }
-.tr-turned { rotate: 45deg; transform-box: fill-box; transform-origin: center; }
-.tr-unknown { fill: none; stroke: var(--tr-solve); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.tr-wash-stop { stop-color: var(--tr-trace); }
-.tr-witness { fill: none; stroke: var(--tr-deep); stroke-width: 0.75; stroke-opacity: 0.6; }
-.tr-tone-d { color: var(--tr-stand); }
-.tr-tone-d :is(.tr-dotted, .tr-known, .tr-witness) { stroke: var(--tr-stand); }
-.tr-tone-d :is(.tr-arrow, .tr-serif) { fill: var(--tr-stand); }
-.tr-tone-h { color: var(--tr-accent); }
-.tr-tone-h :is(.tr-dotted, .tr-known, .tr-witness) { stroke: var(--tr-accent); }
-.tr-tone-h :is(.tr-arrow, .tr-serif) { fill: var(--tr-accent); }
-.tr-tone-z { color: var(--tr-solve); }
-.tr-tone-z :is(.tr-dotted, .tr-known, .tr-witness) { stroke: var(--tr-solve); }
-.tr-tone-z :is(.tr-arrow, .tr-serif) { fill: var(--tr-solve); }
-.tr-pip text { fill: var(--tr-deep); font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; text-anchor: middle; }
-.tr-focus [data-role] { opacity: 0.22; }
-.tr-focus .tr-land { opacity: 0.4; }
-.tr-focus * { vector-effect: non-scaling-stroke; }
-.tr-focus-gauge [data-role="gauge"] { opacity: 1; }
-.tr-focus-satellite [data-role="satellite"] { opacity: 1; }
-.tr-focus-height [data-role="height"] { opacity: 1; }
-.tr-focus-water [data-role="water"] { opacity: 1; }
-.tr-focus-gauge [data-role="sensor"] { opacity: 1; }
-.tr-focus-height [data-role="sensor"] { opacity: 1; }
+/*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */
+:root, :host {
+  --tm-dash-datum: 8 5;
+  --tm-dash-unknown: 5 4;
+  --tm-stroke-0\.75: .75px;
+  --tm-stroke-1: 1px;
+  --tm-stroke-1\.25: 1.25px;
+  --tm-stroke-1\.5: 1.5px;
+  --tm-stroke-2: 2px;
+  --tm-stroke-2\.5: 2.5px;
+  --tm-stroke-3: 3px;
+  --tm-stroke-4: 4px;
+  --tm-text-11\.5: 11.5px;
+  --tm-tint-land: 38%;
+  --tm-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.tr-trace {
+  fill: none;
+  stroke: var(--tr-trace);
+  stroke-width: var(--tm-stroke-2\.5);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tr-built {
+  fill: none;
+  stroke: var(--tr-ink);
+  stroke-width: var(--tm-stroke-3);
+  stroke-linecap: round;
+}
+
+.tr-craft {
+  fill: var(--tr-ground);
+  stroke: var(--tr-ink);
+  stroke-width: var(--tm-stroke-1\.25);
+  stroke-linejoin: round;
+}
+
+.tr-datum {
+  fill: none;
+  stroke: var(--tr-sand);
+  stroke-width: var(--tm-stroke-1\.25);
+  stroke-dasharray: var(--tm-dash-datum);
+}
+
+.tr-footprint {
+  fill: none;
+  stroke: var(--tr-accent);
+  stroke-width: var(--tm-stroke-4);
+  stroke-opacity: .5;
+}
+
+.tr-ground {
+  fill: none;
+  stroke: var(--tr-ink);
+  stroke-width: var(--tm-stroke-1\.25);
+  stroke-linecap: round;
+}
+
+.tr-lead {
+  fill: none;
+  stroke: var(--tr-ink);
+  stroke-width: var(--tm-stroke-1);
+  stroke-opacity: .85;
+}
+
+.tr-lead-edge {
+  fill: none;
+  stroke: var(--tr-faint);
+  stroke-width: var(--tm-stroke-2);
+  stroke-opacity: .2;
+}
+
+.tr-paper {
+  fill: var(--tr-ground);
+  stroke: var(--tr-faint);
+  stroke-width: var(--tm-stroke-1);
+  vector-effect: non-scaling-stroke;
+}
+
+.tr-unknown {
+  fill: none;
+  stroke: var(--tr-solve);
+  stroke-width: var(--tm-stroke-1\.5);
+  stroke-dasharray: var(--tm-dash-unknown);
+}
+
+.tr-witness {
+  fill: none;
+  stroke: var(--tr-deep);
+  stroke-width: var(--tm-stroke-0\.75);
+  stroke-opacity: .6;
+}
+
+.tr-disc {
+  fill: var(--tr-ground);
+  stroke: var(--tr-deep);
+  stroke-width: var(--tm-stroke-1\.25);
+}
+
+.tr-known {
+  fill: none;
+  stroke: var(--tr-deep);
+  stroke-width: var(--tm-stroke-1\.5);
+}
+
+.tr-rail {
+  fill: none;
+  stroke: var(--tr-faint);
+  stroke-width: var(--tm-stroke-1);
+}
+
+.tr-tick {
+  fill: none;
+  stroke: var(--tr-sand);
+  stroke-width: var(--tm-stroke-0\.75);
+}
+
+.tr-tick-mid, .tr-tick-top {
+  fill: none;
+  stroke: var(--tr-sand);
+  stroke-width: var(--tm-stroke-1);
+}
+
+.tr-tone-h {
+  color: var(--tr-accent);
+}
+
+.tr-tone-h :is(.tr-dotted, .tr-known, .tr-witness) {
+  stroke: var(--tr-accent);
+}
+
+.tr-tone-h :is(.tr-arrow, .tr-serif) {
+  fill: var(--tr-accent);
+}
+
+.tr-sea {
+  fill: var(--tr-trace);
+  stroke: none;
+  fill-opacity: .08;
+}
+
+.tr-arrow {
+  fill: var(--tr-deep);
+  stroke: none;
+}
+
+.tr-arrow-unknown {
+  fill: var(--tr-solve);
+  stroke: none;
+}
+
+.tr-halo {
+  fill: var(--tr-ground);
+  stroke: none;
+}
+
+.tr-land {
+  fill: var(--tr-shore);
+}
+
+@supports (color: color-mix(in lab, red, red)) {
+  .tr-land {
+    fill: color-mix(in oklch, var(--tr-shore) var(--tm-tint-land), var(--tr-ground));
+  }
+}
+
+.tr-land {
+  stroke: none;
+}
+
+.tr-sensor {
+  fill: var(--tr-stand);
+  stroke: none;
+}
+
+.tr-pip text {
+  fill: var(--tr-deep);
+  font: 600 var(--tm-text-11\.5) var(--tm-font-mono);
+  text-anchor: middle;
+}
+
+.tr-cone, .tr-swath {
+  stroke: none;
+}
+
+.tr-focus [data-role] {
+  opacity: .22;
+}
+
+.tr-focus .tr-land {
+  opacity: .4;
+}
+
+.tr-focus * {
+  vector-effect: non-scaling-stroke;
+}
+
+.tr-focus-satellite [data-role="satellite"] {
+  opacity: 1;
+}
+
+.tr {
+  --tr-accent: #bb6c58;
+  --tr-deep: #37497b;
+  --tr-faint: #848484;
+  --tr-ground: #f8f8f6;
+  --tr-ink: #535353;
+  --tr-leg: #f8f8f6;
+  --tr-pulse: #4b8488;
+  --tr-sand: #7f6c59;
+  --tr-shore: #e3c3a3;
+  --tr-solve: #5a5387;
+  --tr-stand: #4c6d59;
+  --tr-trace: #37497b;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tr {
+    --tr-accent: #e8876f;
+    --tr-deep: #9babd3;
+    --tr-faint: #999;
+    --tr-ground: #232323;
+    --tr-ink: #f2f1ee;
+    --tr-leg: #f2f1ee;
+    --tr-pulse: #78a2a5;
+    --tr-sand: #e3c3a3;
+    --tr-shore: #e3c3a3;
+    --tr-solve: #9e97d5;
+    --tr-stand: #8cc5a3;
+    --tr-trace: #7c91c4;
+  }
+}
+
+.tr-beam-stop {
+  stop-color: var(--tr-accent);
+}
+
+.tr-cone-stop {
+  stop-color: var(--tr-stand);
+}
 </style>
 <rect class="tr-paper" height="385" rx="6" width="685.2" x="0.5" y="10.5"/>
 <clipPath id="tr-paper"><rect height="385" rx="6" width="685.2" x="0.5" y="10.5"/></clipPath>

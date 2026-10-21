@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { FIGURES }                           from '../../../lib/config/figures.ts'
 import * as drawings                         from '../../../lib/shared/drawing/drawings.ts'
 import { heroStrip }                         from '../../../lib/shared/front/strip/hero.ts'
 import * as paint                            from '../../../lib/shared/drawing/paint.ts'
 import * as recorder                         from '../../../lib/shared/drawing/recorder.ts'
 import * as schemas                          from '../../../lib/shared/drawing/schemas.ts'
 import { type Box, fmt }                     from '../../../lib/shared/svg.ts'
+import { COMMITTED }                         from '../../common/drawn.ts'
 import { attributeOf, carrying, elementsIn } from '../../common/markup.ts'
 import { spread }                            from '../../common/measure.ts'
 
@@ -18,12 +18,10 @@ const FRAMES = new Set(paint.FOCUSES.map(focus => `error_${focus}`))
  * Every plate the site draws, as the markup it roots and the box it was built
  * over, with each committed figure written as the file `mise draw` commits.
  */
-const PLATES: Record<string, () => { box: Box, markup: string }> = {
-  ...Object.fromEntries(Object.entries(FIGURES).map(([name, draw]) => [name, () => {
-    const drawing = draw()
-    return { box: drawing.box, markup: paint.standalone(drawing) }
-  }])),
-  hero: () => ({ box: [0, 0, schemas.PLATE.width, schemas.PLATE.height], markup: heroStrip() })
+const PLATES: Record<string, { box: Box, markup: string }> = {
+  ...Object.fromEntries(Object.entries(COMMITTED).map(([name, { drawing, file }]) =>
+    [name, { box: drawing.box, markup: file }])),
+  hero: { box: [0, 0, schemas.PLATE.width, schemas.PLATE.height], markup: heroStrip() }
 }
 
 const beyond = (value: number, low: number, span: number): boolean =>
@@ -50,7 +48,7 @@ const strays = (markup: string, kinds: readonly string[], low: number, span: num
 
 describe('every drawing', () => {
   it.each(Object.entries(PLATES))('%s builds a well formed plate over the box it was given', (_, plate) => {
-    const { box, markup } = plate()
+    const { box, markup } = plate
     expect(markup.startsWith('<svg ')).toBe(true)
     expect(markup).not.toMatch(/NaN|undefined|null/u)
     expect(attributeOf(rootOf(markup), 'viewBox')).toBe(box.map(fmt).join(' '))
@@ -58,7 +56,7 @@ describe('every drawing', () => {
 
   // A reference to a gradient resolves inside its own drawing, never against another on the page.
   it.each(Object.entries(PLATES))('%s resolves every reference it makes', (_, plate) => {
-    const held  = elementsIn(plate().markup)
+    const held  = elementsIn(plate.markup)
     const named = new Set(held.map(({ node }) => attributeOf(node, 'id')))
     const used  = held.flatMap(({ node }) => node.props.map(({ name }) => attributeOf(node, name)))
       .flatMap(value => [...String(value).matchAll(/url\(#([^)]+)\)/gu)].map(([, id]) => id))
@@ -69,7 +67,7 @@ describe('every drawing', () => {
   it.each(Object.entries(PLATES).filter(([name]) => !FRAMES.has(name)))(
     '%s keeps every point inside the box it declares',
     (_, plate) => {
-      const { box: [left, top, across, down], markup } = plate()
+      const { box: [left, top, across, down], markup } = plate
       expect(strays(markup, ACROSS, left, across)).toStrictEqual([])
       expect(strays(markup, DOWN, top, down)).toStrictEqual([])
     }

@@ -149,10 +149,10 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     What the emblem draws.
     """
 
-    colors: list[str]
+    fills: dict[str, str]
     """
-    The palette colors the emblem's fills take, each named as
-    `Palette.colors` names it.
+    The palette color each part of the emblem's file takes, under the class
+    the part paints in, each color named as `Palette.colors` names it.
     """
 
     size: Sizing
@@ -166,12 +166,31 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     Where the emblem appears.
     """
 
-    def hexes(self, colors: dict[str, str]) -> set[str]:
+    dark: dict[str, str] = {}
+    """
+    The palette color a part of the emblem's file takes in place of its fill
+    under a dark color scheme, under the class the part paints in.
+    """
+
+    @property
+    def colors(self) -> list[str]:
         """
-        Looks up the hex of each color the emblem's fills take in `colors`,
-        which holds every palette color under its name.
+        Gathers the palette colors the emblem's fills take under either
+        scheme, each once and in alphabetical order.
         """
-        return {colors[color] for color in self.colors}
+        return sorted({*self.fills.values(), *self.dark.values()})
+
+    def sheet(self, colors: dict[str, str]) -> str:
+        """
+        Writes the stylesheet the emblem's file opens on, filling each class
+        with the hex `colors` holds for its fill, and with its dark fill's
+        under a dark color scheme where it takes one.
+        """
+        light, dark = (
+            "".join(f".{name}{{fill:{colors[fills[name]]}}}" for name in sorted(fills))
+            for fills in (self.fills, self.dark)
+        )
+        return light + (f"@media (prefers-color-scheme:dark){{{dark}}}" if dark else "")
 
 
 class Ink(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -835,6 +854,20 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     """
 
     @property
+    def carried(self) -> dict[str, set[str]]:
+        """
+        Resolves the colors each emblem's fills take under either scheme to
+        the hexes the palette holds for them, which each file carries.
+
+        Returns:
+            Each emblem's hexes under the path of its file.
+        """
+        return {
+            path: {self.colors[color] for color in emblem.colors}
+            for path, emblem in self.emblems.items()
+        }
+
+    @property
     def declared(self) -> dict[str, Color]:
         """
         Gathers every color the site, the charts, and the marks set that
@@ -845,17 +878,17 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return self.hues | self.neutrals
 
     @property
-    def fills(self) -> dict[str, set[str]]:
+    def properties(self) -> dict[str, str]:
         """
-        Resolves the colors each emblem's fills take to the hexes the
-        palette holds for them.
-
-        Returns:
-            Each emblem's hexes under the path of its file.
+        Writes the value of every custom property the site declares
+        on its root, each color's hex and each role's value written
+        against the properties of the colors and roles it names, as in
+        `var(--tm-toronto)`.
         """
-        return {path: emblem.hexes(
-            self.colors
-        ) for path, emblem in self.emblems.items()}
+        return self.colors | {
+            name: role.switched(lambda color, _: f"var(--tm-{color})")
+            for name, role in self.roles.every.items()
+        }
 
     @property
     def purposes(self) -> dict[str, str]:
@@ -1075,21 +1108,6 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     @computed_field
     @property
-    def properties(self) -> dict[str, str]:
-        """
-        Writes the value of every custom property the site declares
-        on its root, each color's hex and each role's value written
-        against the properties of the colors and roles it names, as in
-        `var(--tm-toronto)`. The dump carries it, so the site prints each
-        one.
-        """
-        return self.colors | {
-            name: role.switched(lambda color, _: f"var(--tm-{color})")
-            for name, role in self.roles.every.items()
-        }
-
-    @computed_field
-    @property
     def ramp_steps(self) -> dict[str, Rung]:
         """
         Gathers every ramp step under the token `token` gives it, beside the
@@ -1209,6 +1227,13 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             for scheme in SCHEMES
         }
 
+    def sheet(self, path: str) -> str:
+        """
+        Writes the stylesheet the mark filed under `path` opens on, in the
+        palette's own colors.
+        """
+        return self.emblems[path].sheet(self.colors)
+
     @classmethod
     def shipped(cls) -> Self:
         """
@@ -1263,9 +1288,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
                 "toronto": Color(
                     hex     = "#5069ad",
-                    purpose = "The lead color, on the monogram, the buttons, and "
-                    "the badges under both schemes, and on a link under the "
-                    "light one"
+                    purpose = "The lead color, on the monogram in the logo and the "
+                    "title and on the title's water, on the favicon's monogram under "
+                    "the light scheme, on the touch icon's square, on the buttons and "
+                    "the badges under both schemes, and on a link under the light one"
                 ),
 
                 "ube": Color(
@@ -1287,8 +1313,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             },
             emblems = {
                 "docs/assets/logo.svg": Emblem(
-                    carries = "The monogram alone",
-                    colors  = ["toronto"],
+                    carries = "The monogram alone, its ink centered in the file",
+                    fills   = {"m": "toronto"},
                     size    = Sizing(
                         least = 14,
                         most  = 56,
@@ -1300,22 +1326,46 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 ),
 
                 "docs/assets/title.svg": Emblem(
-                    carries = "The name, with the monogram standing in for its m",
-                    colors  = ["toronto", "toronto-haze"],
-                    size    = Sizing(
+                    carries = "The name with the monogram as its m, the monogram on a "
+                    "fine horizon along the foot of its letters above the short dashes "
+                    "its light breaks into on the water, with pale glints among them",
+                    fills = {
+                        "g" : "toronto-pale",
+                        "h" : "toronto",
+                        "m" : "toronto",
+                        "r" : "toronto",
+                        "w" : "toronto-haze"
+                    },
+                    size = Sizing(
                         least = 120,
                         most  = 460,
                         shown = 320,
                         side  = "width"
                     ),
-                    surface = "The front page and the README, and the benchmark disk "
-                    "the team is stamped on, which sets it in the disk's own tones"
+                    surface = "The front page, the README, and the base preview card"
+                ),
+
+                "docs/assets/touch.svg": Emblem(
+                    carries = "The monogram alone in Cararra, centered on a square "
+                    "of Toronto that a phone rounds",
+                    fills = {"k": "toronto", "m": "ground"},
+                    size  = Sizing(
+                        least = 20,
+                        most  = 180,
+                        shown = 32,
+                        side  = "height"
+                    ),
+                    surface = "The home screen of a phone the site is added to and a "
+                    "browser's favorites, as the apple-touch-icon.png the build draws "
+                    "from it at 180 pixels"
                 ),
 
                 "docs/public/favicon.svg": Emblem(
-                    carries = "The monogram centered in a square",
-                    colors  = ["toronto"],
-                    size    = Sizing(
+                    carries = "The monogram alone, centered in a square, in Toronto "
+                    "Pale under a dark color scheme",
+                    dark  = {"m": "toronto-pale"},
+                    fills = {"m": "toronto"},
+                    size  = Sizing(
                         least = 12,
                         most  = 64,
                         shown = 16,
@@ -1342,8 +1392,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "ground": Color(
                     hex     = "#f2f1ee",
                     name    = "Cararra",
-                    purpose = "GMRI's warm white, the light ground, and body text on "
-                    "the dark ground"
+                    purpose = "GMRI's warm white, the light ground, body text on the "
+                    "dark ground, and the touch icon's monogram"
                 ),
 
                 "muted": Color(

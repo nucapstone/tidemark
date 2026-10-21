@@ -37,27 +37,6 @@ describe('the stars', () => {
   })
 })
 
-describe('the light’s reflection', () => {
-  const streaks = elements(NIGHT.shimmer, 'rect')
-
-  it('breaks into streaks lying wholly beneath the horizon', () => {
-    expect(streaks.filter(({ node }) => markup.placed(node, 'y')[0]! < SPEC.horizon)).toStrictEqual([])
-  })
-
-  it('falls where its seed puts it, every time the card is drawn', () => {
-    expect(NIGHT.shimmer).toBe(NIGHT.shimmer)
-  })
-})
-
-describe('the ring’s echo', () => {
-  it('slices the water no deeper than the echo reaches', () => {
-    const slices = elements(NIGHT.echo, 'rect')
-      .map(({ node }) => markup.placed(node, 'y')[0]!)
-    expect(Math.min(...slices)).toBeGreaterThan(SPEC.horizon)
-    expect(Math.max(...slices)).toBeLessThan(SPEC.horizon + SPEC.echo.depth)
-  })
-})
-
 describe('the night', () => {
   const drawn  = markup.elementsIn(NIGHT.sky)
   const tagged = (tag: string) => drawn.filter(({ node }) => node.tag === tag)

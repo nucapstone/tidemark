@@ -24,7 +24,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 |---|---|---|
 | Research code, tests, figures, the site, the infrastructure | The repository | *As issues land* |
 | Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
-| The monogram source, the Young Serif file, and the script that renders the marks | The parent-level `docs/identity/` | *Never as themselves, only as the SVG files they render under the repository's `docs/assets/`, whereas the faces a chart is drawn in ship with the package under `src/tidemark/figures/fonts/` beside their licenses* |
+| The traced monogram as it was supplied | The parent-level `docs/identity/` | *Never as itself, only as the cut outline `src/tidemark/identity/monogram.svg`, which `tidemark.identity.marks` draws every mark from and `docs:render` writes under `docs/assets/` and `docs/public/`, whereas the faces a chart and the title are set in ship with the package under `src/tidemark/figures/fonts/` beside their licenses* |
 | The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
 | The source of the board a session publishes for each visual decision, per `.claude/docs/docs-site.md` → A Board of Takes | The parent-level `docs/boards/` | *Never as itself, only as the take the user picks, built into the page or the widget it shapes* |
 
@@ -302,7 +302,7 @@ tidemark/
 ├── docs/
 │   ├── unfiled/                  Issue specs staged for the user's review before /file files them
 │   ├── papers/                   The PDF of each study in the bibliography, named for its BibTeX key
-│   ├── identity/                 The monogram source, the Young Serif file, and the script that renders the marks
+│   ├── identity/                 The traced monogram the cut outline under src/tidemark/identity/ comes from
 │   ├── boards/                   The source of the board a session publishes for each visual decision
 │   └── class/                    Class-facilitative material that never enters the repository
 └── worktrees/
@@ -363,7 +363,8 @@ Each worktree is the repository:
 │                                 manifest's license expression names ahead of the OFL-1.1 the
 │                                 shipped faces carry
 ├── .gitattributes                Checks every text file out with LF line endings on every platform,
-│                                 and marks each lockfile generated so a diff collapses it
+│                                 and marks each lockfile and the Stylelint baseline generated so a
+│                                 diff collapses it
 ├── .gitignore                    Every cache, .venv, data/ past .gitkeep, and a !.claude/ negation
 ├── .claude/
 │   ├── CLAUDE.md                 You are here, loaded into every session as the project
@@ -394,15 +395,15 @@ Each worktree is the repository:
 │   │                             that a hook.sh from another checkout calls and the hooks:sweep
 │   │                             task /cleanup runs
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
-│   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · swot) · login/
-│                                 (aviso · earthdata) · pack · schedule), docs/ (render), gha/
-│                                 (attach · cut · lint · place · prune · reuse · roll · summarize ·
-│                                 sync/ (labels · rulesets), beside task_io.py, holding the input
-│                                 and output the GitHub tasks share), lock/ (check · lift · sync),
-│                                 py/ (collect · cover · format · lint · test), repo/ (audit · bump
-│                                 · tally · verify), site/ (build · cover · draw · install ·
-│                                 linkcheck · lint · proof · scour · serve · test · typecheck),
-│                                 workspace/ (link)
+│   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · geoid · gnss ·
+│                                 swot) · login/ (aviso · earthdata) · pack · schedule), docs/
+│                                 (render), gha/ (attach · cut · lint · place · prune · reuse ·
+│                                 roll · summarize · sync/ (labels · rulesets), beside task_io.py,
+│                                 holding the input and output the GitHub tasks share), lock/
+│                                 (check · lift · sync), py/ (collect · cover · format · lint ·
+│                                 test), repo/ (audit · bump · tally · verify), site/ (build ·
+│                                 cover · draw · install · linkcheck · lint · proof · scour · serve
+│                                 · test · typecheck · weigh), workspace/ (link)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             data.yml (🌊 Data), pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -462,11 +463,13 @@ Each worktree is the repository:
 │   │                             site, data/ holding the coastline built once by hand, and shared/
 │   │                             with one folder per feature, with theme/
 │   │                             extending the default theme with the palette, the typefaces, the
-│   │                             controls/ a widget builds on, and components/ in one folder per
-│   │                             page or feature, tests/ mirroring all of it, and every tool's own
+│   │                             controls/ a widget builds on, components/ in one folder per page
+│   │                             or feature, and tailwind/ holding the sheet the utilities are
+│   │                             built from, tests/ mirroring all of it, and every tool's own
 │   │                             configuration (tsconfig.json · vitest.config.ts · knip.ts ·
-│   │                             .oxlintrc.json)
-│   ├── assets/                   logo.svg, title.svg, and badges/ (python · coverage · docs)
+│   │                             .oxlintrc.json · .stylelintrc.json · stylelint-suppressions.json ·
+│   │                             .size-limit.json)
+│   ├── assets/                   logo.svg, title.svg, touch.svg, and badges/ (python · coverage · docs)
 │   └── public/                   favicon.svg beside the generated coverage.json and
 │                                 coverage-history.json, each copied verbatim to the root of the
 │                                 deployment
@@ -478,7 +481,8 @@ Each worktree is the repository:
 │                                 pandera schema for each table it writes, and exceptions.py each
 │                                 exception it raises. Within it, identity/ holds the palette, the
 │                                 one declaration of every color and of the role each takes under
-│                                 each scheme, which docs:render writes out for the site, beside the
+│                                 each scheme, beside every other design value the site and the
+│                                 charts read, which docs:render writes out for the site, and the
 │                                 styles every command prints in the terminal, citations/
 │                                 holds the footnote definition each study in docs/references.bib
 │                                 takes, docs/ holds the kinds of file docs:render writes and the
@@ -492,7 +496,8 @@ Each worktree is the repository:
 │                                 fixtures/ beside it
 └── .cache/                       Every tool's cache, gitignored: pytest, coverage for both suites,
                                   prose, pycache, matplotlib, the hooks' advisory ledger, bun,
-                                  vitepress, and vitest
+                                  vitepress, vitest, and stylelint, the lint baseline the base
+                                  commit holds
 ```
 
 ---
@@ -524,7 +529,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | **Alias** | **Task** | **What It Does** |
 |---|---|---|
 | `mise audit` | `repo:audit` | Pin parity, the label registry and its colors, the marks' fills, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task or a script under `.mise/bin/` invokes, locked against `uv.lock` or read from a script's inline metadata |
-| `mise bump` | `repo:bump` | Moves `[project].version` to the next minor release through `uv version --bump minor`, which writes the same version into `uv.lock` and reinstalls the package |
+| `mise bump` | `repo:bump` | Moves `[project].version` to the next minor release through `uv version --bump minor`, to the next major release under `-- --major`, or to the next patch release under `-- --patch`, each writing the same version into `uv.lock` and reinstalling the package |
 | `mise collect` | `py:collect` | Prints the name of every test the suite collects in sorted order, a list the build records before each round and compares against afterward, forwarding any further arguments to `pytest` |
 | `mise cover` | `py:cover` | The suite under coverage, failing below the 95% `fail_under` threshold, writing the HTML report and the JSON summary under `.cache/coverage/py`, and forwarding any further arguments |
 | `mise format` | `py:format` | `prose format` over the paths `py:lint` reads, forwarding flags such as `--diff` |
@@ -534,35 +539,38 @@ Building tasks is part of development, so an operation run by hand more than onc
 | `mise relock` | `lock:sync` | Re-resolves every lockfile against its manifest, `uv.lock` and each script's lockfile through `uv lock --no-locked`, which lifts the `UV_LOCKED` the `[env]` block sets, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `mise tally` | `repo:tally` | Prints the pooled total of both suites' last coverage runs as the whole number the README badge reads, and under `-- --publish-to <directory>` writes it into `coverage.json` there beside `coverage-history.json`, the recent totals read back from the deployed site with this workflow run's added. Under `-- --reused <directory>` it reads a suite's totals from the report `gha:reuse` unpacked there instead, refusing any count that is not a whole number no smaller than zero |
 | `mise test` | `py:test` | `pytest` through `.mise/bin/pytest`, forwarding any further arguments |
-| `mise verify` | `repo:verify` | Every check a pull request runs, depending on `gha:lint`, `lock:check`, `py:lint`, `py:cover`, `repo:audit`, and the site's `site:build`, `site:cover`, `site:scour`, `site:linkcheck`, `site:lint`, `site:proof`, and `site:typecheck` |
+| `mise verify` | `repo:verify` | Every check a pull request runs, depending on `gha:lint`, `lock:check`, `py:lint`, `py:cover`, `repo:audit`, and the site's `site:build`, `site:cover`, `site:scour`, `site:linkcheck`, `site:lint`, `site:proof`, `site:typecheck`, and `site:weigh` |
 | | `data:browse` | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, with the settings and the revision of the code that computed each run, forwarding flags such as `--port` and stopping with a message when no run is recorded yet |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:fetch:gauges` | `tidemark fetch gauges`, which fetches what each gauge's water level series lacks into `data/gauges/`, from its first reading to now, a NOAA station's first seeded with each month it lacks from the newest release the repository has published, then from NOAA's CO-OPS Data API a month at a time on its station datum, every month of every station at once, each refused request sent again once its host reopens, at the pace that host's refusals set, first naming about how long those months take where a station holds none, records another request, or is still operated with its newest reading more than a week old, or under `--refresh`, and every other gauge's from the NERACOOS ERDDAP, in one directory per gauge holding a file per range fetched, where naming gauges after `--` fetches those alone and `-- --refresh` fetches each whole series again |
+| | `data:fetch:geoid` | `tidemark fetch geoid`, which downloads the GEOID18 grid NGS publishes, as PROJ's CDN serves it, into `data/geoid/` where that directory does not hold it yet, keeping it only once its SHA-256 digest matches the one PROJ's catalog records |
+| | `data:fetch:gnss` | `tidemark fetch gnss`, which downloads the Nevada Geodetic Laboratory's table of MIDAS velocities in the IGS20 frame into `data/gnss/` where that directory does not hold it yet, recording the day NGL wrote it, and under `-- --refresh` replaces it with NGL's newest |
 | | `data:fetch:swot` | `tidemark fetch swot`, which lists every SWOT pass within reach of a gauge from the first the collection holds to the newest, seeds each Expert and Unsmoothed pass `data/swot/` lacks from the newest release the repository has published, never a Level 3 pass, requests the variables its tables read on the lines and the pixels within reach of a gauge of each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, many at once, in the Expert file and then the Unsmoothed file, downloads whole from PO.DAAC's archive and cuts each pass the service does not serve, and writes each file's table of samples beside its passes. Naming `l3` fetches AVISO's Level 3 Unsmoothed passes through its DAP2 service instead, and `l2 l3` both, asking first wherever the passes missing come to a gigabyte, which `--yes` answers ahead of time, and refusing to write where a file provider such as iCloud Drive syncs `data/` |
 | | `data:login:aviso` | `tidemark login aviso`, the one-time AVISO+ login for the SWOT Level 3 products, which checks the username and password typed at its prompt against AVISO's THREDDS server and saves them to `~/.netrc` beside the Earthdata entry |
 | | `data:login:earthdata` | `tidemark login earthdata`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | | `data:pack` | `tidemark pack`, which packs what each source's fetch keeps under `data/` into the Zstandard tar a release carries for it, one tar each for the NOAA stations, the gauges the NERACOOS ERDDAP serves, and each SWOT Level 2 file, never a Level 3 pass, in `data/packs/`, or only the tars named after `--`, writing a tar of 2 GiB or more across numbered pieces each under that size |
 | | `data:schedule` | `tidemark schedule`, which rebuilds the pass schedule under `src/tidemark/swot/`, one Parquet file for each table the schedule's steps compute from the passes `data/swot/` holds, and under `-- --check` reports each table a rebuild would read differently without writing |
-| `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the data the project keeps and the columns of each of its tables, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also rewrites the footnote definitions of every tracked Markdown file that cites a study in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
+| `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the data the project keeps and the columns of each of its tables, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also rewrites the footnote definitions of every tracked Markdown file that cites a study in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike, leaving out one `.gitattributes` marks generated, which a tool writes whole. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which builds `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
 | | `site:cover` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, and writing the HTML report and the JSON summary under `.cache/coverage/site` whether or not a test failed |
 | `mise draw` | `site:draw` | Writes each drawing a page embeds to `docs/pages/figures/` from the module that draws it, which the site's suite pins so a hand edit fails |
 | | `site:install` | `bun install --frozen-lockfile --ignore-scripts` followed by `bun prune`, which removes from `docs/node_modules` a package `docs/bun.lock` no longer names, the pair every other `site` task depends on |
 | `mise linkcheck` | `site:linkcheck` | lychee over the built site with no network, checking every link, asset, and heading fragment against the files the build wrote, which covers what `site:build`'s own check leaves out, and under `--online` every external address as well |
-| | `site:lint` | Oxlint over the site's TypeScript, with its correctness, pedantic, performance, and suspicious categories all denied, as annotations on the changed line under GitHub Actions |
-| `mise proof` | `site:proof` | Reads the built site and holds every drawing in it to the sheet the build serves beside it, failing where a mark reaches a page the sheet never paints |
-| `mise scour` | `site:scour` | knip over the site, reporting an unused file, export, or dependency and an import cycle, where `docs/.vitepress/knip.ts` names the tools a site task runs from `node_modules/.bin` that no file imports |
+| | `site:lint` | Oxlint over the site's TypeScript, with its correctness, pedantic, performance, and suspicious categories all denied and the Tailwind classes it sets read through `eslint-plugin-better-tailwindcss`, as annotations on the changed line under GitHub Actions, then Stylelint over the site's stylesheets against the baseline `docs/.vitepress/stylelint-suppressions.json` holds at the commit the branch leaves `main` at, failing on any problem past it, and again against the branch's own copy, which it writes afresh and fails on where it shrank uncommitted, each problem an annotation under GitHub Actions through `@csstools/stylelint-formatter-github` |
+| `mise proof` | `site:proof` | Reads the built site and holds every drawing in it to the sheet the build serves beside it, failing where a mark reaches a page the sheet never paints, and holds every rule of the built sheet outside its legacy layer, every style block a built page carries, and every style it sets on an element to the declared values, failing on a length, a time, a curve, or a color no `--tm-*` value supplies, a length that places or sizes a box in a style left out |
+| `mise scour` | `site:scour` | knip over the site, reporting an unused file, export, or dependency and an import cycle, where `docs/.vitepress/knip.ts` points knip's plugins at the configurations kept under `docs/.vitepress/` and names the face packages only a generated sheet imports |
 | `mise serve` | `site:serve` | The VitePress dev server over `docs/`, which reloads a page as it is edited |
 | | `site:test` | The site's Vitest suite, forwarding any further arguments |
 | `mise typecheck` | `site:typecheck` | `tsc` over the site's TypeScript under the strict settings `@vue/tsconfig` sets, refusing a single-file component it cannot read |
+| `mise weigh` | `site:weigh` | size-limit over the built site's JavaScript and CSS, brotlied, failing where either grows past the budget `docs/.vitepress/.size-limit.json` sets |
 | | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, a banned word, and a Key Changes bullet that only supports another, and holds a draft opening on frontmatter to the checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes names, declared inline in `.mise/config.toml` beside the hook task |
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, each run by the runner's own `python3`, and the workflow step summary, written through `uv run --exact --locked --script` against `summarize.py.lock` from the templates under `.github/scripts/summaries/` |
 | | `gha:attach` | Attaches each tar a directory holds to the draft release of a version where the draft does not carry it yet, run by the runner's own `python3` in the `🌊 Data` workflow |
 | | `gha:lint` | zizmor over the workflows and the composite action under `.github/`, failing on any finding, as annotations under GitHub Actions, and running its online audits wherever `GH_TOKEN`, `GITHUB_TOKEN`, or `ZIZMOR_GITHUB_TOKEN` holds a token, as the step running each `🌊 CI` row's command sets the last |
 | | `gha:reuse` | Unpacks each named coverage report a run of the deployed tree attached into a directory named for the report under `--into`, and emits each report's address as a workflow step output named for it. The runs it reads are the newest of each workflow on the head of the pull request that merged `COMMIT`, wherever that run succeeded on the same tree |
 | | `gha:place` | Places every open issue and pull request that carries no milestone in the one open milestone, and under `-- --dry-run` prints each one and places none |
-| | `gha:roll` | Runs the `🌊 Data` workflow on the draft of the open milestone of the lowest version wherever the draft lacks a tar, watching the run and asking before publishing without them where it fails, then publishes that draft, opens the next minor release's milestone due a week after it or on the date `-- --due` gives, moves every open issue and pull request into it, and closes the released milestone, each milestone taking the description in the file `--opening` or `--closing` names once `drafts:lint` passes it. A file not yet written is written from the released milestone's description and the run sends nothing, a run that stopped partway finishes on the next, and under `-- --dry-run` it prints those changes and sends none |
+| | `gha:roll` | Runs the `🌊 Data` workflow on the draft of the open milestone of the lowest version wherever the draft lacks a tar, watching the run and asking before publishing without them where it fails, then publishes that draft, opens the next minor release's milestone, or the one `-- --next` names for a later release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one or on the date `-- --due` gives, moves every open issue and pull request into it, and closes the released milestone, each milestone taking the description in the file `--opening` or `--closing` names once `drafts:lint` passes it. A file not yet written is written from the released milestone's description and the run sends nothing, a run that stopped partway finishes on the next, and under `-- --dry-run` it prints those changes and sends none |
 | | `gha:sync:labels`, `gha:sync:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |
 | | `hooks:sweep` | Clears the scratch one issue's sessions left under `/tmp` whatever its age, keeping an entry still in use or one a spec under the parent-level `docs/unfiled/` names, declared inline in `.mise/config.toml` and run by `/cleanup` once the issue's pull request merges |

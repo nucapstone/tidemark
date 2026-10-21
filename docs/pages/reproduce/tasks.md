@@ -22,6 +22,8 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:catalog` | `data:catalog` | *Rebuild the station catalog from the services that publish the gauge metadata* |
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
 | `mise run data:fetch:gauges` | `data:fetch:gauges` | *Seed the NOAA stations from the newest release, then fetch what each gauge's water level series lacks from the NERACOOS ERDDAP or NOAA's CO-OPS Data API into `data/gauges/`, or only the gauges named after `--`* |
+| `mise run data:fetch:geoid` | `data:fetch:geoid` | *Fetch the GEOID18 grid NGS publishes, as PROJ's CDN serves it, into `data/geoid/`* |
+| `mise run data:fetch:gnss` | `data:fetch:gnss` | *Fetch the Nevada Geodetic Laboratory's table of GNSS station velocities into `data/gnss/`, or the newest under `-- --refresh`* |
 | `mise run data:fetch:swot` | `data:fetch:swot` | *Seed each SWOT file from the newest release, then fetch every SWOT pass within reach of a gauge into `data/swot/`, PO.DAAC's Level 2 Expert and Unsmoothed files and, for `l3`, AVISO's Level 3 Unsmoothed product, beside each file's table of samples* |
 | `mise run data:login:aviso` | `data:login:aviso` | *Log in to AVISO+ once, saving a login typed at the prompt to `~/.netrc` beside the Earthdata one* |
 | `mise run data:login:earthdata` | `data:login:earthdata` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
@@ -38,7 +40,7 @@ The `docs:` group rewrites every region a page takes from a declaration the repo
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise render` | `docs:render` | *Render each page's tables and footnotes from the declarations* |
+| `mise render` | `docs:render` | *Render the tables, footnotes, and marks the declarations describe* |
 
 <!-- /tidemark-tasks-docs -->
 
@@ -96,7 +98,7 @@ The `py:` group is the inner loop, covering the Python test suite and the format
 
 ### Repository
 
-The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release, where `repo:audit` checks [the invariants no other gate covers](gates.md#the-declarations-agree) and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml` and `uv.lock` through [`uv version --bump minor`](https://docs.astral.sh/uv/reference/cli/#uv-version).
+The `repo:` group holds the gates, the coverage total, and the version bump that starts each week's release, where `repo:audit` checks [the invariants no other gate covers](gates.md#the-declarations-agree) and `repo:verify` runs locally what GitHub Actions runs on a pull request. `repo:bump` writes the next minor version (*`0.2.0` to `0.3.0`*) into `pyproject.toml` and `uv.lock` through [`uv version --bump minor`](https://docs.astral.sh/uv/reference/cli/#uv-version), the next major version (*`0.5.0` to `1.0.0`*) through `uv version --bump major` under `--major`, or the next patch version (*`1.0.0` to `1.0.1`*) through `uv version --bump patch` under `--patch`.
 
 <!-- tidemark-tasks-repo -->
 
@@ -122,12 +124,13 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/ from the module that draws it* |
 | `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
 | `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
-| `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint`, as annotations under GitHub Actions* |
-| `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it* |
+| `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline the base commit holds them to, as annotations under GitHub Actions* |
+| `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it, and the built sheet and every style a page sets for a length, a time, a curve, or a color no declared value supplies* |
 | `mise scour` | `site:scour` | *Scour the site for unused files, exports, and dependencies and for import cycles* |
 | `mise serve` | `site:serve` | *Serve docs/ with hot reloading for local editing* |
 | `mise run site:test` | `site:test` | *Run the site suite with `vitest`, forwarding any further arguments* |
 | `mise typecheck` | `site:typecheck` | *Type-check the site's TypeScript with `tsc`, refusing a single-file component* |
+| `mise weigh` | `site:weigh` | *Weigh the built site's JavaScript and CSS against the budget they are held to* |
 
 <!-- /tidemark-tasks-site -->
 

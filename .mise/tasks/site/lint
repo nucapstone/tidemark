@@ -1,12 +1,45 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["site:install"]
-#MISE description = "Lint the site's TypeScript and Vue with `oxlint`, as annotations under GitHub Actions"
+#MISE description = "Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline the base commit holds them to, as annotations under GitHub Actions"
 
 format=default
-[[ -z "${GITHUB_ACTIONS:-}" ]] || format=github
+reporter=--formatter=string
+if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+  format=github
+  reporter=--custom-formatter=docs/node_modules/@csstools/stylelint-formatter-github/index.mjs
+fi
+baseline=docs/.vitepress/stylelint-suppressions.json
+held=.cache/stylelint/base-suppressions.json
+sheets='docs/.vitepress/{lib,theme}/**/*.css'
+
+if git rev-parse --verify --quiet origin/main > /dev/null; then
+  base=$(git merge-base HEAD origin/main)
+else
+  base=HEAD^1
+fi
+
+export NODE_OPTIONS="--disable-warning=ExperimentalWarning"
 
 docs/node_modules/.bin/oxlint \
   --config docs/.vitepress/.oxlintrc.json \
   --format "$format" \
   "$@" \
   docs/.vitepress
+
+mkdir -p "${held%/*}"
+git show "$base:$baseline" > "$held" 2> /dev/null || cp "$baseline" "$held"
+docs/node_modules/.bin/stylelint \
+  --config docs/.vitepress/.stylelintrc.json \
+  "$reporter" \
+  --suppress-location "$held" \
+  "$sheets"
+docs/node_modules/.bin/stylelint \
+  --config docs/.vitepress/.stylelintrc.json \
+  "$reporter" \
+  --suppress \
+  --suppress-location "$baseline" \
+  "$sheets"
+git diff --exit-code -- "$baseline" || {
+  echo "The sheets carry fewer problems than $baseline held, so commit it as the lint rewrote it" >&2
+  exit 1
+}

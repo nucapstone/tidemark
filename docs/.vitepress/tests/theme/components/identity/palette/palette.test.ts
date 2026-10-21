@@ -166,7 +166,7 @@ describe('the palette’s bar', () => {
       .trigger('click')
     expect(widget.findAll('.tm-palette-tick:not(.tm-palette-gone)')).toHaveLength(palette.LADDERS.celadon.length)
     expect(widget.findAll('.tm-palette-root')).toHaveLength(1)
-    expect(widget.get('.tm-palette-rule').attributes('style')).toContain(palette.PALETTE.celadon)
+    expect(widget.get('.tm-palette-rule').attributes('style')).toContain(palette.swatch('celadon'))
   })
 
   test('holds the knot and the ticks still as the page lays the bar out anew', async () => {

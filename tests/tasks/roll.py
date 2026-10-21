@@ -10,11 +10,11 @@ task sends GitHub reads as a diff.
 from collections.abc   import Callable
 from common.hooks      import ROOT
 from common.tasks      import Lister, TaskLoader, transcribed
-from datetime          import date
 from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
+from re                import escape
 from subprocess        import CalledProcessError, DEVNULL, run
 from syrupy.assertion  import SnapshotAssertion
 from task_io           import GhCall
@@ -23,6 +23,7 @@ from types             import ModuleType
 from tidemark.storage.releases import Pack, Release
 
 type Answerer = Callable[..., list[str]]
+type Roller   = Callable[..., None]
 ATTACHED      = tuple(pack.asset for pack in Pack)
 ITEMS         = [99, 64]
 NEXT          = {
@@ -164,6 +165,29 @@ def roll(load_task: TaskLoader) -> ModuleType:
 
 
 @fixture
+def rolled(descriptions: dict[str, Path], roll: ModuleType) -> Roller:
+    """
+    Runs the rollover's command line over the two description files.
+
+    Returns:
+        A function that runs it with the words it is given ahead of each
+        description file's option, without the exit cyclopts makes once the
+        command returns.
+    """
+
+    def launch(*words: str):
+        """
+        Runs the rollover's command line with `words`.
+        """
+        roll.app(
+            [*words, *(f"--{option}={path}" for option, path in descriptions.items())],
+            result_action = "return_value"
+        )
+
+    return launch
+
+
+@fixture
 def sent(answered: Answerer, request: FixtureRequest) -> list[str]:
     """
     Registers every answer `answered` gives, from the state a case hands
@@ -176,10 +200,9 @@ def sent(answered: Answerer, request: FixtureRequest) -> list[str]:
 
 
 def test_a_due_date_github_reads_as_another_day_stops_before_anything_moves(
-    answered     : Answerer,
-    descriptions : dict[str, Path],
-    fp           : FakeProcess,
-    roll         : ModuleType
+    answered : Answerer,
+    fp       : FakeProcess,
+    rolled   : Roller
 ):
     """
     Asserts that the rollover moves no item and closes nothing where GitHub
@@ -188,30 +211,30 @@ def test_a_due_date_github_reads_as_another_day_stops_before_anything_moves(
     answered(due_on="2026-10-21T00:00:00Z")
 
     with raises(SystemExit, match="as 2026-10-21 rather than 2026-10-22"):
-        roll.main(**descriptions)
+        rolled()
 
     assert not any("PATCH" in command for command in fp.calls)
 
 
 @mark.parametrize(
-    "sent, dry_run",
+    "sent, words",
     [
-        param({}, False, id="sent"),
-        param({"attached": ()}, False, id="attaching"),
-        param({}, True, id="dry-run"),
-        param({"releases": (False,)}, False, id="published"),
-        param(RESUMED, False, id="opened"),
-        param(RESUMED | {"moved": tuple(ITEMS)}, False, id="closing")
+        param({}, [], id="sent"),
+        param({"attached": ()}, [], id="attaching"),
+        param({}, ["--dry-run"], id="dry-run"),
+        param({"releases": (False,)}, [], id="published"),
+        param(RESUMED, [], id="opened"),
+        param(RESUMED | {"moved": tuple(ITEMS)}, [], id="closing"),
+        param({}, ["--next", "1.0"], id="next")
     ],
     indirect = ["sent"]
 )
 def test_the_rollover_sends_the_gh_commands_its_snapshot_holds(
-    descriptions : dict[str, Path],
-    dry_run      : bool,
-    fp           : FakeProcess,
-    roll         : ModuleType,
-    sent         : list[str],
-    snapshot     : SnapshotAssertion
+    fp       : FakeProcess,
+    rolled   : Roller,
+    sent     : list[str],
+    snapshot : SnapshotAssertion,
+    words    : list[str]
 ):
     """
     Asserts that the rollover sends exactly the commands its snapshot holds,
@@ -221,21 +244,21 @@ def test_the_rollover_sends_the_gh_commands_its_snapshot_holds(
     writes its tag from and watched where the draft lacks a tar, the draft
     published, the milestone opened at noon UTC a week after the released
     one's due date, each item moved into it by number, and the released
-    milestone closed by number, as well as a dry run's reads alone and a
-    second run that skips each step an earlier run took, whether it stopped
-    after publishing, after opening the next milestone and moving one item,
-    or after moving every item.
+    milestone closed by number, as well as a dry run's reads alone, a second
+    run that skips each step an earlier run took, whether it stopped after
+    publishing, after opening the next milestone and moving one item, or
+    after moving every item, and the milestone `--next` names opened in
+    place of the next minor release's.
     """
-    roll.main(**descriptions, dry_run=dry_run)
+    rolled(*words)
 
     assert transcribed(fp.calls, sent) == snapshot
 
 
 def test_a_milestone_github_refuses_to_open_moves_nothing(
-    answered     : Answerer,
-    descriptions : dict[str, Path],
-    fp           : FakeProcess,
-    roll         : ModuleType
+    answered : Answerer,
+    fp       : FakeProcess,
+    rolled   : Roller
 ):
     """
     Asserts that a milestone GitHub refuses to open, as one already opened
@@ -247,48 +270,86 @@ def test_a_milestone_github_refuses_to_open_moves_nothing(
     answered()
 
     with raises(CalledProcessError):
-        roll.main(**descriptions)
+        rolled()
 
     assert not any("PATCH" in command for command in fp.calls)
 
 
 @mark.parametrize(
-    "state, refusal",
+    "state, words, refusal",
     [
-        param({"milestones": ()}, "No milestone is open", id="none-open"),
-        param({"releases": ()}, "No release carries 0.4.0", id="no-release"),
+        param({"milestones": ()}, [], "No milestone is open", id="none-open"),
+        param({"releases": ()}, [], "No release carries 0.4.0", id="no-release"),
         param(
             {"milestones": (RELEASED | {"due_on": None},)},
+            [],
             "Milestone 0.4 has no due date",
             id = "undated"
         ),
         param(
             {"milestones": (RELEASED, NEXT | {"due_on": "2026-10-29T00:00:00Z"})},
+            [],
             "Milestone 0.5 is open due 2026-10-29 rather than 2026-10-22",
             id = "opened-another-day"
+        ),
+        *(
+            param(
+                {},
+                ["--next", title],
+                f"--next {escape(title)} names no later version than milestone 0.4",
+                id = f"next-{title}"
+            )
+            for title in ["0.3", "0.4", "0.4.0"]
+        ),
+        *(
+            param(
+                {},
+                ["--next", title],
+                f"--next {escape(title)} is not a major and a minor version, such as "
+                "1.0, or one with a patch as well, such as 1.0.1",
+                id = f"next-{title}"
+            )
+            for title in ["1", "1.0rc1", "1.0.post1", "1.0+local", "1.0.0.0"]
         )
     ]
 )
-def test_a_rollover_without_a_release_or_a_date_sends_nothing(
-    answered     : Answerer,
-    descriptions : dict[str, Path],
-    fp           : FakeProcess,
-    refusal      : str,
-    roll         : ModuleType,
-    state        : dict
+def test_a_rollover_without_a_release_a_date_or_a_later_milestone_sends_nothing(
+    answered : Answerer,
+    fp       : FakeProcess,
+    refusal  : str,
+    rolled   : Roller,
+    state    : dict,
+    words    : list[str]
 ):
     """
-    Asserts that the rollover sends no write where no milestone is open,
-    no release carries the released milestone's version, the next milestone
-    has no date, or the next milestone an earlier run opened is due on a day
-    other than the one this run would give it.
+    Asserts that the rollover sends no write where no milestone is open, no
+    release carries the released milestone's version, the next milestone has
+    no date, the next milestone an earlier run opened is due on a day other
+    than the one this run would give it, or `--next` names a version no
+    later than the released milestone's or takes a form other than a major
+    and a minor version or one with a patch as well.
     """
     answered(**state)
 
     with raises(SystemExit, match=refusal):
-        roll.main(**descriptions)
+        rolled(*words)
 
     assert not writes(fp.calls)
+
+
+@mark.usefixtures("sent")
+def test_the_next_milestone_takes_its_title_as_one_word(rolled: Roller):
+    """
+    Asserts that `--next` reads the title as one word rather than as the
+    keys of `Version`'s constructor, so `--next.version` stops the rollover
+    with the status 2 cyclopts gives a usage error. The run is a dry run
+    with every `gh` command answered, so a parse that accepted it would
+    print its plan and send nothing.
+    """
+    with raises(SystemExit) as stopped:
+        rolled("--dry-run", "--next.version", "1.0")
+
+    assert stopped.value.code == 2
 
 
 @mark.parametrize("option", ["closing", "opening"])
@@ -305,7 +366,7 @@ def test_a_description_the_lint_fails_or_that_holds_nothing_sends_nothing(
     descriptions : dict[str, Path],
     fp           : FakeProcess,
     option       : str,
-    roll         : ModuleType,
+    rolled       : Roller,
     text         : str
 ):
     """
@@ -316,7 +377,7 @@ def test_a_description_the_lint_fails_or_that_holds_nothing_sends_nothing(
     descriptions[option].write_text(text, encoding="utf-8")
 
     with raises(SystemExit, match="fails drafts:lint or holds no text"):
-        roll.main(**descriptions)
+        rolled()
 
     assert not writes(fp.calls)
 
@@ -334,7 +395,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
     descriptions : dict[str, Path],
     fp           : FakeProcess,
     missing      : tuple[str, ...],
-    roll         : ModuleType
+    rolled       : Roller
 ):
     """
     Asserts that each description file that does not exist yet is written
@@ -346,7 +407,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
         descriptions[option].unlink()
 
     with raises(SystemExit, match="Wrote milestone 0.4's description into"):
-        roll.main(**descriptions)
+        rolled()
 
     assert (
         {option: path.read_text(
@@ -363,11 +424,11 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
 
 
 @mark.parametrize(
-    "state, due, plan",
+    "state, words, plan",
     [
         param(
             {},
-            None,
+            [],
             [
                 "publish 0.4.0", "open 0.5, due 2026-10-22, with {opening}",
                 "move 2 open issues and pull requests into 0.5: #99, #64",
@@ -377,7 +438,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
         ),
         param(
             {},
-            date(2026, 10, 29),
+            ["--due", "2026-10-29"],
             [
                 "publish 0.4.0", "open 0.5, due 2026-10-29, with {opening}",
                 "move 2 open issues and pull requests into 0.5: #99, #64",
@@ -387,7 +448,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
         ),
         param(
             {"milestones": (RELEASED | {"due_on": None},)},
-            date(2026, 10, 29),
+            ["--due", "2026-10-29"],
             [
                 "publish 0.4.0", "open 0.5, due 2026-10-29, with {opening}",
                 "move 2 open issues and pull requests into 0.5: #99, #64",
@@ -397,7 +458,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
         ),
         param(
             RESUMED,
-            None,
+            [],
             [
                 "0.4.0 is published", "0.5 is open as milestone 5, due 2026-10-22",
                 "move 1 open issues and pull requests into 0.5: #64",
@@ -407,7 +468,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
         ),
         param(
             {"attached": ATTACHED[:1]},
-            None,
+            [],
             [
                 "attach erddap.tar.zst, swot-expert.tar.zst, "
                 "swot-l3-unsmoothed.tar.zst, swot-unsmoothed.tar.zst to 0.4.0 through "
@@ -426,7 +487,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
                 ),
                 "full"     : ("swot-unsmoothed.tar.zst.1",)
             },
-            None,
+            [],
             [
                 "publish 0.4.0", "open 0.5, due 2026-10-22, with {opening}",
                 "move 2 open issues and pull requests into 0.5: #99, #64",
@@ -442,7 +503,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
                 ),
                 "full"     : ("swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2")
             },
-            None,
+            [],
             [
                 "attach swot-unsmoothed.tar.zst to 0.4.0 through 🌊 Data on "
                 f"{TARGET}, then publish 0.4.0",
@@ -451,6 +512,52 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
                 "close 0.4 with {closing}"
             ],
             id = "a tar missing its last piece"
+        ),
+        *(
+            param(
+                {},
+                ["--next", given],
+                [
+                    "publish 0.4.0", "open 1.0, due 2026-10-22, with {opening}",
+                    "move 2 open issues and pull requests into 1.0: #99, #64",
+                    "close 0.4 with {closing}"
+                ],
+                id = f"next-{given}"
+            )
+            for given in ["1.0", "1.0.0"]
+        ),
+        param(
+            {},
+            ["--next", "0.10"],
+            [
+                "publish 0.4.0", "open 0.10, due 2026-10-22, with {opening}",
+                "move 2 open issues and pull requests into 0.10: #99, #64",
+                "close 0.4 with {closing}"
+            ],
+            id = "next-two-digit-minor"
+        ),
+        param(
+            {},
+            ["--next", "0.4.1"],
+            [
+                "publish 0.4.0", "open 0.4.1, due 2026-10-22, with {opening}",
+                "move 2 open issues and pull requests into 0.4.1: #99, #64",
+                "close 0.4 with {closing}"
+            ],
+            id = "next-patch"
+        ),
+        *(
+            param(
+                RESUMED | {"milestones": (RELEASED, NEXT | {"title": "1.0"})},
+                ["--next", given],
+                [
+                    "0.4.0 is published", "1.0 is open as milestone 5, due 2026-10-22",
+                    "move 1 open issues and pull requests into 1.0: #64",
+                    "close 0.4 with {closing}"
+                ],
+                id = f"next-{given}-resumed"
+            )
+            for given in ["1.0", "1.0.0"]
         )
     ]
 )
@@ -458,21 +565,24 @@ def test_the_plan_names_each_change_the_rollover_sends(
     answered     : Answerer,
     capsys       : CaptureFixture[str],
     descriptions : dict[str, Path],
-    due          : date | None,
     plan         : list[str],
-    roll         : ModuleType,
-    state        : dict
+    rolled       : Roller,
+    state        : dict,
+    words        : list[str]
 ):
     """
     Asserts that a dry run prints the release it publishes, the milestone
     it opens with its due date and description, the number of each item it
     moves, and the milestone it closes with its description, naming each
-    step an earlier run already took and the date `--due` gives in place
-    of a week after the released one, a released milestone with no due date
-    included.
+    step an earlier run already took, the date `--due` gives in place of
+    a week after the released one, a released milestone with no due date
+    included, and the milestone `--next` names in place of the next minor
+    release's, ordered by version rather than as text, with a patch as well
+    or with a patch of zero left out of its title, an earlier run having
+    opened it or not.
     """
     answered(**state)
-    roll.main(**descriptions, dry_run=True, due=due)
+    rolled("--dry-run", *words)
 
     assert capsys.readouterr().out.splitlines() == [
         line.format(**descriptions) for line in plan
@@ -480,25 +590,28 @@ def test_the_plan_names_each_change_the_rollover_sends(
 
 
 @mark.parametrize(
-    "title, successor",
+    "title, version, successor",
     [
-        param("0.4", "0.5", id="next-minor"),
-        param("0.9", "0.10", id="two-digit-minor"),
-        param("1.0", "1.1", id="next-major-line")
+        param("0.4", "0.4.0", "0.5", id="minor"),
+        param("0.9", "0.9.0", "0.10", id="two-digit-minor"),
+        param("1.0", "1.0.0", "1.1", id="major"),
+        param("1.0.1", "1.0.1", "1.1", id="patch")
     ]
 )
-def test_the_next_milestone_takes_the_next_minor_line(
+def test_a_milestone_names_the_release_it_ships_and_the_next_minor_line(
     roll      : ModuleType,
     successor : str,
-    title     : str
+    title     : str,
+    version   : str
 ):
     """
-    Asserts that the milestone after a released one is named for the next
-    minor release.
+    Asserts that the release a milestone ships is its title padded to
+    three parts, so a title naming a patch ships that patch, and that the
+    milestone after it is named for the next minor release.
     """
-    assert roll.Milestone.model_validate(RELEASED | {"title": title}).successor == (
-        successor
-    )
+    milestone = roll.Milestone.model_validate(RELEASED | {"title": title})
+
+    assert (milestone.version, milestone.successor) == (version, successor)
 
 
 def test_github_naming_no_data_run_stops_before_publishing(
@@ -527,22 +640,32 @@ def test_github_naming_no_data_run_stops_before_publishing(
     assert not writes(fp.calls)
 
 
+@mark.parametrize(
+    "later, released, version",
+    [
+        param("0.10", "0.9", "0.9.0", id="minor"),
+        param("1.0.10", "1.0.9", "1.0.9", id="patch")
+    ]
+)
 def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
-    answered     : Answerer,
-    capsys       : CaptureFixture[str],
-    descriptions : dict[str, Path],
-    listed       : Lister,
-    roll         : ModuleType
+    answered : Answerer,
+    capsys   : CaptureFixture[str],
+    later    : str,
+    listed   : Lister,
+    released : str,
+    rolled   : Roller,
+    version  : str
 ):
     """
     Asserts that the rollover reads the open milestone of the lowest version
-    as the released one, comparing each part of the version as a number,
-    so `0.9` ships ahead of `0.10`. The listing is registered ahead of the
-    defaults, so it is the first answer the task reads.
+    as the released one, comparing each part of the version as a number, so
+    `0.9` ships ahead of `0.10` and `1.0.9` ahead of `1.0.10`, and publishes
+    the release its title pads to three parts. The listing is registered
+    ahead of the defaults, so it is the first answer the task reads.
     """
     listed(
         "milestones",
-        [NEXT | {"number": 10, "title": "0.10"}, RELEASED | {"title": "0.9"}]
+        [NEXT | {"number": 10, "title": later}, RELEASED | {"title": released}]
     )
     listed(
         "releases",
@@ -551,16 +674,16 @@ def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
                 "assets"           : [{"name": name, "size": 1} for name in ATTACHED],
                 "draft"            : True,
                 "html_url"         : "u",
-                "tag_name"         : "0.9.0",
+                "tag_name"         : version,
                 "target_commitish" : "main"
             }
         ]
     )
     answered()
 
-    roll.main(**descriptions, dry_run=True)
+    rolled("--dry-run")
 
-    assert capsys.readouterr().out.splitlines()[0] == "publish 0.9.0"
+    assert capsys.readouterr().out.splitlines()[0] == f"publish {version}"
 
 
 @mark.usefixtures("sent")

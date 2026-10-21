@@ -1,8 +1,10 @@
 """
-Fetches each source's files into its directory under `data/`, one noun per
-source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, and the
-`data:fetch:swot` task runs `tidemark fetch swot`, which keeps PO.DAAC's
-Level 2 Expert and Unsmoothed passes and, for `l3`, AVISO's Level 3 passes.
+Fetches each source's files into its directory under `data/`, one noun
+per source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, the
+`data:fetch:geoid` task runs `tidemark fetch geoid`, the `data:fetch:gnss`
+task runs `tidemark fetch gnss`, and the `data:fetch:swot` task runs
+`tidemark fetch swot`, which keeps PO.DAAC's Level 2 Expert and Unsmoothed
+passes and, for `l3`, AVISO's Level 3 passes.
 """
 
 from collections.abc    import Callable, Iterator, Sized
@@ -29,6 +31,9 @@ from tidemark.gauges.frames      import KEY
 from tidemark.gauges.ranges      import Range
 from tidemark.gauges.schemas     import Fetched
 from tidemark.gauges.series      import CoopsSeries
+from tidemark.geodesy.exceptions import Unverified
+from tidemark.geodesy.geoid      import GeoidGrid
+from tidemark.geodesy.motion     import MidasTable
 from tidemark.identity.logs      import pool
 from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented, indented
 from tidemark.identity.terminal  import relative
@@ -64,6 +69,43 @@ def awaited[T](
     except (ArrowInvalid, RequestException) as error:
         failed[station] = error
         return None
+
+
+def downloaded(*, fetch: Callable[[], bool], request: GeoidGrid | MidasTable) -> int:
+    """
+    Runs `fetch`, which downloads the one file `request` names, and closes
+    on `Fetched` or `Kept` beside the folder holding it, over the ledger
+    `request` lists.
+
+    Returns:
+        0 on a fetch, or 1 where the server refused the request or answered
+        with bytes whose digest differs, naming the failure beside the link
+        and the task that the source of `request` names.
+    """
+    shown = screen()
+
+    try:
+        fetched = fetch()
+    except (RequestException, Unverified) as error:
+        shown.errors.print(
+            Failure(
+                item = request.holds,
+                link = documented(
+                    f"reproduce/commands#tidemark-fetch-{request.source}"
+                ),
+                problem = str(error),
+                remedy  = f"mise run data:fetch:{request.source}"
+            )
+        )
+        return 1
+
+    shown.closed(
+        sheet = request.ledger,
+        where = request.directory,
+        word  = "Fetched" if fetched else "Kept"
+    )
+
+    return 0
 
 
 def estimated(months: int) -> Notice:
@@ -298,6 +340,70 @@ def gauges(
         return 1
 
     return 0
+
+
+def geoid() -> int:
+    """
+    Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid
+    height NGS publishes for turning a height on the NAD83(2011) ellipsoid
+    into one on NAVD 88.
+
+    Downloads the grid only where `data/geoid/` does not hold it yet, and
+    keeps it only once its SHA-256 digest matches the one PROJ's catalog
+    records.
+
+    Closes on `Fetched` or `Kept` beside the folder holding the grid, over a
+    ledger naming the grid's file and its size, and exits 1 when PROJ's CDN
+    refuses the request or answers with bytes whose digest differs.
+
+    Examples:
+        Fetch the GEOID18 grid:
+
+        ```bash
+        mise run data:fetch:geoid
+        ```
+    """
+    grid = GeoidGrid()
+
+    return downloaded(fetch=grid.fetch, request=grid)
+
+
+def gnss(*, refresh: bool = False) -> int:
+    """
+    Fetches the Nevada Geodetic Laboratory's table of MIDAS velocities
+    in the IGS20 frame into `data/gnss/`, the vertical rate of each GNSS
+    station a gauge reads its land motion from.
+
+    NGL rewrites the table every week, so a fetch keeps the table
+    `data/gnss/` holds and records the day NGL wrote it, downloading the
+    newest only under `--refresh`.
+
+    Closes on `Fetched` or `Kept` beside the folder holding the table, over
+    a ledger naming the table's file, its stations, and the day NGL wrote
+    it, and exits 1 when NGL's server refuses the request.
+
+    Args:
+        refresh: Download the newest table again, replacing the one held.
+
+    Examples:
+        Fetch NGL's table where none is held:
+
+        ```bash
+        mise run data:fetch:gnss
+        ```
+
+        Pass `--refresh` after `--` to replace the table with NGL's newest:
+
+        ```bash
+        mise run data:fetch:gnss -- --refresh
+        ```
+    """
+    table = MidasTable()
+
+    return downloaded(
+        fetch   = lambda: table.fetch(refresh=refresh),
+        request = table
+    )
 
 
 @dataclass(frozen=True, kw_only=True)

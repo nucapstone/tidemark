@@ -196,14 +196,15 @@ def test_the_identity_marks_table_names_each_mark_beside_the_colors_it_sets(
     identity: Identity
 ):
     """
-    Asserts the marks table gives each mark's file, what it draws, and each
-    color its fills take as the token beside the hex, which the title's
-    letters read from as Toronto Haze.
+    Asserts the marks table gives each mark's file, what it draws, and
+    each color its fills take as the token beside the hex, once each and in
+    alphabetical order, the touch icon among the marks.
     """
     rendered = tabled(identity, "emblems")
 
-    assert "| `docs/assets/title.svg` | The name, with the monogram" in rendered
-    assert "`toronto` `#5069ad`, `toronto-haze` `#8792ac` |" in rendered
+    assert "| `docs/assets/title.svg` | The name with the monogram as its m" in rendered
+    assert "| `docs/assets/touch.svg` | The monogram alone in Cararra" in rendered
+    assert "`ground` `#f2f1ee`, `toronto` `#5069ad` |" in rendered
 
 
 def test_the_identity_palette_table_names_every_color_beside_its_purpose(

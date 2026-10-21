@@ -101,6 +101,7 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | VitePress | `.cache/vitepress/` | `cacheDir` in `docs/.vitepress/config.ts` |
 | Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/vitest.config.ts` |
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
+| The Stylelint baseline of the base commit | `.cache/stylelint/` | `held` in `.mise/tasks/site/lint` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
 | The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/vitest.config.ts` |
@@ -143,6 +144,8 @@ Each fetched directory carries a `manifest.json` naming the request that produce
 | The NOAA station metadata | The CO-OPS metadata API, read by `mise run data:catalog` into the station catalog with the heights of each station's datums above its station datum | *None* | `src/tidemark/gauges/` |
 | The weekly release's data | `gh release view` and `gh release download`, which the fetch tasks run on the newest release the repository has published, checking each tar against the SHA-256 digest GitHub lists for it | *A `gh` login that reads the private repository, or `GH_TOKEN`, and without one the fetch prints why and seeds nothing* | `data/`, through a staging directory beneath it |
 | The NOAA stations' series | The CO-OPS Data API on the station datum, a month at a time, every month of every station at once, each refused request sent again once its host reopens, at the pace that host's refusals set, over the months the CO-OPS data inventory lists, through `mise run data:fetch:gauges` | *None* | `data/gauges/` |
+| The GEOID18 grid | PROJ's CDN, which serves NGS's model as the GeoTIFF PROJ reads, downloaded by `mise run data:fetch:geoid` and checked against the SHA-256 digest PROJ's catalog records | *None* | `data/geoid/` |
+| The GNSS station velocities | The Nevada Geodetic Laboratory's MIDAS table in the IGS20 frame, downloaded by `mise run data:fetch:gnss`, which keeps the table it holds and records the day NGL wrote it until `-- --refresh` replaces it | *None* | `data/gnss/` |
 
 A sample cleansed of anything the stakeholder has not cleared may be committed under `tests/<subpackage>/fixtures/` where a test needs a real shape to read, kept small enough that a reviewer can read it, per `testing.md`.
 

@@ -25,8 +25,8 @@ DRIFTS = [
     param(
         Altered(
             check   = EmblemCheck,
-            message = "set #5069ad and #7c91c4 where the palette names "
-            "#5069ad and #8792ac",
+            message = "set #5069ad, #7c91c4, and #9babd3 where the palette names "
+            "#5069ad, #8792ac, and #9babd3",
             path        = "docs/assets/title.svg",
             pattern     = r"#8792ac",
             replacement = "#7c91c4"
@@ -36,8 +36,8 @@ DRIFTS = [
     param(
         Altered(
             check   = EmblemCheck,
-            message = "the mark's fills set #5069ad where the palette names "
-            "#5069ad and #8792ac",
+            message = "the mark's fills set #5069ad and #9babd3 where the palette "
+            "names #5069ad, #8792ac, and #9babd3",
             path        = "docs/assets/title.svg",
             pattern     = r"\.w\{fill:#8792ac\}",
             replacement = ".w{fill:#5069ad}"

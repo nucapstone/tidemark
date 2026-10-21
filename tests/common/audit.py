@@ -77,7 +77,7 @@ class Copy(BaseModel, extra="forbid", frozen=True):
         ".github", ".mise/bin",
         ".mise/config.toml", ".mise/mise.lock",
         ".mise/tasks", "CITATION.cff",
-        "LICENSE.md", "docs/.vitepress/lib/shared/drawing/paint.ts",
+        "LICENSE.md", "docs/.vitepress/lib/shared/drawing/paint.css",
         "docs/.vitepress/lib/shared/drawing/schemas.ts", "docs/assets",
         "docs/package.json", "docs/public/favicon.svg",
         "pyproject.toml"

@@ -46,7 +46,7 @@ class EmblemCheck(Check):
         Names each mark whose file is missing or whose hexes differ from the
         ones the palette names for it, and each of `strays`.
         """
-        for path, declared in self.palette.fills.items():
+        for path, declared in self.palette.carried.items():
             if not Path(path).exists():
                 yield Finding(
                     file    = Path(path),
