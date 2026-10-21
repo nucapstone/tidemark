@@ -4,7 +4,7 @@ description : Use mise to install the tools that `.mise/config.toml` pins, all o
 inputs:
   caches:
     default     : ''
-    description : The package caches to restore, any of `bun`, holding the packages Bun downloaded, and `playwright`, holding the Chromium build the site's comparison reads pages in, or nothing for a job that installs nothing through either. The set is one cache entry of its own, keyed by its names. uv's cache is left out, because `uv cache prune --ci` keeps only the wheels built from source and the package builds none, so the entry it saved held almost nothing and every row downloaded its wheels regardless.
+    description : The package caches to restore, which is `bun` alone, holding the packages Bun downloaded, or nothing for a job that installs nothing through Bun. uv's cache is left out, because `uv cache prune --ci` keeps only the wheels built from source and the package builds none, so the entry it saved held almost nothing and every row downloaded its wheels regardless.
 
   save:
     default     : 'false'
@@ -36,34 +36,22 @@ runs:
         install_args : ${{ inputs.tools }}
         version      : ${{ steps.mise.outputs.version }}
 
-    - name  : Build the key and paths of the package caches
-      env   : { CACHES: "${{ inputs.caches }}", LOCK: "${{ hashFiles('docs/bun.lock') }}" }
+    - name  : Build the key and path of Bun's package cache
+      env   : { LOCK: "${{ hashFiles('docs/bun.lock') }}" }
       id    : entry
-      if    : ${{ inputs.caches != '' }}
+      if    : ${{ contains(inputs.caches, 'bun') }}
       shell : bash
       run   : |
         [[ -n "$LOCK" ]] || { echo "::error::docs/bun.lock is missing, and the cache key is built from its hash"; exit 1; }
-        read -ra named <<< "$CACHES"
-        paths=()
-        for cache in "${named[@]}"; do
-          case "$cache" in
-            bun)        path=$(mise x -- bun pm cache --cwd docs) || path="" ;;
-            playwright) path=$(mise x -- printenv PLAYWRIGHT_BROWSERS_PATH) || path="" ;;
-            *)          echo "::error::$cache names no package cache"; exit 1 ;;
-          esac
-          [[ -n "$path" ]] || { echo "::error::The $cache cache resolved to no directory, which would stop caching silently"; exit 1; }
-          paths+=("$path")
-        done
-        joined=$(IFS=-; echo "${named[*]}")
+        installs=$(mise x -- bun pm cache --cwd docs) || installs=""
+        [[ -n "$installs" ]] || { echo "::error::Bun's cache directory resolved to nothing, which would stop caching silently"; exit 1; }
         {
-          echo "key=$joined-$RUNNER_OS-$LOCK"
-          echo "fallback=$joined-$RUNNER_OS-"
-          echo "path<<PATHS"
-          printf '%s\n' "${paths[@]}"
-          echo "PATHS"
+          echo "key=bun-$RUNNER_OS-$LOCK"
+          echo "fallback=bun-$RUNNER_OS-"
+          echo "path=$installs"
         } >> "$GITHUB_OUTPUT"
 
-    - name : Restore the package caches
+    - name : Restore Bun's package cache
       if   : ${{ steps.entry.outputs.key != '' && inputs.save != 'true' }}
       uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
@@ -71,7 +59,7 @@ runs:
         path         : ${{ steps.entry.outputs.path }}
         restore-keys : ${{ steps.entry.outputs.fallback }}
 
-    - name : Restore the package caches and save them at the end of the job
+    - name : Restore Bun's package cache and save it at the end of the job
       if   : ${{ steps.entry.outputs.key != '' && inputs.save == 'true' }}
       uses : actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:

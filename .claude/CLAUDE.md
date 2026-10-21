@@ -394,8 +394,6 @@ Each worktree is the repository:
 │   │                             and defines the drafts:lint task beside the hooks:hook task
 │   │                             that a hook.sh from another checkout calls and the hooks:sweep
 │   │                             task /cleanup runs
-│   ├── lib/                      git.sh, holding merge_base, the commit the branch leaves main at,
-│   │                             which site:compare and site:lint source
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · geoid · gnss · swot) · login/
 │                                 (aviso · earthdata) · schedule), docs/ (render), gha/ (cut · lint ·
@@ -403,9 +401,8 @@ Each worktree is the repository:
 │                                 rulesets), beside task_io.py, holding the input and output the
 │                                 GitHub tasks share), lock/ (check · lift · sync), py/ (collect ·
 │                                 cover · format · lint · test), repo/ (audit · bump · tally ·
-│                                 verify), site/ (build · compare · cover · draw · fetch/ (chromium) ·
-│                                 install · linkcheck · lint · proof · scour · serve · test ·
-│                                 typecheck · weigh), workspace/ (link)
+│                                 verify), site/ (build · cover · draw · install · linkcheck · lint · proof ·
+│                                 scour · serve · test · typecheck · weigh), workspace/ (link)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -467,11 +464,10 @@ Each worktree is the repository:
 │   │                             extending the default theme with the palette, the typefaces, the
 │   │                             controls/ a widget builds on, components/ in one folder per page
 │   │                             or feature, and tailwind/ holding the sheet the utilities are
-│   │                             built from, tests/ mirroring all of it with browser/ holding the
-│   │                             Playwright comparison, and every tool's own configuration
-│   │                             (tsconfig.json · vitest.config.ts · knip.ts · .oxlintrc.json ·
-│   │                             .stylelintrc.json · stylelint-suppressions.json · .size-limit.json
-│   │                             · playwright.config.ts)
+│   │                             built from, tests/ mirroring all of it, and every tool's own
+│   │                             configuration (tsconfig.json · vitest.config.ts · knip.ts ·
+│   │                             .oxlintrc.json · .stylelintrc.json · stylelint-suppressions.json ·
+│   │                             .size-limit.json)
 │   ├── assets/                   logo.svg, title.svg, touch.svg, and badges/ (python · coverage · docs)
 │   └── public/                   favicon.svg beside the generated coverage.json and
 │                                 coverage-history.json, each copied verbatim to the root of the
@@ -499,8 +495,8 @@ Each worktree is the repository:
 │                                 fixtures/ beside it
 └── .cache/                       Every tool's cache, gitignored: pytest, coverage for both suites,
                                   prose, pycache, matplotlib, the hooks' advisory ledger, bun,
-                                  vitepress, vitest, playwright, and compare, the base commit's
-                                  site the comparison builds
+                                  vitepress, vitest, and stylelint, the lint baseline the base
+                                  commit holds
 ```
 
 ---
@@ -542,7 +538,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | `mise relock` | `lock:sync` | Re-resolves every lockfile against its manifest, `uv.lock` and each script's lockfile through `uv lock --no-locked`, which lifts the `UV_LOCKED` the `[env]` block sets, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `mise tally` | `repo:tally` | Prints the pooled total of both suites' last coverage runs as the whole number the README badge reads, and under `-- --publish-to <directory>` writes it into `coverage.json` there beside `coverage-history.json`, the recent totals read back from the deployed site with this workflow run's added. Under `-- --reused <directory>` it reads a suite's totals from the report `gha:reuse` unpacked there instead, refusing any count that is not a whole number no smaller than zero |
 | `mise test` | `py:test` | `pytest` through `.mise/bin/pytest`, forwarding any further arguments |
-| `mise verify` | `repo:verify` | Every check a pull request runs, depending on `gha:lint`, `lock:check`, `py:lint`, `py:cover`, `repo:audit`, and the site's `site:build`, `site:compare`, `site:cover`, `site:scour`, `site:linkcheck`, `site:lint`, `site:proof`, `site:typecheck`, and `site:weigh` |
+| `mise verify` | `repo:verify` | Every check a pull request runs, depending on `gha:lint`, `lock:check`, `py:lint`, `py:cover`, `repo:audit`, and the site's `site:build`, `site:cover`, `site:scour`, `site:linkcheck`, `site:lint`, `site:proof`, `site:typecheck`, and `site:weigh` |
 | | `data:browse` | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, with the settings and the revision of the code that computed each run, forwarding flags such as `--port` and stopping with a message when no run is recorded yet |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
@@ -555,10 +551,8 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:schedule` | `tidemark schedule`, which rebuilds the pass schedule under `src/tidemark/swot/`, one Parquet file for each table the schedule's steps compute from the passes `data/swot/` holds, and under `-- --check` reports each table a rebuild would read differently without writing |
 | `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the data the project keeps and the columns of each of its tables, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also rewrites the footnote definitions of every tracked Markdown file that cites a study in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike, leaving out one `.gitattributes` marks generated, which a tool writes whole. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which builds `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
-| `mise compare` | `site:compare` | Builds the site a base commit builds in a clone under `.cache/compare`, where the branch leaves `origin/main` unless `--base` names another, previews both builds, and runs the Playwright comparison in Chromium, failing where a page whose markup matches the base's computes another style at one width inside each band a page is laid out in under either scheme, a widget moved onto utilities draws other pixels, or a changed drawing does, forwarding any further arguments to Playwright |
 | | `site:cover` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, and writing the HTML report and the JSON summary under `.cache/coverage/site` whether or not a test failed |
 | `mise draw` | `site:draw` | Writes each drawing a page embeds to `docs/pages/figures/` from the module that draws it, which the site's suite pins so a hand edit fails |
-| | `site:fetch:chromium` | Fetches the Chromium headless shell the Playwright the site pins reads pages in, into the `.cache/playwright/browsers` that `PLAYWRIGHT_BROWSERS_PATH` names |
 | | `site:install` | `bun install --frozen-lockfile --ignore-scripts` followed by `bun prune`, which removes from `docs/node_modules` a package `docs/bun.lock` no longer names, the pair every other `site` task depends on |
 | `mise linkcheck` | `site:linkcheck` | lychee over the built site with no network, checking every link, asset, and heading fragment against the files the build wrote, which covers what `site:build`'s own check leaves out, and under `--online` every external address as well |
 | | `site:lint` | Oxlint over the site's TypeScript, with its correctness, pedantic, performance, and suspicious categories all denied and the Tailwind classes it sets read through `eslint-plugin-better-tailwindcss`, as annotations on the changed line under GitHub Actions, then Stylelint over the site's stylesheets against the baseline `docs/.vitepress/stylelint-suppressions.json` holds at the commit the branch leaves `main` at, failing on any problem past it, and again against the branch's own copy, which it writes afresh and fails on where it shrank uncommitted, each problem an annotation under GitHub Actions through `@csstools/stylelint-formatter-github` |

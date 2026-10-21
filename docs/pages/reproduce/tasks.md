@@ -117,10 +117,8 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
 | `mise build` | `site:build` | *Build docs/ into docs/.vitepress/dist, which the Pages workflow deploys* |
-| `mise compare` | `site:compare` | *Compare every page's computed styles and every committed drawing with the site a base commit builds, in Chromium* |
 | `mise run site:cover` | `site:cover` | *Run the site suite under coverage, failing below the 95% thresholds* |
 | `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/ from the module that draws it* |
-| `mise run site:fetch:chromium` | `site:fetch:chromium` | *Fetch the Chromium build the site's comparison reads its pages in, into .cache/playwright/browsers* |
 | `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
 | `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
 | `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline the base commit holds them to, as annotations under GitHub Actions* |

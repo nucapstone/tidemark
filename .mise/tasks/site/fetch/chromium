@@ -1,6 +1,0 @@
-#!/usr/bin/env -S bash -euo pipefail
-#MISE depends     = ["site:install"]
-#MISE description = "Fetch the Chromium build the site's comparison reads its pages in, into .cache/playwright/browsers"
-#MISE dir         = "docs"
-
-node_modules/.bin/playwright install --only-shell chromium
