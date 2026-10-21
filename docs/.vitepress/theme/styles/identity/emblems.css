@@ -42,12 +42,6 @@
     height        : 10px;
     border-radius : 50%;
   }
-
-  > i:nth-child(1) { background: var(--tm-apricot); }
-
-  > i:nth-child(2) { background: var(--tm-eureka); }
-
-  > i:nth-child(3) { background: var(--tm-celadon); }
 }
 
 .tm-browser-tab {
@@ -141,6 +135,20 @@
   text-overflow : ellipsis;
 }
 
+/* The window's favorites, the site's touch icon beside its name, as a browser's start page sets a
+   favorite. */
+.tm-browser-favorites {
+  display       : flex;
+  align-items   : center;
+  gap           : 8px;
+  padding       : 6px 12px;
+  border-bottom : var(--tm-hairline);
+  color         : var(--tm-quiet);
+  font          : 12px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  > img { border-radius: 22%; }
+}
+
 /* The site's page inside the window, its navigation bar and its hero, whose words stand back
    behind the marks the window carries. */
 .tm-browser-nav {
@@ -177,10 +185,9 @@
   }
 }
 
-/* Each mark as its file draws it, colored here since its own sheet is left behind, dimmed while
-   another is held, ringed in the link's color while it is held, and ringed faintly while the
-   pointer rests on it or on its name, or the focus on its name. A mark grows or shrinks at once
-   under a drag. */
+/* Each mark as its file draws it, in the colors its own sheet gives it, dimmed while another is
+   held, ringed in the link's color while it is held, and ringed faintly while the pointer rests on
+   it or on its name, or the focus on its name. A mark grows or shrinks at once under a drag. */
 .tm-emblems-mark {
   display                    : block;
   flex                       : none;
@@ -192,10 +199,6 @@
   transition-duration        : var(--tm-time-move);
   transition-property        : opacity, outline-color, width, height;
   transition-timing-function : var(--tm-glide);
-
-  .m { fill: var(--tm-toronto); }
-
-  .w { fill: var(--tm-toronto-haze); }
 
   &.tm-emblems-held { outline-color: var(--tm-link); }
 

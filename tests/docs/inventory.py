@@ -1,9 +1,9 @@
 """
 Pins the files `docs:render` writes, meaning the footnotes of every tracked
-Markdown file, the paths the site imports each document from, the page
-the identity tables sit on, the markers each page carries for the regions
-written onto it, the pin table and the notes it keeps, and the documents
-written from the package's own records.
+Markdown file, the paths the site imports each document from, the pages the
+identity and each table's columns sit on, the markers each page carries for
+the regions written onto it, the pin table and the notes it keeps, and the
+documents written from the package's own records.
 """
 
 from common.graphs  import built
@@ -16,6 +16,7 @@ from pytest         import fixture, mark, param
 from re             import compile
 from subprocess     import check_output
 
+from tidemark.docs.holdings    import Holding, Holdings
 from tidemark.docs.outputs     import Document, Footnotes, Layout, Output, Region, Table
 from tidemark.docs.records     import Identity
 from tidemark.docs.repository  import Pins
@@ -56,15 +57,33 @@ def named(name: str, outputs: tuple[Output, ...]) -> Output:
     return next(output for output in outputs if output.name == name)
 
 
+def test_each_kind_of_data_lists_its_columns_on_the_page_explaining_it(
+    pages: dict[str, Path]
+):
+    """
+    Asserts every region listing a table's columns sits on the page that
+    explains the kind of data the table belongs to, so each table stands
+    beside the prose that explains it.
+    """
+    assert {
+        name: page for name, page in pages.items() if name.startswith(Holding.prefix)
+    } == {
+        f"{Holding.prefix}{name}": held.page
+        for held in Holdings.shipped().holdings
+        for name in [held.key, *held.derived]
+    }
+
+
 def test_each_page_carries_the_markers_of_the_regions_written_onto_it(
     outputs: tuple[Output, ...]
 ):
     """
     Asserts the regions the task writes onto each page are exactly those
-    whose opening markers the page carries, so a region dropped from the
-    listing, such as the vendors table on the stations page or a count on
-    the schedule page, and a pair of markers no region fills each fail the
-    suite rather than leaving a page unrendered.
+    whose opening markers the page carries, across every page a region is
+    written onto and every page under `docs/pages/`, so a region dropped
+    from the listing, such as the vendors table on the stations page or a
+    count on the schedule page, and a pair of markers no region fills each
+    fail the suite rather than leaving a page unrendered.
     """
     regions = [
         output
@@ -73,11 +92,16 @@ def test_each_page_carries_the_markers_of_the_regions_written_onto_it(
     ]
     declared = map_reduce(regions, attrgetter("page"), attrgetter("name"), set)
     opening  = compile(Region.marker(r"([\w-]+)"))
-
-    assert declared == {
+    tracked  = check_output(
+        ["git", "ls-files", "docs/pages/*.md"],
+        encoding = "utf-8"
+    ).splitlines()
+    marked = {
         page: set(opening.findall(page.read_text(encoding="utf-8")))
-        for page in declared
+        for page in {*declared, *map(Path, tracked)}
     }
+
+    assert declared == {page: names for page, names in marked.items() if names}
 
 
 def test_every_tracked_json_file_is_rendered_or_laid_out_once(
@@ -156,8 +180,8 @@ def test_the_authors_document_names_each_author_beside_their_profile(
     [
         param("authors", "authors.json", id="authors"),
         param("faces", "faces.json", id="faces"),
-        param("fields", "records.json", id="fields"),
         param("graph", "graph.json", id="graph"),
+        param("kept", "holdings.json", id="kept"),
         param("palette", "palette.json", id="palette"),
         param("positions", "stations.json", id="positions"),
         param("studies", "studies.json", id="studies"),
@@ -188,14 +212,31 @@ def test_the_graph_document_writes_the_steps_the_package_declares(
     assert list(drawn) == [step.name for step in built().shape]
 
 
-def test_the_identity_regions_sit_on_the_identity_page(pages: dict[str, Path]):
+def test_the_identity_page_carries_every_region_named_for_it(pages: dict[str, Path]):
     """
-    Asserts every identity region sits on the one page in the Reference
-    section, so each table stands beside the prose that explains it.
+    Asserts every region named under the identity page's prefix sits on that
+    one page, so each table stands beside the prose that explains it.
     """
     assert {
         page for name, page in pages.items() if name.startswith(Identity.prefix)
     } == {Identity().page}
+
+
+def test_the_marks_are_written_first_each_at_the_path_the_palette_files_it(
+    outputs: tuple[Output, ...]
+):
+    """
+    Asserts the task writes each mark the palette files at its own path,
+    then the drawing the section cards set and the title the team's disk
+    stamps, ahead of every other file.
+    """
+    emblems = Palette.shipped().emblems
+
+    assert [output.page for output in outputs[: len(emblems) + 2]] == [
+        *map(Path, emblems),
+        Path("docs/.vitepress/lib/rendered/risen.svg"),
+        Path("docs/.vitepress/lib/rendered/stamp.svg")
+    ]
 
 
 def test_the_palette_file_carries_every_color_the_record_declares(

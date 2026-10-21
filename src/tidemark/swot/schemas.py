@@ -35,7 +35,7 @@ from xarray             import DataTree, Dataset, concat as combined, decode_cf,
 from xml.etree.ElementTree import Element, fromstring
 
 from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.schemas    import Fetched
+from tidemark.gauges.schemas    import Fetched, Retrieved
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
 from tidemark.pipeline.config   import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
@@ -47,7 +47,7 @@ from tidemark.swot.frames       import UnsmoothedSampleSchema
 type Track = tuple[Orbit, int]
 
 
-class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
+class Granule(Retrieved):
     """
     One pass as the listing NASA Earthdata returns describes it, read from
     the UMM record `earthaccess.search_data` hands back for each granule.
@@ -58,7 +58,8 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     )
     """
     The product counter, which rises each time the archive makes the pass's
-    file again under the same CRID.
+    file again under the same CRID, and which the UMM record names
+    `ProductCounter` among its `Identifiers`.
     """
 
     crid: str = Field(
@@ -66,7 +67,8 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     )
     """
     The composite release identifier naming the processing software and
-    inputs that produced the pass.
+    inputs that produced the pass, which the UMM record lists among its
+    `Identifiers` under the type `CRID`.
     """
 
     cycle_number: int = Field(
@@ -79,7 +81,8 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The cycle the pass belongs to.
+    The cycle the pass belongs to, which the UMM record spells `Cycle`
+    under its `Track`.
     """
 
     end: datetime = Field(
@@ -91,15 +94,17 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The last instant the pass covers, in UTC.
+    The last instant the pass covers, in UTC, which the UMM record spells
+    `EndingDateTime`.
     """
 
     opendap: str | None = Field(
         validation_alias = AliasPath("umm", "RelatedUrls")
     )
     """
-    The address PO.DAAC's OPeNDAP service answers for the pass at, or
-    `None` where the pass's UMM record names none.
+    The pass's address on PO.DAAC's OPeNDAP service, the `USE SERVICE API`
+    entry of subtype `OPENDAP DATA` among the UMM record's `RelatedUrls`,
+    and empty where the record lists none.
     """
 
     pass_number: int = Field(
@@ -114,7 +119,8 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The pass within its cycle.
+    The pass within its cycle, which the UMM record spells `Pass` in the
+    first of the `Passes` under its `Track`.
     """
 
     start: datetime = Field(
@@ -126,14 +132,17 @@ class Granule(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
         )
     )
     """
-    The first instant the pass covers, in UTC.
+    The first instant the pass covers, in UTC, which the UMM record spells
+    `BeginningDateTime`.
     """
 
     url: str = Field(
         validation_alias = AliasPath("umm", "RelatedUrls")
     )
     """
-    The address the pass's file downloads from in PO.DAAC's archive.
+    The address the pass's file downloads from in PO.DAAC's archive, which
+    the UMM record lists among its `RelatedUrls` as the `GET DATA` entry
+    served over HTTPS.
     """
 
     @field_validator("counter", mode="before")
@@ -348,6 +357,24 @@ class Window(NamedTuple):
             self.lines or range(1),
             {group: run or range(1) for group, run in self.pixels.items()}
         )
+
+    def sliced(self, group: str) -> dict[str, slice]:
+        """
+        Gives the lines and the pixels of the group at `group` as the slices
+        `Dataset.isel` reads, every pixel where the window names none of
+        that group, as at the root of a file holding its pixels in groups.
+        """
+        pixels = self.pixels.get(group)
+
+        # xarray reads a long run of lines beside an empty run of pixels as
+        # one h5py selection of both, which h5py refuses, so each run is a slice.
+        return {
+            "num_lines"  : slice(self.lines.start, self.lines.stop),
+            "num_pixels" : slice(None) if pixels is None else slice(
+                pixels.start,
+                pixels.stop
+            )
+        }
 
 
 class OpendapPass(Fetched):
@@ -1388,14 +1415,7 @@ class Subset(Parts):
                 {
                     node.path: (dataset := node.to_dataset(inherit=False)).drop_vars(
                         set(dataset.variables).difference(self.variables)
-                    ).isel(
-                        missing_dims = "ignore",
-                        num_lines    = window.lines,
-                        num_pixels   = window.pixels.get(
-                            node.path.rstrip("/"),
-                            slice(None)
-                        )
-                    )
+                    ).isel(window.sliced(node.path.rstrip("/")), missing_dims="ignore")
                     for node in stored.subtree
                 }
             ).load()
@@ -1516,6 +1536,22 @@ class Subset(Parts):
 
                 for future in cutting:
                     future.cancel()
+
+    @classmethod
+    def kept(cls, config: PipelineConfig | None = None) -> list[Self]:
+        """
+        Builds the manifest of each fetch `tidemark fetch swot l2` runs, the
+        file `config` names and then the Unsmoothed file, whose samples take
+        their corrections from the Expert parts.
+        """
+        settings = config or PipelineConfig()
+
+        return [
+            cls.over(config=settings, variant=variant)
+            for variant in dict.fromkeys(
+                [settings.collection_variant, Variant.UNSMOOTHED]
+            )
+        ]
 
     def lookup(self, granule: Granule) -> Track | str:
         """

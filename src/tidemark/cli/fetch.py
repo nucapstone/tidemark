@@ -1,8 +1,10 @@
 """
-Fetches each source's files into its directory under `data/`, one noun per
-source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, and the
-`data:fetch:swot` task runs `tidemark fetch swot`, which keeps PO.DAAC's
-Level 2 Expert and Unsmoothed passes and, for `l3`, AVISO's Level 3 passes.
+Fetches each source's files into its directory under `data/`, one noun
+per source. The `data:fetch:gauges` task runs `tidemark fetch gauges`, the
+`data:fetch:geoid` task runs `tidemark fetch geoid`, the `data:fetch:gnss`
+task runs `tidemark fetch gnss`, and the `data:fetch:swot` task runs
+`tidemark fetch swot`, which keeps PO.DAAC's Level 2 Expert and Unsmoothed
+passes and, for `l3`, AVISO's Level 3 passes.
 """
 
 from collections.abc    import Callable, Iterator, Sized
@@ -29,10 +31,12 @@ from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.exceptions  import Unreferenced
 from tidemark.gauges.frames      import KEY
 from tidemark.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
+from tidemark.geodesy.exceptions import Unverified
+from tidemark.geodesy.geoid      import GeoidGrid
+from tidemark.geodesy.motion     import MidasTable
 from tidemark.identity.logs      import pool
 from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented, indented
 from tidemark.identity.terminal  import relative
-from tidemark.pipeline.config    import PipelineConfig, Variant
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
 from tidemark.swot.schemas       import Granule, Level, Listing, Parts, Subset, Tally
@@ -64,6 +68,43 @@ def awaited[T](
     except (ArrowInvalid, RequestException, Unreferenced) as error:
         failed[station] = error
         return None
+
+
+def downloaded(*, fetch: Callable[[], bool], request: GeoidGrid | MidasTable) -> int:
+    """
+    Runs `fetch`, which downloads the one file `request` names, and closes
+    on `Fetched` or `Kept` beside the folder holding it, over the ledger
+    `request` lists.
+
+    Returns:
+        0 on a fetch, or 1 where the server refused the request or answered
+        with bytes whose digest differs, naming the failure beside the link
+        and the task that the source of `request` names.
+    """
+    shown = screen()
+
+    try:
+        fetched = fetch()
+    except (RequestException, Unverified) as error:
+        shown.errors.print(
+            Failure(
+                item = request.holds,
+                link = documented(
+                    f"reproduce/commands#tidemark-fetch-{request.source}"
+                ),
+                problem = str(error),
+                remedy  = f"mise run data:fetch:{request.source}"
+            )
+        )
+        return 1
+
+    shown.closed(
+        sheet = request.ledger,
+        where = request.directory,
+        word  = "Fetched" if fetched else "Kept"
+    )
+
+    return 0
 
 
 def estimated(months: int) -> Notice:
@@ -119,14 +160,14 @@ def gauges(
     Where a NOAA station holds no month yet or records another request
     than it is fetched with, or under `--refresh`, it first prints a notice
     naming how many months it fetches from NOAA and about how long they
-    take. Each NOAA station is fetched a calendar month at a time, every
-    station at once, each request sent again after a growing wait wherever
-    the CO-OPS throttle refuses it, asking for each month the inventory
-    lists that the station lacks, that falls past its newest reading, that
-    NOAA has verified or revised since it was fetched, or, at a station
-    NOAA still operates, that is still preliminary. A terminal shows a bar
-    counting the gauges fetched, beside one counting the NOAA months while
-    any is fetched. A NOAA station's months hold its elevation above its
+    take. Every NOAA station is fetched at once, a calendar month at a
+    time, each request sent again after a growing wait wherever the CO-OPS
+    throttle refuses it, and a terminal shows a bar counting the gauges
+    fetched beside one counting the NOAA months while any is fetched. The
+    fetch asks for each month the inventory lists that the station lacks,
+    that falls past its newest reading, that NOAA has verified or revised
+    since it was fetched, or, at a station NOAA still operates, that is
+    still preliminary. A NOAA station's months hold its elevation above its
     station datum as `stnd_meters`, which the series reads on NAVD 88 or, at
     Bar Harbor, above mean lower low water, beside `sigma_meters`, the four
     `coops_` flags, and `verified`, which every other gauge leaves empty.
@@ -178,7 +219,7 @@ def gauges(
     """
     shown   = screen()
     catalog = Catalog.shipped()
-    page    = documented("reference/commands#tidemark-fetch-gauges")
+    page    = documented("reproduce/commands#tidemark-fetch-gauges")
 
     if unlisted := catalog.unlisted(*gauges):
         shown.errors.print(
@@ -288,7 +329,7 @@ def gauges(
                 taken = shown.taken
             )
         ),
-        Guide(read="sources/series")
+        Guide(read="data/series")
     )
     if failed:
         shown.errors.print(
@@ -305,6 +346,70 @@ def gauges(
         return 1
 
     return 0
+
+
+def geoid() -> int:
+    """
+    Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid
+    height NGS publishes for turning a height on the NAD83(2011) ellipsoid
+    into one on NAVD 88.
+
+    Downloads the grid only where `data/geoid/` does not hold it yet, and
+    keeps it only once its SHA-256 digest matches the one PROJ's catalog
+    records.
+
+    Closes on `Fetched` or `Kept` beside the folder holding the grid, over a
+    ledger naming the grid's file and its size, and exits 1 when PROJ's CDN
+    refuses the request or answers with bytes whose digest differs.
+
+    Examples:
+        Fetch the GEOID18 grid:
+
+        ```bash
+        mise run data:fetch:geoid
+        ```
+    """
+    grid = GeoidGrid()
+
+    return downloaded(fetch=grid.fetch, request=grid)
+
+
+def gnss(*, refresh: bool = False) -> int:
+    """
+    Fetches the Nevada Geodetic Laboratory's table of MIDAS velocities
+    in the IGS20 frame into `data/gnss/`, the vertical rate of each GNSS
+    station a gauge reads its land motion from.
+
+    NGL rewrites the table every week, so a fetch keeps the table
+    `data/gnss/` holds and records the day NGL wrote it, downloading the
+    newest only under `--refresh`.
+
+    Closes on `Fetched` or `Kept` beside the folder holding the table, over
+    a ledger naming the table's file, its stations, and the day NGL wrote
+    it, and exits 1 when NGL's server refuses the request.
+
+    Args:
+        refresh: Download the newest table again, replacing the one held.
+
+    Examples:
+        Fetch NGL's table where none is held:
+
+        ```bash
+        mise run data:fetch:gnss
+        ```
+
+        Pass `--refresh` after `--` to replace the table with NGL's newest:
+
+        ```bash
+        mise run data:fetch:gnss -- --refresh
+        ```
+    """
+    table = MidasTable()
+
+    return downloaded(
+        fetch   = lambda: table.fetch(refresh=refresh),
+        request = table
+    )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -442,7 +547,7 @@ class Planned:
         """
         return Failure(
             item    = self.subset.kind,
-            link    = documented("reference/commands#tidemark-fetch-swot"),
+            link    = documented("reproduce/commands#tidemark-fetch-swot"),
             problem = f"{Unit.PASS.amount(passes)} failed to fetch",
             remedy  = f"mise run data:fetch:swot {self.level}"
         )
@@ -568,7 +673,7 @@ def swot(
         shown.errors.print(
             Failure(
                 item    = relative(folder),
-                link    = documented("reproduce/clone#the-data-directory"),
+                link    = documented("data/swot#the-local-machine"),
                 problem = "synced by a file provider such as iCloud Drive",
                 remedy  = f"xattr -w com.apple.fileprovider.ignore#P 1 '{store.root}'"
             )
@@ -605,7 +710,7 @@ def swot(
         shown.console.print(
             Guide(
                 next = "mise run data:schedule" if Level.L2 in named else None,
-                read = "sources/swot"
+                read = "data/swot"
             )
         )
 
@@ -647,7 +752,7 @@ def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
     shown.errors.print(
         Failure(
             item    = f"{gigabytes:.1f} GB",
-            link    = documented("sources/swot#fetching-the-passes"),
+            link    = documented("data/swot#the-local-machine"),
             problem = "to fetch with no answer at a terminal to confirm it",
             remedy  = " ".join(
                 [
@@ -664,17 +769,14 @@ def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
 def level2(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
     """
     Lists every pass of PO.DAAC's SWOT Level 2 product within reach of a
-    gauge, first in the file the settings name and then in the Unsmoothed
-    file, whose samples take their corrections from the Expert parts, which
-    `swot` runs for `l2`, each under a bar on `shown`.
+    gauge in each file `Subset.kept` names, which `swot` runs for `l2`, each
+    under a bar on `shown`.
 
     Yields:
         The plan of each file, or the failure naming a file Earthdata lists
         no pass of, where each plan logs in to NASA Earthdata at most once
         across both.
     """
-    variants = dict.fromkeys([PipelineConfig().collection_variant, Variant.UNSMOOTHED])
-
     @cache
     def login():
         """
@@ -685,9 +787,7 @@ def level2(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
             if line := earthdata.obtained():
                 shown.console.print(line)
 
-    for variant in variants:
-        subset = Subset.over(variant=variant)
-
+    for subset in Subset.kept():
         with shown.waiting("Listing"):
             listing = Listing.searched(subset)
 
@@ -735,7 +835,7 @@ def level3(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
     except RequestException as error:
         yield Failure(
             item    = subset.kind,
-            link    = documented("sources/swot#fetching-the-level-3-passes"),
+            link    = documented("data/swot#fetching-level-3-passes"),
             problem = f"AVISO's catalog could not be read ({type(error).__name__})",
             remedy  = f"mise run data:fetch:swot {Level.L3}"
         )

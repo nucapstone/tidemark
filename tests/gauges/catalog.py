@@ -605,23 +605,23 @@ def test_the_positions_name_no_vendor_where_the_table_files_none():
     assert gauge["vendor"] is None
 
 
-def test_the_positions_read_a_blank_removal_date_and_no_datum_as_null():
+def test_the_positions_read_an_empty_or_blank_text_cell_and_no_datum_as_null():
     """
-    Asserts that a removal date holding only spaces and a datum the row
-    leaves empty are each read as null in the positions the site's map
-    reads. The shipped table holds no such cell, so the case builds its own.
+    Asserts that an empty Hohonu station, a removal date holding only
+    spaces, and a datum the row leaves empty are each read as null in the
+    positions the site reads. The shipped table holds no such cell, so the
+    case builds its own.
     """
-    [gauge] = Catalog(stations=one_station("x", retired="  ")).positions
+    [gauge] = Catalog(stations=one_station("x", hohonu="", retired="  ")).positions
 
-    assert (gauge["datum"], gauge["retired"]) == (None, None)
+    assert (gauge["datum"], gauge["hohonu"], gauge["retired"]) == (None, None, None)
 
 
 def test_the_positions_set_out_every_gauge_by_name_with_no_empty_text(catalog: Catalog):
     """
     Asserts that `positions` lists every gauge in the shipped table in the
-    order of their names, that the first entry carries the station, the
-    name, the position, the operator, and the anchor flag, and that no value
-    in any entry is an empty string.
+    order of their names, that each entry carries every column the table
+    carries, and that no value in any entry is an empty string.
     """
     positions = catalog.positions
 
@@ -636,9 +636,7 @@ def test_the_positions_set_out_every_gauge_by_name_with_no_empty_text(catalog: C
         for key, value in gauge.items()
         if value == ""
     ] == []
-    assert {
-        "anchor", "latitude", "longitude", "name", "operator", "station"
-    } <= positions[0].keys()
+    assert positions[0].keys() == set(StationSchema.columns())
 
 
 def test_the_series_of_a_usgs_gauge_reads_from_the_location_its_row_names(

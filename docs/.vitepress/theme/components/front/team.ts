@@ -9,12 +9,12 @@ import { benchmarkDisk, type Partner, partnerDisk } from '../../../lib/shared/fr
 const AFFILIATION = ['Roux Institute', 'Northeastern University'] as const
 
 /**
- * Each partner the team works with, beside the address its disk links to
- * wherever the section's words link the place it names.
+ * Each partner the team works with, beside the address its disk links to,
+ * which the section's words link the partner by as well.
  */
-export const PARTNERS: readonly (Partner & { href?: string })[] = [
+export const PARTNERS: readonly (Partner & { href: string })[] = [
   {
-    href  : 'https://roux.northeastern.edu/',
+    href  : 'https://www.khoury.northeastern.edu/people/philip-bogden/',
     label : 'Advised by Professor Bogden at Northeastern University’s Roux Institute',
     name  : ['Professor', 'Bogden'],
     place : 'Roux Institute',
@@ -28,25 +28,21 @@ export const PARTNERS: readonly (Partner & { href?: string })[] = [
     role  : 'Gauge network'
   },
   {
-    label : 'The Coastal Dynamics Lab at GMRI, which holds the surveyed sensor elevations and shares '
-          + 'them as the project’s stakeholder',
-    name  : ['Coastal', 'Dynamics', 'Lab'],
-    place : 'GMRI',
+    href  : 'https://www.researchgate.net/profile/Hannah-Baranes',
+    label : 'Dr. Baranes, the project’s stakeholder, of the Coastal Dynamics Lab at GMRI, which holds the '
+          + 'surveyed sensor elevations and shares them',
+    name  : ['Dr.', 'Baranes'],
+    place : 'Coastal Dynamics Lab',
     role  : 'Stakeholder'
   }
 ]
 
-/**
- * What a partner's disk carries to reach the place it names, which is nothing
- * for a partner with no address of its own.
- */
-const reached = (href?: string): Record<string, string> => href ? { href, ...OFFSITE } : {}
-
 const partnered = (partner: (typeof PARTNERS)[number], at: number): VNode => h('li', {}, [
-  h(partner.href ? 'a' : 'span', {
+  h('a', {
     class     : 'tm-team-partner',
+    href      : partner.href,
     innerHTML : partnerDisk(partner, `tm-partner-${at}`),
-    ...reached(partner.href)
+    ...OFFSITE
   })
 ])
 

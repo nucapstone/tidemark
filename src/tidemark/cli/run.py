@@ -64,7 +64,7 @@ def run(
             *(
                 Failure(
                     item    = name,
-                    link    = documented("reference/commands#tidemark-run"),
+                    link    = documented("reproduce/commands#tidemark-run"),
                     problem = "not a step",
                     remedy  = "tidemark run STEP"
                 )
@@ -77,7 +77,7 @@ def run(
     shown.closed(
         guide = Guide(
             next = "mise run data:browse",
-            read = "methods/graph#the-record-of-each-run"
+            read = "methods/graph#each-run-s-record"
         ),
         sheet = graph.ledger(results),
         where = graph.recorder.run_directory,

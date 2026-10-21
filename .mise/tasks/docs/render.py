@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --exact --locked
 # MISE alias       = "render"
-# MISE description = "Render each page's tables and footnotes from the declarations"
+# MISE description = "Render the tables, footnotes, and marks the declarations describe"
 """
 Rewrites each part of a page that a declaration in the repository already
 describes, as the `docs:render` task. `Outputs` in `tidemark.docs.inventory`

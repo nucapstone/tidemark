@@ -58,7 +58,7 @@ def resized(**size: object) -> dict[str, object]:
             id = "label-hue-taking-a-hue-hex"
         ),
         param(
-            {"emblems": {"docs/assets/logo.svg": LOGO | {"colors": ["slate"]}}},
+            {"emblems": {"docs/assets/logo.svg": LOGO | {"fills": {"m": "slate"}}}},
             "no color is named slate",
             id = "emblem-of-an-unknown-color"
         ),
@@ -235,7 +235,7 @@ def test_a_label_may_wear_every_color_the_palette_sets_and_each_label_hue():
         *palette.colors.values(),
         *(hue.hex for hue in palette.labels.values())
     }
-    assert palette.labels["heath"].hex in palette.wearable
+    assert palette.labels["titan-white"].hex in palette.wearable
 
 
 @mark.parametrize(
@@ -395,6 +395,18 @@ def test_a_terminal_refuses_a_style_naming_a_color_the_palette_lacks():
         Terminal(styles={"word": Ink(color="nowhere")})
 
 
+def test_an_emblem_lists_each_color_its_fills_take_once():
+    """
+    Asserts an emblem's colors are the palette colors its classes take, each
+    once and in alphabetical order, however many classes take one.
+    """
+    emblem = Emblem.model_validate(
+        LOGO | {"fills": {"g": "toronto-mid", "h": "toronto-mid", "m": "ground"}}
+    )
+
+    assert emblem.colors == ["ground", "toronto-mid"]
+
+
 def test_code_inside_a_coverage_mark_takes_the_marks_ink():
     """
     Asserts every token inside a statement, function, or branch the site's
@@ -445,7 +457,8 @@ def test_each_description_sits_on_its_own_field():
     assert "files it under a token" in described["Color"]["name"]
     assert "marks on the site" in described["Color"]["purpose"]
     assert "draws" in described["Emblem"]["carries"]
-    assert "fills take" in described["Emblem"]["colors"]
+    assert "named as `Palette.colors`" in described["Emblem"]["fills"]
+    assert "dark color scheme" in described["Emblem"]["dark"]
     assert "appears" in described["Emblem"]["surface"]
     assert "sizes it" in described["Emblem"]["size"]
     assert "smallest" in described["Sizing"]["least"]
@@ -464,14 +477,15 @@ def test_each_description_sits_on_its_own_field():
 
 def test_each_emblem_is_sized_along_its_side():
     """
-    Asserts the title is sized by its width and the two monograms by their
-    height.
+    Asserts the title is sized by its width, and the logo, the touch icon,
+    and the favicon by their height.
     """
     assert {
         path: emblem.size.side for path, emblem in Palette.shipped().emblems.items()
     } == {
         "docs/assets/logo.svg"    : "height",
         "docs/assets/title.svg"   : "width",
+        "docs/assets/touch.svg"   : "height",
         "docs/public/favicon.svg" : "height"
     }
 
@@ -479,13 +493,46 @@ def test_each_emblem_is_sized_along_its_side():
 def test_each_emblem_resolves_its_fills_to_the_palette_hexes():
     """
     Asserts each emblem's fills resolve to the hexes the palette holds for
-    the colors it names, the title's letters to Toronto Haze.
+    the colors it names under either scheme, the monogram and the title's
+    streaks in Toronto beside the title's letters in Toronto Haze and its
+    glints in Toronto Pale, the touch icon's monogram in Cararra on its
+    square of Toronto, and the favicon's monogram in Toronto Pale under a
+    dark scheme.
     """
-    assert Palette.shipped().fills == {
+    assert Palette.shipped().carried == {
         "docs/assets/logo.svg"    : {"#5069ad"},
-        "docs/assets/title.svg"   : {"#5069ad", "#8792ac"},
-        "docs/public/favicon.svg" : {"#5069ad"}
+        "docs/assets/title.svg"   : {"#5069ad", "#8792ac", "#9babd3"},
+        "docs/assets/touch.svg"   : {"#5069ad", "#f2f1ee"},
+        "docs/public/favicon.svg" : {"#5069ad", "#9babd3"}
     }
+
+
+@mark.parametrize(
+    "dark, sheet",
+    [
+        param({}, ".h{fill:#5069ad}.m{fill:#f2f1ee}", id="one-scheme"),
+        param(
+            {"m": "toronto-pale"},
+            ".h{fill:#5069ad}.m{fill:#f2f1ee}"
+            "@media (prefers-color-scheme:dark){.m{fill:#9babd3}}",
+            id = "dark-scheme"
+        )
+    ]
+)
+def test_an_emblem_sheet_fills_each_class_and_its_dark_fill_under_a_dark_scheme(
+    dark  : dict[str, str],
+    sheet : str
+):
+    """
+    Asserts an emblem's sheet fills each class with its fill's hex in the
+    order the classes sort, and closes on the dark fills under a dark color
+    scheme only where the emblem takes any.
+    """
+    emblem = Palette.shipped().emblems["docs/public/favicon.svg"].model_copy(
+        update = {"dark": dark, "fills": {"h": "toronto", "m": "ground"}}
+    )
+
+    assert emblem.sheet(Palette.shipped().colors) == sheet
 
 
 def test_each_role_says_what_it_colors_in_the_order_the_page_lists_it():
@@ -524,7 +571,7 @@ def test_every_color_is_reachable_by_one_name():
     colors  = palette.colors
 
     assert colors["toronto"] == palette.hues["toronto"].hex
-    assert "heath" not in colors
+    assert "titan-white" not in colors
     assert colors["ground"] == palette.neutrals["ground"].hex
     assert colors["toronto-deep"] == palette.ramps["toronto"]["deep"].hex
     assert len(colors) == len(palette.declared) + sum(map(len, palette.ramps.values()))
@@ -659,8 +706,8 @@ def test_each_color_names_the_ink_that_reads_on_it(color: str, ink: str):
         param(
             "toronto",
             [
-                "link · light", "tint · light", "logo.svg",
-                "title.svg", "favicon.svg", "series 1"
+                "link · light", "tint · light", "logo.svg", "title.svg",
+                "touch.svg", "favicon.svg", "series 1"
             ],
             id = "marks"
         ),

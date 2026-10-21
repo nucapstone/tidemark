@@ -303,6 +303,15 @@ def test_a_quality_flag_falls_in_the_band_its_integer_names(
     assert flag.select(Quality.banded("flag")).item() == band
 
 
+def test_the_ranking_holds_every_band_once():
+    """
+    Asserts the order the bands rank in holds every band exactly once, so
+    neither the band a flag falls in nor the bands a page sets out leaves
+    one out.
+    """
+    assert sorted(Quality.ranked()) == sorted(Quality)
+
+
 @mark.parametrize("variant", list(Variant))
 def test_each_kind_of_file_matches_only_its_own_names(variant: Variant):
     """

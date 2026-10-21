@@ -1,0 +1,96 @@
+import { type VueWrapper, mount } from '@vue/test-utils'
+import { vi }                     from 'vitest'
+
+import { FirstSoundings } from '../../theme/components/front/first-soundings/first-soundings.ts'
+import { touching }       from './mounting.ts'
+
+/**
+ * Where the page lays the staff's datum, the row each section stands on a
+ * hundred above the one below it, so the first row sits lowest, how tall a line
+ * of a section's question stands, so each row spans five of them, and how wide
+ * the staff runs.
+ */
+export const FLOOR = 400
+const LINE        = 20
+export const WIDE  = 240
+/**
+ * How tall each row measures before the staff rounds it up to whole lines of
+ * its question, where the second runs a hundredth of a line past five, which
+ * the browser's rounding of its line boxes can add.
+ */
+const MEASURED = [91, 100.1, 101, 100]
+
+/**
+ * Where the row of the section at `index` stands its top edge.
+ */
+export const rowTop = (index: number): number => FLOOR - 100 * (index + 1)
+
+/**
+ * Lays the staff's parts out `drop` further down the page, the staff `WIDE`
+ * across, each number's figures ending 62 across it, and the window's frame
+ * `framed` tall of itself and a thousand taller where it stretches, since
+ * happy-dom lays out nothing.
+ */
+export function laying(drop = 0, framed = 0): void {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function wide(this: HTMLElement) {
+    return this.classList.contains('tm-soundings-staff') ? WIDE : 0
+  })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function laid(
+    this: HTMLElement
+  ) {
+    const index = [...this.parentElement?.children ?? []].indexOf(this)
+    if (this.classList.contains('tm-soundings-datum')) return new DOMRect(0, FLOOR + drop, 0, 0)
+    if (this.classList.contains('tm-soundings-number')) return new DOMRect(26, 0, 36, 0)
+    if (this.classList.contains('tm-soundings-browser')) {
+      return new DOMRect(0, 0, 0, framed + (this.style.flexGrow === '0' ? 0 : 1000))
+    }
+    if (!this.classList.contains('tm-soundings-row')) return new DOMRect()
+    return new DOMRect(0, rowTop(index) + drop, 0, MEASURED[index])
+  })
+}
+
+/**
+ * Runs the frames the staff has asked for, `frames` of them at sixty a second
+ * from frame `from` onward.
+ */
+export function running(tick: (now: number) => void, from: number, frames: number): void {
+  for (let frame = from; frame < from + frames; frame += 1) tick(frame * 1000 / 60)
+}
+
+/**
+ * First Soundings mounted on a page that lays the staff out, its questions a
+ * line `LINE` tall, with each frame it requests held back until `tick` runs it
+ * at a moment the test names, on a device that hovers unless `touches`, or on
+ * a page that lays out nothing unless `laid`, as a frame the page hides
+ * measures nothing.
+ */
+export function staffed(
+  { laid = true, touches = false }: { laid?: boolean, touches?: boolean } = {}
+): { staff: VueWrapper, tick: (now: number) => void, top: () => number } {
+  let next: FrameRequestCallback | undefined
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(run => {
+    next = run
+    return 1
+  })
+  touching(touches)
+  document.head.insertAdjacentHTML('beforeend', `<style>.tm-soundings-asks { line-height: ${LINE}px }</style>`)
+  if (laid) laying()
+  const staff = mount(FirstSoundings, { attachTo: document.body })
+  return {
+    staff : staff,
+    tick  : now => { const run = next; next = undefined; run?.(now) },
+    top   : () => Number(staff.get<SVGSVGElement>('.tm-soundings-water').element.style.top.replace('px', ''))
+  }
+}
+
+/**
+ * The section whose name the lit row carries.
+ */
+export const lit = (staff: VueWrapper): string[] =>
+  staff.findAll('.tm-soundings-row.tm-soundings-on .tm-caps').map(on => on.text())
+
+/**
+ * How tall the staff has set each section's row.
+ */
+export const rowHeights = (staff: VueWrapper): string[] =>
+  staff.findAll<HTMLElement>('.tm-soundings-row').map(row => row.element.style.minHeight)

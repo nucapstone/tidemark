@@ -9,14 +9,15 @@ a series and `tidemark fetch gauges` writes the means.
 
 `QartodFlag` names the codes the QARTOD tests write beside the water surface
 elevation of each low-cost gauge that runs them, which every QARTOD column
-of a series accepts.
+of a series accepts, each beside the name and the definition the manual on
+QARTOD's flags gives it.
 """
 
 from enum           import IntEnum
 from pandera.polars import DataFrameModel, Field, PolarsData, dataframe_check
 from pandera.typing.polars import DataFrame
 from polars                import Datetime, Expr, LazyFrame, List, String, col
-from typing                import Any
+from typing                import Any, Literal, Self
 
 from tidemark.gauges.vendors import Vendor
 from tidemark.geodesy.datums import Datum
@@ -24,15 +25,16 @@ from tidemark.geodesy.datums import Datum
 # `Instant` is the type every table holds an instant in, to the microsecond in
 # UTC. `LATITUDE` and `LONGITUDE` hold Maine's extent in decimal degrees, which
 # brackets every gauge this catalog covers and which a swapped pair falls outside.
-COOPS     = "coops"
-Instant   = Datetime("us", "UTC")
-KEY       = "station"
-LATITUDE  = (43.0, 47.5)
-LISTED    = {"source": "The ERDDAP and CO-OPS"}
-LONGITUDE = (-71.1, -66.9)
-NERACOOS  = "neracoos"
-NOAA      = {"source": "CO-OPS"}
-SUPPLIED  = {"source": "The previous table", "supplied": True}
+COOPS        = "coops"
+Instant      = Datetime("us", "UTC")
+type Grading = Literal["graded", "missing", "ungraded"]
+KEY          = "station"
+LATITUDE     = (43.0, 47.5)
+LISTED       = {"source": "The ERDDAP and CO-OPS"}
+LONGITUDE    = (-71.1, -66.9)
+NERACOOS     = "neracoos"
+NOAA         = {"source": "CO-OPS"}
+SUPPLIED     = {"source": "The previous table", "supplied": True}
 
 
 class QartodFlag(IntEnum):
@@ -44,14 +46,84 @@ class QartodFlag(IntEnum):
 
     Those columns carry the results of the gross range, rate of change,
     spike, and flat line tests beside the aggregate flag the server names
-    `qartod_qc_rollup`, and all five carry the same codes.
+    `qartod_qc_rollup`, and all five carry the same codes. Each member also
+    carries the name and the definition Table 2 of the U.S. IOOS Manual for
+    Real-Time Oceanographic Data Quality Control Flags, version 1.2 (2020,
+    https://doi.org/10.25923/w8y6-d298), gives its code.
     """
 
-    FAIL    = 4
-    GOOD    = 1
-    MISSING = 9
-    SUSPECT = 3
-    UNKNOWN = 2
+    manual: str
+    """
+    The name the manual gives the code.
+    """
+
+    says: str
+    """
+    The manual's definition of the code, quoted from its Table 2.
+    """
+
+    def __new__(cls, code: int, manual: str, says: str) -> Self:
+        """
+        Builds the member numbered `code`, setting the manual's name for it
+        and the manual's definition of it as its attributes.
+        """
+        flag         = int.__new__(cls, code)
+        flag._value_ = code
+        flag.manual  = manual
+        flag.says    = says
+        return flag
+
+    FAIL = (
+        4,
+        "Fail",
+        "Data are considered to have failed one or more critical real-time QC "
+        "checks. If they are disseminated at all, it should be readily apparent "
+        "that they are not of acceptable quality."
+    )
+
+    GOOD = (
+        1,
+        "Pass",
+        "Data have passed critical real-time quality control tests and are deemed "
+        "adequate for use as preliminary data."
+    )
+
+    MISSING = 9, "Missing data", "Data are missing; used as a placeholder."
+
+    SUSPECT = (
+        3,
+        "Suspect or Of High Interest",
+        "Data are considered to be either suspect or of high interest to data "
+        "providers and users. They are flagged suspect to draw further attention "
+        "to them by operators."
+    )
+
+    UNKNOWN = (
+        2,
+        "Not evaluated",
+        "Data have not been QC-tested, or the information on quality is not "
+        "available."
+    )
+
+    @property
+    def grading(self) -> Grading:
+        """
+        Names what the code says of the reading it sits beside, meaning that
+        a test graded the reading, that no test graded it, or that there is
+        no reading, whose place `MISSING` holds.
+        """
+        match self:
+            case QartodFlag.MISSING : return "missing"
+            case QartodFlag.UNKNOWN : return "ungraded"
+            case _: return "graded"
+
+    @property
+    def meaning(self) -> str:
+        """
+        Writes the word the NERACOOS ERDDAP names the code by, as a page
+        sets it.
+        """
+        return self.name.capitalize()
 
 
 def catalog_key() -> Any:
@@ -60,7 +132,10 @@ def catalog_key() -> Any:
     station catalog files it under, which every table about one gauge
     carries.
     """
-    return Field(description="The key the station catalog files the gauge under")
+    return Field(
+        description =
+            "Which gauge a row is about, named as the station catalog files it"
+    )
 
 
 def exceeded(limit: str) -> Any:

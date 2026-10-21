@@ -1,0 +1,17 @@
+Usage: tidemark fetch gnss [OPTIONS]
+
+Fetches the Nevada Geodetic Laboratory's table of MIDAS velocities in the IGS20 
+frame into data/gnss/, the vertical rate of each GNSS station a gauge reads its 
+land motion from.                                                               
+
+NGL rewrites the table every week, so a fetch keeps the table data/gnss/ holds  
+and records the day NGL wrote it, downloading the newest only under --refresh.  
+
+Closes on Fetched or Kept beside the folder holding the table, over a ledger    
+naming the table's file, its stations, and the day NGL wrote it, and exits 1    
+when NGL's server refuses the request.
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ --refresh  Download the newest table again, replacing the one held.          │
+│            [default: False]                                                  │
+╰──────────────────────────────────────────────────────────────────────────────╯

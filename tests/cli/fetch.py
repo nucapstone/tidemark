@@ -3,16 +3,19 @@ Pins the `tidemark fetch` commands, covering which gauges `gauges` fetches,
 the flags it passes each one, how many it fetches at once, and what it
 prints for each, the passes `swot` lists, downloads, and keeps, the login
 it reads or asks for and the table it writes, and the names and the answers
-each refuses.
+each refuses, the answers `geoid` refuses to keep, the refusal `gnss` names,
+and the closing each of the two prints once it fetches or keeps.
 """
 
 from collections.abc    import Callable, Iterable
 from common.cli         import CliRun, Step, invoke
 from common.credentials import account, rejection, unavailable
 from common.granules    import Archive, kin, ledger, listed
+from common.midas       import line
 from common.series      import saved_levels, whole_month
-from common.services    import Answering
+from common.services    import Answered, Answering
 from concurrent.futures import ThreadPoolExecutor
+from hashlib            import sha256
 from importlib          import import_module
 from polars             import read_parquet
 from pyarrow            import ArrowInvalid
@@ -29,7 +32,9 @@ from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.exceptions import Unreferenced
 from tidemark.gauges.frames     import KEY
 from tidemark.gauges.ranges     import Extent, Range
+from tidemark.gauges.schemas    import Fetched
 from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Series, UsgsSeries
+from tidemark.geodesy.geoid     import GeoidGrid
 from tidemark.identity.terminal import Notice, Unit
 from tidemark.pipeline.config   import Variant
 from tidemark.storage.store     import Store
@@ -234,7 +239,7 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
         for station in ("Hohonu_tide_Bath_ME", "USGS_tide_Saco_ME", "NWLON_8418150")
     ]
     assert search(
-        r" 3 \d+:\d\d:\d\d Read tidemark\.fyi/sources/series$",
+        r" 3 \d+:\d\d:\d\d Read tidemark\.fyi/data/series$",
         result.unwrapped
     )
     assert sorted(fetching) == [
@@ -841,6 +846,107 @@ def test_fetching_requests_the_lines_of_each_pass_the_opendap_service_serves(
     assert archive.asked == []
 
 
+@mark.usefixtures("data")
+@mark.parametrize(
+    "answer",
+    [
+        param(Answered(content=b"altered"), id="an-altered-grid"),
+        param(Answered(reason="Not Found", status_code=404), id="a-refusal")
+    ]
+)
+def test_fetching_the_geoid_names_an_answer_it_cannot_keep(
+    answer    : Answered,
+    answering : Answering
+):
+    """
+    Asserts that `tidemark fetch geoid` exits 1 and names the failure
+    where PROJ's CDN refuses the request or answers with bytes whose digest
+    differs from the one PROJ's catalog records.
+    """
+    answering(Fetched, answer)
+
+    result = invoke("fetch", "geoid")
+
+    assert result.code == 1
+    assert result.refused.startswith("GEOID18 ")
+    assert result.refused.endswith("· mise run data:fetch:geoid")
+
+
+@mark.usefixtures("data")
+def test_fetching_the_gnss_table_names_a_refusal(answering: Answering):
+    """
+    Asserts that `tidemark fetch gnss` exits 1 and names the failure where
+    NGL's server refuses the request.
+    """
+    answering(Fetched, Answered(reason="Not Found", status_code=404))
+
+    result = invoke("fetch", "gnss")
+
+    assert result.code == 1
+    assert result.refused.startswith("NGL's table ")
+    assert result.refused.endswith("· mise run data:fetch:gnss")
+
+
+@mark.usefixtures("data")
+def test_fetching_the_geoid_closes_on_the_grid_it_fetched_then_kept(
+    answering   : Answering,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `tidemark fetch geoid` closes on `Fetched` beside the
+    folder holding the grid on a first fetch and on `Kept` on the next,
+    which requests nothing, each over a ledger naming the grid's file and
+    its bytes.
+    """
+    grid = GeoidGrid(digest=sha256(b"grid").hexdigest())
+    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "GeoidGrid", lambda: grid)
+    answering(Fetched, Answered(content=b"grid"))
+
+    fetched, kept = invoke("fetch", "geoid"), invoke("fetch", "geoid")
+
+    assert (fetched.code, kept.code) == (0, 0)
+    assert fetched.output.split()[0] == "Fetched"
+    assert kept.output.split()[0] == "Kept"
+    assert "data/geoid/" in "".join(kept.output.split())
+    assert search(r"us_noaa_g2018u0\.tif 4 byte", kept.unwrapped)
+
+
+@mark.usefixtures("data")
+def test_fetching_the_gnss_table_closes_on_its_stations_and_the_day_ngl_wrote_it(
+    answering: Answering
+):
+    """
+    Asserts that `tidemark fetch gnss` closes on `Fetched` beside the folder
+    holding NGL's table on a first fetch and on `Kept` on the next, each
+    over a ledger naming the table's file, its one station, and the day its
+    `Last-Modified` header names.
+    """
+    answering(
+        Fetched,
+        Answered(
+            content = line(
+                latitude  = 43.6,
+                longitude = -70.2,
+                sigma     = 0.0,
+                span      = 0.0,
+                station   = "MEYA",
+                up        = 0.0
+            ).encode(),
+            headers = {"Last-Modified": "Wed, 14 Oct 2026 04:55:19 GMT"}
+        )
+    )
+
+    fetched, kept = invoke("fetch", "gnss"), invoke("fetch", "gnss")
+
+    assert (fetched.code, kept.code) == (0, 0)
+    assert fetched.output.split()[0] == "Fetched"
+    assert kept.output.split()[0] == "Kept"
+    assert search(
+        r"midas\.IGS\.txt 1 station written by NGL on 2026-10-14",
+        kept.unwrapped
+    )
+
+
 def fetches(
     expert     : str = closing(Variant.EXPERT, fetched=2, samples=12),
     unsmoothed : str = closing(Variant.UNSMOOTHED, fetched=2, samples=24)
@@ -854,7 +960,7 @@ def fetches(
     """
     return (
         f"^{expert} {unsmoothed} "
-        r"Read tidemark\.fyi/sources/swot Next mise run data:schedule$"
+        r"Read tidemark\.fyi/data/swot Next mise run data:schedule$"
     )
 
 

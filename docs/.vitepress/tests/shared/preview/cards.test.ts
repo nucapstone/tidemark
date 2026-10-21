@@ -9,13 +9,13 @@ import manifest              from '../../../../package.json' with { type: 'json'
 import { Cards, TOUCH_ICON } from '../../../lib/shared/preview/cards.ts'
 import * as preview          from '../../../lib/shared/preview/preview.ts'
 import { test }              from '../../common/checkout.ts'
-import { KIT, SOURCES }      from '../../common/preview.ts'
+import { KIT, SECOND }       from '../../common/preview.ts'
 
 vi.mock('../../../lib/shared/preview/preview.ts', { spy: true })
 
 const SHOWN = new Map([
   ['index.png', new preview.Previewed('Tidemark')],
-  ['sources/stations.png', new preview.Previewed('Inside the Station Catalog', SOURCES)]
+  ['data/stations.png', new preview.Previewed('Inside the Station Catalog', SECOND)]
 ])
 
 beforeEach(() => {
@@ -28,7 +28,7 @@ describe('the cards a build writes', () => {
     const { root } = checkout()
     await new Cards(path.join(root, 'cache'), KIT).write(path.join(root, 'dist'), SHOWN)
     expect(fs.globSync('**/*.png', { cwd: path.join(root, 'dist') }).toSorted())
-      .toStrictEqual([TOUCH_ICON, 'index.png', 'sources/stations.png'])
+      .toStrictEqual([TOUCH_ICON, 'data/stations.png', 'index.png'])
   })
 
   test('writes each card as the PNG drawn from its own SVG', async ({ checkout }) => {
@@ -52,7 +52,7 @@ describe('the cache a build keeps', () => {
     async ({ checkout }) => {
       const { root } = checkout()
       const cards    = new Cards(path.join(root, 'cache'), KIT)
-      const renamed  = new Map(SHOWN).set('sources/stations.png', new preview.Previewed('Renamed', SOURCES))
+      const renamed  = new Map(SHOWN).set('data/stations.png', new preview.Previewed('Renamed', SECOND))
       await cards.write(path.join(root, 'first'), SHOWN)
       await cards.write(path.join(root, 'second'), renamed)
       expect(vi.mocked(preview.rasterized)).toHaveBeenCalledTimes(SHOWN.size + 1)

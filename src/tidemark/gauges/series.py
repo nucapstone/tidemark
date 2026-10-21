@@ -639,6 +639,12 @@ class CoopsSeries(Series):
     above the station datum the catalog keeps.
     """
 
+    means_name: ClassVar[str] = "means.parquet"
+    """
+    The name of the file in the station's directory that records the
+    verified monthly means.
+    """
+
     coops_id       : Identifier
     datum          : Datum
     datum_accepted : str | None   = None
@@ -695,11 +701,11 @@ class CoopsSeries(Series):
     @property
     def means_file(self) -> Path:
         """
-        Locates `means.parquet`, the verified monthly means the Data API
-        gave for the station when a fetch last saved its months, which a
-        later fetch compares the Data API's own with.
+        Locates `means_name`, the verified monthly means the Data API gave
+        for the station when a fetch last saved its months, which a later
+        fetch compares the Data API's own with.
         """
-        return self.directory / "means.parquet"
+        return self.directory / self.means_name
 
     @property
     def newest_verified(self) -> datetime | None:

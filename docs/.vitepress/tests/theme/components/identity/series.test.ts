@@ -104,6 +104,6 @@ describe('drawing every line again', () => {
     expect(widget.findAll('.tm-series-moving')).toHaveLength(1)
     await vi.advanceTimersByTimeAsync(WIDGETS.series.again)
     expect(widget.findAll('.tm-series-nib').map(nib => nib.classes('tm-series-moving')))
-      .toStrictEqual([true, false, true, false, false, false])
+      .toStrictEqual([true, false, true, false, false, false, false])
   })
 })

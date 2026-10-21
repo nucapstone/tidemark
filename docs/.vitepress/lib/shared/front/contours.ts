@@ -64,7 +64,8 @@ export const contoursAt = (
  * how far the surface has been carried, handing both to `write` whenever either
  * moves and reading a scroll at most once a frame. The roll adds up the time
  * each frame of the clock covers, so the water stopped and started again rolls
- * on from where it stood.
+ * on from where it stood. A window standing no height, as a frame the page
+ * hides does, leaves the surface carried as far as it last was.
  */
 export function driving(
   view  : Window,
@@ -76,7 +77,7 @@ export function driving(
   let unlisten: (() => void) | undefined
 
   const read = (): void => {
-    travel = view.scrollY / view.innerHeight
+    if (view.innerHeight > 0) travel = view.scrollY / view.innerHeight
     write(travel, roll)
   }
   const follow = useRafFn(read, { immediate: false, once: true, window: view })

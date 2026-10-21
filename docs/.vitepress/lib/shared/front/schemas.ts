@@ -1,13 +1,5 @@
-import type { ColorName }                from '../palette.ts'
-import type { SectionSlug }              from '../site/registries.ts'
-import type { Along, Plate }             from '../drawing/schemas.ts'
-import type { Box }                      from '../svg.ts'
-
-/**
- * The window each section's drawing is cut to where it stands as a thumbnail
- * beside the front page's reading order, each three wide to two high.
- */
-export type Crops = Readonly<Record<Extract<SectionSlug, 'related-work' | 'sources'>, Box>>
+import type { ColorName }    from '../palette.ts'
+import type { Along, Plate } from '../drawing/schemas.ts'
 
 /**
  * The contours behind the front page, where a pair is the shallowest line's
@@ -46,15 +38,15 @@ export interface Depths {
  * its rim and the affiliation along its foot. Each author's name links across
  * a band from `link.inner` to `link.outer` about the middle over its whole span
  * of the rim, and draws its rule at `link.rule`. The cross stands `cross.y`
- * down with arms `cross.arm` long about a ring, and the wordmark stands
- * `mark.width` wide with its ink on the middle, where the ink sits `mark.ink`
- * down the file's own box. The address stands under the wordmark at `address`.
+ * down with arms `cross.arm` long about a ring, and the wordmark's ink stands
+ * `mark.width` wide on the middle. The address stands under the wordmark at
+ * `address`.
  */
 export interface Disk extends Rim {
   address : { x: number, y: number }
   cross   : { arm: number, ring: number, y: number }
   link    : { inner: number, outer: number, rule: number }
-  mark    : { ink: number, width: number }
+  mark    : { width: number }
 }
 
 /**
@@ -114,7 +106,7 @@ export interface Rim {
 }
 
 /**
- * The water behind the front page's reading order, which rises to a rung on a
+ * The water behind the front page's First Soundings, which rises to a rung on a
  * spring damped by `damping` at `hertz`, so it sets off from rest, runs a
  * little past the rung, and settles. Its surface stands `head` below the top of
  * the layer it is drawn on, sampled every `step`, as the sum of `swells`. The
@@ -150,7 +142,7 @@ export interface Rungs {
 }
 
 /**
- * One swell on the reading order's water, running `length` from crest to crest
+ * One swell on First Soundings' water, running `length` from crest to crest
  * at `speed` cycles a second with its `share` of the height, `phase` along its
  * cycle.
  */
@@ -161,10 +153,6 @@ interface Swell {
   speed  : number
 }
 
-export const CROPS: Crops = {
-  'related-work' : [240, 8, 600, 400],
-  sources        : [0, 7, 720, 480]
-}
 export const DEPTHS: Depths = {
   apart   : 30,
   base    : 0.6,
@@ -229,7 +217,7 @@ export const DISK: Disk = {
   letters  : LETTERS,
   link     : { inner: 111.6, outer: 128.6, rule: 113.2 },
   lip      : 140,
-  mark     : { ink: 105.5, width: 160 },
+  mark     : { width: 152 },
   names    : { radius: 116.4, span: 110 },
   size     : 320
 }

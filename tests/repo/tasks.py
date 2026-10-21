@@ -6,13 +6,15 @@ the file each sync finding names, and what `mise tasks validate` reports.
 """
 
 from common.audit      import Altered, Copy
+from functools         import partial
 from json              import dumps
 from pathlib           import Path
 from pytest            import Config, MonkeyPatch, mark, param
 from pytest_subprocess import FakeProcess
 
 from tidemark.citations.schemas import Bibliography
-from tidemark.docs.outputs      import Footnotes, Output, Region
+from tidemark.docs.outputs      import Document, Footnotes, Output, Region
+from tidemark.identity.marks    import Marks
 from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
 
 
@@ -92,6 +94,36 @@ def test_the_render_check_names_a_key_naming_no_entry_at_its_page(
     assert [finding.annotation for finding in RenderCheck(outputs=[notes]).scan()] == [
         f"::error file={page}::line 1: zhu2099 names no entry in docs/references.bib"
     ]
+
+
+@mark.parametrize(
+    "edited, findings",
+    [param(False, 0, id="as-drawn"), param(True, 1, id="a-hex-edited-by-hand")]
+)
+def test_the_render_check_names_a_mark_edited_by_hand(
+    edited   : bool,
+    findings : int,
+    tmp_path : Path
+):
+    """
+    Asserts the render check passes a mark's file as the marks draw it and
+    names the file once a hex in it has been edited by hand.
+    """
+    drawn = partial(Marks().file, "docs/assets/logo.svg")
+    logo  = tmp_path / "logo.svg"
+    logo.write_text(drawn().replace("#5069ad", "#5069ae") if edited else drawn())
+
+    assert len(
+        list(
+            RenderCheck(
+                outputs = [Document(
+                    name     = "logo",
+                    page     = logo,
+                    rendered = drawn
+                )]
+            ).scan()
+        )
+    ) == findings
 
 
 def test_the_render_check_reads_every_output_the_task_writes(

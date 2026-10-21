@@ -27,7 +27,7 @@ describe('the four sources', () => {
 
   it('closes each of those four pages on the rail that leads to the other three', () => {
     const closed = Object.keys(CLOSES).toSorted()
-    expect(closed).toStrictEqual(FOCUSES.map(focus => `related-work/${focus}.md`).toSorted())
+    expect(closed).toStrictEqual(FOCUSES.map(focus => `studies/${focus}.md`).toSorted())
   })
 
   it.each(Object.keys(CLOSES))('leaves %s off the rail it closes on, which a reader is already on', page => {
@@ -36,7 +36,7 @@ describe('the four sources', () => {
   })
 
   it('keeps all four on the rail of the page that names none of them', () => {
-    expect(besides('related-work/index.md')).toHaveLength(SOURCES.length)
+    expect(besides('studies/index.md')).toHaveLength(SOURCES.length)
     expect(besides()).toHaveLength(SOURCES.length)
   })
 })

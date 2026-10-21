@@ -171,7 +171,7 @@ class Guide(BaseModel, extra="forbid", frozen=True):
             indented(read, status=Status.GUIDE, word="Read"),
             *(
                 [indented(
-                    shown  = linked(documented("reference/tasks#data"), self.next),
+                    shown  = linked(documented("reproduce/tasks#data"), self.next),
                     status = Status.GUIDE,
                     word   = "Next"
                 )]

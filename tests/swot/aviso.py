@@ -449,7 +449,7 @@ def test_the_fetch_writes_the_table_and_closes_on_its_ledger(
 
     assert result.code == 0
     assert result.unwrapped.endswith(
-        f"{ledger(fetched=1, listed=1, samples=9)} Read tidemark.fyi/sources/swot"
+        f"{ledger(fetched=1, listed=1, samples=9)} Read tidemark.fyi/data/swot"
     )
     assert read_parquet(AvisoSubset.over().table).height == 9
 
