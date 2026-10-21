@@ -33,11 +33,6 @@ const SETTLE = 120
 const REDUCTIONS: readonly pass.Reduction[] = ['median', 'clipped']
 
 /**
- * A length in meters as the readout writes it, in centimeters to two places.
- */
-const centimeters = (meters: number | null): string => meters === null ? 'none' : `${(meters * 100).toFixed(2)} cm`
-
-/**
  * A surface type as a reader reads it, as in `Open ocean`.
  */
 const spoken = (surface: string): string => surface.replaceAll('_', ' ').replace(/^./u, first => first.toUpperCase())
@@ -87,8 +82,8 @@ const Slider = defineComponent({
 })
 
 /**
- * The line beneath the drawings naming the height, the samples it rests on, its
- * spread, and every uncertainty, or why the pass gives no height.
+ * The line beneath the drawings naming the height and the samples it rests on,
+ * or why the pass gives no height.
  */
 function readout(selected: pass.Selected, reduced: pass.Reduced | null, settings: pass.Settings): VNode {
   const radius = `${(settings.radius / 1000).toFixed(2)} km`
@@ -100,11 +95,7 @@ function readout(selected: pass.Selected, reduced: pass.Reduced | null, settings
   }
   return h('dl', { 'aria-live': 'polite', 'class': 'tm-heights-readout' }, [
     ['Height', `${reduced.height.toFixed(3)} m`],
-    ['Kept', `${reduced.count} of ${selected.usable.length} usable, ${selected.within.length} within ${radius}`],
-    ['Spread', centimeters(reduced.spread)],
-    ['Bootstrap', centimeters(reduced.bootstrap)],
-    ['Analytic', centimeters(reduced.analytic)],
-    ['SWOT', centimeters(reduced.swot)]
+    ['Kept', `${reduced.count} of ${selected.usable.length} usable, ${selected.within.length} within ${radius}`]
   ].map(([term, value]) => h('div', {}, [h('dt', { class: 'tm-caps' }, term), h('dd', {}, value)])))
 }
 
@@ -119,8 +110,8 @@ function reductionChoice(chosen: Ref<pass.Reduction>, choice: Choice<pass.Reduct
 /**
  * The widget on the heights page, one Level 2 pass at its gauge reduced to one
  * height under the settings a reader moves, drawn as the pixel grid map around
- * the gauge above the height against distance, with the height and every
- * uncertainty read out beneath. The settings open on the default each takes in
+ * the gauge above the height against distance and its uncertainties, with the
+ * height and the samples it rests on read out beneath. The settings open on the default each takes in
  * `tidemark run`, and the pass is reduced again a beat after a setting stops
  * moving.
  */

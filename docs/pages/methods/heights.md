@@ -46,7 +46,7 @@ The Unsmoothed file oversamples its grid, in that each pixel of 250 meters is a 
 | **Uncertainty** | **What It Reads** |
 |---|---|
 | `bootstrap` | *The standard error of the reduction over 1,000 resamples of the pass's samples by default, scaled by the square root of the count over the independent samples, since a resample draws single samples. Each pass draws from a generator of its own, seeded from `seed`, the cycle, the pass, and the gauge, so a run draws the same resamples for every pass whatever other passes it reduces* |
-| `analytic` | *The scaled deviation of the samples kept, over the square root of the independent samples, times the square root of π over two, the ratio of a median's standard error to a mean's over normally distributed values* |
+| `analytic` | *The scaled deviation of the samples kept, over the square root of the independent samples, times the square root of π over two, the ratio of a median's standard error to a mean's over normally distributed values, so that $\sigma_{\text{analytic}} = \sqrt{\pi / 2} \, \hat{\sigma} / \sqrt{n / 4}$, where $\hat{\sigma}$ is the median absolute deviation of the $n$ samples kept times 1.4826* |
 | `swot` | *The median of the random error the product states for each sample, read the same way, which Level 3 does not carry and so leaves empty* |
 
 The table also carries the spread excess, the part of the samples' standard deviation that their stated random error leaves unexplained, reading the two as variances that add, which is empty wherever the level states no random error.

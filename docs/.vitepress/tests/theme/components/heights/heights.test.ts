@@ -3,6 +3,7 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
 import * as pass           from '../../../../lib/shared/heights/pass.ts'
+import { HEIGHTS }         from '../../../../lib/shared/heights/schemas.ts'
 import { PassHeights }     from '../../../../theme/components/heights/heights.ts'
 import { after, test }     from '../../../common/mounting.ts'
 
@@ -66,5 +67,18 @@ describe('the pass heights widget', () => {
     await after(1000)
     expect(widget.find('p.tm-heights-readout').text()).toMatch(/^No height, since 0 of the \d+ samples within 1\.00 km/u)
     expect(widget.findAll('.tm-heights-plate svg')).toHaveLength(1)
+  })
+})
+
+describe('the height against distance', () => {
+  test('draws each sample past the height scale as an arrow at its edge, and one row for the spread and each uncertainty', async () => {
+    const widget = mount(PassHeights)
+    await after(1000)
+    const usable = pass.selected(pass.DEFAULTS).usable
+    const height = pass.median(usable.map(sample => sample.height))
+    const past   = usable.filter(sample => Math.abs(sample.height - height) > HEIGHTS.scatter.reach)
+    expect(past.length).toBeGreaterThan(0)
+    expect(widget.findAll('.tm-heights-beyond')).toHaveLength(past.length)
+    expect(widget.findAll('.tm-heights-interval')).toHaveLength(4)
   })
 })

@@ -1,6 +1,6 @@
 /* One pass at its gauge, the settings a reader moves above the pixel grid map and the height against
-   distance, each drawing on a raised plate, with the height and every uncertainty read out
-   beneath. A sample's height takes Toronto below the pass's height and Apricot above it, the
+   distance with its uncertainties, each drawing on a raised plate, with the height and the samples
+   it rests on read out beneath. A sample's height takes Toronto below the pass's height and Apricot above it, the
    height itself the Apricot line, and a sample the reduction drops a ring in the ink. */
 .tm-heights {
   container-type : inline-size;
@@ -149,7 +149,14 @@
   stroke-width : 0.8;
 }
 
-.tm-heights-kept { fill: var(--tm-toronto-shown); }
+.tm-heights-kept {
+  fill         : var(--tm-toronto-shown);
+  fill-opacity : 0.55;
+}
+
+.tm-heights-bin { fill: color-mix(in srgb, var(--tm-toronto-shown) 70%, transparent); }
+
+.tm-heights-beyond { fill: var(--tm-quiet); }
 
 .tm-heights-axis {
   fill   : none;
@@ -164,14 +171,18 @@
 }
 
 .tm-heights-spread {
+  fill             : none;
   stroke           : var(--tm-quiet);
   stroke-dasharray : 2 4;
 }
 
-.tm-heights-panel {
-  fill   : var(--tm-sunken);
-  stroke : var(--tm-grid);
+.tm-heights-interval {
+  fill         : none;
+  stroke       : var(--tm-ink);
+  stroke-width : 2;
 }
+
+.tm-heights-wide { stroke: var(--tm-quiet); }
 
 .tm-heights-analytic { stroke-dasharray: 6 4; }
 

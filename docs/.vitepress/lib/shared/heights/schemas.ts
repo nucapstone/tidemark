@@ -18,19 +18,22 @@ export interface Grid {
 }
 
 /**
- * The height against distance, drawn on a plate `width` by `height` pixels
- * with `inset` left clear on each side, its scale reaching `reach` meters
- * either side of the pass's height and the panel beside it `zoom` meters, the
- * panel `panel` pixels wide. A sample stands as a bead of radius `bead`.
+ * The height against distance, drawn on a plate `width` pixels wide with
+ * `inset` left clear on each side, its height scale reaching `reach` meters
+ * either side of the pass's height. The samples fill `plot` pixels down the
+ * plate, each a bead of radius `bead`, above a histogram `histogram` pixels
+ * tall of bins `bin` meters wide, and each row of the uncertainties beneath
+ * stands `row` pixels tall.
  */
 export interface Scatter {
-  bead   : number
-  height : number
-  inset  : { bottom: number, left: number, right: number, top: number }
-  panel  : number
-  reach  : number
-  width  : number
-  zoom   : number
+  bead      : number
+  bin       : number
+  histogram : number
+  inset     : { bottom: number, left: number, right: number, top: number }
+  plot      : number
+  reach     : number
+  row       : number
+  width     : number
 }
 
 /**
@@ -58,13 +61,14 @@ export const HEIGHTS: { grid: Grid, pixel: number, scatter: Scatter, seed: numbe
   grid: { bar: 1000, dot: 1.6, gauge: 6, key: 300, margin: 20, ring: 180, size: 400, spread: 3 },
 
   scatter: {
-    bead   : 2,
-    height : 285,
-    inset  : { bottom: 35, left: 64, right: 40, top: 20 },
-    panel  : 260,
-    reach  : 0.4,
-    width  : 760,
-    zoom   : 0.01
+    bead      : 1.6,
+    bin       : 0.02,
+    histogram : 60,
+    inset     : { bottom: 10, left: 84, right: 76, top: 18 },
+    plot      : 240,
+    reach     : 0.4,
+    row       : 22,
+    width     : 760
   },
 
   settings: {
