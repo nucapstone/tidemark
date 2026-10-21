@@ -1,8 +1,9 @@
 """
 Holds the ranges a gauge's directory under `data/gauges/` keeps, one
 file for each, as `Range`, beside `Extent`, how many readings files hold,
-`Ranges`, the bookkeeping both sources share, `ErddapRanges`, the joins,
-tallies, and patches an ERDDAP gauge's ranges take, and `Tally`, the stretch
+`Ranges`, the bookkeeping every source shares, `ErddapRanges`, the joins,
+tallies, and patches an ERDDAP gauge's ranges take, `UsgsRanges`, the
+ranges of a USGS gauge, none replacing another, and `Tally`, the stretch
 a tally counts readings over. `tidemark fetch gauges` writes them through
 `tidemark.gauges.series`.
 """
@@ -10,12 +11,12 @@ a tally counts readings over. `tidemark fetch gauges` writes them through
 from collections.abc import Iterable, Sequence
 from datetime        import UTC, datetime, timedelta
 from enum            import StrEnum
-from itertools       import takewhile
+from itertools       import pairwise, takewhile
 from more_itertools  import consecutive_groups, minmax
 from operator        import attrgetter
 from pathlib         import Path
-from polars          import DataFrame, Expr, Int64, LazyFrame, all_horizontal, any_horizontal, col, concat, read_parquet
-from polars          import scan_parquet
+from polars          import DataFrame, Expr, Int64, LazyFrame, all_horizontal, any_horizontal, col, concat
+from polars          import datetime_range, lit, read_parquet, scan_parquet
 from pyarrow.parquet import read_metadata
 from pydantic        import AwareDatetime, BaseModel, model_validator
 from typing          import ClassVar, Self, TYPE_CHECKING
@@ -101,6 +102,15 @@ class Range(BaseModel, extra="forbid", frozen=True):
 
     end   : AwareDatetime
     start : AwareDatetime
+
+    @property
+    def interval(self) -> str:
+        """
+        Writes the range as the interval of RFC 3339 instants
+        a query of the USGS Water Data API reads, such as
+        `2007-10-01T05:00:00+00:00/2010-10-05T05:00:00+00:00`.
+        """
+        return f"{self.start.isoformat()}/{self.end.isoformat()}"
 
     @property
     def long(self) -> bool:
@@ -207,6 +217,23 @@ class Range(BaseModel, extra="forbid", frozen=True):
         """
         return self.start < other.end and other.start < self.end
 
+    @classmethod
+    def spanning(cls, *, end: datetime, longest: timedelta, start: datetime) -> list[Self]:
+        """
+        Splits the instants from `start` up to `end` into consecutive ranges
+        none longer than `longest`, the last ending at `end`.
+
+        Returns:
+            Those ranges in order, and none where `end` falls at or before
+            `start`.
+        """
+        bounds = [
+            *datetime_range(start, end, longest, closed="left", eager=True),
+            end
+        ]
+
+        return [cls(end=last, start=first) for first, last in pairwise(bounds)]
+
     @model_validator(mode="after")
     def the_range_ends_after_it_starts(self) -> Self:
         """
@@ -308,11 +335,10 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
             [covered for covered in self.held if covered.overlaps(wanted)]
         ).filter(wanted.within)
 
-    def keep(self, asked: Range) -> Extent | None:
+    def keep(self, asked: Range) -> int:
         """
         Keeps the answer to `asked` that `unfinished` names as a range the
-        directory holds, and removes each range that a range fetched after
-        it covers entirely, since `scanned` keeps none of its readings.
+        directory holds, and then removes what `prune` removes.
 
         The answer is renamed only once its footer reads as Parquet, so
         neither an interrupted fetch nor an answer cut short leaves a file
@@ -321,8 +347,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         since those readings would otherwise read as removed.
 
         Returns:
-            How many readings the answer holds and the instants of its first
-            and newest, or `None` where the answer was set aside.
+            How many readings the answer holds, none where it was set aside.
 
         Raises:
             ArrowInvalid: When the answer is not Parquet.
@@ -332,16 +357,12 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
 
         if not answer.rows and self.holds(asked):
             partial.unlink()
-            return None
+            return 0
 
         partial.replace(self.directory / asked.name)
-        held = self.held
+        self.prune()
 
-        for order, older in enumerate(held):
-            if any(later.covers(older) for later in held[order + 1:]):
-                (self.directory / older.name).unlink()
-
-        return answer
+        return answer.rows
 
     def prepare(self, request: Request):
         """
@@ -353,6 +374,17 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
 
         for stale in self.directory.glob(f"*{self.incomplete}"):
             stale.unlink()
+
+    def prune(self):
+        """
+        Removes each range that a range fetched after it covers entirely,
+        since `scanned` keeps none of its readings.
+        """
+        held = self.held
+
+        for order, older in enumerate(held):
+            if any(later.covers(older) for later in held[order + 1:]):
+                (self.directory / older.name).unlink()
 
     def scanned(self, ranges: Sequence[Range]) -> LazyFrame:
         """
@@ -571,15 +603,14 @@ class ErddapRanges(Ranges):
 
         return fresh.height
 
-    def save(self, asked: Range, request: ErddapRequest) -> Extent | None:
+    def save(self, asked: Range, request: ErddapRequest) -> int:
         """
         Saves the NERACOOS ERDDAP's answer to `asked`, which `request` asks
         for, as a range the directory holds, once `prepare` has readied the
         directory for it, as `keep` sets out.
 
         Returns:
-            How many readings the answer holds and the instants of its first
-            and newest, or `None` where the answer was set aside.
+            How many readings the answer holds, none where it was set aside.
 
         Raises:
             ArrowInvalid : When the answer is not Parquet.
@@ -624,6 +655,46 @@ class ErddapRanges(Ranges):
         partial = self.unfinished(covered)
         readings.select(request.variables).sink_parquet(partial)
         partial.replace(self.directory / covered.name)
+
+
+class UsgsRanges(Ranges):
+    """
+    The ranges of one USGS gauge's series, each holding the readings one
+    query answered, either a window of the gauge's whole record or every
+    reading USGS modified since the newest the directory held, so no range
+    replaces the readings another holds and the series keeps, at each
+    instant, the reading USGS modified last.
+    """
+
+    @property
+    def newest_modified(self) -> datetime | None:
+        """
+        Finds the newest instant USGS modified a reading the directory holds
+        at, or `None` where it holds no range, as a fetch that stopped after
+        writing its `manifest.json` leaves it.
+        """
+        if not (held := self.held):
+            return None
+
+        return (
+            self.scanned(held)
+                .select(col("last_modified").max())
+                .collect()
+                .item()
+        )
+
+    def prune(self):
+        """
+        Keeps every range, since a later one replaces no reading of another.
+        """
+
+    @staticmethod
+    def superseded(order: int, ranges: Sequence[Range]) -> Expr:
+        """
+        Reads no reading as superseded, since a later range holds only the
+        readings USGS modified since the one before it.
+        """
+        return lit(False)
 
 
 class Tally(StrEnum):

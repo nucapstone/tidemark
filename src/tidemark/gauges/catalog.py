@@ -28,9 +28,10 @@ from tidemark.gauges.schemas import (
     ErddapCatalog,
     ErddapDataset,
     ErddapVariables,
-    HohonuStation
+    HohonuStation,
+    UsgsLocations
 )
-from tidemark.gauges.series     import CoopsSeries, ErddapSeries
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Series, UsgsSeries
 from tidemark.gauges.vendors    import Vendor
 from tidemark.geodesy.datums    import Datum
 from tidemark.identity.terminal import Item, Notice, Sheet
@@ -117,10 +118,7 @@ class Catalog(BaseModel, extra="forbid"):
         the CO-OPS Data API on the datum its row names through the datum
         heights the row keeps, in the table's own order.
         """
-        return [
-            CoopsSeries.model_validate(row)
-            for row in self.coops.select(*CoopsSeries.model_fields).to_dicts()
-        ]
+        return self.built(CoopsSeries, self.coops)
 
     @property
     def positions(self) -> list[dict[str, object]]:
@@ -159,6 +157,15 @@ class Catalog(BaseModel, extra="forbid"):
             The gauges carrying no surveyed sensor elevation.
         """
         return self.stations.filter(~StationSchema.surveyed())
+
+    @property
+    def usgs(self) -> list[UsgsSeries]:
+        """
+        Builds the series of each USGS gauge the table names a monitoring
+        location for, read from the USGS Water Data API, in the table's
+        own order.
+        """
+        return self.built(UsgsSeries, self.stations.drop_nulls("usgs_id"))
 
     @property
     def vendors(self) -> str:
@@ -223,6 +230,9 @@ class Catalog(BaseModel, extra="forbid"):
         - A gauge the two services place more than a thousandth of a
           degree apart, which is about 111 meters from north to south and
           about 80 meters from east to west at these latitudes
+        - A USGS gauge that no single USGS monitoring location on a tidal
+          stream or an estuary sits within a thousandth of a degree of, so
+          its `usgs_id` stays empty
         - A gauge whose dataset id opens on a prefix no vendor is declared
           under, which the table leaves out and `undeclared` names
 
@@ -271,6 +281,17 @@ class Catalog(BaseModel, extra="forbid"):
             undeclared = [dataset.identifier for dataset in undeclared]
         )
 
+    @staticmethod
+    def built[S: Series](kind: type[S], rows: StationFrame) -> list[S]:
+        """
+        Builds a series of `kind` from each of `rows`, reading the fields
+        `kind` declares, in the rows' own order.
+        """
+        return [
+            kind.model_validate(row)
+            for row in rows.select(*kind.model_fields).to_dicts()
+        ]
+
     @classmethod
     def destination(cls) -> Path:
         """
@@ -318,8 +339,9 @@ class Catalog(BaseModel, extra="forbid"):
         The row carries forward every column no service publishes, read out
         of this catalog's own table under the gauge's dataset id, takes its
         sensor type from the Hohonu station that the `hohonu` column names,
-        and takes its vertical datum from the attribute the ERDDAP publishes
-        on the dataset's own water level variable.
+        takes its vertical datum from the attribute the ERDDAP publishes on
+        the dataset's own water level variable, and, for a USGS gauge, takes
+        its `usgs_id` from the monitoring location `read_usgs` finds.
 
         Args:
             dataset: One tide dataset the NERACOOS ERDDAP publishes.
@@ -349,6 +371,10 @@ class Catalog(BaseModel, extra="forbid"):
             )
         ]
 
+        if dataset.usgs:
+            row["usgs_id"], located = self.read_usgs(dataset)
+            notices                += located
+
         if mapped is None:
             return row, [
                 *notices,
@@ -367,8 +393,7 @@ class Catalog(BaseModel, extra="forbid"):
             notices.append(
                 Notice(item=dataset.identifier, reason=f"no sensor type from {mapped}")
             )
-        # A thousandth of a degree is about 111 meters north to south here.
-        if dataset.apart_from(reading) > 0.001:
+        if dataset.apart_from(reading) > dataset.tolerance:
             notices.append(
                 Notice(
                     item   = dataset.identifier,
@@ -382,20 +407,49 @@ class Catalog(BaseModel, extra="forbid"):
 
         return row, notices
 
-    def series(self, *stations: str) -> list[CoopsSeries | ErddapSeries]:
+    @staticmethod
+    def read_usgs(dataset: ErddapDataset) -> tuple[str | None, list[Notice]]:
+        """
+        Finds the USGS monitoring location the USGS gauge `dataset` reads,
+        the one location on a tidal stream or an estuary within a thousandth
+        of a degree of the gauge's position.
+
+        Returns:
+            That location's id, or `None` beside a notice where no such
+            location or more than one sits there.
+        """
+        box = UsgsLocations.from_position(dataset.position)
+
+        if (matched := box.matched) is not None:
+            return matched.identifier, []
+
+        found = ", ".join(location.identifier for location in box.tidal) or "none"
+
+        return None, [
+            Notice(
+                item   = dataset.identifier,
+                reason = (
+                    "matches no single USGS tidal stream or estuary location within "
+                    f"a thousandth of a degree, finding {found}"
+                )
+            )
+        ]
+
+    def series(self, *stations: str) -> list[CoopsSeries | ErddapSeries | UsgsSeries]:
         """
         Builds the series of each gauge `stations` names, or of every gauge
         the table carries where it names none, a NOAA station's as `noaa`
-        builds it and every other gauge's from the NERACOOS ERDDAP.
+        builds it, a USGS gauge's as `usgs` builds it, and every other
+        gauge's from the NERACOOS ERDDAP.
 
         Returns:
             One series per gauge, however often `stations` names it, in the
             order the names were first given or in the table's own order.
         """
-        noaa = {series.station: series for series in self.noaa}
+        built = {series.station: series for series in [*self.noaa, *self.usgs]}
 
         return [
-            noaa.get(station) or ErddapSeries(station=station)
+            built.get(station) or ErddapSeries(station=station)
             for station in dict.fromkeys(stations) or self.stations[KEY]
         ]
 

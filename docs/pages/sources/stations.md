@@ -53,6 +53,7 @@ Every request a thread sends goes through that thread's one session, which names
 | `survey_geoid` | *The geoid model the survey read its height above sea level from, empty where the table carries no survey* | The previous table |
 | `survey_method` | *How the survey established the elevation, empty where the table carries no survey* | The previous table |
 | `survey_uncertainty_m` | *The vertical uncertainty the survey reports in meters, empty where the table carries no survey* | The previous table |
+| `usgs_id` | *The USGS monitoring location a USGS gauge's series is read from, which stays empty on every other gauge* | The USGS Water Data API |
 | `vendor` | *The gauge's maker or the network running it, read from the dataset id's prefix* | The ERDDAP |
 
 <!-- /tidemark-stations -->

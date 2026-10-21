@@ -81,7 +81,7 @@
             "name": "tidemark fetch gauges",
 
             "summary":
-                "Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP two at a time.",
+                "Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API, every USGS gauge's from the USGS Water Data API two at a time, and every other gauge's from the NERACOOS ERDDAP two at a time.",
 
             "usage": "tidemark fetch gauges [OPTIONS] [ARGS...]",
 

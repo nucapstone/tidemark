@@ -33,5 +33,25 @@
         "latitude"  : "number",
         "longitude" : "number",
         "sensors"   : "list of `HohonuSensor`"
-    }
+    },
+
+    "UsgsLocation": {
+        "accuracy"       : "number or empty",
+        "altitude"       : "number or empty",
+        "identifier"     : "text",
+        "latitude"       : "number",
+        "longitude"      : "number",
+        "method"         : "text or empty",
+        "site_type"      : "text",
+        "vertical_datum" : "text or empty"
+    },
+
+    "UsgsLocations": {"locations": "list of `UsgsLocation`"},
+
+    "UsgsPage": {
+        "following" : "text or empty",
+        "readings"  : "list of map from text to text or list of text or empty"
+    },
+
+    "UsgsTimeSeries": {"begin": "date-time or empty"}
 }

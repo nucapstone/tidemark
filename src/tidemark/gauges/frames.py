@@ -15,7 +15,7 @@ of a series accepts.
 from enum           import IntEnum
 from pandera.polars import DataFrameModel, Field, PolarsData, dataframe_check
 from pandera.typing.polars import DataFrame
-from polars                import Datetime, Expr, LazyFrame, col
+from polars                import Datetime, Expr, LazyFrame, List, String, col
 from typing                import Any
 
 from tidemark.gauges.vendors import Vendor
@@ -170,11 +170,13 @@ class SeriesSchema(TableSchema):
     column stays empty on every USGS gauge, the Hohonu gauge at Scarborough,
     and every NOAA station, as the flat line test's does at the Brown
     University gauge on Lindsey Brook. A NOAA column stays empty on every
-    gauge fetched from the ERDDAP. A NOAA station's elevation above NAVD 88,
-    or above mean lower low water at Bar Harbor, which has no NAVD 88 tie,
-    is its elevation above its station datum less that datum's height above
-    the station datum in the station catalog. The elevation stays empty
-    where the ERDDAP wrote its fill value in place of a reading, and at Bar
+    other gauge, and so does a USGS column. A USGS gauge's elevation above
+    NAVD 88 is its gage height plus the altitude of its gage datum above
+    NAVD 88, in meters. A NOAA station's elevation above NAVD 88, or above
+    mean lower low water at Bar Harbor, which has no NAVD 88 tie, is its
+    elevation above its station datum less that datum's height above the
+    station datum in the station catalog. The elevation stays empty where
+    the ERDDAP wrote its fill value in place of a reading, and at Bar
     Harbor, and each flag stays as the code its source set.
     """
 
@@ -191,7 +193,13 @@ class SeriesSchema(TableSchema):
         ge = 0
     )
     coops_rate_of_change : int   = exceeded("rate of change tolerance limit")
-    mllw_meters          : float = optional(
+    gage_feet            : float = optional(
+        description = (
+            "The gage height a USGS gauge publishes, in feet above the gage datum, "
+            "the altitude its monitoring location records"
+        )
+    )
+    mllw_meters: float = optional(
         description = (
             "The water surface elevation of a NOAA station without a NAVD 88 tie, in "
             "meters above mean lower low water, worked out from its elevation above "
@@ -236,6 +244,12 @@ class SeriesSchema(TableSchema):
     time: Instant = Field(
         coerce      = True,
         description = "The instant the reading was taken, in UTC"
+    )
+    usgs_qualifiers: List(String) = optional(
+        description = (
+            "The codes USGS qualifies a reading with, such as FORCEINTERPOLATION, "
+            "which stays empty where USGS gives none"
+        )
     )
     verified: bool = optional(
         description = (
@@ -405,6 +419,13 @@ class StationSchema(TableSchema):
     survey_method        : str   = survey("How the survey established the elevation")
     survey_uncertainty_m : float = survey(
         holds = "The vertical uncertainty the survey reports in meters"
+    )
+    usgs_id: str = optional(
+        description = (
+            "The USGS monitoring location a USGS gauge's series is read from, "
+            "which stays empty on every other gauge"
+        ),
+        metadata = {"source": "The USGS Water Data API"}
     )
     vendor: str = optional(
         description = (

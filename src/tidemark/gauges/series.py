@@ -1,9 +1,10 @@
 """
 Reads each gauge's water level series into one frame, from every range the
-NERACOOS ERDDAP or NOAA's CO-OPS Data API answered with beside any file the
-stakeholder provides for the same gauge. `tidemark fetch gauges`, which the
-`data:fetch:gauges` task runs, fetches what each gauge's series lacks, and
-`load_series` in `tidemark.gauges.catalog` reads it.
+NERACOOS ERDDAP, NOAA's CO-OPS Data API, or the USGS Water Data API answered
+with beside any file the stakeholder provides for the same gauge. `tidemark
+fetch gauges`, which the `data:fetch:gauges` task runs, fetches what each
+gauge's series lacks, and `load_series` in `tidemark.gauges.catalog` reads
+it.
 """
 
 from collections.abc import Iterable, Mapping
@@ -18,11 +19,13 @@ from pydantic_core   import to_json
 from requests        import HTTPError
 from typing          import ClassVar, Self
 
+from tidemark.gauges.exceptions import Unreferenced
 from tidemark.gauges.frames     import Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
-from tidemark.gauges.ranges     import ErddapRanges, Extent, Range, Ranges, Tally
+from tidemark.gauges.ranges     import ErddapRanges, Extent, Range, Ranges, Tally, UsgsRanges
 from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
+from tidemark.gauges.schemas    import UsgsLocation, UsgsPage, UsgsTimeSeries
 from tidemark.geodesy.datums    import Datum
-from tidemark.identity.terminal import Item, Status
+from tidemark.identity.terminal import Item, Notice, Status
 from tidemark.pipeline.config   import Days, Identifier, Names
 from tidemark.pipeline.runs     import Revision
 from tidemark.storage.store     import Request, Source, Store
@@ -416,6 +419,92 @@ class Provided(BaseModel, extra="forbid", frozen=True):
         )
 
 
+class UsgsRequest(Request):
+    """
+    The USGS monitoring location a gauge's series is read from, the gage
+    datum each gage height is converted with, and the columns each range
+    holds, which `Store.prepare` records as the `manifest.json` of the
+    gauge's directory, so a gage datum USGS changes fetches the series
+    again.
+
+    The gage datum is the altitude the monitoring location records in feet
+    above NAVD 88, beside its accuracy and the method that set it, and each
+    reading's elevation above NAVD 88 is its gage height plus that altitude,
+    times 0.3048, the meters in the international foot.
+    """
+
+    accuracy : float | None
+    altitude : float
+    location : str
+    method   : str | None
+    # The series' columns, in the order each range holds them.
+    columns: list[Identifier] = Field(
+        default_factory = lambda: [
+            "time", "gage_feet", "navd88_meters",
+            "last_modified", "usgs_qualifiers", "verified"
+        ]
+    )
+
+    @property
+    def elevation(self) -> Expr:
+        """
+        Computes each reading's elevation in meters above NAVD 88 from its
+        gage height.
+        """
+        return ((col("gage_feet") + self.altitude) * 0.3048).alias("navd88_meters")
+
+    @classmethod
+    def from_location(cls, location: UsgsLocation) -> Self:
+        """
+        Builds the request for the series `location` records.
+
+        Raises:
+            Unreferenced: When the location records no altitude, or one on a
+                          datum other than NAVD 88, naming the datum.
+        """
+        if location.altitude is None:
+            raise Unreferenced(f"{location.identifier} records no altitude")
+
+        if not location.on_navd88:
+            raise Unreferenced(
+                f"{location.identifier} records its altitude on "
+                f"{location.vertical_datum or 'no datum'} rather than NAVD 88"
+            )
+
+        return cls(
+            accuracy = location.accuracy,
+            altitude = location.altitude,
+            location = location.identifier,
+            method   = location.method
+        )
+
+    def save(self, path: Path, **query: str) -> Extent:
+        """
+        Asks the API for every gage height `query` matches at the location
+        and writes them to `path` as Parquet, each beside its elevation
+        above NAVD 88, in time order.
+
+        Returns:
+            How many readings the file holds and the instants of its first and
+            newest.
+
+        Raises:
+            HTTPError  : When the API refuses a page, as `UsgsFetched` sets
+                         out.
+            RetryError : When the API still answers a status the session
+                         retries once its last retry has run.
+        """
+        readings = (
+            UsgsPage.collected(monitoring_location_id=self.location, **query)
+                    .with_columns(self.elevation)
+                    .select(self.columns)
+                    .sort("time")
+        )
+        readings.write_parquet(path, compression="zstd", compression_level=19)
+
+        return Extent.read(path)
+
+
 class Series(BaseModel, extra="forbid", frozen=True):
     """
     One gauge's water level series, meaning the ranges its source answered
@@ -668,14 +757,13 @@ class CoopsSeries(Series):
         """
         return CoopsRequest(station=self.coops_id)
 
-    def fetched(self, month: Range) -> Extent | None:
+    def fetched(self, month: Range) -> int:
         """
         Saves the Data API's answer to `month` as a range the station's
         directory holds, as `Ranges.keep` sets out.
 
         Returns:
-            How many readings the answer holds and the instants of its first
-            and newest, or `None` where the answer was set aside.
+            How many readings the answer holds, none where it was set aside.
         """
         self.request.save(month, self.ranges.unfinished(month), self.provenance)
 
@@ -764,10 +852,11 @@ class CoopsSeries(Series):
                          session retries once its last retry has run.
         """
         self.ranges.prepare(self.request)
-        answers = [self.fetched(month) for month in months]
+        # The means are recorded only once every month is saved.
+        added = sum(map(self.fetched, months))  # prose: ignore[inlinable-bindings]
         self.record()
 
-        return self.counted(sum(answer.rows for answer in answers if answer))
+        return self.counted(added)
 
 
 class ErddapSeries(Series):
@@ -801,9 +890,7 @@ class ErddapSeries(Series):
         `ErddapRanges.save` sets out, an answer holding no reading leaving
         the readings held in place.
         """
-        answer = self.ranges.save(Range.whole(now), self.published)
-
-        return self.counted(answer.rows if answer else 0)
+        return self.counted(self.ranges.save(Range.whole(now), self.published))
 
     def caught(
         self,
@@ -828,11 +915,10 @@ class ErddapSeries(Series):
 
         for run in runs:
             if run.end > last:
-                answer = self.ranges.save(
+                fetched += self.ranges.save(
                     Range(end=now, start=min(run.start, self.ranges.held[-1].end)),
                     request
                 )
-                fetched += answer.rows if answer else 0
                 break
 
             fetched += self.ranges.patch(request, run)
@@ -906,3 +992,161 @@ class ErddapSeries(Series):
                 raise
 
             return self.answered(now)
+
+
+class UsgsSeries(Series):
+    """
+    One USGS gauge's water level series, which the USGS Water Data API's
+    `continuous` collection answers in pages, first a window of at most
+    1,100 days at a time across the gauge's whole record, the longest `time`
+    the collection accepts, and afterward as every reading USGS has modified
+    since the newest modification the gauge's directory holds, which covers
+    both the readings published since and the ones USGS has revised.
+    """
+
+    usgs_id: str
+
+    @cached_property
+    def location(self) -> UsgsLocation:
+        """
+        Asks the API once for the monitoring location the series is read
+        from, as `UsgsLocation.from_identifier` reads it.
+        """
+        return UsgsLocation.from_identifier(self.usgs_id)
+
+    @cached_property
+    def ranges(self) -> UsgsRanges:
+        """
+        Reads the gauge's directory as the ranges of its series the API
+        answered with.
+        """
+        return UsgsRanges(directory=self.directory)
+
+    @cached_property
+    def request(self) -> UsgsRequest:
+        """
+        Builds the request the series is asked with from its monitoring
+        location, as `UsgsRequest.from_location` builds it.
+        """
+        return UsgsRequest.from_location(self.location)
+
+    @property
+    def unsurveyed(self) -> Notice | None:
+        """
+        Writes the notice naming the gauge where no survey set the altitude
+        of its gage datum, giving the altitude, its accuracy where USGS
+        records one, and how USGS set it, or `None` where a survey set it.
+
+        Raises:
+            Unreferenced: When the location records no altitude on NAVD 88,
+                          as `UsgsRequest.from_location` sets out.
+        """
+        request = self.request
+
+        if self.location.surveyed:
+            return None
+
+        accuracy = request.accuracy
+        stated   = "" if accuracy is None else f", give or take {accuracy} ft"
+        method   = (request.method or "by no method named").lower()
+
+        return Notice(
+            item   = self.station,
+            reason =
+                f"gage datum at {request.altitude} ft above NAVD 88{stated}, {method}"
+        )
+
+    def distinct(self, readings: DataFrame) -> DataFrame:
+        """
+        Keeps, at each instant, the reading USGS modified last, since a
+        range fetched after another holds every reading USGS revised since.
+        """
+        return (
+            readings.sort("last_modified", maintain_order=True)
+                    .unique("time", keep="last", maintain_order=True)
+                    .drop("last_modified")
+        )
+
+    def fetch(self, *, refresh: bool = False) -> Fetch:
+        """
+        Fetches the readings the gauge lacks from the USGS Water Data API
+        into its directory, once the directory is readied for the series'
+        request.
+
+        A gauge holding no reading, one whose `manifest.json` records
+        another request, such as a gage datum USGS has changed since, and
+        any gauge under `refresh` is fetched whole, from the first reading
+        its series' metadata names, one window of at most 1,100 days at a
+        time, each saved as a range of its own. Any other gauge asks across
+        its whole record for every reading USGS modified after the newest
+        modification it holds, saving them as one range where there are any.
+
+        Args:
+            refresh: Whether to fetch the whole series again, replacing
+                     every range the gauge holds.
+
+        Returns:
+            What the fetch added, beside the extent the series holds after
+            it.
+
+        Raises:
+            HTTPError    : When the API refuses a page, as `UsgsFetched`
+                           sets out.
+            RetryError   : When the API still answers a status the session
+                           retries once its last retry has run.
+            Unreferenced : When the monitoring location records its altitude
+                           on a datum other than NAVD 88.
+        """
+        request = self.request
+        now     = Range.now()
+        newest  = (
+            None if refresh or not Store.matches(self.directory, request)
+            else self.ranges.newest_modified
+        )
+        self.ranges.prepare(request)
+
+        return self.whole(now) if newest is None else self.modified(newest, now)
+
+    def modified(self, newest: datetime, now: datetime) -> Fetch:
+        """
+        Saves every reading USGS modified after `newest`, across the gauge's
+        whole record, as one range from the first of them up to `now`, and
+        saves nothing where USGS modified none.
+        """
+        partial = self.ranges.unfinished(Range(end=now, start=newest))
+        answer  = self.request.save(
+            partial,
+            last_modified = f"{(newest + timedelta(microseconds=1)).isoformat()}/.."
+        )
+
+        if not answer.rows:
+            partial.unlink()
+            return self.counted(0)
+
+        covered = Range(end=now, start=answer.first)
+        partial.replace(self.ranges.unfinished(covered))
+
+        return self.counted(self.ranges.keep(covered))
+
+    def whole(self, now: datetime) -> Fetch:
+        """
+        Replaces every range the gauge holds with its whole record up to
+        `now`, from the first reading its series' metadata names, one window
+        of at most 1,100 days at a time, keeping each window as a range of
+        its own only once every window has landed, so a fetch that stops
+        partway leaves no range and the next one fetches the whole record
+        again.
+        """
+        for held in self.ranges.files:
+            held.unlink()
+
+        windows = Range.spanning(
+            end     = now,
+            longest = timedelta(days=1100),
+            start   = UsgsTimeSeries.from_location(self.usgs_id).begin or now
+        )
+
+        for window in windows:
+            self.request.save(self.ranges.unfinished(window), time=window.interval)
+
+        return self.counted(sum(map(self.ranges.keep, windows)))

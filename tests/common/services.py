@@ -26,6 +26,7 @@ from tidemark.gauges.schemas import ErddapDataset
 
 type Answering    = Callable[..., Recorded]
 type CoopsReading = tuple[str, float | None, str]
+type UsgsReading  = tuple[str, float, str, list[str] | None, str]
 # `HOURLY`, `PRELIMINARY`, and `VERIFIED` name three kinds of stretch the
 # CO-OPS data inventory lists, the last two holding six-minute water levels.
 HOURLY      = "Verified Hourly Height Water Level"
@@ -89,16 +90,18 @@ class Recorded:
     the timeout the code sent.
     """
 
-    answers : Iterator[Answered]
+    answers : Iterator[Answered | Exception]
     calls   : list[dict[str, object]] = field(default_factory=list)
 
     @classmethod
-    def answering(cls, *answers: Answered) -> Self:
+    def answering(cls, *answers: Answered | Exception) -> Self:
         """
         Builds a session standing in for the one every record shares.
 
         Returns:
-            A session answering with each of `answers` in turn.
+            A session answering with each of `answers` in turn, raising each
+            one that is an exception, as `requests` raises a timeout or a
+            connection it lost.
         """
         return cls(answers=iter(answers))
 
@@ -116,7 +119,10 @@ class Recorded:
         """
         self.calls.append({"params": params, "timeout": timeout, "url": url})
 
-        return next(self.answers)
+        if isinstance(answer := next(self.answers), Exception):
+            raise answer
+
+        return answer
 
 
 def erddap_dataset(
@@ -164,6 +170,36 @@ def erddap_readings(
         }
         | columns
     ).with_columns(col("^.*qartod.*$").cast(Int32), col("time").dt.cast_time_unit("ms"))
+
+
+def usgs_feature(
+    identifier : str                    = "USGS-01049505",
+    *,
+    accuracy   : float | None = 0.1,
+    altitude   : float | None = -0.9,
+    datum      : str | None   = "NAVD88",
+    method     : str | None   =
+        "GNSS2 - Level 2 Quality Survey Grade Global Navigation Satellite System",
+    position   : tuple[float, float] = (-69.7694444444444, 44.2302777777778),
+    site_type  : str                 = "Tidal stream"
+) -> dict[str, object]:
+    """
+    Builds one feature of the USGS Water Data API's `monitoring-locations`
+    collection, Gardiner's as the API describes it unless a caller names
+    otherwise, with `position` given longitude first.
+    """
+    return {
+        "geometry"   : {"coordinates": list(position), "type": "Point"},
+        "id"         : identifier,
+        "type"       : "Feature",
+        "properties" : {
+            "altitude"             : altitude,
+            "altitude_accuracy"    : accuracy,
+            "altitude_method_name" : method,
+            "site_type"            : site_type,
+            "vertical_datum"       : datum
+        }
+    }
 
 
 def coops_inventory(*stretches: tuple[str, str, str]) -> Answered:
@@ -503,3 +539,43 @@ def hohonu_page(
     element = f'<script id="__NEXT_DATA__" type="application/json">{payload}</script>'
 
     return Answered(text=element if embedded else "<html>not a station page</html>")
+
+
+def usgs_page(*readings: UsgsReading, following: str | None = None) -> Answered:
+    """
+    Builds one page the `continuous` collection answers a gage height
+    query with, one feature for each `(time, feet, approval, qualifiers,
+    modified)` reading, each value written as text as the API writes it,
+    beside a link to `following` as the next page where it is given.
+    """
+    return Answered(
+        body = {
+            "features": [
+                {
+                    "properties": {
+                        "approval_status" : approval,
+                        "last_modified"   : modified,
+                        "qualifier"       : qualifiers,
+                        "time"            : time,
+                        "value"           : f"{feet}"
+                    }
+                }
+                for time, feet, approval, qualifiers, modified in readings
+            ],
+
+            "links": [
+                {"href": "https://api.test/self", "rel": "self"},
+                *([{"href": following, "rel": "next"}] if following else [])
+            ]
+        }
+    )
+
+
+def usgs_series(begin: str | None = "2025-06-01T00:00:00+00:00") -> Answered:
+    """
+    Builds the `time-series-metadata` answer for one location's gage height,
+    a series beginning at `begin`, or no series at all where it is `None`.
+    """
+    return Answered(
+        body = {"features": [] if begin is None else [{"properties": {"begin": begin}}]}
+    )

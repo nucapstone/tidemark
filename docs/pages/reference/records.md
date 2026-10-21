@@ -116,4 +116,44 @@ One gauge's sensors and position as the Hohonu dashboard holds them, which is th
 | `longitude` | number | *Where the gauge sits in degrees east* |
 | `sensors` | list of `HohonuSensor` | *Every sensor installed at the gauge, which the page data spells `installation_sensors`* |
 
+### `UsgsLocation`
+
+One USGS monitoring location, as a feature of the API's `monitoring-locations` collection describes it, whose altitude is the gage datum a USGS gauge's gage height is measured above.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `latitude` | number | *Where the location sits in degrees north, the second coordinate of the feature's point* |
+| `longitude` | number | *Where the location sits in degrees east, the first coordinate of the feature's point* |
+| `accuracy` | number or empty | *How far the altitude may be off in feet, which the collection documents as half the contour interval for an altitude read off a map* |
+| `altitude` | number or empty | *The altitude of the location in feet above `vertical_datum`, which is empty where USGS records none* |
+| `identifier` | text | *The monitoring location id, the agency code and the site number joined by a hyphen, such as `USGS-01049505`* |
+| `method` | text or empty | *How USGS set the altitude, such as `Interpolated from Digital Elevation Model`* |
+| `site_type` | text | *The hydrologic setting the collection names for the location, such as `Tidal stream` or `Estuary`* |
+| `vertical_datum` | text or empty | *The datum the altitude is referenced to, which the collection spells `NAVD88` for NAVD 88* |
+
+### `UsgsLocations`
+
+The USGS monitoring locations inside one box, as features of the API's `monitoring-locations` collection.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `locations` | list of `UsgsLocation` | *Every location the box holds, which the collection lists as `features`* |
+
+### `UsgsPage`
+
+One page of the gage heights the API's `continuous` collection answers a query with, beside the address of the next page, where the query holds more readings than one page carries.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `following` | text or empty | *The address of the next page, which the page's `links` name under the relation `next`, and which is empty on the last page* |
+| `readings` | list of map from text to text or list of text or empty | *The properties of every reading the page carries, one for each of the page's `features`* |
+
+### `UsgsTimeSeries`
+
+The gage heights one USGS monitoring location records at its own interval, as the API's `time-series-metadata` collection describes the series whose statistic is `00011`, the code USGS gives a series of individual points.
+
+| **Field** | **Holds** | **Meaning** |
+|---|---|---|
+| `begin` | date-time or empty | *The instant of the series' first reading, which is empty where the location records no such series* |
+
 <!-- /tidemark-records -->

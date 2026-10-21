@@ -2,14 +2,17 @@
 Holds one typed record per response the station catalog and the gauge fetch
 read, covering the dataset listing the NERACOOS ERDDAP publishes about
 its own holdings and the information table it keeps for each dataset, the
-station listing and the single-station response the NOAA CO-OPS metadata API
-returns, the inventory of each NOAA station's readings and the water levels
-its Data API answers with, and the page the Hohonu dashboard renders for a
-gauge. Each record carries the request that returns it and reads the values
+station listing and the single-station response the NOAA CO-OPS metadata
+API returns, the inventory of each NOAA station's readings and the water
+levels its Data API answers with, and the page the Hohonu dashboard renders
+for a gauge, beside the monitoring locations, the gage height series
+metadata, and the pages of gage heights the USGS Water Data API answers
+with. Each record carries the request that returns it and reads the values
 the catalog stores out of its own fields through a property. `tidemark
 catalog` and the `data:catalog` task make those requests when they rebuild
-`stations.parquet`, and `tidemark fetch gauges` reads the information table,
-the inventory, and the water levels.
+`stations.parquet`, reading the monitoring locations among them, and
+`tidemark fetch gauges` reads the information table, the inventory, the
+water levels, and the gage heights.
 """
 
 from datetime           import UTC, date, datetime, timedelta
@@ -17,15 +20,16 @@ from erddapy            import ERDDAP
 from functools          import cache
 from importlib.metadata import metadata
 from io                 import StringIO
-from polars             import DataFrame, col, datetime_ranges, read_csv
-from pydantic           import AliasPath, BaseModel, BeforeValidator, Field, field_validator
+from polars             import DataFrame, Float64, List, String, col, concat, datetime_ranges, read_csv
+from pydantic           import AliasPath, AwareDatetime, BaseModel, BeforeValidator, Field, field_validator
 from pydantic_core      import from_json
-from requests           import HTTPError, Response, Session
+from requests           import ConnectionError as Unreachable, HTTPError, Response, Session, Timeout
 from requests.adapters  import HTTPAdapter, Retry
-from tenacity           import retry, retry_if_exception, retry_if_exception_type, stop_after_attempt, stop_before_delay
-from tenacity           import wait_exponential_jitter, wait_fixed
-from threading          import get_ident
-from typing             import Annotated, ClassVar, Literal, Self
+from requests.exceptions   import ChunkedEncodingError
+from tenacity              import retry, retry_if_exception, retry_if_exception_type, stop_after_attempt
+from tenacity              import stop_before_delay, wait_exponential_jitter, wait_fixed
+from threading             import get_ident
+from typing                import Annotated, ClassVar, Literal, Self
 from xml.etree.ElementTree import ParseError, fromstring
 
 from tidemark.gauges.exceptions import Unlisted
@@ -187,6 +191,24 @@ class Fetched(Retrieved):
 
         return response
 
+    @staticmethod
+    def built(retries: Retry) -> Session:
+        """
+        Builds a session whose every request names this project in its
+        `User-Agent` by its `Repository` address, which the Hohonu dashboard
+        needs, since it refuses the one a bare Python client sends, and is
+        retried as `retries` declares.
+        """
+        session = Session()
+        session.headers["User-Agent"] = "tidemark (+{Repository})".format_map(
+            Fetched.addresses()
+        )
+
+        for protocol in ("http://", "https://"):
+            session.mount(protocol, HTTPAdapter(max_retries=retries))
+
+        return session
+
     @classmethod
     def connection(cls) -> Session:
         """
@@ -235,12 +257,8 @@ class Fetched(Retrieved):
     def opened(thread: int) -> Session:
         """
         Opens the session one thread's requests go through, held open for
-        every request that thread sends.
-
-        Every request through it names this project in its `User-Agent` by
-        its `Repository` address, which the Hohonu dashboard needs, since
-        it refuses the one a bare Python client sends, and every request is
-        retried as `retries` declares.
+        every request that thread sends, as `built` builds it with the
+        `retries` every record shares.
 
         Args:
             thread: The number `threading.get_ident` gives the thread.
@@ -249,15 +267,7 @@ class Fetched(Retrieved):
             That session, built once for each thread identity, which
             Python may give a new thread once another has exited.
         """
-        session = Session()
-        session.headers["User-Agent"] = "tidemark (+{Repository})".format_map(
-            Fetched.addresses()
-        )
-
-        for protocol in ("http://", "https://"):
-            session.mount(protocol, HTTPAdapter(max_retries=Fetched.retries))
-
-        return session
+        return Fetched.built(Fetched.retries)
 
     @classmethod
     def payload(cls, response: Response) -> dict[str, object]:
@@ -291,6 +301,10 @@ class Positioned(Retrieved):
     subclass inherits is the order each pair in this package takes, which is
     longitude first.
     """
+
+    # A thousandth of a degree, about 111 meters north to south and about 80
+    # meters east to west at these latitudes, places two records at one gauge.
+    tolerance: ClassVar[float] = 0.001
 
     latitude: float
     """
@@ -516,6 +530,14 @@ class ErddapDataset(Positioned):
         return named.pop() if len(named) == 1 else None
 
     @property
+    def usgs(self) -> bool:
+        """
+        Reads whether the dataset id names USGS as the gauge's operator,
+        whose monitoring location the catalog then looks up.
+        """
+        return self.prefix == "usgs"
+
+    @property
     def vendor(self) -> Vendor:
         """
         Finds the vendor the prefix of the dataset id names, which is the
@@ -629,6 +651,85 @@ class HohonuStation(Fetched, Positioned):
         return from_json(
             embedded.partition("</script>")[0]
         )["props"]["pageProps"]["station"]
+
+
+class UsgsFetched(Fetched):
+    """
+    A record the USGS Water Data API answers with, which every reader of its
+    OGC API collections reaches beneath the one address below, sending no
+    API key.
+
+    Without a key, the API accepts a limited number of requests an hour
+    from one caller and refuses the rest with a 429 whose `Retry-After`
+    names the seconds until the limit resets, which can run to an hour, so
+    `retries` leaves the 429 out and `answered` raises it at once, naming
+    when the limit resets. The API also leaves a request unanswered past the
+    session's timeout, cuts its answer off partway, or drops the connection,
+    whatever the size of the answer and however many requests are in flight,
+    so such a request is sent again after a wait that starts at 2 s and
+    doubles, lengthened by up to 2 s drawn at random and never longer than
+    30 s, four times at most.
+    """
+
+    # `gauged` is the parameter code USGS files gage height under, in feet.
+    gauged  : ClassVar[str]   = "00065"
+    retries : ClassVar[Retry] = Fetched.retries.new(
+        status_forcelist = set(Fetched.retries.status_forcelist) - {429}
+    )
+    service: ClassVar[str] = "https://api.waterdata.usgs.gov/ogcapi/v1/collections"
+
+    @classmethod
+    @retry(
+        reraise = True,
+        retry   = retry_if_exception_type((ChunkedEncodingError, Timeout, Unreachable)),
+        stop    = stop_after_attempt(5),
+        wait    = wait_exponential_jitter(jitter=2, max=30, multiplier=2)
+    )
+    def answered(cls, url: str, **params: str) -> Response:
+        """
+        Requests `url` as every record does, sending it again while the API
+        leaves it unanswered, cuts its answer off, or drops the connection.
+
+        Raises:
+            HTTPError: When the API refuses the request past its hourly
+                       limit, naming the seconds until the limit resets, or
+                       answers with another error status the session does
+                       not retry.
+        """
+        try:
+            return super().answered(url, **params)
+        except HTTPError as refused:
+            if refused.response is None or refused.response.status_code != 429:
+                raise
+
+            reset = refused.response.headers.get("Retry-After", "an unstated number of")
+
+            raise HTTPError(
+                f"{refused.response.url} refused the request past the hourly limit "
+                "on requests without an API key, which resets in "
+                f"{reset} seconds",
+                response = refused.response
+            ) from refused
+
+    @classmethod
+    def fetched(cls, path: str, **params: str) -> Self:
+        """
+        Requests `path` beneath the API's address as every record does,
+        asking for the GeoJSON response every reader of the API reads.
+        """
+        return super().fetched(path, f="json", **params)
+
+    @staticmethod
+    @cache
+    def opened(thread: int) -> Session:
+        """
+        Opens the session one thread's requests to the API go through, as
+        `Fetched.built` builds it with `retries`.
+
+        Args:
+            thread: The number `threading.get_ident` gives the thread.
+        """
+        return Fetched.built(UsgsFetched.retries)
 
 
 class CoopsInventory(CoopsFetched):
@@ -990,6 +1091,235 @@ class ErddapVariables(ErddapRecord):
         return cls.fetched(f"/info/{identifier}/index.json")
 
 
+class UsgsLocation(UsgsFetched, Positioned):
+    """
+    One USGS monitoring location, as a feature of the API's
+    `monitoring-locations` collection describes it, whose altitude is the
+    gage datum a USGS gauge's gage height is measured above.
+    """
+
+    accuracy: float | None = Field(
+        default          = None,
+        validation_alias = AliasPath("properties", "altitude_accuracy")
+    )
+    """
+    How far the altitude may be off in feet, which the collection documents
+    as half the contour interval for an altitude read off a map.
+    """
+
+    altitude: float | None = Field(
+        default          = None,
+        validation_alias = AliasPath("properties", "altitude")
+    )
+    """
+    The altitude of the location in feet above `vertical_datum`, which is
+    empty where USGS records none.
+    """
+
+    identifier: str = Field(validation_alias="id")
+    """
+    The monitoring location id, the agency code and the site number joined
+    by a hyphen, such as `USGS-01049505`.
+    """
+
+    latitude: float = Field(validation_alias=AliasPath("geometry", "coordinates", 1))
+    """
+    Where the location sits in degrees north, the second coordinate of the
+    feature's point.
+    """
+
+    longitude: float = Field(validation_alias=AliasPath("geometry", "coordinates", 0))
+    """
+    Where the location sits in degrees east, the first coordinate of the
+    feature's point.
+    """
+
+    method: str | None = Field(
+        default          = None,
+        validation_alias = AliasPath("properties", "altitude_method_name")
+    )
+    """
+    How USGS set the altitude, such as
+    `Interpolated from Digital Elevation Model`.
+    """
+
+    site_type: str = Field(validation_alias=AliasPath("properties", "site_type"))
+    """
+    The hydrologic setting the collection names for the location, such as
+    `Tidal stream` or `Estuary`.
+    """
+
+    vertical_datum: str | None = Field(
+        default          = None,
+        validation_alias = AliasPath("properties", "vertical_datum")
+    )
+    """
+    The datum the altitude is referenced to, which the collection spells
+    `NAVD88` for NAVD 88.
+    """
+
+    @property
+    def on_navd88(self) -> bool:
+        """
+        Reads whether the altitude is referenced to NAVD 88.
+        """
+        return self.vertical_datum == Datum.NAVD.listed
+
+    @property
+    def surveyed(self) -> bool:
+        """
+        Reads whether a survey set the altitude, which it did not where USGS
+        interpolated the altitude from a map or an elevation model and names
+        the method for that.
+        """
+        return self.method is not None and not self.method.startswith("Interpolated")
+
+    @property
+    def tidal(self) -> bool:
+        """
+        Reads whether the location sits on a tidal stream or an estuary,
+        where a tide gauge reads the water.
+        """
+        return self.site_type in {"Estuary", "Tidal stream"}
+
+    @classmethod
+    def from_identifier(cls, identifier: str) -> Self:
+        """
+        Asks the API for the monitoring location `identifier` names.
+
+        Returns:
+            The record its feature holds.
+        """
+        return cls.fetched(f"/monitoring-locations/items/{identifier}")
+
+
+class UsgsPage(UsgsFetched):
+    """
+    One page of the gage heights the API's `continuous` collection answers
+    a query with, beside the address of the next page, where the query holds
+    more readings than one page carries.
+    """
+
+    # `limit` sets the most readings the collection answers with on one page.
+    asked: ClassVar[dict[str, str]] = {
+        "f"              : "json",
+        "limit"          : "50000",
+        "parameter_code" : UsgsFetched.gauged,
+        "properties"     : "approval_status,last_modified,qualifier,time,value",
+        "skipGeometry"   : "true"
+    }
+
+    following: str | None = Field(default=None, validation_alias="links")
+    """
+    The address of the next page, which the page's `links` name under the
+    relation `next`, and which is empty on the last page.
+    """
+
+    readings: list[dict[str, str | list[str] | None]] = Field(
+        validation_alias = "features"
+    )
+    """
+    The properties of every reading the page carries, one for each of the
+    page's `features`.
+    """
+
+    @property
+    def frame(self) -> DataFrame:
+        """
+        Reads the page's readings as a table, `time` and `last_modified`
+        as instants in UTC, `value` as `gage_feet`, `approval_status`
+        as `verified`, true where USGS has approved the reading, and the
+        `qualifier` codes as `usgs_qualifiers`.
+        """
+        return DataFrame(
+            self.readings,
+            schema = {
+                "approval_status" : String,
+                "last_modified"   : String,
+                "qualifier"       : List(String),
+                "time"            : String,
+                "value"           : String
+            }
+        ).select(
+            gage_feet       = col("value").cast(Float64),
+            last_modified   = col("last_modified").str.to_datetime(time_zone="UTC"),
+            time            = col("time").str.to_datetime(time_zone="UTC"),
+            usgs_qualifiers = "qualifier",
+            verified        = col("approval_status") == "Approved"
+        )
+
+    @classmethod
+    def collected(cls, **query: str) -> DataFrame:
+        """
+        Asks the collection for every gage height `query` matches, beside
+        the parameters every query shares, one page after another.
+
+        Returns:
+            The readings of every page, as `frame` reads them, in the order
+            the pages arrived.
+        """
+        url, params = f"{cls.service}/continuous/items", cls.asked | query
+        pages       = []
+
+        while url:
+            page = cls.model_validate(cls.payload(cls.answered(url, **params)))
+            pages.append(page.frame)
+            url, params = page.following, {}
+
+        return concat(pages)
+
+    @field_validator("following", mode="before")
+    @classmethod
+    def linked(cls, links: list[dict[str, str]]) -> str | None:
+        """
+        Picks the address `links` name under the relation `next`.
+        """
+        return next((link["href"] for link in links if link["rel"] == "next"), None)
+
+    @field_validator("readings", mode="before")
+    @classmethod
+    def properties(cls, features: list[dict[str, object]]) -> list[object]:
+        """
+        Reads the properties out of each feature, which carry the reading.
+        """
+        return [feature["properties"] for feature in features]
+
+
+class UsgsTimeSeries(UsgsFetched):
+    """
+    The gage heights one USGS monitoring location records at its own
+    interval, as the API's `time-series-metadata` collection describes
+    the series whose statistic is `00011`, the code USGS gives a series of
+    individual points.
+    """
+
+    begin: AwareDatetime | None = Field(
+        default          = None,
+        validation_alias = AliasPath("features", 0, "properties", "begin")
+    )
+    """
+    The instant of the series' first reading, which is empty where the
+    location records no such series.
+    """
+
+    @classmethod
+    def from_location(cls, identifier: str) -> Self:
+        """
+        Asks the collection for the gage height series of the location
+        `identifier` names.
+
+        Returns:
+            The record the collection's first feature holds.
+        """
+        return cls.fetched(
+            "/time-series-metadata/items",
+            monitoring_location_id = identifier,
+            parameter_code         = cls.gauged,
+            skipGeometry           = "true",
+            statistic_id           = "00011"
+        )
+
+
 class CoopsRoster(CoopsRecord):
     """
     The CO-OPS listing of every water level station NOAA still operates.
@@ -1166,5 +1496,56 @@ class CoopsStation(CoopsRecord, Positioned):
         description.
         """
         return {datum["name"]: datum["value"] for datum in table}
+
+
+class UsgsLocations(UsgsFetched):
+    """
+    The USGS monitoring locations inside one box, as features of the API's
+    `monitoring-locations` collection.
+    """
+
+    locations: list[UsgsLocation] = Field(validation_alias="features")
+    """
+    Every location the box holds, which the collection lists as `features`.
+    """
+
+    @property
+    def matched(self) -> UsgsLocation | None:
+        """
+        Picks the one location on a tidal stream or an estuary the box
+        holds, or `None` where it holds none or several.
+        """
+        return self.tidal[0] if len(self.tidal) == 1 else None
+
+    @property
+    def tidal(self) -> list[UsgsLocation]:
+        """
+        Narrows the box to the locations on a tidal stream or an estuary.
+        """
+        return [location for location in self.locations if location.tidal]
+
+    @classmethod
+    def from_position(cls, position: tuple[float, float]) -> Self:
+        """
+        Asks the API for every location within a thousandth of a degree of
+        `position`, given longitude first.
+
+        Returns:
+            The record the box's features hold.
+        """
+        longitude, latitude = position
+
+        return cls.fetched(
+            "/monitoring-locations/items",
+            bbox = ",".join(
+                f"{edge:.6f}"
+                for edge in (
+                    longitude - Positioned.tolerance,
+                    latitude  - Positioned.tolerance,
+                    longitude + Positioned.tolerance,
+                    latitude  + Positioned.tolerance
+                )
+            )
+        )
 
 

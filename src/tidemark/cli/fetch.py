@@ -14,6 +14,7 @@ from datetime           import timedelta
 from functools          import cache
 from math               import ceil
 from more_itertools     import partition
+from operator           import attrgetter
 from pyarrow            import ArrowInvalid
 from requests           import RequestException
 from rich.prompt        import Confirm
@@ -25,8 +26,9 @@ from tidemark.cli.login          import logging_in
 from tidemark.cli.screen         import screen
 from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.exceptions  import Unreferenced
 from tidemark.gauges.frames      import KEY
-from tidemark.gauges.series      import CoopsSeries
+from tidemark.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
 from tidemark.identity.logs      import pool
 from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented, indented
 from tidemark.identity.terminal  import relative
@@ -50,15 +52,16 @@ def awaited[T](
 ) -> T | None:
     """
     Waits on `fetched` for the gauge `station` names, filing the error
-    under the gauge in `failed` where the server refused it or answered with
-    something other than the Parquet file or the CSV table asked for.
+    under the gauge in `failed` where the server refused it, answered with
+    something other than the Parquet file or the CSV table asked for, or
+    named a USGS gage datum on a datum other than NAVD 88, or none.
 
     Returns:
         What `fetched` returned, or `None` where it raised.
     """
     try:
         return fetched.result()
-    except (ArrowInvalid, RequestException) as error:
+    except (ArrowInvalid, RequestException, Unreferenced) as error:
         failed[station] = error
         return None
 
@@ -103,8 +106,9 @@ def gauges(
 ) -> int:
     """
     Fetches each gauge's water level series into `data/gauges/`, from its
-    first reading to now, every NOAA station's from NOAA's CO-OPS Data API
-    and every other gauge's from the NERACOOS ERDDAP two at a time.
+    first reading to now, every NOAA station's from NOAA's CO-OPS Data API,
+    every USGS gauge's from the USGS Water Data API two at a time, and every
+    other gauge's from the NERACOOS ERDDAP two at a time.
 
     For a gauge already holding part of its series, it compares the ERDDAP's
     tally of each month, and then of each day from the first month that
@@ -127,16 +131,31 @@ def gauges(
     Bar Harbor, above mean lower low water, beside `sigma_meters`, the four
     `coops_` flags, and `verified`, which every other gauge leaves empty.
 
+    Each USGS gauge's series is read from its monitoring location's gage
+    height, parameter `00065`, a window of at most 1,100 days at a time
+    across its whole record on the first fetch, and on a rerun as every
+    reading USGS modified since the newest modification the gauge holds,
+    which covers the readings published since and every one USGS revised.
+    Each reading keeps its gage height in feet as `gage_feet` beside its
+    elevation above NAVD 88, the gage height plus the altitude of the gage
+    datum the monitoring location records, and carries its approval as
+    `verified` and its qualifier codes as `usgs_qualifiers`. A page the API
+    leaves unanswered or cuts off is sent again, and a notice names each
+    USGS gauge whose gage datum no survey set before anything is fetched.
+
     Prints a ledger row for each gauge as its series lands, every gauge
-    fetched from the ERDDAP ahead of every NOAA station, each in the
-    order the gauges were named or the catalog lists them, naming how many
-    readings it fetched and the days of the first and the newest reading
-    its series holds, and closes on the total fetched beside the time the
-    command took. Prints a failure line for each gauge the server refused
-    or answered with something other than the Parquet file or the CSV table
-    asked for, then exits 1 once every other gauge is fetched. Prints a
-    failure line for each name the station catalog does not list, over a
-    line listing the gauges it does, and exits 1 without fetching anything.
+    fetched from the ERDDAP ahead of every USGS gauge and every USGS gauge
+    ahead of every NOAA station, each in the order the gauges were named or
+    the catalog lists them, naming how many readings it fetched and the days
+    of the first and the newest reading its series holds, and closes on the
+    total fetched beside the time the command took. Prints a failure line
+    for each gauge the server refused or answered with something other than
+    the Parquet file or the CSV table asked for, including a USGS gauge past
+    the API's hourly limit on requests without a key or whose gage datum
+    sits on a datum other than NAVD 88 or on none, then exits 1 once every
+    other gauge is fetched. Prints a failure line for each name the station
+    catalog does not list, over a line listing the gauges it does, and exits
+    1 without fetching anything.
 
     Examples:
         Fetch what each gauge's series lacks, from its first reading to now:
@@ -180,17 +199,24 @@ def gauges(
     series = catalog.series(*gauges)
     sheet  = Sheet.fetches([relative(folder), *(each.station for each in series)])
     failed: dict[str, Exception] = {}
-    added        = 0
-    others, noaa = partition(
-        lambda each: isinstance(each, CoopsSeries),
-        series
-    )
+    added = 0
+    noaa  = [each for each in series if isinstance(each, CoopsSeries)]
+    usgs  = [each for each in series if isinstance(each, UsgsSeries)]
 
-    # The ERDDAP processes two requests at once from one address by default.
-    with ThreadPoolExecutor(2) as erddap, ThreadPoolExecutor() as coops:
+    # The ERDDAP processes two requests at once from one address by default, and two
+    # at once keep a USGS fetch's retried pages inside the API's hourly limit.
+    with (
+        ThreadPoolExecutor(2) as erddap,
+        ThreadPoolExecutor(2) as waterdata,
+        ThreadPoolExecutor() as coops
+    ):
         fetches = {
             each.station: erddap.submit(each.fetch, refresh=refresh)
-            for each in others
+            for each in series
+            if isinstance(each, ErddapSeries)
+        }
+        located = {
+            each: waterdata.submit(attrgetter("unsurveyed"), each) for each in usgs
         }
         asked  = {each: coops.submit(each.months, refresh=refresh) for each in noaa}
         chosen = {
@@ -199,13 +225,27 @@ def gauges(
             if (months := awaited(future, failed=failed, station=each.station))
             is not None
         }
-        total = sum(map(len, chosen.values()))
+        total   = sum(map(len, chosen.values()))
+        notices = [
+            notice
+            for each, future in located.items()
+            if (notice := awaited(future, failed=failed, station=each.station))
+        ]
 
         if total and (refresh or not all(
             each.ranges.held and Store.matches(each.directory, each.request)
             for each in chosen
         )):
-            shown.noted([estimated(total)])
+            notices.append(estimated(total))
+
+        if notices:
+            shown.noted(notices)
+
+        fetches |= {
+            each.station: waterdata.submit(each.fetch, refresh=refresh)
+            for each in usgs
+            if each.station not in failed
+        }
 
         shown.console.print(indented(sheet))
 

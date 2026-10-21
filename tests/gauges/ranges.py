@@ -7,12 +7,14 @@ readings a file recording no bounds holds.
 
 from common.series   import utc, whole_month
 from common.services import erddap_readings
-from datetime        import datetime
+from datetime        import datetime, timedelta
 from pathlib         import Path
+from polars          import DataFrame
 from pydantic        import ValidationError
 from pytest          import mark, param, raises
 
-from tidemark.gauges.ranges   import Extent, Range
+from tidemark.gauges.frames import Instant
+from tidemark.gauges.ranges import Extent, Range, UsgsRanges
 
 
 def test_a_month_opening_at_now_is_left_out_and_the_running_one_ends_at_now():
@@ -84,6 +86,78 @@ def test_a_range_refuses_an_instant_without_a_time_zone():
     """
     with raises(ValidationError):
         Range(end=datetime(2025, 6, 3), start=utc(2025, 6, 1))
+
+
+def test_a_range_writes_its_instants_as_the_interval_a_usgs_query_reads():
+    """
+    Asserts that a range writes its two instants in RFC 3339, to the second
+    in UTC, joined by the slash the USGS Water Data API reads an interval
+    by.
+    """
+    covered = Range(end=utc(2010, 10, 5, 5), start=utc(2007, 10, 1, 5))
+
+    assert covered.interval == "2007-10-01T05:00:00+00:00/2010-10-05T05:00:00+00:00"
+
+
+def test_a_usgs_gauge_keeps_a_range_a_later_one_covers(tmp_path: Path):
+    """
+    Asserts that a USGS gauge's directory keeps a range that a range fetched
+    after it covers entirely, since the later one holds only the readings
+    USGS modified since, and reads the newest modification either holds, and
+    none before it holds a range.
+    """
+    ranges = UsgsRanges(directory=tmp_path)
+
+    assert ranges.newest_modified is None
+
+    for covered, modified in [
+        (Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1)), utc(2025, 6, 2)),
+        (Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)), utc(2025, 6, 3))
+    ]:
+        DataFrame(
+            {"last_modified": [modified], "time": [utc(2025, 6, 1, 12)]},
+            schema = {"last_modified": Instant, "time": Instant}
+        ).write_parquet(ranges.unfinished(covered))
+        ranges.keep(covered)
+
+    assert len(ranges.held) == 2
+    assert ranges.newest_modified == utc(2025, 6, 3)
+
+
+@mark.parametrize(
+    "start, end, expected",
+    [
+        param(
+            utc(2025, 1, 1),
+            utc(2025, 1, 4),
+            [
+                Range(end=utc(2025, 1, 3), start=utc(2025, 1, 1)),
+                Range(end=utc(2025, 1, 4), start=utc(2025, 1, 3))
+            ],
+            id = "a shorter last range"
+        ),
+        param(
+            utc(2025, 1, 1),
+            utc(2025, 1, 3),
+            [Range(end=utc(2025, 1, 3), start=utc(2025, 1, 1))],
+            id = "one whole range"
+        ),
+        param(utc(2025, 1, 3), utc(2025, 1, 3), [], id="no instant"),
+        param(utc(2025, 1, 4), utc(2025, 1, 3), [], id="a reversed span")
+    ]
+)
+def test_a_span_splits_into_ranges_none_longer_than_the_longest(
+    end      : datetime,
+    expected : list[Range],
+    start    : datetime
+):
+    """
+    Asserts that the instants from a start up to an end split into
+    consecutive ranges none longer than the longest given, the last one
+    ending at the end, and into none where the end falls at or before the
+    start.
+    """
+    assert Range.spanning(end=end, longest=timedelta(days=2), start=start) == expected
 
 
 def test_an_extent_counts_the_rows_of_a_file_recording_no_bounds(tmp_path: Path):

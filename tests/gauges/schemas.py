@@ -18,15 +18,19 @@ from common.services     import (
     coops_throttled,
     erddap_dataset,
     erddap_info,
-    hohonu_page
+    hohonu_page,
+    usgs_feature,
+    usgs_page,
+    usgs_series
 )
-from concurrent.futures import ThreadPoolExecutor
-from datetime           import datetime
-from inspect            import getmembers, isclass
-from pydantic           import BaseModel, ValidationError
-from pytest             import MonkeyPatch, approx, fixture, mark, param, raises
-from requests           import HTTPError
-from tenacity           import time, wait
+from concurrent.futures  import ThreadPoolExecutor
+from datetime            import datetime
+from inspect             import getmembers, isclass
+from pydantic            import BaseModel, ValidationError
+from pytest              import MonkeyPatch, approx, fixture, mark, param, raises
+from requests            import ConnectionError as Unreachable, HTTPError, ReadTimeout
+from requests.exceptions import ChunkedEncodingError
+from tenacity            import time, wait
 
 from tidemark.gauges         import schemas
 from tidemark.gauges.catalog import Catalog
@@ -43,8 +47,14 @@ from tidemark.gauges.schemas import (
     ErddapDataset,
     ErddapRecord,
     ErddapVariables,
+    Fetched,
     HohonuStation,
-    Positioned
+    Positioned,
+    UsgsFetched,
+    UsgsLocation,
+    UsgsLocations,
+    UsgsPage,
+    UsgsTimeSeries
 )
 from tidemark.gauges.vendors import Vendor
 from tidemark.geodesy.datums import Datum
@@ -53,8 +63,8 @@ from tidemark.geodesy.datums import Datum
 @fixture
 def waited(monkeypatch: MonkeyPatch) -> list[float]:
     """
-    Records each wait a CO-OPS request would sleep through before it is sent
-    again, in place of sleeping.
+    Records each wait a CO-OPS or a USGS request would sleep through before
+    it is sent again, in place of sleeping.
 
     Returns:
         The waits in the order they were drawn, in seconds.
@@ -62,6 +72,7 @@ def waited(monkeypatch: MonkeyPatch) -> list[float]:
     waits: list[float] = []
     monkeypatch.setattr(CoopsFetched.answered.retry, "sleep", waits.append)
     monkeypatch.setattr(CoopsInventory.from_station.retry, "sleep", waits.append)
+    monkeypatch.setattr(UsgsFetched.answered.retry, "sleep", waits.append)
 
     return waits
 
@@ -616,45 +627,52 @@ def test_hohonu_station_reads_the_sensor_its_page_lists(
     assert HohonuStation.from_station("hohonu-246").sensed == expected
 
 
-def test_coops_roster_keeps_the_maine_stations(answering: Answering):
-    """
-    Asserts that the roster reports the identifier of every Maine station in
-    ascending order and leaves every other state out.
-    """
-    answering(
-        CoopsRoster,
-        coops_listing(("8418150", "ME"), ("8423898", "NH"), ("8410140", "ME"))
-    )
-
-    assert CoopsRoster.from_service().maine == ["8410140", "8418150"]
-
-
-def test_each_record_asks_the_address_and_query_its_service_documents(
+def test_a_usgs_box_reaches_a_thousandth_of_a_degree_and_keeps_its_tidal_locations(
     answering: Answering
 ):
     """
-    Asserts that each record requests the documented path with the query
-    that service needs and carries a timeout, since a request without one
-    can hang a rebuild indefinitely.
+    Asserts that the locations near a position are asked for inside a box a
+    thousandth of a degree from it each way, west, south, east, and north,
+    and that the tidal streams and the estuaries among them are kept.
     """
-    roster = answering(
-        CoopsRoster, coops_listing(("8418150", "ME"))
+    session = answering(
+        UsgsLocations,
+        Answered(
+            body = {
+                "features": [
+                    usgs_feature("USGS-01"),
+                    usgs_feature("USGS-02", site_type="Stream"),
+                    usgs_feature("USGS-03", site_type="Estuary")
+                ]
+            }
+        )
     )
-    station = answering(CoopsStation, coops_station())
-    gauge   = answering(HohonuStation, hohonu_page())
 
-    CoopsRoster.from_service()
-    CoopsStation.from_identifier("8419317")
-    HohonuStation.from_station("hohonu-246")
+    found = UsgsLocations.from_position((-70.3817, 43.46163))
 
-    assert roster.calls == [{
-        "timeout": 60,
-        "url": "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json",
-        "params": {"type": "waterlevels"}
-    }]
-    assert station.calls[0]["params"] == {"expand": "details,datums", "units": "metric"}
-    assert station.calls[0]["url"].endswith("/stations/8419317.json")
-    assert gauge.calls[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
+    assert [location.identifier for location in found.tidal] == ["USGS-01", "USGS-03"]
+    assert found.matched is None
+    assert session.calls[0]["params"]["bbox"] == (
+        "-70.382700,43.460630,-70.380700,43.462630"
+    )
+
+
+def test_a_usgs_location_reads_its_gage_datum_and_position(answering: Answering):
+    """
+    Asserts that a location is asked for by its id and reads its altitude
+    in feet, the accuracy and the datum of that altitude, and its position
+    longitude first.
+    """
+    session = answering(UsgsLocation, Answered(body=usgs_feature()))  # prose: ignore[inlinable-bindings]
+    location = UsgsLocation.from_identifier("USGS-01049505")
+
+    assert (
+        location.identifier, location.altitude, location.accuracy,
+        location.position, location.on_navd88, location.tidal
+    ) == ("USGS-01049505", -0.9, 0.1, (-69.7694444444444, 44.2302777777778), True, True)
+    assert session.calls[0]["url"] == (
+        f"{UsgsFetched.service}/monitoring-locations/items/USGS-01049505"
+    )
 
 
 @mark.parametrize(
@@ -752,51 +770,21 @@ def test_a_dataset_names_the_series_columns_it_publishes(
     assert ErddapVariables.from_dataset("Greenstream_tide_ME_BKS").series == expected
 
 
-def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
-    answering: Answering
+def test_a_usgs_page_still_failing_after_five_attempts_raises(
+    answering : Answering,
+    waited    : list[float]
 ):
     """
-    Asserts that the listing searches the server by the CF standard name
-    every water level on it carries rather than by a pattern the dataset ids
-    follow, reads each one it found out of `allDatasets`, and keeps only the
-    Maine gauges.
-
-    The search answers with a Maine gauge beside a New Hampshire one, so the
-    Maine subset has something to leave out, and `allDatasets` answers with
-    a third the search never found, so the filter has something to drop.
+    Asserts that a page the API leaves unanswered five times raises the last
+    timeout, after four waits, each no longer than 30 s.
     """
-    listing = "\n".join(
-        [
-            "minLatitude,minLongitude,institution,title,datasetID",
-            "degrees_north,degrees_east,,,",
-            "43.8943,-69.8148,Gulf of Maine Research Institute,"
-            '"Maine Maritime Museum, Bath, Maine",Hohonu_tide_Bath_ME',
-            "43.0921,-70.8644,Gulf of Maine Research Institute,"
-            '"Adams Point, NH tide gauge",Hohonu_tide_Adams_Point_NH',
-            "43.8943,-69.8148,Gulf of Maine Research Institute,"
-            '"Maine Maritime Museum, Bath, Maine",Hohonu_temperature_Bath_ME'
-        ]
-    )
-    server = answering(
-        ErddapCatalog,
-        Answered(
-            content = b"\n".join(
-                [
-                    b"griddap,Dataset ID", b",Hohonu_tide_Bath_ME",
-                    b",Hohonu_tide_Adams_Point_NH"
-                ]
-            )
-        ),
-        Answered(content=listing.encode())
-    )
-    carried = ErddapCatalog.from_service()
+    answering(UsgsPage, *(ReadTimeout("read timed out") for _ in range(5)))
 
-    assert "sea_surface_height_above_geopotential_datum" in server.calls[0]["url"]
-    assert "allDatasets" in server.calls[1]["url"]
-    assert [dataset.identifier for dataset in carried.datasets] == [
-        "Hohonu_tide_Bath_ME", "Hohonu_tide_Adams_Point_NH"
-    ]
-    assert [dataset.identifier for dataset in carried.maine] == ["Hohonu_tide_Bath_ME"]
+    with raises(ReadTimeout):
+        UsgsPage.collected(monitoring_location_id="USGS-01049505")
+
+    assert len(waited) == 4
+    assert max(waited) <= 30
 
 
 @mark.parametrize(
@@ -880,43 +868,113 @@ def test_each_description_sits_on_the_field_it_documents(
     assert says in record.model_fields[field].description
 
 
-def test_the_session_carries_this_project_in_its_user_agent():
+def test_a_usgs_query_follows_each_next_link_and_reads_every_page(answering: Answering):
     """
-    Asserts that the session every record's requests share on one thread
-    identifies this project, which the Hohonu dashboard needs, since it
-    refuses the `User-Agent` a bare Python client sends, and that every
-    record reads the same session rather than opening one of its own.
+    Asserts that a query sends the parameters every query shares with its
+    own on the first page alone, follows the address each page names as the
+    next, and reads every page's readings in the order they arrived, the
+    gage height in feet, the approval as whether USGS approved the reading,
+    and the qualifier codes as a list.
     """
-    assert CoopsRoster.connection() is HohonuStation.connection()
-    assert "tidemark" in HohonuStation.connection().headers["User-Agent"]
-
-
-def test_the_session_is_one_per_thread():
-    """
-    Asserts that each thread reads a session of its own, so two workers of
-    a fetch never share one, while one thread reads the same session each
-    time.
-    """
-    with ThreadPoolExecutor(2) as workers:
-        threaded = workers.submit(ErddapRecord.connection).result()
-
-    assert ErddapRecord.connection() is ErddapRecord.connection()
-    assert threaded is not ErddapRecord.connection()
-
-
-def test_the_session_retries_a_429_as_long_as_the_server_asks():
-    """
-    Asserts that the session retries a request the server refuses with a
-    429, the status ERDDAP answers past the requests it accepts from one
-    address, waiting as long as the server's `Retry-After` header asks.
-    """
-    retry = (
-        ErddapRecord.connection()
-                    .get_adapter("https://data.neracoos.org").max_retries
+    session = answering(
+        UsgsPage,
+        usgs_page(
+            (
+                "2026-03-01T00:00:00+00:00", 3.51, "Approved",
+                None, "2026-04-30T18:19:04.827271+00:00"
+            ),
+            following = "https://api.test/next"
+        ),
+        usgs_page(
+            (
+                "2026-03-01T00:06:00+00:00", 3.4, "Provisional",
+                ["FORCEINTERPOLATION"],
+                "2026-03-01T00:08:18+00:00"
+            )
+        )
     )
 
-    assert retry.is_retry("GET", 429)
-    assert retry.respect_retry_after_header
+    frame = UsgsPage.collected(
+        monitoring_location_id = "USGS-01049505",
+        time = "2026-03-01T00:00:00Z/.."
+    )
+
+    assert frame.rows() == [
+        (
+            3.51,
+            utc(2026, 4, 30, 18, 19, 4, 827271),
+            utc(2026, 3, 1),
+            None, True
+        ),
+        (
+            3.4,
+            utc(2026, 3, 1, 0, 8, 18),
+            utc(2026, 3, 1, 0, 6),
+            ["FORCEINTERPOLATION"],
+            False
+        )
+    ]
+    assert [call["url"] for call in session.calls] == [
+        f"{UsgsFetched.service}/continuous/items",
+        "https://api.test/next"
+    ]
+    assert session.calls[0]["params"] == UsgsPage.asked | {
+        "monitoring_location_id": "USGS-01049505",
+        "time": "2026-03-01T00:00:00Z/.."
+    }
+    assert session.calls[1]["params"] == {}
+
+
+def test_a_usgs_refusal_other_than_the_hourly_limit_raises_as_the_api_answered(
+    answering : Answering,
+    waited    : list[float]
+):
+    """
+    Asserts that a request the API refuses for any reason but its hourly
+    limit, such as a window longer than the collection accepts, raises the
+    refusal as it came, sent once.
+    """
+    session = answering(
+        UsgsPage,
+        Answered(
+            status_code = 400,
+            text        = '{"code": "InvalidQuery", "description": "too large"}'
+        )
+    )
+
+    with raises(HTTPError, match="^400 for "):
+        UsgsPage.collected(monitoring_location_id="USGS-01049505")
+
+    assert len(session.calls) == 1
+    assert waited == []
+
+
+def test_a_usgs_refusal_past_the_hourly_limit_raises_at_once_naming_its_reset(
+    answering : Answering,
+    waited    : list[float]
+):
+    """
+    Asserts that the 429 the API refuses a request past its hourly
+    limit with raises without being sent again, naming the seconds its
+    `Retry-After` gives until the limit resets.
+    """
+    session = answering(
+        UsgsPage,
+        Answered(
+            headers     = {"Retry-After": "1465"},
+            status_code = 429,
+            text        = '{"error": {"code": "OVER_RATE_LIMIT"}}'
+        )
+    )
+
+    with raises(
+        HTTPError,
+        match = "without an API key, which resets in 1465 seconds"
+    ):
+        UsgsPage.collected(monitoring_location_id="USGS-01049505")
+
+    assert len(session.calls) == 1
+    assert waited == []
 
 
 @mark.network
@@ -956,3 +1014,237 @@ def test_a_catalog_the_erddap_answers_with_a_page_raises_naming_it(
 
     with raises(HTTPError, match="answered <html>Down for maintenance</html>"):
         ErddapCatalog.from_service()
+
+
+@mark.parametrize(
+    "begin, expected",
+    [
+        param("2007-10-01T05:00:00+00:00", utc(2007, 10, 1, 5), id="a series"),
+        param(None, None, id="no series")
+    ]
+)
+def test_a_usgs_series_reads_the_instant_its_first_reading_was_taken(
+    answering : Answering,
+    begin     : str | None,
+    expected  : datetime | None
+):
+    """
+    Asserts that the series metadata of a location's gage height is asked
+    for under the statistic USGS files a series of points under, and that a
+    location recording no such series reads as beginning at no instant.
+    """
+    session = answering(UsgsTimeSeries, usgs_series(begin))  # prose: ignore[inlinable-bindings]
+
+    assert UsgsTimeSeries.from_location("USGS-01049505").begin == expected
+    assert session.calls[0]["params"] == {
+        "f": "json",
+        "monitoring_location_id" : "USGS-01049505",
+        "parameter_code"         : "00065",
+        "skipGeometry"           : "true",
+        "statistic_id"           : "00011"
+    }
+
+
+@mark.parametrize(
+    "method, surveyed",
+    [
+        param(
+            "GNSS2 - Level 2 Quality Survey Grade Global Navigation Satellite System",
+            True,
+            id = "gnss"
+        ),
+        param("Differentially corrected Global Positioning System.", True, id="dgps"),
+        param("Interpolated from Digital Elevation Model", False, id="elevation model"),
+        param("Interpolated from topographic map", False, id="map"),
+        param(None, False, id="no method")
+    ]
+)
+def test_a_usgs_altitude_counts_as_surveyed_unless_usgs_interpolated_it(
+    method   : str | None,
+    surveyed : bool
+):
+    """
+    Asserts that a location's altitude reads as set by a survey wherever
+    USGS names a method that did not interpolate it from a map or a model.
+    """
+    assert UsgsLocation.model_validate(usgs_feature(method=method)).surveyed is surveyed
+
+
+def test_coops_roster_keeps_the_maine_stations(answering: Answering):
+    """
+    Asserts that the roster reports the identifier of every Maine station in
+    ascending order and leaves every other state out.
+    """
+    answering(
+        CoopsRoster,
+        coops_listing(("8418150", "ME"), ("8423898", "NH"), ("8410140", "ME"))
+    )
+
+    assert CoopsRoster.from_service().maine == ["8410140", "8418150"]
+
+
+def test_each_record_asks_the_address_and_query_its_service_documents(
+    answering: Answering
+):
+    """
+    Asserts that each record requests the documented path with the query
+    that service needs and carries a timeout, since a request without one
+    can hang a rebuild indefinitely.
+    """
+    roster = answering(
+        CoopsRoster, coops_listing(("8418150", "ME"))
+    )
+    station = answering(CoopsStation, coops_station())
+    gauge   = answering(HohonuStation, hohonu_page())
+
+    CoopsRoster.from_service()
+    CoopsStation.from_identifier("8419317")
+    HohonuStation.from_station("hohonu-246")
+
+    assert roster.calls == [{
+        "timeout": 60,
+        "url": "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json",
+        "params": {"type": "waterlevels"}
+    }]
+    assert station.calls[0]["params"] == {"expand": "details,datums", "units": "metric"}
+    assert station.calls[0]["url"].endswith("/stations/8419317.json")
+    assert gauge.calls[0]["url"] == "https://dashboard.hohonu.io/station/hohonu-246/x"
+
+
+@mark.parametrize(
+    "failure",
+    [
+        param(ReadTimeout("read timed out"), id="unanswered"),
+        param(ChunkedEncodingError("connection broken"), id="cut off"),
+        param(Unreachable("connection aborted"), id="dropped")
+    ]
+)
+def test_a_usgs_page_the_api_leaves_unanswered_or_cuts_off_is_sent_again(
+    answering : Answering,
+    failure   : Exception,
+    waited    : list[float]
+):
+    """
+    Asserts that a page the API leaves unanswered past the timeout, cuts off
+    partway, or drops the connection on is sent again to the same address
+    after a wait of 2 s lengthened by up to 2 s, and read whole.
+    """
+    session = answering(
+        UsgsPage,
+        failure,
+        usgs_page(
+            (
+                "2026-03-01T00:00:00+00:00", 3.5, "Approved",
+                None, "2026-04-30T18:19:04+00:00"
+            )
+        )
+    )
+
+    assert UsgsPage.collected(monitoring_location_id="USGS-01049505").height == 1
+    assert session.calls[0] == session.calls[1]
+    assert len(waited) == 1
+    assert 2 <= waited[0] <= 4
+
+
+def test_the_dataset_listing_finds_every_gauge_publishing_a_water_level(
+    answering: Answering
+):
+    """
+    Asserts that the listing searches the server by the CF standard name
+    every water level on it carries rather than by a pattern the dataset ids
+    follow, reads each one it found out of `allDatasets`, and keeps only the
+    Maine gauges.
+
+    The search answers with a Maine gauge beside a New Hampshire one, so the
+    Maine subset has something to leave out, and `allDatasets` answers with
+    a third the search never found, so the filter has something to drop.
+    """
+    listing = "\n".join(
+        [
+            "minLatitude,minLongitude,institution,title,datasetID",
+            "degrees_north,degrees_east,,,",
+            "43.8943,-69.8148,Gulf of Maine Research Institute,"
+            '"Maine Maritime Museum, Bath, Maine",Hohonu_tide_Bath_ME',
+            "43.0921,-70.8644,Gulf of Maine Research Institute,"
+            '"Adams Point, NH tide gauge",Hohonu_tide_Adams_Point_NH',
+            "43.8943,-69.8148,Gulf of Maine Research Institute,"
+            '"Maine Maritime Museum, Bath, Maine",Hohonu_temperature_Bath_ME'
+        ]
+    )
+    server = answering(
+        ErddapCatalog,
+        Answered(
+            content = b"\n".join(
+                [
+                    b"griddap,Dataset ID", b",Hohonu_tide_Bath_ME",
+                    b",Hohonu_tide_Adams_Point_NH"
+                ]
+            )
+        ),
+        Answered(content=listing.encode())
+    )
+    carried = ErddapCatalog.from_service()
+
+    assert "sea_surface_height_above_geopotential_datum" in server.calls[0]["url"]
+    assert "allDatasets" in server.calls[1]["url"]
+    assert [dataset.identifier for dataset in carried.datasets] == [
+        "Hohonu_tide_Bath_ME", "Hohonu_tide_Adams_Point_NH"
+    ]
+    assert [dataset.identifier for dataset in carried.maine] == ["Hohonu_tide_Bath_ME"]
+
+
+def test_the_session_carries_this_project_in_its_user_agent():
+    """
+    Asserts that the session every record's requests share on one thread
+    identifies this project, which the Hohonu dashboard needs, since it
+    refuses the `User-Agent` a bare Python client sends, and that every
+    record reads the same session rather than opening one of its own.
+    """
+    assert CoopsRoster.connection() is HohonuStation.connection()
+    assert "tidemark" in HohonuStation.connection().headers["User-Agent"]
+
+
+def test_the_session_is_one_per_thread():
+    """
+    Asserts that each thread reads a session of its own, so two workers of
+    a fetch never share one, while one thread reads the same session each
+    time.
+    """
+    with ThreadPoolExecutor(2) as workers:
+        threaded = workers.submit(ErddapRecord.connection).result()
+
+    assert ErddapRecord.connection() is ErddapRecord.connection()
+    assert threaded is not ErddapRecord.connection()
+
+
+def test_the_session_retries_a_429_as_long_as_the_server_asks():
+    """
+    Asserts that the session retries a request the server refuses with a
+    429, the status ERDDAP answers past the requests it accepts from one
+    address, waiting as long as the server's `Retry-After` header asks.
+    """
+    retry = (
+        ErddapRecord.connection()
+                    .get_adapter("https://data.neracoos.org").max_retries
+    )
+
+    assert retry.is_retry("GET", 429)
+    assert retry.respect_retry_after_header
+
+
+def test_the_usgs_session_leaves_the_429_out_of_the_statuses_it_retries():
+    """
+    Asserts that the session a USGS request goes through names this project
+    in its `User-Agent` as every record's does, and retries every status the
+    shared session retries but the 429, which would otherwise wait out the
+    whole `Retry-After` the API names.
+    """
+    session = UsgsFetched.opened.__wrapped__(1)
+    retries = session.get_adapter(UsgsFetched.service).max_retries
+
+    assert set(retries.status_forcelist) == set(
+        Fetched.retries.status_forcelist
+    ) - {429}
+    assert session.headers["User-Agent"] == Fetched.built(
+        Fetched.retries
+    ).headers["User-Agent"]

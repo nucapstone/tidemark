@@ -26,9 +26,10 @@ from unittest.mock      import MagicMock, Mock, call
 
 from tidemark.cli.fetch         import estimated
 from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.exceptions import Unreferenced
 from tidemark.gauges.frames     import KEY
 from tidemark.gauges.ranges     import Extent, Range
-from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Series
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Series, UsgsSeries
 from tidemark.identity.terminal import Notice, Unit
 from tidemark.pipeline.config   import Variant
 from tidemark.storage.store     import Store
@@ -53,10 +54,11 @@ def archive(archive: Archive, authenticate: MagicMock, landing: Store) -> Archiv
 @fixture
 def fetching(landing: Store, monkeypatch: MonkeyPatch) -> list[Asked]:
     """
-    Stands in for each gauge's fetch from the ERDDAP and for the months a
-    NOAA station asks for and saves, so the command runs without a request
-    reaching either service, with every fetch landing under the test's own
-    data root.
+    Stands in for each gauge's fetch from the ERDDAP or from the USGS Water
+    Data API, for the gage datum each USGS gauge is noted for, which no
+    case reads as unsurveyed, and for the months a NOAA station asks for and
+    saves, so the command runs without a request reaching any service, with
+    every fetch landing under the test's own data root.
 
     Returns:
         The station and the refresh each fetch was given, in the order the
@@ -89,6 +91,8 @@ def fetching(landing: Store, monkeypatch: MonkeyPatch) -> list[Asked]:
     monkeypatch.setattr(CoopsSeries, "months", months)
     monkeypatch.setattr(CoopsSeries, "save", save)
     monkeypatch.setattr(ErddapSeries, "fetch", fetch)
+    monkeypatch.setattr(UsgsSeries, "fetch", fetch)
+    monkeypatch.setattr(UsgsSeries, "unsurveyed", None)
 
     return asked
 
@@ -211,8 +215,8 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
     however often it is named, with the refresh the flag gives, a NOAA
     station through the months it asks for, and that the row each fetch
     lands as prints under the column names in the order the gauges were
-    first named, every gauge fetched from the ERDDAP ahead of every NOAA
-    station.
+    first named, every gauge fetched from the ERDDAP ahead of every USGS
+    gauge and every USGS gauge ahead of every NOAA station.
     """
     result = invoke(
         "fetch",
@@ -227,7 +231,7 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
     assert result.code == 0
     assert [line.rstrip() for line in result.output.splitlines()[3:6]] == [
         f"  Fetched   {station:<19}{' ' * 12}1"
-        for station in ("USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME", "NWLON_8418150")
+        for station in ("Hohonu_tide_Bath_ME", "USGS_tide_Saco_ME", "NWLON_8418150")
     ]
     assert search(
         r" 3 \d+:\d\d:\d\d Read tidemark\.fyi/sources/series$",
@@ -253,8 +257,9 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
 @mark.parametrize(
     "kind, method, station",
     [
-        param(ErddapSeries, "fetch", "USGS_tide_Saco_ME", id="erddap"),
-        param(CoopsSeries, "months", "NWLON_8418150", id="noaa")
+        param(ErddapSeries, "fetch", "Greenstream_tide_ME_BKS", id="erddap"),
+        param(CoopsSeries, "months", "NWLON_8418150", id="noaa"),
+        param(UsgsSeries, "fetch", "USGS_tide_Saco_ME", id="usgs")
     ]
 )
 @mark.usefixtures("fetching")
@@ -269,10 +274,10 @@ def test_fetch_names_a_gauge_that_failed_and_fetches_every_other(
     Asserts that a gauge whose fetch the server refused, or answered with a
     file that is not Parquet, is named on a failure line of its own, beside
     the fetch that tries it again, while every other gauge is still fetched
-    and printed, a NOAA station's as much as one fetched from the ERDDAP,
-    and that the command then exits 1.
+    and printed, a NOAA station's and a USGS gauge's as much as one fetched
+    from the ERDDAP, and that the command then exits 1.
     """
-    def fail(series: CoopsSeries | ErddapSeries, **_: object) -> Fetch:
+    def fail(series: CoopsSeries | ErddapSeries | UsgsSeries, **_: object) -> Fetch:
         """
         Fails the fetch of the gauge `station` names as its service did, and
         fetches any other.
@@ -421,9 +426,14 @@ def test_fetch_names_no_estimate_where_no_month_is_asked_for(monkeypatch: Monkey
     "gauges, steps",
     [
         param(
-            ["USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME"],
+            ["Greenstream_tide_ME_BKS", "Hohonu_tide_Bath_ME"],
             [("Fetching", 2, Unit.GAUGE)],
             id = "erddap"
+        ),
+        param(
+            ["USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME"],
+            [("Fetching", 2, Unit.GAUGE)],
+            id = "usgs"
         ),
         param(
             ["Hohonu_tide_Bath_ME", "NWLON_8418150"],
@@ -450,10 +460,10 @@ def test_fetch_counts_gauges_and_noaa_months_in_its_progress_bar(
 
 def test_fetch_fetches_two_gauges_at_a_time(catalog: Catalog, monkeypatch: MonkeyPatch):
     """
-    Asserts that the gauges fetched from the ERDDAP go through a pool of
-    two workers beside a pool of the default size for the NOAA stations, and
-    that two fetches run at once, each waiting for the other to start before
-    either finishes.
+    Asserts that the gauges fetched from the ERDDAP and the USGS gauges each
+    go through a pool of two workers beside a pool of the default size for
+    the NOAA stations, and that two fetches run at once, each waiting for
+    the other to start before either finishes.
     """
     paired = Barrier(2, timeout=10)
     pools  = Mock(wraps=ThreadPoolExecutor)
@@ -473,7 +483,7 @@ def test_fetch_fetches_two_gauges_at_a_time(catalog: Catalog, monkeypatch: Monke
     monkeypatch.setattr(ErddapSeries, "fetch", fetch)
 
     assert invoke("fetch", "gauges", *catalog.low_cost[KEY][:4]).code == 0
-    assert pools.call_args_list == [call(2), call()]
+    assert pools.call_args_list == [call(2), call(2), call()]
 
 
 def test_fetch_refuses_a_name_the_station_catalog_does_not_list(
@@ -1023,3 +1033,57 @@ def test_a_level_that_fails_to_list_leaves_the_other_fetched(catalogued: MagicMo
         "Failed ▌ Level 3 Unsmoothed AVISO's catalog could not be read "
         "(ConnectionError) · mise run data:fetch:swot l3"
     )
+
+
+@mark.usefixtures("fetching")
+def test_fetch_names_each_usgs_gauge_whose_gage_datum_no_survey_set(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a USGS gauge whose gage datum no survey set is named on a
+    notice above the ledger before its series is fetched, and the gauge is
+    then fetched like any other.
+    """
+    monkeypatch.setattr(
+        UsgsSeries,
+        "unsurveyed",
+        Notice(item="USGS_tide_Saco_ME", reason="gage datum at 0.0 ft above NAVD 88")
+    )
+    result = invoke("fetch", "gauges", "USGS_tide_Saco_ME")
+
+    assert result.code == 0
+    assert estimate(
+        result = result
+    ) == "Notice ▌ USGS_tide_Saco_ME gage datum at 0.0 ft above NAVD 88"
+    assert "Fetched USGS_tide_Saco_ME 1" in result.unwrapped
+
+
+@mark.usefixtures("fetching")
+def test_fetch_names_a_usgs_gauge_off_navd88_and_fetches_every_other(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that a USGS gauge whose monitoring location records its altitude
+    on a datum other than NAVD 88 is named on a failure line of its own and
+    never fetched, while every other gauge is, and that the command then
+    exits 1.
+    """
+    def refuse(series: UsgsSeries) -> Notice | None:
+        """
+        Refuses the gauge's gage datum as `UsgsRequest.from_location` does.
+        """
+        raise Unreferenced("USGS-432742070225401 records its altitude on NGVD29")
+
+    fetched = Mock()
+    monkeypatch.setattr(UsgsSeries, "unsurveyed", property(refuse))
+    monkeypatch.setattr(UsgsSeries, "fetch", fetched)
+    result = invoke("fetch", "gauges", "USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME")
+
+    assert result.code == 1
+    fetched.assert_not_called()
+    assert result.reported == (
+        "Failed ▌ USGS_tide_Saco_ME USGS-432742070225401 records its altitude on "
+        "NGVD29 · "
+        "mise run data:fetch:gauges -- USGS_tide_Saco_ME"
+    )
+    assert "Fetched Hohonu_tide_Bath_ME 1" in result.unwrapped
