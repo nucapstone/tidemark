@@ -97,5 +97,5 @@ export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
   'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags',
-  'establish', 'install'
+  'establish', 'install', 'pass'
 ] as const

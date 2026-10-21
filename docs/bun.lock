@@ -16,6 +16,7 @@
         "@tailwindcss/vite": "4.3.3",
         "@types/cacache": "20.0.1",
         "@types/culori": "4.0.1",
+        "@types/d3-array": "3.2.2",
         "@types/d3-geo": "3.1.1",
         "@types/d3-random": "3.0.4",
         "@types/node": "26.6.4",
@@ -27,6 +28,7 @@
         "@vueuse/core": "15.0.0",
         "cacache": "21.0.1",
         "culori": "4.0.2",
+        "d3-array": "3.2.4",
         "d3-geo": "3.1.1",
         "d3-random": "3.0.1",
         "eslint-plugin-better-tailwindcss": "4.9.1",
@@ -381,6 +383,8 @@
     "@types/chai": ["@types/chai@5.2.3", "", { "dependencies": { "@types/deep-eql": "*", "assertion-error": "^2.0.1" } }, "sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA=="],
 
     "@types/culori": ["@types/culori@4.0.1", "", {}, "sha512-43M51r/22CjhbOXyGT361GZ9vncSVQ39u62x5eJdBQFviI8zWp2X5jzqg7k4M6PVgDQAClpy2bUe2dtwEgEDVQ=="],
+
+    "@types/d3-array": ["@types/d3-array@3.2.2", "", {}, "sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw=="],
 
     "@types/d3-geo": ["@types/d3-geo@3.1.1", "", { "dependencies": { "@types/geojson": "*" } }, "sha512-65Emv9fQiQQqphLlRkuQ5ypPsOmWPhtBGCMv61JDPEPMvsx+gzhGf74yw1a78xFKPj6zw4AgQICJoQv0vK9M2w=="],
 

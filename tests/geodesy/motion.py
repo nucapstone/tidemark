@@ -5,7 +5,7 @@ land motion it adds to a height, and the table its fetch keeps, replaces,
 and dates.
 """
 
-from common.midas    import line
+from common.midas    import line, written
 from common.services import Answered, Answering
 from datetime        import UTC, date, datetime
 from numpy           import array, degrees
@@ -48,67 +48,56 @@ def table(data: Store) -> MidasTable:
     Returns:
         The table, read from that directory.
     """
-    table = MidasTable()
-
-    table.directory.mkdir(parents=True)
-    table.path.write_text(
-        "\n".join(
-            [
-                line(
-                    longitude = -69.0,
-                    sigma     = 0.0008,
-                    span      = 10.0,
-                    station   = "NEAR",
-                    latitude  = 44.0 + north(5),
-                    up        = 0.001
-                ),
-                line(
-                    longitude = -69.0,
-                    sigma     = 0.0004,
-                    span      = 15.0,
-                    station   = "SURE",
-                    latitude  = 44.0 + north(20),
-                    up        = 0.002
-                ),
-                line(
-                    longitude = -69.0,
-                    sigma     = 0.0001,
-                    span      = 2.0,
-                    station   = "BRIEF",
-                    latitude  = 44.0 + north(1),
-                    up        = 0.003
-                ),
-                line(
-                    longitude = -69.0,
-                    sigma     = 0.0001,
-                    span      = 20.0,
-                    station   = "PAST",
-                    latitude  = 44.0 + north(30),
-                    up        = 0.004
-                ),
-                line(
-                    longitude = 291.0,
-                    sigma     = 0.0009,
-                    span      = 12.0,
-                    station   = "WIDE",
-                    latitude  = 43.0 - north(34),
-                    up        = 0.005
-                ),
-                line(
-                    longitude = -69.0,
-                    sigma     = 0.0002,
-                    span      = 12.0,
-                    station   = "WIDER",
-                    latitude  = 43.0 - north(40),
-                    up        = 0.006
-                )
-            ]
+    return written(
+        line(
+            longitude = -69.0,
+            sigma     = 0.0008,
+            span      = 10.0,
+            station   = "NEAR",
+            latitude  = 44.0 + north(5),
+            up        = 0.001
+        ),
+        line(
+            longitude = -69.0,
+            sigma     = 0.0004,
+            span      = 15.0,
+            station   = "SURE",
+            latitude  = 44.0 + north(20),
+            up        = 0.002
+        ),
+        line(
+            longitude = -69.0,
+            sigma     = 0.0001,
+            span      = 2.0,
+            station   = "BRIEF",
+            latitude  = 44.0 + north(1),
+            up        = 0.003
+        ),
+        line(
+            longitude = -69.0,
+            sigma     = 0.0001,
+            span      = 20.0,
+            station   = "PAST",
+            latitude  = 44.0 + north(30),
+            up        = 0.004
+        ),
+        line(
+            longitude = 291.0,
+            sigma     = 0.0009,
+            span      = 12.0,
+            station   = "WIDE",
+            latitude  = 43.0 - north(34),
+            up        = 0.005
+        ),
+        line(
+            longitude = -69.0,
+            sigma     = 0.0002,
+            span      = 12.0,
+            station   = "WIDER",
+            latitude  = 43.0 - north(40),
+            up        = 0.006
         )
-        + "\n",
-        encoding = "utf-8"
     )
-
-    return table
 
 
 def test_a_wider_radius_lets_a_more_certain_station_in(table: MidasTable):
@@ -298,40 +287,31 @@ def test_the_rule_reads_the_nearer_of_two_equal_stations_for_each_gauge():
     over `PEER`, which sorts first by name, and that a second gauge on the
     same parallel reads its own station, `EAST`, in the same call.
     """
-    table = MidasTable()
-
-    table.directory.mkdir(parents=True)
-    table.path.write_text(
-        "\n".join(
-            [
-                line(
-                    latitude  = 44.0 + north(10),
-                    longitude = -69.0,
-                    sigma     = 0.0004,
-                    span      = PipelineConfig().gnss_span_years,
-                    station   = "SPAN",
-                    up        = 0.0
-                ),
-                line(
-                    latitude  = 44.0 + north(15),
-                    longitude = -69.0,
-                    sigma     = 0.0004,
-                    span      = 9.0,
-                    station   = "PEER",
-                    up        = 0.0
-                ),
-                line(
-                    latitude  = 44.0,
-                    longitude = -68.0,
-                    sigma     = 0.0004,
-                    span      = 9.0,
-                    station   = "EAST",
-                    up        = 0.0
-                )
-            ]
+    table = written(
+        line(
+            latitude  = 44.0 + north(10),
+            longitude = -69.0,
+            sigma     = 0.0004,
+            span      = PipelineConfig().gnss_span_years,
+            station   = "SPAN",
+            up        = 0.0
+        ),
+        line(
+            latitude  = 44.0 + north(15),
+            longitude = -69.0,
+            sigma     = 0.0004,
+            span      = 9.0,
+            station   = "PEER",
+            up        = 0.0
+        ),
+        line(
+            latitude  = 44.0,
+            longitude = -68.0,
+            sigma     = 0.0004,
+            span      = 9.0,
+            station   = "EAST",
+            up        = 0.0
         )
-        + "\n",
-        encoding = "utf-8"
     )
 
     assert table.chosen(
@@ -373,10 +353,7 @@ def test_a_longitude_written_below_180_degrees_west_reads_as_east():
     every station in the eastern hemisphere takes there, such as -229.156 at
     Darwin's `00NA`, reads back as 130.844 degrees east.
     """
-    table = MidasTable()
-
-    table.directory.mkdir(parents=True)
-    table.path.write_text(
+    table = written(
         line(
             latitude  = -12.4666,
             longitude = -229.156,
@@ -385,8 +362,6 @@ def test_a_longitude_written_below_180_degrees_west_reads_as_east():
             station   = "00NA",
             up        = -0.0007
         )
-        + "\n",
-        encoding = "utf-8"
     )
 
     assert table.read()["gnss_longitude"].item() == approx(130.844)

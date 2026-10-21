@@ -127,6 +127,36 @@
     },
     {
         "kind" : "table",
+        "name" : "heights",
+
+        "says":
+            "Reduces each pass at each gauge to one height on the reference the settings name, read from the Level 3 samples wherever they keep `min_samples` usable samples, from the Level 2 samples wherever those keep as many instead, and not at all otherwise, beside where the gauge sits across the pass",
+
+        "promises": {
+            "model"     : "PassHeightSchema",
+            "sentences" : [
+                "No two rows share the same `station`, `cycle_number`, and `pass_number`",
+                "`cross_track_distance`, where filled, lies between −60,000 and 60,000",
+                "`half_swath`, where filled, is `left` or `right`",
+                "`mad` is 0 or more",
+                "`mean_distance` is 0 or more",
+                "`product` is `l2` or `l3`",
+                "`sample_uncertainty`, where filled, is 0 or more",
+                "`samples` is 1 or more",
+                "`spread_excess`, where filled, is 0 or more",
+                "`uncertainty`, where filled, is 0 or more",
+                "`uncertainty_analytic`, where filled, is 0 or more",
+                "`uncertainty_bootstrap`, where filled, is 0 or more",
+                "`uncertainty_swot`, where filled, is 0 or more",
+                "`cycle_number`, `pass_number`, `height_ellipsoid`, `mad`, `mean_distance`, `product`, `samples`, `station`, `time`, `time_end`, and `time_start` are never empty",
+                "It carries exactly its 26 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["crossings", "nearby", "stations"]
+    },
+    {
+        "kind" : "table",
         "name" : "looks",
 
         "says":
@@ -142,6 +172,41 @@
         },
 
         "reads": ["crossings", "cycles"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "nearby",
+        "promises" : null,
+        "says"     :
+            "Gathers every sample of the Level 3 and the Level 2 Unsmoothed tables within `radius_m` of a gauge, as the `selected` of each table's schema reads it, marking each sample that meets every condition as usable",
+        "reads"    : ["catalog", "stations"]
+    },
+    {
+        "kind" : "table",
+        "name" : "selection",
+
+        "says":
+            "Reports, for every gauge and each level holding a sample within the search radius of it, the passes and the samples there, the share of those samples each condition removes, and the passes and the samples the selection leaves, beside the passes whose height the heights table reads from that level",
+
+        "promises": {
+            "model"     : "SelectionSchema",
+            "sentences" : [
+                "No two rows share the same `station` and `product`",
+                "`chosen_passes` is 0 or more",
+                "`coast_removed`, where filled, lies between 0 and 1",
+                "`passes` is 1 or more",
+                "`product` is `l2` or `l3`",
+                "`quality_removed`, where filled, lies between 0 and 1",
+                "`samples` is 1 or more",
+                "`surface_removed`, where filled, lies between 0 and 1",
+                "`usable` is 0 or more",
+                "`usable_passes` is 0 or more",
+                "Only `coast_removed`, `quality_removed`, and `surface_removed` may be empty",
+                "It carries exactly its 10 columns, each of its declared type"
+            ]
+        },
+
+        "reads": ["heights", "nearby"]
     },
     {
         "kind"     : "table",

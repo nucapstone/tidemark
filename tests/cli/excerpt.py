@@ -1,0 +1,96 @@
+"""
+Pins the `tidemark excerpt` command, covering what it writes, what it
+reports under `--check`, and the status each mode exits with.
+"""
+
+from common.cli import invoke
+from pathlib    import Path
+from pytest     import MonkeyPatch, mark
+
+from tidemark.identity.terminal import relative
+from tidemark.swot.example      import Example
+
+
+def copying(live: Example, monkeypatch: MonkeyPatch):
+    """
+    Points `Example.computed` at `live`, so a test poses what a copy would
+    hold without reading a fetched pass.
+    """
+    monkeypatch.setattr(
+        Example,
+        "computed",
+        classmethod(lambda cls, catalog=None: live)
+    )
+
+
+@mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
+@mark.usefixtures("excerpted")
+def test_the_excerpt_command_exits_on_whether_the_copy_matches(
+    dropped     : int,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `tidemark excerpt --check` exits zero when a copy matches
+    the example the package ships and 1 when a sample has gone from it,
+    printing a line naming the counts.
+    """
+    copying(Example(samples=Example.shipped().samples.slice(dropped)), monkeypatch)
+    result = invoke("excerpt", "--check")
+
+    assert result.code == dropped
+    assert ("in a copy from the fetch" in result.output) == bool(dropped)
+
+
+@mark.usefixtures("data")
+def test_the_excerpt_command_refuses_a_fetch_that_kept_no_sample(excerpted: Path):
+    """
+    Asserts that the command exits 1 over a clone that fetched no pass,
+    printing a failure line that names the fetch to run and writing nothing,
+    so a copy never empties the example the package ships.
+    """
+    before = (excerpted / "example.parquet").read_bytes()
+    result = invoke("excerpt")
+
+    assert result.code == 1
+    assert result.reported.endswith(
+        f"holds no sample of pass {Example.PASS} · mise run data:fetch:swot"
+    )
+    assert (excerpted / "example.parquet").read_bytes() == before
+
+
+def test_the_excerpt_command_closes_on_the_folder_it_wrote(
+    excerpted   : Path,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a copy closes on `Wrote` beside the folder holding the
+    example, above the page that draws it.
+    """
+    copying(Example.shipped(), monkeypatch)
+    monkeypatch.chdir(excerpted.parent)
+    result = invoke("excerpt")
+
+    assert result.output.split()[:2] == ["Wrote", relative(excerpted)]
+    assert result.unwrapped.endswith("Read tidemark.fyi/methods/heights")
+
+
+def test_the_excerpt_command_writes_only_when_it_is_not_checking(
+    excerpted   : Path,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a copy writes the samples it holds and closes on a ledger
+    counting them, and that the check mode leaves the file as it found it.
+    """
+    samples = Example.shipped().samples.slice(1)
+    before  = (excerpted / "example.parquet").read_bytes()
+
+    copying(Example(samples=samples), monkeypatch)
+    invoke("excerpt", "--check")
+
+    assert (excerpted / "example.parquet").read_bytes() == before
+    assert (
+        f"example.parquet {len(samples):,} sample pass {Example.PASS} of cycle "
+        f"{Example.CYCLE} Read tidemark.fyi/methods/heights"
+    ) in invoke("excerpt").unwrapped
+    assert Example.shipped().samples.equals(samples)

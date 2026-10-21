@@ -15,4 +15,6 @@ A page in this section sets out what ***Tidemark*** computes from the data, the 
 
 [The Pass Schedule](schedule.md) then sets out the passes covering each gauge, each gauge's place across the swath, the looks due there and those the fetched passes hold, the gauges one pass number alone covers, and the columns of each table the package ships for it.
 
+[From Samples to One Height](heights.md) sets out which samples around a gauge count toward a pass, which level of product each pass reads, and how each pass reduces to one height beside its uncertainty.
+
 [Reproduce](../reproduce/index.md) then takes a reader from an empty directory to a machine that fetches the data and runs the comparison, and sets out what a change passes before it reaches `main`.

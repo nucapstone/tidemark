@@ -17,6 +17,10 @@ surface heights against the water levels Maine's tide gauges record.
 │              holds the stakeholder's files, data/runs/, which holds the      │
 │              record of each run, and .gitkeep, which keeps the directory in  │
 │              git.                                                            │
+│ excerpt      Copies the samples within 10 km of the Bar Harbor gauge on pass │
+│              520 of cycle 11, the Level 2 Unsmoothed pass the methods page   │
+│              draws, out of the samples tidemark fetch swot kept, into the    │
+│              package.                                                        │
 │ fetch        Fetches what each source publishes into its directory under     │
 │              data/.                                                          │
 │ login        Logs in to a service a fetch reads from, saving the login to    │

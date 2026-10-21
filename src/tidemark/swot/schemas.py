@@ -1,13 +1,12 @@
 """
-Holds `Granule`, `Level`, `Listing`, `OpendapPass`, `Parts`, `Reach`,
-`Subset`, and `Tally`, the records a SWOT fetch reads and keeps, where
-`Parts` holds what a fetch of either level keeps in common. `tidemark fetch
-swot`, which the `data:fetch:swot` task runs, lists the passes through
-`Listing`, fetches the ones not yet present through `Subset` from PO.DAAC's
-OPeNDAP service, which `OpendapPass` requests, and writes the table of their
-samples beside them, whereas the pass schedule reads the nadir track of each
-pass back through `Subset` and measures each gauge from it on the sphere
-`Reach` declares.
+Holds `Granule`, `Listing`, `OpendapPass`, `Parts`, `Reach`, `Subset`, and
+`Tally`, the records a SWOT fetch reads and keeps, where `Parts` holds what
+a fetch of either level keeps in common. `tidemark fetch swot`, which the
+`data:fetch:swot` task runs, lists the passes through `Listing`, fetches the
+ones not yet present through `Subset` from PO.DAAC's OPeNDAP service, which
+`OpendapPass` requests, and writes the table of their samples beside them,
+whereas the pass schedule reads the nadir track of each pass back through
+`Subset` and measures each gauge from it on the sphere `Reach` declares.
 """
 
 from abc                import abstractmethod
@@ -16,7 +15,6 @@ from concurrent.futures import Executor, FIRST_COMPLETED, Future, ThreadPoolExec
 from contextlib         import contextmanager, suppress
 from datetime           import datetime
 from earthaccess        import __auth__, download, search_data
-from enum               import StrEnum
 from functools          import cache
 from h5netcdf           import File
 from itertools          import repeat
@@ -24,7 +22,7 @@ from more_itertools     import map_reduce
 from numpy              import array, cos, cumsum, degrees, flatnonzero, ndarray, radians, split, zeros
 from operator           import attrgetter
 from pathlib            import Path
-from polars             import DataFrame, Expr, Int64, Series, String, col, concat, scan_parquet
+from polars             import DataFrame, Expr, Int64, LazyFrame, Series, String, col, concat, scan_parquet
 from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
 from requests           import HTTPError, Response, Session
 from requests.adapters  import HTTPAdapter, Retry
@@ -35,6 +33,7 @@ from xarray             import DataTree, Dataset, concat as combined, decode_cf,
 from xml.etree.ElementTree import Element, fromstring
 
 from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.frames     import KEY, StationFrame
 from tidemark.gauges.schemas    import Fetched, Retrieved
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
@@ -262,17 +261,6 @@ class Granule(Retrieved):
         scheme of its own.
         """
         return Orbit.flown(self.cycle_number), self.pass_number
-
-
-class Level(StrEnum):
-    """
-    Names a level of SWOT product a fetch keeps, `L2` for PO.DAAC's Level
-    2 low rate sea surface height and `L3` for AVISO's Level 3 Unsmoothed
-    product, each reached with a login of its own.
-    """
-
-    L2 = "l2"
-    L3 = "l3"
 
 
 class Named(Protocol):
@@ -986,6 +974,52 @@ class Parts(Request):
             The part, once it sits in the fetch's directory.
         """
         return part.move(self.directory / found.name)
+
+    def near(self, meters: int, stations: StationFrame) -> LazyFrame:
+        """
+        Reads every sample of the table within `meters` of a gauge beside
+        the gauge's key and its distance in meters, measured as `Reach`
+        measures a reach, one row for each gauge a sample sits near.
+
+        Each sample is joined, through an inequality join, to every gauge
+        whose box of `meters` holds it, the box's east and west edges
+        widened for the latitude `meters` reaches poleward of the gauge, so
+        the distance is measured for the few samples near each gauge rather
+        than for every sample and gauge.
+
+        Returns:
+            The samples as a lazy frame, read from the table only once a
+            step collects it, holding no row where no fetch has written the
+            table.
+        """
+        angle = degrees(meters / Reach.RADIUS)
+        table = scan_parquet(self.table) if self.table.exists() else (
+            self.schema.empty()
+                .lazy()
+        )
+        gauges = stations.lazy().select(
+            KEY,
+            across          = angle / (col("latitude").abs() + angle).radians().cos(),
+            gauge_latitude  = col("latitude"),
+            gauge_longitude = col("longitude")
+        )
+
+        return (
+            table.join_where(
+                gauges,
+                col("latitude") >= col("gauge_latitude") - angle,
+                col("latitude") <= col("gauge_latitude") + angle,
+                col("longitude") >= col("gauge_longitude") - col("across"),
+                col("longitude") <= col("gauge_longitude") + col("across")
+            )
+            .with_columns(
+                distance = Reach.RADIUS * Position(
+                    col("latitude"),
+                    col("longitude")
+                ).separation(Position(col("gauge_latitude"), col("gauge_longitude")))
+            )
+            .filter(col("distance") <= meters)
+        )
 
     @contextmanager
     def partial(self) -> Iterator[Path]:

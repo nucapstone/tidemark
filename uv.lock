@@ -2207,6 +2207,7 @@ dependencies = [
     { name = "matplotlib" },
     { name = "mdit-py-plugins" },
     { name = "more-itertools" },
+    { name = "numpy" },
     { name = "packaging" },
     { name = "pandera", extra = ["polars"] },
     { name = "polars" },
@@ -2219,6 +2220,7 @@ dependencies = [
     { name = "pyyaml" },
     { name = "requests" },
     { name = "rich" },
+    { name = "scipy" },
     { name = "tenacity" },
     { name = "xarray" },
 ]
@@ -2258,6 +2260,7 @@ requires-dist = [
     { name = "matplotlib" },
     { name = "mdit-py-plugins" },
     { name = "more-itertools" },
+    { name = "numpy" },
     { name = "packaging" },
     { name = "pandera", extras = ["polars"] },
     { name = "polars" },
@@ -2270,6 +2273,7 @@ requires-dist = [
     { name = "pyyaml" },
     { name = "requests" },
     { name = "rich" },
+    { name = "scipy" },
     { name = "tenacity" },
     { name = "xarray" },
 ]

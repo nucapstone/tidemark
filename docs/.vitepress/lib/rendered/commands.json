@@ -78,6 +78,45 @@
             "task"    : {"forwards": false, "name": "data:clean"}
         },
         {
+            "name": "tidemark excerpt",
+
+            "summary":
+                "Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of the samples `tidemark fetch swot` kept, into the package.",
+
+            "usage": "tidemark excerpt [OPTIONS]",
+
+            "options": [
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Copies the pass without writing it, prints a line where the copy differs from the one the package ships, and exits 1 where it does.",
+                    "left"       : "Off",
+                    "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Print the log lines the analysis steps write to standard error.",
+                    "left"       : "Off",
+                    "name"       : "--verbose",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+
+            "task": {"forwards": true, "name": "data:excerpt"}
+        },
+        {
             "name": "tidemark fetch gauges",
 
             "summary":
@@ -336,6 +375,19 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "One of `ssh-karin`, `ssh-karin-2`",
+                    "default"    : "ssh-karin-2",
+                    "flag"       : false,
+                    "help"       :
+                        "The sea surface height a selection reads from a Level 2 file, by default `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast.",
+                    "left"       : "Default `ssh-karin-2`",
+                    "name"       : "--height",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["ssh-karin", "ssh-karin-2"],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A whole number",
                     "default"    : "0",
                     "flag"       : false,
@@ -343,6 +395,19 @@
                         "A distance in meters from the nearest coast, zero by default.",
                     "left"       : "Default `0`",
                     "name"       : "--min-coast-distance-m",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "5",
+                    "flag"       : false,
+                    "help"       :
+                        "The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height.",
+                    "left"       : "Default `5`",
+                    "name"       : "--min-samples",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
@@ -402,6 +467,19 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "One of `clipped`, `median`",
+                    "default"    : "median",
+                    "flag"       : false,
+                    "help"       :
+                        "How the samples of one pass at one gauge reduce to one height, by default their median, which the closest comparisons with gauges take.",
+                    "left"       : "Default `median`",
+                    "name"       : "--reduction",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["clipped", "median"],
+                    "readings"   : {}
+                },
+                {
                     "accepts" : "One of `ellipsoid`, `navd88`",
                     "default" : "navd88",
                     "flag"    : false,
@@ -422,6 +500,69 @@
                         "navd88":
                             "NAVD 88, the datum every gauge series uses but Bar Harbor's."
                     }
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "1000",
+                    "flag"       : false,
+                    "help"       :
+                        "The resamples the bootstrap draws of each pass's samples, 1,000 by default and at least 2, since the standard error of one resample is undefined.",
+                    "left"       : "Default `1000`",
+                    "name"       : "--resamples",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "A whole number",
+                    "default"    : "0",
+                    "flag"       : false,
+                    "help"       :
+                        "The seed the bootstrap's random draws start from, so a run draws the same resamples every time.",
+                    "left"       : "Default `0`",
+                    "name"       : "--seed",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts":
+                        "One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin`",
+
+                    "default" : "[continental-water, open-ocean]",
+                    "flag"    : false,
+
+                    "help":
+                        "The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water.",
+
+                    "left"       : "Default `[continental-water, open-ocean]`",
+                    "name"       : "--surfaces",
+                    "positional" : false,
+                    "required"   : false,
+
+                    "choices": [
+                        "aquatic-vegetation", "continental-ice-snow",
+                        "continental-water", "floating-ice",
+                        "land", "open-ocean",
+                        "salted-basin"
+                    ],
+
+                    "readings": {}
+                },
+                {
+                    "accepts"    : "One of `analytic`, `bootstrap`, `swot`",
+                    "default"    : "bootstrap",
+                    "flag"       : false,
+                    "help"       :
+                        "The uncertainty the heights table names as each pass's own, by default the bootstrap's, which reads any reduction the same way.",
+                    "left"       : "Default `bootstrap`",
+                    "name"       : "--uncertainty",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["analytic", "bootstrap", "swot"],
+                    "readings"   : {}
                 },
                 {
                     "accepts"    : "A whole number",

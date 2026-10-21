@@ -15,7 +15,7 @@ from tidemark.cli               import app
 from tidemark.docs.commands     import Commands
 from tidemark.docs.holdings     import Holdings
 from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Output, Region
-from tidemark.docs.records      import Identity, Records
+from tidemark.docs.records      import Columns, Identity, Records
 from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
 from tidemark.docs.session      import Session
 from tidemark.gauges.catalog    import Catalog
@@ -25,6 +25,8 @@ from tidemark.identity.values   import Values
 from tidemark.pipeline.graph    import Graph
 from tidemark.repo.schemas      import Citation
 from tidemark.repo.tree         import Tree
+from tidemark.swot.example      import Example
+from tidemark.swot.frames       import ExampleSchema
 from tidemark.swot.schedule     import Schedule
 
 # The directory holding each file the site reads that `docs:render` writes
@@ -104,6 +106,11 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: holdings.document
             ),
             Document.json(
+                name  = "example",
+                page  = RENDERED / "example.json",
+                value = lambda: Example.shipped().document(catalog())
+            ),
+            Document.json(
                 name  = "faces",
                 page  = RENDERED / "faces.json",
                 value = lambda: identity.faces.model_dump(mode="json")
@@ -174,6 +181,11 @@ class Outputs(RootModel[list[Output]]):
                 rendered = lambda: commands().sections
             ),
             *identity.regions(),
+            Region(
+                name     = "example",
+                page     = Path("docs/pages/methods/heights.md"),
+                rendered = lambda: Columns(model=ExampleSchema).table
+            ),
             Region(
                 name     = "labels",
                 page     = Path(".github/CONTRIBUTING.md"),
