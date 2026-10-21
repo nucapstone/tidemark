@@ -154,6 +154,22 @@
   margin          : 28px 0 0;
 }
 
+/* A side with four services stands them in an arc, two over two, the lower pair drawn apart so the
+   wires from the upper pair run down between them rather than behind them. */
+@container (width >= 600px) {
+  .vp-doc .tm-clone-chips:has(> :nth-child(4)) {
+    display               : grid;
+    grid-template-columns : repeat(2, max-content);
+    justify-content       : center;
+    justify-items         : center;
+    gap                   : 10px 8px;
+
+    > :nth-child(3) { translate: calc(-50% - 12px) 0; }
+
+    > :nth-child(4) { translate: calc(50% + 12px) 0; }
+  }
+}
+
 .tm-clone-chip {
   position      : relative;
   z-index       : 3;
