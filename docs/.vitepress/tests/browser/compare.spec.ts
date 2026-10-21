@@ -122,12 +122,11 @@ for (const page of HEAD.pages) {
       .filter(place => outside(place, migrated))
       .slice(0, 20)
     const [then, now]     = await Promise.all([before, after].map(one => computed.stylesAt(one.page, places)))
-    const changed         = Object.fromEntries(places.map(place => [
-      place,
-      Object.fromEntries(Object.entries(now![place]!)
+    const changed         = Object.fromEntries(places
+      .map(place => [place, Object.fromEntries(Object.entries(now![place]!)
         .filter(([name, value]) => then![place]![name] !== value)
-        .map(([name, value]) => [name, `${then![place]![name]} → ${value}`]))
-    ]))
+        .map(([name, value]) => [name, `${then![place]![name]} → ${value}`]))] as const)
+      .filter(([, parts]) => Object.keys(parts).length > 0))
     expect(changed).toStrictEqual({})
   })
 }

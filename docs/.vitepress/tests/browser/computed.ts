@@ -21,8 +21,11 @@ type Styles = Record<string, Record<string, string>>
  * Reads every element of the page the browser shows, each named by its tag and
  * its place among its siblings down from the root. A property is read as the
  * browser computes it, except that a box shadow drops each transparent layer
- * with no offset, blur, or spread, which draws nothing. The walk runs inside
- * the page, so it carries every helper it calls.
+ * with no offset, blur, or spread, which draws nothing, and an element's `auto`
+ * margin reads as `auto` rather than as a length, since Chromium reads one as
+ * 0px once a box placed out of the flow inside the element moves, until the
+ * element's parent lays it out again. The walk runs inside the page, so it
+ * carries every helper it calls.
  *
  * Args:
  *   only : The places to read every property of, by name, where the page's
@@ -32,17 +35,22 @@ async function walk(only: readonly string[] | null): Promise<[string, string, st
   const names    = [...getComputedStyle(document.documentElement)].filter(name => !name.startsWith('--'))
   const empty    = /^rgba\(0, 0, 0, 0\) 0px 0px(?: 0px){0,2}$/u
   const hashed   = /\.[\w-]{8}(?=\.\w+$)/u
+  const margin   = /^margin-/u
   const shadowed = (value: string): string => value.split(/,(?![^(]*\))/u)
     .map(layer => layer.trim())
     .filter(layer => !empty.test(layer))
     .join(', ') || 'none'
-  const valued   = (style: CSSStyleDeclaration, name: string): string =>
-    name === 'box-shadow' ? shadowed(style.getPropertyValue(name)) : style.getPropertyValue(name)
+  const valued   = (style: CSSStyleDeclaration, typed: StylePropertyMapReadOnly | null, name: string): string => {
+    if (name === 'box-shadow') return shadowed(style.getPropertyValue(name))
+    if (margin.test(name) && typed?.get(name)?.toString() === 'auto') return 'auto'
+    return style.getPropertyValue(name)
+  }
   const styles   = (element: Element): Record<string, string> => Object.fromEntries(
     ['', '::before', '::after'].flatMap(pseudo => {
       const style = getComputedStyle(element, pseudo || null)
+      const typed = pseudo ? null : element.computedStyleMap()
       const drawn = !pseudo || style.content !== 'none'
-      return drawn ? names.map(name => [`${pseudo}${name}`, valued(style, name)]) : []
+      return drawn ? names.map(name => [`${pseudo}${name}`, valued(style, typed, name)]) : []
     })
   )
   const shapeOf  = (element: Element): string => [
