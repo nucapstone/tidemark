@@ -5,9 +5,10 @@ reports under `--check`, and the status each mode exits with.
 
 from common.cli import invoke
 from pathlib    import Path
-from pytest     import CaptureFixture, MonkeyPatch, mark
+from pytest     import MonkeyPatch, mark
 
-from tidemark.swot.example import Example
+from tidemark.identity.terminal import relative
+from tidemark.swot.example      import Example
 
 
 def copying(live: Example, monkeypatch: MonkeyPatch):
@@ -25,7 +26,6 @@ def copying(live: Example, monkeypatch: MonkeyPatch):
 @mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
 @mark.usefixtures("excerpted")
 def test_the_excerpt_command_exits_on_whether_the_copy_matches(
-    capsys      : CaptureFixture,
     dropped     : int,
     monkeypatch : MonkeyPatch
 ):
@@ -35,26 +35,43 @@ def test_the_excerpt_command_exits_on_whether_the_copy_matches(
     printing a line naming the counts.
     """
     copying(Example(samples=Example.shipped().samples.slice(dropped)), monkeypatch)
+    result = invoke("excerpt", "--check")
 
-    assert invoke("excerpt", "--check").code == dropped
-    assert ("in a copy from the fetch" in capsys.readouterr().out) == bool(dropped)
+    assert result.code == dropped
+    assert ("in a copy from the fetch" in result.output) == bool(dropped)
 
 
 @mark.usefixtures("data")
-def test_the_excerpt_command_refuses_a_fetch_that_kept_no_sample(
-    capsys    : CaptureFixture,
-    excerpted : Path
-):
+def test_the_excerpt_command_refuses_a_fetch_that_kept_no_sample(excerpted: Path):
     """
     Asserts that the command exits 1 over a clone that fetched no pass,
-    saying so and writing nothing, so a copy never empties the example the
-    package ships.
+    printing a failure line that names the fetch to run and writing nothing,
+    so a copy never empties the example the package ships.
     """
     before = (excerpted / "example.parquet").read_bytes()
+    result = invoke("excerpt")
 
-    assert invoke("excerpt").code == 1
-    assert "kept no sample" in capsys.readouterr().out
+    assert result.code == 1
+    assert result.reported.endswith(
+        f"holds no sample of pass {Example.PASS} · mise run data:fetch:swot"
+    )
     assert (excerpted / "example.parquet").read_bytes() == before
+
+
+def test_the_excerpt_command_closes_on_the_folder_it_wrote(
+    excerpted   : Path,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a copy closes on `Wrote` beside the folder holding the
+    example, above the page that draws it.
+    """
+    copying(Example.shipped(), monkeypatch)
+    monkeypatch.chdir(excerpted.parent)
+    result = invoke("excerpt")
+
+    assert result.output.split()[:2] == ["Wrote", relative(excerpted)]
+    assert result.unwrapped.endswith("Read tidemark.fyi/methods/heights")
 
 
 def test_the_excerpt_command_writes_only_when_it_is_not_checking(
@@ -62,8 +79,8 @@ def test_the_excerpt_command_writes_only_when_it_is_not_checking(
     monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that a copy writes the samples it holds and names how many, and
-    that the check mode leaves the file as it found it.
+    Asserts that a copy writes the samples it holds and closes on a ledger
+    counting them, and that the check mode leaves the file as it found it.
     """
     samples = Example.shipped().samples.slice(1)
     before  = (excerpted / "example.parquet").read_bytes()
@@ -72,7 +89,8 @@ def test_the_excerpt_command_writes_only_when_it_is_not_checking(
     invoke("excerpt", "--check")
 
     assert (excerpted / "example.parquet").read_bytes() == before
-    assert invoke(
-        "excerpt"
-    ).unwrapped == f"Wrote {len(samples)} samples of pass {Example.PASS}"
+    assert (
+        f"example.parquet {len(samples):,} sample pass {Example.PASS} of cycle "
+        f"{Example.CYCLE} Read tidemark.fyi/methods/heights"
+    ) in invoke("excerpt").unwrapped
     assert Example.shipped().samples.equals(samples)

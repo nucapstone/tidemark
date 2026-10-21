@@ -14,12 +14,13 @@ from polars              import Int64, col, read_parquet
 from pydantic            import BaseModel
 from typing              import ClassVar, Self
 
-from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.frames   import KEY
-from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import PipelineConfig, Variant
-from tidemark.swot.frames     import ExampleFrame, ExampleSchema, Half
-from tidemark.swot.schemas    import Reach, Subset
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.frames     import KEY
+from tidemark.geodesy.sphere    import Position
+from tidemark.identity.terminal import Item, Sheet
+from tidemark.pipeline.config   import PipelineConfig, Variant
+from tidemark.swot.frames       import ExampleFrame, ExampleSchema, Half
+from tidemark.swot.schemas      import Reach, Subset
 
 
 class Example(BaseModel, extra="forbid"):
@@ -38,6 +39,24 @@ class Example(BaseModel, extra="forbid"):
     STATION : ClassVar[str] = "NWLON_8413320"
 
     samples: ExampleFrame
+
+    @property
+    def ledger(self) -> Sheet:
+        """
+        Lists the example as the ledger `tidemark excerpt` closes on, naming
+        its file, how many samples it holds, and the pass they were copied
+        from.
+        """
+        return Sheet.tables(
+            [
+                Item(
+                    count = len(self.samples),
+                    label = self.destination().name,
+                    link  = self.destination(),
+                    rest  = ("sample", f"pass {self.PASS} of cycle {self.CYCLE}")
+                )
+            ]
+        )
 
     @classmethod
     def computed(cls, catalog: Catalog | None = None) -> Self:

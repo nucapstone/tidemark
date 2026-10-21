@@ -1,6 +1,13 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "bump"
 #MISE description = "Move the version to the next minor release"
+#USAGE flag "--major" help="Move the version to the next major release"
+#USAGE flag "--patch" overrides="--major" {
+#USAGE   help "Move the version to the next patch release"
+#USAGE }
 
-uv version --bump minor --no-locked
+part=minor
+[[ "${usage_major:-}" != true ]] || part=major
+[[ "${usage_patch:-}" != true ]] || part=patch
+uv version --bump "$part" --no-locked
 git diff --stat pyproject.toml uv.lock

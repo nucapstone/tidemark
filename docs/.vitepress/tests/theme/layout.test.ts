@@ -64,14 +64,14 @@ describe('the layout', () => {
 describe('what a page closes on', () => {
   it('closes a page that takes one error source on the rail of the other three', () => {
     open.frontmatter  = { closing: 'sources' }
-    open.relativePath = 'related-work/gauge.md'
+    open.relativePath = 'studies/gauge.md'
     const rail        = slots()['doc-after']!()
     expect(classOf(rail)).toBe('tm-sources')
   })
 
   it('closes an ordinary page on nothing', () => {
     open.frontmatter  = {}
-    open.relativePath = 'sources/stations.md'
+    open.relativePath = 'data/stations.md'
     expect(slots()['doc-after']!()).toBeNull()
   })
 })

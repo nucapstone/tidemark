@@ -3,8 +3,9 @@ import path from 'node:path'
 
 import { expect, it } from 'vitest'
 
-import { pagesDir } from '../../../lib/shared/site/paths.ts'
-import { SECTIONS } from '../../../lib/shared/site/registries.ts'
+import { pagesDir, repoRoot } from '../../../lib/shared/site/paths.ts'
+import { SECTIONS }           from '../../../lib/shared/site/registries.ts'
+import { markdownOf }         from '../../common/pages.ts'
 
 it('registers every directory of pages, so none sits outside the navigation', () => {
   const sections = fs.globSync('*/index.md', { cwd: pagesDir(import.meta.url) }).map(file => path.dirname(file))
@@ -14,4 +15,19 @@ it('registers every directory of pages, so none sits outside the navigation', ()
 it.each(SECTIONS)('says what $label answers, and what it holds today in a full sentence', section => {
   expect(section.asks).not.toMatch(/[.?]$/u)
   expect(section.today).toBeHouseSentence()
+})
+
+it.each(SECTIONS)('names $label with one word, the name of the folder its pages sit in', section => {
+  expect(section.label).toMatch(/^[A-Z][a-z]+$/u)
+  expect(section.label.toLowerCase()).toBe(section.slug)
+})
+
+it.each(SECTIONS)('titles the $slug overview with the name $label, which the navigation shows', section => {
+  expect(markdownOf(`${section.slug}/index.md`)).toMatch(new RegExp(`^# ${section.label}$`, 'mu'))
+})
+
+// The README restates each section's name and question, so it reads the site's own words.
+it.each(SECTIONS)('lists $label in the README beside the question it answers', section => {
+  const readme = fs.readFileSync(path.join(repoRoot(import.meta.url), '.github/README.md'), 'utf8')
+  expect(readme).toContain(`**[${section.label}](https://tidemark.fyi/${section.slug}/)** | *${section.asks.replaceAll('’', "'")}* |`)
 })

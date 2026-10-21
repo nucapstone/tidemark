@@ -14,11 +14,13 @@ from common.samples  import kept, sample, surrounding
 from datetime        import UTC, datetime, timedelta
 from math            import asin, cos, radians, sin
 from polars          import DataFrame, Datetime, Int64, LazyFrame, concat, duration, int_range, lit, select
-from pytest          import approx, mark, raises
+from pytest          import MonkeyPatch, approx, mark, raises
+from unittest.mock   import MagicMock
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import KEY
 from tidemark.geodesy.sphere  import Position
+from tidemark.identity.logs   import pool
 from tidemark.pipeline.config import Level, PipelineConfig
 from tidemark.swot            import steps
 from tidemark.swot.frames     import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema, PassHeightSchema
@@ -547,19 +549,23 @@ def test_every_cycle_from_the_first_to_the_last_starts_one_period_after_another(
 
 
 @mark.usefixtures("data")
-def test_the_tracks_step_reads_every_part_the_fetch_kept():
+def test_the_tracks_step_reads_every_part_the_fetch_kept(monkeypatch: MonkeyPatch):
     """
     Asserts that the step reads the nadir track of each part in the fetch's
-    directory, one row per line, into one table.
+    directory, one row per line, into one table, on the one pool of worker
+    processes `pool` opens.
     """
+    opened = MagicMock(wraps=pool)
     subset = Subset.over()
     subset.directory.mkdir(parents=True)
+    monkeypatch.setattr(steps, "pool", opened)
 
     for number in (214, 242):
         whole(subset.directory / f"pass-{number}.nc", pass_number=number)
 
     tracked = steps.tracks(Catalog.shipped(), PipelineConfig())
 
+    opened.assert_called_once_with()
     assert tracked.height == 8
     assert sorted(tracked["pass_number"].unique().to_list()) == [214, 242]
     assert tracked["longitude_nadir"].unique().to_list() == approx([-68.5])

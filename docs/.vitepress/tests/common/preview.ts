@@ -25,7 +25,7 @@ export const KIT = Kit.read(import.meta.url)
  * The second section the site lists, as its section card shows it, in the
  * color the palette's series gives that place.
  */
-export const SOURCES: Section = {
+export const SECOND: Section = {
   hue   : PALETTE[SERIES[1]!],
   label : SECTIONS[1].label,
   place : 2,

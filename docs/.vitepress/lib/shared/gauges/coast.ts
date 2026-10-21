@@ -161,9 +161,11 @@ const spread = (given: readonly gauges.Station[]): GeoGeometryObjects => ({
  * The mark one kind of gauge carries, a cross where its vertical reference is
  * established, a ring where it is not, and the same cross turned onto its
  * corner where NOAA has removed the station. The map draws it at a position and
- * the key draws it in a glyph, so the two can never drift apart, and the turn
- * is taken about the mark's own center, which keeps all three inside the one
- * seat and reading apart at the size the key draws them.
+ * the key draws it in a glyph, so the two can never drift apart. The turn is
+ * the drawings' own rule rather than an attribute, taken about the mark's own
+ * center, which keeps all three inside the one seat and reading apart at the
+ * size the key draws them, and keeps the turned cross on its seat wherever a
+ * rule grows the mark about that same center.
  *
  * Args:
  *   kind   : Which of the three marks this gauge takes.
@@ -174,7 +176,7 @@ const stand = (kind: gauges.Mark, [x, y]: svg.Point, reach: number): string => k
   ? svg.circle([x, y], reach)
   : svg.el('path', {
     d: [svg.ticks([y], x - reach, reach * 2, false), svg.ticks([x], y - reach, reach * 2)].join(' '),
-    ...kind === 'retired' ? { transform: `rotate(45 ${svg.xy([x, y])})` } : {}
+    ...kind === 'retired' ? { class: of('turned') } : {}
   })
 
 const whole = (from: number, to: number): number[] => svg.range(Math.ceil(from), Math.floor(to), 1)

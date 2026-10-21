@@ -311,6 +311,17 @@ def test_a_quality_flag_falls_in_the_band_its_integer_names(
     assert flag.select(Quality.banded("flag")).item() == band
 
 
+def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
+    """
+    Asserts that the deviation is the median distance of the heights from
+    their median scaled by 1/Φ⁻¹(3/4), which one far outlier leaves where
+    it was.
+    """
+    assert Reduction.deviation(array([1.0, 2.0, 3.0, 4.0, 100.0])) == approx(
+        1 / ndtri(0.75)
+    )
+
+
 @mark.parametrize("variant", list(Variant))
 def test_each_kind_of_file_matches_only_its_own_names(variant: Variant):
     """
@@ -386,15 +397,15 @@ def test_each_uncertainty_names_a_column_of_the_heights_table(uncertainty: Uncer
     assert uncertainty.column in PassHeightSchema.columns()
 
 
-def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
+def test_the_median_keeps_every_height_and_takes_their_median():
     """
-    Asserts that the deviation is the median distance of the heights from
-    their median scaled by 1/Φ⁻¹(3/4), which one far outlier leaves where
-    it was.
+    Asserts that the median reduction keeps every height that holds a value
+    and takes the median of all of them, an outlier included.
     """
-    assert Reduction.deviation(array([1.0, 2.0, 3.0, 4.0, 100.0])) == approx(
-        1 / ndtri(0.75)
-    )
+    heights = array([0.0, 0.01, -0.01, 0.02, -0.02, 5.0, nan])
+
+    assert Reduction.MEDIAN.kept(heights).tolist() == [True] * 6 + [False]
+    assert Reduction.MEDIAN.center(heights) == approx(0.005)
 
 
 @mark.usefixtures("data")
@@ -418,17 +429,6 @@ def test_a_count_below_one_is_refused(field: str):
         PipelineConfig(**{field: 0})
 
 
-def test_the_median_keeps_every_height_and_takes_their_median():
-    """
-    Asserts that the median reduction keeps every height that holds a value
-    and takes the median of all of them, an outlier included.
-    """
-    heights = array([0.0, 0.01, -0.01, 0.02, -0.02, 5.0, nan])
-
-    assert Reduction.MEDIAN.kept(heights).tolist() == [True] * 6 + [False]
-    assert Reduction.MEDIAN.center(heights) == approx(0.005)
-
-
 def test_the_names_sorted_returns_are_accepted():
     """
     Asserts that `Names` accepts, unchanged, the list `sorted(...)` returns
@@ -437,6 +437,15 @@ def test_the_names_sorted_returns_are_accepted():
     names = sorted({"ssh_karin", "ssha_karin", "time"})
 
     assert TypeAdapter(Names).validate_python(names) == names
+
+
+def test_the_ranking_holds_every_band_once():
+    """
+    Asserts the order the bands rank in holds every band exactly once, so
+    neither the band a flag falls in nor the bands a page sets out leaves
+    one out.
+    """
+    assert sorted(Quality.ranked()) == sorted(Quality)
 
 
 def test_the_surfaces_are_every_meaning_the_surface_flag_declares():

@@ -2,18 +2,15 @@ import { fileURLToPath } from 'node:url'
 
 import { defineConfig } from 'vitest/config'
 
-import { buildSidebar }              from './lib/config/navigation.ts'
-import { buildPlates, plateModules } from './lib/config/plates.ts'
-import { stylesheets }               from './lib/config/stylesheets.ts'
-import { projectFacts }              from './lib/shared/site/manifest.ts'
-import { cacheDir, pagesDir }        from './lib/shared/site/paths.ts'
+import { stylesheets }  from './lib/config/stylesheets.ts'
+import { projectFacts } from './lib/shared/site/manifest.ts'
+import { cacheDir }     from './lib/shared/site/paths.ts'
 
 const { gate, sheet } = projectFacts(import.meta.url)
-const pages           = pagesDir(import.meta.url)
 
 export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
-  plugins  : [stylesheets(), plateModules(await buildPlates(await buildSidebar(pages), pages))],
+  plugins  : [stylesheets()],
   test     : {
     expect              : { requireAssertions: true },
     include             : ['.vitepress/tests/**/*.test.ts'],

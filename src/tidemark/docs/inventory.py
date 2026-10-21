@@ -5,7 +5,7 @@ audit's `RenderCheck` both read, so the list is declared once.
 
 from collections.abc import Iterator
 from coverage        import Coverage
-from functools       import cache
+from functools       import cache, partial
 from pathlib         import Path
 from pydantic        import RootModel
 from typing          import Self
@@ -13,16 +13,19 @@ from typing          import Self
 from tidemark.citations.schemas import Bibliography
 from tidemark.cli               import app
 from tidemark.docs.commands     import Commands
+from tidemark.docs.holdings     import Holdings
 from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Output, Region
 from tidemark.docs.records      import Columns, Identity, Records
 from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
+from tidemark.docs.session      import Session
 from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.frames     import StationSchema
+from tidemark.identity.marks    import Marks
 from tidemark.identity.schemas  import Report
 from tidemark.pipeline.graph    import Graph
 from tidemark.repo.schemas      import Citation
 from tidemark.repo.tree         import Tree
 from tidemark.swot.example      import Example
+from tidemark.swot.frames       import ExampleSchema
 from tidemark.swot.schedule     import Schedule
 
 # The directory holding each file the site reads that `docs:render` writes
@@ -44,25 +47,47 @@ class Outputs(RootModel[list[Output]]):
     @classmethod
     def shipped(cls, tree: Tree | None = None) -> Self:
         """
-        Lists every file the repository's declarations render into, then
-        every JSON file written by hand, ending on the footnotes of every
-        Markdown file git tracks. The footnotes come last because they read
-        each page after its regions are written, so a region that cites a
-        study gets its definition in the same run. The command page and the
-        file the site's panel reads share one reading of the command, taken
-        by the first output that needs it.
+        Lists every file the repository's declarations render into, the
+        marks first, then every JSON file written by hand, ending on the
+        footnotes of every Markdown file git tracks. The footnotes come
+        last because they read each page after its regions are written, so
+        a region that cites a study gets its definition in the same run. The
+        command page and the file the site's panel reads share one reading
+        of the command, taken by the first output that needs it.
 
         Args:
-            tree: The checkout the task reference reads its listing through,
-                  where the caller already holds one.
+            tree: The checkout the task page reads its listing through and
+                  the pins are read from, where the caller already holds
+                  one.
         """
+        holdings = Holdings.shipped()
         identity = Identity()
+        marks    = Marks()
+        pins     = Pins.read(tree)
         records  = Records.documented()
         tasks    = Tasks(tree=tree)
         catalog  = cache(Catalog.shipped)
         commands = cache(lambda: Commands.read(app, tasks.invocations(app)))
         schedule = cache(Schedule.shipped)
         rendered = [
+            *(
+                Document(
+                    name     = Path(path).stem,
+                    page     = Path(path),
+                    rendered = partial(marks.file, path)
+                )
+                for path in marks.palette.emblems
+            ),
+            Document(
+                name     = "risen",
+                page     = RENDERED / "risen.svg",
+                rendered = lambda: marks.risen
+            ),
+            Document(
+                name     = "stamp",
+                page     = RENDERED / "stamp.svg",
+                rendered = lambda: marks.stamped
+            ),
             Document(
                 name     = "coverage",
                 page     = Path(Coverage().get_option("html:extra_css")),
@@ -74,9 +99,9 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: Citation.read(tree).listed
             ),
             Document.json(
-                name  = "fields",
-                page  = RENDERED / "records.json",
-                value = lambda: records.fields
+                name  = "kept",
+                page  = RENDERED / "holdings.json",
+                value = lambda: holdings.document
             ),
             Document.json(
                 name  = "example",
@@ -109,6 +134,11 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: schedule().document
             ),
             Document.json(
+                name  = "session",
+                page  = RENDERED / "session.json",
+                value = lambda: Session.shipped(pins=pins).model_dump()
+            ),
+            Document.json(
                 name  = "studies",
                 page  = RENDERED / "studies.json",
                 value = lambda: Bibliography.shipped().listed
@@ -130,10 +160,15 @@ class Outputs(RootModel[list[Output]]):
             ),
             Region(
                 name     = "commands",
-                page     = Path("docs/pages/reference/commands.md"),
+                page     = Path("docs/pages/reproduce/commands.md"),
                 rendered = lambda: commands().sections
             ),
             *identity.regions(),
+            Region(
+                name     = "example",
+                page     = Path("docs/pages/methods/heights.md"),
+                rendered = lambda: Columns(model=ExampleSchema).table
+            ),
             Region(
                 name     = "labels",
                 page     = Path(".github/CONTRIBUTING.md"),
@@ -142,13 +177,19 @@ class Outputs(RootModel[list[Output]]):
             Noted(
                 name     = "pins",
                 page     = Path(".claude/CLAUDE.md"),
-                rendered = lambda notes: Pins.read(tree).table(notes)
+                rendered = pins.table
             ),
             Region(
                 name     = "records",
-                page     = Path("docs/pages/reference/records.md"),
+                page     = records.page,
                 rendered = lambda: records.sections
             ),
+            Region(
+                name     = "services",
+                page     = records.page,
+                rendered = lambda: holdings.services
+            ),
+            *holdings.regions(),
             *Region.each(
                 Path("docs/pages/methods/schedule.md"),
                 "schedule-",
@@ -161,13 +202,10 @@ class Outputs(RootModel[list[Output]]):
                     "single" : lambda: schedule().single(catalog())
                 }
             ),
-            *Region.each(
-                Path("docs/pages/sources/stations.md"),
-                "",
-                {
-                    "stations" : lambda: Columns(model=StationSchema).table,
-                    "vendors"  : lambda: catalog().vendors
-                }
+            Region(
+                name     = "vendors",
+                page     = Path("docs/pages/data/stations.md"),
+                rendered = lambda: catalog().vendors
             ),
             *tasks.regions()
         ]

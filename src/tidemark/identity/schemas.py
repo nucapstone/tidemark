@@ -1,11 +1,12 @@
 """
 Holds the project's palette, which `Palette.shipped()` declares, with the
 `Color` and `Emblem` records it files each color and each mark under, the
-`Roles` every surface reads it through, and the `Report` holding what the
-two coverage reports draw beyond those roles. A figure reads the palette
-directly, and `docs:render` writes it out for the site, as the tables of
-the identity page, and as the stylesheet both coverage reports take, so each
-color and the role it plays are declared once.
+`Roles` every surface reads it through, the `Report` holding what the two
+coverage reports draw beyond those roles, and the `Terminal` styles every
+`tidemark` command prints in. A figure reads the palette directly, and
+`docs:render` writes it out for the site, as the tables of the identity
+page, and as the stylesheet both coverage reports take, so each color and
+the role it plays are declared once.
 """
 
 from abc                 import abstractmethod
@@ -16,8 +17,11 @@ from pathlib             import PurePath
 from pydantic            import (
     BaseModel, Field, PositiveInt, SerializeAsAny, StringConstraints, computed_field, model_validator
 )
-from re     import findall
-from typing import Annotated, ClassVar, Literal, Self
+from re           import findall
+from rich.console import Console
+from rich.style   import Style
+from rich.theme   import Theme
+from typing       import Annotated, Any, ClassVar, Literal, Self
 
 # `DIGITS` holds the six lowercase hex digits a color is written in, which a
 # label's color takes bare. `SCHEMES` lists each scheme a role carries a value
@@ -145,10 +149,10 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     What the emblem draws.
     """
 
-    colors: list[str]
+    fills: dict[str, str]
     """
-    The palette colors the emblem's fills take, each named as
-    `Palette.colors` names it.
+    The palette color each part of the emblem's file takes, under the class
+    the part paints in, each color named as `Palette.colors` names it.
     """
 
     size: Sizing
@@ -162,12 +166,66 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     Where the emblem appears.
     """
 
-    def hexes(self, colors: dict[str, str]) -> set[str]:
+    dark: dict[str, str] = {}
+    """
+    The palette color a part of the emblem's file takes in place of its fill
+    under a dark color scheme, under the class the part paints in.
+    """
+
+    @property
+    def colors(self) -> list[str]:
         """
-        Looks up the hex of each color the emblem's fills take in `colors`,
-        which holds every palette color under its name.
+        Gathers the palette colors the emblem's fills take under either
+        scheme, each once and in alphabetical order.
         """
-        return {colors[color] for color in self.colors}
+        return sorted({*self.fills.values(), *self.dark.values()})
+
+    def sheet(self, colors: dict[str, str]) -> str:
+        """
+        Writes the stylesheet the emblem's file opens on, filling each class
+        with the hex `colors` holds for its fill, and with its dark fill's
+        under a dark color scheme where it takes one.
+        """
+        light, dark = (
+            "".join(f".{name}{{fill:{colors[fills[name]]}}}" for name in sorted(fills))
+            for fills in (self.fills, self.dark)
+        )
+        return light + (f"@media (prefers-color-scheme:dark){{{dark}}}" if dark else "")
+
+
+class Ink(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The style one part of what a command prints takes in the terminal, in
+    the terminal's own ink unless it names a palette color.
+    """
+
+    bold: bool = False
+    """
+    Whether the part is set in bold.
+    """
+
+    color: str | None = None
+    """
+    The palette color the part is drawn in, named as `Palette.colors` names
+    it, or none for the terminal's own ink.
+    """
+
+    dim: bool = False
+    """
+    Whether the terminal dims the part, which a terminal draws by blending
+    its color toward the background.
+    """
+
+    def style(self, palette: Palette) -> Style:
+        """
+        Writes the part as a Rich style, its color read from `palette`,
+        leaving unset whatever the part does not turn on.
+        """
+        return Style(
+            bold  = self.bold or None,
+            color = palette.colors[self.color] if self.color else None,
+            dim   = self.dim or None
+        )
 
 
 class Role(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -796,6 +854,20 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     """
 
     @property
+    def carried(self) -> dict[str, set[str]]:
+        """
+        Resolves the colors each emblem's fills take under either scheme to
+        the hexes the palette holds for them, which each file carries.
+
+        Returns:
+            Each emblem's hexes under the path of its file.
+        """
+        return {
+            path: {self.colors[color] for color in emblem.colors}
+            for path, emblem in self.emblems.items()
+        }
+
+    @property
     def declared(self) -> dict[str, Color]:
         """
         Gathers every color the site, the charts, and the marks set that
@@ -804,19 +876,6 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         stays under `labels` alone.
         """
         return self.hues | self.neutrals
-
-    @property
-    def fills(self) -> dict[str, set[str]]:
-        """
-        Resolves the colors each emblem's fills take to the hexes the
-        palette holds for them.
-
-        Returns:
-            Each emblem's hexes under the path of its file.
-        """
-        return {path: emblem.hexes(
-            self.colors
-        ) for path, emblem in self.emblems.items()}
 
     @property
     def purposes(self) -> dict[str, str]:
@@ -1170,6 +1229,13 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             for scheme in SCHEMES
         }
 
+    def sheet(self, path: str) -> str:
+        """
+        Writes the stylesheet the mark filed under `path` opens on, in the
+        palette's own colors.
+        """
+        return self.emblems[path].sheet(self.colors)
+
     @classmethod
     def shipped(cls) -> Self:
         """
@@ -1210,6 +1276,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     "partly covered"
                 ),
 
+                "heath": Color(
+                    hex     = "#c08597",
+                    purpose = "The shell's pink the docs label wears, and a chart "
+                    "series"
+                ),
+
                 "seacaller": Color(
                     hex     = "#4b8488",
                     purpose = "The deep teal, a chart series, and the moment a reading "
@@ -1218,9 +1290,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
                 "toronto": Color(
                     hex     = "#5069ad",
-                    purpose = "The lead color, on the monogram, the buttons, and "
-                    "the badges under both schemes, and on a link under the "
-                    "light one"
+                    purpose = "The lead color, on the monogram in the logo and the "
+                    "title and on the title's water, on the favicon's monogram under "
+                    "the light scheme, on the touch icon's square, on the buttons and "
+                    "the badges under both schemes, and on a link under the light one"
                 ),
 
                 "ube": Color(
@@ -1235,11 +1308,6 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     purpose = "The forest night behind the sparkles"
                 ),
 
-                "heath": Color(
-                    hex     = "#c08597",
-                    purpose = "The shell's pink"
-                ),
-
                 "titan-white": Color(
                     hex     = "#e6e6ff",
                     purpose = "The white of a sail"
@@ -1247,8 +1315,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             },
             emblems = {
                 "docs/assets/logo.svg": Emblem(
-                    carries = "The monogram alone",
-                    colors  = ["toronto"],
+                    carries = "The monogram alone, its ink centered in the file",
+                    fills   = {"m": "toronto"},
                     size    = Sizing(
                         least = 14,
                         most  = 56,
@@ -1260,22 +1328,46 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 ),
 
                 "docs/assets/title.svg": Emblem(
-                    carries = "The name, with the monogram standing in for its m",
-                    colors  = ["toronto", "toronto-haze"],
-                    size    = Sizing(
+                    carries = "The name with the monogram as its m, the monogram on a "
+                    "fine horizon along the foot of its letters above the short dashes "
+                    "its light breaks into on the water, with pale glints among them",
+                    fills = {
+                        "g" : "toronto-pale",
+                        "h" : "toronto",
+                        "m" : "toronto",
+                        "r" : "toronto",
+                        "w" : "toronto-haze"
+                    },
+                    size = Sizing(
                         least = 120,
                         most  = 460,
                         shown = 320,
                         side  = "width"
                     ),
-                    surface = "The front page and the README, and the benchmark disk "
-                    "the team is stamped on, which sets it in the disk's own tones"
+                    surface = "The front page, the README, and the base preview card"
+                ),
+
+                "docs/assets/touch.svg": Emblem(
+                    carries = "The monogram alone in Cararra, centered on a square "
+                    "of Toronto that a phone rounds",
+                    fills = {"k": "toronto", "m": "ground"},
+                    size  = Sizing(
+                        least = 20,
+                        most  = 180,
+                        shown = 32,
+                        side  = "height"
+                    ),
+                    surface = "The home screen of a phone the site is added to and a "
+                    "browser's favorites, as the apple-touch-icon.png the build draws "
+                    "from it at 180 pixels"
                 ),
 
                 "docs/public/favicon.svg": Emblem(
-                    carries = "The monogram centered in a square",
-                    colors  = ["toronto"],
-                    size    = Sizing(
+                    carries = "The monogram alone, centered in a square, in Toronto "
+                    "Pale under a dark color scheme",
+                    dark  = {"m": "toronto-pale"},
+                    fills = {"m": "toronto"},
+                    size  = Sizing(
                         least = 12,
                         most  = 64,
                         shown = 16,
@@ -1302,8 +1394,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "ground": Color(
                     hex     = "#f2f1ee",
                     name    = "Cararra",
-                    purpose = "GMRI's warm white, the light ground, and body text on "
-                    "the dark ground"
+                    purpose = "GMRI's warm white, the light ground, body text on the "
+                    "dark ground, and the touch icon's monogram"
                 ),
 
                 "muted": Color(
@@ -1392,7 +1484,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     "ube"      : Text(dark="ube-lift", light="ube-ink")
                 }
             ),
-            series = ["toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"]
+            series = [
+                "toronto", "cashmere", "celadon", "ube",
+                "chambray", "seacaller", "heath"
+            ]
         )
 
     @staticmethod
@@ -1471,3 +1566,95 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         under `scheme`.
         """
         return f"`{name}` `{self.shade(name, scheme)}`"
+
+
+class Terminal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The style each part of what a `tidemark` command prints takes in the
+    terminal, which both consoles the app builds read as one Rich theme.
+    Words stay in the terminal's own ink but for a status word, whose color
+    names its kind, and a column's name, which is Toronto.
+    """
+
+    styles: dict[str, Ink]
+    """
+    The style of each part, under the name a line sets it by, which is
+    Rich's own name where a column or a prompt Rich ships sets it.
+    """
+
+    palette: Palette = Field(default_factory=Palette.shipped)
+    """
+    The palette each color is read from.
+    """
+
+    @property
+    def theme(self) -> Theme:
+        """
+        Gathers every style into the Rich theme both consoles print in, each
+        color read from the palette.
+        """
+        return Theme(
+            {name: ink.style(self.palette) for name, ink in self.styles.items()}
+        )
+
+    def console(self, **settings: Any) -> Console:
+        """
+        Builds a console in `theme` that prints a message as written,
+        reading no markup, highlighting nothing, and replacing no emoji
+        code, so a bracket or a word between colons in what a service
+        answered stays in the line.
+
+        Args:
+            settings: Whatever else the console takes, such as `stderr`.
+        """
+        return Console(
+            emoji     = False,
+            highlight = False,
+            markup    = False,
+            theme     = self.theme,
+            **settings
+        )
+
+    @classmethod
+    def shipped(cls) -> Self:
+        """
+        Declares the terminal's styles. Each kind of status word is bold in
+        a color of its own: a step under way in Toronto, a finished step in
+        Seacaller, a step that found nothing new in the muted ink, the Read
+        and Next lines in Ube, a notice in the cashmere ink, and a failure
+        in the apricot ink, the last two also coloring the stripe beside
+        their line. A column's name is bold Toronto over a rule in the muted
+        ink, and the bed still ahead of the water is the dimmed muted ink.
+        Rich's elapsed column, whose own style is yellow, prints the time
+        a step has taken in the terminal's own ink, as Rich's prompt prints
+        its choices, its default, and the line refusing an answer, in place
+        of its own bold magenta, bold cyan, and red.
+        """
+        return cls(
+            styles = {
+                "bed"              : Ink(color="muted-ink", dim=True),
+                "failure"          : Ink(bold=True, color="apricot-ink"),
+                "finished"         : Ink(bold=True, color="seacaller"),
+                "guide"            : Ink(bold=True, color="ube"),
+                "head"             : Ink(bold=True, color="toronto"),
+                "notice"           : Ink(bold=True, color="cashmere-ink"),
+                "progress.elapsed" : Ink(),
+                "prompt.choices"   : Ink(),
+                "prompt.default"   : Ink(),
+                "prompt.invalid"   : Ink(),
+                "rule"             : Ink(color="muted-ink"),
+                "unchanged"        : Ink(bold=True, color="muted-ink"),
+                "underway"         : Ink(bold=True, color="toronto")
+            }
+        )
+
+    @model_validator(mode="after")
+    def styles_take_palette_colors(self) -> Self:
+        """
+        Raises where a style names a color the palette does not hold.
+        """
+        Palette.require(
+            known = self.palette.colors,
+            names = {ink.color for ink in self.styles.values() if ink.color}
+        )
+        return self

@@ -24,7 +24,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 |---|---|---|
 | Research code, tests, figures, the site, the infrastructure | The repository | *As issues land* |
 | Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
-| The monogram source, the Young Serif file, and the script that renders the marks | The parent-level `docs/identity/` | *Never as themselves, only as the SVG files they render under the repository's `docs/assets/`, whereas the faces a chart is drawn in ship with the package under `src/tidemark/figures/fonts/` beside their licenses* |
+| The traced monogram as it was supplied | The parent-level `docs/identity/` | *Never as itself, only as the cut outline `src/tidemark/identity/monogram.svg`, which `tidemark.identity.marks` draws every mark from and `docs:render` writes under `docs/assets/` and `docs/public/`, whereas the faces a chart and the title are set in ship with the package under `src/tidemark/figures/fonts/` beside their licenses* |
 | The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
 | The source of the board a session publishes for each visual decision, per `.claude/docs/docs-site.md` → A Board of Takes | The parent-level `docs/boards/` | *Never as itself, only as the take the user picks, built into the page or the widget it shapes* |
 
@@ -155,7 +155,7 @@ Fix the root cause rather than the fastest path. Trace a problem to its origin, 
 
 ### Upstream Primitives First
 
-Catching reinvention is the most important thing the compaction discipline does, at write time here and at review time through `/tighten`, so work with a graybeard's assumption that the author wrote each bespoke shape unaware of the idiomatic one-liner or the installed package already shipping the behavior. Before a hand-rolled loop, interpolation, coordinate transform, unit conversion, time alignment, or statistic lands, check whether `xarray`, `polars`, `numpy`, `pyproj`, `earthaccess`, `erddapy`, `matplotlib`, `seaborn`, or `cyclopts` already exposes it, because the scientific stack is large and a surprising amount of *"obvious"* scaffolding is already there.
+Catching reinvention is the most important thing the compaction discipline does, at write time here and at review time through `/tighten`, so work with a graybeard's assumption that the author wrote each bespoke shape unaware of the idiomatic one-liner or the installed package already shipping the behavior. Before a hand-rolled loop, interpolation, coordinate transform, unit conversion, time alignment, or statistic lands, check whether `xarray`, `polars`, `numpy`, `earthaccess`, `erddapy`, `matplotlib`, or `cyclopts` already exposes it, because the scientific stack is large and a surprising amount of *"obvious"* scaffolding is already there.
 
 1. Print the installed packages' directory with `mise x -- uv run --locked python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"`, grep it for a function or method that matches what you are about to write, and read its docstring or signature there
 2. Verify the call against the installed version with `mise x -- uv run --locked python -c "import inspect, <module>; print(inspect.signature(<module>.<name>))"` rather than from memory, since a plausible-looking API the pinned version does not carry is worse than the hand-rolled block it would replace
@@ -302,7 +302,7 @@ tidemark/
 ├── docs/
 │   ├── unfiled/                  Issue specs staged for the user's review before /file files them
 │   ├── papers/                   The PDF of each study in the bibliography, named for its BibTeX key
-│   ├── identity/                 The monogram source, the Young Serif file, and the script that renders the marks
+│   ├── identity/                 The traced monogram the cut outline under src/tidemark/identity/ comes from
 │   ├── boards/                   The source of the board a session publishes for each visual decision
 │   └── class/                    Class-facilitative material that never enters the repository
 └── worktrees/
@@ -310,7 +310,7 @@ tidemark/
     └── <issue>-<slug>/           One worktree per issue branch
 ```
 
-No two `docs/` trees collide, in that `.claude/docs/` holds the agent references this file routes to, the parent-level `docs/` holds local material that is untracked and never cited from a GitHub-facing asset, and the repository's `docs/` holds the tracked site written for GitHub Pages. `.bare/` and `worktrees/` carry the `com.apple.fileprovider.ignore#P` attribute so the clone and every build directory stay out of iCloud sync, and every future worktree inherits the exclusion from its parent, whereas the parent-level `docs/` syncs for cross-device backup because nothing in it is on GitHub.
+No two `docs/` trees collide, in that `.claude/docs/` holds the agent references this file routes to, the parent-level `docs/` holds local material that is untracked and never cited from a GitHub-facing asset, and the repository's `docs/` holds the tracked site written for GitHub Pages.
 
 Claude Code reads settings, hooks, skills, and agents only from the directory a session starts in, and `.claude/` is tracked at the repository root, so a session launched in a worktree reads that worktree's own checkout of them. A session launched at the parent level reads them through the `.claude/` that `mise run workspace:link` puts there, whose `agents`, `hooks`, `settings.json`, and `skills` each link into the checkout of the worktree the task ran in. That entry carries no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it, which would lay the linked worktree's instructions over the branch each of those sessions is editing. The tracked `!.claude/` line in `.gitignore` states that the directory belongs to the repository, which overrides the `/.claude` line an older clone still carries in `.bare/info/exclude` for the worktrees whose link predates this layout.
 
@@ -394,8 +394,9 @@ Each worktree is the repository:
 │   │                             that a hook.sh from another checkout calls and the hooks:sweep
 │   │                             task /cleanup runs
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
-│   └── tasks/                    data/ (browse · catalog · clean · excerpt · fetch/ (gauges · swot) ·
-│                                 login/ (aviso · earthdata) · schedule), docs/ (render), gha/ (cut · lint ·
+│   └── tasks/                    data/ (browse · catalog · clean · excerpt · fetch/ (gauges · geoid ·
+│                                 gnss · swot) · login/ (aviso · earthdata) · schedule), docs/ (render),
+│                                 gha/ (cut · lint ·
 │                                 place · prune · reuse · roll · summarize · sync/ (labels ·
 │                                 rulesets), beside task_io.py, holding the input and output the
 │                                 GitHub tasks share), lock/ (check · lift · sync), py/ (collect ·
@@ -430,19 +431,21 @@ Each worktree is the repository:
 │   │   ├── index.md              The front page
 │   │   ├── background/           A section, an index.md overview beside network.md, why a gauge's
 │   │   │                         reading waits on a survey of its sensor
-│   │   ├── sources/              A section, an index.md overview beside stations.md, where each
-│   │   │                         part of the station catalog comes from
-│   │   ├── related-work/         A section, an index.md overview beside one page per error source,
+│   │   ├── data/                 A section, an index.md overview opening on the data the project
+│   │   │                         keeps beside stations.md, series.md, swot.md, and records.md,
+│   │   │                         each kind of data followed from its source through its fetch
+│   │   │                         and its file to its table's columns
+│   │   ├── studies/              A section, an index.md overview beside one page per error source,
 │   │   │                         how other teams measured and worked around it
 │   │   ├── methods/              A section, an index.md overview beside graph.md and schedule.md,
-│   │   │                         how the analysis is computed and why each part of it is built
-│   │   │                         that way
-│   │   ├── reference/            A section of lookup tables, an index.md overview beside
-│   │   │                         commands.md, identity.md, records.md, and tasks.md, every
-│   │   │                         subcommand, every color and mark, every service response,
-│   │   │                         and every task
-│   │   ├── reproduce/            A section, an index.md overview beside clone.md, the path from a
-│   │   │                         clone to a machine ready to fetch
+│   │   │                         what the project computes from the data and why each step is
+│   │   │                         built that way
+│   │   ├── reproduce/            A section, an index.md overview beside clone.md, commands.md,
+│   │   │                         tasks.md, and gates.md, the path from a clone to a machine that
+│   │   │                         runs the comparison, every subcommand and every task, and what a
+│   │   │                         change passes before it reaches main
+│   │   ├── identity/             A section holding one page, index.md, every color, face, and mark
+│   │   │                         the site and the charts set
 │   │   └── figures/              The committed drawings the pages embed, each written by mise
 │   │                             draw and pinned by a snapshot
 │   ├── classroom/                Markdown a 🐟 classroom issue brings in, outside pages/, so
@@ -463,7 +466,7 @@ Each worktree is the repository:
 │   │                             page or feature, tests/ mirroring all of it, and every tool's own
 │   │                             configuration (tsconfig.json · vitest.config.ts · knip.ts ·
 │   │                             .oxlintrc.json)
-│   ├── assets/                   logo.svg, title.svg, and badges/ (python · coverage · docs)
+│   ├── assets/                   logo.svg, title.svg, touch.svg, and badges/ (python · coverage · docs)
 │   └── public/                   favicon.svg beside the generated coverage.json and
 │                                 coverage-history.json, each copied verbatim to the root of the
 │                                 deployment
@@ -475,7 +478,8 @@ Each worktree is the repository:
 │                                 pandera schema for each table it writes, and exceptions.py each
 │                                 exception it raises. Within it, identity/ holds the palette, the
 │                                 one declaration of every color and of the role each takes under
-│                                 each scheme, which docs:render writes out for the site, citations/
+│                                 each scheme, which docs:render writes out for the site, beside the
+│                                 styles every command prints in the terminal, citations/
 │                                 holds the footnote definition each study in docs/references.bib
 │                                 takes, docs/ holds the kinds of file docs:render writes and the
 │                                 tables it builds from the repository's declarations, repo/ holds
@@ -520,7 +524,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | **Alias** | **Task** | **What It Does** |
 |---|---|---|
 | `mise audit` | `repo:audit` | Pin parity, the label registry and its colors, the marks' fills, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task or a script under `.mise/bin/` invokes, locked against `uv.lock` or read from a script's inline metadata |
-| `mise bump` | `repo:bump` | Moves `[project].version` to the next minor release through `uv version --bump minor`, which writes the same version into `uv.lock` and reinstalls the package |
+| `mise bump` | `repo:bump` | Moves `[project].version` to the next minor release through `uv version --bump minor`, to the next major release under `-- --major`, or to the next patch release under `-- --patch`, each writing the same version into `uv.lock` and reinstalling the package |
 | `mise collect` | `py:collect` | Prints the name of every test the suite collects in sorted order, a list the build records before each round and compares against afterward, forwarding any further arguments to `pytest` |
 | `mise cover` | `py:cover` | The suite under coverage, failing below the 95% `fail_under` threshold, writing the HTML report and the JSON summary under `.cache/coverage/py`, and forwarding any further arguments |
 | `mise format` | `py:format` | `prose format` over the paths `py:lint` reads, forwarding flags such as `--diff` |
@@ -536,11 +540,13 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
 | | `data:excerpt` | `tidemark excerpt`, which copies the samples within 10 km of the Bar Harbor gauge on Level 2 pass 520 of cycle 11 from the Unsmoothed table under `data/swot/` into `src/tidemark/swot/example.parquet`, the pass the widget on the heights page draws, and under `-- --check` reports whether a copy differs from it without writing |
 | | `data:fetch:gauges` | `tidemark fetch gauges`, which fetches what each gauge's water level series lacks into `data/gauges/`, from its first reading to now, a NOAA station's from NOAA's CO-OPS Data API a month at a time on its station datum, each request sent again after a growing wait wherever the CO-OPS throttle refuses it, first naming about how long those months take where a station holds none or records another request, or under `--refresh`, and every other gauge's from the NERACOOS ERDDAP, in one directory per gauge holding a file per range fetched, where naming gauges after `--` fetches those alone and `-- --refresh` fetches each whole series again |
+| | `data:fetch:geoid` | `tidemark fetch geoid`, which downloads the GEOID18 grid NGS publishes, as PROJ's CDN serves it, into `data/geoid/` where that directory does not hold it yet, keeping it only once its SHA-256 digest matches the one PROJ's catalog records |
+| | `data:fetch:gnss` | `tidemark fetch gnss`, which downloads the Nevada Geodetic Laboratory's table of MIDAS velocities in the IGS20 frame into `data/gnss/` where that directory does not hold it yet, recording the day NGL wrote it, and under `-- --refresh` replaces it with NGL's newest |
 | | `data:fetch:swot` | `tidemark fetch swot`, which lists every SWOT pass within reach of a gauge from the first the collection holds to the newest, requests the variables its tables read on the lines and the pixels within reach of a gauge of each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, many at once, in the Expert file and then the Unsmoothed file, downloads whole from PO.DAAC's archive and cuts each pass the service does not serve, and writes each file's table of samples beside its passes. Naming `l3` fetches AVISO's Level 3 Unsmoothed passes through its DAP2 service instead, and `l2 l3` both, asking first wherever the passes missing come to a gigabyte, which `--yes` answers ahead of time, and refusing to write where a file provider such as iCloud Drive syncs `data/` |
 | | `data:login:aviso` | `tidemark login aviso`, the one-time AVISO+ login for the SWOT Level 3 products, which checks the username and password typed at its prompt against AVISO's THREDDS server and saves them to `~/.netrc` beside the Earthdata entry |
 | | `data:login:earthdata` | `tidemark login earthdata`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | | `data:schedule` | `tidemark schedule`, which rebuilds the pass schedule under `src/tidemark/swot/`, one Parquet file for each table the schedule's steps compute from the passes `data/swot/` holds, and under `-- --check` reports each table a rebuild would read differently without writing |
-| `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the station table's columns, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also rewrites the footnote definitions of every tracked Markdown file that cites a study in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
+| `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the data the project keeps and the columns of each of its tables, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also rewrites the footnote definitions of every tracked Markdown file that cites a study in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which builds `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
 | | `site:cover` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, and writing the HTML report and the JSON summary under `.cache/coverage/site` whether or not a test failed |
 | `mise draw` | `site:draw` | Writes each drawing a page embeds to `docs/pages/figures/` from the module that draws it, which the site's suite pins so a hand edit fails |
@@ -557,7 +563,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `gha:lint` | zizmor over the workflows and the composite action under `.github/`, failing on any finding, as annotations under GitHub Actions, and running its online audits wherever `GH_TOKEN`, `GITHUB_TOKEN`, or `ZIZMOR_GITHUB_TOKEN` holds a token, as the step running each `🌊 CI` row's command sets the last |
 | | `gha:reuse` | Unpacks each named coverage report a run of the deployed tree attached into a directory named for the report under `--into`, and emits each report's address as a workflow step output named for it. The runs it reads are the newest of each workflow on the head of the pull request that merged `COMMIT`, wherever that run succeeded on the same tree |
 | | `gha:place` | Places every open issue and pull request that carries no milestone in the one open milestone, and under `-- --dry-run` prints each one and places none |
-| | `gha:roll` | Publishes the draft of the open milestone of the lowest version, opens the next minor release's milestone due a week after it or on the date `-- --due` gives, moves every open issue and pull request into it, and closes the released milestone, each milestone taking the description in the file `--opening` or `--closing` names once `drafts:lint` passes it. A file not yet written is written from the released milestone's description and the run sends nothing, a run that stopped partway finishes on the next, and under `-- --dry-run` it prints those changes and sends none |
+| | `gha:roll` | Publishes the draft of the open milestone of the lowest version, opens the next minor release's milestone, or the one `-- --next` names for a later release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one or on the date `-- --due` gives, moves every open issue and pull request into it, and closes the released milestone, each milestone taking the description in the file `--opening` or `--closing` names once `drafts:lint` passes it. A file not yet written is written from the released milestone's description and the run sends nothing, a run that stopped partway finishes on the next, and under `-- --dry-run` it prints those changes and sends none |
 | | `gha:sync:labels`, `gha:sync:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |
 | | `hooks:sweep` | Clears the scratch one issue's sessions left under `/tmp` whatever its age, keeping an entry still in use or one a spec under the parent-level `docs/unfiled/` names, declared inline in `.mise/config.toml` and run by `/cleanup` once the issue's pull request merges |

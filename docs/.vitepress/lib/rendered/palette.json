@@ -17,6 +17,7 @@
         "grid"           : 50.0,
         "ground"         : 50.0,
         "ground-lift"    : 75.0,
+        "heath"          : 50.0,
         "muted"          : 50.0,
         "muted-ink"      : 45.0,
         "muted-lift"     : 55.0,
@@ -51,6 +52,7 @@
         "grid"           : "#535353",
         "ground"         : "#f2f1ee",
         "ground-lift"    : "#f8f8f6",
+        "heath"          : "#c08597",
         "muted"          : "#999999",
         "muted-ink"      : "#848484",
         "muted-lift"     : "#a3a3a3",
@@ -71,12 +73,13 @@
 
     "emblems": {
         "docs/assets/logo.svg": {
-            "carries": "The monogram alone",
+            "carries": "The monogram alone, its ink centered in the file",
 
             "surface":
                 "The navigation bar of every page, where it stands for the site's name",
 
-            "colors": ["toronto"],
+            "dark"  : {},
+            "fills" : {"m": "toronto"},
 
             "size": {
                 "least" : 14,
@@ -87,12 +90,19 @@
         },
 
         "docs/assets/title.svg": {
-            "carries": "The name, with the monogram standing in for its m",
+            "carries":
+                "The name with the monogram as its m, the monogram on a fine horizon along the foot of its letters above the short dashes its light breaks into on the water, with pale glints among them",
 
-            "surface":
-                "The front page and the README, and the benchmark disk the team is stamped on, which sets it in the disk's own tones",
+            "surface" : "The front page, the README, and the base preview card",
+            "dark"    : {},
 
-            "colors": ["toronto", "toronto-haze"],
+            "fills": {
+                "g" : "toronto-pale",
+                "h" : "toronto",
+                "m" : "toronto",
+                "r" : "toronto",
+                "w" : "toronto-haze"
+            },
 
             "size": {
                 "least" : 120,
@@ -102,11 +112,33 @@
             }
         },
 
+        "docs/assets/touch.svg": {
+            "carries":
+                "The monogram alone in Cararra, centered on a square of Toronto that a phone rounds",
+
+            "surface":
+                "The home screen of a phone the site is added to and a browser's favorites, as the apple-touch-icon.png the build draws from it at 180 pixels",
+
+            "dark"  : {},
+            "fills" : {"k": "toronto", "m": "ground"},
+
+            "size": {
+                "least" : 20,
+                "most"  : 180,
+                "shown" : 32,
+                "side"  : "height"
+            }
+        },
+
         "docs/public/favicon.svg": {
-            "carries" : "The monogram centered in a square",
+            "carries":
+                "The monogram alone, centered in a square, in Toronto Pale under a dark color scheme",
+
             "surface" : "The browser tab",
-            "colors"  : ["toronto"],
-            "size"    : {
+            "dark"    : {"m": "toronto-pale"},
+            "fills"   : {"m": "toronto"},
+
+            "size": {
                 "least" : 12,
                 "most"  : 64,
                 "shown" : 16,
@@ -142,7 +174,8 @@
         {
             "label"  : "Series hues",
             "colors" : [
-                "toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"
+                "toronto", "cashmere", "celadon", "ube",
+                "chambray", "seacaller", "heath"
             ]
         },
         {"label": "State hues", "colors": ["apricot", "eureka"]},
@@ -184,6 +217,12 @@
                 "The warning state, on a line a coverage report finds partly covered"
         },
 
+        "heath": {
+            "hex"     : "#c08597",
+            "name"    : null,
+            "purpose" : "The shell's pink the docs label wears, and a chart series"
+        },
+
         "seacaller": {
             "hex"     : "#4b8488",
             "name"    : null,
@@ -195,7 +234,7 @@
             "hex"     : "#5069ad",
             "name"    : null,
             "purpose" :
-                "The lead color, on the monogram, the buttons, and the badges under both schemes, and on a link under the light one"
+                "The lead color, on the monogram in the logo and the title and on the title's water, on the favicon's monogram under the light scheme, on the touch icon's square, on the buttons and the badges under both schemes, and on a link under the light one"
         },
 
         "ube": {
@@ -224,6 +263,7 @@
         "grid"           : "ground",
         "ground"         : "dark",
         "ground-lift"    : "dark",
+        "heath"          : "dark",
         "muted"          : "dark",
         "muted-ink"      : "dark",
         "muted-lift"     : "dark",
@@ -247,8 +287,6 @@
             "purpose" : "The forest night behind the sparkles"
         },
 
-        "heath": {"hex": "#c08597", "name": null, "purpose": "The shell's pink"},
-
         "titan-white": {
             "hex"     : "#e6e6ff",
             "name"    : null,
@@ -265,6 +303,7 @@
         "eureka"    : ["eureka"],
         "grid"      : ["grid"],
         "ground"    : ["ground", "ground-lift"],
+        "heath"     : ["heath"],
         "muted"     : ["muted-ink", "muted", "muted-lift"],
         "seacaller" : ["seacaller", "seacaller-lift"],
         "toronto"   : [
@@ -392,6 +431,7 @@
         "grid"           : "Emperor",
         "ground"         : "Cararra",
         "ground-lift"    : "Cararra Lift",
+        "heath"          : "Heath",
         "muted"          : "Mid Gray",
         "muted-ink"      : "Mid Gray Ink",
         "muted-lift"     : "Mid Gray Lift",
@@ -427,7 +467,7 @@
             "hex"     : "#f2f1ee",
             "name"    : "Cararra",
             "purpose" :
-                "GMRI's warm white, the light ground, and body text on the dark ground"
+                "GMRI's warm white, the light ground, body text on the dark ground, and the touch icon's monogram"
         },
 
         "muted": {
@@ -465,6 +505,7 @@
         "grid"           : "#535353",
         "ground"         : "#f2f1ee",
         "ground-lift"    : "#f8f8f6",
+        "heath"          : "#c08597",
         "ink"            : "light-dark(var(--tm-dark), var(--tm-ground))",
         "link"           : "light-dark(var(--tm-toronto), var(--tm-toronto-mid))",
         "muted"          : "#999999",
@@ -883,6 +924,7 @@
         "grid"           : "As declared",
         "ground"         : "As declared",
         "ground-lift"    : "50% toward white",
+        "heath"          : "As declared",
         "muted"          : "As declared",
         "muted-ink"      : "10% toward black",
         "muted-lift"     : "10% toward white",
@@ -1072,7 +1114,9 @@
         }
     },
 
-    "series": ["toronto", "cashmere", "celadon", "ube", "chambray", "seacaller"],
+    "series": [
+        "toronto", "cashmere", "celadon", "ube", "chambray", "seacaller", "heath"
+    ],
 
     "shades": {
         "dark": {
@@ -1138,24 +1182,32 @@
         "dark-sink"     : ["sunken · dark"],
         "eureka"        : [],
         "grid"          : ["quiet · light"],
-        "ground": ["cited · dark", "elevated · light", "ink · dark", "page · light"],
+
+        "ground": [
+            "cited · dark", "elevated · light", "ink · dark",
+            "page · light", "touch.svg"
+        ],
+
         "ground-lift"    : ["raised · light", "sunken · light", "sheer · light"],
+        "heath"          : ["series 7"],
         "muted"          : ["muted-shown · dark", "rule · both"],
         "muted-ink"      : ["muted-shown · light"],
         "muted-lift"     : ["quiet · dark"],
         "seacaller"      : ["seacaller-shown · light", "series 6"],
         "seacaller-lift" : ["seacaller-shown · dark"],
-        "toronto"        : [
-            "link · light", "tint · light", "logo.svg",
-            "title.svg", "favicon.svg", "series 1"
+
+        "toronto": [
+            "link · light", "tint · light", "logo.svg", "title.svg",
+            "touch.svg", "favicon.svg", "series 1"
         ],
-        "toronto-deep"   : ["deep · light", "toronto-shown · light"],
-        "toronto-haze"   : ["title.svg"],
-        "toronto-mid"    : ["link · dark", "toronto-shown · dark", "tint · dark"],
-        "toronto-night"  : ["cited · light"],
-        "toronto-pale"   : ["deep · dark"],
-        "ube"            : ["series 4"],
-        "ube-ink"        : ["ube-shown · light", "ube-text · light"],
-        "ube-lift"       : ["ube-shown · dark", "ube-text · dark"]
+
+        "toronto-deep"  : ["deep · light", "toronto-shown · light"],
+        "toronto-haze"  : ["title.svg"],
+        "toronto-mid"   : ["link · dark", "toronto-shown · dark", "tint · dark"],
+        "toronto-night" : ["cited · light"],
+        "toronto-pale"  : ["deep · dark", "title.svg", "favicon.svg"],
+        "ube"           : ["series 4"],
+        "ube-ink"       : ["ube-shown · light", "ube-text · light"],
+        "ube-lift"      : ["ube-shown · dark", "ube-text · dark"]
     }
 }

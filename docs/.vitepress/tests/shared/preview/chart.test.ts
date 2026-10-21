@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import { PALETTE }                             from '../../../lib/shared/palette.ts'
 import { baseCard }                            from '../../../lib/shared/preview/chart.ts'
+import { fillsIn }                             from '../../../lib/shared/preview/elements.ts'
 import { Plot }                                from '../../../lib/shared/preview/plot.ts'
-import { PREVIEW }                             from '../../../lib/shared/preview/schemas.ts'
+import { PREVIEW, TONES }                      from '../../../lib/shared/preview/schemas.ts'
 import title                                   from '../../../lib/rendered/title.json' with { type: 'json' }
 import { TAGLINE }                             from '../../../lib/shared/site/constants.ts'
 import { KIT, decoded, laid, setting, worded } from '../../common/preview.ts'
@@ -11,7 +12,7 @@ import { KIT, decoded, laid, setting, worded } from '../../common/preview.ts'
 const SPEC  = PREVIEW.chart
 const CARD  = baseCard(KIT)
 const LAID  = [...laid(CARD)]
-const SCALE = SPEC.ink / (title.ink.x1 - title.ink.x0)
+const SCALE = SPEC.ink / title.ink.wide
 /**
  * The image setting the wordmark, which paints its wave in the class `w`.
  */
@@ -22,6 +23,12 @@ describe('the base card', () => {
     const plot = new Plot(SPEC)
     expect(decoded(LAID[1]!)).toContain(plot.water)
     expect(decoded(LAID[1]!)).toContain(plot.crosses.join(''))
+  })
+
+  it('sets the title in the card’s own tones, its monogram and the water beneath it pale and its glints toward the ink', () => {
+    const { ink, pale } = TONES
+    expect(decoded(WORDMARK))
+      .toContain(`.g{fill:${fillsIn(pale).g}}.h{fill:${pale}}.m{fill:${pale}}.r{fill:${pale}}.w{fill:${ink}}`)
   })
 
   it('grounds the card in the land’s color', () => {
@@ -35,8 +42,8 @@ describe('the base card', () => {
     })
   })
 
-  it('letters the tagline the site declares beneath the wordmark, in the body face', () => {
-    const under = SPEC.wordmark[1] + (title.ink.y1 - title.ink.y0) * SCALE + SPEC.tagline.under
+  it('letters the tagline the site declares beneath the streaks under the wordmark, in the body face', () => {
+    const under = SPEC.wordmark[1] + (title.view[1]! - title.ink.y0) * SCALE + SPEC.tagline.under
     expect(setting(CARD, TAGLINE).props.style)
       .toMatchObject({ fontFamily: KIT.faces.text.family, top: under })
   })

@@ -69,6 +69,12 @@ FINDINGS = [
         "~/Documents/",
         id = "documents-folder"
     ),
+    param(
+        "The folder ~/Projects/x",
+        "local-only path",
+        "~/Projects/",
+        id = "projects-folder"
+    ),
     param("The global ~/.claude/x.json", "local-only path", "~/.claude/", id="global"),
     param(
         "The study at docs/papers/watson2011.pdf",

@@ -29,6 +29,7 @@ dependencies    = [
     "pydantic-settings",
     "pydap",
     "pyjwt",
+    "pyproj",
     "pyyaml",
     "requests",
     "rich",
@@ -68,6 +69,7 @@ Repository    = "https://github.com/nucapstone/tidemark"
 dev = [
     "apache-hamilton[experiments]",
     "coverage",
+    "fonttools",
     "minijinja",
     "prose-formatter",
     "pytest",
@@ -76,11 +78,13 @@ dev = [
     "pytest-socket",
     "pytest-subprocess",
     "pytest-xdist",
+    "skia-pathops",
     "syrupy",
     "time-machine",
     "tomlkit",
     "tree-sitter",
-    "tree-sitter-bash"
+    "tree-sitter-bash",
+    "uharfbuzz"
 ]
 
 [tool.coverage.html]
@@ -147,7 +151,7 @@ filterwarnings           = [
     "ignore:datetime.datetime.utcnow:DeprecationWarning:hamilton.io.utils"
 ]
 markers                  = [
-    "network: reaches NASA Earthdata, the NERACOOS ERDDAP, or the NOAA CO-OPS API, so the default run deselects it and a selected run lets it open a connection",
+    "network: reaches NASA Earthdata, the NERACOOS ERDDAP, the NOAA CO-OPS API, PROJ's CDN, NGS's geoid height service, or NOAA's VDatum, so the default run deselects it and a selected run lets it open a connection",
     "slow: runs longer than a few seconds, so a fast local run deselects it"
 ]
 norecursedirs            = ["common", "fixtures"]

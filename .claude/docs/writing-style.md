@@ -186,6 +186,12 @@ A docstring, a comment, and a site page describe the machinery the package runs,
 
 ---
 
+## The Process Stays Out
+
+Text that reaches GitHub, meaning an issue, a pull request's title and body, a comment, a review, a release's notes, and a milestone's description, describes the change and never the process that produced it. No sentence credits a choice to a build, its log, a review round, a reviewer, or an agent, so each choice reads as the change's own (*"Under `/build --no-user` the build kept the hand-written reader" becomes "The reader stays hand-written, since the parser adds a dependency"*). An issue or a pull request whose subject is that tooling still names it, since the tooling is then the change itself.
+
+---
+
 ## Backtick Punctuation Tokens
 
 When prose names a punctuation token as a thing-the-code-uses rather than a thing-the-sentence-uses, render it in backticks so the mono face signals the syntactic role, so *"Align `:`, `=`, and `as` vertically across grouped items"* rather than the bare marks. The same applies to operator tokens (*`` `:=` ``, `` `->` ``*) and to short syntactic phrases referenced as code shapes (*`` `from … import …` ``*).
@@ -331,7 +337,7 @@ A message to the user answers them rather than demonstrating thoroughness, so it
 - No decision-deferral framing (*"take your time", "no rush", "whenever you're ready"*), because the user sets their own pace
 - No opener validating what the user just said (*"Great catch", "You're right"*), keeping only a confirmation that carries content of its own
 - State a local path and what sits there, with no instruction on how to open or navigate it
-- A message goes out as the turn's final text after every tool call, and a modal opens alone in the turn after it, because text emitted before a tool call does not render and a turn raising `AskUserQuestion` drops its text
+- A modal opens alone in the turn after the message it decides on, because a turn raising `AskUserQuestion` drops its text
 - A claim carrying a number carries the scope it was measured at, because a figure without its scope turns a partial check into a false all-clear
 
 ---
@@ -340,7 +346,7 @@ A message to the user answers them rather than demonstrating thoroughness, so it
 
 Prose that reaches GitHub from outside the site's own pages links the site wherever it names one of those pages or sections, so a reader reaches the documentation from wherever the project mentions it. That covers the README, `CONTRIBUTING.md`, a PR body, an issue spec, a milestone's tidings, and the instruction files.
 
-- A page's title or a section's heading is written as a bold link to its address on `tidemark.fyi` (*`**[The Gauge Series](https://tidemark.fyi/sources/series)**`, `**[On Windows](https://tidemark.fyi/reproduce/clone#on-windows)**`*), and a section of the site links its folder (*`**[Methods](https://tidemark.fyi/methods/)**`*)
+- A page's title or a section's heading is written as a bold link to its address on `tidemark.fyi` (*`**[The Gauge Series](https://tidemark.fyi/data/series)**`, `**[On Windows](https://tidemark.fyi/reproduce/clone#on-windows)**`*), and a section of the site links its folder (*`**[Methods](https://tidemark.fyi/methods/)**`*)
 - A PR body or an issue describing a change to a page or a section names it this way rather than through its file path alone, and a page the change adds is linked at the address it takes once the change merges
 - A file path stays in backticks beside the link rather than inside it
 - A page on the site links another page with a plain relative link, since the site's own pages are the documentation
@@ -394,6 +400,7 @@ Before publishing any Markdown file at the parent level or in the repository, sc
 - [ ] No hardcoded counts of project-internal cardinalities
 - [ ] No date on when a choice was made or a figure measured, only dates in the domain's own history
 - [ ] No sentence on what the code does not do, an option it never takes, or a case no input reaches
+- [ ] No sentence in text that reaches GitHub crediting a choice to a build, its log, a review round, a reviewer, or an agent
 - [ ] Revisions of earlier work read as refine, expand, or set aside rather than fix or correct
 - [ ] Headings in title case, two to five words, no trailing punctuation
 - [ ] Bullets parallel in shape, no hard line wraps in prose

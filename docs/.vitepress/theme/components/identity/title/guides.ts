@@ -79,10 +79,10 @@ const GUIDES: Readonly<Record<string, Guide>> = {
  */
 const HEIGHT = title.view[1]!
 /**
- * Every outline element the file draws, the monogram's halves and the
- * letters alike, which leaves the file's own sheet behind.
+ * Every outline element of the name the file draws, the monogram's halves and
+ * the letters alike, leaving the water beneath them and the sheet behind.
  */
-const PATH = /<path\b([^>]*)\/>/gu
+const PATH = /<path\b(?=[^>]*\bclass="[mw]")([^>]*)\/>/gu
 /**
  * The width of the file's own box.
  */
@@ -180,8 +180,8 @@ function framed(): VNode[] {
     h('rect', { class: 'tm-title-frame', height: HEIGHT, width: WIDTH }),
     h('rect', {
       class  : 'tm-title-frame tm-title-inked',
-      height : ink.y1 - ink.y0,
-      width  : ink.x1 - ink.x0,
+      height : ink.tall,
+      width  : ink.wide,
       x      : ink.x0,
       y      : ink.y0
     })
@@ -209,7 +209,7 @@ function guided(reading: Reading, on: boolean, scale: number, spec: Spec): VNode
     guide.framed ? framed() : null,
     guide.banded ? h('rect', {
       class  : 'tm-title-band',
-      height : monogram.y1 - monogram.y0,
+      height : monogram.tall,
       width  : end - start,
       x      : start,
       y      : monogram.y0

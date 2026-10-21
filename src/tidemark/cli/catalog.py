@@ -3,19 +3,25 @@ Rebuilds the station catalog, or reports how far the live answer has drifted
 from the table the package ships. The `data:catalog` task runs this command.
 """
 
-from tidemark.gauges.catalog import Catalog
+from functools import partial
+
+from tidemark.cli.screen        import screen
+from tidemark.gauges.catalog    import Catalog
+from tidemark.identity.terminal import Guide, Unit
 
 
-def catalog(*, check: bool = False) -> int | str:
+def catalog(*, check: bool = False) -> int:
     """
     Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS
     metadata API, and the Hohonu dashboard.
 
-    A rebuild prints every notice it gathered, above a line naming how many
-    stations it wrote. A notice names something the rebuild could not read
-    from the services, such as a gauge's sensor type, or names a gauge it
-    left out of the table because its dataset id opens on a prefix no vendor
-    is declared under.
+    A rebuild prints a notice line for each thing it could not read or
+    settle, naming the gauge, or the column the table lost, beside the
+    reason, such as a sensor type left unread, or a gauge left out of the
+    table because its dataset id opens on a prefix no vendor is declared
+    under. It closes on the folder it wrote beside the time the command
+    took, over a ledger naming the table, how many stations it holds, and
+    how many each service supplied.
 
     Args:
         check: Reads the same services without writing the table, prints
@@ -37,14 +43,22 @@ def catalog(*, check: bool = False) -> int | str:
         mise run data:catalog -- --check
         ```
     """
+    shown   = screen()
     shipped = Catalog.shipped()
-    live    = Catalog.assembled(shipped)
+    live    = Catalog.assembled(
+        shipped,
+        track = partial(shown.track, unit=Unit.STATION, word="Reading")
+    )
+    shown.noted(live.notices)
 
     if not check:
         live.write()
-        return "\n".join([*live.notices, f"Wrote {len(live.stations)} stations"])
+        shown.closed(
+            guide = Guide(read="data/stations"),
+            sheet = live.ledger,
+            where = Catalog.destination().parent,
+            word  = "Wrote"
+        )
+        return 0
 
-    differences = shipped.drift(live)
-    print("\n".join([*live.notices, *differences]))
-
-    return 1 if differences else 0
+    return shown.drifted(shipped.drift(live))

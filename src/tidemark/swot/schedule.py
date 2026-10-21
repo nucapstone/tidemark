@@ -23,16 +23,17 @@ from polars              import (
     when
 )
 from pydantic import BaseModel
-from typing   import Self
+from typing   import Self, get_args
 
-from tidemark.docs.outputs    import Bullets, Table
-from tidemark.gauges.catalog  import Catalog
-from tidemark.gauges.frames   import KEY, StationSchema
-from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import PipelineConfig
-from tidemark.pipeline.graph  import Graph
-from tidemark.swot.frames     import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
-from tidemark.swot.schemas    import Reach
+from tidemark.docs.outputs      import Bullets, Table
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.frames     import KEY, StationSchema, TableSchema
+from tidemark.geodesy.sphere    import Position
+from tidemark.identity.terminal import Computing, Item, Sheet, Unit
+from tidemark.pipeline.config   import PipelineConfig
+from tidemark.pipeline.graph    import Graph
+from tidemark.swot.frames       import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
+from tidemark.swot.schemas      import Reach
 
 
 class Schedule(BaseModel, extra="forbid"):
@@ -120,11 +121,45 @@ class Schedule(BaseModel, extra="forbid"):
     def held(self) -> str:
         """
         Writes the sentence the page counts every look in, the looks due at
-        every gauge beside those the fetched passes hold.
+        every gauge, two sensors at one place counted apart, beside those
+        the fetched passes hold.
         """
         return (
-            f"Of the {self.looks.height:,} looks due at the gauges, the fetched "
-            f"passes hold {self.looks['seen'].sum():,}."
+            f"Of the {self.looks.height:,} looks due at the gauges, which count two "
+            f"sensors at one place apart, the fetched passes hold "
+            f"{self.looks['seen'].sum():,}."
+        )
+
+    @property
+    def ledger(self) -> Sheet:
+        """
+        Lists each table as the ledger `tidemark schedule` closes on, naming
+        its file, how many rows it holds, what one row is, and a note read
+        from the table: how many gauges any pass covers, the months the
+        cycles span, the reach the distances keep within, how many passes
+        the ground tracks run along, and how many of the looks due the
+        fetched passes hold.
+        """
+        passes = self.ground_tracks["pass_number"].n_unique()
+        starts = self.cycles["start"]
+        notes  = {
+            "counts"    : ("gauge", f"{(self.counts['passes'] > 0).sum()} with a pass"),
+            "cycles"    : ("cycle", f"{starts.min():%Y-%m} to {starts.max():%Y-%m}"),
+            "distances" : ("pair", f"within {Half.OUTER / 1000:g} km"),
+            "ground_tracks" : ("point", f"along {Unit.PASS.amount(passes)}"),
+            "looks"         : ("look due", f"{self.looks['seen'].sum():,} held")
+        }
+
+        return Sheet.tables(
+            [
+                Item(
+                    count = len(getattr(self, table)),
+                    label = f"{table}.parquet",
+                    link  = self.destination(table),
+                    rest  = rest
+                )
+                for table, rest in notes.items()
+            ]
         )
 
     @property
@@ -168,13 +203,18 @@ class Schedule(BaseModel, extra="forbid"):
         ]
 
     @classmethod
-    def computed(cls, config: PipelineConfig | None = None) -> Self:
+    def computed(
+        cls,
+        config   : PipelineConfig | None = None,
+        progress : Computing | None      = None
+    ) -> Self:
         """
         Computes every table from the passes the fetch kept, through the
         analysis graph over `config`, or over the default each setting
-        declares.
+        declares, counting each node on the bar `progress` moves where it
+        is given.
         """
-        return cls(**Graph.over(config).compute(*cls.model_fields))
+        return cls(**Graph.over(config, progress=progress).compute(*cls.model_fields))
 
     @classmethod
     def destination(cls, table: str) -> Path:
@@ -212,6 +252,14 @@ class Schedule(BaseModel, extra="forbid"):
             )
             if not mine.equals(theirs)
         ]
+
+    @classmethod
+    def folder(cls) -> Path:
+        """
+        Locates the folder the package ships every table in, the one each
+        file `destination` names sits in.
+        """
+        return cls.destination("counts").parent
 
     def gapped(self, catalog: Catalog) -> str:
         """
@@ -263,6 +311,20 @@ class Schedule(BaseModel, extra="forbid"):
             ),
             on = KEY
         ).sort("name", KEY)
+
+    @classmethod
+    def schemas(cls) -> dict[str, type[TableSchema]]:
+        """
+        Names the schema each table the package ships is checked against,
+        read off the annotation of the field holding the table.
+
+        Returns:
+            Each schema, under the name of the table it checks.
+        """
+        return {
+            table: get_args(field.annotation)[0]
+            for table, field in cls.model_fields.items()
+        }
 
     @classmethod
     def shipped(cls) -> Self:

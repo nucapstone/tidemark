@@ -8,13 +8,13 @@ pass at each gauge to one height, and report what the selection behind those
 heights keeps.
 """
 
-from concurrent.futures          import ProcessPoolExecutor
 from hamilton.function_modifiers import cache
 from polars import DataFrame, Float64, Int64, LazyFrame, all_horizontal, coalesce, col, concat, int_ranges, lit
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.gauges.frames   import Instant, KEY, StationFrame
 from tidemark.geodesy.sphere  import Position
+from tidemark.identity.logs   import pool
 from tidemark.pipeline.config import Level, PipelineConfig, Variant
 from tidemark.pipeline.graph  import checked
 from tidemark.swot.aviso      import AvisoSubset
@@ -485,5 +485,5 @@ def tracks(catalog: Catalog, config: PipelineConfig) -> TrackFrame:
                   fetch kept each pass around.
         config  : The settings naming the collection and the file.
     """
-    with ProcessPoolExecutor() as cores:
+    with pool() as cores:
         return Subset.over(catalog, config).tracks(cores)

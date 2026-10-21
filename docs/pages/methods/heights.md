@@ -2,11 +2,11 @@
 
 A SWOT pass measures many heights around a gauge, some over open water, some over land or a pier, and some the product flags as suspect, whereas the comparison with the gauge needs one height for each pass beside how far that height can be trusted. Averaging more samples narrows only the random part of a pass's error, since most of that error varies slowly over long distances[^hay2025], so a pass resting on two samples and a pass resting on forty are different observations, and the heights table carries the count and the spread of each beside its height. This page sets out how ***Tidemark*** chooses the samples around each gauge, rebuilds a height from each, reduces each pass to one height, and states its uncertainty.
 
-`tidemark run` computes the `heights` table and the `selection` table from the samples tables that `mise run data:fetch:swot l2 l3` writes, and each setting named below is a flag of `tidemark run` and a key of the `[tool.tidemark]` table, as [Every Setting Declared Once](graph.md#every-setting-declared-once) sets out.
+[`tidemark run`](../reproduce/commands.md#tidemark-run) computes the `heights` table and the `selection` table from the samples tables that [`mise run data:fetch:swot l2 l3`](../reproduce/tasks.md#data) writes, and each setting named below is a flag of `tidemark run` and a key of the `[tool.tidemark]` table, as [Every Setting Declared Once](graph.md#every-setting-declared-once) sets out.
 
 ## Choosing a Level
 
-Each pass at each gauge takes its height from AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product wherever its samples within the search radius keep at least `min-samples` usable samples, five by default, and otherwise from PO.DAAC's Level 2 Unsmoothed file where those keep as many, as [Level 3 Beside Level 2](../sources/swot.md#level-3-beside-level-2) explains. A pass whose two levels both fall short gives no height, and each row of the table names the level it was read from in its `product` column. A Level 3 pass up to cycle 32, pass 223 rests on Version C of the Level 2 processing, whereas every Level 2 pass the fallback reads is Version D. One sample carries no spread and two or three carry an unstable one, so five is the fewest a pass keeps.
+Each pass at each gauge takes its height from AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product wherever its samples within the search radius keep at least `min-samples` usable samples, five by default, and otherwise from PO.DAAC's Level 2 Unsmoothed file where those keep as many, as [Level 3's Differences](../data/swot.md#level-3-s-differences) explains. A pass whose two levels both fall short gives no height, and each row of the table names the level it was read from in its `product` column. A Level 3 pass up to cycle 32, pass 223 rests on Version C of the Level 2 processing, whereas every Level 2 pass the fallback reads is Version D. One sample carries no spread and two or three carry an unstable one, so five is the fewest a pass keeps.
 
 ## Rebuilding a Height
 
@@ -31,7 +31,7 @@ Level 3 carries no distance to the coast and no surface type, since the editing 
 
 The comparisons with gauges closest to this one take the median of the samples around a gauge on each pass[^lichtman2025][^rong2026][^vegagimenez2025], which one stray sample barely moves, and the `median` reduction does the same. Lichtman and colleagues first dropped every sample beyond three median absolute deviations within each pass[^lichtman2025], about two standard deviations over normally distributed heights. The `clipped` reduction first drops every sample further than two standard deviations from that median, reading the standard deviation as the median absolute deviation scaled to equal it over normally distributed heights, as Bazzi and colleagues filtered each acquisition before comparing it with a gauge[^bazzi2025]. Each row carries the median absolute deviation of the samples kept, their count, their mean distance from the gauge, the first and last instant among them and the median of those instants, and where the gauge sits across the pass, read from [The Pass Schedule](schedule.md).
 
-The site draws one Level 2 pass, pass 520 of cycle 11 on 4 March 2024, whose track runs 57.9 km from the Bar Harbor gauge, so the swath's outer edge crosses the search radius around it, and reduces that pass in the browser by the rules above as a reader moves each setting, keeping only the samples in the default quality band. `mise run data:excerpt` copies the pass into the package from the samples `mise run data:fetch:swot` fetched, and the drawing reads each height the selection rebuilds, never a Level 3 value.
+The site draws one Level 2 pass, pass 520 of cycle 11 on 4 March 2024, whose track runs 57.9 km from the Bar Harbor gauge, so the swath's outer edge crosses the search radius around it, and reduces that pass in the browser by the rules above as a reader moves each setting, keeping only the samples in the default quality band. [`mise run data:excerpt`](../reproduce/tasks.md#data) runs [`tidemark excerpt`](../reproduce/commands.md#tidemark-excerpt), which copies the pass into the package from the samples [`mise run data:fetch:swot`](../reproduce/tasks.md#data) fetched, and the drawing reads each height the selection rebuilds, never a Level 3 value.
 
 ## Stating the Uncertainty
 
@@ -46,6 +46,27 @@ The Unsmoothed file oversamples its grid, in that each pixel of 250 meters is a 
 The table also carries the spread excess, the part of the samples' standard deviation that their stated random error leaves unexplained, reading the two as variances that add, which is empty wherever the level states no random error.
 
 Every figure or statistic this page or a run computes from Level 3 is computed from AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product, produced by AVISO and licensed by CNES under the [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf), from data that ***Tidemark*** modified, and implies no endorsement by either.
+
+## The Example Pass
+
+The package ships the samples of the pass the site draws in `src/tidemark/swot/example.parquet`, one row for each sample within 10 km of the gauge, before any condition removes one. The table below lists its columns, written from `ExampleSchema` in `tidemark.swot.frames` by [`mise run docs:render`](../reproduce/tasks.md#docs).
+
+<!-- tidemark-example -->
+
+| **Column** | **Holds** |
+|---|---|
+| `ancillary_surface_classification_flag` | *The surface type a map built from MODIS and GlobCover gives the sample* |
+| `cross_track_distance` | *The distance in meters from the satellite's nadir track, negative on its left side* |
+| `distance` | *The distance in meters of the sample from the gauge* |
+| `distance_to_coast` | *The distance in meters to the coast the Expert file gives the 2 km pixel holding the sample, negative on the land side* |
+| `height_ellipsoid` | *The sea surface height in meters above the WGS 84 ellipsoid, as a selection rebuilds it* |
+| `latitude` | *Where the sample sits in degrees north* |
+| `longitude` | *Where the sample sits in degrees east, from -180 to 180* |
+| `quality` | *The quality band of the height* |
+| `sample_uncertainty` | *The one-sigma random error in meters the product states* |
+| `time` | *The instant the sample was measured at, in UTC* |
+
+<!-- /tidemark-example -->
 
 [^hay2025]: Hay et al. 2025. "In Situ Geometric Validation of SWOT Satellite Observations in Bass Strait, Australia." *Earth and Space Science* 12(8): e2025EA004326. <https://doi.org/10.1029/2025EA004326>
 

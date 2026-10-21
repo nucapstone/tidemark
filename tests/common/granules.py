@@ -5,7 +5,8 @@ NetCDF the way PO.DAAC's archive serves one, `revisit`, one pass kept
 in two cycles, and `Archive`, `Search`, and `Service`, which stand in
 for `earthaccess.download`, `earthaccess.search_data`, and a session on
 PO.DAAC's OPeNDAP service, so a test exercises the real listing, requesting,
-cutting, and reading paths offline.
+cutting, and reading paths offline. It also writes `ledger`, the rows of the
+ledger a fetch closes each file on.
 """
 from collections.abc import Iterable
 from common.services import Answered
@@ -296,6 +297,31 @@ def kin(granule: Granule, variant: Variant) -> Granule:
             served       = granule.opendap is not None,
             variant      = variant
         )
+    )
+
+
+def ledger(
+    *,
+    fetched : int,
+    samples : int,
+    empty   : int = 0,
+    failed  : int = 0,
+    kept    : int = 0,
+    listed  : int = 2
+) -> str:
+    """
+    Writes the rows of the ledger a fetch of SWOT passes closes a file on,
+    as `CliRun.unwrapped` reads them, for a file listing `listed` passes.
+    """
+    return " ".join(
+        [
+            f"listed {listed} pass over 50 km reaches",
+            f"fetched {fetched} pass",
+            f"kept {kept} pass from an earlier fetch",
+            f"empty {empty} pass no sample in reach",
+            *([f"failed {failed} pass"] if failed else []),
+            f"samples.parquet {samples} sample"
+        ]
     )
 
 

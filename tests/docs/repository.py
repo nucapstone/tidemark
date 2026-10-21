@@ -1,14 +1,14 @@
 """
 Pins the records of what the repository declares for itself, covering the
 table of the checks `mise doctor project` runs, the label table, the pin
-table, and the task reference beside the command line each task runs.
+table, and the tasks page beside the command line each task runs.
 """
 
 from collections.abc   import Callable
 from common.hooks      import MISE, ROOT
 from common.tables     import tabulated
 from pathlib           import Path
-from pytest            import Config, MonkeyPatch, fixture, mark, raises
+from pytest            import Config, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from tomllib           import loads
 
@@ -19,7 +19,7 @@ from tidemark.docs.repository import Doctor, Labels, Pins, Tasks
 from tidemark.repo.schemas    import Task
 from tidemark.repo.tree       import Tree
 
-# `PAGE` is the task reference page at the repository root.
+# `PAGE` is the tasks page at the repository root.
 PAGE          = ROOT / Tasks().page
 type Declarer = Callable[[dict[str, dict]], Tree]
 
@@ -233,6 +233,24 @@ def test_the_pin_table_refuses_a_tool_its_page_holds_no_note_for():
         )
 
 
+@mark.parametrize(
+    "group, heading",
+    [
+        param("data", "Data", id="spelled-as-its-group"),
+        param("gha", "GitHub Actions", id="spelled-apart")
+    ]
+)
+def test_a_group_reads_the_heading_of_the_section_holding_its_table(
+    group   : str,
+    heading : str
+):
+    """
+    Asserts the heading a group's table sits under is read off the tasks
+    page, including one spelled apart from the group's own name.
+    """
+    assert Tasks(page=PAGE).heading(group) == heading
+
+
 @mark.parametrize("group", Tasks(page=PAGE).documented)
 def test_the_tasks_page_opens_a_section_on_every_group_it_tables(group: str):
     """
@@ -256,6 +274,6 @@ def test_the_tasks_page_tables_every_group_a_task_belongs_to():
     """
     reading = Tasks()
 
-    assert {task.name.partition(":")[0] for task in reading.declared} <= set(
+    assert {reading.group_of(task.name) for task in reading.declared} <= set(
         reading.documented
     )
