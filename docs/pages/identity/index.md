@@ -8,7 +8,7 @@
 
 The palette declares a small set of colors, and every other color the project sets is a shade mixed from one of them.
 
-- **Toronto** leads, the deep periwinkle blue the monogram is drawn in.
+- **Toronto** leads, the deep periwinkle blue the logo and the title draw the monogram in.
 - **Cashmere** is the second color, reading as dry sand against the blue.
 - **The complements**, Celadon, Ube, Chambray, Seacaller, and Heath, color the chart series, and Celadon, Ube, and Seacaller color the drawings as well.
 - **The state colors**, Apricot and Eureka, mark a failure and a warning.
