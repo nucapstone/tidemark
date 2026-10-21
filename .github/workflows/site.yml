@@ -53,9 +53,9 @@ jobs:
             name    : 🪟 Served
           - caches  : bun playwright
             command : mise run site:compare
-            name    : 🪞 Parity
+            name    : 📐 Parity
           - command : mise run site:weigh
-            name    : ⚖️ Weight
+            name    : 🪨 Ballast
 
     steps:
       - &checkout
