@@ -9,7 +9,6 @@ the NAD83(2011) ellipsoid into one on NAVD 88.
 from functools import cached_property
 from hashlib   import sha256
 from numpy     import ndarray, zeros_like
-from pathlib   import Path
 from polars    import DataFrame, col
 from pyproj    import Transformer
 from typing    import ClassVar
@@ -17,10 +16,10 @@ from typing    import ClassVar
 from tidemark.gauges.schemas     import Fetched
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.identity.terminal  import Item, Sheet
-from tidemark.storage.store      import Request, Source, Store
+from tidemark.storage.store      import Download, Source, Store
 
 
-class GeoidGrid(Request):
+class GeoidGrid(Download):
     """
     The address of the GEOID18 grid for the conterminous United States and
     the SHA-256 digest of its bytes, which `Store.prepare` records as the
@@ -37,6 +36,9 @@ class GeoidGrid(Request):
     # NGS gives GEOID18 as intended for NAD 83(2011) epoch 2010.00.
     EPOCH: ClassVar[float] = 2010.0
 
+    holds  = "GEOID18"
+    source = Source.GEOID
+
     address: str = "https://cdn.proj.org/us_noaa_g2018u0.tif"
     """
     Where PROJ's CDN serves the grid.
@@ -46,16 +48,6 @@ class GeoidGrid(Request):
     """
     The SHA-256 digest PROJ's catalog records for the grid's bytes.
     """
-
-    @cached_property
-    def directory(self) -> Path:
-        """
-        Places the grid under `data/geoid/`.
-
-        Returns:
-            That directory, whether or not a fetch has created it yet.
-        """
-        return Store().directory(Source.GEOID)
 
     @property
     def ledger(self) -> Sheet:
@@ -89,28 +81,11 @@ class GeoidGrid(Request):
             FileNotFoundError: When `data/geoid/` does not hold the grid,
                                naming the task that fetches it.
         """
-        if not self.path.is_file():
-            raise FileNotFoundError(
-                f"{self.path} does not hold GEOID18, which "
-                f"`mise run data:fetch:geoid` fetches"
-            )
-
         return Transformer.from_pipeline(
             f"+proj=pipeline "
             f"+step +proj=unitconvert +xy_in=deg +xy_out=rad "
-            f"+step +proj=vgridshift +grids={self.path} +multiplier=1"
+            f"+step +proj=vgridshift +grids={self.held()} +multiplier=1"
         )
-
-    @property
-    def path(self) -> Path:
-        """
-        Names the grid's file after the last part of its address.
-
-        Returns:
-            The file under `data/geoid/`, whether or not a fetch has written
-            it yet.
-        """
-        return self.directory / self.address.rsplit("/", 1)[-1]
 
     def fetch(self) -> bool:
         """
@@ -143,9 +118,7 @@ class GeoidGrid(Request):
                 f"{found} rather than the {self.digest} PROJ's catalog records"
             )
 
-        partial = self.path.with_suffix(".part")
-        partial.write_bytes(content)
-        partial.replace(self.path)
+        self.write(content)
 
         return True
 

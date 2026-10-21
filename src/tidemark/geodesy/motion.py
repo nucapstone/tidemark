@@ -9,9 +9,7 @@ into `data/gnss/`.
 
 from datetime    import date
 from email.utils import parsedate_to_datetime
-from functools   import cached_property
-from pathlib     import Path
-from polars      import DataFrame, Float64, col, read_csv, when
+from polars      import DataFrame, Float64, col, read_lines, when
 
 from tidemark.gauges.schemas       import Fetched
 from tidemark.geodesy.geoid        import GeoidGrid
@@ -19,11 +17,11 @@ from tidemark.geodesy.realizations import FrameChange, decimal_year
 from tidemark.geodesy.sphere       import Position
 from tidemark.identity.terminal    import Item, Sheet
 from tidemark.pipeline.config      import PipelineConfig
-from tidemark.storage.store        import Request, Source, Store
+from tidemark.storage.store        import Download, Source, Store
 from tidemark.swot.schemas         import Reach
 
 
-class MidasTable(Request):
+class MidasTable(Download):
     """
     The address of NGL's table of MIDAS velocities in the IGS20 frame
     and the day NGL last wrote it, which `Store.prepare` records as the
@@ -40,6 +38,9 @@ class MidasTable(Request):
     from ITRF2020.
     """
 
+    holds  = "NGL's table"
+    source = Source.GNSS
+
     address: str = "https://geodesy.unr.edu/gps_timeseries/IGS20/midas/midas.IGS.txt"
     """
     Where NGL serves the table, which it rewrites every week.
@@ -50,16 +51,6 @@ class MidasTable(Request):
     The day NGL last wrote the table this directory holds, read from the
     `Last-Modified` header its server sends.
     """
-
-    @cached_property
-    def directory(self) -> Path:
-        """
-        Places the table under `data/gnss/`.
-
-        Returns:
-            That directory, whether or not a fetch has created it yet.
-        """
-        return Store().directory(Source.GNSS)
 
     @property
     def ledger(self) -> Sheet:
@@ -79,17 +70,6 @@ class MidasTable(Request):
                 )
             ]
         )
-
-    @property
-    def path(self) -> Path:
-        """
-        Names the table's file after the last part of its address.
-
-        Returns:
-            The file under `data/gnss/`, whether or not a fetch has written
-            it yet.
-        """
-        return self.directory / self.address.rsplit("/", 1)[-1]
 
     def chosen(self, config: PipelineConfig, positions: DataFrame) -> DataFrame:
         """
@@ -183,11 +163,9 @@ class MidasTable(Request):
                 ).date()
             }
         )
-        partial = self.path.with_suffix(".part")
 
         Store().prepare(self.directory, held)
-        partial.write_bytes(response.content)
-        partial.replace(self.path)
+        held.write(response.content)
 
         return True
 
@@ -209,27 +187,15 @@ class MidasTable(Request):
             FileNotFoundError: When `data/gnss/` does not hold the table,
                                naming the task that fetches it.
         """
-        if not self.path.is_file():
-            raise FileNotFoundError(
-                f"{self.path} does not hold NGL's MIDAS table, which "
-                f"`mise run data:fetch:gnss` fetches"
-            )
-
         fields = col("line").str.extract_all(r"\S+").list
 
-        return read_csv(
-            self.path,
-            has_header  = False,
-            new_columns = ["line"],
-            quote_char  = None,
-            separator   = "\x1f"
-        ).select(
+        return read_lines(self.held()).select(
             gnss_station   = fields.get(0),
             span_years     = fields.get(4).cast(Float64),
             rate_up        = fields.get(10).cast(Float64),
             rate_up_sigma  = fields.get(13).cast(Float64),
             gnss_latitude  = fields.get(24).cast(Float64),
-            gnss_longitude = (fields.get(25).cast(Float64) + 540) % 360 - 180
+            gnss_longitude = Reach.centered(fields.get(25).cast(Float64))
         )
 
     def to_reference(self, config: PipelineConfig, frame: DataFrame) -> DataFrame:

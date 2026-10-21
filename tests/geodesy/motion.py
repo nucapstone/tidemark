@@ -5,6 +5,7 @@ land motion it adds to a height, and the table its fetch keeps, replaces,
 and dates.
 """
 
+from common.midas    import line
 from common.services import Answered, Answering
 from datetime        import UTC, date, datetime
 from numpy           import array, degrees
@@ -18,32 +19,6 @@ from tidemark.geodesy.realizations import FrameChange
 from tidemark.pipeline.config      import PipelineConfig
 from tidemark.storage.store        import Store
 from tidemark.swot.schemas         import Reach
-
-
-def line(
-    *,
-    latitude  : float,
-    longitude : float,
-    sigma     : float,
-    span      : float,
-    station   : str,
-    up        : float
-) -> str:
-    """
-    Writes one line of NGL's table, its twenty-seven columns separated by
-    runs of spaces, with every column the table reads set from the arguments
-    and every other column zero.
-    """
-    columns     = ["0"] * 27
-    columns[0]  = station
-    columns[1]  = "MIDAS5"
-    columns[4]  = f"{span}"
-    columns[10] = f"{up}"
-    columns[13] = f"{sigma}"
-    columns[24] = f"{latitude}"
-    columns[25] = f"{longitude}"
-
-    return "  ".join(columns)
 
 
 def north(kilometers: float) -> float:

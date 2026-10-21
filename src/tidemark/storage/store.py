@@ -9,6 +9,7 @@ the stakeholder's files and the record of each run.
 
 from datetime           import date
 from enum               import StrEnum, auto
+from functools          import cached_property
 from importlib.metadata import distribution
 from json               import dumps
 from pathlib            import Path
@@ -17,7 +18,7 @@ from pydantic_core      import from_json
 from shutil             import rmtree
 from subprocess         import run
 from sys                import platform
-from typing             import Self
+from typing             import ClassVar, Self
 
 
 class Request(BaseModel, extra="forbid", frozen=True, strict=True):
@@ -72,6 +73,80 @@ class Source(StrEnum):
     GNSS     = auto()
     PROVIDED = auto()
     SWOT     = auto()
+
+
+class Download(Request):
+    """
+    A request for the one file a fetch downloads from `address` into the
+    directory under `data/` its `source` names, which `GeoidGrid` and
+    `MidasTable` each subclass, naming their source and what the file holds.
+    """
+
+    holds: ClassVar[str]
+    """
+    What the file holds, as a failure naming it gives it.
+    """
+
+    source: ClassVar[Source]
+    """
+    The source whose directory under `data/` holds the file, and the noun
+    of the `data:fetch` task that fetches it.
+    """
+
+    address: str
+    """
+    Where the file is served.
+    """
+
+    @cached_property
+    def directory(self) -> Path:
+        """
+        Places the file under the directory `source` names.
+
+        Returns:
+            That directory, whether or not a fetch has created it yet.
+        """
+        return Store().directory(self.source)
+
+    @property
+    def path(self) -> Path:
+        """
+        Names the file after the last part of its address.
+
+        Returns:
+            The file under `directory`, whether or not a fetch has written
+            it yet.
+        """
+        return self.directory / self.address.rsplit("/", 1)[-1]
+
+    def held(self) -> Path:
+        """
+        Locates the file a fetch wrote.
+
+        Returns:
+            The file under `directory`.
+
+        Raises:
+            FileNotFoundError: When `directory` does not hold the file,
+                               naming the task that fetches it.
+        """
+        if not self.path.is_file():
+            raise FileNotFoundError(
+                f"{self.path} does not hold {self.holds}, which "
+                f"`mise run data:fetch:{self.source}` fetches"
+            )
+
+        return self.path
+
+    def write(self, content: bytes):
+        """
+        Writes `content` beside the file under a `.part` suffix and renames
+        it over the file, so an interrupted write never leaves a partial
+        file under the file's name.
+        """
+        partial = self.path.with_suffix(".part")
+        partial.write_bytes(content)
+        partial.replace(self.path)
 
 
 class Store(BaseModel, extra="forbid"):

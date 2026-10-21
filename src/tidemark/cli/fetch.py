@@ -67,6 +67,43 @@ def awaited[T](
         return None
 
 
+def downloaded(*, fetch: Callable[[], bool], request: GeoidGrid | MidasTable) -> int:
+    """
+    Runs `fetch`, which downloads the one file `request` names, and closes
+    on `Fetched` or `Kept` beside the folder holding it, over the ledger
+    `request` lists.
+
+    Returns:
+        0 on a fetch, or 1 where the server refused the request or answered
+        with bytes whose digest differs, naming the failure beside the link
+        and the task that the source of `request` names.
+    """
+    shown = screen()
+
+    try:
+        fetched = fetch()
+    except (RequestException, Unverified) as error:
+        shown.errors.print(
+            Failure(
+                item = request.holds,
+                link = documented(
+                    f"reproduce/commands#tidemark-fetch-{request.source}"
+                ),
+                problem = str(error),
+                remedy  = f"mise run data:fetch:{request.source}"
+            )
+        )
+        return 1
+
+    shown.closed(
+        sheet = request.ledger,
+        where = request.directory,
+        word  = "Fetched" if fetched else "Kept"
+    )
+
+    return 0
+
+
 def estimated(months: int) -> Notice:
     """
     Writes the notice `gauges` prints before fetching `months` months from
@@ -292,29 +329,9 @@ def geoid() -> int:
         mise run data:fetch:geoid
         ```
     """
-    shown = screen()
-    grid  = GeoidGrid()
+    grid = GeoidGrid()
 
-    try:
-        fetched = grid.fetch()
-    except (RequestException, Unverified) as error:
-        shown.errors.print(
-            Failure(
-                item    = "GEOID18",
-                link    = documented("reference/commands#tidemark-fetch-geoid"),
-                problem = str(error),
-                remedy  = "mise run data:fetch:geoid"
-            )
-        )
-        return 1
-
-    shown.closed(
-        sheet = grid.ledger,
-        where = grid.directory,
-        word  = "Fetched" if fetched else "Kept"
-    )
-
-    return 0
+    return downloaded(fetch=grid.fetch, request=grid)
 
 
 def gnss(*, refresh: bool = False) -> int:
@@ -347,29 +364,12 @@ def gnss(*, refresh: bool = False) -> int:
         mise run data:fetch:gnss -- --refresh
         ```
     """
-    shown = screen()
     table = MidasTable()
 
-    try:
-        fetched = table.fetch(refresh=refresh)
-    except RequestException as error:
-        shown.errors.print(
-            Failure(
-                item    = "NGL's table",
-                link    = documented("reference/commands#tidemark-fetch-gnss"),
-                problem = str(error),
-                remedy  = "mise run data:fetch:gnss"
-            )
-        )
-        return 1
-
-    shown.closed(
-        sheet = table.ledger,
-        where = table.directory,
-        word  = "Fetched" if fetched else "Kept"
+    return downloaded(
+        fetch   = lambda: table.fetch(refresh=refresh),
+        request = table
     )
-
-    return 0
 
 
 @dataclass(frozen=True, kw_only=True)

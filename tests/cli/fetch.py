@@ -11,6 +11,7 @@ from collections.abc    import Callable, Iterable
 from common.cli         import CliRun, Step, invoke
 from common.credentials import account, rejection, unavailable
 from common.granules    import Archive, kin, ledger, listed
+from common.midas       import line
 from common.series      import saved_levels, whole_month
 from common.services    import Answered, Answering
 from concurrent.futures import ThreadPoolExecutor
@@ -33,7 +34,6 @@ from tidemark.gauges.ranges     import Extent, Range
 from tidemark.gauges.schemas    import Fetched
 from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Series
 from tidemark.geodesy.geoid     import GeoidGrid
-from tidemark.geodesy.motion    import MidasTable
 from tidemark.identity.terminal import Notice, Unit
 from tidemark.pipeline.config   import Variant
 from tidemark.storage.store     import Store
@@ -911,18 +911,20 @@ def test_fetching_the_gnss_table_closes_on_its_stations_and_the_day_ngl_wrote_it
     over a ledger naming the table's file, its one station, and the day its
     `Last-Modified` header names.
     """
-    columns     = ["0"] * 27
-    columns[0]  = "MEYA"
-    columns[24] = "43.6"
-    columns[25] = "-70.2"
     answering(
         Fetched,
         Answered(
-            content = "  ".join(columns).encode(),
+            content = line(
+                latitude  = 43.6,
+                longitude = -70.2,
+                sigma     = 0.0,
+                span      = 0.0,
+                station   = "MEYA",
+                up        = 0.0
+            ).encode(),
             headers = {"Last-Modified": "Wed, 14 Oct 2026 04:55:19 GMT"}
         )
     )
-    directory = MidasTable().directory
 
     fetched, kept = invoke("fetch", "gnss"), invoke("fetch", "gnss")
 
