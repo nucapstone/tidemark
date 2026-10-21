@@ -1,6 +1,21 @@
 <svg aria-label="A satellite above a stretch of water and a sensor on a dock, with the water’s height and the sensor’s reading stacked beside the dashed height the two of them add up to" class="tr" role="img" height="660" width="600" viewBox="0 0 600 660" xmlns="http://www.w3.org/2000/svg">
 <style>
 /*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */
+:root, :host {
+  --tm-dash-datum: 8 5;
+  --tm-dash-unknown: 5 4;
+  --tm-stroke-0\.75: .75px;
+  --tm-stroke-1: 1px;
+  --tm-stroke-1\.25: 1.25px;
+  --tm-stroke-1\.5: 1.5px;
+  --tm-stroke-2\.5: 2.5px;
+  --tm-stroke-3: 3px;
+  --tm-stroke-4: 4px;
+  --tm-text-21: 21px;
+  --tm-font-serif: Georgia, "Times New Roman", serif;
+  --tm-font-math: KaTeX_Math;
+}
+
 .tr-trace {
   fill: none;
   stroke: var(--tr-trace);
@@ -150,18 +165,6 @@
 }
 
 .tr {
-  --tm-dash-datum: 8 5;
-  --tm-dash-unknown: 5 4;
-  --tm-font-math: KaTeX_Math;
-  --tm-font-serif: Georgia, "Times New Roman", serif;
-  --tm-stroke-0\.75: .75px;
-  --tm-stroke-1: 1px;
-  --tm-stroke-1\.25: 1.25px;
-  --tm-stroke-1\.5: 1.5px;
-  --tm-stroke-2\.5: 2.5px;
-  --tm-stroke-3: 3px;
-  --tm-stroke-4: 4px;
-  --tm-text-21: 21px;
   --tr-accent: #bb6c58;
   --tr-deep: #37497b;
   --tr-faint: #848484;

@@ -2,7 +2,7 @@ import { Features, type Rule, transform } from 'lightningcss'
 
 import values from '../../../lib/rendered/values.json' with { type: 'json' }
 
-import { SLOTS }                   from '../../../lib/shared/drawing/paint.ts'
+import { SLOTS, slotted }          from '../../../lib/shared/drawing/paint.ts'
 import { ContainerRule }           from './container.ts'
 import type { Declared }           from './declared.ts'
 import { MediaRule }               from './media.ts'
@@ -14,7 +14,7 @@ import { type Matched, StyleRule } from './style.ts'
  */
 const OWN = new Set([
   ...Object.keys(values.properties).map(name => `--tm-${name}`),
-  ...SLOTS.map(slot => `--tr-${slot}`)
+  ...SLOTS.map(slotted)
 ])
 
 /**
@@ -171,13 +171,6 @@ export class Sheet {
   fallbacksOf(name: string): [string, string[]][] {
     return this.rules.flatMap(rule => rule.declared.flatMap(declared => declared.fallbacksOf(name))
       .flatMap(ground => rule.classes.map((named): [string, string[]] => [named, ground])))
-  }
-
-  /**
-   * The rules the cascade layer `name` holds, as a sheet of their own.
-   */
-  layer(name: string): Sheet {
-    return new Sheet(this.written.flatMap(rule => layered(rule, name) ? rule.value.rules : []))
   }
 
   /**

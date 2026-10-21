@@ -67,10 +67,11 @@ describe('the faces widget', () => {
 describe('the faces widget’s look', () => {
   test('rings the picked tile alone, so the picked face reads at a glance', async () => {
     const widget = placed()
-    const ringed = (): boolean[] => widget.findAll('[role=radio]').map(tile => tile.classes('ring-link'))
-    expect(ringed()).toStrictEqual(faces.ORDER.map(kind => kind === 'text'))
+    const ringed = (): [boolean, string | undefined][] => widget.findAll('[role=radio]')
+      .map(tile => [tile.classes('aria-checked:ring-link'), tile.attributes('aria-checked')])
+    expect(ringed()).toStrictEqual(faces.ORDER.map(kind => [true, String(kind === 'text')]))
     await widget.findAll('[role=radio]')[0]!.trigger('click')
-    expect(ringed()).toStrictEqual(faces.ORDER.map((_, index) => index === 0))
+    expect(ringed()).toStrictEqual(faces.ORDER.map((_, index) => [true, String(index === 0)]))
   })
 
   test('sets the sample at the type size the site declares for it, which shrinks with the card', () => {

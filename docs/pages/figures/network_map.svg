@@ -1,6 +1,12 @@
 <svg aria-label="Every gauge the catalog carries on the Maine coast, beneath the half swaths of each pass that covers one" class="tr" role="img" height="313" width="440" viewBox="0 0 440 313" xmlns="http://www.w3.org/2000/svg">
 <style>
 /*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */
+:root, :host {
+  --tm-half: .2;
+  --tm-stroke-1: 1px;
+  --tm-stroke-1\.75: 1.75px;
+}
+
 .tr-turned {
   transform-box: fill-box;
   transform-origin: center;
@@ -45,9 +51,6 @@
 }
 
 .tr {
-  --tm-half: .2;
-  --tm-stroke-1: 1px;
-  --tm-stroke-1\.75: 1.75px;
   --tr-accent: #bb6c58;
   --tr-deep: #37497b;
   --tr-faint: #848484;

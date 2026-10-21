@@ -134,8 +134,13 @@ export function papered(
   return `${svg.root(box, named, [`\n${laid.join('\n')}\n`])}\n`
 }
 
+/**
+ * The custom property a drawing reads the color of `slot` from.
+ */
+export const slotted = (slot: Slot): string => `--tr-${slot}`
+
 export function token(slot: Slot): string {
-  return `var(--tr-${slot})`
+  return `var(${slotted(slot)})`
 }
 
 export const tone = (length: Length): string => `tr-tone-${length}`

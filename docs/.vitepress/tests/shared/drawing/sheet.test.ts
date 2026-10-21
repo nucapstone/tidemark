@@ -1,36 +1,35 @@
 import { describe, expect, it } from 'vitest'
 
-import * as drawings                         from '../../../lib/shared/drawing/drawings.ts'
 import * as paint                            from '../../../lib/shared/drawing/paint.ts'
-import { standalone, themedCss }             from '../../../lib/shared/drawing/sheet.ts'
+import { themedCss }                        from '../../../lib/shared/drawing/sheet.ts'
 import { CHAIN }                             from '../../../lib/shared/drawing/schemas.ts'
 import { fmt }                               from '../../../lib/shared/svg.ts'
 import { COMMITTED, THEMED }                 from '../../common/drawn.ts'
 import { attributeOf, carrying, elementsIn } from '../../common/markup.ts'
 import { Sheet }                             from '../../common/sheet/sheet.ts'
 
-const FILE = await standalone(drawings.measurementChain())
+const FILE = COMMITTED.measurement_sum!.file
 
 describe('the rules the site serves', () => {
   it('reads custom properties it defines for both schemes', () => {
     const tokens = THEMED.declaredFor('dark', 'tr')
     for (const slot of paint.SLOTS) {
-      expect(tokens[`--tr-${slot}`]).toBeDefined()
-      expect(THEMED.reads).toContain(`--tr-${slot}`)
+      expect(tokens[paint.slotted(slot)]).toBeDefined()
+      expect(THEMED.reads).toContain(paint.slotted(slot))
     }
   })
 
   it.each(Object.entries(paint.LENGTHS))('paints %s’s heads and letter in its line’s %s', (length, slot) => {
     const filled = (mark: paint.Mark) =>
       THEMED.declaredFor(paint.tone(length as paint.Length), paint.of(mark)).fill?.reads
-    expect([filled('arrow'), filled('serif')]).toStrictEqual([[`--tr-${slot}`], [`--tr-${slot}`]])
+    expect([filled('arrow'), filled('serif')]).toStrictEqual([[paint.slotted(slot)], [paint.slotted(slot)]])
   })
 
   it('points every slot at the palette property the site declares rather than at a hex', async () => {
     const dark = THEMED.declaredFor('dark', 'tr')
     expect(await themedCss()).not.toMatch(/#[\da-f]{6}/u)
     for (const slot of paint.SLOTS) {
-      expect(dark[`--tr-${slot}`]?.reads).toStrictEqual([`--tm-${paint.PAINTS.dark[slot]}`])
+      expect(dark[paint.slotted(slot)]?.reads).toStrictEqual([`--tm-${paint.PAINTS.dark[slot]}`])
       expect(THEMED.reads).toContain(`--tm-${paint.PAINTS.light[slot]}`)
     }
   })
@@ -63,7 +62,7 @@ describe('standalone', () => {
     const [own] = [...FILE.matchAll(/<style>([\s\S]*)<\/style>/gu)].map(([, css]) => css!)
     const sheet = Sheet.read(own!)
     const read  = [...sheet.reads].filter(name => name.startsWith('--tm-')).toSorted()
-    expect(Object.keys(sheet.declaredFor('tr')).filter(name => name.startsWith('--tm-')).toSorted())
+    expect(Object.keys(sheet.declaredFor()).filter(name => name.startsWith('--tm-')).toSorted())
       .toStrictEqual(read)
   })
 

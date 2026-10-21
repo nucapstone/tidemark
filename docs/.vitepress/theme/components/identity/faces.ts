@@ -19,25 +19,19 @@ const PARTS = tv({
     base    : '@container grid gap-12',
     facts   : 'border-t border-t-rule pt-10',
     lead    : 'tm-card grid gap-10 px-16 pt-14 pb-12',
-    letters : 'text-24 leading-1.05',
+    letters : 'text-24/1.05',
     name    : 'flex-1 truncate text-16 leading-1.25',
     said    : 'flex flex-wrap items-center justify-between gap-x-10 gap-y-6 text-quiet',
     sample  : 'text-fit-sample text-ink',
     tiles   : 'grid auto-cols-fr grid-flow-col gap-8 @max-460:grid-flow-row',
 
     tile: [
-      'flex cursor-pointer items-center gap-x-10 rounded-b-5 border border-t-2 border-rule px-10 py-8',
+      'flex cursor-pointer items-center gap-x-10 rounded-b-5 border border-t-2 border-rule bg-sunken px-10 py-8',
       'text-left text-ink hover:-translate-y-2 hover:bg-elevated hover:shadow-rise',
       'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link',
-      'motion-safe:transition motion-safe:duration-fade motion-safe:ease-glide'
+      'aria-checked:border-t-link aria-checked:bg-elevated aria-checked:shadow-rise aria-checked:ring-1 aria-checked:ring-link',
+      'motion-safe:transition'
     ]
-  },
-
-  variants: {
-    picked: {
-      false : { tile: 'bg-sunken' },
-      true  : { tile: 'border-t-link bg-elevated shadow-rise ring-1 ring-link' }
-    }
   }
 })()
 /**
@@ -73,7 +67,7 @@ const sample = (kind: faces.Kind): VNode => h('p', {
 function tile(kind: faces.Kind, picking: Choice<faces.Kind>): VNode {
   const option = picking.option(kind)
   return h('button', mergeProps(option, {
-    class : PARTS.tile({ picked: option['aria-checked'] }),
+    class : PARTS.tile(),
     style : { fontFamily: faces.familyOf(kind) },
     type  : 'button'
   }), [

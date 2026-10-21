@@ -1,18 +1,16 @@
 import { type Declaration, type TokenOrValue, type Variable, transformStyleAttribute } from 'lightningcss'
 
+import lint from '../../../.stylelintrc.json' with { type: 'json' }
+
 import { CLEAR, colorsIn }                      from './colors.ts'
 import { curvesIn }                             from './curves.ts'
 import { nameOf, picked, thousandth, tokensOf } from './parsed.ts'
 
 /**
- * Each unit that measures a distance, as the parser names every one it reads,
- * which `site:lint` refuses in a sheet beside the units of a time.
+ * Each unit that measures a distance, meaning every unit `site:lint` refuses
+ * in a sheet but the two a time is written in.
  */
-export const DISTANCES = [
-  'px', 'in', 'cm', 'mm', 'q', 'pt', 'pc', 'em', 'rem', 'ex', 'rex', 'ch', 'rch', 'cap', 'rcap', 'ic', 'ric', 'lh', 'rlh',
-  'vw', 'lvw', 'svw', 'dvw', 'vh', 'lvh', 'svh', 'dvh', 'vi', 'svi', 'lvi', 'dvi', 'vb', 'svb', 'lvb', 'dvb',
-  'vmin', 'svmin', 'lvmin', 'dvmin', 'vmax', 'svmax', 'lvmax', 'dvmax', 'cqw', 'cqh', 'cqi', 'cqb', 'cqmin', 'cqmax'
-]
+const DISTANCES = (lint.rules['unit-disallowed-list'][0] as string[]).filter(unit => !['ms', 's'].includes(unit))
 /**
  * A length as `valuesIn` writes one, a number beside a unit that measures a
  * distance, which the parser gives a stroke width written as a bare number.

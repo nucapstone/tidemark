@@ -1,6 +1,14 @@
 <svg aria-label="Every gauge on the Maine coast, ringed once for each pass whose swath covers it" class="tr" role="img" height="400" width="640" viewBox="0 0 640 400" xmlns="http://www.w3.org/2000/svg">
 <style>
 /*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */
+:root, :host {
+  --tm-dash-gap: 2 2.5;
+  --tm-stroke-0\.75: .75px;
+  --tm-stroke-1: 1px;
+  --tm-stroke-1\.15: 1.15px;
+  --tm-stroke-1\.2: 1.2px;
+}
+
 .tr-coast {
   fill: none;
   stroke: var(--tr-sand);
@@ -53,11 +61,6 @@
 }
 
 .tr {
-  --tm-dash-gap: 2 2.5;
-  --tm-stroke-0\.75: .75px;
-  --tm-stroke-1: 1px;
-  --tm-stroke-1\.15: 1.15px;
-  --tm-stroke-1\.2: 1.2px;
   --tr-accent: #bb6c58;
   --tr-deep: #37497b;
   --tr-faint: #848484;

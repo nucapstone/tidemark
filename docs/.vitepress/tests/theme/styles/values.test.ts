@@ -9,7 +9,7 @@ import { SHEETS }                          from '../../../lib/config/stylesheets
 import { COMMITTED }                       from '../../common/drawn.ts'
 import { HIGHLIGHTED, styledIn, stylesIn } from '../../common/markup.ts'
 import { CURVED, EASINGS }                 from '../../common/sheet/curves.ts'
-import { DISTANCES, declaredIn }           from '../../common/sheet/declared.ts'
+import { declaredIn }                      from '../../common/sheet/declared.ts'
 import { Sheet }                           from '../../common/sheet/sheet.ts'
 
 /**
@@ -52,10 +52,9 @@ describe('the declared values a sheet reads', () => {
     expect(Sheet.read('.a { transition: opacity 0s }').literals).toStrictEqual(['transition: ease'])
   })
 
-  it('reads the rules one cascade layer holds apart from every other', () => {
+  it('reads every rule outside one cascade layer', () => {
     const sheet = Sheet.read('@layer a { .x { b: c } } @layer b { .y { b: c } } .z { b: c }')
-    expect([sheet.layer('b').classes, sheet.outside('b').classes])
-      .toStrictEqual([new Set(['y']), new Set(['x', 'z'])])
+    expect(sheet.outside('b').classes).toStrictEqual(new Set(['x', 'z']))
   })
 
   it.each(Object.keys(SHEETS))('writes %s from declared values alone', async id => {
@@ -68,10 +67,6 @@ describe('the declared values a sheet reads', () => {
 })
 
 describe('a value a hand-written sheet writes out', () => {
-  it('refuses every unit the proof reads a length in, beside the units of a time', () => {
-    expect(lint.rules['unit-disallowed-list'][0]).toStrictEqual([...DISTANCES, 'ms', 's'])
-  })
-
   it('refuses every curve the proof reads, as a function anywhere or a keyword in motion', () => {
     const [eased] = Object.entries(lint.rules['declaration-property-value-disallowed-list'])
       .filter(([property]) => new RegExp(property.slice(1, -1), 'u').test('transition'))

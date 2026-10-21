@@ -1,19 +1,17 @@
 import path from 'node:path'
 
-import { compile }    from 'tailwindcss'
+import { compile }    from '@tailwindcss/node'
 import { expect, it } from 'vitest'
 
-import { loaded } from '../../../lib/shared/drawing/sheet.ts'
-
-const HERE   = path.join(import.meta.dirname, '../../../theme/tailwind')
-const SOURCE = "@import '../../lib/rendered/theme.css'; @import './shapes.css'; @tailwind utilities;"
+const HERE   = path.join(import.meta.dirname, '../../lib/shared')
+const SOURCE = "@import '../rendered/theme.css'; @import './shapes.css'; @tailwind utilities;"
 
 /**
  * The rules the shape language writes for `candidate`, compiled from the sheet
  * declaring it beside the theme its utilities read.
  */
 async function built(candidate: string): Promise<string> {
-  return (await compile(SOURCE, { base: HERE, loadStylesheet: loaded })).build([candidate])
+  return (await compile(SOURCE, { base: HERE, onDependency: () => {} })).build([candidate])
 }
 
 it.each([

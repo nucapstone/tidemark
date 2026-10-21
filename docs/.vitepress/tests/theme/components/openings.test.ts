@@ -90,7 +90,7 @@ describe('the identity', () => {
     (letter, slot) => {
       const tone = paint.tone(letter as paint.Length)
       expect(sum.findAll(`.tm-sum .${tone}`).map(one => one.text())).toStrictEqual([letter])
-      expect(THEMED.declaredFor(tone).color?.reads).toStrictEqual([`--tr-${slot}`])
+      expect(THEMED.declaredFor(tone).color?.reads).toStrictEqual([paint.slotted(slot)])
     })
 
   it('stands inside the drawings’ own slots, so every tone reads the one each drawing paints', () => {

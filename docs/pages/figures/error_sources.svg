@@ -1,6 +1,22 @@
 <svg aria-label="A satellite images the sea in two swaths that stop short of a pier, where a sensor reads the distance down to the same water, with the water’s height drawn solid and the sensor’s height dashed from a datum" class="tr" role="img" height="410" width="960" viewBox="0 0 960 410" xmlns="http://www.w3.org/2000/svg">
 <style>
 /*! tailwindcss v4.3.3 | MIT License | https://tailwindcss.com */
+:root, :host {
+  --tm-dash-datum: 8 5;
+  --tm-dash-unknown: 5 4;
+  --tm-stroke-0\.75: .75px;
+  --tm-stroke-1: 1px;
+  --tm-stroke-1\.25: 1.25px;
+  --tm-stroke-1\.5: 1.5px;
+  --tm-stroke-2: 2px;
+  --tm-stroke-2\.5: 2.5px;
+  --tm-stroke-3: 3px;
+  --tm-stroke-4: 4px;
+  --tm-text-11\.5: 11.5px;
+  --tm-tint-land: 38%;
+  --tm-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 .tr-trace {
   fill: none;
   stroke: var(--tr-trace);
@@ -172,19 +188,6 @@
 }
 
 .tr {
-  --tm-dash-datum: 8 5;
-  --tm-dash-unknown: 5 4;
-  --tm-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  --tm-stroke-0\.75: .75px;
-  --tm-stroke-1: 1px;
-  --tm-stroke-1\.25: 1.25px;
-  --tm-stroke-1\.5: 1.5px;
-  --tm-stroke-2: 2px;
-  --tm-stroke-2\.5: 2.5px;
-  --tm-stroke-3: 3px;
-  --tm-stroke-4: 4px;
-  --tm-text-11\.5: 11.5px;
-  --tm-tint-land: 38%;
   --tr-accent: #bb6c58;
   --tr-deep: #37497b;
   --tr-faint: #848484;
