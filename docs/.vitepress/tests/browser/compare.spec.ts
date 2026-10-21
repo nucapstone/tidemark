@@ -2,8 +2,8 @@ import fs from 'node:fs'
 
 import { type BrowserContext, type Locator, type Page, expect, test } from '@playwright/test'
 
-import * as computed             from './computed.ts'
-import { BASE, HEAD, type Site } from './sites.ts'
+import * as computed                     from './computed.ts'
+import { BASE, HEAD, type Site, WIDTHS } from './sites.ts'
 
 /**
  * One build's page open in a tab of its own, beside every element it reads.
@@ -150,19 +150,23 @@ for (const page of Object.keys(MIGRATED)) {
   }
 }
 
-for (const drawing of HEAD.drawings) {
-  test(`${drawing} draws what the base draws`, async ({ context }) => {
-    const committed = (site: Site): string => fs.readFileSync(site.file(drawing), 'utf8')
-    test.skip(!BASE.drawings.includes(drawing), 'The base commits no such drawing')
-    test.skip(committed(BASE) === committed(HEAD), 'The file is the base’s byte for byte')
-    const shot            = async (site: Site): Promise<Buffer> => {
-      const opening = await context.newPage()
-      const encoded = Buffer.from(committed(site)).toString('base64')
-      await opening.setContent(`<img alt="" src="data:image/svg+xml;base64,${encoded}">`)
-      await opening.locator('img').evaluate(async (image: HTMLImageElement) => { await image.decode() })
-      return await opening.locator('img').screenshot()
-    }
-    const [before, after] = await Promise.all([shot(BASE), shot(HEAD)])
-    expect(after.equals(before)).toBe(true)
-  })
-}
+test.describe('the committed drawings', () => {
+  test.skip(({ viewport }) => viewport?.width !== WIDTHS.at(-1), 'A drawing draws at its own size at every width')
+
+  for (const drawing of HEAD.drawings) {
+    test(`${drawing} draws what the base draws`, async ({ context }) => {
+      const committed = (site: Site): string => fs.readFileSync(site.file(drawing), 'utf8')
+      test.skip(!BASE.drawings.includes(drawing), 'The base commits no such drawing')
+      test.skip(committed(BASE) === committed(HEAD), 'The file is the base’s byte for byte')
+      const shot            = async (site: Site): Promise<Buffer> => {
+        const opening = await context.newPage()
+        const encoded = Buffer.from(committed(site)).toString('base64')
+        await opening.setContent(`<img alt="" src="data:image/svg+xml;base64,${encoded}">`)
+        await opening.locator('img').evaluate(async (image: HTMLImageElement) => { await image.decode() })
+        return await opening.locator('img').screenshot()
+      }
+      const [before, after] = await Promise.all([shot(BASE), shot(HEAD)])
+      expect(after.equals(before)).toBe(true)
+    })
+  }
+})

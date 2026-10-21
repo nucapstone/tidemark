@@ -6,16 +6,12 @@
 #USAGE flag "--base <commit>" help="The commit whose site the working tree's is compared with, by default where the branch leaves origin/main, or the commit before the one checked out where no origin/main is fetched, as a pull request's merge commit stands on its base"
 #USAGE arg "[options]..." var=#true help="Options Playwright reads"
 
+source "$MISE_PROJECT_ROOT/.mise/lib/git.sh"
+
 export BUN_INSTALL_CACHE_DIR="$MISE_PROJECT_ROOT/.cache/bun"
 export TIDEMARK_BASE="$MISE_PROJECT_ROOT/.cache/compare"
 
-if [[ -n "${usage_base:-}" ]]; then
-  base=$usage_base
-elif git rev-parse --verify --quiet origin/main > /dev/null; then
-  base=$(git merge-base HEAD origin/main)
-else
-  base=HEAD^1
-fi
+base=${usage_base:-$(merge_base)}
 commit=$(git rev-parse --verify --end-of-options "${base}^{commit}")
 shared=$(git rev-parse --path-format=absolute --git-common-dir)
 built="$TIDEMARK_BASE/docs/.vitepress/dist/index.html"

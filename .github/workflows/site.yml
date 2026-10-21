@@ -11,6 +11,7 @@ on:
       - .github/actions/provision/**
       - .github/workflows/site.yml
       - .mise/config.toml
+      - .mise/lib/**
       - .mise/mise.lock
       - .mise/tasks/site/**
       - docs/**

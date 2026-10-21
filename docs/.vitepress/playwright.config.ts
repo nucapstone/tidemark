@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test'
 
-import { cacheDir }                    from './lib/shared/site/paths.ts'
-import { BASE, HEAD, SCHEMES, WIDTHS } from './tests/browser/sites.ts'
+import { SCHEMES }            from './lib/shared/palette.ts'
+import { cacheDir }           from './lib/shared/site/paths.ts'
+import { BASE, HEAD, WIDTHS } from './tests/browser/sites.ts'
 
 export default defineConfig({
   forbidOnly    : true,

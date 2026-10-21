@@ -394,6 +394,8 @@ Each worktree is the repository:
 │   │                             and defines the drafts:lint task beside the hooks:hook task
 │   │                             that a hook.sh from another checkout calls and the hooks:sweep
 │   │                             task /cleanup runs
+│   ├── lib/                      git.sh, holding merge_base, the commit the branch leaves main at,
+│   │                             which site:compare and site:lint source
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · swot) · login/
 │                                 (aviso · earthdata) · schedule), docs/ (render), gha/ (cut · lint ·
@@ -557,8 +559,8 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `site:fetch:chromium` | Fetches the Chromium headless shell the Playwright the site pins reads pages in, into the `.cache/playwright/browsers` that `PLAYWRIGHT_BROWSERS_PATH` names |
 | | `site:install` | `bun install --frozen-lockfile --ignore-scripts` followed by `bun prune`, which removes from `docs/node_modules` a package `docs/bun.lock` no longer names, the pair every other `site` task depends on |
 | `mise linkcheck` | `site:linkcheck` | lychee over the built site with no network, checking every link, asset, and heading fragment against the files the build wrote, which covers what `site:build`'s own check leaves out, and under `--online` every external address as well |
-| | `site:lint` | Oxlint over the site's TypeScript, with its correctness, pedantic, performance, and suspicious categories all denied and the Tailwind classes it sets read through `eslint-plugin-better-tailwindcss`, as annotations on the changed line under GitHub Actions, then Stylelint over the site's stylesheets against the baseline `docs/.vitepress/stylelint-suppressions.json` holds, which it writes afresh and fails on where it shrank uncommitted |
-| `mise proof` | `site:proof` | Reads the built site and holds every drawing in it to the sheet the build serves beside it, failing where a mark reaches a page the sheet never paints, and holds every utility in the built sheet, the drawings' sheet, and each committed drawing to the declared values, failing on a length or a time no `--tm-*` value supplies |
+| | `site:lint` | Oxlint over the site's TypeScript, with its correctness, pedantic, performance, and suspicious categories all denied and the Tailwind classes it sets read through `eslint-plugin-better-tailwindcss`, as annotations on the changed line under GitHub Actions, then Stylelint over the site's stylesheets against the baseline `docs/.vitepress/stylelint-suppressions.json` holds at the commit the branch leaves `main` at, failing on any problem past it, and again against the branch's own copy, which it writes afresh and fails on where it shrank uncommitted, each problem an annotation under GitHub Actions through `@csstools/stylelint-formatter-github` |
+| `mise proof` | `site:proof` | Reads the built site and holds every drawing in it to the sheet the build serves beside it, failing where a mark reaches a page the sheet never paints, and holds every utility in the built sheet and every style a page sets to the declared values, failing on a length or a time no `--tm-*` value supplies |
 | `mise scour` | `site:scour` | knip over the site, reporting an unused file, export, or dependency and an import cycle, where `docs/.vitepress/knip.ts` points knip's plugins at the configurations kept under `docs/.vitepress/` and names the face packages only a generated sheet imports |
 | `mise serve` | `site:serve` | The VitePress dev server over `docs/`, which reloads a page as it is edited |
 | | `site:test` | The site's Vitest suite, forwarding any further arguments |

@@ -1,4 +1,7 @@
 {
+    "reportDescriptionlessDisables" : true,
+    "reportInvalidScopeDisables"    : true,
+    "reportNeedlessDisables"        : true,
     "ignoreFiles" : ["lib/rendered/**"],
     "plugins"     : ["stylelint-declaration-strict-value"],
 

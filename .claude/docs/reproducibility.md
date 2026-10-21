@@ -100,6 +100,10 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | VitePress | `.cache/vitepress/` | `cacheDir` in `docs/.vitepress/config.ts` |
 | Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/vitest.config.ts` |
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
+| Playwright's Chromium | `.cache/playwright/browsers/` | `PLAYWRIGHT_BROWSERS_PATH` in the mise `[env]` block |
+| Playwright's results | `.cache/playwright/results/` | `outputDir` in `docs/.vitepress/playwright.config.ts` |
+| The base build `site:compare` reads | `.cache/compare/` | `TIDEMARK_BASE` in `.mise/tasks/site/compare` |
+| The Stylelint baseline of the base commit | `.cache/stylelint/` | `held` in `.mise/tasks/site/lint` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
 | The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/vitest.config.ts` |
