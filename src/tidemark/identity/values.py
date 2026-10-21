@@ -207,12 +207,12 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
 class Scaled(NamedTuple):
     """
-    The field one scale's steps are declared in, beside the unit each step
-    takes.
+    The name the custom properties of the scale a field holds open on,
+    beside the unit each of its steps takes.
     """
 
-    field : str
-    unit  : str
+    name : str
+    unit : str
 
 
 class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -263,13 +263,27 @@ class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     the land beneath the shore.
     """
 
+    weights: dict[str, PositiveInt | PositiveFloat] = {
+        "rail"     : 1,
+        "ring"     : 1.5,
+        "tick"     : 0.75,
+        "tick-top" : 1,
+        "trace"    : 2.5
+    }
+    """
+    The stroke weight in pixels each mark a drawing and a chart both draw
+    takes, under the mark's name, meaning the rail an axis stands on, the
+    ring a marker draws, the short and the long tick of the ladder, and the
+    trace a line draws.
+    """
+
 
 class Surfaces(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The edges and the shadows a surface on the site is drawn with.
     """
 
-    hairline: str = "1px solid var(--tm-rule)"
+    hairline: str = "var(--tm-stroke-1) solid var(--tm-rule)"
     """
     The edge a frame draws.
     """
@@ -285,7 +299,10 @@ class Surfaces(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     The shadow a tile casts while it lifts under the pointer.
     """
 
-    well: str = "inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 1px 0 0 var(--tm-rule)"
+    well: str = (
+        "inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 var(--tm-stroke-1) 0 0 "
+        "var(--tm-rule)"
+    )
     """
     The shadow a card's foot sinks into.
     """
@@ -310,28 +327,28 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     container query as the width of the box the widget sits in.
     """
 
-    leadings: Scale
+    leadings: Annotated[Scale, Scaled("leading", "")]
     """
     The line heights words are set at, as multiples of their size.
     """
 
-    radii: Scale
+    radii: Annotated[Scale, Scaled("radius", "px")]
     """
     The radii in pixels a corner is rounded to.
     """
 
-    sizes: Scale
+    sizes: Annotated[Scale, Scaled("text", "px")]
     """
     The type sizes in pixels words are set at.
     """
 
-    spaces: Scale
+    spaces: Annotated[Scale, Scaled("space", "px")]
     """
     The spacing steps in pixels that set a gap, a padding, a margin, or an
     offset.
     """
 
-    strokes: Scale
+    strokes: Annotated[Scale, Scaled("stroke", "px")]
     """
     The stroke weights in pixels a line is drawn at, whether a mark's
     stroke, a border, an outline, or a ring.
@@ -384,19 +401,6 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The edges and the shadows a surface is drawn with.
     """
 
-    scaled: ClassVar[dict[str, Scaled]] = {
-        "container" : Scaled("containers", "px"),
-        "leading"   : Scaled("leadings", ""),
-        "radius"    : Scaled("radii", "px"),
-        "space"     : Scaled("spaces", "px"),
-        "stroke"    : Scaled("strokes", "px"),
-        "text"      : Scaled("sizes", "px")
-    }
-    """
-    The field holding each scale, under the name its custom properties open
-    on, beside the unit each of its steps takes.
-    """
-
     themed: ClassVar[dict[str, str]] = {
         "border-width"   : "stroke",
         "leading"        : "leading",
@@ -418,6 +422,19 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         Writes the glide as the timing function a stylesheet reads.
         """
         return f"cubic-bezier({', '.join(f'{point:g}' for point in self.glide)})"
+
+    @property
+    def scales(self) -> dict[str, tuple[str, list[float]]]:
+        """
+        Gathers each scale's unit and steps under the name its custom
+        properties open on, as the field holding the scale declares it.
+        """
+        return {
+            scaled.name: (scaled.unit, getattr(self, field))
+            for field, info in type(self).model_fields.items()
+            for scaled in info.metadata
+            if isinstance(scaled, Scaled)
+        }
 
     @property
     def stylesheet(self) -> str:
@@ -444,31 +461,37 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         every default and maps each of Tailwind's theme variables onto the
         custom property holding its value, inline so a utility reads that
         property itself, the bare border, outline, and ring among them,
-        which take the hairline's stroke, and the bare transition, which
-        eases along the glide. A container query reads no custom property,
-        so each container width is written as its value.
+        which take the hairline's stroke, the bare transition, which runs
+        for the fade's duration along the glide, and each mark's weight,
+        under a name no color takes. A container query reads no custom
+        property, so each container width is written as its value.
         """
-        palette = self.palette
-        timed   = dict(self.durations)
-        mapped  = (
-            {f"color-{name}": name for name in [*palette.colors, *palette.roles.every]}
+        scales = self.scales
+        timed  = dict(self.durations)
+        mapped = (
+            {f"color-{name}": name for name in self.palette.properties}
             | {f"dash-{name}": f"dash-{name}" for name in self.shapes.dashes}
             | dict.fromkeys(
                 ["default-border-width", "default-outline-width", "default-ring-width"],
                 "stroke-1"
             )
+            | {"default-transition-duration": "time-fade"}
             | dict.fromkeys(
                 ["default-transition-timing-function", "ease-glide"],
                 "glide"
             )
             | {f"shadow-{name}": name for name in self.surfaces.shadows}
+            | {
+                f"stroke-width-mark-{mark}": f"stroke-{weight:g}"
+                for mark, weight in self.shapes.weights.items()
+            }
             | {f"text-fit-{name}": f"fit-{name}" for name in self.fits}
             | {f"tint-{name}": f"tint-{name}" for name in self.shapes.tints}
             | {f"transition-duration-{name}": f"time-{name}" for name in timed}
             | {
                 f"{key}-{value:g}": f"{scale}-{value:g}"
                 for key, scale in self.themed.items()
-                for value in self.steps(scale)
+                for value in scales[scale][1]
             }
         )
         declared = (
@@ -504,9 +527,9 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return (
             self.palette.properties
             | {
-                f"{scale}-{value:g}": f"{value:g}{scaled.unit}"
-                for scale, scaled in self.scaled.items()
-                for value in self.steps(scale)
+                f"{scale}-{value:g}": f"{value:g}{unit}"
+                for scale, (unit, steps) in self.scales.items()
+                for value in steps
             }
             | dict(self.surfaces)
             | {f"dash-{name}": dash for name, dash in shapes.dashes.items()}
@@ -542,12 +565,15 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             ]
         )
 
-    def steps(self, scale: str) -> list[float]:
+    @model_validator(mode="after")
+    def weighs_declared_strokes(self) -> Self:
         """
-        Reads the steps of the scale whose custom properties open on
-        `scale`.
+        Raises where a mark's weight is a stroke `strokes` does not declare,
+        whose custom property its utility would read.
         """
-        return getattr(self, self.scaled[scale].field)
+        if loose := set(self.shapes.weights.values()) - set(self.strokes):
+            raise ValueError(f"no declared stroke holds {sorted(loose)}")
+        return self
 
 
 def escaped(name: str) -> str:

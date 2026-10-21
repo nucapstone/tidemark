@@ -17,37 +17,37 @@ from matplotlib              import RcParams, cycler
 from matplotlib.font_manager import fontManager
 from pathlib                 import Path
 from pydantic                import BaseModel, Field, HttpUrl, computed_field
-from typing import Literal
+from typing import Literal, Self
 
 from tidemark.identity.schemas import Palette
+from tidemark.identity.values  import Values
 
 
 class Chrome(BaseModel, extra="forbid", frozen=True):
     """
-    The width of each mark the site's drawings set, in points on a chart one
-    plate wide, which is one unit on a drawing. Each field is named for the
-    mark `docs/.vitepress/lib/shared/drawing/paint.css` sets the same stroke
-    on, meaning the rail an axis stands on, the ring a marker draws, the
-    short and the long tick of the ladder, and the trace a line draws.
+    The width of each mark the site's drawings set, in points on a chart
+    one plate wide, which is one unit on a drawing, meaning the rail an axis
+    stands on, the ring a marker draws, the short and the long tick of the
+    ladder, and the trace a line draws.
     """
 
-    rail     : float = 1.0
-    ring     : float = 1.5
-    tick     : float = 0.75
-    tick_top : float = 1.0
-    trace    : float = 2.5
+    rail     : float
+    ring     : float
+    tick     : float
+    tick_top : float
+    trace    : float
 
-    @property
-    def marks(self) -> dict[str, float]:
+    @classmethod
+    def shipped(cls) -> Self:
         """
-        Renames each field for the mark `paint.css` sets its stroke on, an
-        underscore written as a hyphen, which is how `repo:audit` holds the
-        two together.
-
-        Returns:
-            Each width under its mark's name, as in `tick-top`.
+        Reads each width from the weight `Values.shipped()` declares for the
+        mark of the same name, an underscore written as a hyphen, which is
+        the weight `paint.css` strokes the mark at as well.
         """
-        return {name.replace("_", "-"): width for name, width in self}
+        weights = Values.shipped().shapes.weights
+        return cls(
+            **{name: weights[name.replace("_", "-")] for name in cls.model_fields}
+        )
 
 
 class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -229,7 +229,7 @@ class Theme(BaseModel, extra="forbid", frozen=True):
     points wide and tall, the width of a drawing's plate.
     """
 
-    chrome  : Chrome              = Field(default_factory=Chrome)
+    chrome  : Chrome              = Field(default_factory=Chrome.shipped)
     faces   : Faces               = Field(default_factory=Faces)
     palette : Palette             = Field(default_factory=Palette.shipped)
     plate   : tuple[float, float] = (960.0, 540.0)

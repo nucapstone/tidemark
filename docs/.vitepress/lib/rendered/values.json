@@ -52,7 +52,6 @@
         "celadon-text"   : "light-dark(var(--tm-celadon-deep), var(--tm-celadon))",
         "chambray"       : "#7db3e0",
         "cited"          : "light-dark(var(--tm-toronto-night), var(--tm-ground))",
-        "container-460"  : "460px",
         "dark"           : "#1a1a1a",
         "dark-lift"      : "#232323",
         "dark-sink"      : "#0e0e0e",
@@ -72,7 +71,7 @@
         "ground"         : "#f2f1ee",
         "ground-lift"    : "#f8f8f6",
         "grown"          : "1.32",
-        "hairline"       : "1px solid var(--tm-rule)",
+        "hairline"       : "var(--tm-stroke-1) solid var(--tm-rule)",
         "half"           : "0.2",
         "heath"          : "#c08597",
         "ink"            : "light-dark(var(--tm-dark), var(--tm-ground))",
@@ -195,16 +194,19 @@
         "ube-lift"      : "#9e97d5",
         "ube-shown"     : "light-dark(var(--tm-ube-ink), var(--tm-ube-lift))",
         "ube-text"      : "light-dark(var(--tm-ube-ink), var(--tm-ube-lift))",
-        "well": "inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 1px 0 0 var(--tm-rule)"
+
+        "well":
+            "inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 var(--tm-stroke-1) 0 0 var(--tm-rule)"
     },
 
     "radii": [1, 2, 3, 4, 5, 6, 8, 10, 12],
 
     "shapes": {
-        "grown"  : 1.32,
-        "half"   : 0.2,
-        "mark"   : 18,
-        "dashes" : {
+        "grown" : 1.32,
+        "half"  : 0.2,
+        "mark"  : 18,
+
+        "dashes": {
             "bench"   : "2 3",
             "datum"   : "8 5",
             "dotted"  : "1.5 3.5",
@@ -212,7 +214,16 @@
             "track"   : "2 7",
             "unknown" : "5 4"
         },
-        "tints"  : {"band": 24, "card": 16, "land": 38}
+
+        "tints": {"band": 24, "card": 16, "land": 38},
+
+        "weights": {
+            "rail"     : 1,
+            "ring"     : 1.5,
+            "tick"     : 0.75,
+            "tick-top" : 1,
+            "trace"    : 2.5
+        }
     },
 
     "sizes"  : [11, 11.5, 12, 13, 14, 15, 16, 20, 21, 24, 27],
@@ -225,9 +236,10 @@
     ],
 
     "surfaces": {
-        "hairline" : "1px solid var(--tm-rule)",
+        "hairline" : "var(--tm-stroke-1) solid var(--tm-rule)",
         "lift"     : "0 18px 38px -22px rgb(0 0 0 / 0.55)",
         "rise"     : "0 10px 22px -16px rgb(0 0 0 / 0.5)",
-        "well": "inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 1px 0 0 var(--tm-rule)"
+        "well"     :
+            "inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 var(--tm-stroke-1) 0 0 var(--tm-rule)"
     }
 }

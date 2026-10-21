@@ -112,13 +112,11 @@ class ParityCheck(Check):
     declares it, since shields.io takes that color as a hex the README
     spells out.
 
-    Each width the chart theme's `Chrome` record declares is compared with
-    the stroke `paint.css` gives the mark it is named for, and the theme's
-    plate width with the width `schemas.ts` gives a drawing's plate, because
-    the theme writes those numbers in Python where the drawings write them
-    in TypeScript. The runner image each job names is compared with the
-    first job's across every workflow, and each third-party action's pin
-    with the pin its first workflow step names.
+    The chart theme's plate width is compared with the width `schemas.ts`
+    gives a drawing's plate, because the theme writes that number in Python
+    where the drawings write it in TypeScript. The runner image each job
+    names is compared with the first job's across every workflow, and each
+    third-party action's pin with the pin its first workflow step names.
     """
 
     @property
@@ -350,9 +348,27 @@ class ParityCheck(Check):
             *self.actions,
             *self.badges,
             *self.faces,
-            *self.runners,
-            *self.widths
+            self.plate,
+            *self.runners
         ]
+
+    @property
+    def plate(self) -> Parity:
+        """
+        Pairs the chart theme's plate width with the width `schemas.ts`
+        gives a drawing's plate.
+        """
+        return Parity(
+            label = "src/tidemark/figures/theme.py plate width ↔ schemas.ts PLATE "
+            "width",
+            left  = f"{Theme().plate[0]:g}",
+            right = self.extract(
+                message = "schemas.ts declares no PLATE width",
+                pattern = r"(?s)PLATE: Plate = \{.*?\n  width\s*: (\d+)",
+                text = self.tree.read("docs/.vitepress/lib/shared/drawing/schemas.ts")
+            ),
+            subject = "plate width"
+        )
 
     @property
     def readme(self) -> str:
@@ -390,46 +406,6 @@ class ParityCheck(Check):
         Reads every package `docs/package.json` pins for the site.
         """
         return self.tree.parsed("docs/package.json")["devDependencies"]
-
-    @property
-    def widths(self) -> list[Parity]:
-        """
-        Pairs each width the chart theme's `Chrome` record declares with the
-        stroke `paint.css` gives the mark it is named for, and the theme's
-        plate width with the width `schemas.ts` gives a drawing's plate.
-        """
-        theme = Theme()
-        paint = self.tree.read("docs/.vitepress/lib/shared/drawing/paint.css")
-
-        return [
-            *(
-                Parity(
-                    label = f"src/tidemark/figures/theme.py Chrome {mark} ↔ paint.css "
-                    f"{mark}",
-                    left  = f"{width:g}",
-                    right = self.extract(
-                        message = f"paint.css gives the {mark} mark no width",
-                        pattern = rf"(?m)^@utility tr-{mark} [^}}]*?stroke-([\d.]+)",
-                        text    = paint
-                    ),
-                    subject = f"{mark} width"
-                )
-                for mark, width in theme.chrome.marks.items()
-            ),
-            Parity(
-                label = "src/tidemark/figures/theme.py plate width ↔ schemas.ts PLATE "
-                "width",
-                left  = f"{theme.plate[0]:g}",
-                right = self.extract(
-                    message = "schemas.ts declares no PLATE width",
-                    pattern = r"(?s)PLATE: Plate = \{.*?\n  width\s*: (\d+)",
-                    text    = self.tree.read(
-                        "docs/.vitepress/lib/shared/drawing/schemas.ts"
-                    )
-                ),
-                subject = "plate width"
-            )
-        ]
 
     @staticmethod
     def exact(pin: requirements.Requirement) -> bool:

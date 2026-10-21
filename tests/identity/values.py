@@ -1,11 +1,11 @@
 """
 Pins what the design values guarantee, meaning that each scale's custom
-properties carry the step they are named for in its unit, that a scale
-out of order is refused, that a type size shrinking with its box reads a
-declared size, that the site's stylesheet declares every value and takes
-each duration to a millisecond for a reader who prefers reduced motion, and
-that the theme Tailwind builds from clears every default and reads only the
-properties the stylesheet declares.
+properties carry the step they are named for in its unit, that a scale out
+of order is refused, that a type size shrinking with its box and a mark's
+weight each read a declared step, that the site's stylesheet declares every
+value and takes each duration to a millisecond for a reader who prefers
+reduced motion, and that the theme Tailwind builds from clears every default
+and reads only the properties the stylesheet declares.
 """
 
 from pydantic import ValidationError
@@ -33,7 +33,6 @@ def theme() -> str:
         param("text-11.5", "11.5px", id="fractional-size"),
         param("leading-1.25", "1.25", id="unitless-leading"),
         param("radius-5", "5px", id="radius"),
-        param("container-460", "460px", id="container"),
         param("time-fade", "200ms", id="duration"),
         param("pause-key", "150ms", id="pause"),
         param("dash-datum", "8 5", id="dash"),
@@ -42,7 +41,7 @@ def theme() -> str:
         param("glide", "cubic-bezier(0.32, 0.72, 0, 1)", id="glide"),
         param("fit-sample", "min(var(--tm-text-27), 4.6cqi)", id="fitted-size"),
         param("formula", "1.21em", id="formula"),
-        param("hairline", "1px solid var(--tm-rule)", id="surface"),
+        param("hairline", "var(--tm-stroke-1) solid var(--tm-rule)", id="surface"),
         param("toronto", "#5069ad", id="palette-color")
     ]
 )
@@ -95,6 +94,17 @@ def test_a_fitted_size_no_size_declares_is_refused():
         )
 
 
+def test_a_mark_weighed_at_no_declared_stroke_is_refused():
+    """
+    Asserts a mark whose weight is a stroke `strokes` does not declare is
+    refused, since its utility would read nothing.
+    """
+    shapes = SHIPPED.shapes.model_copy(update={"weights": {"trace": 2.6}})
+
+    with raises(ValidationError, match=r"no declared stroke holds \[2\.6\]"):
+        Values(**SHIPPED.model_dump(exclude={"properties"}) | {"shapes": shapes})
+
+
 @mark.parametrize("model", [Durations, Pauses])
 def test_a_time_of_nothing_is_refused(model: type[Durations | Pauses]):
     """
@@ -145,7 +155,13 @@ def test_reduced_motion_takes_every_duration_to_a_millisecond_and_keeps_every_pa
         param("stroke-width-1\\.75", "var(--tm-stroke-1\\.75)", id="stroke"),
         param("ring-width-1", "var(--tm-stroke-1)", id="ring-from-strokes"),
         param("default-border-width", "var(--tm-stroke-1)", id="bare-border"),
+        param("stroke-width-mark-trace", "var(--tm-stroke-2\\.5)", id="mark-weight"),
         param("transition-duration-fade", "var(--tm-time-fade)", id="duration"),
+        param(
+            "default-transition-duration",
+            "var(--tm-time-fade)",
+            id = "bare-duration"
+        ),
         param("ease-glide", "var(--tm-glide)", id="glide"),
         param(
             "default-transition-timing-function",

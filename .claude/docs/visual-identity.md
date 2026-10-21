@@ -124,7 +124,7 @@ On a terminal 60 columns wide or wider, a ledger keeps each name and each count 
 
 ## Declared Values
 
-Beside the palette, `Values.shipped()` in `tidemark.identity.values` declares every other value the site and the charts read, meaning the type sizes, the spacing steps, the radii, the stroke weights, and the leadings, the surfaces a frame and a raised card draw, the glide with every duration and pause, and the shape language's dashes and tints. Each step of a scale is named for the value it holds, so a utility reads as the size it sets (*`text-27`, `gap-12`, `stroke-1.75`*), and `docs:render` writes every value as a `--tm-*` custom property beside the theme Tailwind builds its utilities from. A literal a legacy sheet still carries stays under the Stylelint baseline until the widget around it moves onto utilities, whereas `site:lint` and `site:proof` refuse a new one.
+Beside the palette, `Values.shipped()` in `tidemark.identity.values` declares every other value the site and the charts read, meaning the type sizes, the spacing steps, the radii, the stroke weights, and the leadings, the surfaces a frame and a raised card draw, the glide with every duration and pause, and the shape language's dashes, tints, and the weight each mark a drawing and a chart share is stroked at. Each step of a scale is named for the value it holds, so a utility reads as the size it sets (*`text-27`, `gap-12`, `stroke-1.75`*), and `docs:render` writes every value as a `--tm-*` custom property beside the theme Tailwind builds its utilities from. A literal a legacy sheet still carries stays under the Stylelint baseline until the widget around it moves onto utilities, whereas `site:lint` and `site:proof` refuse a new one.
 
 ## Tagline and Byline
 

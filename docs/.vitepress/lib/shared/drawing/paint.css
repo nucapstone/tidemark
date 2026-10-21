@@ -139,14 +139,14 @@
 
 @utility tr-pin { @apply stroke-leg stroke-1 fill-accent; }
 
-@utility tr-rail { @apply pen-faint stroke-1; }
+@utility tr-rail { @apply pen-faint stroke-mark-rail; }
 
 @utility tr-reach {
   fill   : transparent;
   stroke : none;
 }
 
-@utility tr-ring { @apply pen-pulse stroke-1.5; }
+@utility tr-ring { @apply pen-pulse stroke-mark-ring; }
 
 @utility tr-sea {
   @apply solid-trace;
@@ -171,14 +171,14 @@
 
 @utility tr-target { @apply stroke-accent stroke-1.75 fill-ground; }
 
-@utility tr-tick { @apply pen-sand stroke-0.75; }
+@utility tr-tick { @apply pen-sand stroke-mark-tick; }
 
 @utility tr-tick-mid { @apply pen-sand stroke-1; }
 
-@utility tr-tick-top { @apply pen-sand stroke-1; }
+@utility tr-tick-top { @apply pen-sand stroke-mark-tick-top; }
 
 @utility tr-trace {
-  @apply pen-trace stroke-2.5;
+  @apply pen-trace stroke-mark-trace;
   stroke-linecap  : round;
   stroke-linejoin : round;
 }

@@ -64,11 +64,17 @@
   --default-border-width: var(--tm-stroke-1);
   --default-outline-width: var(--tm-stroke-1);
   --default-ring-width: var(--tm-stroke-1);
+  --default-transition-duration: var(--tm-time-fade);
   --default-transition-timing-function: var(--tm-glide);
   --ease-glide: var(--tm-glide);
   --shadow-lift: var(--tm-lift);
   --shadow-rise: var(--tm-rise);
   --shadow-well: var(--tm-well);
+  --stroke-width-mark-rail: var(--tm-stroke-1);
+  --stroke-width-mark-ring: var(--tm-stroke-1\.5);
+  --stroke-width-mark-tick: var(--tm-stroke-0\.75);
+  --stroke-width-mark-tick-top: var(--tm-stroke-1);
+  --stroke-width-mark-trace: var(--tm-stroke-2\.5);
   --text-fit-sample: var(--tm-fit-sample);
   --tint-band: var(--tm-tint-band);
   --tint-card: var(--tm-tint-card);
