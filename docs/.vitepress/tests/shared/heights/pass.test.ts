@@ -31,6 +31,11 @@ describe('the pass the widget draws', () => {
     expect(pass.SAMPLES.every(sample => sample.distance <= pass.PASS.radius)).toBe(true)
   })
 
+  it('leaves out every sample over land, and offers no switch for it', () => {
+    expect(pass.SAMPLES.some(sample => sample.surface === 'land')).toBe(false)
+    expect(pass.SURFACES).not.toContain('land')
+  })
+
   it('reaches each cell at most half a pixel toward each neighbor on its line', () => {
     const reaches = pass.SAMPLES.flatMap(sample => [sample.left, sample.right])
     expect(Math.min(...reaches)).toBeGreaterThan(0)
