@@ -42,7 +42,8 @@ interface Cartouche {
  * margin. The neatline's inner rule, its ticks, and the cartouche's inner rule
  * are struck `weight` wide. The wordmark's ink stands `ink` wide from its top
  * left at `wordmark`, the tagline `tagline.size` pixels tall standing
- * `tagline.under` below it and `tagline.indent` in from its left edge.
+ * `tagline.under` below the foot of the wordmark's own box, past the streaks
+ * beneath its monogram, and `tagline.indent` in from the ink's left edge.
  */
 export interface Chart {
   arm       : number
@@ -67,17 +68,15 @@ export interface Chart {
 
 /**
  * The section card's night, its horizon `horizon` down the card and the light
- * the monogram makes there standing `mark` wide, sunk `sunk` of its height
- * below the horizon, glowing out to `glow.radius` at `glow.strength`. The halo
- * rises round a middle `rise` of the mark's height above the horizon, its
- * luminous ring at `ring` and its fine ring at `inner`, lettered `rim` past
- * the fine ring in capitals `letters.size` pixels tall, `letters.tracking` of
- * that size apart, round no more than `sweep` degrees, `gap` past each end of
- * which a dot `dot` across stands. The stars fall `stars.count` from the seed
- * `stars.seed`, clear of each box in `clear`. The light's reflection spreads
- * `shimmer.reach` of its full width from the seed `shimmer.seed`, and the
- * ring's echo, flattened to `echo.squash` and laid at `echo.opacity`, reaches
- * `echo.depth` below the horizon. The title sets `title.width` wide from
+ * the monogram makes there standing `mark` wide, glowing out to `glow.radius`
+ * at `glow.strength`. The halo rises round a middle `rise` of the monogram's
+ * height above the horizon, its luminous ring at `ring` and its fine ring at
+ * `inner`, lettered `rim` past the fine ring in capitals `letters.size` pixels
+ * tall, `letters.tracking` of that size apart, round no more than `sweep`
+ * degrees, `gap` past each end of which a dot `dot` across stands. The stars
+ * fall `stars.count` from the seed `stars.seed`, clear of each box in
+ * `clear`. The monogram's own horizon and the streaks beneath it come from the
+ * drawing `docs:render` writes. The title sets `title.width` wide from
  * `title.max` down to `title.min` pixels in no more than `title.most` lines,
  * from `title.top` down to `title.above` over the ring, under the breadcrumb
  * `crumb.size` pixels tall between rules `crumb.rule` long, standing
@@ -87,7 +86,6 @@ export interface Halo {
   clear   : readonly Box[]
   crumb   : { gap: number, rule: number, size: number }
   dot     : number
-  echo    : { depth: number, opacity: number, squash: number }
   gap     : number
   glow    : { radius: number, strength: number }
   horizon : number
@@ -97,9 +95,7 @@ export interface Halo {
   rim     : number
   ring    : number
   rise    : number
-  shimmer : { reach: number, seed: number }
   stars   : { count: number, seed: number }
-  sunk    : number
   sweep   : number
   title   : Fitting & { above: number, top: number }
 }
@@ -147,7 +143,7 @@ export const PREVIEW: Preview = {
     inset     : 30,
     label     : 14,
     shift     : [62, 42],
-    tagline   : { indent: 2, size: 31, under: 24 },
+    tagline   : { indent: 2, size: 31, under: 3 },
     tick      : 10,
     weight    : 1.4,
     wordmark  : [412, 344],
@@ -172,7 +168,6 @@ export const PREVIEW: Preview = {
     clear   : [[250, 20, 700, 280], [380, 280, 440, 206]],
     crumb   : { gap: 20, rule: 40, size: 20 },
     dot     : 2.8,
-    echo    : { depth: 70, opacity: 0.28, squash: 0.55 },
     gap     : 14,
     glow    : { radius: 470, strength: 0.34 },
     horizon : 486,
@@ -182,9 +177,7 @@ export const PREVIEW: Preview = {
     rim     : 10,
     ring    : 150,
     rise    : 0.32,
-    shimmer : { reach: 0.9, seed: 23 },
     stars   : { count: 96, seed: 7 },
-    sunk    : 0.82,
     sweep   : 150,
     title   : { above: 30, max: 92, min: 60, most: 2, top: 22, width: 590 }
   }

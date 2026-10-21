@@ -19,7 +19,7 @@ type Path = emblems.EmblemPath
  * and the grip resizing it, and each mark as the page draws it.
  */
 interface Holding {
-  drawn  : Readonly<Record<Path, ShallowRef<SVGSVGElement | undefined>>>
+  drawn  : Readonly<Record<Path, ShallowRef<HTMLImageElement | undefined>>>
   grips  : Readonly<Record<Path, Grip>>
   held   : Ref<Path>
   peeked : Ref<Path | undefined>
@@ -44,7 +44,7 @@ interface Spot {
 function atRest(): Holding {
   const sizes = reactive(emblems.eachMark(path => emblems.SIZES[path].shown))
   return {
-    drawn  : emblems.eachMark(() => shallowRef<SVGSVGElement>()),
+    drawn  : emblems.eachMark(() => shallowRef<HTMLImageElement>()),
     grips  : emblems.eachMark(path => gripOn(path, toRef(sizes, path))),
     held   : ref(emblems.PATHS[0]!),
     peeked : ref(),
@@ -84,22 +84,22 @@ function handle({ grips, held, sizes }: Holding): VNode[] {
 }
 
 /**
- * One mark drawn in the scene at its size, which a reader picks by clicking it
- * and marks by pointing at it.
+ * One mark set in the scene at its size as its file draws it, which a reader
+ * picks by clicking it and marks by pointing at it.
  */
 function mark(path: Path, { drawn, held, peeked, sizes }: Holding): VNode[] {
   const kept = path === held.value
-  return [h('svg', {
+  return [h('img', {
+    'alt'          : '',
     'aria-hidden'  : 'true',
     class          : ['tm-emblems-mark', { 'tm-emblems-dim': !kept, 'tm-emblems-held': kept }],
     'data-peeked'  : path === peeked.value ? '' : undefined,
-    innerHTML      : emblems.DRAWN[path].inked,
     onClick        : () => { held.value = path },
     onPointerenter : () => { peeked.value = path },
     onPointerleave : () => { peeked.value = undefined },
     ref            : drawn[path],
-    style          : { [emblems.SIZES[path].side]: `${sizes[path]}px` },
-    viewBox        : emblems.DRAWN[path].viewBox
+    src            : emblems.SOURCES[path],
+    style          : { [emblems.SIZES[path].side]: `${sizes[path]}px` }
   })]
 }
 
@@ -135,9 +135,9 @@ function resets({ held, sizes }: Holding): VNode {
 }
 
 /**
- * A browser window drawn as a scene, with the favicon on its tab, the logo in
- * its navigation bar, and the title on its page, the window reading as one
- * picture.
+ * A browser window drawn as a scene, with the favicon on its tab, the touch
+ * icon among its favorites, the logo in its navigation bar, and the title on
+ * its page, the window reading as one picture.
  */
 const scene = (holding: Holding): VNode => h(BrowserWindow, {
   'aria-label' : 'A browser window showing each mark where the site sets it',
@@ -145,7 +145,8 @@ const scene = (holding: Holding): VNode => h(BrowserWindow, {
 }, {
   icon  : () => mark('docs/public/favicon.svg', holding),
   logo  : () => mark('docs/assets/logo.svg', holding),
-  title : () => mark('docs/assets/title.svg', holding)
+  title : () => mark('docs/assets/title.svg', holding),
+  touch : () => mark('docs/assets/touch.svg', holding)
 })
 
 /**

@@ -24,7 +24,7 @@ These project instructions describe what *Tidemark* is, the hard rules every ses
 |---|---|---|
 | Research code, tests, figures, the site, the infrastructure | The repository | *As issues land* |
 | Material the course asks for, the checkin cadence, the roles conversation | The parent-level `docs/class/` | *Only when the instructor asks, as an issue carrying the `🐟 classroom` label* |
-| The monogram source, the Young Serif file, and the script that renders the marks | The parent-level `docs/identity/` | *Never as themselves, only as the SVG files they render under the repository's `docs/assets/`, whereas the faces a chart is drawn in ship with the package under `src/tidemark/figures/fonts/` beside their licenses* |
+| The traced monogram as it was supplied | The parent-level `docs/identity/` | *Never as itself, only as the cut outline `src/tidemark/identity/monogram.svg`, which `tidemark.identity.marks` draws every mark from and `docs:render` writes under `docs/assets/` and `docs/public/`, whereas the faces a chart and the title are set in ship with the package under `src/tidemark/figures/fonts/` beside their licenses* |
 | The PDF of each study in the repository's `docs/references.bib` | The parent-level `docs/papers/`, named for the study's key, and removed when the study leaves the bibliography | *Never, since that entry's DOI resolves to the publisher's page* |
 | The source of the board a session publishes for each visual decision, per `.claude/docs/docs-site.md` → A Board of Takes | The parent-level `docs/boards/` | *Never as itself, only as the take the user picks, built into the page or the widget it shapes* |
 
@@ -302,7 +302,7 @@ tidemark/
 ├── docs/
 │   ├── unfiled/                  Issue specs staged for the user's review before /file files them
 │   ├── papers/                   The PDF of each study in the bibliography, named for its BibTeX key
-│   ├── identity/                 The monogram source, the Young Serif file, and the script that renders the marks
+│   ├── identity/                 The traced monogram the cut outline under src/tidemark/identity/ comes from
 │   ├── boards/                   The source of the board a session publishes for each visual decision
 │   └── class/                    Class-facilitative material that never enters the repository
 └── worktrees/
@@ -470,7 +470,7 @@ Each worktree is the repository:
 │   │                             (tsconfig.json · vitest.config.ts · knip.ts · .oxlintrc.json ·
 │   │                             .stylelintrc.json · stylelint-suppressions.json · .size-limit.json
 │   │                             · playwright.config.ts)
-│   ├── assets/                   logo.svg, title.svg, and badges/ (python · coverage · docs)
+│   ├── assets/                   logo.svg, title.svg, touch.svg, and badges/ (python · coverage · docs)
 │   └── public/                   favicon.svg beside the generated coverage.json and
 │                                 coverage-history.json, each copied verbatim to the root of the
 │                                 deployment
@@ -530,7 +530,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | **Alias** | **Task** | **What It Does** |
 |---|---|---|
 | `mise audit` | `repo:audit` | Pin parity, the label registry and its colors, the marks' fills, the ruleset gate, manifest hygiene, task validity, and an exact sync on every `uv run` a task or a script under `.mise/bin/` invokes, locked against `uv.lock` or read from a script's inline metadata |
-| `mise bump` | `repo:bump` | Moves `[project].version` to the next minor release through `uv version --bump minor`, which writes the same version into `uv.lock` and reinstalls the package |
+| `mise bump` | `repo:bump` | Moves `[project].version` to the next minor release through `uv version --bump minor`, to the next major release under `-- --major`, or to the next patch release under `-- --patch`, each writing the same version into `uv.lock` and reinstalling the package |
 | `mise collect` | `py:collect` | Prints the name of every test the suite collects in sorted order, a list the build records before each round and compares against afterward, forwarding any further arguments to `pytest` |
 | `mise cover` | `py:cover` | The suite under coverage, failing below the 95% `fail_under` threshold, writing the HTML report and the JSON summary under `.cache/coverage/py`, and forwarding any further arguments |
 | `mise format` | `py:format` | `prose format` over the paths `py:lint` reads, forwarding flags such as `--diff` |
@@ -569,7 +569,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `gha:lint` | zizmor over the workflows and the composite action under `.github/`, failing on any finding, as annotations under GitHub Actions, and running its online audits wherever `GH_TOKEN`, `GITHUB_TOKEN`, or `ZIZMOR_GITHUB_TOKEN` holds a token, as the step running each `🌊 CI` row's command sets the last |
 | | `gha:reuse` | Unpacks each named coverage report a run of the deployed tree attached into a directory named for the report under `--into`, and emits each report's address as a workflow step output named for it. The runs it reads are the newest of each workflow on the head of the pull request that merged `COMMIT`, wherever that run succeeded on the same tree |
 | | `gha:place` | Places every open issue and pull request that carries no milestone in the one open milestone, and under `-- --dry-run` prints each one and places none |
-| | `gha:roll` | Publishes the draft of the open milestone of the lowest version, opens the next minor release's milestone due a week after it or on the date `-- --due` gives, moves every open issue and pull request into it, and closes the released milestone, each milestone taking the description in the file `--opening` or `--closing` names once `drafts:lint` passes it. A file not yet written is written from the released milestone's description and the run sends nothing, a run that stopped partway finishes on the next, and under `-- --dry-run` it prints those changes and sends none |
+| | `gha:roll` | Publishes the draft of the open milestone of the lowest version, opens the next minor release's milestone, or the one `-- --next` names for a later release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one or on the date `-- --due` gives, moves every open issue and pull request into it, and closes the released milestone, each milestone taking the description in the file `--opening` or `--closing` names once `drafts:lint` passes it. A file not yet written is written from the released milestone's description and the run sends nothing, a run that stopped partway finishes on the next, and under `-- --dry-run` it prints those changes and sends none |
 | | `gha:sync:labels`, `gha:sync:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |
 | | `hooks:sweep` | Clears the scratch one issue's sessions left under `/tmp` whatever its age, keeping an entry still in use or one a spec under the parent-level `docs/unfiled/` names, declared inline in `.mise/config.toml` and run by `/cleanup` once the issue's pull request merges |

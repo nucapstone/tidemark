@@ -1,7 +1,7 @@
 import { type ResvgRenderOptions, renderAsync } from '@resvg/resvg-js'
 import satori                                   from 'satori'
 
-import { PALETTE }                   from '../palette.ts'
+import { EMBLEMS, PALETTE }          from '../palette.ts'
 import { SITE_TITLE }                from '../site/constants.ts'
 import { baseCard }                  from './chart.ts'
 import { inked }                     from './elements.ts'
@@ -68,14 +68,17 @@ export const rasterized = async (svg: string, options: ResvgRenderOptions = {}):
   (await renderAsync(svg, { ...RENDERING, ...options })).asPng()
 
 /**
- * The touch icon, the monogram in Cararra centered on a square of Toronto,
- * `PREVIEW.icon` pixels a side.
+ * The touch icon, the monogram alone in Cararra centered on a square of
+ * Toronto, drawn from `touch.svg` in the colors the palette fills each of its
+ * classes with, `PREVIEW.icon` pixels a side.
  *
  * Args:
  *   kit: The marks the icon is drawn from.
  */
-export const touchIcon = (kit: Kit): Promise<Buffer> =>
-  rasterized(inked(kit.marks['docs/public/favicon.svg'], { m: PALETTE.ground }), {
-    background : PALETTE.toronto,
-    fitTo      : { mode: 'width', value: PREVIEW.icon }
-  })
+export function touchIcon(kit: Kit): Promise<Buffer> {
+  const path  = 'docs/assets/touch.svg'
+  const fills = Object.fromEntries(
+    Object.entries(EMBLEMS[path].fills).map(([name, color]) => [name, PALETTE[color]])
+  )
+  return rasterized(inked(kit.marks[path], fills), { fitTo: { mode: 'width', value: PREVIEW.icon } })
+}

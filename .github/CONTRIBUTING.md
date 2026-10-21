@@ -162,7 +162,7 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | **Row** | **Local Alias** | **What It Checks** |
 |---|---|---|
 | `🪝 Lockfile` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `docs/bun.lock`, and the lockfile beside each task script that declares its own dependencies match their manifests, and no published advisory names a version `uv.lock`, a task script's lockfile, or `docs/bun.lock` pins |
-| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the summary templates, the task tree, the flags that hold every install to its lockfile, and every region `docs:render` writes from the declaration it mirrors, each check a class under `src/tidemark/repo/` |
+| `🦈 Audit` | `mise audit` | The pins, the citation and the license against the manifest, the label registry, the workflow gates, the action manifests, the summary templates, the task tree, the flags that hold every install to its lockfile, and every region and file `docs:render` writes from the declaration it mirrors, each check a class under `src/tidemark/repo/` |
 | `🪻 Prose` | `mise lint` | The formatter reports no rewrite and no lint finding, each one an annotation on the pull request |
 | `🤿 Suite` | `mise cover` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml`, with the HTML report attached to the run as `python-coverage` |
 | `🗝️ Workflows` | `mise run gha:lint` | zizmor reports no finding in a workflow or in the composite action under `.github/`, each one an annotation on the pull request |
@@ -208,9 +208,9 @@ The dev server reads the pages under `docs/pages/` directly, so a page shows its
 A release ships once a week ahead of the Thursday class and carries whatever merged since the last one. The version lives in `pyproject.toml`, and `mise bump` moves it to the next minor release (*`0.1.0`, then `0.2.0`*) at the start of each week. That change merges before any other, so the draft for the week's release exists before the first of the week's changes lands, and its notes list each pull request as it merges.
 
 1. Take the bump issue from the open milestone, titled for the version it moves to, and create its branch from the issue's Development section or through `gh issue develop <N> --base main --name <N>/version-bump`, which links the pull request to the issue so its merge closes it (*`63/version-bump`*).
-2. Run `mise bump`, then `mise verify`. `mise bump` moves `[project].version` in `pyproject.toml` to the next minor release and writes the same version into `uv.lock`.
+2. Run `mise bump`, then `mise verify`. `mise bump` moves `[project].version` in `pyproject.toml` to the next minor release and writes the same version into `uv.lock`, whereas `mise bump -- --major` moves it to the next major release (*`0.5.0` to `1.0.0`*) and `mise bump -- --patch` to the next patch release (*`1.0.0` to `1.0.1`*).
 3. Commit the bump as `chore(build): bump version to <version>`, open the pull request under the issue's title with the `⛵ tooling` label and the fixed body at `.claude/skills/deliver/bump.md`, and squash-merge it ahead of every other pull request that week. Every merge to `main` then fires the `🌊 Draft` workflow, which creates or refreshes the week's draft as `.claude/docs/ci.md` → The Draft on Every Merge sets out.
-4. On release day, `mise run gha:roll` publishes the draft and rolls the milestones over, a write to GitHub made through the steps `.claude/docs/release.md` → Shipping the Release sets out.
+4. On release day, `mise run gha:roll` publishes the draft and rolls the milestones over into the next minor release's milestone, or into the one `-- --next <title>` names, a major and a minor version (*`1.0` after `0.5`*) or one with a patch as well (*`1.0.1` after `1.0`*), refusing a title of any other form or one naming no later version than the released one. The rollover writes to GitHub, so it runs through the steps `.claude/docs/release.md` → Shipping the Release sets out.
 
 A fix merged mid-week ships in that week's release, because the version on `main` already names that release from the moment the bump merges.
 
@@ -220,7 +220,7 @@ A fix merged mid-week ships in that week's release, because the version on `main
 | Version | Bare semver in `[project].version`, with no `v` prefix and no pre-release suffix, so the `uv` and PEP 440 spellings coincide |
 | Pull request | `[N]` and the bump issue's title, labeled `⛵ tooling` |
 | Tag | Landed by publishing the draft, never pushed by hand, and kept by the tag ruleset from moving or being deleted |
-| Milestone | Named for the minor line (*`0.2`*), one open at a time, due on the Thursday its release ships |
+| Milestone | Named for the minor line (*`0.2`*) or for a patch release (*`1.0.1`*), one open at a time, due on the Thursday its release ships |
 | Release | Titled with the bare version and published as the draft stands, its notes the generated list alone, with no file attached, since a reader reproduces the work from a clone |
 
 ---

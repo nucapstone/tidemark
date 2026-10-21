@@ -60,6 +60,13 @@ export function inked(drawn: svg.Drawn, fills: Readonly<Record<string, string>>)
 }
 
 /**
+ * The fills a mark takes where its monogram and its water stand in one `hue`,
+ * the glints taken 55 percent of the way toward the card's ink.
+ */
+export const fillsIn = (hue: string): Record<'g' | 'h' | 'm' | 'r', string> =>
+  ({ g: mix(hue, TONES.ink, 0.45), h: hue, m: hue, r: hue })
+
+/**
  * A mark as an image `width` pixels wide, redrawn in the colors `fills` gives
  * each class it paints.
  */
