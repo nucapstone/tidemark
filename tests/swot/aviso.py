@@ -2,13 +2,16 @@
 Pins the records a fetch of AVISO's SWOT Level 3 Unsmoothed product reads
 and keeps, covering which passes the THREDDS catalog listing keeps, the
 run of lines a pass keeps, what a part holds as the product stores it, the
-samples a part holds, and what `tidemark fetch swot l3` prints.
+samples a part holds, the seed of each pass a release carries, and what
+`tidemark fetch swot l3` prints.
 """
 
 from collections.abc      import Iterator, Sequence
 from common.cli           import invoke
 from common.granules      import ledger
+from common.releases      import Releasing, tarred
 from common.services      import Answered
+from datetime             import UTC, datetime
 from numpy                import arange, array, asarray, full, int32, repeat, tile, uint8
 from pathlib              import Path
 from polars               import read_parquet
@@ -16,6 +19,7 @@ from pydap.model          import BaseType, DatasetType
 from pydap.responses.dds  import DDSResponse
 from pydap.responses.dods import DODSResponse
 from pytest               import MonkeyPatch, approx, fixture, mark
+from pytest_subprocess    import FakeProcess
 from re            import findall
 from requests      import ConnectionError as Unreachable
 from threading     import Event
@@ -24,7 +28,8 @@ from xarray        import open_dataset
 
 from tidemark.credentials.logins import AvisoLogin
 from tidemark.pipeline.config    import Variant
-from tidemark.swot               import aviso
+from tidemark.storage.releases   import Credit, Pack
+from tidemark.storage.store      import Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
 from tidemark.swot.frames        import AvisoSampleSchema
 from tidemark.swot.schedule      import Schedule
@@ -235,12 +240,14 @@ def unstrided(monkeypatch: MonkeyPatch):
 
 def test_a_name_reads_its_cycle_and_pass():
     """
-    Asserts that a file named as the handbook spells it reads back its cycle
-    and its pass, and names the file the part takes.
+    Asserts that a file named as the handbook spells it reads back its
+    cycle, its pass, and the instant it begins, and names the file the part
+    takes.
     """
     found = AvisoPass.named(path(53, 7), "forward")
 
     assert (found.cycle_number, found.pass_number) == (53, 7)
+    assert found.start == datetime(2026, 6, 28, 22, 32, 5, tzinfo=UTC)
     assert found.name == path(53, 7).rsplit("/", 1)[1]
 
 
@@ -354,20 +361,13 @@ def test_a_part_reads_back_as_samples_within_reach(
     assert samples["time"].dtype.time_zone == "UTC"
 
 
-def test_each_thread_holds_a_session_sending_the_login_over_https(
-    monkeypatch: MonkeyPatch
-):
+@mark.usefixtures("saved")
+def test_each_thread_holds_a_session_sending_the_login_over_https():
     """
     Asserts that the session a thread opens on AVISO's server carries the
-    login `~/.netrc` holds for the server's host and retries each request as
-    `retries` declares, on an address served over HTTPS.
+    login `AvisoLogin.saved` reads, on an address served over HTTPS.
     """
-    monkeypatch.setattr(aviso, "get_netrc_auth", lambda url: ("mira", "secret"))
-
-    session = AvisoPass.opened.__wrapped__(1)
-
-    assert session.auth == ("mira", "secret")
-    assert session.get_adapter(AvisoPass.service).max_retries is AvisoPass.retries
+    assert AvisoPass.opened.__wrapped__(1).auth == ("mira", "secret")
     assert AvisoPass.service.startswith("https://")
 
 
@@ -411,27 +411,103 @@ def test_a_failed_pass_leaves_nothing_under_its_name(
     assert sorted(path.name for path in subset.directory.iterdir()) == [passes[0].name]
 
 
-def test_the_fetch_stops_without_a_saved_login(
-    catalogued  : MagicMock,
-    monkeypatch : MonkeyPatch
+@mark.usefixtures("data", "release")
+def test_the_fetch_stops_without_a_login_where_the_seed_leaves_a_pass(
+    catalogued: MagicMock
 ):
     """
-    Asserts that `tidemark fetch swot l3` exits 1 on a failure line naming
-    the missing entry and the task that saves one, before it lists anything.
+    Asserts that `tidemark fetch swot l3` with no login saved exits 1 on a
+    failure line naming the entry and the task that saves one, once the seed
+    leaves a pass to fetch, before it requests any.
     """
-    monkeypatch.setattr(AvisoLogin, "saved", lambda self: None)
+    catalogued.return_value = [AvisoPass.named(path(52, 270), "forward")]
 
     result = invoke("fetch", "swot", "l3")
 
     assert result.code == 1
-    catalogued.assert_not_called()
     assert result.refused.startswith(
         "No AVISO+ login is saved in the tds-odatis.aviso.altimetry.fr entry in "
-        "~/.netrc. · Run `mise run data:login:aviso` to save a new login"
+        "~/.netrc."
     )
+    assert "mise run data:login:aviso" in result.reported
+    assert not AvisoSubset.over().directory.exists()
+
+
+@mark.usefixtures("release", "saved", "threaded", "unstrided")
+def test_a_fetch_seeds_each_absent_pass_the_newest_release_holds_without_a_login(
+    catalogued  : MagicMock,
+    data        : Store,
+    monkeypatch : MonkeyPatch,
+    released    : Releasing,
+    served      : dict[str, DatasetType],
+    tmp_path    : Path
+):
+    """
+    Asserts that `tidemark fetch swot l3` lacking a pass that began before
+    the newest release was published moves in the part the release's tar
+    holds of it, in the same bytes, prints the release and how many passes
+    it seeded, and writes the table, with no AVISO+ login set or saved and
+    no request to AVISO's server.
+    """
+    found                 = AvisoPass.named(path(52, 270), "forward")
+    served[found.address] = remote([43.6, 43.65, 43.7])
+    subset                = AvisoSubset.over()
+    catalogued.return_value = [found]
+    invoke("fetch", "swot", "l3")
+    part = (subset.directory / found.name).read_bytes()
+    released(
+        carried = {
+            Pack.SWOT_L3_UNSMOOTHED: tarred(
+                Pack.SWOT_L3_UNSMOOTHED,
+                subset.directory,
+                directory = tmp_path,
+                root      = data.root
+            )
+        }
+    )
+    (subset.directory / found.name).unlink()
+    monkeypatch.setattr(AvisoLogin, "saved", classmethod(lambda cls: None))
+    served.clear()
+
+    result = invoke("fetch", "swot", "l3")
+
+    assert result.code == 0
+    assert result.unwrapped.startswith(
+        "Seeded 1 Level 3 Unsmoothed pass from release 0.4.0, published 2 days ago "
+        "Fetched "
+    )
+    assert (subset.directory / found.name).read_bytes() == part
+    assert read_parquet(subset.table).height == 9
+    assert not list(data.root.rglob(Credit.path))
 
 
 @mark.usefixtures("data", "saved", "threaded", "unstrided")
+def test_a_fetch_holding_every_pass_reads_no_release_and_needs_no_login(
+    catalogued  : MagicMock,
+    monkeypatch : MonkeyPatch,
+    release     : FakeProcess,
+    served      : dict[str, DatasetType]
+):
+    """
+    Asserts that `tidemark fetch swot l3` whose directory holds every listed
+    pass reads no release, asks for no AVISO+ login, and requests nothing,
+    writing the table from the parts it holds.
+    """
+    found                 = AvisoPass.named(path(52, 270), "forward")
+    served[found.address] = remote([43.6, 43.65, 43.7])
+    catalogued.return_value = [found]
+    invoke("fetch", "swot", "l3")
+    monkeypatch.setattr(AvisoLogin, "saved", classmethod(lambda cls: None))
+    served.clear()
+    release.calls.clear()
+
+    result = invoke("fetch", "swot", "l3")
+
+    assert (result.code, list(release.calls)) == (0, [])
+    assert result.unwrapped.startswith("Fetched ")
+
+
+@mark.usefixtures("data", "release", "saved", "threaded", "unstrided")
 def test_the_fetch_writes_the_table_and_closes_on_its_ledger(
     catalogued : MagicMock,
     served     : dict[str, DatasetType]
@@ -440,7 +516,8 @@ def test_the_fetch_writes_the_table_and_closes_on_its_ledger(
     Asserts that `tidemark fetch swot l3` fetches each listed pass, writes
     the samples table beside the parts within 50 km of the Portland gauge,
     and closes on the file's ledger and the page that explains the passes,
-    naming no task to run next.
+    naming no task to run next, beneath the notice naming why the seed
+    seeded no pass.
     """
     found                 = AvisoPass.named(path(52, 270), "forward")
     served[found.address] = remote([43.6, 43.65, 43.7])
@@ -448,6 +525,11 @@ def test_the_fetch_writes_the_table_and_closes_on_its_ledger(
     result = invoke("fetch", "swot", "l3")
 
     assert result.code == 0
+    assert result.unwrapped.startswith(
+        "Notice ▌ swot-l3-unsmoothed.tar.zst no Level 3 Unsmoothed pass seeded, "
+        "since no release the repository has published carries "
+        "swot-l3-unsmoothed.tar.zst"
+    )
     assert result.unwrapped.endswith(
         f"{ledger(fetched=1, listed=1, samples=9)} Read tidemark.fyi/data/swot"
     )
@@ -499,7 +581,7 @@ def test_the_listing_keeps_covered_tracks_on_the_nominal_orbit(
     ]
 
 
-@mark.usefixtures("catalogued", "data", "saved")
+@mark.usefixtures("catalogued", "data")
 def test_the_fetch_refuses_where_the_catalog_lists_no_pass():
     """
     Asserts that `tidemark fetch swot l3` exits 1 on a failure line naming
@@ -516,7 +598,7 @@ def test_the_fetch_refuses_where_the_catalog_lists_no_pass():
     assert not AvisoSubset.over().directory.exists()
 
 
-@mark.usefixtures("data", "saved")
+@mark.usefixtures("data")
 def test_the_fetch_names_a_catalog_that_does_not_answer(catalogued: MagicMock):
     """
     Asserts that `tidemark fetch swot l3` exits 1 on a failure line naming
@@ -533,7 +615,7 @@ def test_the_fetch_names_a_catalog_that_does_not_answer(catalogued: MagicMock):
     )
 
 
-@mark.usefixtures("data", "saved", "threaded", "unstrided")
+@mark.usefixtures("data", "release", "saved", "threaded", "unstrided")
 def test_the_fetch_removes_a_part_the_catalog_no_longer_lists(
     catalogued : MagicMock,
     served     : dict[str, DatasetType]
@@ -595,7 +677,7 @@ def test_stopping_a_fetch_partway_cancels_every_pass_not_yet_started(
     assert 313 not in started
 
 
-@mark.usefixtures("data", "saved")
+@mark.usefixtures("data", "release", "saved")
 def test_the_fetch_requests_as_many_passes_at_once_as_threads_names(
     catalogued  : MagicMock,
     monkeypatch : MonkeyPatch

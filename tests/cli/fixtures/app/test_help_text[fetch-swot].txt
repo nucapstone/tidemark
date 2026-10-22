@@ -12,14 +12,27 @@ and downloads whole from PO.DAAC's archive and cuts each pass the service does
 not serve. It fetches the file the settings name first, the Expert file by      
 default, within reach_m of a gauge, and then the Unsmoothed file within         
 unsmoothed_reach_m, whose samples take the terms of each correction from the    
-Expert sample nearest them. Every request goes through the login tidemark login 
-earthdata saved, or through that command's prompt where none is saved.          
+Expert sample nearest them, or the one file --variant names alone. Every request
+goes through the login tidemark login earthdata saved, or through that command's
+prompt where none is saved.                                                     
+
+Where the directory of a Level 2 file lacks a pass that began before the newest 
+release the repository has published that carries the tar of that file's passes,
+read through gh, it first downloads that tar, or each of its pieces, checks each
+against the SHA-256 digest GitHub lists for it, and moves each part it holds of 
+a pass the directory lacks into place, printing a line naming how many passes it
+seeded and the release they came from, beside how long ago it was published, or 
+a notice naming why it seeded none. It seeds only a directory holding nothing   
+yet or recording the same fetch, so the seed empties nothing before the answer  
+below.                                                                          
 
 For l3, it lists every pass of AVISO's Level 3 Unsmoothed product on a track    
 whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed 
-file of a pass wherever one sits beside its forward file, and requests the lines
-and the pixels of each within reach through the server's DAP2 service with the  
-login tidemark login aviso saved, which only this level needs.                  
+file of a pass wherever one sits beside its forward file, seeds the passes its  
+directory lacks from the release's tar of them the same way, which needs no     
+AVISO+ login, and requests the lines and the pixels of each pass still missing  
+within reach through the server's DAP2 service, with the login tidemark login   
+aviso saved, which only this level needs.                                       
 
 It lists every file before it requests any pass, and where the passes still     
 missing come to a gigabyte or more, it prints a notice naming each file's       
@@ -43,7 +56,7 @@ from them, and prints a failure line and exits 1 when:
    attached to ask at or nothing answers the prompt                             
  • A Level 2 pass has to be fetched, no login is saved, and no terminal is      
    attached to type one at, or Earthdata rejects the login                      
- • l3 is named and no AVISO+ login is saved                                     
+ • A Level 3 pass has to be fetched and no AVISO+ login is saved                
  • A pass fails to fetch, after its file's table is written from the rest       
 
 An answer of no at the prompt fetches nothing and exits 0.
@@ -54,9 +67,14 @@ An answer of no at the prompt fetches nothing and exits 0.
 │         l2, l3]                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
-│ --threads INT  How many requests to PO.DAAC's OPeNDAP service or AVISO's     │
-│                DAP2 service are in flight at once. [default: 64]             │
-│ --yes          Fetch without asking first, however large the fetch, which a  │
-│                fetch run without a terminal needs once it comes to a         │
-│                gigabyte. [default: False]                                    │
+│ --threads INT     The most requests to PO.DAAC's OPeNDAP service or AVISO's  │
+│                   DAP2 service in flight at once, which is one for each pass │
+│                   a file lacks where none is given.                          │
+│ --variant CHOICE  The one Level 2 file to fetch, or none for the file the    │
+│                   settings name and then the Unsmoothed file, whose samples  │
+│                   take their corrections from the Expert parts beside them.  │
+│                   [choices: basic, expert, unsmoothed, windwave]             │
+│ --yes             Fetch without asking first, however large the fetch, which │
+│                   a fetch run without a terminal needs once it comes to a    │
+│                   gigabyte. [default: False]                                 │
 ╰──────────────────────────────────────────────────────────────────────────────╯

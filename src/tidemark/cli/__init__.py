@@ -21,6 +21,7 @@ from tidemark.cli.clean        import clean
 from tidemark.cli.excerpt      import excerpt
 from tidemark.cli.fetch        import gauges, geoid, gnss, swot
 from tidemark.cli.login        import aviso, earthdata
+from tidemark.cli.pack         import pack
 from tidemark.cli.run          import run
 from tidemark.cli.schedule     import schedule
 from tidemark.identity.schemas import Terminal
@@ -58,5 +59,6 @@ app.command(clean)
 app.command(excerpt)
 app.command(fetch)
 app.command(login)
+app.command(pack)
 app.command(run)
 app.command(schedule)

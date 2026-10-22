@@ -28,6 +28,7 @@ from tidemark.gauges.schemas import (
     ErddapCatalog,
     ErddapDataset,
     ErddapVariables,
+    Fetched,
     HohonuStation
 )
 from tidemark.gauges.series     import CoopsSeries, ErddapSeries
@@ -207,8 +208,9 @@ class Catalog(BaseModel, extra="forbid"):
     ) -> Self:
         """
         Reads every service the catalog draws on and assembles the table
-        they describe between them, making each station's read as `track`
-        hands it over, which a bar counting the reads passes through.
+        they describe between them, sending every station's read at once and
+        waiting on each as `track` hands it over, which a bar counting the
+        reads passes through.
 
         Each NOAA station takes the datum its datum table puts its series
         on, as `CoopsStation.datum` picks it, and each gauge written from
@@ -229,27 +231,36 @@ class Catalog(BaseModel, extra="forbid"):
           under, which the table leaves out and `undeclared` names
 
         Wells is requested by name, because the CO-OPS listing reports only
-        the stations NOAA still operates.
+        the stations NOAA still operates. The two listings are read at once,
+        and once both answer, every gauge and every station is read at once,
+        each on the pool `Fetched.pool` opens, each thread through its own
+        session.
 
         Returns:
             The table a rebuild would ship, beside the notices it
             gathered along the way.
         """
-        carried              = cls.shipped() if shipped is None else shipped
+        carried = cls.shipped() if shipped is None else shipped
+
+        with Fetched.pool(2) as listings:
+            erddap = listings.submit(ErddapCatalog.from_service)
+            coops  = listings.submit(CoopsRoster.from_service)
+
         undeclared, declared = map(
             list,
-            partition(attrgetter("declared"), ErddapCatalog.from_service().maine)
+            partition(attrgetter("declared"), erddap.result().maine)
         )
         reads = [
             *(partial(carried.read_gauge, each) for each in declared),
             *(
                 partial(cls.read_coops, each)
-                for each in dict.fromkeys(
-                    [*CoopsRoster.from_service().maine, "8419317"]
-                )
+                for each in dict.fromkeys([*coops.result().maine, "8419317"])
             )
         ]
-        gathered = [read() for read in track(reads)]
+
+        with Fetched.pool(len(reads)) as requests:
+            sent     = {read: requests.submit(read) for read in reads}
+            gathered = [sent[read].result() for read in track(reads)]
 
         return cls(
             notices = [

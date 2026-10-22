@@ -1,4 +1,4 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Fetch the Nevada Geodetic Laboratory's table of GNSS station velocities into `data/gnss/`, or the newest under `-- --refresh`"
+#MISE description = "Seed the Nevada Geodetic Laboratory's table of GNSS station velocities from the newest release carrying it, or fetch it, into `data/gnss/`, or the newest under `-- --refresh`"
 
 tidemark fetch gnss "$@"

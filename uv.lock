@@ -2222,6 +2222,7 @@ dependencies = [
     { name = "rich" },
     { name = "scipy" },
     { name = "tenacity" },
+    { name = "urllib3" },
     { name = "xarray" },
 ]
 
@@ -2275,6 +2276,7 @@ requires-dist = [
     { name = "rich" },
     { name = "scipy" },
     { name = "tenacity" },
+    { name = "urllib3" },
     { name = "xarray" },
 ]
 

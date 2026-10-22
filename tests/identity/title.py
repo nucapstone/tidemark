@@ -4,10 +4,12 @@ length the identity page states, which part of the title each outline draws,
 and how one path element becomes an outline where the file has moved it.
 """
 
+from pydantic              import ValidationError
 from pytest                import fixture, mark, param, raises
 from xml.etree.ElementTree import Element
 
-from tidemark.identity.title import Extent, Glyph, Reading, Title
+from tidemark.identity.shapes import Shape
+from tidemark.identity.title  import Extent, Glyph, Reading, Title
 
 
 @fixture(scope="module")
@@ -42,6 +44,19 @@ def test_each_length_the_page_states_is_read_off_the_file(
     value the page states.
     """
     assert {reading.key: reading.value for reading in title.readings}[key] == value
+
+
+def test_a_glyph_holds_the_very_shape_it_is_given():
+    """
+    Asserts that a glyph keeps the `Shape` it is given as that same object
+    and refuses another once built.
+    """
+    outline = Shape()
+    glyph   = Glyph(mark=True, moved=2.0, outline=outline)
+
+    assert glyph.outline is outline
+    with raises(ValidationError, match="frozen"):
+        glyph.outline = Shape()
 
 
 def test_a_length_is_written_to_a_thousandth_of_a_unit():
@@ -168,17 +183,6 @@ def test_the_letters_nearest_the_monogram_are_the_e_and_the_a(title: Title):
     assert title.nearest == (4, 5)
 
 
-def test_the_readings_run_from_the_monogram_out_to_the_file(title: Title):
-    """
-    Asserts the readings keep the order a reader meets them in, which the
-    page's list and the site's drawing both follow.
-    """
-    assert [reading.key for reading in title.readings] == [
-        "height", "span", "e", "a", "wedge",
-        "shift", "face", "margin", "file"
-    ]
-
-
 @mark.parametrize(
     "key, outlines",
     [
@@ -201,3 +205,27 @@ def test_each_length_is_read_off_the_outlines_it_measures(
     read = {reading.key: reading.outlines for reading in title.readings}
 
     assert read[key] == outlines
+
+
+@mark.parametrize(
+    "outline",
+    [param([[0, 0], [1, 1]], id="a list"), param("M0 0 1 1", id="text")]
+)
+def test_a_glyph_refuses_an_outline_that_is_not_a_shape(outline: object):
+    """
+    Asserts that a glyph refuses an outline of any type but `Shape`,
+    whatever form the value takes.
+    """
+    with raises(ValidationError, match="outline"):
+        Glyph(mark=False, moved=0.0, outline=outline)
+
+
+def test_the_readings_run_from_the_monogram_out_to_the_file(title: Title):
+    """
+    Asserts the readings keep the order a reader meets them in, which the
+    page's list and the site's drawing both follow.
+    """
+    assert [reading.key for reading in title.readings] == [
+        "height", "span", "e", "a", "wedge",
+        "shift", "face", "margin", "file"
+    ]

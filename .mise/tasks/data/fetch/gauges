@@ -1,4 +1,4 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Fetch what each gauge's water level series lacks from the NERACOOS ERDDAP or NOAA's CO-OPS Data API into `data/gauges/`, or only the gauges named after `--`"
+#MISE description = "Seed the NOAA stations from the newest release carrying them, then fetch what each gauge's water level series lacks from the NERACOOS ERDDAP or NOAA's CO-OPS Data API into `data/gauges/`, or only the gauges named after `--`"
 
 tidemark fetch gauges "$@"

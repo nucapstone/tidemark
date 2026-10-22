@@ -120,7 +120,7 @@
             "name": "tidemark fetch gauges",
 
             "summary":
-                "Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP two at a time.",
+                "Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP, every gauge at once.",
 
             "usage": "tidemark fetch gauges [OPTIONS] [ARGS...]",
 
@@ -210,15 +210,28 @@
                 },
                 {
                     "accepts"    : "A whole number",
-                    "default"    : "64",
+                    "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "How many requests to PO.DAAC's OPeNDAP service or AVISO's DAP2 service are in flight at once.",
-                    "left"       : "Default `64`",
+                        "The most requests to PO.DAAC's OPeNDAP service or AVISO's DAP2 service in flight at once, which is one for each pass a file lacks where none is given.",
+                    "left"       : "Optional",
                     "name"       : "--threads",
                     "positional" : false,
                     "required"   : false,
                     "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "One of `basic`, `expert`, `unsmoothed`, `windwave`",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The one Level 2 file to fetch, or none for the file the settings name and then the Unsmoothed file, whose samples take their corrections from the Expert parts beside them.",
+                    "left"       : "Optional",
+                    "name"       : "--variant",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : ["basic", "expert", "unsmoothed", "windwave"],
                     "readings"   : {}
                 },
                 {
@@ -251,7 +264,7 @@
                 "default"    : null,
                 "flag"       : true,
                 "help"       :
-                    "Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional, as only `tidemark fetch swot l3` reads it. The `aviso` check in `mise doctor project` runs this mode.",
+                    "Reads the `tds-odatis.aviso.altimetry.fr` entry without prompting and without writing `~/.netrc`, asks for the same file with it, and exits 1 when AVISO rejects the one saved or answers with another error, or when AVISO cannot be reached at all or answers with a server error. A clone with no entry saved passes, since the login is optional, as only a Level 3 pass the newest release carrying them lacks needs it. The `aviso` check in `mise doctor project` runs this mode.",
                 "left"       : "Off",
                 "name"       : "--check",
                 "positional" : false,
@@ -285,6 +298,14 @@
             }],
 
             "task": {"forwards": false, "name": "data:login:earthdata"}
+        },
+        {
+            "name"    : "tidemark pack",
+            "summary" :
+                "Packs the files each source's fetch keeps under `data/` into the Zstandard tars a release carries, one for each source and one for each SWOT file, in `data/packs/`, each file under its path below `data/`, in the order of those paths and with no time, owner, or group of its own:",
+            "usage"   : "tidemark pack",
+            "options" : [],
+            "task"    : {"forwards": true, "name": "data:pack"}
         },
         {
             "name": "tidemark run",

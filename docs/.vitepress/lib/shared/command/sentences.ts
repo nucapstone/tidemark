@@ -80,6 +80,7 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'Fetch the geoid', subcommand: 'tidemark fetch geoid' },
   { name: 'Fetch the GNSS rates', subcommand: 'tidemark fetch gnss' },
   { name: 'Log in to AVISO+', subcommand: 'tidemark login aviso' },
+  { name: 'Pack the data', subcommand: 'tidemark pack' },
   { name: 'Rebuild the schedule', subcommand: 'tidemark schedule' }
 ]
 export const ANYTIME_HUE: PaletteName = 'cashmere'
@@ -103,7 +104,7 @@ export const LEVELS: Readonly<Record<string, { name: string, says: string }>> = 
 }
 /**
  * The values a number's menu offers, each within what the option accepts and
- * together holding its default, beside how each reads.
+ * together holding its default where it takes one, beside how each reads.
  */
 export const PRESETS: Readonly<Record<string, Scale>> = {
   '--radius-m': {
@@ -165,8 +166,8 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
     ' GNSS station velocities the Nevada Geodetic Laboratory publishes', { flag: '--refresh', off: '', on: ', replacing the table held', turns: false }, '.'
   ],
   'tidemark fetch swot': [
-    { lead: 'Fetch every SWOT pass' }, ' at ', { blank: 'LEVELS' }, ' within reach of a gauge, ', { blank: '--threads' },
-    ' requests at a time.'
+    { lead: 'Fetch every SWOT pass' }, ' at ', { blank: 'LEVELS' }, ' within reach of a gauge, sending ',
+    { blank: '--threads', labels: { '': 'all its' } }, ' requests at once.'
   ],
   'tidemark login aviso': [
     { flag: '--check', off: 'Log in to', on: 'Check the login for', turns: true },
@@ -175,6 +176,9 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   'tidemark login earthdata': [
     { flag: '--check', off: 'Log in to', on: 'Check the login for', turns: true },
     { lead: ' NASA Earthdata' }, { flag: '--check', off: '', on: ', writing nothing', turns: false }, '.'
+  ],
+  'tidemark pack': [
+    { lead: 'Pack' }, ' each source’s files under `data/` into the tar a release carries for it.'
   ],
   'tidemark schedule': [
     { flag: '--check', off: 'Rebuild', on: 'Check', turns: true }, ' ', { lead: 'the pass schedule' },

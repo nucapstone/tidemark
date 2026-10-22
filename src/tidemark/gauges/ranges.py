@@ -285,6 +285,17 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         """
         return [covered.start for covered in self.held]
 
+    def discard(self):
+        """
+        Removes each range that a range fetched after it covers entirely,
+        since `scanned` keeps none of its readings.
+        """
+        held = self.held
+
+        for order, older in enumerate(held):
+            if any(later.covers(older) for later in held[order + 1:]):
+                (self.directory / older.name).unlink()
+
     def holds(self, asked: Range) -> bool:
         """
         Reads whether the ranges hold any reading taken inside `asked`.
@@ -311,8 +322,8 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     def keep(self, asked: Range) -> Extent | None:
         """
         Keeps the answer to `asked` that `unfinished` names as a range the
-        directory holds, and removes each range that a range fetched after
-        it covers entirely, since `scanned` keeps none of its readings.
+        directory holds, and removes each range a range fetched after it
+        covers, as `discard` does.
 
         The answer is renamed only once its footer reads as Parquet, so
         neither an interrupted fetch nor an answer cut short leaves a file
@@ -335,11 +346,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
             return None
 
         partial.replace(self.directory / asked.name)
-        held = self.held
-
-        for order, older in enumerate(held):
-            if any(later.covers(older) for later in held[order + 1:]):
-                (self.directory / older.name).unlink()
+        self.discard()
 
         return answer
 
@@ -395,6 +402,29 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
                 if later.overlaps(ranges[order])
             )
         )
+
+    def take(self, other: Ranges) -> int:
+        """
+        Moves into the directory, each with one rename, every range `other`
+        holds that no range here covers, and then removes each range a range
+        fetched after it covers, as `discard` does.
+
+        Returns:
+            How many ranges it moved.
+        """
+        held  = self.held
+        taken = [
+            covered
+            for covered in other.held
+            if not any(mine.covers(covered) for mine in held)
+        ]
+
+        for covered in taken:
+            (other.directory / covered.name).rename(self.directory / covered.name)
+
+        self.discard()
+
+        return len(taken)
 
     def unfinished(self, asked: Range) -> Path:
         """
@@ -535,8 +565,6 @@ class ErddapRanges(Ranges):
             ArrowInvalid : When the answer is not Parquet.
             HTTPError    : When the server refuses the query, as
                            `ErddapRequest.save` sets out.
-            RetryError   : When the server still answers a status the
-                           session retries once its last retry has run.
         """
         partial = self.unfinished(span)
         request.save(span, partial)
@@ -585,8 +613,6 @@ class ErddapRanges(Ranges):
             ArrowInvalid : When the answer is not Parquet.
             HTTPError    : When the server refuses the query, as
                            `ErddapRequest.save` sets out.
-            RetryError   : When the server still answers a status the
-                           session retries once its last retry has run.
         """
         self.prepare(request)
         request.save(asked, self.unfinished(asked))

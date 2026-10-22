@@ -1,9 +1,10 @@
 """
 Declares `GeoidGrid`, the GEOID18 model the National Geodetic Survey
 publishes, as the PROJ project serves it in the GeoTIFF form PROJ reads.
-`tidemark fetch geoid`, which the `data:fetch:geoid` task runs, downloads it
-into `data/geoid/`, and `GeoidGrid.to_navd88` reads it to turn a height on
-the NAD83(2011) ellipsoid into one on NAVD 88.
+`tidemark fetch geoid`, which the `data:fetch:geoid` task runs, seeds it
+from the newest release carrying it or downloads it into `data/geoid/`, and
+`GeoidGrid.to_navd88` reads it to turn a height on the NAD83(2011) ellipsoid
+into one on NAVD 88.
 """
 
 from functools import cached_property
@@ -16,6 +17,7 @@ from typing    import ClassVar
 from tidemark.gauges.schemas     import Fetched
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.identity.terminal  import Item, Sheet
+from tidemark.storage.releases   import Credit, Pack
 from tidemark.storage.store      import Download, Source, Store
 
 
@@ -36,8 +38,30 @@ class GeoidGrid(Download):
     # NGS gives GEOID18 as intended for NAD 83(2011) epoch 2010.00.
     EPOCH: ClassVar[float] = 2010.0
 
-    holds  = "GEOID18"
-    source = Source.GEOID
+    credit: ClassVar[Credit] = Credit(
+        cut = (
+            "This tar holds the GEOID18 grid for the conterminous United States, "
+            "`us_noaa_g2018u0.tif`, unmodified, as `tidemark fetch geoid` downloaded "
+            "it from PROJ's CDN and checked it against the SHA-256 digest PROJ's "
+            "catalog records."
+        ),
+        producer = (
+            "GEOID18 is produced by NOAA's National Geodetic Survey (NGS), which "
+            "publishes it at <https://geodesy.noaa.gov/GEOID/GEOID18/>, and the PROJ "
+            "project serves it converted to GeoTIFF."
+        ),
+        quoted = ("License: Public Domain",),
+        source = "GEOID18 at PROJ's CDN",
+        terms  = "https://cdn.proj.org/us_noaa_README.txt"
+    )
+    """
+    The license PROJ's README for the grids converted from NOAA's names for
+    GEOID18, beside NGS as the producer.
+    """
+
+    holds                = "GEOID18"
+    pack: ClassVar[Pack] = Pack.GEOID
+    source               = Source.GEOID
 
     address: str = "https://cdn.proj.org/us_noaa_g2018u0.tif"
     """
@@ -90,7 +114,7 @@ class GeoidGrid(Download):
     def fetch(self) -> bool:
         """
         Downloads the grid into `data/geoid/` where that directory does not
-        hold it yet under the same request.
+        hold it yet under the same request, as `kept` reads it.
 
         The download is checked against the digest in memory, then written
         beside the grid's file under a `.part` suffix and renamed over it.
@@ -105,9 +129,7 @@ class GeoidGrid(Download):
             Unverified : When the downloaded bytes differ from the digest,
                          before anything is written.
         """
-        Store().prepare(self.directory, self)
-
-        if self.path.is_file():
+        if self.kept:
             return False
 
         content = Fetched.answered(self.address).content
@@ -118,6 +140,7 @@ class GeoidGrid(Download):
                 f"{found} rather than the {self.digest} PROJ's catalog records"
             )
 
+        Store().prepare(self.directory, self)
         self.write(content)
 
         return True

@@ -1,6 +1,7 @@
 """
 Pins the station catalog itself, covering the table the package ships, the
-rebuild that reads every service, and the lines a drift comparison reports.
+rebuild that reads every service, every gauge and station at once, and the
+lines a drift comparison reports.
 """
 
 from collections.abc import Callable, Iterator
@@ -20,6 +21,7 @@ from pathlib             import Path
 from polars              import DataFrame, col, concat, read_parquet, when
 from polars.testing      import assert_frame_equal
 from pytest              import MonkeyPatch, fixture, mark, param
+from threading           import Barrier
 
 from tidemark.docs.outputs   import Table
 from tidemark.gauges.catalog import Catalog, load_series
@@ -290,6 +292,77 @@ def test_assembled_reads_the_catalog_it_is_given(
     built   = Catalog.assembled(carried)
 
     assert cell(built.stations, "Hohonu_tide_Bath_ME", "hohonu") == "hohonu-999"
+
+
+@mark.usefixtures("shipped")
+def test_assembled_reads_every_gauge_and_every_station_at_once(
+    answering   : Answering,
+    monkeypatch : MonkeyPatch,
+    publishing  : Callable
+):
+    """
+    Asserts that a rebuild reads the two listings at once, then each gauge
+    the ERDDAP lists and each NOAA station at once, each read waiting until
+    every other has started before any finishes, and files every one of
+    them.
+    """
+    listed  = Barrier(2, timeout=10)
+    met     = Barrier(4, timeout=10)
+    reading = Catalog.read_gauge
+    asking  = CoopsStation.from_identifier
+
+    def waiting(read: Callable[[], object]) -> Callable[[], object]:
+        """
+        Hands back `read`, waiting first until the other listing has
+        started.
+        """
+        def waited() -> object:
+            """
+            Waits for the other listing to start, then reads this one.
+            """
+            listed.wait()
+            return read()
+
+        return waited
+
+    def read_gauge(
+        self    : Catalog,
+        dataset : ErddapDataset
+    ) -> tuple[dict[str, object], list[str]]:
+        """
+        Waits for every other read to start, then reads the gauge.
+        """
+        met.wait()
+        return reading(self, dataset)
+
+    def from_identifier(identifier: str) -> CoopsStation:
+        """
+        Waits for every other read to start, then reads the station.
+        """
+        met.wait()
+        return asking(identifier)
+
+    answering(CoopsRoster, coops_listing(("8418150", "ME")))
+    answering(
+        CoopsStation,
+        coops_station(identifier="8418150", name="Portland"),
+        coops_station(name="Wells", removed="2022-08-03 00:00:00")
+    )
+    answering(HohonuStation, hohonu_page(latitude=43.8943, longitude=-69.8148))
+    answering(ErddapVariables, erddap_info(), erddap_info())
+    publishing(
+        erddap_dataset("Hohonu_tide_Bath_ME", "Bath, ME"),
+        erddap_dataset("Greenstream_tide_ME_BKS", "Verona Bridge, Bucksport, ME")
+    )
+    monkeypatch.setattr(Catalog, "read_gauge", read_gauge)
+    monkeypatch.setattr(CoopsStation, "from_identifier", from_identifier)
+
+    for record in (ErddapCatalog, CoopsRoster):
+        monkeypatch.setattr(record, "from_service", waiting(record.from_service))
+
+    assert sorted(Catalog.assembled().stations[KEY]) == [
+        "8419317", "Greenstream_tide_ME_BKS", "Hohonu_tide_Bath_ME", "NWLON_8418150"
+    ]
 
 
 @mark.usefixtures("shipped")

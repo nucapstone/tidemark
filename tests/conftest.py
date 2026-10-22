@@ -3,20 +3,23 @@ Defines the fixtures two or more test folders share, each described where it
 is defined.
 
 The autouse `isolated` and `environment` fixtures isolate the whole run and
-then every test from the machine running it, the collection hook lets a test
-open a network connection only when it carries the `network` mark, and the
-worker hook runs a call naming the paths it tests in one process.
+then every test from the machine running it, the autouse `paced` fixture
+gives every test a pace of its own for each host, the collection hook lets a
+test open a network connection only when it carries the `network` mark, and
+the worker hook runs a call naming the paths it tests in one process.
 """
 
-from collections.abc    import Iterator
+from collections.abc    import Iterator, Mapping, Sequence
 from common.audit       import Copy
 from common.clones      import RecordedRun, cloned
 from common.credentials import Machine, account, stored, unavailable, upcoming
 from common.docs        import StaleRegion
 from common.granules    import Archive, Service
+from common.releases    import Releasing, viewed
 from common.services    import Answered, Answering, Recorded
 from common.tasks       import ManifestWriter
 from concurrent.futures import ThreadPoolExecutor
+from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from functools          import partial
 from importlib          import import_module
@@ -26,11 +29,14 @@ from netrc              import netrc
 from pathlib            import Path
 from pydantic           import BaseModel
 from pytest             import Config, FixtureRequest, Item, MonkeyPatch, TempPathFactory, fixture, mark
-from syrupy.assertion   import SnapshotAssertion
+from pytest_subprocess  import FakeProcess
+from pytest_subprocess.fake_popen import FakePopen
+from shutil           import copyfile
+from syrupy.assertion import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 from tempfile      import mkdtemp
 from types         import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from tidemark.citations.schemas   import Bibliography
 from tidemark.credentials         import logins
@@ -38,6 +44,9 @@ from tidemark.credentials.prompts import Entered
 from tidemark.docs.inventory      import Outputs
 from tidemark.docs.outputs        import Output, Region
 from tidemark.gauges.catalog      import Catalog
+from tidemark.gauges.pacing       import Pace
+from tidemark.gauges.schemas      import Fetched
+from tidemark.storage.releases    import Pack
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas
 from tidemark.swot.aviso          import AvisoPass
@@ -81,6 +90,16 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
     The variables naming the directories where a tool keeps its
     configuration, data, and state, which the XDG convention defines.
+    """
+
+    github: tuple[str, ...] = (
+        "GH_CONFIG_DIR", "GH_ENTERPRISE_TOKEN", "GH_HOST", "GH_REPO",
+        "GH_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GITHUB_TOKEN"
+    )
+    """
+    The variables naming a GitHub token `gh` sends, the host and the
+    repository it reaches, and the directory it reads its own login from,
+    so a `gh` a test starts holds no login and reaches no repository.
     """
 
     login: tuple[str, ...] = (
@@ -358,6 +377,27 @@ def outputs() -> tuple[Output, ...]:
     return tuple(Outputs.shipped())
 
 
+@fixture(autouse=True)
+def paced(monkeypatch: MonkeyPatch):
+    """
+    Gives every test a pace of its own for each host, so a refusal one test
+    poses never closes or narrows a host another test sends to.
+    """
+    monkeypatch.setattr(Pace, "paces", {})
+
+
+@fixture
+def pools(monkeypatch: MonkeyPatch) -> Mock:
+    """
+    Wraps `Fetched.pool` in a mock that opens each pool as it does and
+    records the requests each was opened for.
+    """
+    wrapped = Mock(wraps=Fetched.pool)
+    monkeypatch.setattr(Fetched, "pool", wrapped)
+
+    return wrapped
+
+
 @fixture
 def prompted(authenticate: MagicMock, reads: MagicMock, typed: MagicMock) -> MagicMock:
     """
@@ -434,6 +474,98 @@ def recorded_run(
     )
 
 
+@fixture
+def released(fp: FakeProcess) -> Iterator[Releasing]:
+    """
+    Answers the `gh release list`, `gh release view`, and `gh release
+    download` a seed runs through `fp`, letting every other command run, so
+    no case reaches GitHub.
+
+    Yields:
+        A function registering, in a context stacked over every earlier
+        one so it answers first, the published releases `skipped` names,
+        newest first and carrying the tars `others` names alone, then
+        release `0.4.0` where `carried` names a tar, published `days` days
+        ago and carrying each tar `carried` names, whole or in pieces,
+        each file downloaded alone as the one given of its name and listed
+        under the digest `digest` names or its own, or the listing as one
+        `gh` refuses with the line `refused` names, each answering once
+        for every tar a command can seed from. It returns the context,
+        whose `calls` a case reads.
+    """
+    fp.allow_unregistered(True)
+
+    def downloaded(run: FakePopen, *, files: Mapping[str, Path]):
+        """
+        Copies the one file `gh release download` names in its `--pattern`
+        into the directory it names in its `--dir`.
+        """
+        name = run.args[run.args.index("--pattern") + 1]
+
+        copyfile(files[name], Path(run.args[run.args.index("--dir") + 1]) / name)
+
+    with ExitStack() as stack:
+
+        def answer(
+            *,
+            carried : Mapping[Pack, Sequence[Path]] = {},
+            days    : int        = 2,
+            digest  : str | None = None,
+            others  : Mapping[Pack, Sequence[Path]] = {},
+            refused : str | None      = None,
+            skipped : tuple[str, ...] = ()
+        ) -> FakeProcess:
+            """
+            Registers the releases a seed reads, as the fixture sets out.
+            """
+            process = stack.enter_context(fp.context())
+            process.allow_unregistered(True)
+            tags = [*skipped, *(["0.4.0"] if carried else [])]
+
+            process.register(
+                ["gh", "release", "list", fp.any()],
+                occurrences = len(Pack),
+                returncode  = int(refused is not None),
+                stderr      = refused or "",
+                stdout      = "".join(f"{tag}\n" for tag in tags)
+            )
+            for tag in tags:
+                process.register(
+                    ["gh", "release", "view", tag, fp.any()],
+                    occurrences = len(Pack),
+                    stdout      = viewed(
+                        carried if tag == "0.4.0" else others,
+                        days   = days,
+                        digest = digest,
+                        tag    = tag
+                    )
+                )
+            files = {path.name: path for paths in carried.values() for path in paths}
+            process.register(
+                ["gh", "release", "download", fp.any()],
+                callback        = downloaded,
+                callback_kwargs = {"files": files},
+                occurrences     = len(files)
+            )
+
+            return process
+
+        yield answer
+
+
+@fixture
+def release(released: Releasing) -> FakeProcess:
+    """
+    Answers the read of the releases as `gh` answers for a repository that
+    has published none, which a case answering otherwise stacks its own
+    releases over.
+
+    Returns:
+        The context answering it, whose `calls` a case reads.
+    """
+    return released()
+
+
 @fixture(scope="session")
 def references() -> Bibliography:
     """
@@ -446,10 +578,14 @@ def references() -> Bibliography:
 @fixture
 def saved(monkeypatch: MonkeyPatch):
     """
-    Stands in a saved AVISO+ login, so a fetch of Level 3 passes reaches the
-    catalog without one in `~/.netrc`.
+    Stands in a saved AVISO+ login, so a fetch of the Level 3 passes the
+    release lacks reaches AVISO's server without one in `~/.netrc`.
     """
-    monkeypatch.setattr(logins.AvisoLogin, "saved", lambda self: ("mira", "secret"))
+    monkeypatch.setattr(
+        logins.AvisoLogin,
+        "saved",
+        classmethod(lambda cls: ("mira", "secret"))
+    )
 
 
 @fixture

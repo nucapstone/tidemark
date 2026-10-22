@@ -28,7 +28,7 @@ def saved_levels(
     """
     answering(CoopsLevels, coops_levels(*readings))
     series.ranges.prepare(series.request)
-    series.fetched(covered)
+    series.ranges.keep(series.asked(covered, series.provenance))
 
 
 def utc(*parts: int) -> datetime:

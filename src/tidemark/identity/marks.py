@@ -16,7 +16,7 @@ from functools           import cache, cached_property, partial, reduce
 from importlib.resources import read_text
 from math                import ceil, exp
 from operator            import or_
-from pydantic            import BaseModel, Field, PositiveFloat, PositiveInt
+from pydantic            import BaseModel, Field, InstanceOf, PositiveFloat, PositiveInt
 from typing              import ClassVar, Self
 from uharfbuzz           import Blob, Buffer, Face, Font, shape
 from xml.etree.ElementTree import Element, SubElement, fromstring, tostring
@@ -65,7 +65,7 @@ class Cut(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True)
         return mark.wide / self.shown
 
 
-class Lit(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True):
+class Lit(BaseModel, extra="forbid", frozen=True):
     """
     The monogram where one mark sets it, `mark`, standing on its horizon
     `line` above the water its light breaks into, each class of dash the
@@ -73,9 +73,9 @@ class Lit(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True):
     its opacities, the brightest first.
     """
 
-    dashes : dict[str, dict[float, Shape]]
-    line   : Shape
-    mark   : Shape
+    dashes : dict[str, dict[float, InstanceOf[Shape]]]
+    line   : InstanceOf[Shape]
+    mark   : InstanceOf[Shape]
 
     @property
     def bounds(self) -> tuple[float, float, float, float]:
@@ -105,7 +105,7 @@ class Lit(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True):
                 )
 
 
-class Monogram(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True):
+class Monogram(BaseModel, extra="forbid", frozen=True):
     """
     The monogram, a lowercase serif m whose three stems end in wave crests,
     as the outline `monogram.svg` holds with the gaps the tracing left
@@ -113,7 +113,7 @@ class Monogram(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=T
     box.
     """
 
-    outline: Shape
+    outline: InstanceOf[Shape]
 
     @property
     def ratio(self) -> float:
@@ -141,7 +141,7 @@ class Monogram(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=T
         return cls(outline=Shape.read(drawn.find(f"{{{SVG}}}path").get("d")))
 
 
-class Wordmark(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True):
+class Wordmark(BaseModel, extra="forbid", frozen=True):
     """
     The name set in Young Serif with the monogram standing in for its m,
     scaled to the height of the face's own m with its stems standing where
@@ -179,9 +179,9 @@ class Wordmark(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=T
     The type size the name is set at, in the title's units.
     """
 
-    after   : Shape
-    before  : Shape
-    letters : list[tuple[Shape, float]]
+    after   : InstanceOf[Shape]
+    before  : InstanceOf[Shape]
+    letters : list[tuple[InstanceOf[Shape], float]]
 
     @property
     def inked(self) -> Shape:
@@ -278,7 +278,7 @@ class Wordmark(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=T
         )
 
 
-class Drawing(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True):
+class Drawing(BaseModel, extra="forbid", frozen=True):
     """
     One mark's file `across` wide and `down` tall from `left` and `top`,
     filled in the class `k` where `back` is set, holding the water `lit`
@@ -289,7 +289,7 @@ class Drawing(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=Tr
 
     across : float
     down   : float
-    inked  : list[tuple[str, Shape, tuple[float, float] | None]]
+    inked  : list[tuple[str, InstanceOf[Shape], tuple[float, float] | None]]
     back   : bool       = False
     left   : float      = 0
     lit    : Lit | None = None

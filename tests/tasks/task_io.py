@@ -92,13 +92,41 @@ def test_a_call_spells_its_command(argv: list[str], call: GhCall):
     assert call.argv == argv
 
 
+def test_a_release_names_its_files_and_the_bytes_of_each_uploaded_whole():
+    """
+    Asserts that a release names every file it carries in the order GitHub
+    lists them, and maps to its bytes only each file whose `state` reads
+    `uploaded`, leaving out one an upload cut short left as `starter`.
+    """
+    release = ListedRelease(
+        assets = [
+            {"name": "erddap.tar.zst", "size": 5, "state": "starter"},
+            {"name": "coops.tar.zst", "size": 3, "state": "uploaded"}
+        ],
+        draft    = True,
+        html_url = "d",
+        tag_name = "0.2.0"
+    )
+
+    assert (release.attached, release.uploaded) == (
+        ["erddap.tar.zst", "coops.tar.zst"],
+        {"coops.tar.zst": 3}
+    )
+
+
 def test_a_tag_reads_every_release_carrying_it_on_every_page(listed: Lister):
     """
-    Asserts that the release listing keeps each release carrying the tag
-    on every page it returns, in order, each as its tag, its address, and
-    whether it is published rather than a draft, leaving out every other
-    release and every other field GitHub gives one.
+    Asserts that the release listing keeps each release carrying the tag on
+    every page it returns, in order, each as its tag, its address, whether
+    it is published rather than a draft, and the files it carries, leaving
+    out every other release and every other field GitHub gives one.
     """
+    coops = {
+        "id"    : 9,
+        "name"  : "coops.tar.zst",
+        "size"  : 3,
+        "state" : "uploaded"
+    }
     listed(
         "releases",
         [
@@ -107,14 +135,16 @@ def test_a_tag_reads_every_release_carrying_it_on_every_page(listed: Lister):
                 "draft"    : True,
                 "html_url" : "d",
                 "id"       : 3,
-                "tag_name" : "0.2.0"
+                "tag_name" : "0.2.0",
+                "assets"   : [coops]
             },
             {
                 "body"     : "",
                 "draft"    : False,
                 "html_url" : "o",
                 "id"       : 2,
-                "tag_name" : "0.1.0"
+                "tag_name" : "0.1.0",
+                "assets"   : []
             }
         ],
         [{
@@ -122,13 +152,24 @@ def test_a_tag_reads_every_release_carrying_it_on_every_page(listed: Lister):
             "draft"    : False,
             "html_url" : "p",
             "id"       : 1,
-            "tag_name" : "0.2.0"
+            "tag_name" : "0.2.0",
+            "assets"   : []
         }]
     )
 
     assert ListedRelease.tagged("0.2.0") == [
-        ListedRelease(draft=True, html_url="d", tag_name="0.2.0"),
-        ListedRelease(draft=False, html_url="p", tag_name="0.2.0")
+        ListedRelease(
+            assets   = [coops],
+            draft    = True,
+            html_url = "d",
+            tag_name = "0.2.0"
+        ),
+        ListedRelease(
+            assets   = [],
+            draft    = False,
+            html_url = "p",
+            tag_name = "0.2.0"
+        )
     ]
 
 

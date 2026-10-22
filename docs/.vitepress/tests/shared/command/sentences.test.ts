@@ -47,6 +47,13 @@ const optionOf = (subcommand: string, name: string): commands.Option =>
   commands.SUBCOMMANDS.find(one => one.name === subcommand)!.options.find(option => option.name === name)!
 
 /**
+ * The values a label may spell for `option`, meaning each choice it offers
+ * and, where it takes no default, the empty value it rests at.
+ */
+const offersOf = (option: commands.Option): string[] =>
+  [...option.choices, ...option.default === null ? [''] : []]
+
+/**
  * A sentence read aloud with each blank at its option's name and each flag's
  * words as they read while it is off.
  */
@@ -55,6 +62,19 @@ const read = (parts: readonly sentences.Piece[]): string => parts.map(part => {
   if ('lead' in part) return part.lead
   return 'blank' in part ? part.blank : part.off
 }).join('')
+
+/**
+ * Every number's presets whose option takes a default, and every blank for a
+ * number whose option rests with no default, beside the labels its sentence
+ * gives it.
+ */
+const DEFAULTED = Object.entries(sentences.PRESETS).filter(([name]) =>
+  commands.SUBCOMMANDS.flatMap(subcommand => subcommand.options).find(option => option.name === name)!.default !== null)
+const RESTING = PIECES.flatMap(({ part, subcommand }) =>
+  typeof part === 'object' && 'blank' in part && part.blank in sentences.PRESETS
+    && optionOf(subcommand, part.blank).default === null
+    ? [{ blank: part.blank, labels: part.labels ?? {}, subcommand }]
+    : [])
 
 describe('the sentences', () => {
   it('give every subcommand one sentence and no more', () => {
@@ -73,7 +93,7 @@ describe('the sentences', () => {
   })
 
   it.each(LABELED)('spell only values $blank offers on $subcommand', ({ blank, labels, subcommand }) => {
-    expect(Object.keys(labels).every(value => optionOf(subcommand, blank).choices.includes(value))).toBe(true)
+    expect(Object.keys(labels).every(value => offersOf(optionOf(subcommand, blank)).includes(value))).toBe(true)
   })
 })
 
@@ -103,7 +123,7 @@ describe('the tabs and the errands', () => {
     expect(sentences.ANYTIME.map(errand => errand.name)).toStrictEqual([
       'See what was kept', 'Rebuild the catalog', 'Empty the data', 'Cite a study', 'Copy the example pass',
       'Fetch the geoid', 'Fetch the GNSS rates',
-      'Log in to AVISO+', 'Rebuild the schedule'
+      'Log in to AVISO+', 'Pack the data', 'Rebuild the schedule'
     ])
   })
 })
@@ -111,9 +131,13 @@ describe('the tabs and the errands', () => {
 describe('the presets and the lists', () => {
   const options = commands.SUBCOMMANDS.flatMap(subcommand => subcommand.options)
 
-  it.each(Object.entries(sentences.PRESETS))('offer the default of %s among its values', (name, scale) => {
+  it.each(DEFAULTED)('offer the default of %s among its values', (name, scale) => {
     const option = options.find(one => one.name === name)!
     expect(scale.values).toContain(Number(option.default))
+  })
+
+  it.each(RESTING)('spell what $blank reads on $subcommand while it rests with no default', ({ labels }) => {
+    expect(labels['']).toBeTruthy()
   })
 
   it('read a distance in kilometers and a thread count as requests in flight at once', () => {

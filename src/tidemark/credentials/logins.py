@@ -14,7 +14,6 @@ receives those log lines and discards them.
 from abc              import ABC, abstractmethod
 from collections.abc  import Iterator
 from contextlib       import contextmanager
-from dataclasses      import dataclass
 from earthaccess      import Auth, login as authenticate
 from earthaccess.auth import netrc_path
 from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
@@ -26,6 +25,7 @@ from logging        import NullHandler, getLogger
 from netrc          import NetrcParseError
 from os             import environ
 from pathlib        import Path
+from pydantic       import BaseModel, InstanceOf
 from requests       import HTTPError, RequestException, head
 from requests.utils import get_netrc_auth
 from rich.console   import Console
@@ -41,8 +41,7 @@ from tidemark.credentials.schemas    import Credential, EarthdataAuth, Earthdata
 getLogger("earthaccess").addHandler(NullHandler())
 
 
-@dataclass(frozen=True, kw_only=True)
-class Login(ABC):
+class Login(BaseModel, ABC, extra="forbid", frozen=True):
     """
     The login to one service a fetch reads from, saved as that service's own
     entry in `~/.netrc`, which prompts through `console` and prints a notice
@@ -60,8 +59,8 @@ class Login(ABC):
       the prompt and where the entry written does not read back
     """
 
-    console       : Console
-    error_console : Console
+    console       : InstanceOf[Console]
+    error_console : InstanceOf[Console]
 
     article      : ClassVar[str]
     host         : ClassVar[str]
@@ -282,6 +281,13 @@ class AvisoLogin(Login):
 
         return f"Logged in to {self.name} as {credential.username}"
 
+    @classmethod
+    def missing(cls) -> str:
+        """
+        Names the entry a login was looked for in where it holds none.
+        """
+        return f"No {cls.name} login is saved in {cls.entry()}"
+
     def opens(self, login: tuple[str, str], whose: str, closing: str = ""):
         """
         Asks the THREDDS server for the head of `probe` with `login`,
@@ -358,8 +364,8 @@ class AvisoLogin(Login):
         with self.refusing():
             if (saved := self.saved()) is None:
                 return (
-                    f"No {self.name} login is saved in {self.entry()}, which only a "
-                    "comparison with the SWOT Level 3 products needs"
+                    f"{self.missing()}, which only a comparison with the SWOT Level 3 "
+                    "products needs"
                 )
 
             self.opens(saved, whose=self.entry())
@@ -369,7 +375,8 @@ class AvisoLogin(Login):
             "a Level 3 file"
         )
 
-    def saved(self) -> tuple[str, str] | None:
+    @classmethod
+    def saved(cls) -> tuple[str, str] | None:
         """
         Reads the `tds-odatis.aviso.altimetry.fr` entry through
         `requests.utils.get_netrc_auth`, the lookup `requests` runs on every
@@ -380,7 +387,7 @@ class AvisoLogin(Login):
             entry's where none names the host, or `None` where neither is
             saved.
         """
-        return get_netrc_auth(self.probe, raise_errors=True)
+        return get_netrc_auth(cls.probe, raise_errors=True)
 
 
 class EarthdataLogin(Login):
