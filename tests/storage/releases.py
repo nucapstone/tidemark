@@ -680,10 +680,10 @@ def test_a_tar_is_read_from_the_newest_release_carrying_it(
     """
     Asserts that a release is read through `gh release list` and then `gh
     release view` on each tag it lists, newest first, on the repository
-    `[project.urls]` names, passing over each release that carries another
-    tar but not this one, as one published from the browser carries none,
-    and holding the tag, the instant it was published, and each asset beside
-    its digest of the first release carrying it.
+    `[project.urls]` names, passing over each release that carries
+    other tars but not this one, and holding the tag, the instant it
+    was published, and each asset beside its digest of the first release
+    carrying it.
     """
     tar   = tmp_path / "coops.tar.zst"
     other = tmp_path / "erddap.tar.zst"

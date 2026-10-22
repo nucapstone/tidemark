@@ -484,14 +484,14 @@ def released(fp: FakeProcess) -> Iterator[Releasing]:
     Yields:
         A function registering, in a context stacked over every earlier
         one so it answers first, the published releases `skipped` names,
-        newest first and carrying the tars `others` names alone, then release
-        `0.4.0` where
-        `carried` names a tar, published `days` days ago and carrying each
-        tar `carried` names, whole or in pieces, each file downloaded alone
-        as the one given of its name and listed under the digest `digest`
-        names or its own, or the listing as one `gh` refuses with the line
-        `refused` names, each answering once for every tar a command can
-        seed from. It returns the context, whose `calls` a case reads.
+        newest first and carrying the tars `others` names alone, then
+        release `0.4.0` where `carried` names a tar, published `days` days
+        ago and carrying each tar `carried` names, whole or in pieces,
+        each file downloaded alone as the one given of its name and listed
+        under the digest `digest` names or its own, or the listing as one
+        `gh` refuses with the line `refused` names, each answering once
+        for every tar a command can seed from. It returns the context,
+        whose `calls` a case reads.
     """
     fp.allow_unregistered(True)
 
