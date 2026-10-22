@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Copy the Level 2 pass the methods page draws into the package from the passes under `data/swot/`"
+
+tidemark excerpt "$@"

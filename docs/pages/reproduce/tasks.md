@@ -21,6 +21,7 @@ The `data:` group reaches the services the project reads, rebuilds the tables th
 | `mise run data:browse` | `data:browse` | *Open Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`* |
 | `mise run data:catalog` | `data:catalog` | *Rebuild the station catalog from the services that publish the gauge metadata* |
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
+| `mise run data:excerpt` | `data:excerpt` | *Copy the Level 2 pass the methods page draws into the package from the passes under `data/swot/`* |
 | `mise run data:fetch:gauges` | `data:fetch:gauges` | *Fetch what each gauge's water level series lacks from the NERACOOS ERDDAP, NOAA's CO-OPS Data API, or the USGS Water Data API into `data/gauges/`, or only the gauges named after `--`* |
 | `mise run data:fetch:geoid` | `data:fetch:geoid` | *Fetch the GEOID18 grid NGS publishes, as PROJ's CDN serves it, into `data/geoid/`* |
 | `mise run data:fetch:gnss` | `data:fetch:gnss` | *Fetch the Nevada Geodetic Laboratory's table of GNSS station velocities into `data/gnss/`, or the newest under `-- --refresh`* |
@@ -121,12 +122,13 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | `mise draw` | `site:draw` | *Write each drawing a page embeds to docs/pages/figures/ from the module that draws it* |
 | `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
 | `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
-| `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint`, as annotations under GitHub Actions* |
-| `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it* |
+| `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline the base commit holds them to, as annotations under GitHub Actions* |
+| `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it, and the built sheet and every style a page sets for a length, a time, a curve, or a color no declared value supplies* |
 | `mise scour` | `site:scour` | *Scour the site for unused files, exports, and dependencies and for import cycles* |
 | `mise serve` | `site:serve` | *Serve docs/ with hot reloading for local editing* |
 | `mise run site:test` | `site:test` | *Run the site suite with `vitest`, forwarding any further arguments* |
 | `mise typecheck` | `site:typecheck` | *Type-check the site's TypeScript with `tsc`, refusing a single-file component* |
+| `mise weigh` | `site:weigh` | *Weigh the built site's JavaScript and CSS against the budget they are held to* |
 
 <!-- /tidemark-tasks-site -->
 

@@ -6,6 +6,7 @@ how far that height changes across a gauge's reach, the height on NAVD 88 it
 gives, and the checks of both against NGS and VDatum.
 """
 
+from common.geodesy  import ground, gtx
 from common.services import Answered, Answering
 from datetime        import UTC, datetime
 from hashlib         import sha256
@@ -30,27 +31,20 @@ from tidemark.swot.schemas         import Reach
 @fixture
 def gridded(data: Store) -> GeoidGrid:
     """
-    Writes a grid in NOAA's GTX format, which `vgridshift` reads, under
-    `data/geoid/`, spanning 43 to 44 degrees north and 71 to 70 degrees west
-    in steps of half a degree, with a geoid height of -26 m at every node
-    but the one at 44 degrees north and 70 degrees west, which holds -25 m.
+    Writes a grid under `data/geoid/` spanning 43 to 44 degrees north and
+    71 to 70 degrees west in steps of half a degree, with a geoid height of
+    -26 m at every node but the one at 44 degrees north and 70 degrees west,
+    which holds -25 m.
 
     Returns:
         The request naming that grid as its file.
     """
-    grid = GeoidGrid(address="https://cdn.test/maine.gtx")
-
-    grid.directory.mkdir(parents=True)
-    # The header holds the south-west node, latitude then longitude east of
-    # Greenwich, the step in each, and the row and column counts, with the
-    # rows following from south to north, all big-endian.
-    grid.path.write_bytes(
-        array([43.0, 289.0, 0.5, 0.5], dtype=">f8").tobytes()
-        + array([3, 3], dtype=">i4").tobytes()
-        + array([[-26.0] * 3] * 2 + [[-26.0, -26.0, -25.0]], dtype=">f4").tobytes()
+    return gtx(
+        heights = [[-26.0] * 3] * 2 + [[-26.0, -26.0, -25.0]],
+        south   = 43.0,
+        step    = 0.5,
+        west    = -71.0
     )
-
-    return grid
 
 
 @fixture(scope="module")
@@ -326,13 +320,10 @@ def test_the_frame_change_and_the_geoid_match_vdatum_at_each_anchor(
         t_v_geoid = "geoid18"
     ).json()
     moved = FrameChange().to_nad83(
-        DataFrame(
-            {
-                "height_itrf2014" : [0.0],
-                "latitude"        : [station["latitude"]],
-                "longitude"       : [station["longitude"]],
-                "time"            : [datetime(2025, 7, 2, tzinfo=UTC)]
-            }
+        ground(
+            station["latitude"],
+            station["longitude"],
+            datetime(2025, 7, 2, tzinfo=UTC)
         )
     )
 

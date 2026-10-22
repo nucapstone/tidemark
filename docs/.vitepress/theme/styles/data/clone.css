@@ -162,11 +162,11 @@
     grid-template-columns : repeat(2, max-content);
     justify-content       : center;
     justify-items         : center;
-    gap                   : 10px 8px;
+    gap                   : var(--tm-space-10) var(--tm-space-8);
 
-    > :nth-child(3) { translate: calc(-50% - 12px) 0; }
+    > :nth-child(3) { translate: calc(-50% - var(--tm-space-12)) 0; }
 
-    > :nth-child(4) { translate: calc(50% + 12px) 0; }
+    > :nth-child(4) { translate: calc(50% + var(--tm-space-12)) 0; }
   }
 }
 

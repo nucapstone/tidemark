@@ -20,6 +20,7 @@ dependencies    = [
     "matplotlib",
     "mdit-py-plugins",
     "more-itertools",
+    "numpy",
     "packaging",
     "pandera[polars]",
     "polars",
@@ -32,6 +33,7 @@ dependencies    = [
     "pyyaml",
     "requests",
     "rich",
+    "scipy",
     "tenacity",
     "xarray"
 ]

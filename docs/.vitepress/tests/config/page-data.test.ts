@@ -8,7 +8,7 @@ import { CLONE_KEY, FRONT_KEY, type Front } from '../../lib/shared/site/content-
 import { pagesDir }                         from '../../lib/shared/site/paths.ts'
 import { SECTIONS }                         from '../../lib/shared/site/registries.ts'
 import { cloned, plates }                   from '../common/front.ts'
-import { SIDEBAR }                          from '../common/pages.ts'
+import { SIDEBAR }                          from '../common/sidebar.ts'
 
 /**
  * The opening paragraph of every page a section lists, under the file each is

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import * as swatch          from '../../lib/markdown/swatch.ts'
-import { measurementChain } from '../../lib/shared/drawing/drawings.ts'
-import * as paint           from '../../lib/shared/drawing/paint.ts'
-import { CHART }            from '../../lib/shared/drawing/schemas.ts'
-import { ENTRIES }          from '../../lib/shared/front/strip/strip.ts'
-import { OPEN }             from '../../theme/card.ts'
-import { stylesIn }         from '../common/markup.ts'
-import { Sheet }            from '../common/sheet/sheet.ts'
-import { WRITTEN }          from '../common/sheet/written.ts'
+import * as swatch           from '../../lib/markdown/swatch.ts'
+import * as paint            from '../../lib/shared/drawing/paint.ts'
+import { CHART }             from '../../lib/shared/drawing/schemas.ts'
+import { ENTRIES }           from '../../lib/shared/front/strip/strip.ts'
+import { OPEN }              from '../../theme/card.ts'
+import { COMMITTED, THEMED } from '../common/drawn.ts'
+import { stylesIn }          from '../common/markup.ts'
+import { Sheet }             from '../common/sheet/sheet.ts'
+import { WRITTEN }           from '../common/sheet/written.ts'
 
 /**
  * Every frame standing on the surface a widget lays, by the class its rule
@@ -29,7 +29,6 @@ const WIDGETS = {
 } as const
 // VitePress's own steps, at which its default theme rearranges the page, written in rem as it writes them.
 const WIDTHS  = new Set(['40rem', '48rem', '60rem', '80rem'])
-const painted = Sheet.read(paint.themedCss())
 const SHEETS  = Sheet.read(WRITTEN.map(sheet => sheet.css).join('\n'))
 const laid = SHEETS.readersOf('--tm-sheer')
 
@@ -71,22 +70,22 @@ describe('the stylesheets the theme serves', () => {
   })
 
   it('gives the committed file its own rules and the embedded drawing none', () => {
-    const drawing = measurementChain()
-    expect(stylesIn(paint.standalone(drawing))).toHaveLength(1)
+    const { drawing, file } = COMMITTED.measurement_sum!
+    expect(stylesIn(file)).toHaveLength(1)
     expect(stylesIn(paint.embedded(drawing, 'a stretch of water'))).toStrictEqual([])
   })
 
   it('paints a drawing paper from a custom property the dark class redefines', () => {
-    expect(painted.declaredFor('tr-paper').fill?.reads).toContain('--tr-ground')
-    expect(painted.declaredFor('dark', 'tr')['--tr-ground']).toBeDefined()
+    expect(THEMED.declaredFor('tr-paper').fill?.reads).toContain('--tr-ground')
+    expect(THEMED.declaredFor('dark', 'tr')['--tr-ground']).toBeDefined()
   })
 
   it('paints no drawing on the page by the reader’s scheme, only by the dark class the site sets', () => {
-    expect([...SHEETS.schemed, ...painted.schemed].filter(drawn)).toStrictEqual([])
+    expect([...SHEETS.schemed, ...THEMED.schemed].filter(drawn)).toStrictEqual([])
   })
 
   it('leaves the committed file, which no page sheet reaches, to follow the reader’s scheme', () => {
-    const [own] = stylesIn(paint.standalone(measurementChain()))
+    const [own] = stylesIn(COMMITTED.measurement_sum!.file)
     expect([...Sheet.read(own!).schemed].filter(drawn)).not.toStrictEqual([])
   })
 
@@ -262,7 +261,7 @@ describe('where the sheer surface begins and ends', () => {
 
 describe('lighting an entry of the strip’s key', () => {
   it('dims every mark the key names by as much as the error frames’ focus dims', () => {
-    expect(dimmedBy(SHEETS, 'tm-strip', 'tm-strip-plate')).toStrictEqual(dimmedBy(painted, 'tr-focus'))
+    expect(dimmedBy(SHEETS, 'tm-strip', 'tm-strip-plate')).toStrictEqual(dimmedBy(THEMED, 'tr-focus'))
   })
 
   it('keeps every mark of the entry a reader points at whole, for each entry the key sets out', () => {

@@ -12,6 +12,7 @@
 #MISE   "site:linkcheck",
 #MISE   "site:lint",
 #MISE   "site:proof",
-#MISE   "site:typecheck"
+#MISE   "site:typecheck",
+#MISE   "site:weigh"
 #MISE ]
 #MISE description = "Run the full local CI sweep"

@@ -42,6 +42,6 @@ export function lettersCss(): string {
   const colors = Object.entries(paint.LENGTHS).map(
     ([length, slot]) => `.${tinted(length as paint.Length)} { color: ${swatch(TEXT[paint.PAINTED[slot]])}; }`
   )
-  const letter = `.${LETTER} { font-family: var(--tm-font-math); font-size: 1.21em; font-style: italic; }`
+  const letter = `.${LETTER} { font-family: var(--tm-font-math); font-size: var(--tm-formula); font-style: italic; }`
   return [`:root { --tm-font-math: ${MATH}; }`, letter, ...colors].join('\n')
 }

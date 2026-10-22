@@ -6,9 +6,14 @@ import { h }                    from 'vue'
 const FRONT = vi.hoisted((): Record<string, unknown> => ({}))
 
 /**
- * VitePress hands a component the page's data only inside a running site.
+ * VitePress hands a component the page's data only inside a running site, so
+ * the mock gives it the front page's, keeping the renderer the page is built
+ * with.
  */
-vi.mock('vitepress', () => ({ useData: () => ({ frontmatter: { value: FRONT } }) }))
+vi.mock('vitepress', async original => ({
+  ...await original<object>(),
+  useData: () => ({ frontmatter: { value: FRONT } })
+}))
 
 import authors                   from '../../../../lib/rendered/authors.json' with { type: 'json' }
 import { FRONT_PAGE }            from '../../../../lib/shared/site/constants.ts'

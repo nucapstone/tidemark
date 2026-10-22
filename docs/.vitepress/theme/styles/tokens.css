@@ -22,20 +22,6 @@
 
   --vp-nav-logo-height: 1.75rem;
 
-  /* The edge a frame draws. */
-  --tm-hairline: 1px solid var(--vp-c-divider);
-
-  /* How much a gauge grows from its own center as a reader reaches it, which the gauge map's pins
-     and the network cycle's gauge the keyboard holds take alike. */
-  --tm-grown: 1.32;
-
-  /* The size a key of marks draws each mark at, which the room a card on the ring map leaves the
-     key reads as well. */
-  --tm-key-mark: 18px;
-
-  /* The shadow a surface raised over the page casts, a card, a menu, or the command line. */
-  --tm-lift: 0 18px 38px -22px rgb(0 0 0 / 0.55);
-
   /* What a frame standing on the sheer surface lays beneath its own content, which is nothing,
      since the surface under it is laid once. */
   --tm-on-sheer: transparent;

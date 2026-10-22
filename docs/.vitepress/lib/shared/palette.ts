@@ -166,12 +166,6 @@ export const LADDERS     = source.ladders as Record<DeclaredName, readonly Palet
 export const MEANINGS    = source.meanings as readonly Meaning[]
 export const NAMES       = source.names as Record<PaletteName, string>
 export const PALETTE     = source.colors as Record<PaletteName, string>
-/**
- * The value of every custom property the site declares on its root, a color's
- * hex or a role's value written against the properties it names, as
- * `Palette.properties` in `tidemark.identity.schemas` writes each one.
- */
-const PROPERTIES         = source.properties as Record<string, string>
 export const RAMP_STEPS  = source.ramp_steps as Record<RampStepName, Rung>
 /**
  * What each declared color is for, under the color.
@@ -212,15 +206,18 @@ export const TRANSLUCENT = source.roles.translucent as Record<TranslucentName, M
  */
 export const USES        = source.uses as Record<PaletteName, readonly string[]>
 
-const property = (name: string): string => `--tm-${name}`
+/**
+ * A declared value, under its name after `--tm-`, as the custom property the
+ * site declares it as, such as `stroke-1.3` for a stroke weight.
+ */
+export const declared = (name: string): string => `var(${property(name)})`
 
 /**
- * Writes every custom property the palette declares onto the root.
+ * The custom property the site declares a value as, under the value's name
+ * after `--tm-`, each point escaped, since a scale's step is named for the
+ * value it holds, as in `1.75`.
  */
-export function paletteCss(properties: Readonly<Record<string, string>> = PROPERTIES): string {
-  const lines = Object.entries(properties).map(([name, value]) => `  ${property(name)}: ${value};`)
-  return `:root {\n${lines.join('\n')}\n}\n`
-}
+export const property = (name: string): string => `--tm-${name.replaceAll('.', String.raw`\.`)}`
 
 /**
  * Every role's custom property as `scheme` alone sets it, which a part of a
@@ -240,4 +237,10 @@ export const shadeOf = (name: ColorName, scheme: Scheme): string =>
 /**
  * A palette color or a role as the custom property the site declares for it.
  */
-export const swatch = (name: ColorName | TranslucentName): string => `var(${property(name)})`
+export const swatch = (name: ColorName | TranslucentName): string => declared(name)
+
+/**
+ * A palette color, or a role holding one color per scheme, as the custom
+ * property of the palette color it takes under `scheme`.
+ */
+export const swatchUnder = (name: ColorName, scheme: Scheme): string => SCOPED[scheme][name] ?? swatch(name)

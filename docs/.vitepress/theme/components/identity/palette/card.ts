@@ -55,12 +55,12 @@ function bar(barred: Barred, token: palette.PaletteName): VNode {
   const color = colorOf(token)
   return h('div', { class: ['tm-card-well', 'tm-palette-bar', { 'tm-palette-still': barred.still }] }, [
     h('div', { class: 'tm-palette-track', ref: barred.track }, [
-      h('i', { class: 'tm-palette-rule', style: { '--tm-palette-middle': palette.PALETTE[color] } }),
+      h('i', { class: 'tm-palette-rule', style: { '--tm-palette-middle': palette.swatch(color) } }),
       ...ticks(color, barred.width),
       h('i', {
         class : 'tm-palette-knot',
         ref   : barred.knot,
-        style : { '--tm-palette-at': along(token, barred.width), backgroundColor: palette.PALETTE[token] }
+        style : { '--tm-palette-at': along(token, barred.width), backgroundColor: palette.swatch(token) }
       })
     ]),
     h('div', { class: 'tm-palette-ends' }, [
@@ -191,7 +191,7 @@ export const ColorCard = defineComponent({
           h('div', {
             class : 'tm-palette-swatch',
             ref   : swatch,
-            style : { backgroundColor: hex, color: palette.swatch(palette.INKS[token]) }
+            style : { backgroundColor: palette.swatch(token), color: palette.swatch(palette.INKS[token]) }
           }, [crossed('tm-caps', RUNGS[token]?.name ?? 'base'), crossed('tm-palette-hex', hex)]),
           h('div', { class: 'tm-palette-body' }, [
             h('div', { class: 'tm-palette-head' }, [

@@ -878,6 +878,19 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return self.hues | self.neutrals
 
     @property
+    def properties(self) -> dict[str, str]:
+        """
+        Writes the value of every custom property the site declares
+        on its root, each color's hex and each role's value written
+        against the properties of the colors and roles it names, as in
+        `var(--tm-toronto)`.
+        """
+        return self.colors | {
+            name: role.switched(lambda color, _: f"var(--tm-{color})")
+            for name, role in self.roles.every.items()
+        }
+
+    @property
     def purposes(self) -> dict[str, str]:
         """
         Gathers what each declared color is for under its name, as its
@@ -1092,21 +1105,6 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     f"more than one {owners} takes the {kind} {', '.join(shared)}"
                 )
         return self
-
-    @computed_field
-    @property
-    def properties(self) -> dict[str, str]:
-        """
-        Writes the value of every custom property the site declares
-        on its root, each color's hex and each role's value written
-        against the properties of the colors and roles it names, as in
-        `var(--tm-toronto)`. The dump carries it, so the site prints each
-        one.
-        """
-        return self.colors | {
-            name: role.switched(lambda color, _: f"var(--tm-{color})")
-            for name, role in self.roles.every.items()
-        }
 
     @computed_field
     @property

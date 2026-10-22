@@ -1,5 +1,29 @@
-import { formatHex8 }                                         from 'culori'
-import type { Declaration, RGBColor, TokenOrValue, Variable } from 'lightningcss'
+import { type Declaration, type TokenOrValue, type Variable, transformStyleAttribute } from 'lightningcss'
+
+import lint from '../../../.stylelintrc.json' with { type: 'json' }
+
+import { CLEAR, colorsIn }                      from './colors.ts'
+import { curvesIn }                             from './curves.ts'
+import { nameOf, picked, thousandth, tokensOf } from './parsed.ts'
+
+/**
+ * Each unit that measures a distance, meaning every unit `site:lint` refuses
+ * in a sheet but the two a time is written in.
+ */
+const DISTANCES = (lint.rules['unit-disallowed-list'][0] as string[]).filter(unit => !['ms', 's'].includes(unit))
+/**
+ * A length as `valuesIn` writes one, a number beside a unit that measures a
+ * distance, which the parser gives a stroke width written as a bare number.
+ */
+const LENGTH = new RegExp(String.raw`^-?[\d.]+(?:${DISTANCES.join('|')})$`, 'u')
+/**
+ * A property that places or sizes a box.
+ */
+const PLACING = /^(?:(?:max-|min-)?(?:block-size|height|inline-size|width)|bottom|left|right|top|transform(?:-origin)?|translate)$/u
+/**
+ * A length or a time of nothing, which needs no declared value.
+ */
+const ZERO = /^-?[0.]+[a-z]*$/u
 
 /**
  * The bare number a declaration sets, such as an opacity, a whole number the
@@ -15,17 +39,6 @@ const amountOf = (setting: Declaration): number | undefined => {
   const held    = typeof setting.value === 'number' ? setting.value : integer ?? counted
   return held === undefined ? undefined : thousandth(held)
 }
-
-/**
- * Every color a parsed value holds at any depth in sRGB, in order, as its
- * eight-digit hex, such as each stop of a gradient.
- */
-const colorsIn = (value: unknown): string[] => picked(value, node => {
-  const { alpha, b, g, r, type } = node as RGBColor
-  return type === 'rgb'
-    ? formatHex8({ alpha, b: b / 255, g: g / 255, mode: 'rgb', r: r / 255 })
-    : undefined
-})
 
 /**
  * The keyword a declaration sets where the parser types its whole value as that
@@ -69,16 +82,6 @@ const loopsIn = (value: unknown): boolean => picked(value, ({ type, value: held 
   type === 'infinite' || type === 'ident' && held === 'infinite' ? true : undefined).length > 0
 
 /**
- * The name the parser files a declaration under, meaning a custom property's
- * own name, the property whose value it leaves as a token run, or the property
- * it parses.
- */
-const nameOf = (setting: Declaration): string => {
-  if (setting.property === 'custom') return setting.value.name
-  return setting.property === 'unparsed' ? setting.value.propertyId.property : setting.property
-}
-
-/**
  * Every bare number a parsed value holds at any depth, in order, such as the
  * weight and the line height a shorthand sets, each to the thousandth, since
  * the parser holds `1.6` a hair over it in single precision.
@@ -86,31 +89,7 @@ const nameOf = (setting: Declaration): string => {
 const numbersIn = (value: unknown): number[] => picked(value, ({ type, value: held }) =>
   type === 'number' && typeof held === 'number' ? thousandth(held) : undefined)
 
-/**
- * Every node of a parsed value, at any depth, that `pick` names, as the name it
- * gives, where a node `pick` names is not searched further.
- */
-const picked = <T>(value: unknown, pick: (node: Record<string, unknown>) => T | undefined): T[] => {
-  if (Array.isArray(value)) return value.flatMap(item => picked(item, pick))
-  if (typeof value !== 'object' || value === null) return []
-  const named = pick(value as Record<string, unknown>)
-  return named === undefined ? Object.values(value).flatMap(item => picked(item, pick)) : [named]
-}
-
 const readsOf = (tokens: TokenOrValue[]): string[] => varsIn(tokens).map(read => read.name.ident)
-
-/**
- * A number to the thousandth, since the parser holds one a hair off in single
- * precision.
- */
-const thousandth = (held: number): number => Math.round(held * 1000) / 1000
-
-/**
- * The raw token run a declaration sets, which the parser keeps whole for a
- * custom property and for a value it leaves unparsed.
- */
-const tokensOf = (setting: Declaration): TokenOrValue[] =>
-  setting.property === 'custom' || setting.property === 'unparsed' ? setting.value.value : []
 
 /**
  * Every `var()` a token run reads, those inside another's fallback included.
@@ -138,13 +117,15 @@ export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, typ
  * One declaration a rule makes, read once, as the name the parser files it
  * under beside what its value holds, meaning the custom properties it reads,
  * its literal times, its lengths, keywords, and numeric font weights, its
- * colors, the grow a `flex` shorthand sets, the bare numbers it holds at any
- * depth, a percentage it sets, the bare number it sets, and whether it runs an
- * animation for good.
+ * colors, its timing functions, the grow a `flex` shorthand sets, the bare
+ * numbers it holds at any depth, a percentage it sets, the bare number it sets,
+ * whether it runs an animation for good, and every length, stroke width, time,
+ * curve, and color it writes out rather than reads.
  */
 export class Declared {
   readonly amount  : number | undefined
   readonly colors  : string[]
+  readonly curves  : string[]
   readonly grow    : number | undefined
   readonly keyword : string | undefined
   readonly loops   : boolean
@@ -162,6 +143,7 @@ export class Declared {
     const shown  = (setting as { value?: { value?: { type: string, value: number } } }).value?.value
     this.amount  = amountOf(setting)
     this.colors  = colorsIn(setting.value)
+    this.curves  = curvesIn(setting)
     this.grow    = (setting.value as { grow?: number }).grow
     this.keyword = keywordOf(setting)
     this.loops   = loopsIn(setting.value)
@@ -176,10 +158,70 @@ export class Declared {
   }
 
   /**
+   * Every length, stroke width, time, curve, and color the declaration writes
+   * out rather than reads from a custom property, apart from a zero and a
+   * color painting nothing, which need no declared value.
+   */
+  get literals(): string[] {
+    return [...this.values.filter(value => LENGTH.test(value)), ...this.times]
+      .filter(value => !ZERO.test(value))
+      .concat(this.curves, this.paints)
+  }
+
+  /**
+   * Every color the declaration writes out, apart from one painting nothing.
+   */
+  get paints(): string[] {
+    return this.colors.filter(color => !CLEAR.test(color))
+  }
+
+  /**
+   * Whether the declaration places or sizes a box, a length a widget works out
+   * from what it lays out, what it measures, or what a reader sets, rather
+   * than one a declared scale holds.
+   */
+  get places(): boolean {
+    return PLACING.test(this.name)
+  }
+
+  /**
+   * Each color the declaration writes out, beside the property writing it.
+   */
+  get tints(): string[] {
+    return this.beside(this.paints)
+  }
+
+  /**
+   * Each literal the declaration writes out, beside the property writing it.
+   */
+  get written(): string[] {
+    return this.beside(this.literals)
+  }
+
+  /**
    * What each reading of the custom property `name` falls back on, as the
    * properties that fallback reads.
    */
   fallbacksOf(name: string): string[][] {
     return this.vars.filter(read => read.name.ident === name).map(read => readsOf(read.fallback ?? []))
   }
+
+  /**
+   * Each of `literals` beside the property writing it.
+   */
+  private beside(literals: readonly string[]): string[] {
+    return literals.map(literal => `${this.name}: ${literal}`)
+  }
+}
+
+/**
+ * Every declaration a `style` attribute makes, each read once.
+ */
+export function declaredIn(attribute: string): Declared[] {
+  const read: Declared[] = []
+  transformStyleAttribute({
+    code    : Buffer.from(attribute),
+    visitor : { Declaration: setting => { read.push(new Declared(setting)) } }
+  })
+  return read
 }

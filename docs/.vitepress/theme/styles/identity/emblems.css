@@ -140,11 +140,11 @@
 .tm-browser-favorites {
   display       : flex;
   align-items   : center;
-  gap           : 8px;
-  padding       : 6px 12px;
+  gap           : var(--tm-space-8);
+  padding       : var(--tm-space-6) var(--tm-space-12);
   border-bottom : var(--tm-hairline);
   color         : var(--tm-quiet);
-  font          : 12px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font          : var(--tm-text-12)/var(--tm-leading-1) system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   > img { border-radius: 22%; }
 }

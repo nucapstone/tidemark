@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { displayable, formatHex, wcagContrast } from 'culori'
 import { describe, expect, it }                 from 'vitest'
 
@@ -8,6 +10,7 @@ import { leastOnSheer } from '../common/sheer.ts'
 const RAMP_STEPS = Object.entries(palette.RAMP_STEPS)
   .map(([token, { color, step }]) => ({ color, step, token }))
 const ROLES   = Object.keys(palette.ROLES) as palette.RoleName[]
+const SERVED  = readFileSync(new URL('../../lib/rendered/values.css', import.meta.url), 'utf8')
 const GROUNDS = ROLES.filter(role => palette.ROLES[role].kind === 'ground')
 const TEXTS   = ROLES.filter(role => palette.ROLES[role].kind === 'text')
 // A link on the sheer surface takes the deeper link, so the surface holds every other word role.
@@ -52,15 +55,29 @@ describe('the sheer surface over the water', () => {
 
   it('declares the sheer surface in the sheet the site serves, laying the raised role', () => {
     const { dark, light } = palette.TRANSLUCENT.sheer
-    const served          = palette.paletteCss()
-    expect(served).toContain('--tm-sheer: ')
-    for (const share of [light, dark]) expect(served).toContain(`var(--tm-raised) ${share}%`)
+    expect(SERVED).toContain('--tm-sheer: ')
+    for (const share of [light, dark]) expect(SERVED).toContain(`var(--tm-raised) ${share}%`)
   })
 })
 
-describe('paletteCss', () => {
-  it('writes each property the palette declares onto the root', () => {
-    expect(palette.paletteCss({ dark: '#1a1a1a', ink: 'light-dark(var(--tm-toronto), var(--tm-dark))' }))
-      .toBe(':root {\n  --tm-dark: #1a1a1a;\n  --tm-ink: light-dark(var(--tm-toronto), var(--tm-dark));\n}\n')
+describe('the custom property a declared value takes', () => {
+  it.each([
+    { name: 'stroke-1.3', read: String.raw`var(--tm-stroke-1\.3)` },
+    { name: 'toronto',    read: 'var(--tm-toronto)'               }
+  ])('reads $name as $read, a point in its name escaped', ({ name, read }) => {
+    expect(palette.declared(name)).toBe(read)
+  })
+
+  it.each(palette.SCHEMES.flatMap(scheme => ROLES.map(role => ({ role, scheme }))))(
+    'reads $role under the $scheme scheme as the property of the palette color it takes there',
+    ({ role, scheme }) => {
+      const named = palette.swatchUnder(role, scheme).slice('var(--tm-'.length, -1) as palette.PaletteName
+      expect(palette.PALETTE[named]).toBe(palette.shadeOf(role, scheme))
+    }
+  )
+
+  it('reads a palette color under either scheme as its own property', () => {
+    expect(palette.SCHEMES.map(scheme => palette.swatchUnder('toronto', scheme)))
+      .toStrictEqual(palette.SCHEMES.map(() => 'var(--tm-toronto)'))
   })
 })

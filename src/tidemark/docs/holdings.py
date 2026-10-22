@@ -53,14 +53,14 @@ from tidemark.gauges.schemas import (
     UsgsTimeSeries
 )
 from tidemark.gauges.series     import CoopsSeries
-from tidemark.pipeline.config   import Quality
+from tidemark.pipeline.config   import Level, Quality
 from tidemark.pipeline.promises import Promises
 from tidemark.pipeline.schemas  import DeclaredStep
 from tidemark.storage.store     import Source, Store
 from tidemark.swot.aviso        import AvisoPass, AvisoSubset
 from tidemark.swot.frames       import PartSchema, PassSchema, TrackSchema
 from tidemark.swot.schedule     import Schedule
-from tidemark.swot.schemas      import Granule, Level, OpendapPass, Subset
+from tidemark.swot.schemas      import Granule, OpendapPass, Subset
 
 type Side = Literal["gauge", "satellite"]
 

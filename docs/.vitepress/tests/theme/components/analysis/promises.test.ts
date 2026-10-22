@@ -61,19 +61,28 @@ describe('the card the promises widget shows', () => {
       .toBe('A table that breaks any of these stops the run at distances, before ground_tracks reads it.')
     await widget.tick('crossings')
     expect(widget.shown()[0]!.find('.tm-promise-foot').text())
-      .toContain('before counts, distances, and looks read it.')
+      .toContain('before counts, distances, heights, and looks read it.')
     await widget.tick('anchors')
     expect(widget.shown()[0]!.find('.tm-promise-foot').text()).toBe(
       'A table that breaks any of these stops the run at anchors.'
     )
   })
+})
 
+describe('the card an object shows', () => {
   test('says of an object that the run checks nothing at its step, and that each step reading it is checked', async () => {
+    const widget = promises()
+    await widget.tick('nearby')
+    expect(widget.shown()[0]!.find('.tm-promise-none').text())
+      .toBe('nearby returns an object rather than a table, so the run checks nothing at this step, and heights '
+        + 'and selection are each checked instead.')
+  })
+
+  test('says only that the run checks nothing at an object some unchecked step reads', async () => {
     const widget = promises()
     await widget.tick('catalog')
     expect(widget.shown()[0]!.find('.tm-promise-none').text())
-      .toBe('catalog returns an object rather than a table, so the run checks nothing at this step, and anchors, '
-        + 'stations, targets, and tracks are each checked instead.')
+      .toBe('catalog returns an object rather than a table, so the run checks nothing at this step.')
   })
 })
 

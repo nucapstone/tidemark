@@ -1,5 +1,6 @@
-*                                 text=auto eol=lf
-uv.lock                           linguist-generated=true
-.mise/mise.lock                   linguist-generated=true
-.mise/tasks/gha/summarize.py.lock linguist-generated=true
-docs/bun.lock                     linguist-generated=true
+*                                           text=auto eol=lf
+uv.lock                                     linguist-generated=true
+.mise/mise.lock                             linguist-generated=true
+.mise/tasks/gha/summarize.py.lock           linguist-generated=true
+docs/bun.lock                               linguist-generated=true
+docs/.vitepress/stylelint-suppressions.json linguist-generated=true

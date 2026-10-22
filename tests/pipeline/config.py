@@ -11,18 +11,25 @@ over, covering:
 - The order a list of names has to hold
 - The kebab-case spelling each field takes in the file
 - The order a span's days have to run in, and the instants that bound it
+- The bands a quality admits, the column each height and uncertainty names,
+  and the samples each reduction keeps and the height it takes from them
 """
 
-from common.tasks import ManifestWriter
-from contextlib   import chdir
-from datetime     import UTC, date, datetime
-from fnmatch      import fnmatch
-from pathlib      import Path
-from polars       import DataFrame, Int64
-from pydantic     import TypeAdapter, ValidationError
-from pytest       import mark, param, raises
+from common.granules import FLAGS
+from common.tasks    import ManifestWriter
+from contextlib      import chdir
+from datetime        import UTC, date, datetime
+from fnmatch         import fnmatch
+from numpy           import array, nan
+from pathlib         import Path
+from polars          import DataFrame, Int64
+from pydantic        import TypeAdapter, ValidationError
+from pytest          import approx, mark, param, raises
+from scipy.special   import ndtri
 
-from tidemark.pipeline.config import Box, Days, Names, PipelineConfig, Quality, Reference, Span, Variant, to_kebab
+from tidemark.pipeline.config import Box, Days, Height, Names, PipelineConfig, Quality, Reduction, Reference, Span
+from tidemark.pipeline.config import Surface, Uncertainty, Variant, to_kebab
+from tidemark.swot.frames     import HeightSchema, PassHeightSchema
 
 
 @mark.usefixtures("data")
@@ -268,14 +275,15 @@ def test_the_file_is_read_from_the_install_record(
         assert PipelineConfig().radius_m == 375
 
 
-def test_the_names_sorted_returns_are_accepted():
+def test_the_clipped_median_drops_a_height_past_two_deviations():
     """
-    Asserts that `Names` accepts, unchanged, the list `sorted(...)` returns
-    for a set of names.
+    Asserts that the clipped reduction drops the height further than two
+    deviations from the median before taking the median of the rest.
     """
-    names = sorted({"ssh_karin", "ssha_karin", "time"})
+    heights = array([0.0, 0.01, -0.01, 0.02, -0.02, 5.0])
 
-    assert TypeAdapter(Names).validate_python(names) == names
+    assert Reduction.CLIPPED.kept(heights).tolist() == [True] * 5 + [False]
+    assert Reduction.CLIPPED.center(heights) == approx(0.0)
 
 
 @mark.parametrize(
@@ -303,13 +311,15 @@ def test_a_quality_flag_falls_in_the_band_its_integer_names(
     assert flag.select(Quality.banded("flag")).item() == band
 
 
-def test_the_ranking_holds_every_band_once():
+def test_the_deviation_scales_the_median_absolute_deviation_to_a_standard_one():
     """
-    Asserts the order the bands rank in holds every band exactly once, so
-    neither the band a flag falls in nor the bands a page sets out leaves
-    one out.
+    Asserts that the deviation is the median distance of the heights from
+    their median scaled by 1/Φ⁻¹(3/4), which one far outlier leaves where
+    it was.
     """
-    assert sorted(Quality.ranked()) == sorted(Quality)
+    assert Reduction.deviation(array([1.0, 2.0, 3.0, 4.0, 100.0])) == approx(
+        1 / ndtri(0.75)
+    )
 
 
 @mark.parametrize("variant", list(Variant))
@@ -346,4 +356,119 @@ def test_each_band_and_reference_states_its_meaning_as_a_sentence(
     assert member.meaning.endswith(".")
     assert member in {Quality.GOOD, *Reference} or member.meaning.endswith(
         f"reads as {member}."
+    )
+
+
+@mark.parametrize(
+    ("band", "admitted"),
+    [
+        (Quality.GOOD, ["good"]),
+        (Quality.SUSPECT, ["good", "suspect"]),
+        (Quality.DEGRADED, ["good", "suspect", "degraded"]),
+        (Quality.BAD, ["good", "suspect", "degraded", "bad"])
+    ]
+)
+def test_a_band_admits_itself_and_every_band_above_it(
+    band     : Quality,
+    admitted : list[str]
+):
+    """
+    Asserts that a selection reading a band keeps that band and every band
+    the product ranks above it, from good down to bad.
+    """
+    assert band.admitted == admitted
+
+
+@mark.parametrize("height", list(Height))
+def test_each_height_names_the_band_its_table_keeps_for_it(height: Height):
+    """
+    Asserts that each height a selection can read names a band column the
+    Level 2 tables keep, read from that height's own quality flag.
+    """
+    assert HeightSchema.bands()[height.band] == f"{height}_qual"
+
+
+@mark.parametrize("uncertainty", list(Uncertainty))
+def test_each_uncertainty_names_a_column_of_the_heights_table(uncertainty: Uncertainty):
+    """
+    Asserts that each uncertainty the settings can name is a column the
+    heights table declares.
+    """
+    assert uncertainty.column in PassHeightSchema.columns()
+
+
+def test_the_median_keeps_every_height_and_takes_their_median():
+    """
+    Asserts that the median reduction keeps every height that holds a value
+    and takes the median of all of them, an outlier included.
+    """
+    heights = array([0.0, 0.01, -0.01, 0.02, -0.02, 5.0, nan])
+
+    assert Reduction.MEDIAN.kept(heights).tolist() == [True] * 6 + [False]
+    assert Reduction.MEDIAN.center(heights) == approx(0.005)
+
+
+@mark.usefixtures("data")
+def test_surfaces_out_of_sorted_order_are_refused():
+    """
+    Asserts that the surface types are held in sorted order, each once, as
+    every list of names the settings carry is.
+    """
+    with raises(ValidationError, match="each name once, in sorted order"):
+        PipelineConfig(surfaces=[Surface.OPEN_OCEAN, Surface.CONTINENTAL_WATER])
+
+
+@mark.parametrize("count", [0, 1])
+@mark.parametrize("field", ["min_samples", "resamples"])
+@mark.usefixtures("data")
+def test_a_count_below_two_is_refused(count: int, field: str):
+    """
+    Asserts that the fewest samples a pass keeps and the resamples
+    the bootstrap draws each refuse a count below two, the fewest
+    `scipy.stats.bootstrap` gives a standard error for, and accept two.
+    """
+    with raises(ValidationError):
+        PipelineConfig(**{field: count})
+
+    assert getattr(PipelineConfig(**{field: 2}), field) == 2
+
+
+def test_the_names_sorted_returns_are_accepted():
+    """
+    Asserts that `Names` accepts, unchanged, the list `sorted(...)` returns
+    for a set of names.
+    """
+    names = sorted({"ssh_karin", "ssha_karin", "time"})
+
+    assert TypeAdapter(Names).validate_python(names) == names
+
+
+def test_the_ranking_holds_every_band_once():
+    """
+    Asserts the order the bands rank in holds every band exactly once, so
+    neither the band a flag falls in nor the bands a page sets out leaves
+    one out.
+    """
+    assert sorted(Quality.ranked()) == sorted(Quality)
+
+
+def test_the_surfaces_are_every_meaning_the_surface_flag_declares():
+    """
+    Asserts that the surface types a selection can keep are exactly the
+    meanings the product's surface classification flag declares.
+    """
+    assert {*Surface} == {*FLAGS["ancillary_surface_classification_flag"].split()}
+
+
+@mark.parametrize("reduction", list(Reduction))
+def test_a_reduction_reads_each_row_of_heights_on_its_own(reduction: Reduction):
+    """
+    Asserts that a reduction handed rows of heights, as the bootstrap hands
+    it every resample at once, reduces each row as it reduces that row
+    alone.
+    """
+    rows = array([[0.0, 0.01, -0.01, 0.02, -0.02, 5.0], [1.0, 1.1, 0.9, 1.2, 0.8, 1.0]])
+
+    assert reduction.center(rows).tolist() == approx(
+        [float(reduction.center(row)) for row in rows]
     )
