@@ -7,7 +7,8 @@ surface heights against the water levels Maine's tide gauges record.
 │ cache        Lists the file under .cache/hamilton/ holding each step's kept  │
 │              result, and the steps the most recent run computed.             │
 │ catalog      Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA │
-│              CO-OPS metadata API, and the Hohonu dashboard.                  │
+│              CO-OPS metadata API, the Hohonu dashboard, and the USGS Water   │
+│              Data API.                                                       │
 │ cite         Prints the footnote definition citing each study named by its   │
 │              key in docs/references.bib, in the form .github/CONTRIBUTING.md │
 │              → Citing a Study sets out. Each definition sits on one line     │

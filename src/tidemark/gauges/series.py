@@ -430,7 +430,9 @@ class UsgsRequest(Request):
     The gage datum is the altitude the monitoring location records in feet
     above NAVD 88, beside its accuracy and the method that set it, and each
     reading's elevation above NAVD 88 is its gage height plus that altitude,
-    times 0.3048, the meters in the international foot.
+    times 0.3048, the meters in the international foot, the one foot the
+    Federal Register notice at 85 FR 62698 left in use after the U.S. survey
+    foot was deprecated on 2022-12-31.
     """
 
     accuracy : float | None

@@ -140,7 +140,16 @@
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "CO-OPS metadata API, and the Hohonu dashboard.                  │",
+                            "CO-OPS metadata API, the Hohonu dashboard, and the USGS Water   │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Data API.                                                       │",
                         "styles" : []
                     }
                 ],

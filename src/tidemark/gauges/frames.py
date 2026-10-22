@@ -285,8 +285,9 @@ class SeriesSchema(TableSchema):
     navd88_meters: float = Field(
         description = (
             "The water surface elevation in meters above NAVD 88, as the network "
-            "publishes it or, at a NOAA station, as worked out from its elevation "
-            "above the station datum"
+            "publishes it, at a NOAA station as worked out from its elevation "
+            "above the station datum, or at a USGS gauge as its gage height plus "
+            "the altitude of its gage datum"
         ),
         metadata = {"datum": Datum.NAVD},
         nullable = True

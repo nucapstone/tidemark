@@ -21,7 +21,7 @@ The `data:` group reaches the services the project reads, rebuilds the tables th
 | `mise run data:browse` | `data:browse` | *Open Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`* |
 | `mise run data:catalog` | `data:catalog` | *Rebuild the station catalog from the services that publish the gauge metadata* |
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
-| `mise run data:fetch:gauges` | `data:fetch:gauges` | *Fetch what each gauge's water level series lacks from the NERACOOS ERDDAP or NOAA's CO-OPS Data API into `data/gauges/`, or only the gauges named after `--`* |
+| `mise run data:fetch:gauges` | `data:fetch:gauges` | *Fetch what each gauge's water level series lacks from the NERACOOS ERDDAP, NOAA's CO-OPS Data API, or the USGS Water Data API into `data/gauges/`, or only the gauges named after `--`* |
 | `mise run data:fetch:geoid` | `data:fetch:geoid` | *Fetch the GEOID18 grid NGS publishes, as PROJ's CDN serves it, into `data/geoid/`* |
 | `mise run data:fetch:gnss` | `data:fetch:gnss` | *Fetch the Nevada Geodetic Laboratory's table of GNSS station velocities into `data/gnss/`, or the newest under `-- --refresh`* |
 | `mise run data:fetch:swot` | `data:fetch:swot` | *Fetch every SWOT pass within reach of a gauge into `data/swot/`, PO.DAAC's Level 2 Expert and Unsmoothed files and, for `l3`, AVISO's Level 3 Unsmoothed product, beside each file's table of samples* |

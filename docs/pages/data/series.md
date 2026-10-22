@@ -32,7 +32,7 @@ NOAA serves each elevation above the station datum, and the series reads it on t
 
 ## Fetching the Series
 
-[`mise run data:fetch:gauges`](../reproduce/tasks.md#data) fetches every gauge's whole series, from its first reading to now. Each NOAA station's comes from the CO-OPS Data API, as [A NOAA Station's Months](#a-noaa-station-s-months) and [The First Fetch](#the-first-fetch) set out, and every other gauge's from the NERACOOS ERDDAP, as the [Parquet response](https://data.neracoos.org/erddap/tabledap/documentation.html) the ERDDAP answers with through [erddapy](https://ioos.github.io/erddapy/). [`tidemark fetch gauges`](../reproduce/commands.md#tidemark-fetch-gauges), the subcommand behind the task, lists its options and what it prints.
+[`mise run data:fetch:gauges`](../reproduce/tasks.md#data) fetches every gauge's whole series, from its first reading to now. Each NOAA station's comes from the CO-OPS Data API, as [A NOAA Station's Months](#a-noaa-station-s-months) and [The First Fetch](#the-first-fetch) set out, each USGS gauge's from the USGS Water Data API, as [A USGS Gauge's Windows](#a-usgs-gauge-s-windows) sets out, and every other gauge's from the NERACOOS ERDDAP, as the [Parquet response](https://data.neracoos.org/erddap/tabledap/documentation.html) the ERDDAP answers with through [erddapy](https://ioos.github.io/erddapy/). [`tidemark fetch gauges`](../reproduce/commands.md#tidemark-fetch-gauges), the subcommand behind the task, lists its options and what it prints.
 
 ### The Ranges on Disk
 
@@ -56,7 +56,7 @@ A rerun asks the ERDDAP how many readings each month or day holds and what each 
 
 ### Revised Readings
 
-The USGS publishes its gauges' readings as [provisional](https://waterdata.usgs.gov/provisional-data-statement/), and a [Water Mission Area policy memorandum](https://water.usgs.gov/water-resources/memos/memo.php?id=452) requires their approval within 150 days, within 240 days, or by June 1 of the following year, by the category of the site, so a USGS reading can change long after it was first fetched, and the next rerun reads its day again.
+The USGS publishes its gauges' readings as [provisional](https://waterdata.usgs.gov/provisional-data-statement/), and a [Water Mission Area policy memorandum](https://water.usgs.gov/water-resources/memos/memo.php?id=452) requires their approval within 150 days, within 240 days, or by June 1 of the following year, by the category of the site, so a USGS reading can change long after it was first fetched, and the next rerun reads it again among every reading USGS modified since, as [A USGS Gauge's Windows](#a-usgs-gauge-s-windows) sets out.
 
 ### Columns and Failures
 
@@ -102,6 +102,23 @@ CO-OPS limits the requests it accepts from one customer while its services are u
 
 A fetch runs two of the gauges fetched from the ERDDAP at a time, the number of requests the ERDDAP [processes at once from one address](https://erddap.github.io/docs/server-admin/datasets#ipaddressmaxrequestsactive) by default. A `429` the server answers past its [limit on the requests it accepts](https://erddap.github.io/docs/server-admin/datasets#ipaddressmaxrequests) carries no `Retry-After` header, so the fetch sends the request again up to three times, after no wait, then one second, then two, and a gauge the server still refuses fails alone while every other gauge is fetched.
 
+### A USGS Gauge's Windows
+
+Each USGS gauge's series comes from the [USGS Water Data API](https://api.waterdata.usgs.gov/docs/ogcapi/) as the gage height its monitoring location publishes under parameter `00065`, in feet, from the `continuous` collection, which answers a query in pages of GeoJSON, each naming the address of the next. The gauge keeps a directory under `data/gauges/` named for its catalog key (*`data/gauges/USGS_tide_Hallowell_ME/`*), holding one Parquet file for each range of its series beside a `manifest.json` naming the monitoring location, the altitude of its gage datum above NAVD 88, and the columns each range holds, so a gage datum USGS changes fetches the series whole again. Each elevation is the gage height plus that altitude, converted at 0.3048 meters to the international foot, the one foot the [Federal Register notice](https://www.govinfo.gov/content/pkg/FR-2020-10-05/html/2020-21902.htm) at 85 FR 62698 left in use once the U.S. survey foot was deprecated on 2022-12-31.
+
+| **Fetch** | **Asks the Water Data API For** |
+|---|---|
+| The first, each under `--refresh`, and any whose `manifest.json` records another request | *The whole record from the first reading the series' metadata names, a window of at most 1,100 days at a time, the longest `time` the collection accepts, each kept as a range of its own once every window lands* |
+| Every other | *Every reading USGS modified after the newest modification the gauge holds, across the whole record, kept as one range* |
+
+- A range keeps each reading's `last_modified`, and where two ranges hold one instant the series reads the reading USGS modified last, so a revision reaches the series without rewriting the range that held it.
+- A whole fetch that stops partway keeps no window, so the next fetch asks for the whole record again.
+- A reading USGS removes returns no modification, so it stays as held until a fetch under `--refresh` reads the whole record again.
+
+### USGS Request Limits
+
+The API accepts a limited number of requests an hour from a caller sending no API key and refuses the rest with a `429` whose `Retry-After` header names the seconds until the limit resets, which can run to an hour, so the fetch sends no such request again and fails the gauge, naming when to rerun. The API also leaves a request unanswered past the session's timeout, cuts its answer off partway, or drops the connection, on about a fifth to a quarter of the pages a whole fetch asks for whatever the page size or the number in flight. Such a page is sent again from its own address after a wait that starts at 2 seconds and doubles, lengthened by up to 2 seconds drawn at random and never longer than 30 seconds, four times at most. A fetch runs two USGS gauges at a time, which keeps the pages sent again inside the hourly limit.
+
 ## The Stakeholder's Series
 
 The stakeholder may provide a gauge's series as a file, above all for the months before the gauge joined the ERDDAP. Place it at `data/provided/gauges/<station>.parquet`, named for the gauge's key in the [station catalog](stations.md), carrying `time` in UTC, `navd88_meters`, and any flag column under the names the ERDDAP uses, and no other column. Across each stretch of its readings, meaning readings no more than an hour apart, the file's readings replace the ones the gauge's source answered with, and the source's readings outside every stretch stay. The stretches are read from the whole file, so one reaching past either end of a span replaces the source's readings up to that end. A fetch of the gauge still has to run, since the loader reads the provided file beside what the source answered.
@@ -110,8 +127,8 @@ The stakeholder may provide a gauge's series as a file, above all for the months
 
 `load_series` reads one gauge's series over a span from every range it holds into one table, carrying the columns below in the same order for every gauge.
 
-- Each instant reads from the range fetched last among those covering it, so a reading the server revised or removed between two fetches reads as the later fetch answered.
-- A column a gauge's source never publishes stays empty rather than absent, so the QARTOD columns stay empty at a NOAA station, and the NOAA columns at every gauge fetched from the ERDDAP.
+- Each instant reads from the range fetched last among those covering it, except at a USGS gauge, which reads the reading USGS modified last, so a reading the server revised or removed between two fetches reads as the later fetch answered.
+- A column a gauge's source never publishes stays empty rather than absent, so the QARTOD columns stay empty at a NOAA station, the NOAA columns at every gauge fetched from the ERDDAP, and the USGS columns at every gauge but a USGS one.
 - The ERDDAP sometimes repeats the first reading of a month, every column alike, and the table keeps one.
 - An elevation the server wrote as its fill value, which marks a missing reading, reads as empty.
 - Every reading and every flag of one range stay, including two readings at one instant that differ.
@@ -124,7 +141,7 @@ The stakeholder may provide a gauge's series as a file, above all for the months
 |---|---|
 | `station` | *A [shared key](index.md#the-shared-key) the tables join on* |
 | `time` | *The instant the reading was taken, in UTC* |
-| `navd88_meters` | *The water surface elevation in meters above NAVD 88, as the network publishes it or, at a NOAA station, as worked out from its elevation above the station datum* |
+| `navd88_meters` | *The water surface elevation in meters above NAVD 88, as the network publishes it, at a NOAA station as worked out from its elevation above the station datum, or at a USGS gauge as its gage height plus the altitude of its gage datum* |
 | `mllw_meters` | *The water surface elevation of a NOAA station without a NAVD 88 tie, in meters above mean lower low water, worked out from its elevation above the station datum* |
 | `stnd_meters` | *The water surface elevation a NOAA station publishes, in meters above its station datum* |
 | `coops_flat_tolerance` | *The NOAA flag set to 1 where the reading exceeded the flat tolerance limit* |

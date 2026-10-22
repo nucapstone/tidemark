@@ -116,7 +116,7 @@ describe('the closed sets, the numbers, and the errands', () => {
     expect(found.map(reading => reading.names[0])).toStrictEqual(ANYTIME.map(errand => errand.name))
     expect(valued(found, 'tidemark catalog').readings).toStrictEqual([
         'Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA CO-OPS metadata API, '
-      + 'and the Hohonu dashboard.',
+      + 'the Hohonu dashboard, and the USGS Water Data API.',
       'Rebuilds the station catalog from the NERACOOS ERDDAP.'
     ])
   })

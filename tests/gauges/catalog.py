@@ -696,8 +696,9 @@ def test_the_shipped_table_carries_exactly_the_columns_the_catalog_defines(
 def test_the_shipped_table_still_matches_the_services(catalog: Catalog):
     """
     Asserts that the committed table still matches what the NERACOOS ERDDAP,
-    the CO-OPS metadata API, and the Hohonu dashboard report today, which is
-    what `tidemark catalog --check` runs by hand before a release.
+    the CO-OPS metadata API, the Hohonu dashboard, and the USGS Water Data
+    API report today, which is what `tidemark catalog --check` runs by hand
+    before a release.
     """
     assert catalog.drift(Catalog.assembled()) == []
 

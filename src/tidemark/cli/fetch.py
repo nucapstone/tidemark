@@ -151,11 +151,11 @@ def gauges(
     every USGS gauge's from the USGS Water Data API two at a time, and every
     other gauge's from the NERACOOS ERDDAP two at a time.
 
-    For a gauge already holding part of its series, it compares the ERDDAP's
-    tally of each month, and then of each day from the first month that
-    differs on, with the readings it holds, fetches only the days that
-    differ, and joins the files those fetches leave into one once they span
-    30 days or number 30.
+    For a gauge fetched from the ERDDAP already holding part of its series,
+    it compares the ERDDAP's tally of each month, and then of each day from
+    the first month that differs on, with the readings it holds, fetches
+    only the days that differ, and joins the files those fetches leave into
+    one once they span 30 days or number 30.
 
     Where a NOAA station holds no month yet or records another request
     than it is fetched with, or under `--refresh`, it first prints a notice
@@ -170,7 +170,8 @@ def gauges(
     still preliminary. A NOAA station's months hold its elevation above its
     station datum as `stnd_meters`, which the series reads on NAVD 88 or, at
     Bar Harbor, above mean lower low water, beside `sigma_meters`, the four
-    `coops_` flags, and `verified`, which every other gauge leaves empty.
+    `coops_` flags, and `verified`, which a USGS gauge also fills and every
+    other gauge leaves empty.
 
     Each USGS gauge's series is read from its monitoring location's gage
     height, parameter `00065`, a window of at most 1,100 days at a time
