@@ -205,9 +205,17 @@ class ListedRelease:
     the GitHub tasks read under the names GitHub gives them.
     """
 
+    assets   : list[dict]
     draft    : bool
     html_url : str
     tag_name : str
+
+    @property
+    def attached(self) -> list[str]:
+        """
+        Names each file the release carries, in the order GitHub lists them.
+        """
+        return [asset["name"] for asset in self.assets]
 
     @property
     def published(self) -> bool:
@@ -215,6 +223,19 @@ class ListedRelease:
         Tells whether the release is published rather than a draft.
         """
         return not self.draft
+
+    @property
+    def uploaded(self) -> dict[str, int]:
+        """
+        Maps the name of each file the release carries whole, its `state`
+        reading `uploaded`, to how many bytes it holds, leaving out a file
+        an upload cut short left in another state, such as `starter`.
+        """
+        return {
+            asset["name"]: asset["size"]
+            for asset in self.assets
+            if asset["state"] == "uploaded"
+        }
 
     @classmethod
     def tagged(cls, tag: str) -> list[Self]:

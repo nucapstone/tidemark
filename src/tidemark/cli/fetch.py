@@ -8,12 +8,12 @@ passes and, for `l3`, AVISO's Level 3 passes.
 """
 
 from collections.abc    import Callable, Iterator, Sized
-from concurrent.futures import Executor, Future, ThreadPoolExecutor
+from concurrent.futures import Executor, Future
 from contextlib         import suppress
 from cyclopts           import Parameter
 from dataclasses        import dataclass
 from datetime           import timedelta
-from functools          import cache
+from functools          import cache, partial
 from math               import ceil
 from more_itertools     import partition
 from operator           import attrgetter
@@ -30,14 +30,17 @@ from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.exceptions  import Unreferenced
 from tidemark.gauges.frames      import KEY
-from tidemark.gauges.series      import CoopsSeries, ErddapSeries, UsgsSeries
+from tidemark.gauges.ranges      import Range
+from tidemark.gauges.schemas     import Fetched
+from tidemark.gauges.series      import CoopsSeries, UsgsSeries
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.geodesy.geoid      import GeoidGrid
 from tidemark.geodesy.motion     import MidasTable
 from tidemark.identity.logs      import pool
 from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented, indented
 from tidemark.identity.terminal  import relative
-from tidemark.pipeline.config    import Level
+from tidemark.pipeline.config    import Level, Variant
+from tidemark.storage.releases   import Pack, Seeded
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
 from tidemark.swot.schemas       import Granule, Listing, Parts, Subset, Tally
@@ -71,11 +74,18 @@ def awaited[T](
         return None
 
 
-def downloaded(*, fetch: Callable[[], bool], request: GeoidGrid | MidasTable) -> int:
+def downloaded(
+    *,
+    fetch   : Callable[[], bool],
+    request : GeoidGrid | MidasTable,
+    refresh : bool = False
+) -> int:
     """
-    Runs `fetch`, which downloads the one file `request` names, and closes
-    on `Fetched` or `Kept` beside the folder holding it, over the ledger
-    `request` lists.
+    Seeds the one file `request` names from the newest release carrying its
+    tar, where `refresh` is not set, as `Download.seeded` sets out, printing
+    the line the seed prints, then runs `fetch`, which downloads the file
+    where the directory still lacks it, and closes on `Fetched` or `Kept`
+    beside the folder holding it, over the ledger `request` lists.
 
     Returns:
         0 on a fetch, or 1 where the server refused the request or answered
@@ -83,6 +93,9 @@ def downloaded(*, fetch: Callable[[], bool], request: GeoidGrid | MidasTable) ->
         and the task that the source of `request` names.
     """
     shown = screen()
+
+    if not refresh:
+        seeding(request.seeded, shown)
 
     try:
         fetched = fetch()
@@ -114,8 +127,8 @@ def estimated(months: int) -> Notice:
     NOAA's CO-OPS Data API, naming about how long they take against the
     CO-OPS throttle, in whole minutes written the way a bar writes its time.
     """
-    # A whole fetch of every NOAA station takes about 980 s for its 1,561 months.
-    minutes = ceil(months * timedelta(seconds=980) / 1561 / timedelta(minutes=1))
+    # A whole fetch of every NOAA station takes about 674 s for its 1,561 months.
+    minutes = ceil(months * timedelta(seconds=674) / 1561 / timedelta(minutes=1))
 
     return Notice(
         item   = "CO-OPS",
@@ -150,7 +163,8 @@ def gauges(
     Fetches each gauge's water level series into `data/gauges/`, from its
     first reading to now, every NOAA station's from NOAA's CO-OPS Data API,
     every USGS gauge's from the USGS Water Data API two at a time, and every
-    other gauge's from the NERACOOS ERDDAP two at a time.
+    other gauge's from the NERACOOS ERDDAP, every gauge but the USGS gauges
+    at once.
 
     For a gauge fetched from the ERDDAP already holding part of its series,
     it compares the ERDDAP's tally of each month, and then of each day from
@@ -158,21 +172,37 @@ def gauges(
     only the days that differ, and joins the files those fetches leave into
     one once they span 30 days or number 30.
 
-    Where a NOAA station holds no month yet or records another request
-    than it is fetched with, or under `--refresh`, it first prints a notice
-    naming how many months it fetches from NOAA and about how long they
-    take. Every NOAA station is fetched at once, a calendar month at a
-    time, each request sent again after a growing wait wherever the CO-OPS
-    throttle refuses it, and a terminal shows a bar counting the gauges
-    fetched beside one counting the NOAA months while any is fetched. The
-    fetch asks for each month the inventory lists that the station lacks,
-    that falls past its newest reading, that NOAA has verified or revised
-    since it was fetched, or, at a station NOAA still operates, that is
-    still preliminary. A NOAA station's months hold its elevation above its
-    station datum as `stnd_meters`, which the series reads on NAVD 88 or, at
-    Bar Harbor, above mean lower low water, beside `sigma_meters`, the four
-    `coops_` flags, and `verified`, which a USGS gauge also fills and every
-    other gauge leaves empty.
+    Except under `--refresh`, it first reads through `gh`, with whichever
+    login `gh` holds, the newest release the repository has published that
+    carries the tar of the NOAA stations, and where a NOAA station holds
+    no month, records another request, or is one NOAA still operates whose
+    newest reading falls before the release was published, downloads that
+    tar, checks it against the SHA-256 digest GitHub lists for it, and moves
+    each month a station lacks into place. It prints a line naming how many
+    months it seeded and the release they came from, beside how long ago
+    it was published, or a notice naming why it seeded none, as where `gh`
+    holds no login reading the private repository or the release carries no
+    such tar, and goes on to fetch.
+
+    Where a NOAA station still holds no month, records another request, or
+    is still operated with its newest reading more than a week old, or under
+    `--refresh`, it then prints a notice naming how many months it fetches
+    from NOAA and about how long they take. Each NOAA station is fetched
+    a calendar month at a time, every month of every station at once,
+    asking for each month the inventory lists that the station lacks, that
+    falls past its newest reading, that NOAA has verified or revised since
+    it was fetched, or, at a station NOAA still operates, that is still
+    preliminary, and keeping each station's months oldest first, whatever
+    order they land in. A request any service refuses as too many, as busy,
+    or by dropping the connection, the CO-OPS throttle's 403 among them,
+    is sent again once its host reopens, every request to that host held
+    back while it is closed and fewer taken at once after each refusal. A
+    terminal shows a bar counting the gauges fetched beside one counting
+    the NOAA months while any is fetched. A NOAA station's months hold its
+    elevation above its station datum as `stnd_meters`, which the series
+    reads on NAVD 88 or, at Bar Harbor, above mean lower low water, beside
+    `sigma_meters`, the four `coops_` flags, and `verified`, which a USGS
+    gauge also fills and every other gauge leaves empty.
 
     Each USGS gauge's series is read from its monitoring location's gage
     height, parameter `00065`, a window of at most 1,100 days at a time
@@ -180,11 +210,11 @@ def gauges(
     reading USGS modified since the newest modification the gauge holds,
     which covers the readings published since and every one USGS revised.
     Each reading keeps its gage height in feet as `gage_feet` beside its
-    elevation above NAVD 88, the gage height plus the altitude of the gage
-    datum the monitoring location records, and carries its approval as
-    `verified` and its qualifier codes as `usgs_qualifiers`. A page the API
-    leaves unanswered or cuts off is sent again, and a notice names each
-    USGS gauge whose gage datum no survey set before anything is fetched.
+    elevation above NAVD 88, the gage height plus the altitude of the
+    gage datum the monitoring location records, and carries its approval
+    as `verified` and its qualifier codes as `usgs_qualifiers`. A notice
+    names each USGS gauge whose gage datum no survey set before anything
+    is fetched.
 
     Prints a ledger row for each gauge as its series lands, every gauge
     fetched from the ERDDAP ahead of every USGS gauge and every USGS gauge
@@ -242,26 +272,39 @@ def gauges(
     series = catalog.series(*gauges)
     sheet  = Sheet.fetches([relative(folder), *(each.station for each in series)])
     failed: dict[str, Exception] = {}
-    added = 0
-    noaa  = [each for each in series if isinstance(each, CoopsSeries)]
-    usgs  = [each for each in series if isinstance(each, UsgsSeries)]
+    added        = 0
+    others, noaa = map(
+        list,
+        partition(lambda each: isinstance(each, CoopsSeries), series)
+    )
+    erddap, usgs = map(
+        list,
+        partition(lambda each: isinstance(each, UsgsSeries), others)
+    )
 
-    # The ERDDAP processes two requests at once from one address by default, and two
-    # at once keep a USGS fetch's retried pages inside the API's hourly limit.
-    with (
-        ThreadPoolExecutor(2) as erddap,
-        ThreadPoolExecutor(2) as waterdata,
-        ThreadPoolExecutor() as coops
-    ):
+    if noaa and not refresh:
+        seeding(
+            shown = shown,
+            seed  = partial(
+                Pack.COOPS.seed,
+                lagging = lambda instant: [each for each in noaa if each.lags(instant)],
+                take = lambda chosen, staged: sum(each.seed(staged) for each in chosen)
+            )
+        )
+
+    # Two USGS gauges at once keep the pages a whole fetch sends again inside the
+    # API's hourly limit on requests without a key.
+    with Fetched.pool(len(series)) as gauge_requests, Fetched.pool(2) as waterdata:
         fetches = {
-            each.station: erddap.submit(each.fetch, refresh=refresh)
-            for each in series
-            if isinstance(each, ErddapSeries)
+            each.station: gauge_requests.submit(each.fetch, refresh=refresh)
+            for each in erddap
         }
         located = {
             each: waterdata.submit(attrgetter("unsurveyed"), each) for each in usgs
         }
-        asked  = {each: coops.submit(each.months, refresh=refresh) for each in noaa}
+        asked = {
+            each: gauge_requests.submit(each.months, refresh=refresh) for each in noaa
+        }
         chosen = {
             each: months
             for each, future in asked.items()
@@ -269,16 +312,14 @@ def gauges(
             is not None
         }
         total   = sum(map(len, chosen.values()))
+        week    = Range.now() - timedelta(weeks=1)
         notices = [
             notice
             for each, future in located.items()
             if (notice := awaited(future, failed=failed, station=each.station))
         ]
 
-        if total and (refresh or not all(
-            each.ranges.held and Store.matches(each.directory, each.request)
-            for each in chosen
-        )):
+        if total and (refresh or any(each.lags(week) for each in chosen)):
             notices.append(estimated(total))
 
         if notices:
@@ -292,19 +333,23 @@ def gauges(
 
         shown.console.print(indented(sheet))
 
-        with shown.bar(Unit.GAUGE) as drawn:
-            gauged = drawn.add_task("Fetching", total=len(fetches) + len(chosen))
+        with shown.bar(Unit.GAUGE) as drawn, Fetched.pool(total) as month_requests:
+            gauged  = drawn.add_task("Fetching", total=len(fetches) + len(chosen))
+            answers = {
+                each: each.sent(months, month_requests)
+                for each, months in chosen.items()
+            }
 
             if total:
                 monthly = drawn.add_task("Fetching", total=total, unit=Unit.MONTH)
-                chosen  = {
-                    each: drawn.counting(months, monthly)
-                    for each, months in chosen.items()
+                answers = {
+                    each: drawn.counting(sent, monthly)
+                    for each, sent in answers.items()
                 }
 
             fetches |= {
-                each.station: coops.submit(each.save, months)
-                for each, months in chosen.items()
+                each.station: gauge_requests.submit(each.save, sent)
+                for each, sent in answers.items()
             }
 
             for station, fetching in fetches.items():
@@ -356,9 +401,13 @@ def geoid() -> int:
     height NGS publishes for turning a height on the NAD83(2011) ellipsoid
     into one on NAVD 88.
 
-    Downloads the grid only where `data/geoid/` does not hold it yet, and
-    keeps it only once its SHA-256 digest matches the one PROJ's catalog
-    records.
+    Where `data/geoid/` does not hold the grid yet, it first seeds the grid
+    from the newest release the repository has published that carries it,
+    read through `gh` as `tidemark fetch gauges` reads one, checked against
+    the SHA-256 digest GitHub lists for its tar, and printing a line naming
+    the release or a notice naming why it seeded nothing. It downloads the
+    grid only where the directory still lacks it, and keeps it only once its
+    SHA-256 digest matches the one PROJ's catalog records.
 
     Closes on `Fetched` or `Kept` beside the folder holding the grid, over a
     ledger naming the grid's file and its size, and exits 1 when PROJ's CDN
@@ -384,7 +433,10 @@ def gnss(*, refresh: bool = False) -> int:
 
     NGL rewrites the table every week, so a fetch keeps the table
     `data/gnss/` holds and records the day NGL wrote it, downloading the
-    newest only under `--refresh`.
+    newest only under `--refresh`. Where the directory holds no table and
+    `--refresh` is not set, it first seeds the table from the newest release
+    the repository has published that carries it, as `tidemark fetch geoid`
+    seeds the grid, and downloads it only where the seed takes none.
 
     Closes on `Fetched` or `Kept` beside the folder holding the table, over
     a ledger naming the table's file, its stations, and the day NGL wrote
@@ -410,6 +462,7 @@ def gnss(*, refresh: bool = False) -> int:
 
     return downloaded(
         fetch   = lambda: table.fetch(refresh=refresh),
+        refresh = refresh,
         request = table
     )
 
@@ -447,9 +500,9 @@ class Planned:
     The manifest of the file's fetch.
     """
 
-    threads: int
+    threads: int | None
     """
-    How many requests are in flight at once.
+    The most requests in flight at once, or `None` for one for each pass.
     """
 
     @property
@@ -472,7 +525,7 @@ class Planned:
             item   = self.subset.kind,
             reason = (
                 f"{Unit.PASS.amount(len(self.absent))} to fetch, about "
-                f"{self.gigabytes:.1f} GB, at least {duration} at {self.threads} "
+                f"{self.gigabytes:.1f} GB, at least {duration} at {self.width:,} "
                 "requests at once"
             )
         )
@@ -485,10 +538,16 @@ class Planned:
         long as one alone does, so a connection too slow to carry them all
         at that pace takes longer.
         """
-        return len(self.absent) * self.subset.pace[1] / min(
-            self.threads,
-            len(self.absent) or 1
-        )
+        return len(self.absent) * self.subset.pace[1] / self.width
+
+    @property
+    def width(self) -> int:
+        """
+        Counts the requests in flight at once, `threads` or one for each
+        missing pass where `threads` is `None`, and never more than the
+        passes missing nor fewer than one.
+        """
+        return min(self.threads or len(self.absent), len(self.absent)) or 1
 
     def fetched(self, cores: Executor, shown: Screen) -> Failure | None:
         """
@@ -555,6 +614,19 @@ class Planned:
         )
 
 
+def seeding(seed: Callable[[], Seeded | None], shown: Screen):
+    """
+    Runs `seed` under a bar on `shown` with no count, printing the line
+    naming what it seeded or why it seeded nothing wherever it read a
+    release.
+    """
+    with shown.waiting("Seeding"):
+        seeded = seed()
+
+    if seeded is not None:
+        shown.console.print(seeded)
+
+
 def swot(
     *levels : Annotated[
         Level,
@@ -566,14 +638,25 @@ def swot(
         )
     ],
     threads : Annotated[
-        int,
+        int | None,
         Parameter(
             help = (
-                "How many requests to PO.DAAC's OPeNDAP service or AVISO's DAP2 "
-                "service are in flight at once."
+                "The most requests to PO.DAAC's OPeNDAP service or AVISO's DAP2 "
+                "service in flight at once, which is one for each pass a file "
+                "lacks where none is given."
             )
         )
-    ] = 64,
+    ] = None,
+    variant : Annotated[
+        Variant | None,
+        Parameter(
+            help = (
+                "The one Level 2 file to fetch, or none for the file the settings "
+                "name and then the Unsmoothed file, whose samples take their "
+                "corrections from the Expert parts beside them."
+            )
+        )
+    ] = None,
     yes     : Annotated[
         bool,
         Parameter(
@@ -598,15 +681,28 @@ def swot(
     fetches the file the settings name first, the Expert file by default,
     within `reach_m` of a gauge, and then the Unsmoothed file within
     `unsmoothed_reach_m`, whose samples take the terms of each correction
-    from the Expert sample nearest them. Every request goes through the
-    login `tidemark login earthdata` saved, or through that command's prompt
-    where none is saved.
+    from the Expert sample nearest them, or the one file `--variant` names
+    alone. Every request goes through the login `tidemark login earthdata`
+    saved, or through that command's prompt where none is saved.
+
+    Where the directory of a Level 2 file lacks a pass that began before
+    the newest release the repository has published that carries the tar of
+    that file's passes, read through `gh`, it first downloads that tar, or
+    each of its pieces, checks each against the SHA-256 digest GitHub lists
+    for it, and moves each part it holds of a pass the directory lacks into
+    place, printing a line naming how many passes it seeded and the release
+    they came from, beside how long ago it was published, or a notice naming
+    why it seeded none. It seeds only a directory holding nothing yet or
+    recording the same fetch, so the seed empties nothing before the answer
+    below.
 
     For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on
     a track whose swath covers a gauge from AVISO's THREDDS catalog, taking
     the reprocessed file of a pass wherever one sits beside its forward
-    file, and requests the lines and the pixels of each within reach through
-    the server's DAP2 service with the login `tidemark login aviso` saved,
+    file, seeds the passes its directory lacks from the release's tar of
+    them the same way, which needs no AVISO+ login, and requests the lines
+    and the pixels of each pass still missing within reach through the
+    server's DAP2 service, with the login `tidemark login aviso` saved,
     which only this level needs.
 
     It lists every file before it requests any pass, and where the passes
@@ -633,7 +729,7 @@ def swot(
       terminal is attached to ask at or nothing answers the prompt
     - A Level 2 pass has to be fetched, no login is saved, and no terminal
       is attached to type one at, or Earthdata rejects the login
-    - `l3` is named and no AVISO+ login is saved
+    - A Level 3 pass has to be fetched and no AVISO+ login is saved
     - A pass fails to fetch, after its file's table is written from the
       rest
 
@@ -654,11 +750,18 @@ def swot(
         mise run data:fetch:swot l2 l3
         ```
 
-        Pass `--threads` to change how many requests to PO.DAAC are in
-        flight at once:
+        Pass `--threads` to cap how many requests are in flight at once,
+        such as to measure a service at one count:
 
         ```bash
-        mise run data:fetch:swot --threads 256
+        mise run data:fetch:swot --threads 64
+        ```
+
+        Pass `--variant` to fetch one Level 2 file alone, such as the Expert
+        file the analysis reads:
+
+        ```bash
+        mise run data:fetch:swot --variant expert
         ```
 
         Pass `--yes` to fetch without being asked, as an unattended run
@@ -683,7 +786,7 @@ def swot(
         return 1
 
     named            = levels or (Level.L2,)
-    listings         = {Level.L2: level2, Level.L3: level3}
+    listings         = {Level.L2: partial(level2, variant=variant), Level.L3: level3}
     refused, planned = map(
         list,
         partition(
@@ -768,11 +871,17 @@ def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
     return 1
 
 
-def level2(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
+def level2(
+    shown   : Screen,
+    threads : int | None,
+    variant : Variant | None = None
+) -> Iterator[Planned | Failure]:
     """
     Lists every pass of PO.DAAC's SWOT Level 2 product within reach of a
-    gauge in each file `Subset.kept` names, which `swot` runs for `l2`, each
-    under a bar on `shown`.
+    gauge in each file `Subset.kept` names for `variant`, which `swot` runs
+    for `l2`, each under a bar on `shown`, seeding each file from the newest
+    release carrying its tar first, as `Parts.seeded` sets out, and printing
+    the line the seed prints.
 
     Yields:
         The plan of each file, or the failure naming a file Earthdata lists
@@ -789,7 +898,7 @@ def level2(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
             if line := earthdata.obtained():
                 shown.console.print(line)
 
-    for subset in Subset.kept():
+    for subset in Subset.kept(variant=variant):
         with shown.waiting("Listing"):
             listing = Listing.searched(subset)
 
@@ -802,6 +911,8 @@ def level2(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
             )
             continue
 
+        seeding(partial(subset.seeded, listing), shown)
+
         yield Planned(
             absent  = subset.absent(listing),
             level   = Level.L2,
@@ -812,23 +923,24 @@ def level2(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
         )
 
 
-def level3(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
+def level3(shown: Screen, threads: int | None) -> Iterator[Planned | Failure]:
     """
     Lists every pass of AVISO's SWOT Level 3 Unsmoothed product on a track
     whose swath covers a gauge, which `swot` runs for `l3`, under a bar on
-    `shown`, to be fetched `threads` requests at once.
+    `shown`, seeding the passes the directory lacks from the newest release
+    carrying their tar first, as `Parts.seeded` sets out, and printing the
+    line the seed prints, to be fetched `threads` requests at once, or one
+    for each pass where `threads` is `None`.
 
     Yields:
         The plan of the file, or the failure naming a catalog that lists no
         pass or does not answer.
 
     Raises:
-        Refused: When no AVISO+ login is saved.
+        SystemExit: With status 1, once the line naming the missing login
+                    is printed, where a pass is still missing after the seed
+                    and no AVISO+ login is saved.
     """
-    with logging_in(AvisoLogin, shown) as login:
-        if login.saved() is None:
-            raise login.refused(f"No AVISO+ login is saved in {login.entry()}.")
-
     subset = AvisoSubset.over()
 
     try:
@@ -853,8 +965,14 @@ def level3(shown: Screen, threads: int) -> Iterator[Planned | Failure]:
         )
         return
 
+    seeding(partial(subset.seeded, listing), shown)
+
+    if (absent := subset.absent(listing)) and AvisoLogin.saved() is None:
+        with logging_in(AvisoLogin, shown) as login:
+            raise login.refused(f"{login.missing()}.")
+
     yield Planned(
-        absent  = subset.absent(listing),
+        absent  = absent,
         level   = Level.L3,
         listing = listing,
         login   = None,

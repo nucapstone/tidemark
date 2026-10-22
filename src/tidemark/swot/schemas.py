@@ -11,7 +11,7 @@ whereas the pass schedule reads the nadir track of each pass back through
 
 from abc                import abstractmethod
 from collections.abc    import Callable, Collection, Iterable, Iterator, Mapping, Sequence, Sized
-from concurrent.futures import Executor, FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from concurrent.futures import Executor, FIRST_COMPLETED, Future, wait
 from contextlib         import contextmanager, suppress
 from datetime           import datetime
 from earthaccess        import __auth__, download, search_data
@@ -25,8 +25,6 @@ from pathlib            import Path
 from polars             import DataFrame, Expr, Int64, LazyFrame, Series, String, col, concat, scan_parquet
 from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
 from requests           import HTTPError, Response, Session
-from requests.adapters  import HTTPAdapter, Retry
-from resource           import RLIMIT_NOFILE, getrlimit, setrlimit
 from shutil             import rmtree
 from typing             import ClassVar, NamedTuple, Protocol, Self
 from xarray             import DataTree, Dataset, concat as combined, decode_cf, open_datatree
@@ -38,6 +36,7 @@ from tidemark.gauges.schemas    import Fetched, Retrieved
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
 from tidemark.pipeline.config   import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
+from tidemark.storage.releases  import Credit, Pack, Seeded
 from tidemark.storage.store     import Request, Source, Store
 from tidemark.swot.exceptions   import Unserved
 from tidemark.swot.frames       import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
@@ -266,13 +265,19 @@ class Granule(Retrieved):
 class Named(Protocol):
     """
     A pass a listing names, by the name its file and the part a fetch keeps
-    of it both take.
+    of it both take, beside the instant it begins.
     """
 
     @property
     def name(self) -> str:
         """
         Reads the name of the pass's file.
+        """
+
+    @property
+    def start(self) -> datetime:
+        """
+        Reads the first instant the pass covers, in UTC.
         """
 
 
@@ -373,14 +378,12 @@ class OpendapPass(Fetched):
 
     Every request goes through the session the calling thread holds, as
     every record's does, and a request the service answers with a 404 raises
-    `Unserved` in place of `HTTPError`. `retries` retries as the gauge
-    fetch's sessions do, apart from a 500, which the service answers a
-    refused login with in place of a 401.
+    `Unserved` in place of `HTTPError`. A refusal is sent again as every
+    record's is, apart from a 500, which the service answers a refused login
+    with in place of a 401.
     """
 
-    retries: ClassVar[Retry] = Fetched.retries.new(
-        status_forcelist = set(Fetched.retries.status_forcelist) - {500}
-    )
+    refusals: ClassVar[frozenset[int]] = Fetched.refusals - {500}
 
     sizes: dict[str, int]
     """
@@ -421,12 +424,10 @@ class OpendapPass(Fetched):
             The response the service answered with.
 
         Raises:
-            HTTPError  : When the service answers with another error status
-                         its session does not retry.
-            RetryError : When the service still answers a status the session
-                         retries once its last retry has run.
-            Unserved   : When the service answers with a 404, as it does for
-                         a pass it does not serve.
+            HTTPError : When the service answers with another error status,
+                        as `Fetched.answered` sets out.
+            Unserved  : When the service answers with a 404, as it does for
+                        a pass it does not serve.
         """
         try:
             return super().answered(url, **params)
@@ -542,7 +543,7 @@ class OpendapPass(Fetched):
         `Auth.get_session` in `earthaccess` builds it from the login
         `tidemark login earthdata` saved, sending its token as a bearer
         token that `requests` strips from any request redirected to another
-        host, and every request is retried as `retries` declares.
+        host.
 
         Args:
             thread: The number `threading.get_ident` gives the thread.
@@ -550,10 +551,7 @@ class OpendapPass(Fetched):
         Returns:
             That session, built once for each thread identity.
         """
-        session = __auth__.get_session()
-        session.mount("https://", HTTPAdapter(max_retries=OpendapPass.retries))
-
-        return session
+        return __auth__.get_session()
 
     def subset(self, names: Collection[str], path: Path, window: Window) -> Path:
         """
@@ -842,6 +840,15 @@ class Parts(Request):
         """
 
     @property
+    def files(self) -> list[Path]:
+        """
+        Locates the fetch's `manifest.json` where a fetch has written it
+        and every part, which `tidemark pack` packs, leaving out the samples
+        table, which a fetch writes again from the parts.
+        """
+        return [*filter(Path.is_file, [Store.manifest(self.directory)]), *self.passes]
+
+    @property
     def groups(self) -> tuple[str, ...]:
         """
         Names the path of each group a part holds its variables in, which is
@@ -863,6 +870,14 @@ class Parts(Request):
         """
         Estimates the megabytes one pass's request downloads beside the
         seconds it spends fetching them.
+        """
+
+    @property
+    @abstractmethod
+    def pack(self) -> Pack | None:
+        """
+        Names the tar a release carries the fetch's files in, or none for a
+        file no tar carries.
         """
 
     @property
@@ -1141,6 +1156,63 @@ class Parts(Request):
             time      = col("time").dt.cast_time_unit("us").dt.replace_time_zone("UTC")
         )
 
+    def seed(self, absent: Iterable[Named], staged: Path) -> int:
+        """
+        Moves into the fetch's directory, through `keep`, the part of each
+        pass in `absent` that the release unpacked under `staged` holds,
+        where the release's `manifest.json` records this manifest, once
+        `prepare` has readied the directory.
+
+        Args:
+            absent : The passes the fetch's directory holds no part of yet,
+                     as `absent` lists them.
+            staged : The directory a release's tar of the passes was
+                     unpacked in, holding each file under its path below
+                     `data/`.
+
+        Returns:
+            How many parts it moved.
+        """
+        unpacked = Store().staged(self.directory, staged)
+
+        if not Store.matches(unpacked, self):
+            return 0
+
+        self.prepare()
+        taken = [found for found in absent if (unpacked / found.name).is_file()]
+
+        for found in taken:
+            self.keep(found, unpacked / found.name)
+
+        return len(taken)
+
+    def seeded(self, listing: Iterable[Named]) -> Seeded | None:
+        """
+        Seeds the passes of `listing` the fetch's directory lacks from the
+        tar of `pack` the newest release carrying it holds, handing `seed`
+        each that began before the release was published, as `Pack.seed`
+        sets out, wherever the directory holds nothing yet or records this
+        manifest, so the seed empties no directory.
+
+        Returns:
+            What `Pack.seed` returns, or `None` where no tar carries the
+            fetch's file, the directory records another manifest, or it
+            lacks no pass of `listing`.
+        """
+        if (
+            self.pack is None
+            or (self.directory.exists() and not Store.matches(self.directory, self))
+            or not (absent := self.absent(listing))
+        ):
+            return None
+
+        return self.pack.seed(
+            lagging = lambda instant: [
+                found for found in absent if found.start < instant
+            ],
+            take = self.seed
+        )
+
     def staged(self, path: Path, scratch: Path) -> int:
         """
         Reads the samples of the part at `path` through `read`, checks
@@ -1207,6 +1279,47 @@ class Subset(Parts):
     empties the directory, and the next fetch fetches every pass again.
     """
 
+    credit: ClassVar[Credit] = Credit(
+        citation = (
+            "Surface Water Ocean Topography (SWOT). 2025. SWOT Level 2 KaRIn Low Rate "
+            "Sea Surface Height Data Product, Version D. Ver. D. JPL NASA. "
+            "<https://doi.org/10.5067/SWOT-SSH-D>"
+        ),
+        cut = (
+            "This tar holds the part Tidemark's fetch kept of each pass of one file "
+            "of the product, the lines and the pixels within reach of a gauge of the "
+            "variables Tidemark's tables read, as `tidemark fetch swot` requested "
+            "them from PO.DAAC's OPeNDAP service or cut them from the whole pass "
+            "PO.DAAC's archive serves."
+        ),
+        producer = (
+            "SWOT's data are produced by NASA, CNES, the Canadian Space Agency, and "
+            "the UK Space Agency, and distributed through NASA's Physical "
+            "Oceanography Distributed Active Archive Center (PO.DAAC)."
+        ),
+        quoted = (
+            "Unless the content is marked with a use restriction or license, data "
+            "provided from a NASA-led mission are licensed as Creative Commons Zero "
+            "(CC0). While there are no restrictions on the use of these data, data "
+            "users are very strongly urged to cite the data used in their work "
+            "products.",
+        ),
+        source = "SWOT Level 2 at PO.DAAC",
+        terms  = "https://www.earthdata.nasa.gov/earth-observation-data/data-use-policy"
+    )
+    """
+    NASA's data use policy and the product's citation, as Earthdata's record
+    of the collection gives it.
+    """
+
+    packs: ClassVar[dict[Variant, Pack]] = {
+        Variant.EXPERT     : Pack.SWOT_EXPERT,
+        Variant.UNSMOOTHED : Pack.SWOT_UNSMOOTHED
+    }
+    """
+    The tar a release carries for each file the fetch keeps by default.
+    """
+
     short_name: Identifier
     """
     The Earthdata name of the collection every pass is taken from.
@@ -1265,6 +1378,14 @@ class Subset(Parts):
             fetching them.
         """
         return (3.7, 27) if self.variant is Variant.UNSMOOTHED else (0.2, 18)
+
+    @property
+    def pack(self) -> Pack | None:
+        """
+        Names the tar a release carries the fetch's files in, as `packs`
+        declares, and none for a file it names no tar for.
+        """
+        return self.packs.get(self.variant)
 
     @property
     def schema(self) -> type[SampleSchema | UnsmoothedSampleSchema]:
@@ -1508,13 +1629,14 @@ class Subset(Parts):
         self,
         cores    : Executor,
         granules : Sequence[Granule],
-        threads  : int
+        threads  : int | None
     ) -> Iterator[tuple[Granule, BaseException | None]]:
         """
         Fetches each of `granules` through `downloaded` into a `.partial`
-        directory inside the fetch's own, `threads` requests at once,
-        settles each on `cores` as it lands, and moves each part into place
-        through `keep`.
+        directory inside the fetch's own, `threads` requests at once on
+        the pool `Fetched.pool` opens, or one request for each pass where
+        `threads` is `None`, settles each on `cores` as it lands, and moves
+        each part into place through `keep`.
 
         The window within reach of a gauge is found once for each lookup
         `lookup` names, before any pass waiting on it is requested. Parts
@@ -1527,16 +1649,15 @@ class Subset(Parts):
         Args:
             cores    : The pool the parts are settled on.
             granules : The passes to fetch, none of them present yet.
-            threads  : How many requests are in flight at once.
+            threads  : The most requests in flight at once, or `None` for
+                       one for each pass.
 
         Yields:
             Each pass once its part sits in the fetch's directory, beside `None`, or
             once its request or its part fails, beside the error that stopped it.
         """
-        self.permit(threads)
-
         with self.partial() as scratch:
-            downloads   = ThreadPoolExecutor(threads)
+            downloads   = Fetched.pool(threads or len(granules))
             downloading = self.submitted(downloads, granules, scratch)
             cutting     = {}
 
@@ -1572,20 +1693,23 @@ class Subset(Parts):
                     future.cancel()
 
     @classmethod
-    def kept(cls, config: PipelineConfig | None = None) -> list[Self]:
+    def kept(
+        cls,
+        config  : PipelineConfig | None = None,
+        variant : Variant | None        = None
+    ) -> list[Self]:
         """
         Builds the manifest of each fetch `tidemark fetch swot l2` runs, the
-        file `config` names and then the Unsmoothed file, whose samples take
-        their corrections from the Expert parts.
+        one file `variant` names, or where it names none, the file `config`
+        names and then the Unsmoothed file, whose samples take their
+        corrections from the Expert parts.
         """
         settings = config or PipelineConfig()
+        variants = [variant] if variant else dict.fromkeys(
+            [settings.collection_variant, Variant.UNSMOOTHED]
+        )
 
-        return [
-            cls.over(config=settings, variant=variant)
-            for variant in dict.fromkeys(
-                [settings.collection_variant, Variant.UNSMOOTHED]
-            )
-        ]
+        return [cls.over(config=settings, variant=each) for each in variants]
 
     def lookup(self, granule: Granule) -> Track | str:
         """
@@ -1635,22 +1759,14 @@ class Subset(Parts):
             version    = settings.collection_version
         )
 
-    @staticmethod
-    def permit(threads: int):
+    @classmethod
+    def packed(cls, catalog: Catalog | None = None) -> list[Self]:
         """
-        Raises the process's soft limit on open files to two for each of
-        `threads` requests in flight and 128 more, as far as the hard limit
-        allows, leaving a limit already that high as it stands.
-
-        A request in flight holds a socket and the file it writes, and the
-        rest of the process holds fewer than 128, so 64 requests fit the 256
-        files macOS allows a process by default.
+        Builds the manifest of the fetch of each file `packs` names a tar
+        for, within the reach the settings name for that file, around every
+        gauge `catalog` holds.
         """
-        soft, hard = getrlimit(RLIMIT_NOFILE)
-        wanted     = 2 * threads + 128
-
-        if soft < wanted:
-            setrlimit(RLIMIT_NOFILE, (min(wanted, hard), hard))
+        return [cls.over(catalog, variant=variant) for variant in cls.packs]
 
     def positions(self, path: Path) -> tuple[ndarray, ndarray]:
         """

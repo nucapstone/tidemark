@@ -312,6 +312,17 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         """
         return [covered.start for covered in self.held]
 
+    def discard(self):
+        """
+        Removes each range that a range fetched after it covers entirely,
+        since `scanned` keeps none of its readings.
+        """
+        held = self.held
+
+        for order, older in enumerate(held):
+            if any(later.covers(older) for later in held[order + 1:]):
+                (self.directory / older.name).unlink()
+
     def holds(self, asked: Range) -> bool:
         """
         Reads whether the ranges hold any reading taken inside `asked`.
@@ -335,10 +346,11 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
             [covered for covered in self.held if covered.overlaps(wanted)]
         ).filter(wanted.within)
 
-    def keep(self, asked: Range) -> int:
+    def keep(self, asked: Range) -> Extent | None:
         """
         Keeps the answer to `asked` that `unfinished` names as a range the
-        directory holds, and then removes what `prune` removes.
+        directory holds, and removes each range a range fetched after it
+        covers, as `discard` does.
 
         The answer is renamed only once its footer reads as Parquet, so
         neither an interrupted fetch nor an answer cut short leaves a file
@@ -347,7 +359,8 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         since those readings would otherwise read as removed.
 
         Returns:
-            How many readings the answer holds, none where it was set aside.
+            How many readings the answer holds and the instants of its first
+            and newest, or `None` where the answer was set aside.
 
         Raises:
             ArrowInvalid: When the answer is not Parquet.
@@ -357,12 +370,12 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
 
         if not answer.rows and self.holds(asked):
             partial.unlink()
-            return 0
+            return None
 
         partial.replace(self.directory / asked.name)
-        self.prune()
+        self.discard()
 
-        return answer.rows
+        return answer
 
     def prepare(self, request: Request):
         """
@@ -374,17 +387,6 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
 
         for stale in self.directory.glob(f"*{self.incomplete}"):
             stale.unlink()
-
-    def prune(self):
-        """
-        Removes each range that a range fetched after it covers entirely,
-        since `scanned` keeps none of its readings.
-        """
-        held = self.held
-
-        for order, older in enumerate(held):
-            if any(later.covers(older) for later in held[order + 1:]):
-                (self.directory / older.name).unlink()
 
     def scanned(self, ranges: Sequence[Range]) -> LazyFrame:
         """
@@ -427,6 +429,29 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
                 if later.overlaps(ranges[order])
             )
         )
+
+    def take(self, other: Ranges) -> int:
+        """
+        Moves into the directory, each with one rename, every range `other`
+        holds that no range here covers, and then removes each range a range
+        fetched after it covers, as `discard` does.
+
+        Returns:
+            How many ranges it moved.
+        """
+        held  = self.held
+        taken = [
+            covered
+            for covered in other.held
+            if not any(mine.covers(covered) for mine in held)
+        ]
+
+        for covered in taken:
+            (other.directory / covered.name).rename(self.directory / covered.name)
+
+        self.discard()
+
+        return len(taken)
 
     def unfinished(self, asked: Range) -> Path:
         """
@@ -567,8 +592,6 @@ class ErddapRanges(Ranges):
             ArrowInvalid : When the answer is not Parquet.
             HTTPError    : When the server refuses the query, as
                            `ErddapRequest.save` sets out.
-            RetryError   : When the server still answers a status the
-                           session retries once its last retry has run.
         """
         partial = self.unfinished(span)
         request.save(span, partial)
@@ -603,21 +626,20 @@ class ErddapRanges(Ranges):
 
         return fresh.height
 
-    def save(self, asked: Range, request: ErddapRequest) -> int:
+    def save(self, asked: Range, request: ErddapRequest) -> Extent | None:
         """
         Saves the NERACOOS ERDDAP's answer to `asked`, which `request` asks
         for, as a range the directory holds, once `prepare` has readied the
         directory for it, as `keep` sets out.
 
         Returns:
-            How many readings the answer holds, none where it was set aside.
+            How many readings the answer holds and the instants of its first
+            and newest, or `None` where the answer was set aside.
 
         Raises:
             ArrowInvalid : When the answer is not Parquet.
             HTTPError    : When the server refuses the query, as
                            `ErddapRequest.save` sets out.
-            RetryError   : When the server still answers a status the
-                           session retries once its last retry has run.
         """
         self.prepare(request)
         request.save(asked, self.unfinished(asked))
@@ -683,7 +705,7 @@ class UsgsRanges(Ranges):
                 .item()
         )
 
-    def prune(self):
+    def discard(self):
         """
         Keeps every range, since a later one replaces no reading of another.
         """

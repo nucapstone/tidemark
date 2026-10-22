@@ -7,17 +7,18 @@ gauge's series lacks, and `load_series` in `tidemark.gauges.catalog` reads
 it.
 """
 
-from collections.abc import Iterable, Mapping
-from datetime        import date, datetime, timedelta
-from functools       import cached_property
-from pathlib         import Path
-from polars          import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, col, concat
-from polars          import datetime as instant_from, lit, read_csv, read_parquet
-from pyarrow.parquet import write_table
-from pydantic        import BaseModel, Field
-from pydantic_core   import to_json
-from requests        import HTTPError
-from typing          import ClassVar, Self
+from collections.abc    import Iterable, Mapping
+from concurrent.futures import Executor, Future
+from datetime           import date, datetime, timedelta
+from functools          import cached_property
+from pathlib            import Path
+from polars             import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, col, concat
+from polars             import datetime as instant_from, lit, read_csv, read_parquet
+from pyarrow.parquet    import write_table
+from pydantic           import BaseModel, Field
+from pydantic_core      import to_json
+from requests           import HTTPError
+from typing             import ClassVar, Self
 
 from tidemark.gauges.exceptions import Unreferenced
 from tidemark.gauges.frames     import Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
@@ -28,6 +29,7 @@ from tidemark.geodesy.datums    import Datum
 from tidemark.identity.terminal import Item, Notice, Status
 from tidemark.pipeline.config   import Days, Identifier, Names
 from tidemark.pipeline.runs     import Revision
+from tidemark.storage.releases  import Credit, Pack
 from tidemark.storage.store     import Request, Source, Store
 
 
@@ -143,10 +145,8 @@ class CoopsRequest(Request):
         query beside `provenance`.
 
         Raises:
-            HTTPError  : When the Data API refuses the query, as
-                         `CoopsLevels.table` sets out.
-            RetryError : When the Data API still answers a status the
-                         session retries once its last retry has run.
+            HTTPError: When the Data API refuses the query, as
+                       `CoopsLevels.table` sets out.
         """
         query    = self.query(covered)
         table    = CoopsLevels.table("Date Time", **query)
@@ -217,11 +217,10 @@ class ErddapRequest(Request):
         matches.
 
         Raises:
-            HTTPError  : When the server refuses the query for any reason
-                         but an empty range or a status the session retries,
-                         such as a dataset id it does not carry.
-            RetryError : When the server still answers a status the session
-                         retries once its last retry has run.
+            HTTPError: When the server refuses the query for any reason
+                       but an empty range, such as a dataset id it does
+                       not carry, or still refuses once `Fetched.patience`
+                       stops, as `Fetched.answered` sets out.
         """
         try:
             path.write_bytes(ErddapRecord.answered(self.url(covered)).content)
@@ -247,10 +246,8 @@ class ErddapRequest(Request):
             names, and no row at all where no reading matches.
 
         Raises:
-            HTTPError  : When the server refuses the query for any reason
-                         but an empty range, as `save` sets out.
-            RetryError : When the server still answers a status the session
-                         retries once its last retry has run.
+            HTTPError: When the server refuses the query for any reason but
+                       an empty range, as `save` sets out.
         """
         # ERDDAP 2.30 answers an `orderBy` filter's Parquet query with an empty body.
         address = self.url(covered, "csv")
@@ -491,10 +488,8 @@ class UsgsRequest(Request):
             newest.
 
         Raises:
-            HTTPError  : When the API refuses a page, as `UsgsFetched` sets
-                         out.
-            RetryError : When the API still answers a status the session
-                         retries once its last retry has run.
+            HTTPError: When the API refuses a page, as `UsgsFetched` sets
+                       out.
         """
         readings = (
             UsgsPage.collected(monitoring_location_id=self.location, **query)
@@ -535,6 +530,18 @@ class Series(BaseModel, extra="forbid", frozen=True):
         publishes, which a series its source gives on NAVD 88 needs none of.
         """
         return []
+
+    @property
+    def files(self) -> list[Path]:
+        """
+        Locates every file the gauge's directory keeps for its series, its
+        `manifest.json` where a fetch has written it and the file of each
+        range it holds, which `tidemark pack` packs.
+        """
+        return [
+            *filter(Path.is_file, [Store.manifest(self.directory)]),
+            *self.ranges.files
+        ]
 
     @cached_property
     def provided(self) -> Provided:
@@ -641,7 +648,37 @@ class CoopsSeries(Series):
     above the station datum the catalog keeps.
     """
 
+    credit: ClassVar[Credit] = Credit(
+        cut = (
+            "This tar holds the water levels Tidemark's fetch kept for each NOAA "
+            "station, a month to a file on the station datum, beside the verified "
+            "monthly means the station records, as `tidemark fetch gauges` requested "
+            "them from the CO-OPS Data API."
+        ),
+        producer = (
+            "The data are NOAA's, produced by the National Ocean Service's Center for "
+            "Operational Oceanographic Products and Services (CO-OPS)."
+        ),
+        quoted = (
+            "NOS requests that attribution be given whenever NOS material is "
+            "reproduced and re-disseminated.",
+            "These raw data have not been subjected to the National Ocean Service's "
+            "quality control or quality assurance procedures and do not meet the "
+            "criteria and standards of official National Ocean Service data. They "
+            "are released for limited public use as preliminary data to be used only "
+            "with appropriate caution."
+        ),
+        source = "NOAA CO-OPS",
+        terms  = "https://tidesandcurrents.noaa.gov/disclaimers.html"
+    )
+    """
+    NOS's request for attribution of re-disseminated data, beside CO-OPS's
+    caution on raw data, which covers each preliminary reading a month holds.
+    """
+
     means_name: ClassVar[str] = "means.parquet"
+
+    pack: ClassVar[Pack] = Pack.COOPS
     """
     The name of the file in the station's directory that records the
     verified monthly means.
@@ -670,6 +707,15 @@ class CoopsSeries(Series):
                 SeriesSchema.elevations()[self.datum]
             )
         ]
+
+    @property
+    def files(self) -> list[Path]:
+        """
+        Locates every file the station's directory keeps for its series, as
+        `Series.files` does, beside `means_file` where a fetch has recorded
+        it.
+        """
+        return [*super().files, *filter(Path.is_file, [self.means_file])]
 
     @cached_property
     def inventory(self) -> CoopsInventory:
@@ -765,17 +811,33 @@ class CoopsSeries(Series):
         """
         return CoopsRequest(station=self.coops_id)
 
-    def fetched(self, month: Range) -> int:
+    def asked(self, month: Range, provenance: Mapping[str, object]) -> Range:
         """
-        Saves the Data API's answer to `month` as a range the station's
-        directory holds, as `Ranges.keep` sets out.
+        Writes the Data API's answer to `month` under the name
+        `Ranges.unfinished` gives it, its footer recording `provenance`, as
+        `CoopsRequest.save` sets out.
 
         Returns:
-            How many readings the answer holds, none where it was set aside.
+            `month`, once its answer is written, which `save` keeps.
         """
-        self.request.save(month, self.ranges.unfinished(month), self.provenance)
+        self.request.save(month, self.ranges.unfinished(month), provenance)
 
-        return self.ranges.keep(month)
+        return month
+
+    def lags(self, instant: datetime) -> bool:
+        """
+        Reads whether the station holds no reading, records another request
+        than it is fetched with, or is one NOAA still operates whose newest
+        reading falls before `instant`, which a station NOAA has retired
+        never does once it holds its series.
+        """
+        last = self.ranges.extent.last
+
+        return (
+            last is None
+            or not Store.matches(self.directory, self.request)
+            or (self.operating and last < instant)
+        )
 
     def months(self, *, refresh: bool = False) -> list[Range]:
         """
@@ -841,30 +903,78 @@ class CoopsSeries(Series):
         self.means.write_parquet(partial)
         partial.replace(self.means_file)
 
-    def save(self, months: Iterable[Range]) -> Fetch:
+    def save(self, answers: Iterable[Future[Range]]) -> Fetch:
         """
-        Asks the Data API for each of `months` in turn, oldest first, once
-        the station's directory is readied for the series' request, and
-        saves each answer as a range the directory holds, so a fetch that
-        stops partway leaves every month before the one it stopped on in
-        place, and then records the monthly means as `record` sets out.
+        Keeps each month `sent` asked for as a range the station's directory
+        holds, oldest first, as `Ranges.keep` sets out, once its answer
+        is written, whatever order the answers land in, and then records
+        the monthly means as `record` sets out. A refused month stops the
+        keeping there, so every month before it stays in place and none
+        after it.
+
+        Args:
+            answers: The months `sent` returns, in the order it returns
+                     them.
 
         Returns:
-            What the fetch added, nothing where `months` holds none, beside
+            What the fetch added, nothing where `answers` holds none, beside
             the extent the series holds after it.
 
         Raises:
-            HTTPError  : When the Data API refuses a month, as
-                         `CoopsLevels.table` sets out.
-            RetryError : When the Data API still answers a status the
-                         session retries once its last retry has run.
+            HTTPError: When the Data API refuses a month, as
+                       `CoopsLevels.table` sets out.
         """
-        self.ranges.prepare(self.request)
-        # The means are recorded only once every month is saved.
-        added = sum(map(self.fetched, months))  # prose: ignore[inlinable-bindings]
+        kept = [self.ranges.keep(answer.result()) for answer in answers]
         self.record()
 
-        return self.counted(added)
+        return self.counted(sum(each.rows for each in kept if each))
+
+    def seed(self, staged: Path) -> int:
+        """
+        Takes into the station's directory each month the release unpacked
+        under `staged` holds for the station that no range the directory
+        holds covers, as `Ranges.take` sets out, once the directory is
+        readied for the series' request, and `means_file` where the station
+        holds none.
+
+        A release whose `manifest.json` for the station records another
+        request than the series asks with seeds nothing.
+
+        Args:
+            staged: The directory a release's tar of the NOAA stations was
+                    unpacked in, holding each file under its path below
+                    `data/`.
+
+        Returns:
+            How many months it took.
+        """
+        unpacked = Ranges(directory=self.store.staged(self.directory, staged))
+
+        if not Store.matches(unpacked.directory, self.request):
+            return 0
+
+        self.ranges.prepare(self.request)
+        means = unpacked.directory / self.means_name
+
+        if means.is_file() and not self.means_file.is_file():
+            means.rename(self.means_file)
+
+        return self.ranges.take(unpacked)
+
+    def sent(self, months: Iterable[Range], requests: Executor) -> list[Future[Range]]:
+        """
+        Readies the station's directory for the series' request and then
+        sends every one of `months` to the Data API through `requests` at
+        once, as far as the host's `Pace` takes them, as `asked` writes its
+        answer, with the provenance read once here.
+
+        Returns:
+            Each month's request, in the order of `months`, which `save`
+            keeps.
+        """
+        self.ranges.prepare(self.request)
+
+        return [requests.submit(self.asked, month, self.provenance) for month in months]
 
 
 class ErddapSeries(Series):
@@ -873,6 +983,37 @@ class ErddapSeries(Series):
     the gauge's own dataset id, fetched whole the first time and through the
     tallies of each month and day afterward.
     """
+
+    credit: ClassVar[Credit] = Credit(
+        cut = (
+            "This tar holds the water levels Tidemark's fetch kept for each gauge "
+            "the NERACOOS ERDDAP serves, in the ranges `tidemark fetch gauges` "
+            "requested from it."
+        ),
+        producer = (
+            "Each dataset names the Gulf of Maine Research Institute (GMRI), the U.S. "
+            "Geological Survey (USGS), or Brown University as its institution and "
+            "declares the license quoted below on its own page, as the Bath gauge's "
+            "dataset does, and NERACOOS serves them through its ERDDAP."
+        ),
+        quoted = (
+            "The data may be used and redistributed for free but is not intended for "
+            "legal use, since it may contain inaccuracies. Neither the data "
+            "Contributor, ERD, NOAA, nor the United States Government, nor any of "
+            "their employees or contractors, makes any warranty, express or implied, "
+            "including warranties of merchantability and fitness for a particular "
+            "purpose, or assumes any legal liability for the accuracy, completeness, "
+            "or usefulness, of this information.",
+        ),
+        source = "the NERACOOS ERDDAP",
+        terms  = "https://data.neracoos.org/erddap/info/Hohonu_tide_Bath_ME/index.html"
+    )
+    """
+    The `license` attribute every gauge's dataset declares alike, beside
+    the institution each names.
+    """
+
+    pack: ClassVar[Pack] = Pack.ERDDAP
 
     @cached_property
     def published(self) -> ErddapRequest:
@@ -898,7 +1039,9 @@ class ErddapSeries(Series):
         `ErddapRanges.save` sets out, an answer holding no reading leaving
         the readings held in place.
         """
-        return self.counted(self.ranges.save(Range.whole(now), self.published))
+        answer = self.ranges.save(Range.whole(now), self.published)
+
+        return self.counted(answer.rows if answer else 0)
 
     def caught(
         self,
@@ -923,10 +1066,11 @@ class ErddapSeries(Series):
 
         for run in runs:
             if run.end > last:
-                fetched += self.ranges.save(
+                answer = self.ranges.save(
                     Range(end=now, start=min(run.start, self.ranges.held[-1].end)),
                     request
                 )
+                fetched += answer.rows if answer else 0
                 break
 
             fetched += self.ranges.patch(request, run)
@@ -976,8 +1120,6 @@ class ErddapSeries(Series):
                            set out.
             HTTPError    : When the server refuses a query the columns the
                            information table names do not explain.
-            RetryError   : When the server still answers a status the
-                           session retries once its last retry has run.
         """
         now      = Range.now()
         recorded = ErddapRequest.recorded(self.directory)
@@ -1011,6 +1153,35 @@ class UsgsSeries(Series):
     since the newest modification the gauge's directory holds, which covers
     both the readings published since and the ones USGS has revised.
     """
+
+    credit: ClassVar[Credit] = Credit(
+        cut = (
+            "This tar holds the gage heights Tidemark's fetch kept for each USGS "
+            "gauge, beside each one's elevation above NAVD 88, in the ranges `tidemark "
+            "fetch gauges` requested from the USGS Water Data API."
+        ),
+        producer = "The data are produced by the U.S. Geological Survey (USGS).",
+        quoted   = (
+            "USGS-authored or produced data and information are considered to be "
+            "in the U.S. Public Domain.",
+            "When using information from USGS information products, publications, "
+            "or websites, we ask that proper credit be given.",
+            "This information is preliminary or provisional and is subject to "
+            "revision."
+        ),
+        source = "USGS Water Data API",
+        terms  = (
+            "https://www.usgs.gov/information-policies-and-instructions/"
+            "copyrights-and-credits"
+        )
+    )
+    """
+    USGS's statement that its data are in the public domain and its request
+    for credit, beside its caution on provisional data, which covers each
+    reading USGS has yet to approve.
+    """
+
+    pack: ClassVar[Pack] = Pack.USGS
 
     usgs_id: str
 
@@ -1100,8 +1271,6 @@ class UsgsSeries(Series):
         Raises:
             HTTPError    : When the API refuses a page, as `UsgsFetched`
                            sets out.
-            RetryError   : When the API still answers a status the session
-                           retries once its last retry has run.
             Unreferenced : When the monitoring location records its altitude
                            on a datum other than NAVD 88.
         """
@@ -1134,7 +1303,9 @@ class UsgsSeries(Series):
         covered = Range(end=now, start=answer.first)
         partial.replace(self.ranges.unfinished(covered))
 
-        return self.counted(self.ranges.keep(covered))
+        kept = self.ranges.keep(covered)
+
+        return self.counted(kept.rows if kept else 0)
 
     def whole(self, now: datetime) -> Fetch:
         """
@@ -1157,4 +1328,6 @@ class UsgsSeries(Series):
         for held in self.ranges.files:
             held.unlink()
 
-        return self.counted(sum(map(self.ranges.keep, windows)))
+        kept = [self.ranges.keep(window) for window in windows]
+
+        return self.counted(sum(each.rows for each in kept if each))

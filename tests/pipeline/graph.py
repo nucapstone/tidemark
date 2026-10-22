@@ -20,6 +20,7 @@ from io             import StringIO
 from pathlib        import Path
 from polars         import DataFrame, Int64, List, lit, read_parquet
 from polars.testing import assert_frame_equal
+from pydantic       import ValidationError
 from pytest         import MonkeyPatch, fixture, mark, param, raises
 from sqlite3        import ProgrammingError
 from threading      import Thread
@@ -28,7 +29,7 @@ from tidemark.identity.schemas  import Terminal
 from tidemark.identity.terminal import Item, Screen, Sheet
 from tidemark.pipeline.adapters import ParquetReader, ParquetWriter
 from tidemark.pipeline.config   import PipelineConfig
-from tidemark.pipeline.graph    import Graph, checked
+from tidemark.pipeline.graph    import Graph, Unflagged, checked
 from tidemark.pipeline.runs     import Recorder
 from tidemark.pipeline.schemas  import CachedStep
 from tidemark.storage.store     import Store
@@ -305,6 +306,32 @@ def test_a_rerun_recomputes_only_what_the_disabled_fetch_forces(config: Pipeline
     assert "samples_raw"   in recomputed
     assert "samples"       not in recomputed
     assert "saved_samples" not in recomputed
+
+
+def test_a_stand_in_for_a_schema_holds_it_and_passes_every_flag_but_inplace():
+    """
+    Asserts that the stand-in Hamilton checks a table through holds the
+    very pandera schema it wraps, refusing another once built, writes out
+    that schema's own text, and validates a table with the `inplace` flag
+    Hamilton sends held back.
+    """
+    schema  = HeightSchema.to_schema()
+    wrapped = Unflagged(wrapped=schema)
+    table   = DataFrame({"height_m": [1.0], "station": ["NWLON_8418150"]})
+
+    assert (wrapped.wrapped is schema, str(wrapped)) == (True, str(schema))
+    assert_frame_equal(wrapped.validate(table, inplace=True), table)
+    with raises(ValidationError, match="frozen"):
+        wrapped.wrapped = HeightSchema.to_schema()
+
+
+def test_a_stand_in_for_a_schema_refuses_anything_but_a_pandera_schema():
+    """
+    Asserts that the stand-in refuses a value of any type but pandera's
+    `DataFrameSchema`, such as the model class the schema is built from.
+    """
+    with raises(ValidationError, match="wrapped"):
+        Unflagged(wrapped=HeightSchema)
 
 
 def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineConfig):

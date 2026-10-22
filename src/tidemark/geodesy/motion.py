@@ -3,13 +3,15 @@ Declares `MidasTable`, the vertical rate the Nevada Geodetic Laboratory's
 MIDAS estimator measures at each GNSS station in the IGS20 frame, which
 moves a pass's height on NAVD 88 at its instant back to the epoch GEOID18
 is defined for, by the rate of the station chosen for each gauge. `tidemark
-fetch gnss`, which the `data:fetch:gnss` task runs, downloads the table
-into `data/gnss/`.
+fetch gnss`, which the `data:fetch:gnss` task runs, seeds the table from the
+newest release carrying it or downloads it into `data/gnss/`.
 """
 
 from datetime    import date
 from email.utils import parsedate_to_datetime
+from pathlib     import Path
 from polars      import DataFrame, Float64, col, read_lines, when
+from typing      import ClassVar
 
 from tidemark.gauges.schemas       import Fetched
 from tidemark.geodesy.geoid        import GeoidGrid
@@ -17,6 +19,7 @@ from tidemark.geodesy.realizations import FrameChange, decimal_year
 from tidemark.geodesy.sphere       import Position
 from tidemark.identity.terminal    import Item, Sheet
 from tidemark.pipeline.config      import PipelineConfig
+from tidemark.storage.releases     import Credit, Pack
 from tidemark.storage.store        import Download, Source, Store
 from tidemark.swot.schemas         import Reach
 
@@ -38,8 +41,41 @@ class MidasTable(Download):
     from ITRF2020.
     """
 
-    holds  = "NGL's table"
-    source = Source.GNSS
+    credit: ClassVar[Credit] = Credit(
+        citation = (
+            "Blewitt, G., W. C. Hammond, and C. Kreemer (2018), Harnessing the GPS "
+            "data explosion for interdisciplinary science, Eos, 99. "
+            "<https://doi.org/10.1029/2018EO104623>"
+        ),
+        cut = (
+            "This tar holds NGL's table of MIDAS velocities in the IGS20 frame, "
+            "unmodified, as `tidemark fetch gnss` downloaded it from NGL's server, "
+            "beside the `manifest.json` recording the day NGL wrote it."
+        ),
+        producer = (
+            "The table is produced by the Nevada Geodetic Laboratory (NGL) at the "
+            "University of Nevada, Reno, from the GNSS stations whose data it "
+            "processes."
+        ),
+        quoted = (
+            "Henceforth please use the following for citation of our data products: "
+            "Blewitt, G., W. C. Hammond, and C. Kreemer (2018), Harnessing the GPS "
+            "data explosion for interdisciplinary science, Eos, 99, "
+            "https://doi.org/10.1029/2018EO104623.",
+            "Please also note that many stations have an original data citation "
+            "that should also be referenced."
+        ),
+        source = "the Nevada Geodetic Laboratory",
+        terms  = "https://geodesy.unr.edu/"
+    )
+    """
+    The citation NGL's home page requests for its data products, with the DOI
+    as the DOI resolver gives it.
+    """
+
+    holds                = "NGL's table"
+    pack: ClassVar[Pack] = Pack.GNSS
+    source               = Source.GNSS
 
     address: str = "https://geodesy.unr.edu/gps_timeseries/IGS20/midas/midas.IGS.txt"
     """
@@ -145,14 +181,7 @@ class MidasTable(Download):
             HTTPError: When NGL's server refuses the request, as
                        `Fetched.answered` sets out.
         """
-        recorded = MidasTable.recorded(self.directory)
-
-        if (
-            not refresh
-            and recorded         is not None
-            and recorded.address     == self.address
-            and self.path.is_file()
-        ):
+        if not refresh and self.kept:
             return False
 
         response = Fetched.answered(self.address)
@@ -196,6 +225,16 @@ class MidasTable(Download):
             rate_up_sigma  = fields.get(13).cast(Float64),
             gnss_latitude  = fields.get(24).cast(Float64),
             gnss_longitude = Reach.centered(fields.get(25).cast(Float64))
+        )
+
+    def takes(self, directory: Path) -> bool:
+        """
+        Reads whether the `manifest.json` of `directory` records a table
+        from the same address, whatever day NGL wrote it.
+        """
+        return (
+            (recorded := MidasTable.recorded(directory)) is not None
+            and recorded.address == self.address
         )
 
     def to_reference(self, config: PipelineConfig, frame: DataFrame) -> DataFrame:

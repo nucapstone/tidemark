@@ -30,8 +30,15 @@ describe('what a blank reads', () => {
     expect(blanks.labelOf(optionOf(name), value)).toBe(reads)
   })
 
-  it('spells a value as the sentence does where the sentence spells it otherwise', () => {
-    expect(blanks.labelOf(optionOf('--reference'), 'navd88', { navd88: 'NAVD 88' })).toBe('NAVD 88')
+  it.each<{ labels: Readonly<Record<string, string>>, name: string, reads: string, value: string }>([
+    { labels: { navd88: 'NAVD 88' }, name: '--reference', reads: 'NAVD 88', value: 'navd88' },
+    { labels: { '': 'all its' }, name: '--threads', reads: 'all its', value: '' }
+  ])('spells $name holding “$value” as the sentence does where it spells it otherwise', ({ labels, name, reads, value }) => {
+    expect(blanks.labelOf(optionOf(name), value, labels)).toBe(reads)
+  })
+
+  it('reads its widest for a number whose sentence spells its rest in words', () => {
+    expect(blanks.widestOf(optionOf('--threads'), { '': 'all its' })).toBe('all its')
   })
 
   it.each([

@@ -1,6 +1,7 @@
 """
-Holds the fixture the command tests share, `opened`, recording each step the
-bars a command draws counted.
+Holds the fixtures the command tests share, `landing`, running a command
+from the folder holding the test's own data root, and `opened`, recording
+each step the bars a command draws counted.
 """
 
 from common.cli    import Step
@@ -8,6 +9,22 @@ from pytest        import MonkeyPatch, fixture
 from rich.progress import Progress
 
 from tidemark.identity.terminal import Count
+from tidemark.storage.store     import Store
+
+
+@fixture
+def landing(data: Store, monkeypatch: MonkeyPatch) -> Store:
+    """
+    Lands every command's files under the test's own data root, run from
+    the folder holding it, so the folder a ledger names reads `data/...` on
+    one line.
+
+    Returns:
+        `data`.
+    """
+    monkeypatch.chdir(data.root.parent)
+
+    return data
 
 
 @fixture

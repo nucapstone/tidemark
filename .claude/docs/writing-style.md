@@ -211,6 +211,8 @@ When prose names a punctuation token as a thing-the-code-uses rather than a thin
 
 Backticks wrap file paths, module and package names, function and method names, type names, variable and identifier names, commands and CLI invocations, and configuration keys, and they are never a substitute for italics or bold.
 
+In text that reaches GitHub, meaning an issue, a pull request, a commit message, and a release's notes, a library or a command-line tool is named by the name it installs or runs under, in backticks (*`zstd`, `pydantic`, `polars`, `pandera`, `matplotlib`, `stylelint`, `mise`, `uv`*), never written out (*Zstandard, Pydantic, Polars*). A framework named as the product a reader knows keeps its written name (*VitePress, Tailwind, Hamilton*), as do a language, a service, a file format, and a standard (*Python, GitHub, Parquet, RFC 5681*).
+
 ### Name Styling
 
 | **Thing** | **Form** | **Example** |
@@ -221,6 +223,8 @@ Backticks wrap file paths, module and package names, function and method names, 
 | The class | Unspaced and capitalized, never with a space | DS5500 |
 | The formatter as a tool | Italic | *Prose* |
 | The formatter's commands and package | Code | `prose format`, `prose check`, `prose-formatter` |
+| A library or a command-line tool, in text that reaches GitHub | Code, under the name it installs or runs under | `zstd`, `pydantic`, `stylelint`, `uv` |
+| A framework named as its product | Its written name | VitePress, Tailwind, Hamilton |
 | The mission and the organizations | As the bodies write them, the mission's full name spelled out once per page on first mention | Surface Water and Ocean Topography (SWOT), NASA, GMRI, NERACOOS, NOAA CO-OPS |
 
 ---

@@ -347,6 +347,32 @@ def test_a_table_lost_after_its_manifest_is_fetched_again(answering: Answering):
 
 
 @mark.usefixtures("data")
+def test_a_table_recorded_from_another_address_is_fetched_again(answering: Answering):
+    """
+    Asserts that a fetch finding a table of the same name whose manifest
+    records another address downloads the table again rather than keeping
+    it, since a table is kept by the address it came from, whatever day NGL
+    wrote it.
+    """
+    answering(
+        Fetched,
+        Answered(
+            content = b"new",
+            headers = {"Last-Modified": "Wed, 14 Oct 2026 04:55:19 GMT"}
+        )
+    )
+    table = MidasTable()
+    Store.prepare(
+        table.directory,
+        MidasTable(address=table.address.replace("geodesy.unr.edu", "example.invalid"))
+    )
+    table.path.write_bytes(b"old")
+
+    assert table.fetch()
+    assert table.path.read_bytes() == b"new"
+
+
+@mark.usefixtures("data")
 def test_a_longitude_written_below_180_degrees_west_reads_as_east():
     """
     Asserts that a longitude NGL's table writes below -180 degrees, the form

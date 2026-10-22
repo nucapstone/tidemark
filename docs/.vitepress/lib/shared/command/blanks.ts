@@ -44,7 +44,7 @@ export function labelOf(
 ): string {
   const text = String(value)
   switch (kindOf(option)) {
-    case 'number' : return text ? Number(text).toLocaleString('en-US') : ''
+    case 'number' : return labels[text] ?? (text ? Number(text).toLocaleString('en-US') : '')
     case 'choice' : return labels[text] ?? text
     case 'words'  : {
       const list  = sentences.LISTS[option.name]!
@@ -67,9 +67,10 @@ export const namedIn = (value: commands.Setting): string[] => String(value).spli
  */
 export function widestOf(option: commands.Option, labels: Readonly<Record<string, string>> = {}): string {
   switch (kindOf(option)) {
-    case 'number' : return longest(
-      sentences.PRESETS[option.name]!.values.map(value => value.toLocaleString('en-US'))
-    )
+    case 'number' : return longest([
+      ...sentences.PRESETS[option.name]!.values.map(value => value.toLocaleString('en-US')),
+      ...Object.values(labels)
+    ])
     case 'choice' : return longest(option.choices.map(value => labels[value] ?? value))
     case 'words'  : {
       const list = sentences.LISTS[option.name]!

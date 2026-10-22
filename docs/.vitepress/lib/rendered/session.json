@@ -318,6 +318,53 @@
                 ],
                 [
                     {"text": "│ ", "styles": []},
+                    {"text": "pack       ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   : "Packs the files each source's fetch keeps under ",
+                        "styles" : []
+                    },
+                    {"text": "data/", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": " into the  │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Zstandard tars a release carries, one for each source and one   │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "for each SWOT file, in ", "styles": []},
+                    {"text": "data/packs/", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": ", each file under its path    │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "below ", "styles": []},
+                    {"text": "data/", "styles": ["bold", "cyan", "on-black"]},
+                    {
+                        "text"   :
+                            ", in the order of those paths and with no time,      │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "owner, or group of its own:                                     │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
                     {"text": "run        ", "styles": ["cyan"]},
                     {"text": "  ", "styles": ["cyan"]},
                     {

@@ -15,6 +15,8 @@ catalog` and the `data:catalog` task make those requests when they rebuild
 water levels, and the gage heights.
 """
 
+from collections.abc    import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime           import UTC, date, datetime, timedelta
 from erddapy            import ERDDAP
 from functools          import cache
@@ -24,16 +26,18 @@ from polars             import DataFrame, Float64, List, String, col, concat, da
 from pydantic           import AliasPath, AwareDatetime, BaseModel, BeforeValidator, Field, field_validator
 from pydantic_core      import from_json
 from requests           import ConnectionError as Unreachable, HTTPError, Response, Session, Timeout
-from requests.adapters  import HTTPAdapter, Retry
 from requests.exceptions   import ChunkedEncodingError
-from tenacity              import retry, retry_if_exception, retry_if_exception_type, stop_after_attempt
-from tenacity              import stop_before_delay, wait_exponential_jitter, wait_fixed
+from resource              import RLIMIT_NOFILE, getrlimit, setrlimit
+from tenacity              import Retrying, retry, retry_if_exception, retry_if_exception_type, stop_after_attempt
+from tenacity              import stop_any, wait_fixed
 from threading             import get_ident
 from typing                import Annotated, ClassVar, Literal, Self
+from urllib.parse          import urlsplit
 from xml.etree.ElementTree import ParseError, fromstring
 
 from tidemark.gauges.exceptions import Unlisted
 from tidemark.gauges.frames     import COOPS, Instant, KEY, NERACOOS, SeriesSchema
+from tidemark.gauges.pacing     import Pace
 from tidemark.gauges.vendors    import Vendor
 from tidemark.geodesy.datums    import Datum
 
@@ -136,23 +140,19 @@ class Fetched(Retrieved):
     where they do not arrive as plain JSON. A subclass whose service needs a
     session of another kind declares its own `opened`.
 
-    A response the service refuses raises `HTTPError`, or `RetryError` once
-    the session's retries of it run out, before any field is read.
+    A response the service refuses raises `HTTPError` before any field is
+    read.
 
-    `retries` retries a request the service never answered, one it answered
-    with a server error, and one it refused with a 429 as too many requests
-    from one address, waiting as long as the service's `Retry-After` header
-    asks or else longer between attempts each time. It never retries any
-    other refusal, which no number of attempts changes, apart from the 403
-    the CO-OPS throttle answers with, which `CoopsFetched` sends again.
+    Every request to one host goes through the `Pace` that host's refusals
+    set, and `patience` sends a request again wherever `refused` reads its
+    failure as one a later attempt may pass, once the host reopens, until
+    the host has answered nothing for 10 minutes or the request has been
+    refused on 10 attempts, when the last failure raises.
     """
 
-    retries: ClassVar[Retry] = Retry(
-        backoff_factor   = 0.5,
-        status_forcelist = (429, 500, 502, 503, 504),
-        total            = 3
-    )
-    service: ClassVar[str]
+    patience : ClassVar[Retrying]       = Retrying(reraise=True)
+    refusals : ClassVar[frozenset[int]] = frozenset({429, 500, 502, 503, 504})
+    service  : ClassVar[str]
 
     @staticmethod
     @cache
@@ -169,8 +169,9 @@ class Fetched(Retrieved):
     @classmethod
     def answered(cls, url: str, **params: str) -> Response:
         """
-        Requests `url` through the session every record shares, with
-        `params` as the query.
+        Requests `url` through the session the calling thread holds, with
+        `params` as the query, at the pace the host's refusals set and sent
+        again as `patience` sets out.
 
         The request carries a timeout, because a request without one can
         hang a rebuild indefinitely.
@@ -179,35 +180,24 @@ class Fetched(Retrieved):
             The response the service answered with.
 
         Raises:
-            HTTPError  : When the service answers with an error status the
-                         session does not retry, so a refused request names
-                         the address and the status rather than failing
-                         later on an unreadable body.
-            RetryError : When the service still answers a status the session
-                         retries once its last retry has run.
+            HTTPError: When the service answers with an error status
+                       `refused` does not read as a refusal to retry, or
+                       still refuses once `patience` stops, so a refused
+                       request names the address and the status rather than
+                       failing later on an unreadable body.
         """
-        response = cls.connection().get(url, params=params, timeout=60)
-        response.raise_for_status()
+        pace = Pace.of(urlsplit(url).netloc)
+
+        for attempt in cls.patience.copy(
+            retry = retry_if_exception(cls.refused),
+            stop  = stop_any(lambda state: pace.silent, stop_after_attempt(10)),
+            wait  = lambda state: pace.waiting
+        ):
+            with attempt, pace.sending(cls.refused):
+                response = cls.connection().get(url, params=params, timeout=60)
+                response.raise_for_status()
 
         return response
-
-    @staticmethod
-    def built(retries: Retry) -> Session:
-        """
-        Builds a session whose every request names this project in its
-        `User-Agent` by its `Repository` address, which the Hohonu dashboard
-        needs, since it refuses the one a bare Python client sends, and is
-        retried as `retries` declares.
-        """
-        session = Session()
-        session.headers["User-Agent"] = "tidemark (+{Repository})".format_map(
-            Fetched.addresses()
-        )
-
-        for protocol in ("http://", "https://"):
-            session.mount(protocol, HTTPAdapter(max_retries=retries))
-
-        return session
 
     @classmethod
     def connection(cls) -> Session:
@@ -257,8 +247,11 @@ class Fetched(Retrieved):
     def opened(thread: int) -> Session:
         """
         Opens the session one thread's requests go through, held open for
-        every request that thread sends, as `built` builds it with the
-        `retries` every record shares.
+        every request that thread sends.
+
+        Every request through it names this project in its `User-Agent` by
+        its `Repository` address, which the Hohonu dashboard needs, since it
+        refuses the one a bare Python client sends.
 
         Args:
             thread: The number `threading.get_ident` gives the thread.
@@ -267,7 +260,12 @@ class Fetched(Retrieved):
             That session, built once for each thread identity, which
             Python may give a new thread once another has exited.
         """
-        return Fetched.built(Fetched.retries)
+        session = Session()
+        session.headers["User-Agent"] = "tidemark (+{Repository})".format_map(
+            Fetched.addresses()
+        )
+
+        return session
 
     @classmethod
     def payload(cls, response: Response) -> dict[str, object]:
@@ -279,6 +277,45 @@ class Fetched(Retrieved):
             answer with.
         """
         return response.json()
+
+    @staticmethod
+    def pool(requests: int) -> ThreadPoolExecutor:
+        """
+        Opens a pool of one thread for each of `requests` requests, so all
+        of them are in flight at once, once the process's soft limit on open
+        files fits two for each request and 128 more, raised as far as the
+        hard limit allows where it falls short.
+
+        A request in flight holds a socket and the file it writes, and the
+        rest of a fetch holds fewer than 128, whereas macOS allows a process
+        256 by default.
+
+        Returns:
+            The pool, holding one thread at least.
+        """
+        soft, hard = getrlimit(RLIMIT_NOFILE)
+
+        if soft < (wanted := 2 * requests + 128):
+            setrlimit(RLIMIT_NOFILE, (min(wanted, hard), hard))
+
+        return ThreadPoolExecutor(max(requests, 1))
+
+    @classmethod
+    def refused(cls, error: BaseException) -> bool:
+        """
+        Reads whether `error` is a refusal a later attempt may pass, meaning
+        a status `refusals` names, an answer slower than the timeout, a body
+        cut short, or a connection the service refused or dropped, which
+        `requests` raises over the operating system's own `ConnectionError`,
+        unlike a name the machine could not resolve.
+        """
+        if isinstance(error, HTTPError):
+            return getattr(error.response, "status_code", None) in cls.refusals
+
+        return isinstance(error, (ChunkedEncodingError, Timeout)) or (
+            isinstance(error, Unreachable)
+            and any(isinstance(cause, ConnectionError) for cause in causes(error))
+        )
 
 
 class HohonuSensor(Retrieved):
@@ -349,29 +386,17 @@ class CoopsFetched(Fetched):
     CO-OPS limits the requests it accepts from one caller while its services
     are under heavy load, naming no rate, and refuses a request it limits
     with a 403 whose `x-amzn-ErrorType` header reads `ForbiddenException`
-    and which carries no `Retry-After`. Such a request is sent again after a
-    wait that starts at 15 s and doubles, lengthened by up to 15 s drawn at
-    random and never longer than 2 minutes, until the next wait would end 10
-    minutes or more after the first attempt, when the refusal raises.
+    and which carries no `Retry-After`. Such a request narrows the host's
+    `Pace` and is sent again as `patience` sets out for every refusal.
     """
 
     @classmethod
-    @retry(
-        reraise = True,
-        retry   = retry_if_exception(lambda error: CoopsFetched.throttled(error)),
-        stop    = stop_before_delay(timedelta(minutes=10)),
-        wait    = wait_exponential_jitter(
-            jitter     = 15,
-            max        = timedelta(minutes=2),
-            multiplier = 15
-        )
-    )
-    def answered(cls, url: str, **params: str) -> Response:
+    def refused(cls, error: BaseException) -> bool:
         """
-        Requests `url` as every record does, sending it again while the
-        CO-OPS throttle refuses it.
+        Reads whether `error` is a refusal a later attempt may pass, as
+        every record does, or the 403 of the CO-OPS throttle.
         """
-        return super().answered(url, **params)
+        return super().refused(error) or cls.throttled(error)
 
     @staticmethod
     def throttled(error: BaseException) -> bool:
@@ -563,7 +588,8 @@ class ErddapRecord(Fetched):
     def frame(cls, header: str, url: str, **options: object) -> DataFrame:
         """
         Reads the comma-separated table `url` answers with through the
-        session every record shares, whose first line opens on `header`.
+        session the calling thread holds, whose first line opens on
+        `header`.
 
         Args:
             header  : What the table's first line opens on.
@@ -659,45 +685,30 @@ class UsgsFetched(Fetched):
     OGC API collections reaches beneath the one address below, sending no
     API key.
 
-    Without a key, the API accepts a limited number of requests an hour
-    from one caller and refuses the rest with a 429 whose `Retry-After`
-    names the seconds until the limit resets, which can run to an hour, so
-    `retries` leaves the 429 out and `answered` raises it at once, naming
-    when the limit resets. The API also leaves a request unanswered past the
-    session's timeout, cuts its answer off partway, or drops the connection,
-    whatever the size of the answer and however many requests are in flight,
-    so `answered` alone sends such a request again, after a wait that starts
-    at 2 s and doubles, lengthened by up to 2 s drawn at random and never
-    longer than 30 s, four times at most, and `retries` sends none of them
-    again itself.
+    Without a key, the API accepts a limited number of requests an hour from
+    one caller and refuses the rest with a 429 whose `Retry-After` names the
+    seconds until the limit resets, which can run to an hour, so `refusals`
+    leaves the 429 out and `answered` raises it at once, naming when the
+    limit resets. A request the API leaves unanswered past the timeout,
+    cuts off partway, or drops is a refusal `refused` reads as one a later
+    attempt may pass, as for every record, so it is sent again at the pace
+    the host's refusals set.
     """
 
     # `gauged` is the parameter code USGS files gage height under, in feet.
-    gauged  : ClassVar[str]   = "00065"
-    retries : ClassVar[Retry] = Fetched.retries.new(
-        connect          = False,
-        read             = False,
-        status_forcelist = set(Fetched.retries.status_forcelist) - {429}
-    )
-    service: ClassVar[str] = "https://api.waterdata.usgs.gov/ogcapi/v1/collections"
+    gauged   : ClassVar[str]            = "00065"
+    refusals : ClassVar[frozenset[int]] = Fetched.refusals - {429}
+    service  : ClassVar[str] = "https://api.waterdata.usgs.gov/ogcapi/v1/collections"
 
     @classmethod
-    @retry(
-        reraise = True,
-        retry   = retry_if_exception_type((ChunkedEncodingError, Timeout, Unreachable)),
-        stop    = stop_after_attempt(5),
-        wait    = wait_exponential_jitter(jitter=2, max=30, multiplier=2)
-    )
     def answered(cls, url: str, **params: str) -> Response:
         """
-        Requests `url` as every record does, sending it again while the API
-        leaves it unanswered, cuts its answer off, or drops the connection.
+        Requests `url` as every record does.
 
         Raises:
             HTTPError: When the API refuses the request past its hourly
                        limit, naming the seconds until the limit resets, or
-                       answers with another error status the session does
-                       not retry.
+                       still refuses it once `patience` stops.
         """
         try:
             return super().answered(url, **params)
@@ -721,18 +732,6 @@ class UsgsFetched(Fetched):
         asking for the GeoJSON response every reader of the API reads.
         """
         return super().fetched(path, f="json", **params)
-
-    @staticmethod
-    @cache
-    def opened(thread: int) -> Session:
-        """
-        Opens the session one thread's requests to the API go through, as
-        `Fetched.built` builds it with `retries`.
-
-        Args:
-            thread: The number `threading.get_ident` gives the thread.
-        """
-        return Fetched.built(UsgsFetched.retries)
 
 
 class CoopsInventory(CoopsFetched):
@@ -877,11 +876,9 @@ class CoopsLevels(CoopsFetched):
             The table, or `None` where no reading matches.
 
         Raises:
-            HTTPError  : When the Data API refuses the query, or answers
-                         with a line other than the table or the one saying
-                         it found no reading.
-            RetryError : When the Data API still answers a status the
-                         session retries once its last retry has run.
+            HTTPError: When the Data API refuses the query, as `answered`
+                       sets out, or answers with a line other than the table
+                       or the one saying it found no reading.
         """
         answer = cls.answered(cls.service, **params)
 
@@ -905,9 +902,9 @@ class ErddapCatalog(ErddapRecord):
     Every dataset the NERACOOS ERDDAP publishes a water level for, read from
     `allDatasets`, the table the server keeps about its own holdings.
 
-    This one reads its two tables through the session every record shares,
-    building each address with `erddapy`, so the whole catalog reaches every
-    service over one connection under one retry policy.
+    This one reads its two tables through the session the calling thread
+    holds, as every record does, building each address with `erddapy`, so
+    the whole catalog reaches every service under one retry policy.
     """
 
     datasets: list[ErddapDataset]
@@ -1552,3 +1549,11 @@ class UsgsLocations(UsgsFetched):
         )
 
 
+def causes(error: BaseException | None) -> Iterator[BaseException]:
+    """
+    Yields `error` and then each exception it was raised from or while
+    handling, in turn, back to the first.
+    """
+    while error is not None:
+        yield error
+        error = error.__cause__ or error.__context__

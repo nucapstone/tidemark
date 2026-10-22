@@ -1,16 +1,19 @@
 #!/usr/bin/env -S uv run --exact --locked
-# MISE confirm     = "Publish the release and roll the open work to the next milestone?"
-# MISE description = "Publish the release and roll the open work to the next milestone"
+# MISE confirm     = "Attach the data, publish, and roll the open work over?"
+# MISE description = "Attach the data, publish the release, and roll the open work over"
 """
 Publishes the week's release and rolls the milestones over on release day,
-as the `gha:roll` task, on the repository `gh` resolves. `Rollover` reads
-the open `Milestone` of the lowest version as the released one, the release
-carrying its version through `ListedRelease`, the next milestone where an
-earlier run already opened it, every open `Item` outside that milestone, and
-a `Description` for each milestone it changes. It then publishes the draft,
-opens the next minor release's milestone or the one `--next` names, moves
-every open issue and pull request into it, and closes the released one,
-skipping each step an earlier run already took.
+as the `gha:roll` task, on the repository `gh` resolves. `Rollover` reads,
+through `Shipment`, the open `Milestone` of the lowest version as the
+released one and the draft carrying its version, beside the next milestone
+where an earlier run already opened it, every open `Item` outside that
+milestone, and a `Description` for each milestone it changes. Where the
+draft is unpublished, it records the commit `main` heads, runs `gha:attach`
+to put the week's data on the draft, and publishes the draft only once it
+carries every tar a `Pack` names whole and `main` still heads that commit.
+It then opens the next minor release's milestone or the one `--next` names,
+moves every open issue and pull request into it, and closes the released
+one, skipping each step an earlier run already took.
 """
 
 from cyclopts          import App, Parameter
@@ -19,11 +22,14 @@ from operator          import attrgetter
 from packaging.version import Version
 from pathlib           import Path
 from pydantic          import BaseModel
+from shlex             import join
+from subprocess        import check_output, run
 from sys               import stderr
 from task_io           import GhCall, ListedRelease
 from typing            import Annotated, Self
 
-from drafts.lint import Body
+from drafts.lint               import Body
+from tidemark.storage.releases import Pack
 
 app = App(
     default_parameter = Parameter(negative=()),
@@ -155,16 +161,82 @@ class Item(BaseModel, extra="ignore", frozen=True):
         )
 
 
+class Shipment(BaseModel, extra="forbid", frozen=True):
+    """
+    Every open milestone, the one of the lowest version among them, which
+    the week's release ships, and the draft of that release until it is
+    published, as `gha:roll` and `gha:attach` both read them.
+    """
+
+    draft      : ListedRelease | None
+    milestones : list[Milestone]
+    released   : Milestone
+
+    @property
+    def missing(self) -> list[str]:
+        """
+        Names each tar a `Pack` names that the draft does not carry whole
+        with every file uploaded, as `Pack.held` reads it.
+        """
+        return [
+            pack.asset
+            for pack in Pack
+            if self.draft is None or not pack.held(self.draft.uploaded)
+        ]
+
+    @staticmethod
+    def head() -> str:
+        """
+        Fetches `main` from `origin` and reads the commit it heads, which
+        the week's data are packed from and the release's tag is written at.
+        """
+        run(["git", "fetch", "--quiet", "origin", "main"], check=True)
+
+        return check_output(["git", "rev-parse", "origin/main"], text=True).strip()
+
+    @classmethod
+    def read(cls, task: str) -> Self:
+        """
+        Reads every open milestone, the one of the lowest version among
+        them as the released one, and the releases carrying its version, the
+        first of them as the draft where none is published.
+
+        Raises:
+            SystemExit: Where no milestone is open or no release carries the
+                        released milestone's version, naming `task` as the
+                        command that sent nothing.
+        """
+        milestones = GhCall.listing("milestones").entries(Milestone.model_validate)
+        if not milestones:
+            raise SystemExit(f"No milestone is open, so mise run {task} sent nothing.")
+
+        released = min(milestones, key=attrgetter("line"))
+        if not (releases := ListedRelease.tagged(released.version)):
+            raise SystemExit(
+                f"No release carries {released.version}, so mise run {task} sent "
+                "nothing."
+            )
+
+        return cls(
+            draft = None if any(
+                map(attrgetter("published"), releases)
+            ) else releases[0],
+            milestones = milestones,
+            released   = released
+        )
+
+
 class Rollover(BaseModel, extra="forbid", frozen=True):
     """
-    The released milestone, whether its release is still a draft, the title
-    of the next milestone, that milestone where an earlier run opened it,
-    the date it takes, every open issue and pull request outside it, and the
-    description the milestone that opens and the one that closes each take.
+    The released milestone, the draft of its release until it is published,
+    the title of the next milestone, that milestone where an earlier run
+    opened it, the date it takes, every open issue and pull request outside
+    it, and the description the milestone that opens and the one that closes
+    each take.
     """
 
     closing   : Description
-    draft     : bool
+    draft     : ListedRelease | None
     due       : date
     items     : list[int]
     opened    : Milestone | None
@@ -178,11 +250,10 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         Writes each change the rollover sends, one per line, naming each
         step an earlier run already took.
         """
-        version = self.released.version
-        title   = self.successor
+        title = self.successor
         return "\n".join(
             [
-                f"publish {version}" if self.draft else f"{version} is published",
+                self.publishing,
                 (
                     f"{title} is open as milestone {self.opened.number}, due {self.due}"
                     if self.opened
@@ -194,14 +265,44 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             ]
         )
 
+    @property
+    def publishing(self) -> str:
+        """
+        Writes the step publishing the release, after `gha:attach` puts the
+        week's data on it, or that the release is published already.
+        """
+        version = self.released.version
+
+        if self.draft is None:
+            return f"{version} is published"
+
+        return f"put the week's data on {version} through gha:attach, then publish it"
+
+    @property
+    def rerun(self) -> str:
+        """
+        Writes the command that runs the rollover again with the files, the
+        due date, and the next milestone this run read.
+        """
+        return join(
+            [
+                "mise", "run", "gha:roll", "--",
+                f"--closing={self.closing.path}",
+                f"--opening={self.opening.path}",
+                f"--due={self.due}",
+                f"--next={self.successor}"
+            ]
+        )
+
     def apply(self):
         """
-        Publishes the draft, opens the next milestone where no earlier run
-        did, moves every open issue and pull request outside it into it by
-        number, and closes the released milestone.
+        Publishes the draft with the week's data on it, as `publish` sets
+        out, opens the next milestone where no earlier run did, moves every
+        open issue and pull request outside it into it by number, and closes
+        the released milestone.
         """
-        if self.draft:
-            GhCall.of("release", "edit", self.released.version, "--draft=false").call()
+        if self.draft is not None:
+            self.publish()
 
         opened = self.opened or self.open()
         for number in self.items:
@@ -248,6 +349,55 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         print(f"opened {opened.title} as milestone {opened.number}, due {opened.due}")
         return opened
 
+    def publish(self):
+        """
+        Records the commit `main` heads, runs `gha:attach` to put the week's
+        data on the draft from it, reads the draft again, and publishes
+        it once it carries every tar a `Pack` names whole and uploaded, as
+        `Pack.held` reads it, and `main` still heads that commit, which the
+        tag is then written at.
+
+        Raises:
+            SystemExit: Where `gha:attach` fails, the release is published
+                        meanwhile, the draft then lacks a tar, or `main` has
+                        moved since the commit recorded, before the draft is
+                        published, naming the command to run again.
+        """
+        version = self.released.version
+        packed  = Shipment.head()
+
+        if run(["mise", "run", "--yes", "gha:attach"]).returncode:
+            raise SystemExit(
+                f"mise run gha:attach failed, so mise run gha:roll published "
+                f"nothing. Run {self.rerun} again once it passes."
+            )
+
+        if (shipment := Shipment.read("gha:roll")).draft is None:
+            raise SystemExit(
+                f"{version} was published while the data were packed, so mise run "
+                f"gha:roll published nothing. Run {self.rerun} again to roll the "
+                "milestones over."
+            )
+
+        missing = shipment.missing
+        head    = Shipment.head()
+        reasons = [
+            *([f"{version} lacks {', '.join(missing)} whole"] if missing else []),
+            *(
+                [f"main moved from {packed} to {head} after the data were packed"]
+                if head != packed
+                else []
+            )
+        ]
+
+        if reasons:
+            raise SystemExit(
+                f"{' and '.join(reasons)}, so mise run gha:roll published nothing. "
+                f"Run {self.rerun} again from a checkout of main's head."
+            )
+
+        GhCall.of("release", "edit", version, "--draft=false").call()
+
     @classmethod
     def read(
         cls,
@@ -258,10 +408,10 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         successor : Version | None
     ) -> Self:
         """
-        Reads the open milestone of the lowest version as the released one,
-        the releases carrying its version, the next milestone where it is
-        open, and every open issue and pull request outside that milestone,
-        beside the two descriptions, seeding each file that does not
+        Reads, through `Shipment`, the open milestone of the lowest version
+        as the released one and the draft of its release, the next milestone
+        where it is open, and every open issue and pull request outside
+        it, beside the two descriptions, seeding each file that does not
         exist yet from the released milestone's own description. The next
         milestone is the one `successor` names where it is given, its title
         leaving out a patch of zero, so `1.0.0` names `1.0`, and the next
@@ -287,20 +437,12 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                 "gha:roll sent nothing."
             )
 
-        milestones = GhCall.listing("milestones").entries(Milestone.model_validate)
-        if not milestones:
-            raise SystemExit("No milestone is open, so mise run gha:roll sent nothing.")
-
-        released = min(milestones, key=attrgetter("line"))
+        shipment = Shipment.read("gha:roll")
+        released = shipment.released
         if successor and successor <= released.line:
             raise SystemExit(
                 f"--next {successor} names no later version than milestone "
                 f"{released.title}, so mise run gha:roll sent nothing."
-            )
-        if not (releases := ListedRelease.tagged(released.version)):
-            raise SystemExit(
-                f"No release carries {released.version}, so mise run gha:roll sent "
-                "nothing."
             )
 
         title = (
@@ -308,7 +450,9 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
             if successor
             else released.successor
         )
-        opened = {milestone.title: milestone for milestone in milestones}.get(title)
+        opened = {milestone.title: milestone for milestone in shipment.milestones}.get(
+            title
+        )
         if not (due := due or released.following):
             raise SystemExit(
                 f"Milestone {released.title} has no due date and no --due names one, "
@@ -325,7 +469,7 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
         items = GhCall.listing("issues?state=open").entries(Item.model_validate)
         return cls(
             closing   = Description.read(closing),
-            draft     = not any(release.published for release in releases),
+            draft     = shipment.draft,
             due       = due,
             items     = [item.number for item in items if not item.within(opened)],
             opened    = opened,
@@ -387,7 +531,8 @@ def main(
         opening   = opening,
         successor = successor
     )
-    print(rollover.plan)
+    # A pipe holds the plan back past the commands the run starts unless it is flushed.
+    print(rollover.plan, flush=True)
     if not dry_run:
         rollover.apply()
 

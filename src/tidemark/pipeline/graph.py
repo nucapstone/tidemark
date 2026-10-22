@@ -9,7 +9,6 @@ results they have kept.
 """
 
 from collections.abc          import Callable, Iterator, Mapping
-from dataclasses              import dataclass
 from functools                import cached_property
 from hamilton                 import registry
 from hamilton.caching.adapter import CachingEventType
@@ -433,46 +432,24 @@ class Graph(BaseModel, extra="forbid"):
         return [name for name in wanted if name not in declared]
 
 
-def checked(step: Callable) -> Callable:
+class Unflagged(BaseModel, extra="forbid", frozen=True):
     """
-    Holds the table `step` returns to the schema its return annotation
-    names, handing Hamilton the schema through `Unflagged`.
-
-    Hamilton reads only whether the check passed and discards the table the
-    check returns, so a later step reads the frame the step itself built,
-    with no column coerced by the check.
-
-    Raises:
-        TypeError: Where the annotation names no schema, as a bare polars
-                   `DataFrame` does.
-    """
-    match get_args(get_type_hints(step).get("return")):
-        case (model,) if isinstance(model, type) and issubclass(model, DataFrameModel):
-            return check_output(importance="fail", schema=Unflagged(model.to_schema()))(
-                step
-            )
-        case _: raise TypeError(f"{step.__name__} returns no table a schema names")
-
-
-@dataclass(frozen=True)
-class Unflagged:
-    """
-    Stands in for a pandera schema, passing every keyword argument of a
-    validation through except the `inplace` flag.
+    Stands in for the pandera schema it wraps, passing every keyword
+    argument of a validation through except the `inplace` flag.
 
     Hamilton checks a step's table by calling `validate` with
     `inplace=True`, which pandera's polars backend warns has no effect, so
     the flag stops here rather than reaching that backend.
     """
 
-    schema: DataFrameSchema
+    wrapped: InstanceOf[DataFrameSchema]
 
     def __str__(self) -> str:
         """
         Writes out the schema's own text, which Hamilton reads for the
         message a passing check carries.
         """
-        return str(self.schema)
+        return str(self.wrapped)
 
     def validate(
         self,
@@ -491,4 +468,26 @@ class Unflagged:
         Returns:
             The table, once the schema accepts it.
         """
-        return self.schema.validate(data, **rest)
+        return self.wrapped.validate(data, **rest)
+
+
+def checked(step: Callable) -> Callable:
+    """
+    Holds the table `step` returns to the schema its return annotation
+    names, handing Hamilton the schema through `Unflagged`.
+
+    Hamilton reads only whether the check passed and discards the table the
+    check returns, so a later step reads the frame the step itself built,
+    with no column coerced by the check.
+
+    Raises:
+        TypeError: Where the annotation names no schema, as a bare polars
+                   `DataFrame` does.
+    """
+    match get_args(get_type_hints(step).get("return")):
+        case (model,) if isinstance(model, type) and issubclass(model, DataFrameModel):
+            return check_output(
+                importance = "fail",
+                schema     = Unflagged(wrapped=model.to_schema())
+            )(step)
+        case _: raise TypeError(f"{step.__name__} returns no table a schema names")

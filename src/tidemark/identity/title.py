@@ -7,7 +7,7 @@ of lengths and for the site's drawing of how the title is built.
 
 from functools import cache, reduce
 from operator  import or_
-from pydantic  import BaseModel, PlainSerializer, computed_field
+from pydantic  import BaseModel, InstanceOf, PlainSerializer, computed_field
 from re        import fullmatch
 from typing    import Annotated, Literal, Self
 from xml.etree.ElementTree import Element, fromstring
@@ -62,7 +62,7 @@ class Extent(BaseModel, extra="forbid", frozen=True):
         return self.x1 - self.x0
 
 
-class Glyph(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True):
+class Glyph(BaseModel, extra="forbid", frozen=True):
     """
     One outline of the name the file draws, the monogram's or a letter's,
     where it has been moved to by the translation the file gives it.
@@ -70,7 +70,7 @@ class Glyph(BaseModel, extra="forbid", frozen=True, arbitrary_types_allowed=True
 
     mark    : bool
     moved   : float
-    outline : Shape
+    outline : InstanceOf[Shape]
 
     @classmethod
     def read(cls, element: Element) -> Self:
