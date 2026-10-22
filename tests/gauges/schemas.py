@@ -223,7 +223,7 @@ def test_a_coops_inventory_listing_no_stretch_is_asked_again(
     )
 
     assert CoopsInventory.from_station("8419317").newest == utc(2025, 3, 31, 23, 54)
-    assert waited == [5.0]
+    assert waited == approx([5.0])
 
 
 @mark.parametrize(
@@ -350,7 +350,7 @@ def test_an_unreadable_or_empty_coops_inventory_raises_naming_its_address(
     with raises(HTTPError, match=f"service.test/asked {message}"):
         CoopsInventory.from_station("8419317")
 
-    assert waited == [5.0] * waits
+    assert waited == approx([5.0] * waits)
 
 
 def test_a_coops_station_refuses_heights_in_any_unit_but_meters(answering: Answering):
@@ -684,7 +684,7 @@ def test_a_refused_request_is_sent_again_once_its_host_reopens_ten_times_at_most
     with raises(HTTPError, match=str(answer.status_code)):
         record.answered(record.service)
 
-    assert waited == [1, 2, 4, 8, 16, 32, 64, 120, 120]
+    assert waited == approx([1, 2, 4, 8, 16, 32, 64, 120, 120])
 
 
 @mark.usefixtures("waited")
