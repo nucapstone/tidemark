@@ -132,17 +132,47 @@ def test_pack_clears_every_tar_and_piece_an_earlier_pack_left(filled: Store):
     assert sorted(path.name for path in filled.packs.iterdir()) == sorted(PACKED)
 
 
+def test_pack_refuses_a_station_holding_no_file_beside_one_holding_files(
+    catalog     : Catalog,
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a NOAA station holding no file is refused even where
+    another station fills the same tar, so no tar ships short of a record.
+    """
+    widened = Catalog(
+        stations = catalog.stations.filter(
+            col(KEY).is_in(["NWLON_8413320", "NWLON_8418150", "Hohonu_tide_Bath_ME"])
+        )
+    )
+    monkeypatch.setattr(
+        import_module("tidemark.cli.pack").Catalog,
+        "shipped",
+        lambda: widened
+    )
+
+    result = invoke("pack")
+
+    assert (result.code, result.refused) == (
+        1,
+        "data/gauges/NWLON_8413320 no file under it to pack · mise run "
+        "data:fetch:gauges"
+    )
+
+
 def test_pack_refuses_every_record_holding_no_file_before_writing_any_tar(
     filled: Store
 ):
     """
-    Asserts that a gauge, the grid, or a SWOT file whose fetch keeps no file
-    under `data/` exits 1 on a failure line for each, naming its directory
-    and the fetch that fills it, writing no tar, clearing no earlier one,
-    and closing on no ledger.
+    Asserts that a gauge, the grid, the table, or a SWOT file whose fetch
+    keeps no file under `data/` beyond its `manifest.json` exits 1 on a
+    failure line for each, naming its directory and the fetch that fills it,
+    writing no tar, clearing no earlier one, and closing on no ledger.
     """
     rmtree(filled.root / "gauges" / "Hohonu_tide_Bath_ME")
     rmtree(GeoidGrid().directory)
+    MidasTable().path.unlink()
     filled.packs.mkdir()
     (filled.packs / "coops.tar.zst").write_bytes(b"earlier")
 
@@ -153,7 +183,8 @@ def test_pack_refuses_every_record_holding_no_file_before_writing_any_tar(
         "",
         "data/gauges/Hohonu_tide_Bath_ME no file under it to pack · mise run "
         "data:fetch:gauges Failed ▌ data/geoid no file under it to pack · mise run "
-        "data:fetch:geoid"
+        "data:fetch:geoid Failed ▌ data/gnss/ no file under it to pack · mise run "
+        "data:fetch:gnss --refresh"
     )
     assert [path.name for path in filled.packs.iterdir()] == ["coops.tar.zst"]
 

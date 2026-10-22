@@ -61,13 +61,14 @@ def pack() -> int:
     pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
     Where any gauge, the grid, the table, or a SWOT file holds no file under
-    `data/`, it prints a failure line for each, naming its directory and the
-    fetch that fills it, and exits 1 writing no tar. Otherwise it removes
-    every tar and piece an earlier pack left in `data/packs/`, then draws a
-    bar with no count while each tar is written, and closes on the folder it
-    packed into beside the time the command took, over a ledger naming each
-    tar, how many files it holds, and its size in bytes, beside how many
-    pieces it takes where it takes more than one.
+    `data/` beyond its `manifest.json`, it prints a failure line for each,
+    naming its directory and the fetch that fills it, and exits 1 writing
+    no tar. Otherwise it removes every tar and piece an earlier pack left in
+    `data/packs/`, then draws a bar with no count while each tar is written,
+    and closes on the folder it packed into beside the time the command
+    took, over a ledger naming each tar, how many files it holds, and its
+    size in bytes, beside how many pieces it takes where it takes more than
+    one.
 
     Examples:
         Pack every source's files into `data/packs/`:
@@ -80,7 +81,11 @@ def pack() -> int:
     held  = holders(Catalog.shipped())
     store = Store()
 
-    if empty := [holder for holder in held if not holder.files]:
+    if empty := [
+        holder
+        for holder in held
+        if not {*holder.files} - {Store.manifest(holder.directory)}
+    ]:
         shown.errors.print(
             *(
                 Failure(

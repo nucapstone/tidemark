@@ -484,7 +484,8 @@ def released(fp: FakeProcess) -> Iterator[Releasing]:
     Yields:
         A function registering, in a context stacked over every earlier
         one so it answers first, the published releases `skipped` names,
-        newest first and carrying no tar, then release `0.4.0` where
+        newest first and carrying the tars `others` names alone, then release
+        `0.4.0` where
         `carried` names a tar, published `days` days ago and carrying each
         tar `carried` names, whole or in pieces, each file downloaded alone
         as the one given of its name and listed under the digest `digest`
@@ -508,8 +509,9 @@ def released(fp: FakeProcess) -> Iterator[Releasing]:
         def answer(
             *,
             carried : Mapping[Pack, Sequence[Path]] = {},
-            days    : int             = 2,
-            digest  : str | None      = None,
+            days    : int        = 2,
+            digest  : str | None = None,
+            others  : Mapping[Pack, Sequence[Path]] = {},
             refused : str | None      = None,
             skipped : tuple[str, ...] = ()
         ) -> FakeProcess:
@@ -532,7 +534,7 @@ def released(fp: FakeProcess) -> Iterator[Releasing]:
                     ["gh", "release", "view", tag, fp.any()],
                     occurrences = len(Pack),
                     stdout      = viewed(
-                        carried if tag == "0.4.0" else {},
+                        carried if tag == "0.4.0" else others,
                         days   = days,
                         digest = digest,
                         tag    = tag

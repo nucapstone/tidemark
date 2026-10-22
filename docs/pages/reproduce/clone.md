@@ -57,7 +57,7 @@ Every command on this page then runs from Ubuntu, with the clone in the Linux ho
 
 ## Check the Machine
 
-`mise doctor project` runs one check for each thing a clone needs beyond the tools and prints whether each passed. The checks only read the machine, so on a fresh clone, the `venv` check fails until the first `tidemark` has built `.venv`, and the `earthdata` check fails until the login below is saved, whereas the `aviso` check passes until an AVISO+ login is saved and fails only where AVISO turns that saved login down. A failing check prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
+`mise doctor project` runs one check for each thing a clone needs beyond the tools and prints whether each passed. The checks only read the machine, so on a fresh clone, the `venv` check fails until the first `tidemark` has built `.venv`, and the `earthdata` check fails until the login below is saved, whereas the `aviso` check, once `.venv` exists, passes until an AVISO+ login is saved and then fails where AVISO turns that login down or cannot be reached. A failing check prints the hint in the last column, which names the command that supplies what is missing or the status page to read when a service is down.
 
 <!-- tidemark-checks -->
 

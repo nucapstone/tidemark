@@ -972,13 +972,18 @@ def test_fetching_the_gnss_table_closes_on_its_stations_and_the_day_ngl_wrote_it
 
 
 @mark.parametrize(
-    "download",
+    "download, carried",
     [
-        param(GeoidGrid(digest=sha256(b"grid").hexdigest()), id="geoid"),
-        param(MidasTable(published=date(2026, 10, 14)), id="gnss")
+        param(
+            GeoidGrid(digest=sha256(b"grid").hexdigest()),
+            GeoidGrid(digest=sha256(b"grid").hexdigest()),
+            id = "geoid"
+        ),
+        param(MidasTable(), MidasTable(published=date(2026, 10, 14)), id="gnss")
     ]
 )
 def test_a_download_seeds_its_file_from_the_newest_release_carrying_it(
+    carried  : GeoidGrid | MidasTable,
     carrying : Carrying,
     data     : Store,
     download : GeoidGrid | MidasTable
@@ -988,9 +993,10 @@ def test_a_download_seeds_its_file_from_the_newest_release_carrying_it(
     holding neither moves the file and its `manifest.json` out of the tar
     the newest release carrying it holds, prints a line naming the release,
     and then keeps the file without a request to its server, which no case
-    answers.
+    answers, the directory's manifest recording the request the release's
+    does, so NGL's table keeps the day NGL wrote it.
     """
-    carrying(download, download.manifest)
+    carrying(download, carried.manifest)
     seeded = invoke("fetch", download.source)
 
     assert seeded.code == 0
@@ -1001,6 +1007,7 @@ def test_a_download_seeds_its_file_from_the_newest_release_carrying_it(
     assert (data.directory(download.source) / download.path.name).read_text(
         encoding = "utf-8"
     ) == MEYA
+    assert type(download).recorded(data.directory(download.source)) == carried
 
 
 @mark.usefixtures("data", "ngl")

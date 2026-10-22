@@ -8,7 +8,7 @@ Every week's release follows one path from the version bump to a published GitHu
 
 2. Take the bump from its worktree to its pull request per `.github/CONTRIBUTING.md` → Releasing Every Week, opening the pull request through `/deliver`, which fills the bump's fixed body in place of drafting one, and remove the worktree with `/cleanup <N>` once the user merges it. A bump into a major release runs `mise bump -- --major` in place of `mise bump` (*`0.5.0` to `1.0.0`*), and one into a patch release runs `mise bump -- --patch` (*`1.0.0` to `1.0.1`*).
 
-3. Open the draft from the Releases page once the merge fires `.github/workflows/draft.yml`, whose paths `.claude/docs/ci.md` → The Draft on Every Merge ## Release Day
+3. Open the draft from the Releases page once the merge fires `.github/workflows/draft.yml`, whose paths `.claude/docs/ci.md` → The Draft on Every Merge sets out, and recover a deleted draft either by letting the next merge land or through `workflow_dispatch` under Actions → 🌊 Draft → Run workflow.
 
 ## Release Day
 
@@ -154,10 +154,6 @@ Where a fetch lacks something a release could hold, and except under `--refresh`
 ### Main's Commit
 
 `🌊 Draft` cuts the draft with `main` as the place its tag will be written, and nothing in the data step changes that, so publishing writes the tag at `main`'s latest commit as it always has. The roll ties the tars to that commit inside its own run instead, in that attach refuses a checkout off `main`'s head, the roll records the head before attach runs, and it reads the head again right before it publishes, publishing nothing where a merge landed in between.
-
- gh secret set AVISO_USERNAME --env aviso --repo nucapstone/tidemark
-   gh secret set AVISO_PASSWORD --env aviso --repo nucapstone/tidemark
-   ```
 
 ## Placing an Issue in the Open Milestone
 

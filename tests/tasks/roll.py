@@ -78,17 +78,18 @@ def answered(fp: FakeProcess, headed: Header, listed: Lister) -> Answerer:
         """
         Registers the answer to each read and each write the rollover sends,
         the open milestones answered alike to the read ahead of `gha:attach`
-        and the read after it, and the releases answered as `releases` gives
-        them to the first and as `reread` gives them to the second, or alike
-        where it gives none, each release given by whether it is a draft and
-        carrying the files `attached` names, each of `full` holding as many
-        bytes as a release file allows and every other one byte, each of
-        `cut` left as `starter` by an upload cut short and every other one
-        `uploaded`, beside the run of `gha:attach` exiting with `attaching`
-        and the commits `heads` gives `main` before and after it.
+        and the read after it, and the releases answered as `releases`
+        gives them to the first and as `reread` gives them to the second,
+        or alike where it gives none, each release given by whether it is
+        a draft and carrying no file ahead of `gha:attach` and after it the
+        files `attached` names, each of `full` holding as many bytes as a
+        release file allows and every other one byte, each of `cut` left
+        as `starter` by an upload cut short and every other one `uploaded`,
+        beside the run of `gha:attach` exiting with `attaching` and the
+        commits `heads` gives `main` before and after it.
         """
         sent = []
-        for drafts in (releases, reread or releases):
+        for drafts, carried in ((releases, ()), (reread or releases, attached)):
             listed("milestones", list(milestones))
             listed(
                 "releases",
@@ -100,7 +101,7 @@ def answered(fp: FakeProcess, headed: Header, listed: Lister) -> Answerer:
                                 "size"  : Release.largest if name in full else 1,
                                 "state" : "starter" if name in cut else "uploaded"
                             }
-                            for name in attached
+                            for name in carried
                         ],
                         "draft"    : draft,
                         "html_url" : "u",
