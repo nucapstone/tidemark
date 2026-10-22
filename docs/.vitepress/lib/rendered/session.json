@@ -323,24 +323,25 @@
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "Zstandard tars a release carries, one for each gauge source and │",
+                            "Zstandard tars a release carries, one for each source and one   │",
                         "styles" : []
                     }
                 ],
                 [
                     {"text": "│ ", "styles": []},
                     {"text": "             ", "styles": ["cyan"]},
-                    {"text": "one for each SWOT file, in ", "styles": []},
+                    {"text": "for each SWOT file, in ", "styles": []},
                     {"text": "data/packs/", "styles": ["bold", "cyan", "on-black"]},
-                    {"text": ", each file under its     │", "styles": []}
+                    {"text": ", each file under its path    │", "styles": []}
                 ],
                 [
                     {"text": "│ ", "styles": []},
                     {"text": "             ", "styles": ["cyan"]},
-                    {"text": "path below ", "styles": []},
+                    {"text": "below ", "styles": []},
                     {"text": "data/", "styles": ["bold", "cyan", "on-black"]},
                     {
-                        "text"   : ", in the order of those paths and with no time, │",
+                        "text"   :
+                            ", in the order of those paths and with no time,      │",
                         "styles" : []
                     }
                 ],

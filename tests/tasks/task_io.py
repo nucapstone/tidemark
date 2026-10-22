@@ -4,10 +4,10 @@ spells and how each of its runs treats the body and the answer, the file
 `EnvironmentFile` opens, the releases `ListedRelease` reads, what `Manifest`
 reads, the record `picked` builds from a payload, the words `Cut` and
 `Result` hold, and the template `Summary` names. It also pins that the
-module carries no execute bit and that it, `gha:attach`, `gha:cut`, and
-`gha:prune` import the standard library alone, since the runner's own
-`python3` runs them. Every `gh` command is answered by `pytest-subprocess`,
-so no test reaches GitHub.
+module carries no execute bit and that it, `gha:cut`, and `gha:prune` import
+the standard library alone, since the runner's own `python3` runs them.
+Every `gh` command is answered by `pytest-subprocess`, so no test reaches
+GitHub.
 """
 
 from ast               import Import, ImportFrom, parse, walk
@@ -92,65 +92,85 @@ def test_a_call_spells_its_command(argv: list[str], call: GhCall):
     assert call.argv == argv
 
 
+def test_a_release_names_its_files_and_the_bytes_of_each_uploaded_whole():
+    """
+    Asserts that a release names every file it carries in the order GitHub
+    lists them, and maps to its bytes only each file whose `state` reads
+    `uploaded`, leaving out one an upload cut short left as `starter`.
+    """
+    release = ListedRelease(
+        assets = [
+            {"name": "erddap.tar.zst", "size": 5, "state": "starter"},
+            {"name": "coops.tar.zst", "size": 3, "state": "uploaded"}
+        ],
+        draft    = True,
+        html_url = "d",
+        tag_name = "0.2.0"
+    )
+
+    assert (release.attached, release.uploaded) == (
+        ["erddap.tar.zst", "coops.tar.zst"],
+        {"coops.tar.zst": 3}
+    )
+
+
 def test_a_tag_reads_every_release_carrying_it_on_every_page(listed: Lister):
     """
     Asserts that the release listing keeps each release carrying the tag on
     every page it returns, in order, each as its tag, its address, whether
-    it is published rather than a draft, the branch it writes its tag from,
-    and the name of each file it carries, leaving out every other release
-    and every other field GitHub gives one.
+    it is published rather than a draft, and the files it carries, leaving
+    out every other release and every other field GitHub gives one.
     """
+    coops = {
+        "id"    : 9,
+        "name"  : "coops.tar.zst",
+        "size"  : 3,
+        "state" : "uploaded"
+    }
     listed(
         "releases",
         [
             {
-                "body"             : None,
-                "draft"            : True,
-                "html_url"         : "d",
-                "id"               : 3,
-                "tag_name"         : "0.2.0",
-                "target_commitish" : "main",
-                "assets"           : [{"id": 9, "name": "coops.tar.zst"}]
+                "body"     : None,
+                "draft"    : True,
+                "html_url" : "d",
+                "id"       : 3,
+                "tag_name" : "0.2.0",
+                "assets"   : [coops]
             },
             {
-                "body"             : "",
-                "draft"            : False,
-                "html_url"         : "o",
-                "id"               : 2,
-                "tag_name"         : "0.1.0",
-                "target_commitish" : "main",
-                "assets"           : []
+                "body"     : "",
+                "draft"    : False,
+                "html_url" : "o",
+                "id"       : 2,
+                "tag_name" : "0.1.0",
+                "assets"   : []
             }
         ],
         [{
-            "body"             : "",
-            "draft"            : False,
-            "html_url"         : "p",
-            "id"               : 1,
-            "tag_name"         : "0.2.0",
-            "target_commitish" : "main",
-            "assets"           : []
+            "body"     : "",
+            "draft"    : False,
+            "html_url" : "p",
+            "id"       : 1,
+            "tag_name" : "0.2.0",
+            "assets"   : []
         }]
     )
-    releases = ListedRelease.tagged("0.2.0")
 
-    assert releases == [
+    assert ListedRelease.tagged("0.2.0") == [
         ListedRelease(
-            assets           = [{"id": 9, "name": "coops.tar.zst"}],
-            draft            = True,
-            html_url         = "d",
-            tag_name         = "0.2.0",
-            target_commitish = "main"
+            assets   = [coops],
+            draft    = True,
+            html_url = "d",
+            tag_name = "0.2.0"
         ),
         ListedRelease(
-            assets           = [],
-            draft            = False,
-            html_url         = "p",
-            tag_name         = "0.2.0",
-            target_commitish = "main"
+            assets   = [],
+            draft    = False,
+            html_url = "p",
+            tag_name = "0.2.0"
         )
     ]
-    assert [release.attached for release in releases] == [{"coops.tar.zst"}, set()]
 
 
 @mark.parametrize(
@@ -329,7 +349,6 @@ def test_picked_refuses_a_payload_missing_a_declared_field():
 @mark.parametrize(
     "script, packages",
     [
-        param("attach.py", set(), id="attach"),
         param("cut.py", set(), id="cut"),
         param("prune.py", set(), id="prune"),
         param("task_io.py", set(), id="task_io"),
@@ -344,9 +363,9 @@ def test_a_gha_script_imports_only_what_its_interpreter_holds(
     """
     Asserts that every module a script imports ships with Python, is the
     shared module beside it, or is one of the `packages` its interpreter
-    holds. The runner's own `python3`, which runs `gha:attach`, `gha:cut`,
-    and `gha:prune`, holds no package, and the script environment
-    `gha:summarize` runs in holds `minijinja` alone.
+    holds. The runner's own `python3`, which runs `gha:cut` and `gha:prune`,
+    holds no package, and the script environment `gha:summarize` runs in
+    holds `minijinja` alone.
     """
     source   = pytestconfig.rootpath / ".mise/tasks/gha" / script
     nodes    = list(walk(parse(source.read_text(encoding="utf-8"))))

@@ -52,10 +52,9 @@ def cut(
         task from the worktree root and builds the draft.
         """
         defaults = {
-            "html_url"         : "https://example.invalid/r",
-            "tag_name"         : "0.2.0",
-            "target_commitish" : "main",
-            "assets"           : []
+            "html_url" : "https://example.invalid/r",
+            "tag_name" : "0.2.0",
+            "assets"   : []
         }
         listed(
             "releases",

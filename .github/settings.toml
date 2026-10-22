@@ -7,14 +7,6 @@ sha_pinning_required = true
 automated-security-fixes = false
 vulnerability-alerts     = true
 
-[environments.aviso]
-branches                 = ["main"]
-deployment_branch_policy = { custom_branch_policies = true, protected_branches = false }
-
-[environments.earthdata]
-branches                 = ["main"]
-deployment_branch_policy = { custom_branch_policies = true, protected_branches = false }
-
 [pages]
 build_type     = "workflow"
 https_enforced = true

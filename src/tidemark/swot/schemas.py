@@ -842,14 +842,11 @@ class Parts(Request):
     @property
     def files(self) -> list[Path]:
         """
-        Locates every file the fetch's directory keeps, its `manifest.json`
-        and its table where a fetch has written them and every part, which
-        `tidemark pack` packs.
+        Locates the fetch's `manifest.json` where a fetch has written it
+        and every part, which `tidemark pack` packs, leaving out the samples
+        table, which a fetch writes again from the parts.
         """
-        return [
-            *filter(Path.is_file, [Store.manifest(self.directory), self.table]),
-            *self.passes
-        ]
+        return [*filter(Path.is_file, [Store.manifest(self.directory)]), *self.passes]
 
     @property
     def groups(self) -> tuple[str, ...]:
@@ -1192,10 +1189,10 @@ class Parts(Request):
     def seeded(self, listing: Iterable[Named]) -> Seeded | None:
         """
         Seeds the passes of `listing` the fetch's directory lacks from the
-        tar of `pack` the newest release carries, handing `seed` each that
-        began before the release was published, as `Pack.seed` sets out,
-        wherever the directory holds nothing yet or records this manifest,
-        so the seed empties no directory.
+        tar of `pack` the newest release carrying it holds, handing `seed`
+        each that began before the release was published, as `Pack.seed`
+        sets out, wherever the directory holds nothing yet or records this
+        manifest, so the seed empties no directory.
 
         Returns:
             What `Pack.seed` returns, or `None` where no tar carries the
@@ -1293,8 +1290,7 @@ class Subset(Parts):
             "of the product, the lines and the pixels within reach of a gauge of the "
             "variables Tidemark's tables read, as `tidemark fetch swot` requested "
             "them from PO.DAAC's OPeNDAP service or cut them from the whole pass "
-            "PO.DAAC's archive serves, beside the table of samples computed from "
-            "them."
+            "PO.DAAC's archive serves."
         ),
         producer = (
             "SWOT's data are produced by NASA, CNES, the Canadian Space Agency, and "

@@ -124,15 +124,16 @@ def test_fetch_refuses_bytes_whose_digest_differs_and_writes_no_grid(
 ):
     """
     Asserts that an answer whose digest differs from the request's raises
-    `Unverified` and leaves no grid and no `.part` file behind, so a later
-    fetch downloads the grid again.
+    `Unverified` before the directory is readied, leaving no directory, no
+    grid, and no `.part` file behind, so a later fetch downloads the grid
+    again.
     """
     answering(Fetched, Answered(content=b"altered"))
 
     with raises(Unverified, match=sha256(b"altered").hexdigest()):
         grid.fetch()
 
-    assert [path.name for path in grid.directory.iterdir()] == ["manifest.json"]
+    assert not grid.directory.exists()
 
 
 def test_a_position_outside_the_grid_raises(gridded: GeoidGrid):

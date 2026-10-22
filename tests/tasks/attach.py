@@ -1,22 +1,105 @@
 """
-Pins the `gh` commands the attach task sends, covering each tar it uploads
-to the draft carrying the version, each it leaves because the draft already
-holds it, and the version no draft carries, with every `gh` command answered
-by `pytest-subprocess`, so no test reaches GitHub. It also pins the jobs of
-the `🌊 Data` workflow that runs the task, the tars they pack, and the cache
-the provisioning action restores for them.
+Pins the commands the attach task runs, covering each fetch a `Pack` names,
+run once and before the pack, every file of each tar it deletes from the
+draft before it uploads the files the pack wrote, and the checkout, the
+release, the fetch, or the pack it stops on, with every command answered by
+`pytest-subprocess`, so no test reaches GitHub or a source. The commands a
+run sends are compared against a plain snapshot under `fixtures/attach/`, so
+a change to what the task sends GitHub reads as a diff.
 """
 
-import sys
-
-from common.tasks      import Lister, TaskLoader
-from pathlib           import Path
-from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
+from collections.abc   import Callable
+from common.hooks      import ROOT
+from common.tasks      import HEAD, Header, Lister, TaskLoader, transcribed
+from pytest            import CaptureFixture, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
+from shlex             import split
+from subprocess        import DEVNULL, run
+from syrupy.assertion  import SnapshotAssertion
 from types             import ModuleType
 
-from tidemark.repo.tree        import Tree
 from tidemark.storage.releases import Pack
+from tidemark.storage.store    import Store
+
+type Answerer = Callable[..., None]
+PACKED        = (
+    "coops.tar.zst", "erddap.tar.zst", "geoid.tar.zst",
+    "gnss.tar.zst", "swot-expert.tar.zst", "swot-l3-unsmoothed.tar.zst",
+    "swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2"
+)
+RELEASED = {
+    "description" : "",
+    "due_on"      : None,
+    "number"      : 4,
+    "title"       : "0.4"
+}
+
+
+@fixture
+def answered(data: Store, fp: FakeProcess, headed: Header, listed: Lister) -> Answerer:
+    """
+    Answers every command the attach task runs through `fp`, writing the
+    files `tidemark pack` writes into `data/packs/`, the Unsmoothed file's
+    in two pieces.
+
+    Returns:
+        A function that registers those answers beside what `git status`
+        prints, the commit `HEAD` and `origin/main` name, whether each
+        release carrying `0.4.0` is a draft, the files the draft carries,
+        and the fetch or the pack that fails, if any.
+    """
+    data.packs.mkdir()
+    for name in PACKED:
+        (data.packs / name).write_bytes(name.encode())
+
+    def answer(
+        *,
+        at       : str              = HEAD,
+        attached : tuple[str, ...]  = (),
+        changed  : str              = "",
+        failing  : str | None       = None,
+        releases : tuple[bool, ...] = (True,)
+    ):
+        """
+        Registers the answer to each command the task runs, as the fixture
+        sets out.
+        """
+        fp.register(["git", "status", "--porcelain"], stdout=changed)
+        fp.register(["git", "rev-parse", "HEAD"], stdout=f"{at}\n")
+        headed(HEAD)
+        listed("milestones", [RELEASED])
+        listed(
+            "releases",
+            [
+                {
+                    "assets"   : [
+                        {"name": name, "size": 1, "state": "uploaded"}
+                        for name in attached
+                    ],
+                    "draft"    : draft,
+                    "html_url" : "u",
+                    "tag_name" : "0.4.0"
+                }
+                for draft in releases
+            ]
+        )
+
+        for command in [
+            *dict.fromkeys(pack.fetch for pack in Pack),
+            "mise run data:pack"
+        ]:
+            fp.register(split(command), returncode=int(command == failing))
+
+        fp.register(
+            ["gh", "release", "delete-asset", "0.4.0", fp.any(max=1, min=1), "--yes"],
+            occurrences = len(attached)
+        )
+        fp.register(
+            ["gh", "release", "upload", "0.4.0", fp.any()],
+            occurrences = len(Pack)
+        )
+
+    return answer
 
 
 @fixture
@@ -27,292 +110,128 @@ def attach(load_task: TaskLoader) -> ModuleType:
     return load_task(".mise/tasks/gha/attach.py")
 
 
-@fixture
-def tars(tmp_path: Path) -> Path:
-    """
-    Writes the tars `tidemark pack` writes into one directory, the
-    Unsmoothed file's in two pieces.
-    """
-    for name in (
-        "coops.tar.zst", "erddap.tar.zst",
-        "swot-expert.tar.zst", "swot-l3-unsmoothed.tar.zst",
-        "swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2"
-    ):
-        (tmp_path / name).write_bytes(name.encode())
-
-    return tmp_path
-
-
-def test_attaching_reads_the_version_and_the_directory_from_the_command_line(
-    attach      : ModuleType,
-    monkeypatch : MonkeyPatch,
-    tars        : Path
+@mark.parametrize(
+    "attached",
+    [
+        param((), id="fresh"),
+        param(
+            (
+                "coops.tar.zst", "notes.txt", "swot-unsmoothed.tar.zst.1",
+                "swot-unsmoothed.tar.zst.2", "swot-unsmoothed.tar.zst.3"
+            ),
+            id = "replacing"
+        )
+    ]
+)
+def test_attaching_sends_the_commands_its_snapshot_holds(
+    answered : Answerer,
+    attach   : ModuleType,
+    attached : tuple[str, ...],
+    capsys   : CaptureFixture[str],
+    data     : Store,
+    fp       : FakeProcess,
+    snapshot : SnapshotAssertion
 ):
     """
-    Asserts that the task reads the version and then the directory from its
-    command line.
+    Asserts that the task reads the checkout, `main`'s head, and the draft,
+    runs each fetch a `Pack` names once and then the pack, and for each tar
+    deletes every file of it the draft carries, a piece past the new count
+    among them and another tar's file left alone, before it uploads the
+    files the pack wrote for that tar in the order a seed reads them, the
+    commands followed by the line printed for each deletion and each upload.
     """
-    monkeypatch.setattr(sys, "argv", ["attach.py", "0.4.0", str(tars)])
+    answered(attached=attached)
 
-    assert attach.Attachment.read() == attach.Attachment(
-        directory = tars,
-        version   = "0.4.0"
-    )
+    attach.Attachment.read().apply()
+
+    assert (
+        transcribed(fp.calls).replace(f"{data.root}/", "data/")
+        + capsys.readouterr().out
+    ) == snapshot
 
 
 @mark.parametrize(
-    "releases",
+    "state, refusal",
     [
-        param([], id="no release"),
-        param([False], id="published")
+        param(
+            {"changed": " M pyproject.toml\n"},
+            "The checkout holds uncommitted changes",
+            id = "changed"
+        ),
+        param(
+            {"at": "0b1d2e3f"},
+            f"The checkout is at 0b1d2e3f rather than main's head {HEAD}",
+            id = "behind"
+        ),
+        param({"releases": (False,)}, "0.4.0 is published", id="published"),
+        param({"releases": ()}, "No release carries 0.4.0", id="no-release")
     ]
 )
-def test_attaching_to_a_version_no_draft_carries_uploads_nothing(
+def test_attaching_from_another_checkout_or_to_no_draft_fetches_nothing(
+    answered : Answerer,
     attach   : ModuleType,
     fp       : FakeProcess,
-    listed   : Lister,
-    releases : list[bool],
-    tars     : Path
+    refusal  : str,
+    state    : dict
 ):
     """
-    Asserts that where no draft carries the version, as before the draft
-    exists or once its release is published, the task stops before it
-    uploads anything.
+    Asserts that a checkout holding an uncommitted change or sitting on
+    a commit other than the one `main` heads after a fetch, and a release
+    of the open milestone that is published or missing, each stop the task
+    before it runs a fetch or changes the draft.
     """
-    listed(
-        "releases",
-        [
-            {
-                "draft"            : draft,
-                "html_url"         : "u",
-                "tag_name"         : "0.4.0",
-                "target_commitish" : "main",
-                "assets"           : []
-            }
-            for draft in releases
-        ]
-    )
+    answered(**state)
 
-    with raises(SystemExit, match="No draft carries 0.4.0"):
-        attach.Attachment(directory=tars, version="0.4.0").apply()
+    with raises(SystemExit, match=refusal):
+        attach.Attachment.read()
 
-    assert len(fp.calls) == 1
-
-
-def test_attaching_uploads_each_tar_the_draft_lacks_and_leaves_the_rest(
-    attach : ModuleType,
-    capsys : CaptureFixture[str],
-    fp     : FakeProcess,
-    listed : Lister,
-    tars   : Path
-):
-    """
-    Asserts that each tar the draft carrying the version does not hold is
-    uploaded through `gh release upload` without `--clobber`, each piece of
-    a tar as a file of its own, in the order of their names, and that each
-    it already holds is left as it is, with a line for each.
-    """
-    listed(
-        "releases",
-        [
-            {
-                "draft"            : True,
-                "html_url"         : "u",
-                "tag_name"         : "0.4.0",
-                "target_commitish" : "main",
-                "assets"           : [{"name": "erddap.tar.zst"}]
-            }
-        ]
-    )
-    fp.register(
-        ["gh", "release", "upload", "0.4.0", fp.any(max=1, min=1)],
-        occurrences = 5
-    )
-
-    attach.Attachment(directory=tars, version="0.4.0").apply()
-
-    assert list(fp.calls)[1:] == [
-        ["gh", "release", "upload", "0.4.0", str(tars / name)]
-        for name in (
-            "coops.tar.zst", "swot-expert.tar.zst", "swot-l3-unsmoothed.tar.zst",
-            "swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2"
-        )
-    ]
-    assert capsys.readouterr().out.splitlines() == [
-        "attached coops.tar.zst to 0.4.0", "0.4.0 already holds erddap.tar.zst",
-        "attached swot-expert.tar.zst to 0.4.0",
-        "attached swot-l3-unsmoothed.tar.zst to 0.4.0",
-        "attached swot-unsmoothed.tar.zst.1 to 0.4.0",
-        "attached swot-unsmoothed.tar.zst.2 to 0.4.0"
-    ]
+    assert not any(command[0] == "mise" for command in fp.calls)
 
 
 @mark.parametrize(
-    "job, permissions, environment, restores, secrets",
+    "failing",
     [
-        param("gauges", {"contents": "read"}, None, ["false"], [], id="gauges"),
         *(
-            param(
-                job,
-                {"contents": "read"},
-                "earthdata",
-                ["false"],
-                ["EARTHDATA_PASSWORD", "EARTHDATA_USERNAME"],
-                id = job
-            )
-            for job in ("expert", "unsmoothed")
+            param(command, id=command.removeprefix("mise run "))
+            for command in dict.fromkeys(pack.fetch for pack in Pack)
         ),
-        param(
-            "level3",
-            {"contents": "read"},
-            "aviso",
-            ["false"],
-            ["TIDEMARK_AVISO_PASSWORD", "TIDEMARK_AVISO_USERNAME"],
-            id = "level3"
-        ),
-        param("attach", {"contents": "write"}, None, [], [], id="attach"),
-        param(
-            "sweep",
-            {"actions": "write", "contents": "read"},
-            None,
-            [],
-            [],
-            id = "sweep"
-        )
+        param("mise run data:pack", id="pack")
     ]
 )
-def test_each_data_job_holds_only_the_permissions_and_the_secrets_it_reads(
-    environment : str | None,
-    job         : str,
-    permissions : dict[str, str],
-    restores    : list[str],
-    secrets     : list[str]
+def test_a_fetch_or_the_pack_failing_changes_no_tar(
+    answered : Answerer,
+    attach   : ModuleType,
+    failing  : str,
+    fp       : FakeProcess
 ):
     """
-    Asserts that each fetch job of the `🌊 Data` workflow reads `contents`
-    alone and passes the provisioning action `restore: 'false'`, that the
-    two Level 2 jobs alone run in the `earthdata` environment and read the
-    Earthdata username and password from its secrets, as the Level 3 job
-    alone does in the `aviso` environment with the AVISO+ pair, and that
-    the job attaching the tars alone holds `contents: write`, and the job
-    deleting the run's artifacts alone `actions: write`, each provisioning
-    nothing.
+    Asserts that a fetch exiting nonzero stops the task naming it once every
+    fetch has run, without packing, and that a pack exiting nonzero stops it
+    as well, either way before a file of the draft is deleted or uploaded.
     """
-    declared = Tree().workflows[Path(".github/workflows/data.yml")][job]
-    steps    = declared["steps"]
+    answered(attached=("coops.tar.zst",), failing=failing)
 
-    assert (declared["permissions"], declared.get("environment")) == (
-        permissions, environment
-    )
-    assert [
-        step["with"]["restore"]
-        for step in steps
-        if step.get("uses") == "$/.github/actions/provision"
-    ] == restores
-    assert sorted(
-        name
-        for step in steps
-        for name, value in step.get("env", {}).items()
-        if "secrets." in value
-    ) == secrets
+    with raises(SystemExit, match=f"{failing} failed, so mise run gha:attach changed"):
+        attach.Attachment.read().apply()
+
+    assert (
+        not any(command[:2] == ["gh", "release"] for command in fp.calls),
+        ["mise", "run", "data:pack"] in fp.calls
+    ) == (True, failing == "mise run data:pack")
 
 
-def test_the_attach_job_waits_on_every_fetch_job():
+def test_attaching_stops_at_its_confirm_prompt_without_a_terminal():
     """
-    Asserts that the job attaching the tars starts only once every fetch job
-    has finished, so it attaches every source's tar or none.
+    Asserts that `mise run gha:attach` asks for confirmation before the task
+    runs, so a run with no terminal to answer it exits 1 naming the prompt
+    before it fetches anything.
     """
-    assert Tree().workflows[Path(".github/workflows/data.yml")]["attach"]["needs"] == [
-        "gauges", "expert", "unsmoothed", "level3"
-    ]
-
-
-def test_the_fetch_jobs_pack_the_tar_of_every_source_a_release_carries():
-    """
-    Asserts that the fetch jobs of the `🌊 Data` workflow pack, between
-    them, the tar of every `Pack` once, the ERDDAP gauges' included.
-    """
-    jobs   = Tree().workflows[Path(".github/workflows/data.yml")]
-    packed = [
-        name
-        for job in jobs["attach"]["needs"]
-        for step in jobs[job]["steps"]
-        if step.get("run", "").startswith("mise run data:pack -- ")
-        for name in step["run"].removeprefix("mise run data:pack -- ").split()
-        if not name.startswith("--")
-    ]
-
-    assert sorted(packed) == sorted(pack.value for pack in Pack)
-
-
-def test_the_provisioning_action_restores_no_cache_where_its_restore_is_false():
-    """
-    Asserts that the provisioning action turns the mise action's `cache` off
-    wherever its `restore` input is `'false'`, as each `🌊 Data` fetch job
-    passes it.
-    """
-    steps = Tree().parsed(".github/actions/provision/action.yml")["runs"]["steps"]
-
-    assert [
-        step["with"]["cache"] for step in steps if "mise-action" in step.get("uses", "")
-    ] == ["${{ inputs.restore != 'false' }}"]
-
-
-def test_the_sweep_job_deletes_the_runs_artifacts_once_the_attach_job_succeeds():
-    """
-    Asserts that the job deleting the run's artifacts waits on the job
-    attaching their tars alone, so an attach that fails leaves the artifacts
-    for a rerun of that job, and that it names the run it sweeps.
-    """
-    declared = Tree().workflows[Path(".github/workflows/data.yml")]["sweep"]
-
-    assert (declared["needs"], [step.get("run") for step in declared["steps"]]) == (
-        ["attach"],
-        [None, 'python3 .mise/tasks/gha/sweep.py "$RUN"']
+    ran = run(
+        ["mise", "run", "--skip-deps", "--skip-tools", "gha:attach"],
+        capture_output = True,
+        cwd            = ROOT,
+        stdin          = DEVNULL,
+        text           = True
     )
 
-
-@mark.parametrize(
-    "job, runs",
-    [
-        param(
-            "expert",
-            [
-                "mise run data:fetch:swot -- --variant expert --yes",
-                "mise run data:pack -- swot-expert"
-            ],
-            id = "expert"
-        ),
-        param(
-            "unsmoothed",
-            [
-                "mise run data:fetch:swot -- --yes",
-                "mise run data:pack -- swot-unsmoothed --remove"
-            ],
-            id = "unsmoothed"
-        ),
-        param(
-            "level3",
-            [
-                "mise run data:fetch:swot -- l3 --yes",
-                "mise run data:pack -- swot-l3-unsmoothed"
-            ],
-            id = "level3"
-        )
-    ]
-)
-def test_each_swot_job_fetches_and_packs_one_file_past_the_prompt(
-    job  : str,
-    runs : list[str]
-):
-    """
-    Asserts that each SWOT job of the `🌊 Data` workflow fetches with
-    `--yes`, so it answers the prompt a gigabyte of passes raises, and
-    packs the tar of one file alone: the Expert job fetching the Expert file
-    alone, the Unsmoothed job both Level 2 files, since its samples read
-    the Expert parts, packing under `--remove` so the runner never holds the
-    file and its tar whole at once, and the Level 3 job the Level 3 file.
-    """
-    steps = Tree().workflows[Path(".github/workflows/data.yml")][job]["steps"]
-
-    assert [step["run"] for step in steps if "run" in step] == runs
+    assert (ran.returncode, "requires confirmation" in ran.stderr) == (1, True)

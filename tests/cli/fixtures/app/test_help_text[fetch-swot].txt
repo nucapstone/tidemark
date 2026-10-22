@@ -17,13 +17,13 @@ goes through the login tidemark login earthdata saved, or through that command's
 prompt where none is saved.                                                     
 
 Where the directory of a Level 2 file lacks a pass that began before the newest 
-release the repository has published, read through gh, it first downloads the   
-release's tar of that file's passes, or each of its pieces, checks each against 
-the SHA-256 digest GitHub lists for it, and moves each part it holds of a pass  
-the directory lacks into place, printing a line naming how many passes it seeded
-and the release they came from, beside how long ago it was published, or a      
-notice naming why it seeded none. It seeds only a directory holding nothing yet 
-or recording the same fetch, so the seed empties nothing before the answer      
+release the repository has published that carries the tar of that file's passes,
+read through gh, it first downloads that tar, or each of its pieces, checks each
+against the SHA-256 digest GitHub lists for it, and moves each part it holds of 
+a pass the directory lacks into place, printing a line naming how many passes it
+seeded and the release they came from, beside how long ago it was published, or 
+a notice naming why it seeded none. It seeds only a directory holding nothing   
+yet or recording the same fetch, so the seed empties nothing before the answer  
 below.                                                                          
 
 For l3, it lists every pass of AVISO's Level 3 Unsmoothed product on a track    
@@ -31,9 +31,8 @@ whose swath covers a gauge from AVISO's THREDDS catalog, taking the reprocessed
 file of a pass wherever one sits beside its forward file, seeds the passes its  
 directory lacks from the release's tar of them the same way, which needs no     
 AVISO+ login, and requests the lines and the pixels of each pass still missing  
-within reach through the server's DAP2 service, with the TIDEMARK_AVISO_USERNAME
-and TIDEMARK_AVISO_PASSWORD pair where both are set and otherwise the login     
-tidemark login aviso saved, which only this level needs.                        
+within reach through the server's DAP2 service, with the login tidemark login   
+aviso saved, which only this level needs.                                       
 
 It lists every file before it requests any pass, and where the passes still     
 missing come to a gigabyte or more, it prints a notice naming each file's       
@@ -57,7 +56,7 @@ from them, and prints a failure line and exits 1 when:
    attached to ask at or nothing answers the prompt                             
  • A Level 2 pass has to be fetched, no login is saved, and no terminal is      
    attached to type one at, or Earthdata rejects the login                      
- • A Level 3 pass has to be fetched and no AVISO+ login is set or saved         
+ • A Level 3 pass has to be fetched and no AVISO+ login is saved                
  • A pass fails to fetch, after its file's table is written from the rest       
 
 An answer of no at the prompt fetches nothing and exits 0.

@@ -52,14 +52,14 @@ class AvisoPass(Fetched):
     for the files calibrated from the delayed-time nadir products and
     `forward` for those calibrated from the near-real-time ones (§5.8).
 
-    Every request carries the login `AvisoLogin.supplied` reads, the
-    `TIDEMARK_AVISO_USERNAME` and `TIDEMARK_AVISO_PASSWORD` pair or the
-    entry in `~/.netrc` `tidemark login aviso` saves, where one is set, and
-    goes through the calling thread's session over HTTPS alone, with pydap
-    decoding each answer. `pydap.client.open_url` is never called, because
-    pydap sends a request through a session of its own, which takes only a
-    bearer token from the one it is given and retries a failed connection
-    over plain HTTP, where `requests` would send the login unencrypted.
+    Every request carries the `tds-odatis.aviso.altimetry.fr` entry in
+    `~/.netrc`, which `tidemark login aviso` saves, as `AvisoLogin.saved`
+    reads it, and goes through the calling thread's session over HTTPS
+    alone, with pydap decoding each answer. `pydap.client.open_url` is never
+    called, because pydap sends a request through a session of its own,
+    which takes only a bearer token from the one it is given and retries a
+    failed connection over plain HTTP, where `requests` would send the login
+    unencrypted.
     """
 
     folder: ClassVar[str] = (
@@ -273,13 +273,13 @@ class AvisoPass(Fetched):
         """
         Opens the session one thread's requests go through, held open
         for every request that thread sends, carrying the AVISO+ login
-        `AvisoLogin.supplied` reads.
+        `AvisoLogin.saved` reads.
 
         Args:
             thread: The number `threading.get_ident` gives the thread.
         """
         session      = Session()
-        session.auth = AvisoLogin.supplied()
+        session.auth = AvisoLogin.saved()
 
         return session
 
@@ -358,9 +358,9 @@ class AvisoPass(Fetched):
 class AvisoSubset(Parts):
     """
     What a fetch of the Level 3 Unsmoothed product keeps, written as the
-    `manifest.json` of the directory it fills beside one part per pass
-    and the table of their samples, which a release carries in the tar of
-    `pack`.
+    `manifest.json` of the directory it fills beside one part per pass,
+    which a release carries in the tar of `pack`, and the table of their
+    samples.
     """
 
     credit: ClassVar[Credit] = Credit(
@@ -372,8 +372,7 @@ class AvisoSubset(Parts):
             "Tidemark modified the data this tar holds from the product. Each "
             "part holds only the lines and the pixels of one pass within reach of "
             "a gauge and the variables Tidemark's tables read, cut through AVISO's "
-            "DAP2 service by `tidemark fetch swot l3`, and the table of samples "
-            "beside the parts is computed from them."
+            "DAP2 service by `tidemark fetch swot l3`."
         ),
         producer = (
             "The product is produced by AVISO/DUACS and licensed by CNES under the "

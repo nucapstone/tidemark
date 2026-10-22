@@ -219,12 +219,10 @@ class Login(BaseModel, ABC, extra="forbid", frozen=True):
 
 class AvisoLogin(Login):
     """
-    A login to AVISO+, whose THREDDS server reads it through
-    HTTP Basic authentication on every download and every OPeNDAP
-    request, so a client sending the `TIDEMARK_AVISO_USERNAME` and
-    `TIDEMARK_AVISO_PASSWORD` pair, as the `🌊 Data` workflow sets it, or
-    the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` reaches each
-    SWOT Level 3 file without a prompt.
+    A login to AVISO+, whose THREDDS server reads it through HTTP Basic
+    authentication on every download and every OPeNDAP request, so a client
+    sending the `tds-odatis.aviso.altimetry.fr` entry in `~/.netrc` reaches
+    each SWOT Level 3 file without a prompt.
 
     The check requests the head of `probe`, the first pass of version 3.0 of
     the reprocessed Level 3 Expert product, where the server answers 401 to
@@ -241,9 +239,6 @@ class AvisoLogin(Login):
     task       : ClassVar[str] = "data:login:aviso"
     unanswered : ClassVar[str] = "run the command at a terminal"
     unsaved    : ClassVar[str] = "change the password to one holding neither"
-    variables  : ClassVar[tuple[str, str]] = (
-        "TIDEMARK_AVISO_USERNAME", "TIDEMARK_AVISO_PASSWORD"
-    )
 
     probe: ClassVar[str] = (
         f"https://{host}/thredds/fileServer/"
@@ -265,20 +260,6 @@ class AvisoLogin(Login):
             closing = ", so nothing was written",
             whose   = "the login typed at the prompt"
         )
-
-    @classmethod
-    def environed(cls) -> tuple[str, str] | None:
-        """
-        Reads the `TIDEMARK_AVISO_USERNAME` and `TIDEMARK_AVISO_PASSWORD`
-        pair.
-
-        Returns:
-            The username and the password, or `None` where either is unset
-            or empty.
-        """
-        username, password = map(environ.get, cls.variables)
-
-        return (username, password) if username and password else None
 
     def logged_in(self) -> str:
         """
@@ -303,10 +284,9 @@ class AvisoLogin(Login):
     @classmethod
     def missing(cls) -> str:
         """
-        Names the pair and the entry a login was looked for in where neither
-        holds one.
+        Names the entry a login was looked for in where it holds none.
         """
-        return f"No {cls.name} login is set in {cls.pair()} or saved in {cls.entry()}"
+        return f"No {cls.name} login is saved in {cls.entry()}"
 
     def opens(self, login: tuple[str, str], whose: str, closing: str = ""):
         """
@@ -348,13 +328,6 @@ class AvisoLogin(Login):
 
             raise
 
-    @classmethod
-    def pair(cls) -> str:
-        """
-        Names the `variables` pair the way a line a reader sees names it.
-        """
-        return f"the {' and '.join(cls.variables)} pair"
-
     def recalled(self, credential: Credential) -> tuple[str, str]:
         """
         Reads the entry back through `requests.utils.get_netrc_auth`, the
@@ -375,13 +348,13 @@ class AvisoLogin(Login):
 
     def reported(self) -> str:
         """
-        Asks the server for `probe` with the login `supplied` reads, without
-        prompting and without writing `~/.netrc`.
+        Asks the server for `probe` with the saved entry, without prompting
+        and without writing `~/.netrc`.
 
         Returns:
-            The line naming the account the login holds and where it comes
-            from, or the line saying that none is set or saved, since only a
-            comparison with the Level 3 products reads one.
+            The line naming the account the entry holds, or the line saying
+            that no entry is saved, since only a comparison with the Level 3
+            products reads one.
 
         Raises:
             Refused: When the server rejects the entry, answers with another
@@ -389,17 +362,16 @@ class AvisoLogin(Login):
                      be read.
         """
         with self.refusing():
-            if (supplied := self.supplied()) is None:
+            if (saved := self.saved()) is None:
                 return (
                     f"{self.missing()}, which only a comparison with the SWOT Level 3 "
                     "products needs"
                 )
 
-            supplier = self.pair() if self.environed() else self.entry()
-            self.opens(supplied, whose=supplier)
+            self.opens(saved, whose=self.entry())
 
         return (
-            f"A login to {self.name} as {supplied[0]} comes from {supplier} and opens "
+            f"A login to {self.name} as {saved[0]} comes from {self.entry()} and opens "
             "a Level 3 file"
         )
 
@@ -416,15 +388,6 @@ class AvisoLogin(Login):
             saved.
         """
         return get_netrc_auth(cls.probe, raise_errors=True)
-
-    @classmethod
-    def supplied(cls) -> tuple[str, str] | None:
-        """
-        Reads the login every request to the server sends, the pair
-        `environed` reads where both are set and otherwise the entry `saved`
-        reads.
-        """
-        return cls.environed() or cls.saved()
 
 
 class EarthdataLogin(Login):

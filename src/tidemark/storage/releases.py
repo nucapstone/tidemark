@@ -1,12 +1,12 @@
 """
-Reads the newest release the project's repository has published through
-`gh`, as `Release`, beside `Asset`, one file it carries, and `Pack`, the
-Zstandard tar a gauge source's files or one SWOT file's travel in, which
-seeds a store from the newest release, printing what it seeded as `Seeded`,
-carries the `Credit` of its source, and travels in `Pieces` wherever it
-is too large for one release file. `tidemark pack`, which the `data:pack`
-task runs, writes the tars the `🌊 Data` workflow attaches to each weekly
-release, and `tidemark fetch` seeds from them.
+Reads a release the project's repository has published through `gh`, as
+`Release`, beside `Asset`, one file it carries, and `Pack`, the Zstandard
+tar one source's files or one SWOT file's travel in, which seeds a store
+from the newest release carrying it, printing what it seeded as `Seeded`,
+carries the `Credit` of its source, and travels in `Pieces` wherever it is
+too large for one release file. `tidemark pack`, which the `data:pack` task
+runs, writes the tars `gha:attach` puts on each weekly draft release, and
+`tidemark fetch` seeds from them.
 """
 
 from collections.abc  import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
@@ -19,6 +19,7 @@ from io               import BytesIO, RawIOBase
 from itertools        import count, takewhile
 from pathlib          import Path
 from pydantic         import AwareDatetime, BaseModel, Field
+from re               import escape, fullmatch
 from rich.table       import Table
 from rich.text        import Text
 from subprocess       import run
@@ -136,22 +137,26 @@ class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
 class Pack(StrEnum):
     """
-    The tar a release carries for each source a fetch reads, named for the
-    service its files come from, and for the SWOT passes, one for each file
-    of PO.DAAC's Level 2 product the fetch keeps and one for AVISO's Level 3
-    Unsmoothed file, holding each file under its path below `data/`.
+    The tar a release carries for each source a fetch reads, holding each
+    file under its path below `data/`, named for the service its files
+    come from where two services share a directory under `data/`, for that
+    directory where one service fills it, and for the SWOT passes, one
+    for each file of PO.DAAC's Level 2 product the fetch keeps and one for
+    AVISO's Level 3 Unsmoothed file, each holding the file's manifest and
+    its parts, since a fetch writes each samples table again from the parts.
 
     A Level 3 part holds only the lines and the pixels of a pass within
     reach of a gauge and the variables the tables read, which the project
     reads as a Value-Added Product, modified from the product while keeping
-    its data structure (§1c of the AVISO License), and the samples table
-    as a Derivative Work, keeping no such structure (§1d). §3.2 restricts
-    sharing the original, unmodified files alone, so a release carries both,
-    each credited as §3.1 asks.
+    its data structure (§1c of the AVISO License). §3.2 restricts sharing
+    the original, unmodified files alone, so a release carries the parts,
+    credited as §3.1 asks.
     """
 
     COOPS              = auto()
     ERDDAP             = auto()
+    GEOID              = auto()
+    GNSS               = auto()
     SWOT_EXPERT        = "swot-expert"
     SWOT_L3_UNSMOOTHED = "swot-l3-unsmoothed"
     SWOT_UNSMOOTHED    = "swot-unsmoothed"
@@ -167,15 +172,19 @@ class Pack(StrEnum):
     @property
     def fetch(self) -> str:
         """
-        Writes the command that fetches the files the tar holds into
-        `data/`, which a pack finding none of them names.
+        Writes the command that fetches the files the tar holds into `data/`
+        from their source, which `gha:attach` runs before it packs and a
+        pack finding none of them names, answering the SWOT fetch's prompt
+        ahead of time and asking NGL for its newest table.
         """
         return {
             Pack.COOPS              : "mise run data:fetch:gauges",
             Pack.ERDDAP             : "mise run data:fetch:gauges",
-            Pack.SWOT_EXPERT        : "mise run data:fetch:swot",
-            Pack.SWOT_L3_UNSMOOTHED : "mise run data:fetch:swot l3",
-            Pack.SWOT_UNSMOOTHED    : "mise run data:fetch:swot"
+            Pack.GEOID              : "mise run data:fetch:geoid",
+            Pack.GNSS               : "mise run data:fetch:gnss --refresh",
+            Pack.SWOT_EXPERT        : "mise run data:fetch:swot --yes",
+            Pack.SWOT_L3_UNSMOOTHED : "mise run data:fetch:swot l3 --yes",
+            Pack.SWOT_UNSMOOTHED    : "mise run data:fetch:swot --yes"
         }[self]
 
     @property
@@ -187,6 +196,8 @@ class Pack(StrEnum):
         return {
             Pack.COOPS              : ("NOAA", Unit.MONTH),
             Pack.ERDDAP             : ("ERDDAP", Unit.RANGE),
+            Pack.GEOID              : ("GEOID18", Unit.GRID),
+            Pack.GNSS               : ("NGL", Unit.TABLE),
             Pack.SWOT_EXPERT        : ("Level 2 Expert", Unit.PASS),
             Pack.SWOT_L3_UNSMOOTHED : ("Level 3 Unsmoothed", Unit.PASS),
             Pack.SWOT_UNSMOOTHED    : ("Level 2 Unsmoothed", Unit.PASS)
@@ -202,15 +213,28 @@ class Pack(StrEnum):
     def held(self, sizes: Mapping[str, int]) -> bool:
         """
         Reads whether the files `sizes` names, beside how many bytes each
-        holds, carry the whole tar, as the tar itself or as pieces whose
-        last holds fewer bytes than a release file allows, since `write`
-        fills each piece to that size before it opens the next.
+        holds, carry the whole tar, as the tar itself or as pieces each
+        holding as many bytes as a release file allows but the last, which
+        holds fewer, since `write` fills each piece to that size before it
+        opens the next.
         """
         pieces = self.pieces(sizes)
 
         return pieces == [self.asset] or (
-            bool(pieces) and sizes[pieces[-1]] < Release.largest
+            bool(pieces)
+            and sizes[pieces[-1]] < Release.largest
+            and all(sizes[piece] == Release.largest for piece in pieces[:-1])
         )
+
+    def matching(self, names: Iterable[str]) -> list[str]:
+        """
+        Picks out of `names` every file of the tar, the tar itself and each
+        numbered piece whatever its number, such as a piece an earlier pack
+        wrote past the count of the latest, in the order of `names`.
+        """
+        return [
+            name for name in names if fullmatch(rf"{escape(self.asset)}(\.\d+)?", name)
+        ]
 
     def named(self, files: int) -> str:
         """
@@ -266,10 +290,10 @@ class Pack(StrEnum):
     ) -> Seeded | None:
         """
         Seeds what a store lacks from the tar of this pack the newest
-        release the repository has published carries, downloading the tar
-        only where `lagging` names any record given the instant the release
-        was published, and handing `take` those records beside the directory
-        the tar is unpacked in under `data/`.
+        release carrying it holds, as `Release.carrying` reads it,
+        downloading the tar only where `lagging` names any record given the
+        instant the release was published, and handing `take` those records
+        beside the directory the tar is unpacked in under `data/`.
 
         Args:
             lagging : Names the records lacking what a release published at
@@ -283,7 +307,7 @@ class Pack(StrEnum):
             names no record.
         """
         try:
-            release = Release.newest()
+            release = Release.carrying(self)
 
             if not (wanted := lagging(release.published)):
                 return None
@@ -301,15 +325,12 @@ class Pack(StrEnum):
         *,
         credit    : Credit,
         directory : Path,
-        root      : Path,
-        remove    : bool = False
+        root      : Path
     ) -> list[Path]:
         """
-        Removes every file an earlier pack of the tar left in `directory`,
-        then packs into the tar named `asset` there the text of `credit`
+        Packs into the tar named `asset` in `directory` the text of `credit`
         as `Credit.path`, followed by `files`, each under its path below
-        `root` and in the order of those paths, removing each file once
-        the tar holds it where `remove` is set. A tar reaching the 2 GiB
+        `root` and in the order of those paths. A tar reaching the 2 GiB
         GitHub allows a release file is written across numbered pieces, as
         `Pieces` sets out. The tar's zstd frame closes on the checksum of
         its content, which `Release.unpacked` reads.
@@ -318,9 +339,6 @@ class Pack(StrEnum):
             The tar, or its pieces in order.
         """
         directory.mkdir(exist_ok=True, parents=True)
-
-        for stale in directory.glob(f"{self.asset}*"):
-            stale.unlink()
 
         with Pieces(path=directory / self.asset, size=Release.largest) as written:
             # Level 10 packs the ERDDAP gauges 12% smaller than zstd's default of 3,
@@ -344,17 +362,13 @@ class Pack(StrEnum):
                         filter  = self.normalized
                     )
 
-                    if remove:
-                        file.unlink()
-
         return written.paths
 
 
 class Release(BaseModel, extra="ignore", frozen=True):
     """
-    The newest release the project's repository has published, as `gh
-    release view` reads it, which GitHub takes to be its latest published
-    release that is not a prerelease.
+    One release the project's repository has published, as `gh release view`
+    reads it.
     """
 
     # GitHub takes a release file under 2 GiB.
@@ -381,6 +395,41 @@ class Release(BaseModel, extra="ignore", frozen=True):
         ago  = "today" if not days else f"{days} {'day' if days == 1 else 'days'} ago"
 
         return f"release {self.tag}, published {ago}"
+
+    @classmethod
+    def carrying(cls, pack: Pack) -> Self:
+        """
+        Reads the newest release the repository has published that carries
+        the tar of `pack`, whole or in pieces, through `gh release view` on
+        each tag `gh release list` names, newest first, leaving out drafts
+        and prereleases, so a release published without the tar is passed
+        over.
+
+        Raises:
+            Unseeded: When `gh` cannot read a release, as `gh` sets out,
+                      or no release the repository has published carries
+                      the tar.
+        """
+        listed = cls.gh(
+            "release",
+            "list",
+            "--exclude-drafts",
+            "--exclude-pre-releases",
+            "--json",
+            "tagName",
+            "--jq",
+            ".[].tagName"
+        )
+
+        for tag in listed.split():
+            release = cls.model_validate_json(
+                cls.gh("release", "view", tag, "--json", "assets,publishedAt,tagName")
+            )
+
+            if pack.pieces(release.carried):
+                return release
+
+        raise Unseeded(f"no release the repository has published carries {pack.asset}")
 
     def downloaded(self, directory: Path, names: Iterable[str]) -> Iterator[Path]:
         """
@@ -440,18 +489,6 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
         return ran.stdout
 
-    @classmethod
-    def newest(cls) -> Self:
-        """
-        Reads the newest release through `gh release view`.
-
-        Raises:
-            Unseeded: When `gh` cannot read it, as `gh` sets out.
-        """
-        return cls.model_validate_json(
-            cls.gh("release", "view", "--json", "assets,publishedAt,tagName")
-        )
-
     @staticmethod
     def repository() -> str:
         """
@@ -476,16 +513,12 @@ class Release(BaseModel, extra="ignore", frozen=True):
             path below `data/`.
 
         Raises:
-            Unseeded: When the release carries no tar of `pack`, a file
-                      cannot be downloaded or differs from its listed
-                      digest, as `downloaded` sets out, or the tar ends
-                      early or differs from the checksum its frame closes
-                      on, as where the release holds some of its pieces or
-                      pieces of two packs.
+            Unseeded: When a file cannot be downloaded or differs from its
+                      listed digest, as `downloaded` sets out, or the tar
+                      ends early or differs from the checksum its frame
+                      closes on, as where the release holds some of its
+                      pieces or pieces of two packs.
         """
-        if not (pieces := pack.pieces(self.carried)):
-            raise Unseeded(f"{self.named}, carries no {pack.asset}")
-
         root.mkdir(exist_ok=True, parents=True)
 
         with TemporaryDirectory(dir=root, prefix=".seed-") as staging:
@@ -493,7 +526,9 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
             try:
                 with (
-                    Joined(self.downloaded(staged, pieces)) as stream,
+                    Joined(
+                        self.downloaded(staged, pack.pieces(self.carried))
+                    ) as stream,
                     ZstdFile(stream) as whole
                 ):
                     with opened(fileobj=whole, mode="r|") as tar:

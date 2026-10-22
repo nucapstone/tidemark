@@ -103,12 +103,11 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     """
 
     login: tuple[str, ...] = (
-        "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME",
-        "NETRC", "TIDEMARK_AVISO_PASSWORD", "TIDEMARK_AVISO_USERNAME"
+        "EARTHDATA_PASSWORD", "EARTHDATA_TOKEN", "EARTHDATA_USERNAME", "NETRC"
     )
     """
-    The variables holding an AVISO+ or a NASA Earthdata login, and `NETRC`,
-    which names the file `earthaccess` reads a saved login from.
+    The variables holding a NASA Earthdata login, and `NETRC`, which names
+    the file `earthaccess` reads a saved login from.
     """
 
     prompts: tuple[str, ...] = ("CI", "MISE_YES")
@@ -478,20 +477,20 @@ def recorded_run(
 @fixture
 def released(fp: FakeProcess) -> Iterator[Releasing]:
     """
-    Answers the `gh release view` and `gh release download` a seed runs
-    through `fp`, letting every other command run, so no case reaches
-    GitHub.
+    Answers the `gh release list`, `gh release view`, and `gh release
+    download` a seed runs through `fp`, letting every other command run, so
+    no case reaches GitHub.
 
     Yields:
         A function registering, in a context stacked over every earlier
-        one so it answers first, the newest release as published `days`
-        days ago and carrying each tar `carried` names, whole or in pieces,
-        each file downloaded alone as the one given of its name and listed
-        under the digest `digest` names or its own, or the release as one
-        `gh` refuses with
-        the line `refused` names, the view or the refusal answering once for
-        every tar a command can seed from. It returns the context, whose `calls` a
-        case reads.
+        one so it answers first, the published releases `skipped` names,
+        newest first and carrying no tar, then release `0.4.0` where
+        `carried` names a tar, published `days` days ago and carrying each
+        tar `carried` names, whole or in pieces, each file downloaded alone
+        as the one given of its name and listed under the digest `digest`
+        names or its own, or the listing as one `gh` refuses with the line
+        `refused` names, each answering once for every tar a command can
+        seed from. It returns the context, whose `calls` a case reads.
     """
     fp.allow_unregistered(True)
 
@@ -509,30 +508,36 @@ def released(fp: FakeProcess) -> Iterator[Releasing]:
         def answer(
             *,
             carried : Mapping[Pack, Sequence[Path]] = {},
-            days    : int        = 2,
-            digest  : str | None = None,
-            refused : str | None = None
+            days    : int             = 2,
+            digest  : str | None      = None,
+            refused : str | None      = None,
+            skipped : tuple[str, ...] = ()
         ) -> FakeProcess:
             """
-            Registers the release a seed reads, as the fixture sets out.
+            Registers the releases a seed reads, as the fixture sets out.
             """
             process = stack.enter_context(fp.context())
             process.allow_unregistered(True)
-
-            if refused is not None:
-                process.register(
-                    ["gh", "release", "view", fp.any()],
-                    occurrences = len(Pack),
-                    returncode  = 1,
-                    stderr      = refused
-                )
-                return process
+            tags = [*skipped, *(["0.4.0"] if carried else [])]
 
             process.register(
-                ["gh", "release", "view", fp.any()],
+                ["gh", "release", "list", fp.any()],
                 occurrences = len(Pack),
-                stdout      = viewed(carried, days=days, digest=digest)
+                returncode  = int(refused is not None),
+                stderr      = refused or "",
+                stdout      = "".join(f"{tag}\n" for tag in tags)
             )
+            for tag in tags:
+                process.register(
+                    ["gh", "release", "view", tag, fp.any()],
+                    occurrences = len(Pack),
+                    stdout      = viewed(
+                        carried if tag == "0.4.0" else {},
+                        days   = days,
+                        digest = digest,
+                        tag    = tag
+                    )
+                )
             files = {path.name: path for paths in carried.values() for path in paths}
             process.register(
                 ["gh", "release", "download", fp.any()],
@@ -549,14 +554,14 @@ def released(fp: FakeProcess) -> Iterator[Releasing]:
 @fixture
 def release(released: Releasing) -> FakeProcess:
     """
-    Answers the read of the newest release as `gh` answers for a repository
-    with no published release, which a case answering otherwise stacks its
-    own release over.
+    Answers the read of the releases as `gh` answers for a repository that
+    has published none, which a case answering otherwise stacks its own
+    releases over.
 
     Returns:
         The context answering it, whose `calls` a case reads.
     """
-    return released(refused="release not found")
+    return released()
 
 
 @fixture(scope="session")

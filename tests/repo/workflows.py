@@ -1,9 +1,8 @@
 """
 Pins that the checks on the workflows and the composite action read a file
 ending in `.yaml` as they read one ending in `.yml`, that the kit check
-reads past a job calling a reusable workflow and counts no subset a job
-restoring no cache installs, and that the template check holds a summary
-template to the name of its workflow.
+reads past a job calling a reusable workflow, and that the template check
+holds a summary template to the name of its workflow.
 """
 
 from common.audit import Altered, Copy
@@ -33,35 +32,6 @@ def test_the_kit_check_reads_past_a_job_calling_a_reusable_workflow(audited: Cop
     subset, and reports nothing for it.
     """
     assert Altered.reusing(KitCheck).reported(audited) == ""
-
-
-@mark.parametrize(
-    "restore, reported",
-    [
-        param("'false'", "", id="restoring none"),
-        param(
-            "'true'",
-            "jobs install tool subsets no 🌊 Warm job saves: gh python uv",
-            id = "restoring"
-        )
-    ]
-)
-def test_the_kit_check_counts_no_subset_a_job_restoring_no_cache_installs(
-    audited  : Copy,
-    reported : str,
-    restore  : str
-):
-    """
-    Asserts that the kit check leaves out the subset a job installs where
-    the job passes the provisioning action `restore: 'false'`, since it
-    reads no saved archive, and counts it once the job restores one.
-    """
-    assert Altered(
-        check       = KitCheck,
-        path        = ".github/workflows/data.yml",
-        pattern     = r"restore: 'false'",
-        replacement = f"restore: {restore}"
-    ).reported(audited) == reported
 
 
 def test_the_manifest_check_reads_an_action_under_either_suffix(audited: Copy):

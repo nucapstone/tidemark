@@ -365,7 +365,7 @@ def test_a_part_reads_back_as_samples_within_reach(
 def test_each_thread_holds_a_session_sending_the_login_over_https():
     """
     Asserts that the session a thread opens on AVISO's server carries the
-    login `AvisoLogin.supplied` reads, on an address served over HTTPS.
+    login `AvisoLogin.saved` reads, on an address served over HTTPS.
     """
     assert AvisoPass.opened.__wrapped__(1).auth == ("mira", "secret")
     assert AvisoPass.service.startswith("https://")
@@ -416,9 +416,9 @@ def test_the_fetch_stops_without_a_login_where_the_seed_leaves_a_pass(
     catalogued: MagicMock
 ):
     """
-    Asserts that `tidemark fetch swot l3` with no login set or saved exits
-    1 on a failure line naming the pair, the entry, and the task that saves
-    one, once the seed leaves a pass to fetch, before it requests any.
+    Asserts that `tidemark fetch swot l3` with no login saved exits 1 on a
+    failure line naming the entry and the task that saves one, once the seed
+    leaves a pass to fetch, before it requests any.
     """
     catalogued.return_value = [AvisoPass.named(path(52, 270), "forward")]
 
@@ -426,8 +426,8 @@ def test_the_fetch_stops_without_a_login_where_the_seed_leaves_a_pass(
 
     assert result.code == 1
     assert result.refused.startswith(
-        "No AVISO+ login is set in the TIDEMARK_AVISO_USERNAME and "
-        "TIDEMARK_AVISO_PASSWORD pair or saved in"
+        "No AVISO+ login is saved in the tds-odatis.aviso.altimetry.fr entry in "
+        "~/.netrc."
     )
     assert "mise run data:login:aviso" in result.reported
     assert not AvisoSubset.over().directory.exists()
@@ -527,7 +527,8 @@ def test_the_fetch_writes_the_table_and_closes_on_its_ledger(
     assert result.code == 0
     assert result.unwrapped.startswith(
         "Notice ▌ swot-l3-unsmoothed.tar.zst no Level 3 Unsmoothed pass seeded, "
-        "since gh answered release not found"
+        "since no release the repository has published carries "
+        "swot-l3-unsmoothed.tar.zst"
     )
     assert result.unwrapped.endswith(
         f"{ledger(fetched=1, listed=1, samples=9)} Read tidemark.fyi/data/swot"

@@ -1,9 +1,10 @@
 """
 Holds `Releasing`, the type of the function the `released` fixture returns,
-which answers the `gh release view` and `gh release download` a seed runs,
-beside `viewed`, the JSON `gh release view` prints for a release carrying
-the tars given, and `tarred`, which packs a store's directories into the tar
-a release carries for them, or its pieces, under the stand-in `CREDIT`.
+which answers the `gh release list`, `gh release view`, and `gh release
+download` a seed runs, beside `viewed`, the JSON `gh release view` prints
+for a release carrying the tars given, and `tarred`, which packs a store's
+directories into the tar a release carries for them, or its pieces, under
+the stand-in `CREDIT`.
 """
 
 from collections.abc   import Callable, Iterable, Mapping, Sequence
@@ -49,13 +50,14 @@ def viewed(
     carried : Mapping[Pack, Sequence[Path]],
     *,
     days    : int,
-    digest  : str | None = None
+    digest  : str | None = None,
+    tag     : str        = "0.4.0"
 ) -> str:
     """
     Writes what `gh release view --json assets,publishedAt,tagName` prints
-    for release `0.4.0`, published `days` days before now, carrying each
-    file of each tar in `carried`, the tar or its pieces, under the file's
-    own name with the SHA-256 digest of its bytes, or `digest` where a case
+    for release `tag`, published `days` days before now, carrying each file
+    of each tar in `carried`, the tar or its pieces, under the file's own
+    name with the SHA-256 digest of its bytes, or `digest` where a case
     names another.
     """
     return dumps(
@@ -73,6 +75,6 @@ def viewed(
             "publishedAt":
                 f"{datetime.now(UTC) - timedelta(days=days):%Y-%m-%dT%H:%M:%SZ}",
 
-            "tagName": "0.4.0"
+            "tagName": tag
         }
     )

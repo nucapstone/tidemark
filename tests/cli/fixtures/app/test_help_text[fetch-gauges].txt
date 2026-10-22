@@ -9,16 +9,16 @@ of each month, and then of each day from the first month that differs on, with
 the readings it holds, fetches only the days that differ, and joins the files   
 those fetches leave into one once they span 30 days or number 30.               
 
-Except under --refresh, it first reads the newest release the repository has    
-published through gh, with whichever login gh holds, and where a NOAA station   
-holds no month, records another request, or is one NOAA still operates whose    
-newest reading falls before the release was published, downloads the release's  
-tar of the NOAA stations, checks it against the SHA-256 digest GitHub lists for 
-it, and moves each month a station lacks into place. It prints a line naming how
-many months it seeded and the release they came from, beside how long ago it was
-published, or a notice naming why it seeded none, as where gh holds no login    
-reading the private repository or the release carries no such tar, and goes on  
-to fetch.                                                                       
+Except under --refresh, it first reads through gh, with whichever login gh      
+holds, the newest release the repository has published that carries the tar of  
+the NOAA stations, and where a NOAA station holds no month, records another     
+request, or is one NOAA still operates whose newest reading falls before the    
+release was published, downloads that tar, checks it against the SHA-256 digest 
+GitHub lists for it, and moves each month a station lacks into place. It prints 
+a line naming how many months it seeded and the release they came from, beside  
+how long ago it was published, or a notice naming why it seeded none, as where  
+gh holds no login reading the private repository or the release carries no such 
+tar, and goes on to fetch.                                                      
 
 Where a NOAA station still holds no month, records another request, or is still 
 operated with its newest reading more than a week old, or under --refresh, it   

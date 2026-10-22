@@ -18,7 +18,10 @@ from pydantic_core      import from_json
 from shutil             import rmtree
 from subprocess         import run
 from sys                import platform
-from typing             import ClassVar, Self
+from typing             import ClassVar, Self, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from tidemark.storage.releases import Seeded
 
 
 class Request(BaseModel, extra="forbid", frozen=True, strict=True):
@@ -79,7 +82,8 @@ class Download(Request):
     """
     A request for the one file a fetch downloads from `address` into the
     directory under `data/` its `source` names, which `GeoidGrid` and
-    `MidasTable` each subclass, naming their source and what the file holds.
+    `MidasTable` each subclass, naming their source and what the file holds,
+    beside the tar a release carries the directory in.
     """
 
     holds: ClassVar[str]
@@ -107,6 +111,23 @@ class Download(Request):
             That directory, whether or not a fetch has created it yet.
         """
         return Store().directory(self.source)
+
+    @property
+    def files(self) -> list[Path]:
+        """
+        Locates the directory's `manifest.json` and the file, each where a
+        fetch has written it, which `tidemark pack` packs.
+        """
+        return list(filter(Path.is_file, [Store.manifest(self.directory), self.path]))
+
+    @property
+    def kept(self) -> bool:
+        """
+        Reads whether the directory holds the file under a request `takes`
+        reads as this one, which a fetch keeps rather than downloading
+        again.
+        """
+        return self.takes(self.directory) and self.path.is_file()
 
     @property
     def path(self) -> Path:
@@ -137,6 +158,56 @@ class Download(Request):
             )
 
         return self.path
+
+    def seed(self, staged: Path) -> int:
+        """
+        Moves into `directory` the file a release's tar unpacked under
+        `staged` holds, beside its `manifest.json`, where `takes` reads that
+        manifest as recording this request.
+
+        Args:
+            staged: The directory a release's tar was unpacked in, holding
+                    each file under its path below `data/`.
+
+        Returns:
+            1 where it moved the file, and 0 otherwise.
+        """
+        unpacked = Store().staged(self.directory, staged)
+
+        if not (
+            self.takes(unpacked) and (carried := unpacked / self.path.name).is_file()
+        ):
+            return 0
+
+        Store.prepare(self.directory, type(self).recorded(unpacked))
+        carried.replace(self.path)
+
+        return 1
+
+    def seeded(self) -> Seeded | None:
+        """
+        Seeds the file from the tar of `pack`, which each subclass names,
+        the newest release carrying it holds, as `Pack.seed` sets out, where
+        the directory does not keep it.
+
+        Returns:
+            What `Pack.seed` returns, or `None` where the directory keeps
+            the file.
+        """
+        if self.kept:
+            return None
+
+        return self.pack.seed(
+            lagging = lambda instant: [self],
+            take    = lambda chosen, staged: self.seed(staged)
+        )
+
+    def takes(self, directory: Path) -> bool:
+        """
+        Reads whether the `manifest.json` of `directory` records this
+        request, as `Store.matches` compares them.
+        """
+        return Store.matches(directory, self)
 
     def write(self, content: bytes):
         """

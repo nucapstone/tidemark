@@ -1,80 +1,113 @@
-#!/usr/bin/env python3
-# MISE description = "Attach each tar a directory holds to the draft that lacks it"
+#!/usr/bin/env -S uv run --exact --locked
+# MISE confirm     = "Fetch and pack every source, then replace the draft's tars?"
+# MISE description = "Fetch and pack every source onto the week's draft release"
 """
-Attaches the tars `tidemark pack` wrote to the draft release of one version,
-as the `gha:attach` task, on the repository `gh` resolves, using the
-runner's own interpreter and the `gh` it carries. `Attachment` reads the
-draft carrying the version through `ListedRelease` and uploads through `gh
-release upload` each file the directory holds that the draft does not carry
-yet, so a rerun never replaces a file the draft already holds.
+Puts the week's data on the draft release of the open milestone, as the
+`gha:attach` task, on the repository `gh` resolves, from a checkout holding
+nothing uncommitted at the commit `main` heads. `Attachment` reads the draft
+through `Shipment`, as `gha:roll` reads it, runs the fetch each `Pack` names
+and then `mise run data:pack`, and replaces every file of each tar on the
+draft with the files the pack wrote. `gha:roll` runs it before it publishes,
+and a run between releases refreshes the draft's tars alone.
 """
 
-from argparse    import ArgumentParser
-from dataclasses import dataclass
-from functools   import cached_property
-from pathlib     import Path
-from task_io     import GhCall, ListedRelease
-from typing      import Self
+from pydantic   import BaseModel
+from roll       import Shipment
+from shlex      import split
+from subprocess import check_output, run
+from task_io    import GhCall, ListedRelease
+from typing     import Self
+
+from tidemark.storage.releases import Pack
+from tidemark.storage.store    import Store
 
 
-@dataclass(frozen=True)
-class Attachment:
+class Attachment(BaseModel, extra="forbid", frozen=True):
     """
-    The tars one directory holds and the version whose draft they attach to.
+    The draft release of the open milestone of the lowest version, which the
+    week's data go on.
     """
 
-    directory : Path
-    version   : str
-
-    @cached_property
-    def draft(self) -> ListedRelease:
-        """
-        Finds the draft carrying the version on every page of the
-        repository's release listing.
-
-        Raises:
-            SystemExit: Where no draft carries it, as once the release is
-                        published, before anything is uploaded.
-        """
-        drafts = [
-            release
-            for release in ListedRelease.tagged(self.version)
-            if not release.published
-        ]
-        if not drafts:
-            raise SystemExit(
-                f"No draft carries {self.version}, so mise run gha:attach attached "
-                "nothing."
-            )
-
-        return drafts[0]
+    draft: ListedRelease
 
     def apply(self):
         """
-        Uploads each file the directory holds that the draft does not carry
-        under the same name, in the order of their names, printing a line
-        for each file it uploads and for each it leaves.
-        """
-        for tar in sorted(self.directory.iterdir()):
-            if tar.name in self.draft.attached:
-                print(f"{self.version} already holds {tar.name}")
-                continue
+        Runs each command `Pack.fetch` names once, in the order of the
+        packs, then `mise run data:pack`, then deletes every file of each
+        tar the draft carries, as `Pack.matching` picks them out, before
+        uploading the files the pack wrote for it, so a piece left by an
+        earlier upload never survives beside the new set. It prints a line
+        for each file it deletes and for each tar it uploads.
 
-            GhCall.of("release", "upload", self.version, str(tar)).call()
-            print(f"attached {tar.name} to {self.version}")
+        Raises:
+            SystemExit: Where a fetch or the pack fails, naming each that
+                        failed, before the draft changes.
+        """
+        version = self.draft.tag_name
+        failed  = [
+            command
+            for command in dict.fromkeys(pack.fetch for pack in Pack)
+            if run(split(command)).returncode
+        ]
+
+        if failed or run(["mise", "run", "data:pack"]).returncode:
+            raise SystemExit(
+                f"{' and '.join(failed or ['mise run data:pack'])} failed, so mise run "
+                f"gha:attach changed no tar on {version}."
+            )
+
+        packed = {path.name: path for path in Store().packs.iterdir()}
+
+        for pack in Pack:
+            for name in pack.matching(self.draft.attached):
+                GhCall.of("release", "delete-asset", version, name, "--yes").call()
+                print(f"deleted {name} from {version}")
+
+            files = pack.pieces(packed)
+            GhCall.of(
+                "release",
+                "upload",
+                version,
+                *(str(packed[name]) for name in files)
+            ).call()
+            print(f"attached {', '.join(files)} to {version}")
 
     @classmethod
     def read(cls) -> Self:
         """
-        Reads the version and the directory from the command line, in that
-        order.
-        """
-        parser = ArgumentParser(prog="gha:attach")
-        parser.add_argument("version", help="The version of the draft release.")
-        parser.add_argument("directory", help="The directory holding the tars.")
-        given = parser.parse_args()
+        Reads the draft through `Shipment`, once the checkout holds nothing
+        uncommitted and its `HEAD` is the commit `main` heads after a fetch.
 
-        return cls(directory=Path(given.directory), version=given.version)
+        Raises:
+            SystemExit: Where the checkout holds an uncommitted change, its
+                        `HEAD` is another commit than `main`'s head, or the
+                        release of the open milestone of the lowest version
+                        is published or missing, as `Shipment.read` sets
+                        out, before anything is fetched or sent.
+        """
+        if check_output(["git", "status", "--porcelain"], text=True):
+            raise SystemExit(
+                "The checkout holds uncommitted changes, so mise run gha:attach "
+                "fetched and sent nothing."
+            )
+
+        if (at := check_output(["git", "rev-parse", "HEAD"], text=True).strip()) != (
+            head := Shipment.head()
+        ):
+            raise SystemExit(
+                f"The checkout is at {at} rather than main's head {head}, so mise run "
+                f"gha:attach fetched and sent nothing. Check out {head}, then run it "
+                "again."
+            )
+
+        shipment = Shipment.read("gha:attach")
+        if shipment.draft is None:
+            raise SystemExit(
+                f"{shipment.released.version} is published, so mise run gha:attach "
+                "sent nothing."
+            )
+
+        return cls(draft=shipment.draft)
 
 
 if __name__ == "__main__":

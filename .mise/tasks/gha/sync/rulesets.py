@@ -6,8 +6,7 @@ Creates or updates every ruleset `.github/rulesets/*.json` declares, as
 the `gha:sync:rulesets` task, on the repository `gh` resolves, then sends
 the repository the settings `.github/settings.toml` declares. The task
 reads the rulesets as `Rulesets`, each ruleset the repository carries as a
-`ListedRuleset`, the settings as `Settings`, and each deployment environment
-they declare as an `Environment`.
+`ListedRuleset`, and the settings as `Settings`.
 """
 
 from functools import cached_property
@@ -17,44 +16,6 @@ from task_io   import GhCall
 from typing    import ClassVar, Self
 
 from tidemark.repo.tree import Tree
-
-
-class Environment(BaseModel, extra="forbid", frozen=True):
-    """
-    One deployment environment `.github/settings.toml` declares, holding the
-    policy deciding which branches a workflow job reading its secrets may
-    run on, and the branches that policy names.
-    """
-
-    branches                 : list[str]
-    deployment_branch_policy : dict[str, bool]
-
-    def apply(self, name: str):
-        """
-        Creates or updates the environment `name` with its policy, which
-        GitHub takes through one `PUT`, then adds each branch the policy
-        names that the environment does not list yet.
-        """
-        path     = f"environments/{name}"
-        policies = f"{path}/deployment-branch-policies"
-        GhCall.api(
-            path,
-            body   = {"deployment_branch_policy": self.deployment_branch_policy},
-            method = "PUT"
-        ).output()
-
-        listed = {
-            policy["name"]
-            for page in GhCall.listing(policies).read()
-            for policy in page["branch_policies"]
-        }
-        for branch in self.branches:
-            if branch not in listed:
-                GhCall.api(
-                    policies,
-                    body   = {"name": branch, "type": "branch"},
-                    method = "POST"
-                ).output()
 
 
 class ListedRuleset(BaseModel, extra="ignore", frozen=True):
@@ -126,14 +87,13 @@ class Settings(BaseModel, extra="forbid", frozen=True):
 
     file: ClassVar[Path] = Path(".github/settings.toml")
 
-    actions      : dict
-    dependabot   : dict[str, bool]
-    domain       : str
-    environments : dict[str, Environment]
-    pages        : dict
-    repository   : dict
-    topics       : list[str]
-    workflow     : dict
+    actions    : dict
+    dependabot : dict[str, bool]
+    domain     : str
+    pages      : dict
+    repository : dict
+    topics     : list[str]
+    workflow   : dict
 
     def apply(self):
         """
@@ -147,7 +107,6 @@ class Settings(BaseModel, extra="forbid", frozen=True):
         - The `actions` body to the Actions permissions and the `workflow`
           body to the workflow token's permissions
         - The `pages` body, through `configure_pages`
-        - Each environment, through `Environment.apply`
         """
         GhCall.api(
             "",
@@ -164,8 +123,6 @@ class Settings(BaseModel, extra="forbid", frozen=True):
             method = "PUT"
         ).output()
         self.configure_pages()
-        for name, environment in self.environments.items():
-            environment.apply(name)
         print(f"applied the settings {self.file} declares")
 
     def configure_pages(self):

@@ -88,9 +88,9 @@ Each NOAA station's series comes from the [CO-OPS Data API](https://api.tidesand
 
 ### The First Fetch
 
-Fetching every NOAA station's whole record takes about 12 minutes, including the waits after each refusal of [the CO-OPS throttle](#the-co-ops-throttle), so each weekly release carries every station's months as they stood when it was published, and a fetch seeds from the newest one first, whereas a rerun asks NOAA only for the months a station lacks or NOAA has changed.
+Fetching every NOAA station's whole record takes about 12 minutes, including the waits after each refusal of [the CO-OPS throttle](#the-co-ops-throttle), so each weekly release carries every station's months as they stood when the release was cut, and a fetch seeds from the newest one carrying them first, whereas a rerun asks NOAA only for the months a station lacks or NOAA has changed.
 
-- Except under `--refresh`, the fetch reads the newest release through `gh`, and where a station holds no month, records another request, or is still operated with its newest reading from before the release was published, it downloads the release's tar of the NOAA stations, checks it against the SHA-256 digest GitHub lists for it, and moves into place each month the station lacks, wherever the release records the request the station is fetched with.
+- Except under `--refresh`, the fetch reads through `gh` the newest release carrying the stations' tar, and where a station holds no month, records another request, or is still operated with its newest reading from before the release was published, it downloads the release's tar of the NOAA stations, checks it against the SHA-256 digest GitHub lists for it, and moves into place each month the station lacks, wherever the release records the request the station is fetched with.
 - [`tidemark fetch gauges`](../reproduce/commands.md#tidemark-fetch-gauges) names how many months it seeded from which release, or why it seeded none, such as a `gh` holding no login that reads the private repository, then asks NOAA for what is left.
 - Where a station still holds no month, records another request, or is still operated with its newest reading more than a week old, or under `--refresh`, the fetch first prints about how long the months it asks NOAA for take.
 

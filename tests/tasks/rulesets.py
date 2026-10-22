@@ -7,7 +7,7 @@ from the checkout, loading the task and answering every command through
 
 from common.tasks      import Lister, ManifestWriter, TaskLoader
 from functools         import partial
-from json              import dumps, loads
+from json              import loads
 from pathlib           import Path
 from pydantic          import ValidationError
 from pytest            import Config, MonkeyPatch, fixture, mark, param, raises
@@ -45,9 +45,6 @@ def written(manifest: ManifestWriter, rulesets: ModuleType) -> Path:
     settings.write_text(
         "[actions]\nenabled = true\n\n"
         "[dependabot]\nvulnerability-alerts = true\n\n"
-        '[environments.earthdata]\nbranches = ["main"]\n'
-        "deployment_branch_policy = "
-        "{ custom_branch_policies = true, protected_branches = false }\n\n"
         '[pages]\nbuild_type = "workflow"\n\n'
         "[repository]\nhas_wiki = false\n\n"
         '[workflow]\ndefault_workflow_permissions = "read"\n',
@@ -124,13 +121,9 @@ def test_settings_send_every_setting_in_order(
     `PUT` where it is on and a `DELETE` where it is off, and the Actions and
     workflow token bodies, then updates the Pages site with its whole body
     and the domain where the probe of it succeeds and creates it from its
-    build type alone where the probe fails, and last sends each environment
-    its policy and each branch the environment does not list yet.
+    build type alone where the probe fails.
     """
     repository = GhCall.repository
-    earthdata  = "environments/earthdata"
-    policies   = f"{earthdata}/deployment-branch-policies"
-    listing    = GhCall.listing(policies).argv
     probing    = ["gh", "api", f"{repository}/pages"]
     commands   = [
         ["gh", "api", repository, "--method", "PATCH", "--input", "-"],
@@ -148,33 +141,20 @@ def test_settings_send_every_setting_in_order(
             "--method", "PUT", "--input", "-"
         ],
         probing,
-        ["gh", "api", f"{repository}/pages", "--method", method, "--input", "-"],
-        ["gh", "api", f"{repository}/{earthdata}", "--method", "PUT", "--input", "-"],
-        listing,
-        ["gh", "api", f"{repository}/{policies}", "--method", "POST", "--input", "-"]
+        ["gh", "api", f"{repository}/pages", "--method", method, "--input", "-"]
     ]
     sent = {}
     for command in commands:
         fp.register(
             command,
             returncode     = found if command == probing else 0,
-            stdin_callable = partial(sent.__setitem__, command[2]),
-            stdout = dumps([{"branch_policies": []}]) if command == listing else ""
+            stdin_callable = partial(sent.__setitem__, command[2])
         )
 
     rulesets.Settings(
         actions    = {"enabled": True},
         dependabot = {"automated-security-fixes": False, "vulnerability-alerts": True},
         domain     = "tidemark.fyi",
-        environments = {
-            "earthdata": rulesets.Environment(
-                branches                 = ["main"],
-                deployment_branch_policy = {
-                    "custom_branch_policies" : True,
-                    "protected_branches"     : False
-                }
-            )
-        },
         pages      = {"build_type": "workflow", "https_enforced": True},
         repository = {"has_wiki": False},
         topics     = ["tides", "swot"],
@@ -185,84 +165,12 @@ def test_settings_send_every_setting_in_order(
     assert {path: loads(body) for path, body in sent.items()} == {
         f"{repository}/pages"               : site,
         f"{repository}/actions/permissions" : {"enabled": True},
-
         f"{repository}/actions/permissions/workflow": {
             "default_workflow_permissions": "read"
         },
-
-        f"{repository}/topics": {"names": ["tides", "swot"]},
-
-        f"{repository}/{earthdata}": {
-            "deployment_branch_policy": {
-                "custom_branch_policies" : True,
-                "protected_branches"     : False
-            }
-        },
-
-        f"{repository}/{policies}" : {"name": "main", "type": "branch"},
-        repository                 : {"has_wiki": False, "homepage": "tidemark.fyi"}
+        f"{repository}/topics" : {"names": ["tides", "swot"]},
+        repository             : {"has_wiki": False, "homepage": "tidemark.fyi"}
     }
-
-
-@mark.parametrize(
-    "listed_branches, created",
-    [
-        param([], ["main"], id="a branch it lacks"),
-        param(["main"], [], id="a branch it lists")
-    ]
-)
-def test_an_environment_takes_its_policy_and_each_branch_it_lacks(
-    created         : list[str],
-    fp              : FakeProcess,
-    listed          : Lister,
-    listed_branches : list[str],
-    rulesets        : ModuleType
-):
-    """
-    Asserts that an environment is created or updated through one `PUT`
-    carrying its deployment branch policy, and that each branch the policy
-    names that the environment does not list yet is added through a `POST`,
-    so a second run adds nothing.
-    """
-    path = f"{GhCall.repository}/environments/earthdata"
-    sent = []
-    fp.register(
-        ["gh", "api", path, "--method", "PUT", "--input", "-"],
-        stdin_callable = sent.append
-    )
-    listed(
-        "environments/earthdata/deployment-branch-policies",
-        {
-            "branch_policies" : [{"name": branch} for branch in listed_branches],
-            "total_count"     : len(listed_branches)
-        }
-    )
-    fp.register(
-        [
-            "gh", "api",
-            f"{path}/deployment-branch-policies",
-            "--method", "POST", "--input", "-"
-        ],
-        stdin_callable = sent.append
-    )
-
-    rulesets.Environment(
-        branches                 = ["main"],
-        deployment_branch_policy = {
-            "custom_branch_policies" : True,
-            "protected_branches"     : False
-        }
-    ).apply("earthdata")
-
-    assert [loads(body) for body in sent] == [
-        {
-            "deployment_branch_policy": {
-                "custom_branch_policies" : True,
-                "protected_branches"     : False
-            }
-        },
-        *({"name": branch, "type": "branch"} for branch in created)
-    ]
 
 
 def test_read_holds_each_ruleset_as_its_file_writes_it(
@@ -294,22 +202,13 @@ def test_read_holds_the_tables_beside_the_bare_domain_and_the_keywords(
     `[project].keywords` lists.
     """
     assert rulesets.Settings.read(Tree()).model_dump() == {
-        "domain"       : "tidemark.fyi",
-        "actions"      : {"enabled": True},
-        "dependabot"   : {"vulnerability-alerts": True},
-        "environments" : {
-            "earthdata": {
-                "branches"                 : ["main"],
-                "deployment_branch_policy" : {
-                    "custom_branch_policies" : True,
-                    "protected_branches"     : False
-                }
-            }
-        },
-        "pages"        : {"build_type": "workflow"},
-        "repository"   : {"has_wiki": False},
-        "topics"       : ["tides", "swot"],
-        "workflow"     : {"default_workflow_permissions": "read"}
+        "domain"     : "tidemark.fyi",
+        "actions"    : {"enabled": True},
+        "dependabot" : {"vulnerability-alerts": True},
+        "pages"      : {"build_type": "workflow"},
+        "repository" : {"has_wiki": False},
+        "topics"     : ["tides", "swot"],
+        "workflow"   : {"default_workflow_permissions": "read"}
     }
 
 

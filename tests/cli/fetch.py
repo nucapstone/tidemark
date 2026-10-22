@@ -16,6 +16,7 @@ from common.releases    import Releasing, tarred
 from common.series      import saved_levels, utc, whole_month
 from common.services    import Answered, Answering
 from concurrent.futures import Executor, Future
+from datetime           import date
 from hashlib            import sha256
 from importlib          import import_module
 from pathlib            import Path
@@ -39,6 +40,7 @@ from tidemark.gauges.ranges     import Extent, Range
 from tidemark.gauges.schemas    import Fetched
 from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Series
 from tidemark.geodesy.geoid     import GeoidGrid
+from tidemark.geodesy.motion    import MidasTable
 from tidemark.identity.terminal import Notice, Unit
 from tidemark.pipeline.config   import Variant
 from tidemark.storage.releases  import Credit, Pack
@@ -46,11 +48,22 @@ from tidemark.storage.store     import Store
 from tidemark.swot.schemas      import Granule, Listing, Subset
 
 type Asked     = tuple[str, bool]
+type Carrying  = Callable[..., None]
 type Searching = Callable[..., None]
-# `UNRELEASED` is the notice a NOAA fetch prints where `release` answers as `gh`
-# does for a repository with no published release.
+# `MEYA` is the one line of NGL's table every case fetching or seeding a download
+# reads, and `UNRELEASED` is the notice a NOAA fetch prints where `release` answers
+# as `gh` does for a repository that has published no release.
+MEYA = line(
+    latitude  = 43.6,
+    longitude = -70.2,
+    sigma     = 0.0,
+    span      = 0.0,
+    station   = "MEYA",
+    up        = 0.0
+)
 UNRELEASED = (
-    "Notice ▌ coops.tar.zst no NOAA month seeded, since gh answered release not found"
+    "Notice ▌ coops.tar.zst no NOAA month seeded, since no release the repository "
+    "has published carries coops.tar.zst"
 )
 
 
@@ -64,6 +77,45 @@ def archive(archive: Archive, authenticate: MagicMock, landing: Store) -> Archiv
     authenticate.return_value = account(token="token")
 
     return archive
+
+
+@fixture
+def carrying(monkeypatch: MonkeyPatch, released: Releasing, tmp_path: Path) -> Carrying:
+    """
+    Stands a download in for the record `tidemark fetch` builds and answers
+    the newest release as carrying its tar.
+
+    Returns:
+        A function taking the download and the `manifest.json` the tar
+        holds beside the download's file, which holds `MEYA`.
+    """
+
+    def carry(download: GeoidGrid | MidasTable, manifest: str):
+        """
+        Packs `manifest` and the file under the download's directory below
+        `data/` into its tar, which the release then carries.
+        """
+        packed = tmp_path / "packed" / "data" / download.source
+        packed.mkdir(parents=True)
+        (packed / "manifest.json").write_text(manifest, encoding="utf-8")
+        (packed / download.path.name).write_text(MEYA, encoding="utf-8")
+        released(
+            carried = {
+                download.pack: tarred(
+                    download.pack,
+                    packed,
+                    directory = tmp_path / "tars",
+                    root      = packed.parent
+                )
+            }
+        )
+        monkeypatch.setattr(
+            import_module("tidemark.cli.fetch"),
+            type(download).__name__,
+            lambda: download
+        )
+
+    return carry
 
 
 @fixture
@@ -184,6 +236,21 @@ def listing(
     answer()
 
     return answer
+
+
+@fixture
+def ngl(answering: Answering):
+    """
+    Answers NGL's server with a table holding the one station `MEYA` reads,
+    written on the day its `Last-Modified` header names.
+    """
+    answering(
+        Fetched,
+        Answered(
+            content = MEYA.encode(),
+            headers = {"Last-Modified": "Wed, 14 Oct 2026 04:55:19 GMT"}
+        )
+    )
 
 
 def closing(variant: Variant, **counts: int) -> str:
@@ -853,15 +920,17 @@ def test_fetching_the_gnss_table_names_a_refusal(answering: Answering):
 
 
 @mark.usefixtures("data")
+@mark.usefixtures("release")
 def test_fetching_the_geoid_closes_on_the_grid_it_fetched_then_kept(
     answering   : Answering,
     monkeypatch : MonkeyPatch
 ):
     """
     Asserts that `tidemark fetch geoid` closes on `Fetched` beside the
-    folder holding the grid on a first fetch and on `Kept` on the next,
-    which requests nothing, each over a ledger naming the grid's file and
-    its bytes.
+    folder holding the grid on a first fetch, once the seed names why it
+    took nothing from a repository that has published no release, and on
+    `Kept` on the next, which seeds and requests nothing, each over a ledger
+    naming the grid's file and its bytes.
     """
     grid = GeoidGrid(digest=sha256(b"grid").hexdigest())
     monkeypatch.setattr(import_module("tidemark.cli.fetch"), "GeoidGrid", lambda: grid)
@@ -870,41 +939,31 @@ def test_fetching_the_geoid_closes_on_the_grid_it_fetched_then_kept(
     fetched, kept = invoke("fetch", "geoid"), invoke("fetch", "geoid")
 
     assert (fetched.code, kept.code) == (0, 0)
-    assert fetched.output.split()[0] == "Fetched"
+    assert fetched.unwrapped.startswith(
+        "Notice ▌ geoid.tar.zst no GEOID18 grid seeded, since no release the "
+        "repository has published carries geoid.tar.zst Fetched"
+    )
     assert kept.output.split()[0] == "Kept"
     assert "data/geoid/" in "".join(kept.output.split())
     assert search(r"us_noaa_g2018u0\.tif 4 byte", kept.unwrapped)
 
 
-@mark.usefixtures("data")
-def test_fetching_the_gnss_table_closes_on_its_stations_and_the_day_ngl_wrote_it(
-    answering: Answering
-):
+@mark.usefixtures("data", "ngl", "release")
+def test_fetching_the_gnss_table_closes_on_its_stations_and_the_day_ngl_wrote_it():
     """
-    Asserts that `tidemark fetch gnss` closes on `Fetched` beside the folder
-    holding NGL's table on a first fetch and on `Kept` on the next, each
-    over a ledger naming the table's file, its one station, and the day its
-    `Last-Modified` header names.
+    Asserts that `tidemark fetch gnss` closes on `Fetched` beside the
+    folder holding NGL's table on a first fetch, once the seed names why it
+    took nothing, and on `Kept` on the next, each over a ledger naming the
+    table's file, its one station, and the day its `Last-Modified` header
+    names.
     """
-    answering(
-        Fetched,
-        Answered(
-            content = line(
-                latitude  = 43.6,
-                longitude = -70.2,
-                sigma     = 0.0,
-                span      = 0.0,
-                station   = "MEYA",
-                up        = 0.0
-            ).encode(),
-            headers = {"Last-Modified": "Wed, 14 Oct 2026 04:55:19 GMT"}
-        )
-    )
-
     fetched, kept = invoke("fetch", "gnss"), invoke("fetch", "gnss")
 
     assert (fetched.code, kept.code) == (0, 0)
-    assert fetched.output.split()[0] == "Fetched"
+    assert search(
+        r"^Notice ▌ gnss\.tar\.zst no NGL table seeded, .* Fetched",
+        fetched.unwrapped
+    )
     assert kept.output.split()[0] == "Kept"
     assert search(
         r"midas\.IGS\.txt 1 station written by NGL on 2026-10-14",
@@ -912,15 +971,80 @@ def test_fetching_the_gnss_table_closes_on_its_stations_and_the_day_ngl_wrote_it
     )
 
 
+@mark.parametrize(
+    "download",
+    [
+        param(GeoidGrid(digest=sha256(b"grid").hexdigest()), id="geoid"),
+        param(MidasTable(published=date(2026, 10, 14)), id="gnss")
+    ]
+)
+def test_a_download_seeds_its_file_from_the_newest_release_carrying_it(
+    carrying : Carrying,
+    data     : Store,
+    download : GeoidGrid | MidasTable
+):
+    """
+    Asserts that a fetch of the grid or of NGL's table into a directory
+    holding neither moves the file and its `manifest.json` out of the tar
+    the newest release carrying it holds, prints a line naming the release,
+    and then keeps the file without a request to its server, which no case
+    answers.
+    """
+    carrying(download, download.manifest)
+    seeded = invoke("fetch", download.source)
+
+    assert seeded.code == 0
+    assert seeded.unwrapped.startswith(
+        f"Seeded 1 {download.pack.named(1)} from release 0.4.0, published 2 days ago "
+        "Kept"
+    )
+    assert (data.directory(download.source) / download.path.name).read_text(
+        encoding = "utf-8"
+    ) == MEYA
+
+
+@mark.usefixtures("data", "ngl")
+def test_a_gnss_refresh_reads_no_release(released: Releasing):
+    """
+    Asserts that `tidemark fetch gnss --refresh` asks NGL for its newest
+    table without reading any release, as the pull before a pack runs it.
+    """
+    process = released()
+
+    assert (invoke("fetch", "gnss", "--refresh").code, list(process.calls)) == (0, [])
+
+
+@mark.usefixtures("data")
+def test_a_release_recording_another_grid_seeds_nothing_and_the_grid_is_downloaded(
+    answering : Answering,
+    carrying  : Carrying
+):
+    """
+    Asserts that a release whose `manifest.json` for the grid records
+    another digest than the fetch requests moves nothing, printing a line
+    naming no grid seeded from it, and that the fetch then downloads the
+    grid from PROJ's CDN.
+    """
+    grid = GeoidGrid(digest=sha256(b"grid").hexdigest())
+    carrying(grid, GeoidGrid().manifest)
+    answering(Fetched, Answered(content=b"grid"))
+
+    assert invoke("fetch", "geoid").unwrapped.startswith(
+        "Seeded 0 GEOID18 grids from release 0.4.0, published 2 days ago Fetched"
+    )
+    assert grid.path.read_bytes() == b"grid"
+
+
 def unseeded(*variants: Variant) -> str:
     """
     Writes the notice the seed of each Level 2 file `variants` names prints
-    where `release` answers as `gh` does for a repository with no published
-    release, as `CliRun.unwrapped` reads them.
+    where `release` answers as `gh` does for a repository that has published
+    no release, as `CliRun.unwrapped` reads them.
     """
     return " ".join(
         f"Notice ▌ {Subset.packs[variant].asset} no Level 2 {variant} pass seeded, "
-        "since gh answered release not found"
+        "since no release the repository has published carries "
+        f"{Subset.packs[variant].asset}"
         for variant in variants
     )
 
@@ -1293,12 +1417,14 @@ def test_fetch_downloads_nothing_for_a_station_newer_than_the_release(
     answering    : Answering,
     catalog      : Catalog,
     released     : Releasing,
-    time_machine : TimeMachineFixture
+    time_machine : TimeMachineFixture,
+    tmp_path     : Path
 ):
     """
-    Asserts that a fetch of a NOAA station whose newest reading follows the
-    instant the newest release was published downloads no tar and prints no
-    seed line, the station also sitting within a week of now.
+    Asserts that a fetch of a NOAA station whose newest reading follows
+    the instant the newest release carrying the stations' tar was published
+    downloads no tar and prints no seed line, the station also sitting
+    within a week of now.
     """
     saved_levels(
         answering,
@@ -1307,25 +1433,34 @@ def test_fetch_downloads_nothing_for_a_station_newer_than_the_release(
         ("2025-06-01 00:00", 1.0, "v")
     )
     time_machine.move_to(utc(2025, 6, 3), tick=False)
-    process = released(days=5)
+    tar = tmp_path / Pack.COOPS.asset
+    tar.write_bytes(b"tar")
+    process = released(carried={Pack.COOPS: [tar]}, days=5)
 
     assert estimate(invoke("fetch", "gauges", "NWLON_8418150")) == ""
-    assert [command[:3] for command in process.calls] == [["gh", "release", "view"]]
+    assert [command[:3] for command in process.calls] == [
+        ["gh", "release", "list"],
+        ["gh", "release", "view"]
+    ]
 
 
 @mark.usefixtures("listing", "threaded")
 def test_fetching_passes_newer_than_the_release_downloads_them_from_the_archive(
     archive  : Archive,
     granules : list[Granule],
-    released : Releasing
+    released : Releasing,
+    tmp_path : Path
 ):
     """
     Asserts that a fetch whose absent passes all began after the newest
-    release was published takes nothing from the release and prints no
-    seed line, downloading every pass of both Level 2 files from PO.DAAC's
-    archive.
+    release carrying each file's tar was published takes nothing from the
+    release and prints no seed line, downloading every pass of both Level 2
+    files from PO.DAAC's archive.
     """
-    released(days=1000)
+    tars = {pack: tmp_path / pack.asset for pack in Subset.packs.values()}
+    for tar in tars.values():
+        tar.write_bytes(b"tar")
+    released(carried={pack: [tar] for pack, tar in tars.items()}, days=1000)
 
     assert search(fetches(seeded=()), invoke("fetch", "swot").unwrapped)
     assert sorted(archive.asked) == sorted(

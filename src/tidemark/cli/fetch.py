@@ -71,11 +71,18 @@ def awaited[T](
         return None
 
 
-def downloaded(*, fetch: Callable[[], bool], request: GeoidGrid | MidasTable) -> int:
+def downloaded(
+    *,
+    fetch   : Callable[[], bool],
+    request : GeoidGrid | MidasTable,
+    refresh : bool = False
+) -> int:
     """
-    Runs `fetch`, which downloads the one file `request` names, and closes
-    on `Fetched` or `Kept` beside the folder holding it, over the ledger
-    `request` lists.
+    Seeds the one file `request` names from the newest release carrying its
+    tar, where `refresh` is not set, as `Download.seeded` sets out, printing
+    the line the seed prints, then runs `fetch`, which downloads the file
+    where the directory still lacks it, and closes on `Fetched` or `Kept`
+    beside the folder holding it, over the ledger `request` lists.
 
     Returns:
         0 on a fetch, or 1 where the server refused the request or answered
@@ -83,6 +90,9 @@ def downloaded(*, fetch: Callable[[], bool], request: GeoidGrid | MidasTable) ->
         and the task that the source of `request` names.
     """
     shown = screen()
+
+    if not refresh:
+        seeding(request.seeded, shown)
 
     try:
         fetched = fetch()
@@ -157,17 +167,17 @@ def gauges(
     differ, and joins the files those fetches leave into one once they span
     30 days or number 30.
 
-    Except under `--refresh`, it first reads the newest release the
-    repository has published through `gh`, with whichever login `gh` holds,
-    and where a NOAA station holds no month, records another request, or is
-    one NOAA still operates whose newest reading falls before the release
-    was published, downloads the release's tar of the NOAA stations, checks
-    it against the SHA-256 digest GitHub lists for it, and moves each month
-    a station lacks into place. It prints a line naming how many months
-    it seeded and the release they came from, beside how long ago it was
-    published, or a notice naming why it seeded none, as where `gh` holds no
-    login reading the private repository or the release carries no such tar,
-    and goes on to fetch.
+    Except under `--refresh`, it first reads through `gh`, with whichever
+    login `gh` holds, the newest release the repository has published that
+    carries the tar of the NOAA stations, and where a NOAA station holds
+    no month, records another request, or is one NOAA still operates whose
+    newest reading falls before the release was published, downloads that
+    tar, checks it against the SHA-256 digest GitHub lists for it, and moves
+    each month a station lacks into place. It prints a line naming how many
+    months it seeded and the release they came from, beside how long ago
+    it was published, or a notice naming why it seeded none, as where `gh`
+    holds no login reading the private repository or the release carries no
+    such tar, and goes on to fetch.
 
     Where a NOAA station still holds no month, records another request, or
     is still operated with its newest reading more than a week old, or under
@@ -348,9 +358,13 @@ def geoid() -> int:
     height NGS publishes for turning a height on the NAD83(2011) ellipsoid
     into one on NAVD 88.
 
-    Downloads the grid only where `data/geoid/` does not hold it yet, and
-    keeps it only once its SHA-256 digest matches the one PROJ's catalog
-    records.
+    Where `data/geoid/` does not hold the grid yet, it first seeds the grid
+    from the newest release the repository has published that carries it,
+    read through `gh` as `tidemark fetch gauges` reads one, checked against
+    the SHA-256 digest GitHub lists for its tar, and printing a line naming
+    the release or a notice naming why it seeded nothing. It downloads the
+    grid only where the directory still lacks it, and keeps it only once its
+    SHA-256 digest matches the one PROJ's catalog records.
 
     Closes on `Fetched` or `Kept` beside the folder holding the grid, over a
     ledger naming the grid's file and its size, and exits 1 when PROJ's CDN
@@ -376,7 +390,10 @@ def gnss(*, refresh: bool = False) -> int:
 
     NGL rewrites the table every week, so a fetch keeps the table
     `data/gnss/` holds and records the day NGL wrote it, downloading the
-    newest only under `--refresh`.
+    newest only under `--refresh`. Where the directory holds no table and
+    `--refresh` is not set, it first seeds the table from the newest release
+    the repository has published that carries it, as `tidemark fetch geoid`
+    seeds the grid, and downloads it only where the seed takes none.
 
     Closes on `Fetched` or `Kept` beside the folder holding the table, over
     a ledger naming the table's file, its stations, and the day NGL wrote
@@ -402,6 +419,7 @@ def gnss(*, refresh: bool = False) -> int:
 
     return downloaded(
         fetch   = lambda: table.fetch(refresh=refresh),
+        refresh = refresh,
         request = table
     )
 
@@ -625,25 +643,24 @@ def swot(
     saved, or through that command's prompt where none is saved.
 
     Where the directory of a Level 2 file lacks a pass that began before
-    the newest release the repository has published, read through `gh`,
-    it first downloads the release's tar of that file's passes, or each of
-    its pieces, checks each against the SHA-256 digest GitHub lists for it,
-    and moves each part it holds of a pass the directory lacks into place,
-    printing a line naming how many passes it seeded and the release they
-    came from, beside how long ago it was published, or a notice naming
+    the newest release the repository has published that carries the tar of
+    that file's passes, read through `gh`, it first downloads that tar, or
+    each of its pieces, checks each against the SHA-256 digest GitHub lists
+    for it, and moves each part it holds of a pass the directory lacks into
+    place, printing a line naming how many passes it seeded and the release
+    they came from, beside how long ago it was published, or a notice naming
     why it seeded none. It seeds only a directory holding nothing yet or
     recording the same fetch, so the seed empties nothing before the answer
     below.
 
-    For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product
-    on a track whose swath covers a gauge from AVISO's THREDDS catalog,
-    taking the reprocessed file of a pass wherever one sits beside its
-    forward file, seeds the passes its directory lacks from the release's
-    tar of them the same way, which needs no AVISO+ login, and requests the
-    lines and the pixels of each pass still missing within reach through
-    the server's DAP2 service, with the `TIDEMARK_AVISO_USERNAME` and
-    `TIDEMARK_AVISO_PASSWORD` pair where both are set and otherwise the
-    login `tidemark login aviso` saved, which only this level needs.
+    For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on
+    a track whose swath covers a gauge from AVISO's THREDDS catalog, taking
+    the reprocessed file of a pass wherever one sits beside its forward
+    file, seeds the passes its directory lacks from the release's tar of
+    them the same way, which needs no AVISO+ login, and requests the lines
+    and the pixels of each pass still missing within reach through the
+    server's DAP2 service, with the login `tidemark login aviso` saved,
+    which only this level needs.
 
     It lists every file before it requests any pass, and where the passes
     still missing come to a gigabyte or more, it prints a notice naming
@@ -669,7 +686,7 @@ def swot(
       terminal is attached to ask at or nothing answers the prompt
     - A Level 2 pass has to be fetched, no login is saved, and no terminal
       is attached to type one at, or Earthdata rejects the login
-    - A Level 3 pass has to be fetched and no AVISO+ login is set or saved
+    - A Level 3 pass has to be fetched and no AVISO+ login is saved
     - A pass fails to fetch, after its file's table is written from the
       rest
 
@@ -820,8 +837,8 @@ def level2(
     Lists every pass of PO.DAAC's SWOT Level 2 product within reach of a
     gauge in each file `Subset.kept` names for `variant`, which `swot` runs
     for `l2`, each under a bar on `shown`, seeding each file from the newest
-    release first, as `Parts.seeded` sets out, and printing the line the
-    seed prints.
+    release carrying its tar first, as `Parts.seeded` sets out, and printing
+    the line the seed prints.
 
     Yields:
         The plan of each file, or the failure naming a file Earthdata lists
@@ -868,9 +885,9 @@ def level3(shown: Screen, threads: int | None) -> Iterator[Planned | Failure]:
     Lists every pass of AVISO's SWOT Level 3 Unsmoothed product on a track
     whose swath covers a gauge, which `swot` runs for `l3`, under a bar on
     `shown`, seeding the passes the directory lacks from the newest release
-    first, as `Parts.seeded` sets out, and printing the line the seed
-    prints, to be fetched `threads` requests at once, or one for each pass
-    where `threads` is `None`.
+    carrying their tar first, as `Parts.seeded` sets out, and printing the
+    line the seed prints, to be fetched `threads` requests at once, or one
+    for each pass where `threads` is `None`.
 
     Yields:
         The plan of the file, or the failure naming a catalog that lists no
@@ -879,7 +896,7 @@ def level3(shown: Screen, threads: int | None) -> Iterator[Planned | Failure]:
     Raises:
         SystemExit: With status 1, once the line naming the missing login
                     is printed, where a pass is still missing after the seed
-                    and no AVISO+ login is set or saved.
+                    and no AVISO+ login is saved.
     """
     subset = AvisoSubset.over()
 
@@ -907,7 +924,7 @@ def level3(shown: Screen, threads: int | None) -> Iterator[Planned | Failure]:
 
     seeding(partial(subset.seeded, listing), shown)
 
-    if (absent := subset.absent(listing)) and AvisoLogin.supplied() is None:
+    if (absent := subset.absent(listing)) and AvisoLogin.saved() is None:
         with logging_in(AvisoLogin, shown) as login:
             raise login.refused(f"{login.missing()}.")
 

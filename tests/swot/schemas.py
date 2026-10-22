@@ -944,11 +944,12 @@ def test_a_search_sends_the_box_around_the_gauges_and_the_file_it_reads(
     }
 
 
-def test_a_subset_keeps_its_manifest_its_parts_and_its_table(subset: Subset):
+def test_a_subset_packs_its_manifest_and_its_parts_alone(subset: Subset):
     """
-    Asserts that a SWOT fetch packs its `manifest.json`, the part of
-    each pass, and the table of their samples, leaving out the `.partial`
-    directory an interrupted fetch leaves and any other file.
+    Asserts that a SWOT fetch packs its `manifest.json` and the part of each
+    pass, leaving out the table of their samples, which a fetch writes again
+    from the parts, the `.partial` directory an interrupted fetch leaves,
+    and any other file.
     """
     for name in ("a.nc", "b.nc", "samples.parquet", "notes.txt"):
         (subset.directory / name).touch()
@@ -956,7 +957,7 @@ def test_a_subset_keeps_its_manifest_its_parts_and_its_table(subset: Subset):
     (subset.directory / ".partial" / "c.nc").touch()
 
     assert sorted(path.name for path in subset.files) == [
-        "a.nc", "b.nc", "manifest.json", "samples.parquet"
+        "a.nc", "b.nc", "manifest.json"
     ]
 
 

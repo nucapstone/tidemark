@@ -1,6 +1,6 @@
 # The Weekly Release
 
-Every week's release follows one path from the version bump to a published GitHub Release, and `.github/CONTRIBUTING.md` → Releasing Every Week holds its conventions, meaning the weekly cadence, the bare version, the tag, the milestone, and the release itself, beside the steps a teammate takes with the bump. This file holds the steps the user runs through a session, which file the bump issue, roll the milestones over, and place an issue in the open milestone, since each one writes to GitHub and waits on the user's approval.
+Every week's release follows one path from the version bump to a published GitHub Release, and `.github/CONTRIBUTING.md` → Releasing Every Week holds its conventions, meaning the weekly cadence, the bare version, the tag, the milestone, and the release itself, beside the steps a teammate takes with the bump. This file holds the steps the user runs through a session, which file the bump issue, put the week's data on the draft and publish it, roll the milestones over, and place an issue in the open milestone, since each one writes to GitHub and waits on the user's approval, beside The Release's Data, which sets out what each release carries and how a clone seeds from it.
 
 ## Opening the Week
 
@@ -8,9 +8,11 @@ Every week's release follows one path from the version bump to a published GitHu
 
 2. Take the bump from its worktree to its pull request per `.github/CONTRIBUTING.md` → Releasing Every Week, opening the pull request through `/deliver`, which fills the bump's fixed body in place of drafting one, and remove the worktree with `/cleanup <N>` once the user merges it. A bump into a major release runs `mise bump -- --major` in place of `mise bump` (*`0.5.0` to `1.0.0`*), and one into a patch release runs `mise bump -- --patch` (*`1.0.0` to `1.0.1`*).
 
-3. Open the draft from the Releases page once the merge fires `.github/workflows/draft.yml`, whose paths `.claude/docs/ci.md` → The Draft on Every Merge sets out, and recover a deleted draft either by letting the next merge land or through `workflow_dispatch` under Actions → 🌊 Draft → Run workflow.
+3. Open the draft from the Releases page once the merge fires `.github/workflows/draft.yml`, whose paths `.claude/docs/ci.md` → The Draft on Every Merge ## Release Day
 
-## Shipping the Release
+## Release Day
+
+Release day is one command, `mise run gha:roll`, which puts the week's data on the draft, publishes the draft, and rolls the milestones over, so nothing about the release waits on a step done earlier in the week or on a clock. A release is published only through it and never through the Publish button on the Releases page, because the button publishes a draft whatever data it carries, and an [immutable release](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases) takes no file once it is published.
 
 1. Write both milestone descriptions from the released milestone's live one by naming two files that do not exist yet. A session holds no terminal, so `--yes` ahead of the task name answers the task's confirm prompt:
 
@@ -24,27 +26,136 @@ Every week's release follows one path from the version bump to a published GitHu
 
 3. Run the same command again, and set the plan it prints and both descriptions before the user in the approval modal. The task refuses a description that fails `drafts:lint` or holds no text, because an empty description sent to GitHub blanks the milestone's. A roll into a major or a patch release adds `--next <title>` to this run, the next, and any run finishing one that stopped partway (*`--next 1.0` after `0.5`, `--next 1.0.1` after `1.0`*), so the plan names that milestone. The title takes a major and a minor version or one with a patch as well, and a patch of zero is left out of the milestone it opens (*`--next 1.0.0` opens `1.0`*), so each release ships from one milestone title. The task refuses a title of any other form and one naming no later version than the released milestone's.
 
-4. Once the user approves, run it without `--dry-run`. The task reads the open milestone of the lowest version as the released one (*`0.4`*), then:
+4. Once the user approves, run it without `--dry-run` from a checkout of `main`'s head holding nothing uncommitted, such as `worktrees/main` after `git pull --ff-only`, on a machine holding The One-Time Logins below. The run fetches every source, so it takes as long as the fetches do, and its output names each step as it goes.
 
-   - Runs the `🌊 Data` workflow where the draft of its version (*`0.4.0`*) lacks one of the tars a `Pack` names, as `.claude/docs/ci.md` → The Data on Each Release sets out, watching the run until it ends and, where it fails, asking at its prompt whether to publish the draft without the tars it lacks, and with no terminal to answer it, publishing nothing
-   - Publishes the draft as `🌊 Draft` left it, which lands the tag
-   - Opens the next minor release's milestone (*`0.5`*), or the one `--next` names ahead of a major or a patch release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one, or on the date `--due` gives for a week with no release
-   - Moves every open issue and pull request into it by number
-   - Closes the released milestone, which does not close on its own even at 100% completion
+### The Roll Step by Step
 
-   It sends the due date at noon UTC, because GitHub keeps only a calendar date for `due_on`, read in a time zone behind UTC, so a midnight UTC timestamp reads back as the day before, and it stops before moving anything where GitHub reads the date back as another day. A run that stopped partway finishes on the next one, which skips each step the earlier run took rather than sending it again.
+1. Reads, through `Shipment` in `.mise/tasks/gha/roll.py`, every open milestone, the one of the lowest version as the released one (*`0.4`*), and the draft carrying its version (*`0.4.0`*), the one lookup `gha:attach` reads as well
+2. Where the draft is unpublished, fetches `main` from `origin` and records the commit it heads
+3. Runs `mise run --yes gha:attach`, which puts the week's data on the draft, as The Data Step below sets out
+4. Reads the draft again and checks that it carries every tar a `Pack` names whole, meaning each file's `state` reads `uploaded` and the tar is either one file or numbered pieces each holding as many bytes as a release file allows but the last, which holds fewer, as `Pack.held` reads it
+5. Fetches `main` again and checks that it still heads the recorded commit, so the data were packed from the commit the tag is about to land on
+6. Publishes the draft as `🌊 Draft` left it, which writes the tag at whatever `main` heads, the commit the data were packed from
+7. Opens the next minor release's milestone (*`0.5`*), or the one `--next` names ahead of a major or a patch release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one, or on the date `--due` gives for a week with no release
+8. Moves every open issue and pull request into it by number
+9. Closes the released milestone, which does not close on its own even at 100% completion
 
-## The Data Environments
+It sends the due date at noon UTC, because GitHub keeps only a calendar date for `due_on`, read in a time zone behind UTC, so a midnight UTC timestamp reads back as the day before, and it stops before moving anything where GitHub reads the date back as another day. A run that stopped partway finishes on the next one, which skips each step the earlier run took rather than sending it again, so a run whose draft is already published skips the data step and goes straight to the milestones.
 
-The `🛰️ Expert` and `🛰️ Unsmoothed` jobs of `🌊 Data` log in to NASA Earthdata with the username and password the repository's `earthdata` environment holds as secrets, and the `🛰️ Level 3` job logs in to AVISO+ with the username and password the `aviso` environment holds, so both environments are set up once before the first release that carries data, and again whenever an account's password changes:
+### The Data Step
 
-1. Run `mise run --yes gha:sync:rulesets` once the user approves, which creates each environment `.github/settings.toml` declares, with its deployment branch policy limited to `main`
-2. Set each secret from a terminal, where `gh` prompts for the value rather than reading it from the command line:
+1. Refuses a checkout holding an uncommitted change, or whose `HEAD` is another commit than the one `main` heads once `git fetch origin main` runs, since the tars must hold what that commit's fetches write
+2. Reads the draft through `Shipment` as the roll does, refusing a release that is already published
+3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, meaning `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
+4. Runs `mise run data:pack`, which clears `data/packs/`, refuses before writing any tar where a gauge, the grid, NGL's table, or a SWOT file holds no file, and otherwise writes every tar
+5. For each tar, deletes every file of it the draft carries, the tar itself and each numbered piece whatever its number, through `gh release delete-asset`, and then uploads the files the pack wrote for it through `gh release upload`, so a piece left past a shrinking piece count or by an upload cut short never survives beside the new set
 
-   ```bash
-   gh secret set EARTHDATA_USERNAME --env earthdata --repo nucapstone/tidemark
-   gh secret set EARTHDATA_PASSWORD --env earthdata --repo nucapstone/tidemark
-   gh secret set AVISO_USERNAME --env aviso --repo nucapstone/tidemark
+It records nothing beyond the tars, meaning no stamp asset, no label, no text in the body, and no change to the draft's target, which stays `main` as `🌊 Draft` sets it, so the release always slices off `main`'s latest commit. The roll's own run is the one record that ties the tars to a commit, because it reads `main`'s head before attach runs and again right before it publishes.
+
+### The Refusals
+
+Every refusal stops the run before the write it guards and names the command to run again, which for the roll is the exact `gha:roll` command the run was given, with the files, the due date, and the next milestone spelled out, run with `--yes` ahead of the task name from a session.
+
+| **Refusal Opens On** | **Printed By** | **What to Do, Then Run Again** |
+|---|---|---|
+| `--next X is not a major and a minor version` or `names no later version` | `gha:roll` | *Name a title such as `1.0` or `1.0.1` past the released milestone* |
+| `No milestone is open` | `gha:roll`, `gha:attach` | *Open the milestone the week's release ships from* |
+| `No release carries X` | `gha:roll`, `gha:attach` | *Let the bump's merge fire `🌊 Draft`, or run it under Actions → 🌊 Draft → Run workflow* |
+| `Milestone X has no due date` or `is open due` another date | `gha:roll` | *Pass `--due` for a released milestone with no date, or the date the open milestone already carries* |
+| `X fails drafts:lint or holds no text`, or `Wrote milestone X's description` | `gha:roll` | *Rewrite the description file the line names* |
+| `The checkout holds uncommitted changes` | `gha:attach` | *Commit or set aside the changes, or run from `worktrees/main`* |
+| `The checkout is at X rather than main's head Y` | `gha:attach` | *Run `git pull --ff-only` in a checkout of `main`* |
+| `X is published` | `gha:attach` | *Nothing, since the release is out and the next draft takes the data on the next release day* |
+| `mise run data:fetch:... failed` | `gha:attach` | *Read the failure line the fetch printed above it, such as a login to save again or a service to wait on* |
+| `mise run data:pack failed` | `gha:attach` | *Run the fetch each failure line names, since a directory holding no file would leave its tar partial* |
+| `mise run gha:attach failed` | `gha:roll` | *Read attach's own refusal above it* |
+| `X was published while the data were packed` | `gha:roll` | *Nothing beyond the rerun, which skips the data step and rolls the milestones over* |
+| `X lacks Y whole` | `gha:roll` | *Nothing beyond the rerun, whose attach deletes and uploads every tar again* |
+| `main moved from X to Y after the data were packed` | `gha:roll` | *Run `git pull --ff-only`, since a merge landed while the data were packed* |
+
+### The One-Time Logins
+
+The data step fetches from every source on the machine running the roll, so that machine holds each login below once, beside the `gh` login every release write already needs.
+
+| **Login** | **Saved By** | **Read By** |
+|---|---|---|
+| GitHub | `gh auth login`, holding the `repo` scope | *Every read and write the roll and attach send, and every seed* |
+| NASA Earthdata | `mise run data:login:earthdata` | *The SWOT Level 2 fetch* |
+| AVISO+ | `mise run data:login:aviso` | *The SWOT Level 3 fetch, for each pass no release carries* |
+
+NOAA's CO-OPS, the NERACOOS ERDDAP, PROJ's CDN, and NGL's server take no login.
+
+### A Midweek Refresh
+
+`mise run --yes gha:attach` runs the data step alone, once the user approves it, from the same kind of checkout the roll needs. It replaces the draft's tars with what the sources hold that day and records nothing else, so a run ahead of release day surfaces a failing fetch or upload early, and the roll on release day runs it again in any case.
+
+## The Release's Data
+
+Each weekly release carries one Zstandard tar for each source the analysis or a page reads, so a release's results stay paired with the readings behind them and a fresh clone seeds from the newest release carrying them before it asks any source. A release packs everything a fetch writes that a drawing on the site or a later analysis could read, and leaves out only what a fetch writes again from the packed files or what is not the project's to share.
+
+### The Tars
+
+| **Tar** | **Holds** | **Fetched By** |
+|---|---|---|
+| `coops.tar.zst` | *Each NOAA station's `manifest.json`, its months, and its recorded monthly means* | `mise run data:fetch:gauges` |
+| `erddap.tar.zst` | *Each other gauge's `manifest.json` and ranges* | `mise run data:fetch:gauges` |
+| `geoid.tar.zst` | *The GEOID18 grid beside its `manifest.json`* | `mise run data:fetch:geoid` |
+| `gnss.tar.zst` | *NGL's table of MIDAS velocities beside the `manifest.json` recording the day NGL wrote it* | `mise run data:fetch:gnss --refresh` |
+| `swot-expert.tar.zst` | *The Level 2 Expert file's `manifest.json` and every pass's part* | `mise run data:fetch:swot --yes` |
+| `swot-unsmoothed.tar.zst` | *The Level 2 Unsmoothed file's `manifest.json` and every pass's part, in numbered pieces* | `mise run data:fetch:swot --yes` |
+| `swot-l3-unsmoothed.tar.zst` | *The Level 3 Unsmoothed file's `manifest.json` and every pass's part, cut through AVISO's DAP2 service* | `mise run data:fetch:swot l3 --yes` |
+
+- `Pack` in `tidemark.storage.releases` declares each tar, its name, the command that fetches its files, and what one file counts as, and each record that fetches a source declares the `Pack` its files travel in and the `Credit` its tar opens on, which `holders` in `tidemark.cli.pack` gathers
+- The Level 3 parts hold only the lines and the pixels of a pass within reach of a gauge and the variables the tables read, which the project reads as a Value-Added Product, so the tar never carries a file as AVISO serves it, per `swot-data.md` → The AVISO License
+
+### Left Out of Every Tar
+
+| **Left Out** | **Because** |
+|---|---|
+| *Each SWOT file's `samples.parquet`* | Every SWOT fetch writes the table again from every part its directory holds, even where it fetches no pass, so a seeded clone rebuilds it, and the tables are the larger part of what the SWOT files hold |
+| *`data/provided/`* | It holds the stakeholder's files, which reach a clone by hand rather than through a fetch and are not the project's to share onward |
+| *`data/runs/`* | It holds the record of each run, which `tidemark run` computes again from the inputs the tars carry |
+| *`data/packs/`* | It holds the tars themselves |
+| *The station catalog, the pass schedule, and the example pass* | They ship with the package in git |
+
+### The Reach
+
+Each SWOT file keeps every pass within 50 km of a gauge, the default `reach_m` and `unsmoothed_reach_m` hold in `tidemark.pipeline.config`, the radius Vega-Gimenez and colleagues kept after testing radii out to 100 km. The tars therefore carry every sample a search radius up to that reach reads, and the reach stays where it is, since a narrower one would shrink the Unsmoothed and Level 3 tars only by changing what the analysis can read.
+
+### The Credits
+
+Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, naming the source, how the fetch cut its files, who produced them, the citation where the source publishes one, and each passage of the source's terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
+
+| **Tar** | **Terms Read At** | **Credited As** |
+|---|---|---|
+| `coops.tar.zst` | *The NOAA CO-OPS disclaimers page* | NOS's request for attribution, beside CO-OPS's caution on preliminary readings |
+| `erddap.tar.zst` | *The license each NERACOOS gauge dataset declares* | Free use and redistribution, not for legal use |
+| `geoid.tar.zst` | *PROJ's README for the grids it converted from NOAA's* | Public domain, produced by NGS |
+| `gnss.tar.zst` | *NGL's home page* | The citation NGL requests for its data products |
+| `swot-expert.tar.zst`, `swot-unsmoothed.tar.zst` | *NASA's data use policy* | CC0 with the product's citation and DOI |
+| `swot-l3-unsmoothed.tar.zst` | *The AVISO License* | The four items §3.1 requires, beside §3.2 quoted unmodified |
+
+### Packing the Tars
+
+- `tidemark pack` packs each file under its path below `data/`, in the order of those paths, with no time, owner, or group of its own and mode `0o644`, at zstd level 10 with long-distance matching over a 2^27-byte window, its frame closing on the checksum of its content, so the same files always pack into the same bytes and a seed detects a tar joined from two packs
+- A tar reaching the 2 GiB GitHub allows a [release file](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each filled to that size before the next opens, which is what lets `Pack.held` tell a whole set from one cut short
+- Before it writes any tar, `tidemark pack` removes every tar and piece an earlier pack left in `data/packs/`, so a piece past a shrinking count never reaches an upload
+
+### Seeding a Clone
+
+Where a fetch lacks something a release could hold, and except under `--refresh`, it first reads, through `gh release list` and then `gh release view` on each tag newest first, the newest release the repository has published that carries the tar it seeds from, passing over a release that carries none, as one published from the browser does, so such a release never forces a fetch from nothing.
+
+- A NOAA station takes each month it lacks wherever it holds no month, records another request, or is still operated with its newest reading from before the release was published, and the gauges the NERACOOS ERDDAP serves, whose whole series fetch in under a minute, stay out of the seed while their tar keeps each release paired with its readings
+- A SWOT file takes the part of each pass it lacks that began before the release was published, wherever its directory holds nothing yet or records the same fetch, and the Level 3 seed reads the release alone, needing no AVISO+ login
+- The GEOID18 grid and NGL's table are each taken where their directory does not keep the file, wherever the release's `manifest.json` records the same grid or a table from the same address
+- The seed downloads the tar, or each of its pieces once the one before is read, into a staging directory under `data/`, checks each against the SHA-256 digest GitHub lists for it, reads them as one stream, and moves each file into place with one rename, so a fetch stopped partway leaves nothing half written
+- A clone whose `gh` holds no login that reads the private repository prints why it seeded nothing and fetches every source whole
+
+### Main's Commit
+
+`🌊 Draft` cuts the draft with `main` as the place its tag will be written, and nothing in the data step changes that, so publishing writes the tag at `main`'s latest commit as it always has. The roll ties the tars to that commit inside its own run instead, in that attach refuses a checkout off `main`'s head, the roll records the head before attach runs, and it reads the head again right before it publishes, publishing nothing where a merge landed in between.
+
+ gh secret set AVISO_USERNAME --env aviso --repo nucapstone/tidemark
    gh secret set AVISO_PASSWORD --env aviso --repo nucapstone/tidemark
    ```
 

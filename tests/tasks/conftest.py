@@ -1,12 +1,13 @@
 """
-Defines the fixtures the task tests share, meaning `listed`, which answers
-the read of every page of a GitHub listing a task makes through `gh`,
-`load_task`, which imports a task script as a module, and `placed`, which
-puts a stand-in for a command a bash task runs ahead of the real one on
-the path.
+Defines the fixtures the task tests share, meaning `headed`, which answers
+each fetch of `main` and each read of the commit it heads, `listed`, which
+answers the read of every page of a GitHub listing a task makes through
+`gh`, `load_task`, which imports a task script as a module, and `placed`,
+which puts a stand-in for a command a bash task runs ahead of the real one
+on the path.
 """
 
-from common.tasks      import Lister, Placer, TaskLoader
+from common.tasks      import Header, Lister, Placer, TaskLoader
 from importlib.util    import module_from_spec, spec_from_file_location
 from json              import dumps
 from os                import pathsep
@@ -15,6 +16,31 @@ from pytest            import Config, MonkeyPatch, TempPathFactory, fixture
 from pytest_subprocess import FakeProcess
 from task_io           import GhCall
 from types             import ModuleType
+
+
+@fixture
+def headed(fp: FakeProcess) -> Header:
+    """
+    Answers each fetch of `main` from `origin` and each read of the commit
+    it heads through `fp`.
+
+    Returns:
+        A function registering a fetch and a read for each commit it is
+        given, the reads answering with those commits in turn.
+    """
+
+    def answer(*heads: str):
+        """
+        Registers a fetch and a read of `main`'s head for each of `heads`.
+        """
+        fp.register(
+            ["git", "fetch", "--quiet", "origin", "main"],
+            occurrences = len(heads)
+        )
+        for head in heads:
+            fp.register(["git", "rev-parse", "origin/main"], stdout=f"{head}\n")
+
+    return answer
 
 
 @fixture

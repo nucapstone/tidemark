@@ -9,15 +9,15 @@ task sends GitHub reads as a diff.
 
 from collections.abc   import Callable
 from common.hooks      import ROOT
-from common.tasks      import Lister, TaskLoader, transcribed
+from common.tasks      import HEAD, Header, Lister, TaskLoader, transcribed
 from json              import dumps
 from pathlib           import Path
-from pytest            import CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
+from pytest            import CaptureFixture, FixtureRequest, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from re                import escape
 from subprocess        import CalledProcessError, DEVNULL, run
 from syrupy.assertion  import SnapshotAssertion
-from task_io           import GhCall
+from task_io           import GhCall, ListedRelease
 from types             import ModuleType
 
 from tidemark.storage.releases import Pack, Release
@@ -32,21 +32,22 @@ NEXT          = {
     "number"      : 5,
     "title"       : "0.5"
 }
-RELEASED = {
+PUBLISHING = "put the week's data on 0.4.0 through gha:attach, then publish it"
+RELEASED   = {
     "description" : "The fourth release.\n",
     "due_on"      : "2026-10-15T00:00:00Z",
     "number"      : 4,
     "title"       : "0.4"
 }
-RUNS   = "https://github.com/nucapstone/tidemark/actions/runs"
-TARGET = "weekly"
+UNSMOOTHED = Pack.SWOT_UNSMOOTHED.asset
+WHOLE      = tuple(asset for asset in ATTACHED if asset != UNSMOOTHED)
 
 HELD    = {64: RELEASED, 99: None}
 RESUMED = {"milestones": (RELEASED, NEXT), "moved": (99,), "releases": (False,)}
 
 
 @fixture
-def answered(fp: FakeProcess, listed: Lister) -> Answerer:
+def answered(fp: FakeProcess, headed: Header, listed: Lister) -> Answerer:
     """
     Answers every command the rollover sends through `fp`, where the open
     issues and pull requests are `ITEMS`, each in the milestone `HELD` gives
@@ -64,53 +65,52 @@ def answered(fp: FakeProcess, listed: Lister) -> Answerer:
     def answer(
         *,
         attached   : tuple[str, ...]  = ATTACHED,
+        attaching  : int              = 0,
+        cut        : tuple[str, ...]  = (),
         due_on     : str              = "2026-10-22T00:00:00Z",
         full       : tuple[str, ...]  = (),
+        heads      : tuple[str, str]  = (HEAD, HEAD),
         milestones : tuple[dict, ...] = (RELEASED,),
         moved      : tuple[int, ...]  = (),
         releases   : tuple[bool, ...] = (True,),
-        watched    : int              = 0
+        reread     : tuple[bool, ...] | None = None
     ) -> list[str]:
         """
         Registers the answer to each read and each write the rollover sends,
-        each release given by whether it is a draft, writing its tag from
-        `TARGET`, and carrying the files `attached` names, each of `full`
-        holding as many bytes as a release file allows and every other one
-        byte, beside the `🌊 Data` run started on `TARGET` as run 42, whose
-        watch exits with `watched`.
+        the open milestones answered alike to the read ahead of `gha:attach`
+        and the read after it, and the releases answered as `releases` gives
+        them to the first and as `reread` gives them to the second, or alike
+        where it gives none, each release given by whether it is a draft and
+        carrying the files `attached` names, each of `full` holding as many
+        bytes as a release file allows and every other one byte, each of
+        `cut` left as `starter` by an upload cut short and every other one
+        `uploaded`, beside the run of `gha:attach` exiting with `attaching`
+        and the commits `heads` gives `main` before and after it.
         """
         sent = []
-        listed("milestones", list(milestones))
-        listed(
-            "releases",
-            [
-                {
-                    "assets"           : [
-                        {
-                            "name" : name,
-                            "size" : Release.largest if name in full else 1
-                        }
-                        for name in attached
-                    ],
-                    "draft"            : draft,
-                    "html_url"         : "u",
-                    "tag_name"         : "0.4.0",
-                    "target_commitish" : TARGET
-                }
-                for draft in releases
-            ]
-        )
-        fp.register(
-            [
-                "gh", "workflow", "run", "data.yml",
-                "--raw-field", "version=0.4.0", "--ref", TARGET
-            ],
-            stdout = f"{RUNS}/42\n"
-        )
-        fp.register(
-            ["gh", "run", "watch", "42", "--compact", "--exit-status"],
-            returncode = watched
-        )
+        for drafts in (releases, reread or releases):
+            listed("milestones", list(milestones))
+            listed(
+                "releases",
+                [
+                    {
+                        "assets"   : [
+                            {
+                                "name"  : name,
+                                "size"  : Release.largest if name in full else 1,
+                                "state" : "starter" if name in cut else "uploaded"
+                            }
+                            for name in attached
+                        ],
+                        "draft"    : draft,
+                        "html_url" : "u",
+                        "tag_name" : "0.4.0"
+                    }
+                    for draft in drafts
+                ]
+            )
+        headed(*heads)
+        fp.register(["mise", "run", "--yes", "gha:attach"], returncode=attaching)
         listed(
             "issues?state=open",
             [
@@ -220,7 +220,6 @@ def test_a_due_date_github_reads_as_another_day_stops_before_anything_moves(
     "sent, words",
     [
         param({}, [], id="sent"),
-        param({"attached": ()}, [], id="attaching"),
         param({}, ["--dry-run"], id="dry-run"),
         param({"releases": (False,)}, [], id="published"),
         param(RESUMED, [], id="opened"),
@@ -240,12 +239,12 @@ def test_the_rollover_sends_the_gh_commands_its_snapshot_holds(
     Asserts that the rollover sends exactly the commands its snapshot holds,
     one per line, each write beside the body it carries. The snapshots pin
     the reads of the open milestones, the releases, and the open issues and
-    pull requests, then the `🌊 Data` run started on the branch the draft
-    writes its tag from and watched where the draft lacks a tar, the draft
-    published, the milestone opened at noon UTC a week after the released
-    one's due date, each item moved into it by number, and the released
-    milestone closed by number, as well as a dry run's reads alone, a second
-    run that skips each step an earlier run took, whether it stopped after
+    pull requests, then the commit `main` heads, the run of `gha:attach`,
+    the draft read again and `main`'s head read again, the draft published,
+    the milestone opened at noon UTC a week after the released one's due
+    date, each item moved into it by number, and the released milestone
+    closed by number, as well as a dry run's reads alone, a second run
+    that skips each step an earlier run took, whether it stopped after
     publishing, after opening the next milestone and moving one item, or
     after moving every item, and the milestone `--next` names opened in
     place of the next minor release's.
@@ -430,7 +429,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             {},
             [],
             [
-                "publish 0.4.0", "open 0.5, due 2026-10-22, with {opening}",
+                PUBLISHING, "open 0.5, due 2026-10-22, with {opening}",
                 "move 2 open issues and pull requests into 0.5: #99, #64",
                 "close 0.4 with {closing}"
             ],
@@ -440,7 +439,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             {},
             ["--due", "2026-10-29"],
             [
-                "publish 0.4.0", "open 0.5, due 2026-10-29, with {opening}",
+                PUBLISHING, "open 0.5, due 2026-10-29, with {opening}",
                 "move 2 open issues and pull requests into 0.5: #99, #64",
                 "close 0.4 with {closing}"
             ],
@@ -450,7 +449,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             {"milestones": (RELEASED | {"due_on": None},)},
             ["--due", "2026-10-29"],
             [
-                "publish 0.4.0", "open 0.5, due 2026-10-29, with {opening}",
+                PUBLISHING, "open 0.5, due 2026-10-29, with {opening}",
                 "move 2 open issues and pull requests into 0.5: #99, #64",
                 "close 0.4 with {closing}"
             ],
@@ -466,59 +465,12 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             ],
             id = "resumed"
         ),
-        param(
-            {"attached": ATTACHED[:1]},
-            [],
-            [
-                "attach erddap.tar.zst, swot-expert.tar.zst, "
-                "swot-l3-unsmoothed.tar.zst, swot-unsmoothed.tar.zst to 0.4.0 through "
-                f"🌊 Data on {TARGET}, then publish 0.4.0",
-                "open 0.5, due 2026-10-22, with {opening}",
-                "move 2 open issues and pull requests into 0.5: #99, #64",
-                "close 0.4 with {closing}"
-            ],
-            id = "attaching"
-        ),
-        param(
-            {
-                "attached" : (
-                    *ATTACHED[:4],
-                    "swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2"
-                ),
-                "full"     : ("swot-unsmoothed.tar.zst.1",)
-            },
-            [],
-            [
-                "publish 0.4.0", "open 0.5, due 2026-10-22, with {opening}",
-                "move 2 open issues and pull requests into 0.5: #99, #64",
-                "close 0.4 with {closing}"
-            ],
-            id = "a tar in pieces"
-        ),
-        param(
-            {
-                "attached" : (
-                    *ATTACHED[:4],
-                    "swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2"
-                ),
-                "full"     : ("swot-unsmoothed.tar.zst.1", "swot-unsmoothed.tar.zst.2")
-            },
-            [],
-            [
-                "attach swot-unsmoothed.tar.zst to 0.4.0 through 🌊 Data on "
-                f"{TARGET}, then publish 0.4.0",
-                "open 0.5, due 2026-10-22, with {opening}",
-                "move 2 open issues and pull requests into 0.5: #99, #64",
-                "close 0.4 with {closing}"
-            ],
-            id = "a tar missing its last piece"
-        ),
         *(
             param(
                 {},
                 ["--next", given],
                 [
-                    "publish 0.4.0", "open 1.0, due 2026-10-22, with {opening}",
+                    PUBLISHING, "open 1.0, due 2026-10-22, with {opening}",
                     "move 2 open issues and pull requests into 1.0: #99, #64",
                     "close 0.4 with {closing}"
                 ],
@@ -530,7 +482,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             {},
             ["--next", "0.10"],
             [
-                "publish 0.4.0", "open 0.10, due 2026-10-22, with {opening}",
+                PUBLISHING, "open 0.10, due 2026-10-22, with {opening}",
                 "move 2 open issues and pull requests into 0.10: #99, #64",
                 "close 0.4 with {closing}"
             ],
@@ -540,7 +492,7 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             {},
             ["--next", "0.4.1"],
             [
-                "publish 0.4.0", "open 0.4.1, due 2026-10-22, with {opening}",
+                PUBLISHING, "open 0.4.1, due 2026-10-22, with {opening}",
                 "move 2 open issues and pull requests into 0.4.1: #99, #64",
                 "close 0.4 with {closing}"
             ],
@@ -590,6 +542,41 @@ def test_the_plan_names_each_change_the_rollover_sends(
 
 
 @mark.parametrize(
+    "draft, missing",
+    [
+        param(None, ATTACHED, id="no draft"),
+        param({}, (), id="every tar uploaded"),
+        param({"gnss.tar.zst": "starter"}, ("gnss.tar.zst",), id="an upload cut short")
+    ]
+)
+def test_the_shipment_names_each_tar_its_draft_lacks_whole(
+    draft   : dict[str, str] | None,
+    missing : tuple[str, ...],
+    roll    : ModuleType
+):
+    """
+    Asserts that the shipment names every tar where no draft remains, none
+    where the draft carries each tar uploaded, and the tar an upload cut
+    short left as `starter`.
+    """
+    shipment = roll.Shipment(
+        draft = None if draft is None else ListedRelease(
+            assets = [
+                {"name": name, "size": 1, "state": draft.get(name, "uploaded")}
+                for name in ATTACHED
+            ],
+            draft    = True,
+            html_url = "u",
+            tag_name = "0.4.0"
+        ),
+        milestones = [],
+        released   = roll.Milestone.model_validate(RELEASED)
+    )
+
+    assert tuple(shipment.missing) == missing
+
+
+@mark.parametrize(
     "title, version, successor",
     [
         param("0.4", "0.4.0", "0.5", id="minor"),
@@ -612,32 +599,6 @@ def test_a_milestone_names_the_release_it_ships_and_the_next_minor_line(
     milestone = roll.Milestone.model_validate(RELEASED | {"title": title})
 
     assert (milestone.version, milestone.successor) == (version, successor)
-
-
-def test_github_naming_no_data_run_stops_before_publishing(
-    answered     : Answerer,
-    descriptions : dict[str, Path],
-    fp           : FakeProcess,
-    roll         : ModuleType
-):
-    """
-    Asserts that where GitHub names no run of `🌊 Data` for the dispatch,
-    the rollover stops before it watches anything or publishes the draft.
-    The empty answer is registered before the defaults, so it is the first
-    answer the task reads.
-    """
-    fp.register(
-        [
-            "gh", "workflow", "run", "data.yml",
-            "--raw-field", "version=0.4.0", "--ref", TARGET
-        ]
-    )
-    answered(attached=())
-
-    with raises(SystemExit, match="GitHub named no run of 🌊 Data"):
-        roll.main(**descriptions)
-
-    assert not writes(fp.calls)
 
 
 @mark.parametrize(
@@ -671,11 +632,10 @@ def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
         "releases",
         [
             {
-                "assets"           : [{"name": name, "size": 1} for name in ATTACHED],
-                "draft"            : True,
-                "html_url"         : "u",
-                "tag_name"         : version,
-                "target_commitish" : "main"
+                "draft"    : True,
+                "html_url" : "u",
+                "tag_name" : version,
+                "assets"   : []
             }
         ]
     )
@@ -683,7 +643,9 @@ def test_the_released_milestone_is_the_open_one_of_the_lowest_version(
 
     rolled("--dry-run")
 
-    assert capsys.readouterr().out.splitlines()[0] == f"publish {version}"
+    assert capsys.readouterr().out.splitlines()[0] == (
+        f"put the week's data on {version} through gha:attach, then publish it"
+    )
 
 
 @mark.usefixtures("sent")
@@ -711,50 +673,110 @@ def test_each_finding_a_description_fails_on_is_printed(
 
 
 @mark.parametrize(
-    "answered_with, published",
+    "state",
     [
-        param(True, True, id="yes"),
-        param(False, False, id="no"),
-        param(EOFError(), False, id="no terminal")
+        param({}, id="whole"),
+        param(
+            {
+                "attached" : (*WHOLE, f"{UNSMOOTHED}.1", f"{UNSMOOTHED}.2"),
+                "full"     : (f"{UNSMOOTHED}.1",)
+            },
+            id = "in pieces"
+        )
     ]
 )
-def test_a_failed_data_run_publishes_the_draft_without_its_tars_only_on_a_yes(
-    answered      : Answerer,
-    answered_with : bool | EOFError,
-    descriptions  : dict[str, Path],
-    fp            : FakeProcess,
-    monkeypatch   : MonkeyPatch,
-    published     : bool,
-    roll          : ModuleType
+def test_the_rollover_publishes_a_draft_holding_every_tar_from_mains_head(
+    answered : Answerer,
+    fp       : FakeProcess,
+    rolled   : Roller,
+    state    : dict
 ):
     """
-    Asserts that where the `🌊 Data` run fails, the rollover asks whether
-    to publish the draft without the tars it lacks, publishing and going
-    on only on a yes, and otherwise stopping before anything is published,
-    where no terminal answers as much as on a no.
+    Asserts that the rollover publishes the draft once `gha:attach` leaves
+    it holding every tar a `Pack` names, whole or in pieces each holding as
+    many bytes as a release file allows but the last, and `main` heads the
+    same commit after the run as before it.
     """
-    def ask(prompt: str, *, default: bool) -> bool:
-        """
-        Answers the prompt as the case names, or raises what it names, once
-        the prompt is found to answer no on an empty reply.
-        """
-        assert default is False
-        if isinstance(answered_with, EOFError):
-            raise answered_with
-        return answered_with
+    answered(**state)
 
-    answered(attached=(), watched=1)
-    monkeypatch.setattr(roll.Confirm, "ask", ask)
+    rolled()
 
-    if published:
-        roll.main(**descriptions)
-    else:
-        with raises(SystemExit, match=f"The 🌊 Data run at {RUNS}/42 failed"):
-            roll.main(**descriptions)
+    assert ["gh", "release", "edit", "0.4.0", "--draft=false"] in fp.calls
 
-    assert ([
-        "gh", "release", "edit", "0.4.0", "--draft=false"
-    ] in fp.calls) is published
+
+@mark.parametrize(
+    "state, refusal",
+    [
+        param({"attaching": 1}, "mise run gha:attach failed", id="attach failing"),
+        param(
+            {"reread": (False,)},
+            "0.4.0 was published while the data were packed",
+            id = "published meanwhile"
+        ),
+        param(
+            {"attached": ATTACHED[1:]},
+            "0.4.0 lacks coops.tar.zst whole",
+            id = "a tar missing"
+        ),
+        param(
+            {"cut": ("coops.tar.zst", "gnss.tar.zst")},
+            "0.4.0 lacks coops.tar.zst, gnss.tar.zst whole",
+            id = "an upload cut short"
+        ),
+        param(
+            {
+                "attached" : (*WHOLE, f"{UNSMOOTHED}.1", f"{UNSMOOTHED}.2"),
+                "full"     : (f"{UNSMOOTHED}.1", f"{UNSMOOTHED}.2")
+            },
+            f"0.4.0 lacks {UNSMOOTHED} whole",
+            id = "a tar missing its last piece"
+        ),
+        param(
+            {
+                "attached" : (
+                    *WHOLE,
+                    f"{UNSMOOTHED}.1",
+                    f"{UNSMOOTHED}.2",
+                    f"{UNSMOOTHED}.3"
+                ),
+                "full"     : (f"{UNSMOOTHED}.1",)
+            },
+            f"0.4.0 lacks {UNSMOOTHED} whole",
+            id = "a short piece ahead of the last"
+        ),
+        param(
+            {"heads": (HEAD, "0b1d2e3f")},
+            f"main moved from {HEAD} to 0b1d2e3f after the data were packed",
+            id = "main moved"
+        )
+    ]
+)
+def test_the_rollover_publishes_nothing_until_the_draft_holds_every_tar_from_mains_head(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    fp           : FakeProcess,
+    refusal      : str,
+    rolled       : Roller,
+    state        : dict
+):
+    """
+    Asserts that the rollover stops before it publishes or writes anything
+    else where `gha:attach` fails, the release is published while it runs,
+    the draft then lacks a tar whole, as one missing, one an upload cut
+    short, or one whose pieces end on a full piece or hold a short piece
+    ahead of the last, or `main` heads another commit after the run than
+    before it, naming the command to run again.
+    """
+    answered(**state)
+
+    with raises(SystemExit, match=refusal) as stopped:
+        rolled()
+
+    assert (
+        f"Run mise run gha:roll -- --closing={descriptions['closing']} "
+        f"--opening={descriptions['opening']} --due=2026-10-22 --next=0.5 again"
+    ) in str(stopped.value)
+    assert not writes(fp.calls)
 
 
 def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
