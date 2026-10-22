@@ -2230,6 +2230,65 @@ def test_a_usgs_location_recording_no_gage_height_series_fetches_nothing(
     assert session.calls == []
 
 
+def test_a_usgs_refresh_stopping_partway_keeps_the_ranges_held(
+    answering : Answering,
+    gardiner  : Callable[..., UsgsSeries]
+):
+    """
+    Asserts that a fetch under `refresh` that the API's refusal stops keeps
+    every range the gauge held, so a refresh cut off partway leaves the
+    gauge with the readings it had.
+    """
+    reading = (
+        "2025-06-01T00:00:00+00:00", 3.0, "Provisional",
+        None, "2025-06-01T00:08:00+00:00"
+    )
+    held = fetched_once(answering, gardiner, reading).ranges.held
+    answering(UsgsTimeSeries, usgs_series("2025-06-01T00:00:00+00:00"))
+    answering(UsgsPage, Answered(status_code=400, text="Bad Request"))
+    series = gardiner()
+
+    with raises(HTTPError):
+        series.fetch(refresh=True)
+
+    assert held
+    assert series.ranges.held == held
+
+
+@mark.parametrize(
+    "added, word, status",
+    [(0, "Found", Status.UNCHANGED), (3, "Fetched", Status.FINISHED)],
+    ids = ["nothing new", "readings added"]
+)
+def test_a_fetch_names_what_it_did_and_the_row_it_lands_as(
+    added  : int,
+    bath   : ErddapSeries,
+    status : Status,
+    word   : str
+):
+    """
+    Asserts that a fetch names itself `Fetched` where it added a reading and
+    `Found` where the series held every reading already, each in its kind's
+    color, and lands as a ledger row naming the gauge, the readings added,
+    and the days of the first and the newest reading held, opening the
+    gauge's own folder.
+    """
+    fetched = Fetch(
+        added     = added,
+        directory = bath.directory,
+        extent    = Extent(first=utc(2025, 6, 1), last=utc(2025, 6, 3), rows=3),
+        station   = bath.station
+    )
+
+    assert (fetched.word, fetched.status) == (word, status)
+    assert fetched.item == Item(
+        count = added,
+        label = "Hohonu_tide_Bath_ME",
+        link  = bath.directory,
+        rest  = ("2025-06-01", "2025-06-03")
+    )
+
+
 def test_a_usgs_rerun_asks_for_every_reading_modified_since_the_newest_held(
     answering    : Answering,
     frozen       : datetime,
@@ -2291,40 +2350,6 @@ def test_a_usgs_rerun_asks_for_every_reading_modified_since_the_newest_held(
         (utc(2025, 6, 1, 0, 6), 3.2, True, ["FORCEINTERPOLATION"]),
         (utc(2025, 6, 10, 23, 54), 4.0, False, None)
     ]
-
-
-@mark.parametrize(
-    "added, word, status",
-    [(0, "Found", Status.UNCHANGED), (3, "Fetched", Status.FINISHED)],
-    ids = ["nothing new", "readings added"]
-)
-def test_a_fetch_names_what_it_did_and_the_row_it_lands_as(
-    added  : int,
-    bath   : ErddapSeries,
-    status : Status,
-    word   : str
-):
-    """
-    Asserts that a fetch names itself `Fetched` where it added a reading and
-    `Found` where the series held every reading already, each in its kind's
-    color, and lands as a ledger row naming the gauge, the readings added,
-    and the days of the first and the newest reading held, opening the
-    gauge's own folder.
-    """
-    fetched = Fetch(
-        added     = added,
-        directory = bath.directory,
-        extent    = Extent(first=utc(2025, 6, 1), last=utc(2025, 6, 3), rows=3),
-        station   = bath.station
-    )
-
-    assert (fetched.word, fetched.status) == (word, status)
-    assert fetched.item == Item(
-        count = added,
-        label = "Hohonu_tide_Bath_ME",
-        link  = bath.directory,
-        rest  = ("2025-06-01", "2025-06-03")
-    )
 
 
 def test_a_usgs_rerun_finding_no_modified_reading_saves_nothing_and_says_so(

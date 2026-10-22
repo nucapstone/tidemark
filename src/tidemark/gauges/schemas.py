@@ -666,14 +666,17 @@ class UsgsFetched(Fetched):
     when the limit resets. The API also leaves a request unanswered past the
     session's timeout, cuts its answer off partway, or drops the connection,
     whatever the size of the answer and however many requests are in flight,
-    so such a request is sent again after a wait that starts at 2 s and
-    doubles, lengthened by up to 2 s drawn at random and never longer than
-    30 s, four times at most.
+    so `answered` alone sends such a request again, after a wait that starts
+    at 2 s and doubles, lengthened by up to 2 s drawn at random and never
+    longer than 30 s, four times at most, and `retries` sends none of them
+    again itself.
     """
 
     # `gauged` is the parameter code USGS files gage height under, in feet.
     gauged  : ClassVar[str]   = "00065"
     retries : ClassVar[Retry] = Fetched.retries.new(
+        connect          = False,
+        read             = False,
         status_forcelist = set(Fetched.retries.status_forcelist) - {429}
     )
     service: ClassVar[str] = "https://api.waterdata.usgs.gov/ogcapi/v1/collections"

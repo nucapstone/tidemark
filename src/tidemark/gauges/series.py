@@ -1138,16 +1138,13 @@ class UsgsSeries(Series):
 
     def whole(self, now: datetime) -> Fetch:
         """
-        Replaces every range the gauge holds with its whole record up to
-        `now`, from the first reading its series' metadata names, one window
-        of at most 1,100 days at a time, keeping each window as a range of
-        its own only once every window has landed, so a fetch that stops
-        partway leaves no range and the next one fetches the whole record
-        again.
+        Replaces every range the gauge holds with its whole record up
+        to `now`, from the first reading its series' metadata names, one
+        window of at most 1,100 days at a time, removing the ranges held and
+        keeping each window as a range of its own only once every window has
+        landed, so a fetch that stops partway leaves the ranges the gauge
+        held as they were.
         """
-        for held in self.ranges.files:
-            held.unlink()
-
         windows = Range.spanning(
             end     = now,
             longest = timedelta(days=1100),
@@ -1156,5 +1153,8 @@ class UsgsSeries(Series):
 
         for window in windows:
             self.request.save(self.ranges.unfinished(window), time=window.interval)
+
+        for held in self.ranges.files:
+            held.unlink()
 
         return self.counted(sum(map(self.ranges.keep, windows)))

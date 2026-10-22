@@ -112,12 +112,12 @@ Each USGS gauge's series comes from the [USGS Water Data API](https://api.waterd
 | Every other | *Every reading USGS modified after the newest modification the gauge holds, across the whole record, kept as one range* |
 
 - A range keeps each reading's `last_modified`, and where two ranges hold one instant the series reads the reading USGS modified last, so a revision reaches the series without rewriting the range that held it.
-- A whole fetch that stops partway keeps no window, so the next fetch asks for the whole record again.
+- A whole fetch that stops partway keeps no window and leaves every range the gauge held in place, so a gauge holding none asks for its whole record again on the next fetch.
 - A reading USGS removes returns no modification, so it stays as held until a fetch under `--refresh` reads the whole record again.
 
 ### USGS Request Limits
 
-The API accepts a limited number of requests an hour from a caller sending no API key and refuses the rest with a `429` whose `Retry-After` header names the seconds until the limit resets, which can run to an hour, so the fetch sends no such request again and fails the gauge, naming when to rerun. The API also leaves a request unanswered past the session's timeout, cuts its answer off partway, or drops the connection, on about a fifth to a quarter of the pages a whole fetch asks for whatever the page size or the number in flight. Such a page is sent again from its own address after a wait that starts at 2 seconds and doubles, lengthened by up to 2 seconds drawn at random and never longer than 30 seconds, four times at most. A fetch runs two USGS gauges at a time, which keeps the pages sent again inside the hourly limit.
+The API accepts a limited number of requests an hour from a caller sending no API key and refuses the rest with a `429` whose `Retry-After` header names the seconds until the limit resets, which can run to an hour, so the fetch sends no such request again and fails the gauge, naming when to rerun. The API also leaves a request unanswered past the session's timeout, cuts its answer off partway, or drops the connection, on about a fifth to a quarter of the pages a whole fetch asks for whatever the page size or the number in flight. Such a page is sent again from its own address after a wait that starts at 2 seconds and doubles, lengthened by up to 2 seconds drawn at random and never longer than 30 seconds, four times at most, and by that retry alone. A fetch runs two USGS gauges at a time, which keeps the pages sent again inside the hourly limit.
 
 ## The Stakeholder's Series
 

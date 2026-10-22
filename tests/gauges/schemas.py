@@ -1237,7 +1237,8 @@ def test_the_usgs_session_leaves_the_429_out_of_the_statuses_it_retries():
     Asserts that the session a USGS request goes through names this project
     in its `User-Agent` as every record's does, and retries every status the
     shared session retries but the 429, which would otherwise wait out the
-    whole `Retry-After` the API names.
+    whole `Retry-After` the API names, and sends no unanswered or dropped
+    request again itself, since `answered` already does.
     """
     session = UsgsFetched.opened.__wrapped__(1)
     retries = session.get_adapter(UsgsFetched.service).max_retries
@@ -1245,6 +1246,8 @@ def test_the_usgs_session_leaves_the_429_out_of_the_statuses_it_retries():
     assert set(retries.status_forcelist) == set(
         Fetched.retries.status_forcelist
     ) - {429}
+    assert retries.connect is False
+    assert retries.read is False
     assert session.headers["User-Agent"] == Fetched.built(
         Fetched.retries
     ).headers["User-Agent"]
