@@ -531,7 +531,8 @@ def main(
         opening   = opening,
         successor = successor
     )
-    print(rollover.plan)
+    # A pipe holds the plan back past the commands the run starts unless it is flushed.
+    print(rollover.plan, flush=True)
     if not dry_run:
         rollover.apply()
 

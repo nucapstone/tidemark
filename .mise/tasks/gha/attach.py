@@ -58,10 +58,11 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
 
         packed = {path.name: path for path in Store().packs.iterdir()}
 
+        # Each line is flushed so a pipe holds it in order beside what `gh` prints.
         for pack in Pack:
             for name in pack.matching(self.draft.attached):
                 GhCall.of("release", "delete-asset", version, name, "--yes").call()
-                print(f"deleted {name} from {version}")
+                print(f"deleted {name} from {version}", flush=True)
 
             files = pack.pieces(packed)
             GhCall.of(
@@ -70,7 +71,7 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
                 version,
                 *(str(packed[name]) for name in files)
             ).call()
-            print(f"attached {', '.join(files)} to {version}")
+            print(f"attached {', '.join(files)} to {version}", flush=True)
 
     @classmethod
     def read(cls) -> Self:

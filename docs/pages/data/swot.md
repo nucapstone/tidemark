@@ -55,7 +55,7 @@ The fetch logs in from any of the three places [Save the Earthdata Login](../rep
 
 ### Seeding From a Release
 
-Each weekly release carries one tar of each file's directory, the two Level 2 files and the Level 3 file, holding its passes and its `manifest.json` but not its samples table, which every fetch writes again from the passes, as [The Weekly Release](index.md#the-weekly-release) sets out. The three come to about 3.9 GB, most of it the Unsmoothed tar, which takes two pieces.
+Each weekly release carries one tar of each file's directory, the two Level 2 files and the Level 3 file, holding its passes and its `manifest.json` but not its samples table, which every fetch writes again from the passes, as [The Weekly Release](index.md#the-weekly-release) sets out. The three come to about 3.5 GB, most of it the Unsmoothed tar, which takes two pieces.
 
 - Where a file's directory holds nothing yet or records the same fetch and lacks a pass that began before the newest release carrying that file's tar was published, the fetch first moves in the part that file's tar holds of it, so a fresh clone requests only the passes the release lacks.
 - The seed downloads the tar, or each of its pieces once the one before is read, checks each against the SHA-256 digest GitHub lists for it, and names how many passes it seeded from which release.
