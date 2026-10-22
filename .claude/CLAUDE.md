@@ -395,15 +395,16 @@ Each worktree is the repository:
 │   │                             that a hook.sh from another checkout calls and the hooks:sweep
 │   │                             task /cleanup runs
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
-│   └── tasks/                    data/ (browse · catalog · clean · fetch/ (gauges · geoid · gnss ·
-│                                 swot) · login/ (aviso · earthdata) · pack · schedule), docs/
-│                                 (render), gha/ (attach · cut · lint · place · prune · reuse ·
-│                                 roll · summarize · sweep · sync/ (labels · rulesets), beside
-│                                 task_io.py, holding the input and output the GitHub tasks share),
-│                                 lock/ (check · lift · sync), py/ (collect · cover · format · lint
-│                                 · test), repo/ (audit · bump · tally · verify), site/ (build ·
-│                                 cover · draw · install · linkcheck · lint · proof · scour · serve
-│                                 · test · typecheck · weigh), workspace/ (link)
+│   └── tasks/                    data/ (browse · catalog · clean · excerpt · fetch/ (gauges ·
+│                                 geoid · gnss · swot) · login/ (aviso · earthdata) · pack ·
+│                                 schedule), docs/ (render), gha/ (attach · cut · lint · place ·
+│                                 prune · reuse · roll · summarize · sweep · sync/ (labels ·
+│                                 rulesets), beside task_io.py, holding the input and output the
+│                                 GitHub tasks share), lock/ (check · lift · sync), py/ (collect ·
+│                                 cover · format · lint · test), repo/ (audit · bump · tally ·
+│                                 verify), site/ (build · cover · draw · install · linkcheck · lint
+│                                 · proof · scour · serve · test · typecheck · weigh), workspace/
+│                                 (link)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             data.yml (🌊 Data), pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -543,6 +544,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:browse` | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, with the settings and the revision of the code that computed each run, forwarding flags such as `--port` and stopping with a message when no run is recorded yet |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
+| | `data:excerpt` | `tidemark excerpt`, which copies the samples within 10 km of the Bar Harbor gauge on Level 2 pass 520 of cycle 11 from the Unsmoothed table under `data/swot/` into `src/tidemark/swot/example.parquet`, the pass the widget on the heights page draws, and under `-- --check` reports whether a copy differs from it without writing |
 | | `data:fetch:gauges` | `tidemark fetch gauges`, which fetches what each gauge's water level series lacks into `data/gauges/`, from its first reading to now, a NOAA station's first seeded with each month it lacks from the newest release the repository has published, then from NOAA's CO-OPS Data API a month at a time on its station datum, every month of every station at once, each refused request sent again once its host reopens, at the pace that host's refusals set, first naming about how long those months take where a station holds none, records another request, or is still operated with its newest reading more than a week old, or under `--refresh`, and every other gauge's from the NERACOOS ERDDAP, in one directory per gauge holding a file per range fetched, where naming gauges after `--` fetches those alone and `-- --refresh` fetches each whole series again |
 | | `data:fetch:geoid` | `tidemark fetch geoid`, which downloads the GEOID18 grid NGS publishes, as PROJ's CDN serves it, into `data/geoid/` where that directory does not hold it yet, keeping it only once its SHA-256 digest matches the one PROJ's catalog records |
 | | `data:fetch:gnss` | `tidemark fetch gnss`, which downloads the Nevada Geodetic Laboratory's table of MIDAS velocities in the IGS20 frame into `data/gnss/` where that directory does not hold it yet, recording the day NGL wrote it, and under `-- --refresh` replaces it with NGL's newest |

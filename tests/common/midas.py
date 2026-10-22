@@ -1,7 +1,10 @@
 """
-Writes `line`, one line of NGL's table of MIDAS velocities, shared by the
-tests of `MidasTable` and of `tidemark fetch gnss`.
+Writes `line`, one line of NGL's table of MIDAS velocities, and `written`,
+the table those lines make, shared by the tests of `MidasTable`, of
+`tidemark fetch gnss`, and of the steps that convert each pass's height.
 """
+
+from tidemark.geodesy.motion import MidasTable
 
 
 def line(
@@ -28,3 +31,19 @@ def line(
     columns[25] = f"{longitude}"
 
     return "  ".join(columns)
+
+
+def written(*lines: str) -> MidasTable:
+    """
+    Writes `lines`, each one line of NGL's table, as the table under
+    `data/gnss/` of whichever data root the store points at.
+
+    Returns:
+        The request naming that table.
+    """
+    table = MidasTable()
+
+    table.directory.mkdir(parents=True)
+    table.path.write_text("".join(f"{each}\n" for each in lines), encoding="utf-8")
+
+    return table

@@ -37,11 +37,11 @@ from tidemark.geodesy.motion     import MidasTable
 from tidemark.identity.logs      import pool
 from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented, indented
 from tidemark.identity.terminal  import relative
-from tidemark.pipeline.config    import Variant
+from tidemark.pipeline.config    import Level, Variant
 from tidemark.storage.releases   import Pack, Seeded
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
-from tidemark.swot.schemas       import Granule, Level, Listing, Parts, Subset, Tally
+from tidemark.swot.schemas       import Granule, Listing, Parts, Subset, Tally
 
 ASKED_FROM = 1
 """

@@ -10,10 +10,13 @@ ends before it starts.
 
 from datetime          import UTC, date, datetime, time, timedelta
 from enum              import StrEnum, auto, nonmember
+from numpy             import isfinite, nan, nanmedian, ndarray, where
+from numpy.random      import Generator, default_rng
 from polars            import Expr, String, col
 from pydantic          import AfterValidator, Field, StringConstraints, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
+from scipy.stats               import median_abs_deviation
 from typing import Annotated, NamedTuple, Self
 
 from tidemark.storage.store import Store
@@ -28,6 +31,7 @@ type Latitude  = Annotated[float, Field(ge=-90, le=90)]
 type Longitude = Annotated[float, Field(ge=-180, le=180)]
 type Meters    = Annotated[int, Field(ge=0)]
 type Names     = Annotated[list[Identifier], AfterValidator(ordered)]
+type Surfaces  = Annotated[list[Surface], AfterValidator(ordered)]
 
 
 class Quality(StrEnum):
@@ -46,6 +50,15 @@ class Quality(StrEnum):
     DEGRADED = auto()
     GOOD     = auto()
     SUSPECT  = auto()
+
+    @property
+    def admitted(self) -> list[Quality]:
+        """
+        Lists the bands a selection reading this band keeps, meaning this
+        band and every band JPL D-56407 ranks above it, from good down to
+        bad.
+        """
+        return (ranked := Quality.ranked())[: ranked.index(self) + 1]
 
     @property
     def meaning(self) -> str:
@@ -168,6 +181,91 @@ class Span(NamedTuple("Span", [("start", date), ("end", date)])):
         return self
 
 
+class Height(StrEnum):
+    """
+    Names the sea surface height a selection reads from a Level 2 file, each
+    member spelled as the variable JPL D-56407 names.
+
+    JPL D-56407 corrects `ssh_karin` for the wet troposphere with the
+    satellite's radiometer and `ssh_karin_2` with a weather model, which
+    leaves `ssh_karin_2` free of the voids the radiometer leaves near land
+    (§4.1.3). Hay and colleagues read `ssh_karin_2` beside the coast for
+    that reason.
+    """
+
+    SSH_KARIN   = auto()
+    SSH_KARIN_2 = auto()
+
+    @property
+    def band(self) -> str:
+        """
+        Names the column of a samples table holding the quality band of
+        the height.
+        """
+        return f"{self}_quality"
+
+
+class Level(StrEnum):
+    """
+    Names a level of SWOT product, `L2` for PO.DAAC's Level 2 low rate sea
+    surface height and `L3` for AVISO's Level 3 Unsmoothed product, each
+    reached with a login of its own.
+    """
+
+    L2 = "l2"
+    L3 = "l3"
+
+
+class Reduction(StrEnum):
+    """
+    Names how the samples of one pass at one gauge reduce to one height,
+    each member marking the samples it keeps through `kept` and taking their
+    median through `center`.
+
+    Lichtman and colleagues, Rong and colleagues, and Vega-Gimenez and
+    colleagues each take the median of the samples around a gauge on a pass.
+    `CLIPPED` first drops every sample further than two standard deviations
+    from that median, reading the standard deviation through `deviation`, as
+    Bazzi and colleagues filtered each acquisition before comparing it with
+    a gauge.
+    """
+
+    CLIPPED = auto()
+    MEDIAN  = auto()
+
+    def center(self, heights: ndarray) -> ndarray:
+        """
+        Takes the median along the last axis of the heights `kept` keeps.
+        """
+        return nanmedian(where(self.kept(heights), heights, nan), axis=-1)
+
+    @staticmethod
+    def deviation(heights: ndarray) -> ndarray:
+        """
+        Reads the standard deviation of the heights along the last axis as
+        their median absolute deviation scaled by 1/Φ⁻¹(3/4), about 1.4826,
+        the scaling Bazzi and colleagues apply and scipy names `normal`,
+        which equals the standard deviation of normally distributed heights
+        while one outlier barely moves it.
+        """
+        return median_abs_deviation(heights, axis=-1, nan_policy="omit", scale="normal")
+
+    def kept(self, heights: ndarray) -> ndarray:
+        """
+        Marks each height along the last axis the reduction keeps, meaning
+        every height that holds a value, and for `CLIPPED` only those within
+        two standard deviations of their median.
+        """
+        held = isfinite(heights)
+
+        if self is Reduction.MEDIAN:
+            return held
+
+        middle = nanmedian(heights, axis=-1, keepdims=True)
+
+        return held & (abs(heights - middle) <= 2 * self.deviation(heights)[..., None])
+
+
 class Reference(StrEnum):
     """
     Names a height reference, whose `meaning` states the surface each one
@@ -176,6 +274,15 @@ class Reference(StrEnum):
 
     ELLIPSOID = auto()
     NAVD88    = auto()
+
+    @property
+    def column(self) -> str:
+        """
+        Names the column holding a height on the surface the reference
+        names, in the samples a pass reduces from and in the heights table
+        alike.
+        """
+        return f"height_{self}"
 
     @property
     def meaning(self) -> str:
@@ -191,6 +298,64 @@ class Reference(StrEnum):
             case Reference.NAVD88: return (
                 "NAVD 88, the datum every gauge series uses but Bar Harbor's."
             )
+
+    @property
+    def terms(self) -> tuple[str, ...]:
+        """
+        Names the columns of a sample, beside its height, for which the
+        heights table records the median over the samples a pass keeps,
+        meaning the height above the ellipsoid a conversion to NAVD 88
+        starts from and what each of its steps adds, and none on the
+        ellipsoid itself.
+        """
+        match self:
+            case Reference.ELLIPSOID: return ()
+            case Reference.NAVD88: return (
+                "frame_shift", "geoid_height", "height_ellipsoid"
+            )
+
+
+class Surface(StrEnum):
+    """
+    Names a surface type JPL D-56407 gives a sample through
+    `ancillary_surface_classification_flag`, read from a map built from
+    MODIS and GlobCover, each member spelled as the flag's `flag_meanings`
+    spell it.
+    """
+
+    AQUATIC_VEGETATION   = auto()
+    CONTINENTAL_ICE_SNOW = auto()
+    CONTINENTAL_WATER    = auto()
+    FLOATING_ICE         = auto()
+    LAND                 = auto()
+    OPEN_OCEAN           = auto()
+    SALTED_BASIN         = auto()
+
+
+class Uncertainty(StrEnum):
+    """
+    Names a way of stating the uncertainty of the height a pass gives at a
+    gauge, each written to the column `column` names.
+
+    JPL D-56407 oversamples the Unsmoothed file, so each pixel of 250
+    meters is a quarter of the resolution cell of 500 meters, and averaging
+    N pixels reduces the random error by about √(N/4) rather than √N
+    (§4.1.3), which every member reads as the count of independent samples.
+    `BOOTSTRAP` resamples the kept samples, `ANALYTIC` reads the spread of
+    the kept samples in closed form, and `SWOT` reads the random error the
+    product states for each sample, which Level 3 does not carry.
+    """
+
+    ANALYTIC  = auto()
+    BOOTSTRAP = auto()
+    SWOT      = auto()
+
+    @property
+    def column(self) -> str:
+        """
+        Names the column of the heights table holding this uncertainty.
+        """
+        return f"uncertainty_{self}"
 
 
 class Variant(StrEnum):
@@ -337,9 +502,27 @@ class PipelineConfig(
     leaves the rate unbiased.
     """
 
+    height: Height = Height.SSH_KARIN_2
+    """
+    The sea surface height a selection reads from a Level 2 file, by
+    default `ssh_karin_2`, whose weather model leaves no void where the
+    radiometer reads land, the height Hay and colleagues read beside the
+    coast.
+    """
+
     min_coast_distance_m: Meters = 0
     """
     A distance in meters from the nearest coast, zero by default.
+    """
+
+    min_samples: Annotated[int, Field(ge=2)] = 5
+    """
+    The fewest usable samples a level keeps of one pass at one gauge for
+    that pass to give a height, by default 5 and at least 2, since one
+    sample has no spread, which `scipy.stats.bootstrap` refuses, and two or
+    three give an unstable one. A pass whose Level 3
+    samples fall short takes its Level 2 samples, and one whose Level 2
+    samples fall short as well gives no height.
     """
 
     quality_flag: Quality = Quality.GOOD
@@ -363,10 +546,43 @@ class PipelineConfig(
     gauges fell between 40 and 60 km.
     """
 
+    reduction: Reduction = Reduction.MEDIAN
+    """
+    How the samples of one pass at one gauge reduce to one height, by
+    default their median, which the closest comparisons with gauges take.
+    """
+
     reference: Reference = Reference.NAVD88
     """
     A height reference, NAVD 88 by default, the datum every gauge series uses
     but Bar Harbor's, which sits on mean lower low water.
+    """
+
+    resamples: Annotated[int, Field(ge=2)] = 1000
+    """
+    The resamples the bootstrap draws of each pass's samples, 1,000 by
+    default and at least 2, since the standard error of one resample is
+    undefined.
+    """
+
+    seed: Annotated[int, Field(ge=0)] = 0
+    """
+    The seed the bootstrap's random draws start from, so a run draws the
+    same resamples every time.
+    """
+
+    surfaces: Surfaces = [
+        Surface.CONTINENTAL_WATER, Surface.OPEN_OCEAN
+    ]
+    """
+    The surface types a selection keeps a Level 2 sample over, by default
+    open ocean and continental water.
+    """
+
+    uncertainty: Uncertainty = Uncertainty.BOOTSTRAP
+    """
+    The uncertainty the heights table names as each pass's own, by default
+    the bootstrap's, which reads any reduction the same way.
     """
 
     unsmoothed_reach_m: Meters = 50_000
@@ -379,6 +595,15 @@ class PipelineConfig(
     as for the 2 km one, counting a pass only where it held valid data
     within 10 km.
     """
+
+    def drawn(self, cycle: int, number: int, station: str) -> Generator:
+        """
+        Starts the generator the bootstrap of one pass at one gauge draws
+        from, seeded with `seed`, the cycle, the pass, and the gauge's key,
+        so a run draws the same resamples for every pass whatever other
+        passes it reduces.
+        """
+        return default_rng([self.seed, cycle, number, *station.encode()])
 
     @classmethod
     def settings_customise_sources(
@@ -439,7 +664,7 @@ class PipelineConfig(
         return self
 
 
-def ordered(names: list[str]) -> list[str]:
+def ordered[T: str](names: list[T]) -> list[T]:
     """
     Checks that `names` holds each name once and in sorted order, which is
     how `sorted(...)` hands back the names of a set.

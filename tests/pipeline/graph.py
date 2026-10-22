@@ -351,7 +351,7 @@ def test_a_step_carries_the_paragraph_its_docstring_opens_on(config: PipelineCon
 @mark.parametrize(
     "named, saved",
     [
-        param((), 6, id="every step"),
+        param((), 8, id="every step"),
         param(("cycles",), 1, id="cycles"),
         param(("stations",), 0, id="stations")
     ]
@@ -504,7 +504,8 @@ def test_only_a_recorded_graph_saves_the_tables_it_derives(config: PipelineConfi
     another table, and that a graph recording nothing saves none.
     """
     assert set(Graph.over(config, recorded=True).saved) == {
-        "counts", "crossings", "cycles", "distances", "ground_tracks", "looks"
+        "counts", "crossings", "cycles", "distances",
+        "ground_tracks", "heights", "looks", "selection"
     }
     assert Graph.over(config).saved == {}
 
@@ -658,7 +659,10 @@ def test_the_shipped_graph_draws_its_own_steps():
         "cycles"        : ("tracks",),
         "distances"     : ("crossings",),
         "ground_tracks" : ("distances", "tracks"),
+        "heights"       : ("crossings", "nearby", "stations"),
         "looks"         : ("crossings", "cycles"),
+        "nearby"        : ("catalog", "stations"),
+        "selection"     : ("heights", "nearby"),
         "stations"      : ("catalog",),
         "targets"       : ("catalog",),
         "tracks"        : ("catalog",)

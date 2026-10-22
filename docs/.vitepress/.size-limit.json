@@ -1,4 +1,4 @@
 [
-    {"limit": "561 kB", "name": "JavaScript", "path": "dist/assets/**/*.js"},
+    {"limit": "621 kB", "name": "JavaScript", "path": "dist/assets/**/*.js"},
     {"limit": "52 kB", "name": "CSS", "path": "dist/assets/**/*.css"}
 ]

@@ -6,6 +6,7 @@ gauge's reach, the heights NGS's HTDP gives at two NOAA stations, the drift
 of ITRF2020 through NAD83(2011), and the epoch each instant reads as.
 """
 
+from common.geodesy import ground
 from datetime       import UTC, datetime
 from numpy          import array, concatenate, pi
 from polars         import DataFrame, col
@@ -26,14 +27,7 @@ def portland(*instants: datetime) -> DataFrame:
     Returns:
         One row for each instant.
     """
-    return DataFrame(
-        {
-            "height_itrf2014" : [0.0] * len(instants),
-            "latitude"        : [43.658054] * len(instants),
-            "longitude"       : [-70.24416] * len(instants),
-            "time"            : list(instants)
-        }
-    )
+    return ground(43.658054, -70.24416, *instants)
 
 
 def test_the_change_adds_the_nad83_height_and_the_shift_it_made():
@@ -186,16 +180,9 @@ def test_the_change_matches_htdp_at_the_noaa_stations(
     and output dates both set to the instant, so HTDP's velocity model moves
     nothing between them.
     """
-    point = DataFrame(
-        {
-            "height_itrf2014" : [0.0],
-            "latitude"        : [latitude],
-            "longitude"       : [longitude],
-            "time"            : [instant]
-        }
-    )
-
-    assert FrameChange().to_nad83(point)["height_nad83"].item() == approx(
+    assert FrameChange().to_nad83(
+        ground(latitude, longitude, instant)
+    )["height_nad83"].item() == approx(
         transformed,
         abs = 0.001
     )

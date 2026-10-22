@@ -231,6 +231,44 @@
                 ],
                 [
                     {"text": "│ ", "styles": []},
+                    {"text": "excerpt    ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Copies the samples within 10 km of the Bar Harbor gauge on pass │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "520 of cycle 11, the Level 2 Unsmoothed pass the methods page   │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "draws, out of the samples ", "styles": []},
+                    {
+                        "text"   : "tidemark fetch swot",
+                        "styles" : ["bold", "cyan", "on-black"]
+                    },
+                    {"text": " kept, into the    │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "package.                                                        │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
                     {"text": "fetch      ", "styles": ["cyan"]},
                     {"text": "  ", "styles": ["cyan"]},
                     {

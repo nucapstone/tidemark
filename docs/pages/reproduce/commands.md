@@ -113,6 +113,33 @@ Empty `data/` of everything but the files the stakeholder shared by hand and the
 mise run data:clean
 ```
 
+### `tidemark excerpt`
+
+Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of the samples `tidemark fetch swot` kept, into the package.
+
+A copy closes on the folder it wrote beside the time the command took, over a ledger naming the file and how many samples it holds. Where the fetch kept no sample of that pass, it prints a failure line saying so and exits 1 without writing anything.
+
+```console
+tidemark excerpt [OPTIONS]
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `--check` | No value | Off | *Copies the pass without writing it, prints a line where the copy differs from the one the package ships, and exits 1 where it does* |
+| `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
+
+Copy the pass once a fetch of the Level 2 Unsmoothed file has kept it:
+
+```bash
+mise run data:excerpt
+```
+
+Compare a copy with the one the package ships without writing anything:
+
+```bash
+mise run data:excerpt -- --check
+```
+
 ### `tidemark fetch gauges`
 
 Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP, every gauge at once.
@@ -401,11 +428,18 @@ tidemark run [OPTIONS] [ARGS...]
 | `--collection-version` | Text | Default `D` | *The version of the collection that Earthdata publishes, which the granule search sends beside the collection's name. PO.DAAC ends each Version D collection's short name with the same letter this setting carries* |
 | `--gnss-radius-m` | A whole number | Default `25000` | *The distance in meters from a gauge within which its land motion is read from the GNSS station whose vertical rate NGL measures with the smallest uncertainty, 25,000 meters by default, among the stations whose series spans `gnss_span_years`. A gauge with no such station inside the distance reads the nearest one beyond it. NGL's long-running stations along the Maine coast agree on one vertical rate within their uncertainties, so the most certain station near a gauge stands for the land beneath it as well as the nearest does* |
 | `--gnss-span-years` | A number | Default `3.0` | *The fewest years a GNSS station's series spans for its vertical rate to be read, 3 by default, the shortest span over which the MIDAS estimator NGL computes each rate with tolerates one step in the series, such as an antenna change leaves, as Blewitt et al. 2016, doi:10.1002/2015JB012552, derive, whereas a step in a shorter series can bias the rate without bound, a figure derived for a series without gaps. MIDAS pairs readings a year apart wherever the series allows, so a signal repeating each year leaves the rate unbiased* |
+| `--height` | One of `ssh-karin`, `ssh-karin-2` | Default `ssh-karin-2` | *The sea surface height a selection reads from a Level 2 file, by default `ssh_karin_2`, whose weather model leaves no void where the radiometer reads land, the height Hay and colleagues read beside the coast* |
 | `--min-coast-distance-m` | A whole number | Default `0` | *A distance in meters from the nearest coast, zero by default* |
+| `--min-samples` | A whole number | Default `5` | *The fewest usable samples a level keeps of one pass at one gauge for that pass to give a height, by default 5 and at least 2, since one sample has no spread, which `scipy.stats.bootstrap` refuses, and two or three give an unstable one. A pass whose Level 3 samples fall short takes its Level 2 samples, and one whose Level 2 samples fall short as well gives no height* |
 | `--quality-flag` | One of `bad`, `degraded`, `good`, `suspect` | Default `good` | *A quality band of a SWOT sample's height, `good` by default, which the mission's user handbook, JPL D-109532, names as the band a reader would normally use* |
 | `--radius-m` | A whole number | Default `5000` | *A search radius in meters around a gauge, 5,000 meters by default* |
 | `--reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 2 km grid, bounding `radius_m`. The default of 50,000 meters is the radius Vega-Gimenez and colleagues kept after testing radii out to 100 km, since the smallest differences from the gauges fell between 40 and 60 km* |
+| `--reduction` | One of `clipped`, `median` | Default `median` | *How the samples of one pass at one gauge reduce to one height, by default their median, which the closest comparisons with gauges take* |
 | `--reference` | One of `ellipsoid`, `navd88` | Default `navd88` | *A height reference, NAVD 88 by default, the datum every gauge series uses but Bar Harbor's, which sits on mean lower low water* |
+| `--resamples` | A whole number | Default `1000` | *The resamples the bootstrap draws of each pass's samples, 1,000 by default and at least 2, since the standard error of one resample is undefined* |
+| `--seed` | A whole number | Default `0` | *The seed the bootstrap's random draws start from, so a run draws the same resamples every time* |
+| `--surfaces` | One of `aquatic-vegetation`, `continental-ice-snow`, `continental-water`, `floating-ice`, `land`, `open-ocean`, `salted-basin` | Default `[continental-water, open-ocean]` | *The surface types a selection keeps a Level 2 sample over, by default open ocean and continental water* |
+| `--uncertainty` | One of `analytic`, `bootstrap`, `swot` | Default `bootstrap` | *The uncertainty the heights table names as each pass's own, by default the bootstrap's, which reads any reduction the same way* |
 | `--unsmoothed-reach-m` | A whole number | Default `50000` | *The distance in meters from a gauge within which a fetch keeps the SWOT samples of a file on the 250 meter grid, meaning PO.DAAC's Level 2 Unsmoothed file and AVISO's Level 3 Unsmoothed product, bounding `radius_m` as well. The default of 50,000 meters is the radius Vega-Gimenez and colleagues took their median within for this product as for the 2 km one, counting a pass only where it held valid data within 10 km* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 

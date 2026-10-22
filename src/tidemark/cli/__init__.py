@@ -18,6 +18,7 @@ from tidemark.cli.cache        import cache
 from tidemark.cli.catalog      import catalog
 from tidemark.cli.cite         import cite
 from tidemark.cli.clean        import clean
+from tidemark.cli.excerpt      import excerpt
 from tidemark.cli.fetch        import gauges, geoid, gnss, swot
 from tidemark.cli.login        import aviso, earthdata
 from tidemark.cli.pack         import pack
@@ -55,6 +56,7 @@ app.command(cache)
 app.command(catalog)
 app.command(cite)
 app.command(clean)
+app.command(excerpt)
 app.command(fetch)
 app.command(login)
 app.command(pack)

@@ -80,6 +80,11 @@ const Palette = defineAsyncComponent(async () => (await import('./identity/palet
  */
 const TablePromises = defineAsyncComponent(async () => (await import('./analysis/promises.ts')).TablePromises)
 /**
+ * One pass reduced to one height, loaded only on the heights page, since it
+ * carries every sample of the pass it draws.
+ */
+const PassHeights = defineAsyncComponent(async () => (await import('./heights/heights.ts')).PassHeights)
+/**
  * The ring map, loaded only on the schedule page, since it carries the pass
  * schedule the page draws from.
  */
@@ -119,6 +124,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   keyed           : ({ words }) => h(DataKey, null, { default: words }),
   lanes           : ({ words }) => h(FetchLanes, null, { default: words }),
   palette         : ({ words }) => h(Palette, null, { default: words }),
+  pass            : () => h(PassHeights),
   promises        : () => h(TablePromises),
   'first-soundings' : () => h(loaded.FirstSoundings),
   ring            : ({ words }) => h(RingMap, null, { default: words }),

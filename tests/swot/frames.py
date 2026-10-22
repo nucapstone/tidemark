@@ -1,15 +1,18 @@
 """
 Pins what the SWOT tables declare about their own columns, meaning where a
-granule holds each one, which flag each quality band is read from, and the
-half swath each cross-track distance falls in.
+granule holds each one, which flag each quality band is read from, the half
+swath each cross-track distance falls in, and how each level's samples table
+rebuilds a height and reads the conditions a selection sets.
 """
 
+from common.samples import sample
 from pandera.errors import SchemaError
 from polars         import DataFrame, lit
-from pytest         import mark, param, raises
+from pytest         import approx, mark, param, raises
 
-from tidemark.swot.frames import CrossingSchema, CycleSchema, Half, Held, Orbit, PartSchema, PassSchema, SampleSchema
-from tidemark.swot.frames import TrackSchema
+from tidemark.pipeline.config import Height, Level, PipelineConfig, Quality, Surface
+from tidemark.swot.frames     import AvisoSampleSchema, CrossingSchema, CycleSchema, Half, Held, Orbit, PartSchema
+from tidemark.swot.frames     import PassSchema, SampleSchema, TrackSchema, UnsmoothedSampleSchema
 
 
 @mark.parametrize(("band", "flag"), SampleSchema.bands().items())
@@ -123,15 +126,15 @@ def test_the_columns_of_each_kind_come_back_sorted(
     assert held == sorted(held)
 
 
-def test_a_table_missing_a_declared_column_fails_its_schema():
+def selected(frame: DataFrame, **settings: object) -> dict[str, object]:
     """
-    Asserts that a table missing a column its schema declares fails the
-    schema, naming the column, rather than escaping as the error polars
-    raises for a column it cannot find, which a schema that coerces would
-    let through.
+    Reads the one sample `frame` holds as the selection reads it under the
+    default settings with `settings` set.
     """
-    with raises(SchemaError, match="start"):
-        CycleSchema.validate(DataFrame({"cycle_number": [1]}))
+    schema = AvisoSampleSchema if "mss" in frame.columns else UnsmoothedSampleSchema
+    (row,) = frame.select(schema.selected(PipelineConfig(**settings))).to_dicts()
+
+    return row
 
 
 @mark.parametrize(
@@ -170,3 +173,158 @@ def test_a_half_swath_spans_10_to_60_km_on_the_side_its_sign_names(
     negative on the left as JPL D-56407 counts a cross-track distance.
     """
     assert half.edges == edges
+
+
+def test_a_table_missing_a_declared_column_fails_its_schema():
+    """
+    Asserts that a table missing a column its schema declares fails the
+    schema, naming the column, rather than escaping as the error polars
+    raises for a column it cannot find, which a schema that coerces would
+    let through.
+    """
+    with raises(SchemaError, match="start"):
+        CycleSchema.validate(DataFrame({"cycle_number": [1]}))
+
+
+@mark.usefixtures("data")
+def test_a_level_2_height_adds_the_crossover_and_takes_out_both_tides():
+    """
+    Asserts that a Level 2 height adds the crossover correction to the
+    height the settings name and takes out the solid Earth tide and the pole
+    tide, which the product leaves in it.
+    """
+    frame = DataFrame([sample(-27.0, Level.L2)]).with_columns(
+        height_cor_xover = lit(0.05),
+        pole_tide        = lit(0.002),
+        solid_earth_tide = lit(0.1),
+        ssh_karin        = lit(-30.0)
+    )
+
+    assert selected(frame)["height_ellipsoid"] == approx(-27.0 + 0.05 - 0.1 - 0.002)
+    assert selected(frame, height=Height.SSH_KARIN)["height_ellipsoid"] == approx(
+        -30.0 + 0.05 - 0.1 - 0.002
+    )
+
+
+@mark.usefixtures("data")
+def test_a_level_3_height_adds_back_every_correction_its_anomaly_removed():
+    """
+    Asserts that a Level 3 height adds the mean sea surface, the ocean tide,
+    the atmosphere's effect, and the internal tide back onto the anomaly.
+    """
+    frame = DataFrame([sample(-27.0, Level.L3)]).with_columns(
+        dac             = lit(0.03),
+        internal_tide   = lit(0.01),
+        ocean_tide      = lit(1.5),
+        ssha_unfiltered = lit(0.2)
+    )
+
+    assert selected(frame)["height_ellipsoid"] == approx(
+        -27.0 + 0.2 + 1.5 + 0.03 + 0.01
+    )
+
+
+@mark.parametrize(
+    ("band", "setting", "kept"),
+    [
+        ("good", Quality.GOOD, True),
+        ("suspect", Quality.GOOD, False),
+        ("suspect", Quality.SUSPECT, True),
+        ("degraded", Quality.SUSPECT, False),
+        ("bad", Quality.DEGRADED, False)
+    ]
+)
+@mark.usefixtures("data")
+def test_a_level_2_sample_meets_the_quality_its_band_admits(
+    band    : str,
+    setting : Quality,
+    kept    : bool
+):
+    """
+    Asserts that a Level 2 sample meets the quality condition where its band
+    is the one the settings name or one ranked above it.
+    """
+    frame = DataFrame([sample(-27.0, Level.L2, quality=band)])
+
+    assert selected(frame, quality_flag=setting)["quality"] is kept
+
+
+@mark.parametrize(
+    ("flag", "kept"),
+    [
+        ("good", True),
+        ("eclipse", True),
+        ("bad_quality_coast", False),
+        ("not_on_sea", False)
+    ]
+)
+@mark.usefixtures("data")
+def test_a_level_3_sample_is_good_at_the_values_the_handbook_keeps(
+    flag : str,
+    kept : bool
+):
+    """
+    Asserts that a Level 3 sample meets the quality condition at a
+    `quality_flag` of good or eclipse alone, whatever band the settings
+    name, and carries nothing for the coast or the surface.
+    """
+    row = selected(
+        frame        = DataFrame([sample(-27.0, Level.L3, quality=flag)]),
+        quality_flag = Quality.BAD
+    )
+
+    assert row["quality"] is kept
+    assert row["coast"] is None
+    assert row["surface"] is None
+    assert row["sample_uncertainty"] is None
+    assert row["product"] == Level.L3
+
+
+@mark.parametrize(
+    ("coast", "setting", "kept"),
+    [
+        (-15_000.0, 0, True),
+        (0.0, 0, True),
+        (-1_000.0, 1_000, False),
+        (999.0, 1_000, False),
+        (1_000.0, 1_000, True)
+    ]
+)
+@mark.usefixtures("data")
+def test_the_coast_condition_keeps_every_sample_at_zero_and_those_out_at_sea_above(
+    coast   : float,
+    setting : int,
+    kept    : bool
+):
+    """
+    Asserts that a coast distance of zero keeps a sample on either side of
+    the coast, since the file signs the distance negative on land, and that
+    one above zero keeps only the samples at least that far out to sea.
+    """
+    frame = DataFrame([sample(-27.0, Level.L2, coast=coast)])
+
+    assert selected(frame, min_coast_distance_m=setting)["coast"] is kept
+
+
+@mark.parametrize(
+    ("surface", "kept"),
+    [
+        ("open_ocean", True),
+        ("continental_water", True),
+        ("land", False),
+        ("salted_basin", False)
+    ]
+)
+@mark.usefixtures("data")
+def test_a_level_2_sample_meets_the_surface_condition_over_a_kept_surface(
+    surface : str,
+    kept    : bool
+):
+    """
+    Asserts that a Level 2 sample meets the surface condition over a surface
+    type the settings keep, open ocean and continental water by default.
+    """
+    frame = DataFrame([sample(-27.0, Level.L2, surface=surface)])
+
+    assert selected(frame)["surface"] is kept
+    assert selected(frame, surfaces=[Surface.LAND])["surface"] is (surface == "land")
