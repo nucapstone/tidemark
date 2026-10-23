@@ -24,7 +24,7 @@ from pytest             import MonkeyPatch, approx, fixture, mark, param, raises
 from requests           import HTTPError
 from threading          import Event, get_ident
 from unittest.mock      import Mock, call
-from xarray             import concat, open_dataset, open_datatree
+from xarray             import DataTree, concat, open_dataset, open_datatree
 from xarray.testing     import assert_identical
 
 from tidemark.geodesy.sphere    import Position
@@ -1358,6 +1358,18 @@ def test_reading_and_writing_a_part_holds_the_lock(
         return Window(range(0, 3), {"": range(0, 2)})
 
     monkeypatch.setattr(Reach, "windowed", windowed)
+    load = DataTree.load
+
+    def loaded(self: DataTree, **given: object) -> DataTree:
+        """
+        Records whether another thread finds the lock held while the cut
+        reads its window of the whole pass.
+        """
+        seen.append(taken())
+
+        return load(self, **given)
+
+    monkeypatch.setattr(DataTree, "load", loaded)
 
     with Parts.opened(subset.cut(granules[0], whole(tmp_path / granules[0].name))):
         seen.append(taken())
@@ -1368,7 +1380,7 @@ def test_reading_and_writing_a_part_holds_the_lock(
     )
     seen.append(taken())
 
-    assert seen == [True, True, True, False]
+    assert seen == [True, True, True, True, False]
 
 
 @mark.parametrize("served", [True, False])
