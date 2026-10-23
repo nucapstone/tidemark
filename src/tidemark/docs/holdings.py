@@ -734,11 +734,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         return [
             Region(name="holdings", page=self.overview, rendered=lambda: self.table),
             Region(name="joins", page=self.overview, rendered=lambda: self.keys),
-            *(
-                region
-                for holding in self.holdings
-                for region in holding.regions(self.joined(holding.page))
-            )
+            *(*holding.regions(self.joined(holding.page)) for holding in self.holdings)
         ]
 
     def row(self, holding: Holding) -> list[str]:
@@ -761,9 +757,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         if holding.ships:
             return [holding.check]
         return [
-            command
+            *self.reading(argument, holding, served)
             for argument, served in self.served(holding).items()
-            for command in self.reading(argument, holding, served)
         ]
 
     def served(self, holding: Holding) -> dict[str | None, list[Publisher]]:

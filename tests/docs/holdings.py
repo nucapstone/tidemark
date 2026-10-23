@@ -539,17 +539,18 @@ def test_the_passes_set_each_samples_table_under_the_file_holding_it():
     joined = SHIPPED.joined(holding("passes").page)
 
     assert holding("passes").sections(joined) == "\n\n".join(
-        part
-        for file, model in [
-            ("SWOT_L2_LR_SSH_D/Expert/samples.parquet", SampleSchema),
-            ("SWOT_L2_LR_SSH_D/Unsmoothed/samples.parquet", UnsmoothedSampleSchema),
-            ("SWOT_L3_LR_SSH/Unsmoothed/samples.parquet", AvisoSampleSchema)
-        ]
-        for part in [
-            f"{'#' * 3} `{file}`",
-            DeclaredStep.summarized(model.__doc__) + ".",
-            Columns(joined=joined, model=model).table
-        ]
+        (
+            *(
+                f"{'#' * 3} `{file}`",
+                DeclaredStep.summarized(model.__doc__) + ".",
+                Columns(joined=joined, model=model).table
+            )
+            for file, model in [
+                ("SWOT_L2_LR_SSH_D/Expert/samples.parquet", SampleSchema),
+                ("SWOT_L2_LR_SSH_D/Unsmoothed/samples.parquet", UnsmoothedSampleSchema),
+                ("SWOT_L3_LR_SSH/Unsmoothed/samples.parquet", AvisoSampleSchema)
+            ]
+        )
     )
 
 

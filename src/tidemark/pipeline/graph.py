@@ -136,10 +136,9 @@ class Graph(BaseModel, extra="forbid"):
         """
         variables = self.variables
         hidden    = {
-            name
+            *(variable.name, *variable.required_dependencies)
             for variable in variables
             if IS_DATA_VALIDATOR_TAG in variable.tags
-            for name in (variable.name, *variable.required_dependencies)
         }
 
         return [

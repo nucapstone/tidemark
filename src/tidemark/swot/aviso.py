@@ -432,9 +432,9 @@ class AvisoSubset(Parts):
         `None`, each building its part in memory through `subset`, and
         writes each part through `Parts.written` into a `.partial` directory
         inside the fetch's own on the calling thread, moving it into place
-        through `keep` once it is whole, so a failed request leaves nothing
-        under the pass's own name and stopping partway cancels every pass
-        not yet started and leaves nothing at all.
+        through `keep` once it is whole, so a failed request or write leaves
+        nothing under the pass's own name and stopping partway cancels every
+        pass not yet started and leaves nothing at all.
 
         Yields:
             Each pass beside `None` once its part sits in the directory, or
@@ -452,10 +452,13 @@ class AvisoSubset(Parts):
                     found = pending[future]
 
                     if (failure := future.exception()) is None:
-                        self.keep(
-                            found,
-                            self.written(future.result(), scratch / found.name)
-                        )
+                        try:
+                            self.keep(
+                                found,
+                                self.written(future.result(), scratch / found.name)
+                            )
+                        except Exception as error:
+                            failure = error
 
                     yield found, failure
             finally:

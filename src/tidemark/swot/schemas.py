@@ -41,7 +41,7 @@ from tidemark.pipeline.config        import Variant
 from tidemark.storage.releases       import Credit, Pack, Seeded
 from tidemark.storage.store          import Request, Source, Store
 lazy from tidemark.swot.exceptions   import Unserved
-from tidemark.swot.frames            import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
+lazy from tidemark.swot.frames       import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
 lazy from tidemark.swot.frames       import UnsmoothedSampleSchema
 
 type Track = tuple[Orbit, int]

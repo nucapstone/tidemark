@@ -461,9 +461,8 @@ class Requirements(Manager):
         }
         return cls(
             lifts = tuple(
-                lift
+                *cls.resolved(home=home, pinned=pinned, resolved=resolved)
                 for home, (resolved, pinned) in groups.items()
-                for lift in cls.resolved(home=home, pinned=pinned, resolved=resolved)
             )
         )
 

@@ -757,12 +757,7 @@ def swot(
         list,
         partition(
             lambda plan: isinstance(plan, Planned),
-            [
-                plan
-                for level in Level
-                if level in named
-                for plan in listings[level](shown, threads)
-            ]
+            [*listings[level](shown, threads) for level in Level if level in named]
         )
     )
 

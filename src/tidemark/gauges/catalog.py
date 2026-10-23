@@ -9,7 +9,7 @@ one gauge's series through the row the table carries for it.
 """
 
 lazy from collections         import Counter
-from collections.abc          import Callable, Iterable, Sequence
+lazy from collections.abc     import Callable, Iterable, Sequence
 lazy from functools           import partial
 lazy from importlib.resources import files
 lazy from more_itertools      import partition

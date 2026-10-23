@@ -90,9 +90,10 @@ def test_the_app_imports_none_of_the_analysis_stack():
         text           = True
     ).stdout.split()
 
-    assert {"hamilton", "netCDF4", "pandas", "polars", "scipy", "xarray"}.isdisjoint(
-        loaded
-    )
+    assert {
+        "earthaccess", "hamilton", "matplotlib", "netCDF4", "numpy", "pandas",
+        "pandera", "polars", "pyarrow", "requests", "scipy", "xarray"
+    }.isdisjoint(loaded)
 
 
 @mark.parametrize("name", list(terminal.styles))

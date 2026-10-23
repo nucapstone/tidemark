@@ -11,7 +11,7 @@ lazy from inspect         import cleandoc
 from pathlib              import Path
 lazy from polars          import DataFrame
 from pydantic             import BaseModel, Field
-from typing               import Literal, Self
+lazy from typing          import Literal, Self
 
 from tidemark.pipeline.promises import Promises
 

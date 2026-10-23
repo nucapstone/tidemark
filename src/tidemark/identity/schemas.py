@@ -1526,18 +1526,16 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
         held = [
             *(
-                use
+                *taken(dark=pair.dark, light=pair.light, role=role)
                 for role, pair in roles.pairs.items()
-                for use in taken(dark=pair.dark, light=pair.light, role=role)
             ),
             *(
-                use
-                for role, mix in roles.translucent.items()
-                for use in taken(
+                *taken(
                     dark  = laid(mix.color, "dark"),
                     light = laid(mix.color, "light"),
                     role  = role
                 )
+                for role, mix in roles.translucent.items()
             ),
             *(
                 (color, PurePath(path).name)

@@ -514,7 +514,9 @@ def test_a_flag_code_the_file_does_not_name_fails_the_read(subset: Subset):
     """
     Asserts that a flag holding a code its `flag_values` never declare fails
     the read rather than reading as empty, so a change to the flags the
-    product publishes stops the fetch that meets it.
+    product publishes stops the fetch that meets it, even where the code
+    lies past the flag's `valid_max`, which a read masking values outside
+    the valid range would take as missing.
     """
     with open_dataset(
         whole(subset.directory / "pass.nc"),
@@ -522,7 +524,8 @@ def test_a_flag_code_the_file_does_not_name_fails_the_read(subset: Subset):
     ) as granule:
         drifted = granule.load()
 
-    drifted["rain_flag"].values[:] = 7
+    drifted["rain_flag"].values[:]          = 7
+    drifted["rain_flag"].attrs["valid_max"] = drifted["rain_flag"].dtype.type(2)
     drifted.to_netcdf(subset.directory / "drifted.nc", engine="netcdf4")
 
     with raises(InvalidOperationError, match="incomplete mapping"):
@@ -1332,16 +1335,29 @@ def test_the_opendap_service_refusing_a_request_raises(
 
 
 def test_reading_and_writing_a_part_holds_the_lock(
-    granules : list[Granule],
-    subset   : Subset,
-    tmp_path : Path
+    granules    : list[Granule],
+    monkeypatch : MonkeyPatch,
+    subset      : Subset,
+    tmp_path    : Path
 ):
     """
-    Asserts that every thread but the one reading a part through `opened` or
-    writing one through `written` finds `Parts.lock` held until the read or
-    the write ends.
+    Asserts that every thread but the one cutting a whole pass, reading
+    a part through `opened`, or writing one through `written` finds
+    `Parts.lock` held until the cut, the read, or the write ends.
     """
     seen = []
+
+    def windowed(self: Reach, *positions: object, **given: object) -> Window:
+        """
+        Records whether another thread finds the lock held while the cut
+        finds its window, and gives the window of three lines and two
+        pixels.
+        """
+        seen.append(taken())
+
+        return Window(range(0, 3), {"": range(0, 2)})
+
+    monkeypatch.setattr(Reach, "windowed", windowed)
 
     with Parts.opened(subset.cut(granules[0], whole(tmp_path / granules[0].name))):
         seen.append(taken())
@@ -1352,7 +1368,7 @@ def test_reading_and_writing_a_part_holds_the_lock(
     )
     seen.append(taken())
 
-    assert seen == [True, True, False]
+    assert seen == [True, True, True, False]
 
 
 @mark.parametrize("served", [True, False])

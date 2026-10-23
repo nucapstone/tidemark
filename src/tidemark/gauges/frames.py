@@ -17,7 +17,7 @@ from enum           import IntEnum
 from pandera.polars import DataFrameModel, Field, PolarsData, dataframe_check
 from pandera.typing.polars import DataFrame
 from polars                import Datetime, Expr, LazyFrame, col
-from typing                import Any, Literal, Self
+lazy from typing           import Any, Literal, Self
 
 from tidemark.gauges.vendors import Vendor
 from tidemark.geodesy.datums import Datum

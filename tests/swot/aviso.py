@@ -419,16 +419,18 @@ def test_every_part_is_written_on_the_thread_running_the_fetch(
     assert (main_thread() in built, written) == (False, [main_thread()] * 3)
 
 
+@mark.parametrize("failing", ["subset", "written"])
 @mark.usefixtures("data")
 def test_a_failed_pass_leaves_nothing_under_its_name(
+    failing     : str,
     monkeypatch : MonkeyPatch,
     reach       : Reach
 ):
     """
-    Asserts that a pass whose request fails is reported beside its error and
-    leaves no file under its own name, whereas a pass that lands sits in the
-    directory under the name the catalog gives its file, and that the fetch
-    leaves no `.partial` directory behind.
+    Asserts that a pass whose request or whose write fails is reported
+    beside its error and leaves no file under its own name, whereas a pass
+    that lands sits in the directory under the name the catalog gives its
+    file, and that the fetch leaves no `.partial` directory behind.
     """
     subset = AvisoSubset(reach=reach)
     subset.directory.mkdir(parents=True)
@@ -439,15 +441,29 @@ def test_a_failed_pass_leaves_nothing_under_its_name(
 
     def built(self: AvisoPass, names: list[str], reach: Reach) -> Dataset:
         """
-        Builds a stand-in part for every pass but 313, whose request fails
-        as a refused connection does.
+        Builds a stand-in part carrying its pass number, where the request
+        for pass 313 fails as a refused connection does when the case fails
+        the request.
         """
-        if self.pass_number == 313:
+        if self.pass_number == 313 and failing == "subset":
             raise Unreachable("refused")
 
-        return Dataset()
+        return Dataset(attrs={"pass_number": self.pass_number})
+
+    def written(part: Dataset, path: Path) -> Path:
+        """
+        Writes a stand-in part's bytes to `path`, where the write of pass
+        313 fails as a refused connection does.
+        """
+        if part.attrs["pass_number"] == 313:
+            raise Unreachable("refused")
+
+        path.write_bytes(b"part")
+
+        return path
 
     monkeypatch.setattr(AvisoPass, "subset", built)
+    monkeypatch.setattr(AvisoSubset, "written", staticmethod(written))
 
     outcome = {found.pass_number: error for found, error in subset.fetched(passes, 2)}
 
