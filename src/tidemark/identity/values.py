@@ -8,7 +8,7 @@ manifest the site imports, and as the theme Tailwind builds its utilities
 from, so each value is declared once.
 """
 
-from collections.abc import Mapping
+lazy from collections.abc import Mapping
 from pydantic        import (
     AfterValidator, BaseModel, Field, PositiveFloat, PositiveInt, computed_field, model_validator
 )
@@ -223,14 +223,14 @@ class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     strongly each tinted band takes its color.
     """
 
-    dashes: dict[str, str] = {
-        "bench"   : "2 3",
-        "datum"   : "8 5",
-        "dotted"  : "1.5 3.5",
-        "gap"     : "2 2.5",
-        "track"   : "2 7",
-        "unknown" : "5 4"
-    }
+    dashes: frozendict[str, str] = frozendict(
+        bench   = "2 3",
+        datum   = "8 5",
+        dotted  = "1.5 3.5",
+        gap     = "2 2.5",
+        track   = "2 7",
+        unknown = "5 4"
+    )
     """
     Each dash pattern a line breaks into, as the dash and the gap it
     repeats, under the mark it was drawn for.
@@ -256,20 +256,22 @@ class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     the key reads as well.
     """
 
-    tints: dict[str, Percent] = {"band": 24, "card": 16, "land": 38}
+    tints: frozendict[str, Percent] = frozendict(band=24, card=16, land=38)
     """
     How much of its color a tinted band lays over the ground beneath it,
     under the shape it tints, meaning a survey's band, a card's band, and
     the land beneath the shore.
     """
 
-    weights: dict[str, PositiveInt | PositiveFloat] = {
-        "rail"     : 1,
-        "ring"     : 1.5,
-        "tick"     : 0.75,
-        "tick-top" : 1,
-        "trace"    : 2.5
-    }
+    weights: frozendict[str, PositiveInt | PositiveFloat] = frozendict(
+        {
+            "rail"     : 1,
+            "ring"     : 1.5,
+            "tick"     : 0.75,
+            "tick-top" : 1,
+            "trace"    : 2.5
+        }
+    )
     """
     The stroke weight in pixels each mark a drawing and a chart both draw
     takes, under the mark's name, meaning the rail an axis stands on, the
@@ -359,7 +361,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     How long each kind of motion runs.
     """
 
-    fits: dict[str, Fit] = {"sample": Fit(share=4.6, size=27)}
+    fits: frozendict[str, Fit] = frozendict(sample=Fit(share=4.6, size=27))
     """
     Each type size that shrinks with the box it sits in, under the words it
     sets, meaning the sample the identity page sets in each face, which

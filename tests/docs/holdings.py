@@ -269,7 +269,7 @@ def test_every_documented_record_belongs_to_one_service():
     one service, so the table of services and the sections beneath it name
     the same records.
     """
-    listed = [record for one in SHIPPED.publishers for record in one.records]
+    listed = [*one.records for one in SHIPPED.publishers]
 
     assert sorted(record.__name__ for record in listed) == sorted(
         record.model.__name__ for record in Records.documented().records

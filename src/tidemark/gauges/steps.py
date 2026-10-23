@@ -7,9 +7,9 @@ carries `checked`, which holds its table to the `StationSchema` its return
 annotation names.
 """
 
-from tidemark.gauges.catalog import Catalog
-from tidemark.gauges.frames  import StationFrame
-from tidemark.pipeline.graph import checked
+lazy from tidemark.gauges.catalog import Catalog
+lazy from tidemark.gauges.frames  import StationFrame
+from tidemark.pipeline.graph      import checked
 
 
 def catalog() -> Catalog:

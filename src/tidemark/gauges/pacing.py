@@ -6,17 +6,17 @@ covers what `tidemark fetch gauges` and `tidemark catalog` ask each service
 for and what `tidemark fetch swot` asks PO.DAAC's OPeNDAP service for.
 """
 
-from collections.abc    import Callable, Iterator
-from contextlib         import contextmanager, suppress
-from datetime           import timedelta
-from pydantic           import BaseModel, Field, InstanceOf
-from tenacity           import wait_full_jitter
-from threading          import Condition
-from time               import monotonic
-from types              import SimpleNamespace
-from typing             import ClassVar
-from urllib3            import Retry
-from urllib3.exceptions import InvalidHeader
+lazy from collections.abc import Callable, Iterator
+from contextlib           import contextmanager, suppress
+from datetime             import timedelta
+from pydantic             import BaseModel, Field, InstanceOf
+from tenacity             import wait_full_jitter
+from threading            import Condition
+lazy from time            import monotonic
+lazy from types           import SimpleNamespace
+from typing               import ClassVar
+lazy from urllib3         import Retry
+lazy from urllib3.exceptions import InvalidHeader
 
 
 class Pace(BaseModel, extra="forbid", use_attribute_docstrings=True):

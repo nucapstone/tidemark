@@ -4,13 +4,13 @@ against the release-notes categories, against the palette, and against the
 shape of its own rows.
 """
 
-from collections.abc import Iterator
-from more_itertools  import duplicates_everseen
-from pydantic        import Field, ValidationError
+lazy from collections.abc import Iterator
+lazy from more_itertools  import duplicates_everseen
+from pydantic             import Field, ValidationError
 
-from tidemark.identity.schemas import Palette
-from tidemark.repo.checks      import Check
-from tidemark.repo.schemas     import Finding, Registry
+from tidemark.identity.schemas  import Palette
+from tidemark.repo.checks       import Check
+lazy from tidemark.repo.schemas import Finding, Registry
 
 
 class LabelCheck(Check):

@@ -8,22 +8,22 @@ the file the site's drawings of a fresh clone, of the join columns, of the
 codes a QARTOD column holds, and of the station catalog read.
 """
 
-from functools      import cached_property
-from itertools      import pairwise
-from markdown_it    import MarkdownIt
-from more_itertools import map_reduce
-from operator       import attrgetter
-from pathlib        import Path
-from pydantic       import AfterValidator, BaseModel
-from re             import findall, sub
-from typing         import Annotated, ClassVar, Literal, Self
-from unicodedata    import normalize
+from functools           import cached_property
+lazy from itertools      import pairwise
+lazy from markdown_it    import MarkdownIt
+lazy from more_itertools import map_reduce
+lazy from operator       import attrgetter
+from pathlib             import Path
+from pydantic            import AfterValidator, BaseModel
+lazy from re             import findall, sub
+from typing              import Annotated, ClassVar, Literal, Self
+lazy from unicodedata    import normalize
 
-from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
-from tidemark.docs.outputs       import Region, Table
-from tidemark.docs.records       import Columns
-from tidemark.docs.repository    import Tasks
-from tidemark.gauges.catalog     import Catalog
+lazy from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
+lazy from tidemark.docs.outputs       import Region, Table
+lazy from tidemark.docs.records       import Columns
+lazy from tidemark.docs.repository    import Tasks
+lazy from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.frames     import (
     COOPS,
     KEY,
@@ -48,15 +48,15 @@ from tidemark.gauges.schemas import (
     HohonuStation,
     Retrieved
 )
-from tidemark.gauges.series     import CoopsSeries
-from tidemark.pipeline.config   import Level, Quality
-from tidemark.pipeline.promises import Promises
-from tidemark.pipeline.schemas  import DeclaredStep
-from tidemark.storage.store     import Source, Store
-from tidemark.swot.aviso        import AvisoPass, AvisoSubset
-from tidemark.swot.frames       import PartSchema, PassSchema, TrackSchema
-from tidemark.swot.schedule     import Schedule
-from tidemark.swot.schemas      import Granule, OpendapPass, Subset
+lazy from tidemark.gauges.series     import CoopsSeries
+lazy from tidemark.pipeline.config   import Level, Quality
+lazy from tidemark.pipeline.promises import Promises
+lazy from tidemark.pipeline.schemas  import DeclaredStep
+lazy from tidemark.storage.store     import Source, Store
+lazy from tidemark.swot.aviso        import AvisoPass, AvisoSubset
+lazy from tidemark.swot.frames       import PartSchema, PassSchema, TrackSchema
+lazy from tidemark.swot.schedule     import Schedule
+lazy from tidemark.swot.schemas      import Granule, OpendapPass, Subset
 
 type Side = Literal["gauge", "satellite"]
 
@@ -147,9 +147,11 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         Builds the region of `page` setting out the codes a QARTOD column of
         the table holds, or none where the table carries no such column.
         """
-        return [Region(name=self.flagged, page=page, rendered=lambda: self.coded)] if (
-            self.codes
-        ) else []
+        return (
+            [Region(name=self.flagged, page=page, rendered=lambda: self.coded)]
+            if self.codes
+            else []
+        )
 
     def region(self, joined: dict[str, str], name: str, page: Path) -> Region:
         """
@@ -315,7 +317,7 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The task that fetches or builds the data.
     """
 
-    derived: dict[str, Kept] = {}
+    derived: frozendict[str, Kept] = frozendict()
     """
     Each table a step derives from the data on every run without keeping
     it, under the name of the region of the data's page that lists its
@@ -429,7 +431,7 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 page     = self.page,
                 rendered = lambda: self.sections(joined)
             ),
-            *(region for kept in self.tables for region in kept.flags(self.page)),
+            *(*kept.flags(self.page) for kept in self.tables),
             *(
                 [Region(
                     name     = self.banded,

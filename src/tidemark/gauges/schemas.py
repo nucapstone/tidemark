@@ -12,31 +12,31 @@ catalog` and the `data:catalog` task make those requests when they rebuild
 the inventory, and the water levels.
 """
 
-from collections.abc    import Iterator
-from concurrent.futures import ThreadPoolExecutor
-from datetime           import UTC, date, datetime, timedelta
-from erddapy            import ERDDAP
-from functools          import cache
-from importlib.metadata import metadata
-from io                 import StringIO
-from polars             import DataFrame, col, datetime_ranges, read_csv
-from pydantic           import AliasPath, BaseModel, BeforeValidator, Field, field_validator
-from pydantic_core      import from_json
-from requests           import ConnectionError as Unreachable, HTTPError, Response, Session, Timeout
-from requests.exceptions   import ChunkedEncodingError
-from resource              import RLIMIT_NOFILE, getrlimit, setrlimit
-from tenacity              import Retrying, retry, retry_if_exception, retry_if_exception_type, stop_after_attempt
-from tenacity              import stop_any, wait_fixed
-from threading             import get_ident
-from typing                import Annotated, ClassVar, Literal, Self
-from urllib.parse          import urlsplit
-from xml.etree.ElementTree import ParseError, fromstring
+lazy from collections.abc    import Iterator
+lazy from concurrent.futures import ThreadPoolExecutor
+from datetime                import UTC, date, datetime, timedelta
+lazy from erddapy            import ERDDAP
+from functools               import cache
+lazy from importlib.metadata import metadata
+lazy from io                 import StringIO
+lazy from polars             import DataFrame, col, datetime_ranges, read_csv
+from pydantic                import AliasPath, BaseModel, BeforeValidator, Field, field_validator
+lazy from pydantic_core      import from_json
+lazy from requests           import ConnectionError as Unreachable, HTTPError, Response, Session, Timeout
+lazy from requests.exceptions import ChunkedEncodingError
+lazy from resource            import RLIMIT_NOFILE, getrlimit, setrlimit
+from tenacity                 import Retrying, retry, retry_if_exception, retry_if_exception_type, stop_after_attempt
+from tenacity                 import stop_any, wait_fixed
+lazy from threading           import get_ident
+from typing            import Annotated, ClassVar, Literal, Self
+lazy from urllib.parse import urlsplit
+lazy from xml.etree.ElementTree import ParseError, fromstring
 
-from tidemark.gauges.exceptions import Unlisted
-from tidemark.gauges.frames     import COOPS, Instant, KEY, NERACOOS, SeriesSchema
-from tidemark.gauges.pacing     import Pace
-from tidemark.gauges.vendors    import Vendor
-from tidemark.geodesy.datums    import Datum
+from tidemark.gauges.exceptions   import Unlisted
+lazy from tidemark.gauges.frames  import COOPS, Instant, KEY, NERACOOS, SeriesSchema
+lazy from tidemark.gauges.pacing  import Pace
+lazy from tidemark.gauges.vendors import Vendor
+lazy from tidemark.geodesy.datums import Datum
 
 # `Accepted` reads the date CO-OPS accepted a station's datums, which the metadata
 # API writes as `Apr 17 2003`, and `Retired` reads the empty string it writes for
@@ -153,13 +153,13 @@ class Fetched(Retrieved):
 
     @staticmethod
     @cache
-    def addresses() -> dict[str, str]:
+    def addresses() -> frozendict[str, str]:
         """
         Reads the addresses `[project.urls]` names, as the installed
         package's metadata carries them, keyed by their labels, such as
         `Repository`.
         """
-        return dict(
+        return frozendict(
             url.split(", ") for url in metadata("tidemark").get_all("Project-URL")
         )
 
@@ -1073,7 +1073,7 @@ class CoopsStation(CoopsRecord, Positioned):
     where the datums block names none.
     """
 
-    datums: dict[str, float | None] = Field(
+    datums: frozendict[str, float | None] = Field(
         validation_alias = AliasPath("stations", 0, "datums", "datums")
     )
     """

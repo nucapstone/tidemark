@@ -5,11 +5,11 @@ frame, which takes a SWOT height above the ellipsoid in ITRF2014 to one in
 NAD83(2011), the frame GEOID18 is defined against.
 """
 
-from functools import cached_property
-from numpy     import ndarray, zeros_like
-from polars    import DataFrame, Expr, col
-from pydantic  import BaseModel
-from pyproj    import Transformer
+from functools   import cached_property
+lazy from numpy  import ndarray, zeros_like
+lazy from polars import DataFrame, Expr, col
+from pydantic    import BaseModel
+lazy from pyproj import Transformer
 
 
 class FrameChange(BaseModel, extra="forbid", frozen=True):

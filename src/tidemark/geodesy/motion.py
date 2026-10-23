@@ -7,21 +7,21 @@ fetch gnss`, which the `data:fetch:gnss` task runs, seeds the table from the
 newest release carrying it or downloads it into `data/gnss/`.
 """
 
-from datetime    import date
-from email.utils import parsedate_to_datetime
-from pathlib     import Path
-from polars      import DataFrame, Float64, col, read_lines, when
-from typing      import ClassVar
+from datetime         import date
+lazy from email.utils import parsedate_to_datetime
+lazy from pathlib     import Path
+lazy from polars      import DataFrame, Float64, col, read_lines, when
+from typing           import ClassVar
 
-from tidemark.gauges.schemas       import Fetched
-from tidemark.geodesy.geoid        import GeoidGrid
-from tidemark.geodesy.realizations import FrameChange, decimal_year
-from tidemark.geodesy.sphere       import Position
-from tidemark.identity.terminal    import Item, Sheet
-from tidemark.pipeline.config      import PipelineConfig
-from tidemark.storage.releases     import Credit, Pack
-from tidemark.storage.store        import Download, Source, Store
-from tidemark.swot.schemas         import Reach
+lazy from tidemark.gauges.schemas       import Fetched
+lazy from tidemark.geodesy.geoid        import GeoidGrid
+lazy from tidemark.geodesy.realizations import FrameChange, decimal_year
+lazy from tidemark.geodesy.sphere       import Position
+lazy from tidemark.identity.terminal    import Item, Sheet
+lazy from tidemark.pipeline.config      import PipelineConfig
+from tidemark.storage.releases          import Credit, Pack
+from tidemark.storage.store             import Download, Source, Store
+lazy from tidemark.swot.schemas         import Reach
 
 
 class MidasTable(Download):

@@ -10,16 +10,16 @@ ends before it starts.
 
 from datetime          import UTC, date, datetime, time, timedelta
 from enum              import StrEnum, auto, nonmember
-from numpy             import isfinite, nan, nanmedian, ndarray, where
-from numpy.random      import Generator, default_rng
-from polars            import Expr, String, col
+lazy from numpy        import isfinite, nan, nanmedian, ndarray, where
+lazy from numpy.random import Generator, default_rng
+lazy from polars       import Expr, String, col
 from pydantic          import AfterValidator, Field, StringConstraints, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
-from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
-from scipy.stats               import median_abs_deviation
+lazy from pydantic_settings.sources import PyprojectTomlConfigSettingsSource
+lazy from scipy.stats               import median_abs_deviation
 from typing import Annotated, NamedTuple, Self
 
-from tidemark.storage.store import Store
+lazy from tidemark.storage.store import Store
 
 # `Identifier` opens on a letter, a digit, or an underscore, so a key that names a
 # directory under `data/` is never `.` or `..`.
@@ -309,8 +309,8 @@ class Reference(StrEnum):
         ellipsoid itself.
         """
         match self:
-            case Reference.ELLIPSOID: return ()
-            case Reference.NAVD88: return (
+            case Reference.ELLIPSOID : return ()
+            case Reference.NAVD88    : return (
                 "frame_shift", "geoid_height", "height_ellipsoid"
             )
 

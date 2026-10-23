@@ -4,16 +4,16 @@ which changes only the lines of that entry and leaves every other line of
 the file as it was.
 """
 
-from collections.abc  import Iterator
-from contextlib       import contextmanager
-from earthaccess.auth import netrc_path
-from netrc            import NetrcParseError, netrc
-from pathlib          import Path
-from pydantic         import BaseModel, Field
-from re               import DOTALL, compile, sub
-from typing           import Self
+lazy from collections.abc import Iterator
+from contextlib           import contextmanager
+from earthaccess.auth     import netrc_path
+lazy from netrc           import NetrcParseError, netrc
+from pathlib              import Path
+from pydantic             import BaseModel, Field
+lazy from re              import DOTALL, compile, sub
+lazy from typing          import Self
 
-from tidemark.credentials.exceptions import Unsaved
+lazy from tidemark.credentials.exceptions import Unsaved
 
 
 class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -154,8 +154,9 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             except NetrcParseError as error:
                 raise Unsaved from error
 
-            if saved.macros != held.macros or saved.hosts | {host: None} != (
-                held.hosts | {host: None}
+            if (
+                saved.macros != held.macros
+                or saved.hosts | {host: None} != held.hosts | {host: None}
             ):
                 raise Unsaved
 

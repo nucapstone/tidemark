@@ -5,11 +5,11 @@ file holds, which `tidemark.identity.marks` draws every mark with and
 `tidemark.identity.title` measures the title by.
 """
 
-from dataclasses               import dataclass, field
-from fontTools.pens.svgPathPen import SVGPathPen
-from fontTools.svgLib.path     import parse_path
-from pathops import Path, PathOp, op
-from typing  import Self
+from dataclasses import dataclass, field
+lazy from fontTools.pens.svgPathPen import SVGPathPen
+lazy from fontTools.svgLib.path     import parse_path
+from pathops     import Path, PathOp, op
+lazy from typing import Self
 
 # `REACH` stands past every edge a mark draws, so a band cut to it spans the
 # whole drawing.

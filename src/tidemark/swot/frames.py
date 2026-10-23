@@ -18,12 +18,12 @@ quality band takes the name of the flag it is read from with `_qual` spelled
 out as `_quality`.
 """
 
-from collections.abc import Mapping
-from enum            import StrEnum, auto, nonmember
-from pandera.polars  import Field
+lazy from collections.abc import Mapping
+from enum                 import StrEnum, auto, nonmember
+from pandera.polars       import Field
 from pandera.typing.polars import DataFrame
 from polars                import Boolean, Expr, Float64, Int64, List, col, lit, when
-from typing                import Any, Self
+lazy from typing           import Any, Self
 
 from tidemark.gauges.frames   import Instant, KEY, TableSchema, catalog_key
 from tidemark.pipeline.config import Level, PipelineConfig, Quality, Surface

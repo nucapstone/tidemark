@@ -3,8 +3,8 @@ Opens the `Screen` every subcommand prints through, over the two consoles
 the app carries for the command running now.
 """
 
-from tidemark.identity.logs     import route
-from tidemark.identity.terminal import Screen
+lazy from tidemark.identity.logs     import route
+lazy from tidemark.identity.terminal import Screen
 
 
 def screen(verbose: bool = False) -> Screen:

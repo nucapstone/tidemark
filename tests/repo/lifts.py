@@ -11,7 +11,6 @@ environment each step there runs under.
 
 from common.tasks import Compiler, TreeWriter
 from datetime     import UTC, datetime, timedelta
-from itertools    import chain
 from json         import dumps, loads
 from os           import pathsep
 from pathlib      import Path
@@ -880,7 +879,7 @@ def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
     assert [step.args for step in stepped] == [
         [
             "mise", "run", "lock:lift", "--", "--write",
-            *chain.from_iterable(("--hold", name) for name in holds)
+            *(*("--hold", name) for name in holds)
         ],
         ["mise", "x", "--", "uv", "venv", "--clear", "--quiet"],
         ["mise", "run", "repo:verify"]

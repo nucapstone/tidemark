@@ -6,13 +6,13 @@ tasks run the two commands, and `logging_in` prints each failure either one
 or `tidemark fetch swot` meets as a failure line.
 """
 
-from collections.abc import Iterator
-from contextlib      import contextmanager
+lazy from collections.abc import Iterator
+from contextlib           import contextmanager
 
-from tidemark.cli.screen             import screen
-from tidemark.credentials.exceptions import Refused
-from tidemark.credentials.logins     import AvisoLogin, EarthdataLogin, Login
-from tidemark.identity.terminal      import Failure, Screen
+lazy from tidemark.cli.screen             import screen
+lazy from tidemark.credentials.exceptions import Refused
+lazy from tidemark.credentials.logins     import AvisoLogin, EarthdataLogin, Login
+lazy from tidemark.identity.terminal      import Failure, Screen
 
 
 def aviso(*, check: bool = False) -> str:

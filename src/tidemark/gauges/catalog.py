@@ -8,21 +8,20 @@ and `Catalog.assembled` builds it again from the services, which is what
 one gauge's series through the row the table carries for it.
 """
 
-from collections         import Counter
-from collections.abc     import Callable, Iterable, Sequence
-from functools           import partial
-from importlib.resources import files
-from itertools           import chain
-from more_itertools      import partition
-from operator            import attrgetter
-from pathlib             import Path
-from polars              import String, col, from_dicts, read_parquet, struct, when
-from pydantic            import BaseModel
-from typing              import Self
+lazy from collections         import Counter
+from collections.abc          import Callable, Iterable, Sequence
+lazy from functools           import partial
+lazy from importlib.resources import files
+lazy from more_itertools      import partition
+lazy from operator            import attrgetter
+lazy from pathlib             import Path
+lazy from polars              import String, col, from_dicts, read_parquet, struct, when
+from pydantic                 import BaseModel
+lazy from typing              import Self
 
-from tidemark.docs.outputs  import Table
-from tidemark.gauges.frames import COOPS, KEY, SeriesFrame, StationFrame, StationSchema
-from tidemark.gauges.schemas import (
+lazy from tidemark.docs.outputs import Table
+from tidemark.gauges.frames     import COOPS, KEY, SeriesFrame, StationFrame, StationSchema
+lazy from tidemark.gauges.schemas import (
     CoopsRoster,
     CoopsStation,
     ErddapCatalog,
@@ -31,11 +30,11 @@ from tidemark.gauges.schemas import (
     Fetched,
     HohonuStation
 )
-from tidemark.gauges.series     import CoopsSeries, ErddapSeries
-from tidemark.gauges.vendors    import Vendor
-from tidemark.geodesy.datums    import Datum
-from tidemark.identity.terminal import Item, Notice, Sheet
-from tidemark.pipeline.config   import Days
+lazy from tidemark.gauges.series   import CoopsSeries, ErddapSeries
+lazy from tidemark.gauges.vendors  import Vendor
+lazy from tidemark.geodesy.datums  import Datum
+from tidemark.identity.terminal    import Item, Notice, Sheet
+lazy from tidemark.pipeline.config import Days
 
 type Read = Callable[[], tuple[dict[str, object], list[Notice]]]
 
@@ -265,7 +264,7 @@ class Catalog(BaseModel, extra="forbid"):
         return cls(
             notices = [
                 *carried.notices,
-                *chain.from_iterable(unread for _, unread in gathered),
+                *(*unread for _, unread in gathered),
                 *(
                     Notice(
                         item   = dataset.identifier,

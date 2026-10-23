@@ -9,19 +9,19 @@ which the editable install puts on the path, and minijinja from the dev
 group, so it imports only inside a checkout.
 """
 
-from collections     import defaultdict
-from collections.abc import Iterator
-from itertools       import chain
-from minijinja       import Environment, load_from_path
-from more_itertools  import partition
-from operator        import attrgetter
-from pathlib         import Path
-from re              import findall, search
-from task_io         import Summary
-from yaml            import AnchorToken, scan as tokens
+lazy from collections     import defaultdict
+lazy from collections.abc import Iterator
+lazy from itertools       import chain
+lazy from minijinja       import Environment, load_from_path
+lazy from more_itertools  import partition
+lazy from operator        import attrgetter
+lazy from pathlib         import Path
+lazy from re              import findall, search
+lazy from task_io         import Summary
+lazy from yaml            import AnchorToken, scan as tokens
 
-from tidemark.repo.checks  import Check
-from tidemark.repo.schemas import Finding
+from tidemark.repo.checks       import Check
+lazy from tidemark.repo.schemas import Finding
 
 
 class GateCheck(Check):
@@ -100,9 +100,9 @@ class KitCheck(Check):
         Names the subsets the workflows install that no saving job saves,
         and the subsets a saving job saves that no job installs.
         """
-        jobs = [job for flow in self.tree.jobs.values() for job in flow.values()]
+        jobs             = [*flow.values() for flow in self.tree.jobs.values()]
         installed, saved = (
-            {tool for job in group for tool in job.tools}
+            {*job.tools for job in group}
             for group in partition(attrgetter("saves"), jobs)
         )
 

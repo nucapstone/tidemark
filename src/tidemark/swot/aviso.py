@@ -14,32 +14,32 @@ distribution, which the parts this fetch cuts are not, so a release carries
 them, credited as §3.1 asks, and a clone seeds them from it.
 """
 
-from collections.abc    import Iterable, Iterator, Sequence
-from concurrent.futures import as_completed
-from datetime           import UTC, datetime
-from functools          import cache
-from io                 import BytesIO
-from numpy              import asarray, ndarray
-from pathlib            import Path
-from pydap.handlers.dap import unpack_dap2_data
-from pydap.lib          import StreamReader
-from pydap.model        import BaseType, DatasetType
-from pydap.parsers.das  import add_attributes, parse_das
-from pydap.parsers.dds  import dds_to_dataset
-from requests           import Session
-from typing             import ClassVar, Literal, Self
-from xarray             import Dataset, Variable
-from xml.etree.ElementTree import fromstring
+lazy from collections.abc    import Iterable, Iterator, Sequence
+lazy from concurrent.futures import as_completed
+lazy from datetime           import UTC, datetime
+from functools               import cache
+lazy from io                 import BytesIO
+lazy from numpy              import asarray, ndarray
+lazy from pathlib            import Path
+lazy from pydap.handlers.dap import unpack_dap2_data
+lazy from pydap.lib          import StreamReader
+lazy from pydap.model        import BaseType, DatasetType
+lazy from pydap.parsers.das  import add_attributes, parse_das
+lazy from pydap.parsers.dds  import dds_to_dataset
+lazy from requests           import Session
+from typing      import ClassVar, Literal, Self
+lazy from xarray import Dataset, Variable
+lazy from xml.etree.ElementTree import fromstring
 
-from tidemark.credentials.logins import AvisoLogin
-from tidemark.gauges.catalog     import Catalog
-from tidemark.gauges.schemas     import Fetched
-from tidemark.pipeline.config    import Identifier, PipelineConfig, Variant
-from tidemark.storage.releases   import Credit, Pack
-from tidemark.storage.store      import Source, Store
-from tidemark.swot.frames        import AvisoSampleSchema, Orbit
-from tidemark.swot.schedule      import Schedule
-from tidemark.swot.schemas       import Parts, Reach, Window
+lazy from tidemark.credentials.logins import AvisoLogin
+lazy from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.schemas          import Fetched
+from tidemark.pipeline.config         import Identifier, PipelineConfig, Variant
+from tidemark.storage.releases        import Credit, Pack
+lazy from tidemark.storage.store      import Source, Store
+lazy from tidemark.swot.frames        import AvisoSampleSchema, Orbit
+lazy from tidemark.swot.schedule      import Schedule
+from tidemark.swot.schemas            import Parts, Reach, Window
 
 THREDDS = "{http://www.unidata.ucar.edu/namespaces/thredds/InvCatalog/v1.0}"
 XLINK   = "{http://www.w3.org/1999/xlink}href"
@@ -178,9 +178,8 @@ class AvisoPass(Fetched):
     def copied(variable: BaseType) -> Variable:
         """
         Copies `variable` as the product stores it, its packed integers
-        beside the scale and the fill value that decode them, compressed as
-        the product's own files are, with deflate at level 4 and the byte
-        shuffle, where it holds numbers.
+        beside the scale and the fill value that decode them, written with
+        the encoding `Parts.encoded` gives it.
         """
         attributes = dict(variable.attributes)
         fill       = attributes.pop("_FillValue", None)
@@ -190,11 +189,8 @@ class AvisoPass(Fetched):
             tuple(variable.dims),
             data,
             attributes,
-            encoding = ({} if fill is None else {"_FillValue": fill}) | (
-                {"compression": "gzip", "compression_opts": 4, "shuffle": True}
-                if data.dtype.kind in "fiu"
-                else {}
-            )
+            encoding = ({} if fill is None else {"_FillValue": fill})
+            | Parts.encoded(data.dtype.kind)
         )
 
     @staticmethod
@@ -308,12 +304,12 @@ class AvisoPass(Fetched):
 
         return answer
 
-    def subset(self, names: Iterable[str], path: Path, reach: Reach) -> Path:
+    def subset(self, names: Iterable[str], reach: Reach) -> Dataset:
         """
-        Writes the lines and the pixels of the pass holding every sample
-        within `reach` of a gauge, as `boxed` finds them, holding each
-        variable in `names` as the product stores it, to `path`, beside the
-        cycle, the pass, and the product version as global attributes.
+        Builds in memory the part of the pass holding the lines and the
+        pixels within `reach` of a gauge, as `boxed` finds them, with each
+        variable in `names` as the product stores it, beside the cycle, the
+        pass, and the product version as global attributes.
 
         Every variable is read in one request on those lines and pixels, or
         on the first line and pixel where the pass comes within reach of no
@@ -321,7 +317,7 @@ class AvisoPass(Fetched):
         pass as present.
 
         Returns:
-            `path`, once the part is written.
+            The part, which `Parts.written` writes to its path.
         """
         remote = self.described()
         found  = self.boxed(reach, remote)
@@ -340,19 +336,14 @@ class AvisoPass(Fetched):
             remote
         )
 
-        Dataset(
+        return Dataset(
             {name: self.copied(answer[name]) for name in names},
             attrs = {
                 "cycle_number"    : self.cycle_number,
                 "pass_number"     : self.pass_number,
                 "product_version" : str(remote.attributes["product_version"])
             }
-        ).isel(num_lines=slice(None if found.lines else 0)).to_netcdf(
-            path,
-            engine = "h5netcdf"
-        )
-
-        return path
+        ).isel(num_lines=slice(None if found.lines else 0))
 
 
 class AvisoSubset(Parts):
@@ -436,12 +427,14 @@ class AvisoSubset(Parts):
         threads : int | None
     ) -> Iterator[tuple[AvisoPass, BaseException | None]]:
         """
-        Fetches each of `passes` into a `.partial` directory inside the
-        fetch's own, `threads` passes at once on the pool `Fetched.pool`
-        opens, or every pass at once where `threads` is `None`, moving each
-        part into place through `keep` once it is whole, so a failed request
-        leaves nothing under the pass's own name and stopping partway
-        cancels every pass not yet started and leaves nothing at all.
+        Fetches each of `passes`, `threads` passes at once on the pool
+        `Fetched.pool` opens, or every pass at once where `threads` is
+        `None`, each building its part in memory through `subset`, and
+        writes each part through `Parts.written` into a `.partial` directory
+        inside the fetch's own on the calling thread, moving it into place
+        through `keep` once it is whole, so a failed request leaves nothing
+        under the pass's own name and stopping partway cancels every pass
+        not yet started and leaves nothing at all.
 
         Yields:
             Each pass beside `None` once its part sits in the directory, or
@@ -450,12 +443,7 @@ class AvisoSubset(Parts):
         with self.partial() as scratch:
             workers = Fetched.pool(threads or len(passes))
             pending = {
-                workers.submit(
-                    found.subset,
-                    self.variables,
-                    scratch / found.name,
-                    self.reach
-                ): found
+                workers.submit(found.subset, self.variables, self.reach): found
                 for found in passes
             }
 
@@ -463,10 +451,13 @@ class AvisoSubset(Parts):
                 for future in as_completed(pending):
                     found = pending[future]
 
-                    if future.exception() is None:
-                        self.keep(found, future.result())
+                    if (failure := future.exception()) is None:
+                        self.keep(
+                            found,
+                            self.written(future.result(), scratch / found.name)
+                        )
 
-                    yield found, future.exception()
+                    yield found, failure
             finally:
                 workers.shutdown(cancel_futures=True)
 

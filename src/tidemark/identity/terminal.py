@@ -8,29 +8,29 @@ line shares, a status word right-aligned in nine cells beside a one-cell
 slot for a mark, the word in the color its `Status` names.
 """
 
-from collections.abc    import Collection, Iterable, Iterator
-from contextlib         import contextmanager
-from dataclasses        import dataclass, field
-from datetime           import timedelta
-from enum               import Enum, StrEnum, auto
-from hamilton.lifecycle import GraphExecutionHook, NodeExecutionHook
-from importlib.metadata import metadata
-from itertools          import zip_longest
-from loguru             import logger
-from math               import exp, pi, sin
-from pathlib            import Path
-from pydantic           import BaseModel
-from rich               import box
-from rich.color         import Color, blend_rgb
-from rich.console       import Console, ConsoleOptions, Group, RenderResult, RenderableType
-from rich.measure       import Measurement
-from rich.progress      import Progress, ProgressColumn, Task, TaskID, TextColumn, TimeElapsedColumn
-from rich.style         import Style
-from rich.table         import Column, Table
-from rich.text          import Text
-from time               import monotonic
-from typing             import Any, ClassVar, Self
-from urllib.parse       import urlsplit
+lazy from collections.abc import Collection, Iterable, Iterator
+from contextlib           import contextmanager
+from dataclasses          import dataclass, field
+lazy from datetime        import timedelta
+from enum                 import Enum, StrEnum, auto
+from hamilton.lifecycle   import GraphExecutionHook, NodeExecutionHook
+lazy from importlib.metadata import metadata
+lazy from itertools          import zip_longest
+lazy from loguru             import logger
+lazy from math               import exp, pi, sin
+from pathlib                 import Path
+from pydantic                import BaseModel
+lazy from rich               import box
+lazy from rich.color         import Color, blend_rgb
+from rich.console            import Console, ConsoleOptions, Group, RenderResult, RenderableType
+lazy from rich.measure       import Measurement
+from rich.progress           import Progress, ProgressColumn, Task, TaskID, TextColumn, TimeElapsedColumn
+lazy from rich.style         import Style
+lazy from rich.table         import Column, Table
+lazy from rich.text          import Text
+from time              import monotonic
+from typing            import Any, ClassVar, Self
+lazy from urllib.parse import urlsplit
 
 from tidemark.identity.schemas import Palette, Terminal
 

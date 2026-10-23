@@ -7,16 +7,16 @@ tracked Markdown file, so a contributor types only the footnote marker, such
 as `[^lichtman2025]`, and the task writes its definition.
 """
 
-from difflib           import SequenceMatcher
-from functools         import cached_property
-from markdown_it       import MarkdownIt
-from markdown_it.token import Token
-from mdit_py_plugins.footnote import footnote_plugin
-from more_itertools           import unique_everseen
-from pydantic                 import BaseModel
-from re import fullmatch
+lazy from difflib           import SequenceMatcher
+from functools              import cached_property
+lazy from markdown_it       import MarkdownIt
+lazy from markdown_it.token import Token
+lazy from mdit_py_plugins.footnote import footnote_plugin
+lazy from more_itertools           import unique_everseen
+from pydantic import BaseModel
+lazy from re  import fullmatch
 
-from tidemark.citations.schemas import Bibliography, Study
+lazy from tidemark.citations.schemas import Bibliography, Study
 
 
 class Mismatch(BaseModel, extra="forbid", frozen=True):

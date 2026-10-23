@@ -8,29 +8,28 @@ and records the run under `data/runs/`, and `tidemark cache` reports the
 results they have kept.
 """
 
-from collections.abc          import Callable, Iterator, Mapping
-from functools                import cached_property
-from hamilton                 import registry
-from hamilton.caching.adapter import CachingEventType
-from hamilton.driver          import Builder, Driver, Variable
-from hamilton.function_modifiers import IS_DATA_VALIDATOR_TAG, cache, check_output
-from hamilton.io.materialization import MaterializerFactory, partial_materializer
-from importlib      import import_module
-from itertools      import chain
-from loguru         import logger
+lazy from collections.abc import Callable, Iterator, Mapping
+from functools            import cached_property
+from hamilton             import registry
+lazy from hamilton.caching.adapter    import CachingEventType
+lazy from hamilton.driver             import Builder, Driver, Variable
+lazy from hamilton.function_modifiers import IS_DATA_VALIDATOR_TAG, cache, check_output
+lazy from hamilton.io.materialization import MaterializerFactory, partial_materializer
+lazy from importlib import import_module
+lazy from loguru    import logger
 from pandera.polars import DataFrameModel, DataFrameSchema
-from pathlib        import Path
-from polars         import DataFrame
+lazy from pathlib   import Path
+lazy from polars    import DataFrame
 from pydantic       import BaseModel, InstanceOf
-from typing         import Any, Self, get_args, get_type_hints
-from weakref        import finalize
+lazy from typing    import Any, Self, get_args, get_type_hints
+lazy from weakref   import finalize
 
-from tidemark.identity.terminal import Computing, Item, Sheet
-from tidemark.pipeline.adapters import ParquetReader, ParquetWriter
-from tidemark.pipeline.config   import PipelineConfig
-from tidemark.pipeline.runs     import Legible, Recorder, Run
-from tidemark.pipeline.schemas  import CachedStep, DeclaredStep
-from tidemark.storage.store     import Store
+from tidemark.identity.terminal     import Computing, Item, Sheet
+from tidemark.pipeline.adapters     import ParquetReader, ParquetWriter
+from tidemark.pipeline.config       import PipelineConfig
+lazy from tidemark.pipeline.runs    import Legible, Recorder, Run
+lazy from tidemark.pipeline.schemas import CachedStep, DeclaredStep
+lazy from tidemark.storage.store    import Store
 
 # Hamilton's autoload stays off, since it imports an extension for every
 # library installed, so this module loads the polars one its checks use and
@@ -112,9 +111,7 @@ class Graph(BaseModel, extra="forbid"):
         logger.debug("Reading {} runs from {}", len(runs), type(store).__name__)
         history    = [store.get_run(run_id) for run_id in runs]
         recomputed = {entry["node_name"] for entry in history[-1]}
-        versions   = {
-            entry["node_name"]: entry for entry in chain.from_iterable(history)
-        }
+        versions   = {entry["node_name"]: entry for entry in [*run for run in history]}
 
         return [
             CachedStep(

@@ -7,18 +7,18 @@ from the newest release carrying it or downloads it into `data/geoid/`, and
 into one on NAVD 88.
 """
 
-from functools import cached_property
-from hashlib   import sha256
-from numpy     import ndarray, zeros_like
-from polars    import DataFrame, col
-from pyproj    import Transformer
-from typing    import ClassVar
+from functools    import cached_property
+lazy from hashlib import sha256
+lazy from numpy   import ndarray, zeros_like
+lazy from polars  import DataFrame, col
+lazy from pyproj  import Transformer
+from typing       import ClassVar
 
-from tidemark.gauges.schemas     import Fetched
-from tidemark.geodesy.exceptions import Unverified
-from tidemark.identity.terminal  import Item, Sheet
-from tidemark.storage.releases   import Credit, Pack
-from tidemark.storage.store      import Download, Source, Store
+lazy from tidemark.gauges.schemas     import Fetched
+lazy from tidemark.geodesy.exceptions import Unverified
+lazy from tidemark.identity.terminal  import Item, Sheet
+from tidemark.storage.releases        import Credit, Pack
+from tidemark.storage.store           import Download, Source, Store
 
 
 class GeoidGrid(Download):

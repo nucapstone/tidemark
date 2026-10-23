@@ -136,7 +136,7 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         """
         Lists every variable the groups hold.
         """
-        return [name for _, held in self for name in held]
+        return [*held for _, held in self]
 
 
 @fixture

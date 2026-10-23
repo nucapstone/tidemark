@@ -3,7 +3,7 @@ Removes the files the fetches wrote under `data/`. The `data:clean` task
 runs this command behind a confirmation prompt.
 """
 
-from tidemark.storage.store import Store
+lazy from tidemark.storage.store import Store
 
 
 def clean():

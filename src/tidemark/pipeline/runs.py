@@ -11,20 +11,20 @@ call and the libraries they run on. `Legible` writes each table the run
 saves in a form that viewer reads.
 """
 
-from functools        import partial
-from hamilton.io      import utils
+lazy from functools   import partial
+lazy from hamilton.io import utils
 from hamilton.plugins import h_experiments
 from hamilton.plugins.polars_post_1_0_0_extensions import PolarsParquetWriter
-from hashlib          import sha256
-from polars           import Array, Binary, DataFrame, DataType, Expr, Int128, List, Map, String, Struct, UInt128, col
-from polars           import element, selectors, when
-from polars.datatypes import TemporalType
-from pydantic         import BaseModel, StringConstraints
-from subprocess       import check_output
-from typing           import Annotated, Any, ClassVar, Self
+lazy from hashlib          import sha256
+lazy from polars           import Array, Binary, DataFrame, DataType, Expr, Int128, List, Map, String, Struct, UInt128
+lazy from polars           import col, element, selectors, when
+lazy from polars.datatypes import TemporalType
+from pydantic              import BaseModel, StringConstraints
+lazy from subprocess       import check_output
+from typing                import Annotated, Any, ClassVar, Self
 
-from tidemark.pipeline.config import PipelineConfig
-from tidemark.storage.store   import Store
+from tidemark.pipeline.config    import PipelineConfig
+lazy from tidemark.storage.store import Store
 
 type Hexadecimal = Annotated[
     str, StringConstraints(pattern=r"^[0-9a-f]+$", strip_whitespace=True)

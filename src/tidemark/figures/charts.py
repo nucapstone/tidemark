@@ -5,18 +5,18 @@ itself under `docs/pages/figures/`, the directory a page embeds its figures
 from.
 """
 
-from collections.abc   import Iterator
-from contextlib        import AbstractContextManager, contextmanager
-from matplotlib        import rc_context
-from matplotlib.axes   import Axes
-from matplotlib.figure import Figure
-from matplotlib.pyplot import close
-from pathlib           import Path
-from pydantic          import BaseModel, Field
-from typing            import Any
+lazy from collections.abc   import Iterator
+from contextlib             import AbstractContextManager, contextmanager
+lazy from matplotlib        import rc_context
+lazy from matplotlib.axes   import Axes
+lazy from matplotlib.figure import Figure
+lazy from matplotlib.pyplot import close
+lazy from pathlib           import Path
+from pydantic               import BaseModel, Field
+lazy from typing            import Any
 
-from tidemark.figures.theme import Theme
-from tidemark.storage.store import Store
+from tidemark.figures.theme      import Theme
+lazy from tidemark.storage.store import Store
 
 
 class Chart(BaseModel, extra="forbid", frozen=True):

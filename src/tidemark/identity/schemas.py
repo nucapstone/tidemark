@@ -9,19 +9,19 @@ page, and as the stylesheet both coverage reports take, so each color and
 the role it plays are declared once.
 """
 
-from abc                 import abstractmethod
-from collections.abc     import Callable, Collection
-from importlib.resources import read_text
-from more_itertools      import duplicates_everseen
-from pathlib             import PurePath
+from abc import abstractmethod
+lazy from collections.abc     import Callable, Collection
+lazy from importlib.resources import read_text
+lazy from more_itertools      import duplicates_everseen
+lazy from pathlib             import PurePath
 from pydantic            import (
     BaseModel, Field, PositiveInt, SerializeAsAny, StringConstraints, computed_field, model_validator
 )
-from re           import findall
-from rich.console import Console
-from rich.style   import Style
-from rich.theme   import Theme
-from typing       import Annotated, Any, ClassVar, Literal, Self
+lazy from re           import findall
+lazy from rich.console import Console
+lazy from rich.style   import Style
+lazy from rich.theme   import Theme
+from typing            import Annotated, Any, ClassVar, Literal, Self
 
 # `DIGITS` holds the six lowercase hex digits a color is written in, which a
 # label's color takes bare. `SCHEMES` lists each scheme a role carries a value
@@ -149,7 +149,7 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     What the emblem draws.
     """
 
-    fills: dict[str, str]
+    fills: frozendict[str, str]
     """
     The palette color each part of the emblem's file takes, under the class
     the part paints in, each color named as `Palette.colors` names it.
@@ -166,7 +166,7 @@ class Emblem(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     Where the emblem appears.
     """
 
-    dark: dict[str, str] = {}
+    dark: frozendict[str, str] = frozendict()
     """
     The palette color a part of the emblem's file takes in place of its fill
     under a dark color scheme, under the class the part paints in.
@@ -514,19 +514,19 @@ class Report(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     written out as the stylesheet both reports take.
     """
 
-    faces: dict[str, str]
+    faces: frozendict[str, str]
     """
     The type stack each report sets its prose and its code in, under the
     name its custom property takes.
     """
 
-    mixes: dict[str, Mix]
+    mixes: frozendict[str, Mix]
     """
     The wash each level of coverage lays over a marked line, the wash a
     skipped or excluded line takes, and the fill on a missed statement.
     """
 
-    pairs: dict[str, Pair]
+    pairs: frozendict[str, Pair]
     """
     The color each level of coverage is marked in, the ink on a solid mark,
     and the color of a string in the report's code.
@@ -690,7 +690,7 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     lets the water show through beneath its words and marks.
     """
 
-    shown: dict[str, Mark]
+    shown: frozendict[str, Mark]
     """
     The ramp step of each color that reads as a mark on each scheme's own
     ground, filed under the color's name.
@@ -701,7 +701,7 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     A surface set below the page, such as the sidebar.
     """
 
-    text: dict[str, Text]
+    text: frozendict[str, Text]
     """
     The ramp step of each color that reads as words on every ground, filed
     under the color's name.
@@ -741,9 +741,7 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             self.shown.keys()
             | self.text.keys()
             | {mix.color for mix in self.translucent.values()} - self.pairs.keys()
-            | {color for pair in self.pairs.values() for color in (
-                pair.dark, pair.light
-            )}
+            | {*(pair.dark, pair.light) for pair in self.pairs.values()}
         )
 
     @property
@@ -809,33 +807,33 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     in each mark.
     """
 
-    contrasts: dict[Literal["mark", "text"], float]
+    contrasts: frozendict[Literal["mark", "text"], float]
     """
     The least contrast WCAG asks of a mark and of text against the ground
     beneath it, under the kind of role each applies to.
     """
 
-    emblems: dict[str, Emblem]
+    emblems: frozendict[str, Emblem]
     """
     Each mark the project sets, under the path of its file.
     """
 
-    hues: dict[str, Color]
+    hues: frozendict[str, Color]
     """
     The brand color, its complements, and the state colors, each by name.
     """
 
-    labels: dict[str, Color]
+    labels: frozendict[str, Color]
     """
     The hues only a label wears, each by name.
     """
 
-    neutrals: dict[str, Color]
+    neutrals: frozendict[str, Color]
     """
     The grounds, the grid, and the muted text, each under a token naming what it colors.
     """
 
-    ramps: dict[str, dict[str, RampStep]]
+    ramps: frozendict[str, frozendict[str, RampStep]]
     """
     The darker and lighter ramp steps of a hue or a neutral, filed under
     that color's name and then under each ramp step's own.
@@ -948,7 +946,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         self.require(
             known = self.colors,
-            names = {color for mark in self.emblems.values() for color in mark.colors}
+            names = {*mark.colors for mark in self.emblems.values()}
         )
         return self
 
@@ -1574,7 +1572,7 @@ class Terminal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     names its kind, and a column's name, which is Toronto.
     """
 
-    styles: dict[str, Ink]
+    styles: frozendict[str, Ink]
     """
     The style of each part, under the name a line sets it by, which is
     Rich's own name where a column or a prompt Rich ships sets it.

@@ -11,15 +11,15 @@ reads either audit's report. `Published` reads through `GhCall` from
 imports only inside a checkout.
 """
 
-from collections.abc import Iterable, Sequence
-from datetime        import datetime
-from pathlib         import Path
-from pydantic        import AliasPath, BaseModel, Field
-from pydantic_core   import from_json
-from subprocess      import check_output, run
-from task_io         import GhCall
-from tomllib         import loads
-from typing          import Any, Self
+lazy from collections.abc import Iterable, Sequence
+from datetime             import datetime
+lazy from pathlib         import Path
+from pydantic             import AliasPath, BaseModel, Field
+lazy from pydantic_core   import from_json
+lazy from subprocess      import check_output, run
+lazy from task_io         import GhCall
+lazy from tomllib         import loads
+lazy from typing          import Any, Self
 
 
 class Advisory(BaseModel, extra="ignore", frozen=True):
@@ -131,7 +131,7 @@ class Tags(BaseModel, extra="forbid", frozen=True):
     commit it names under the tag's name and `^{}`.
     """
 
-    commits: dict[str, str]
+    commits: frozendict[str, str]
 
     @classmethod
     def listed(cls, repository: str) -> Self:

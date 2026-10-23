@@ -5,18 +5,18 @@ other file that names it, and `LockCheck`, which holds each tool mise pins
 to a full entry in `.mise/mise.lock` without reaching the network.
 """
 
-from collections        import defaultdict
-from collections.abc    import Iterator
-from importlib.metadata import version
-from packaging          import requirements
-from pathlib            import Path
-from re                 import fullmatch, search
-from urllib.parse       import urljoin
+lazy from collections        import defaultdict
+lazy from collections.abc    import Iterator
+lazy from importlib.metadata import version
+lazy from packaging          import requirements
+lazy from pathlib            import Path
+lazy from re                 import fullmatch, search
+lazy from urllib.parse       import urljoin
 
-from tidemark.figures.theme    import Theme
-from tidemark.identity.schemas import DIGITS, Palette
-from tidemark.repo.checks      import Check
-from tidemark.repo.schemas     import Citation, Finding, Parity
+lazy from tidemark.figures.theme    import Theme
+lazy from tidemark.identity.schemas import DIGITS, Palette
+from tidemark.repo.checks           import Check
+lazy from tidemark.repo.schemas     import Citation, Finding, Parity
 
 
 class LockCheck(Check):

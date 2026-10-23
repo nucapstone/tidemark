@@ -5,17 +5,17 @@ command a task or a script under `.mise/bin/` runs, and `TaskCheck`, which
 runs `mise tasks validate`.
 """
 
-from collections.abc import Iterator
-from itertools       import chain
-from more_itertools  import filter_map, unique
-from pathlib         import Path
-from pydantic        import Field
-from pydantic_core   import from_json
-from subprocess      import run
+lazy from collections.abc import Iterator
+lazy from itertools       import chain
+lazy from more_itertools  import filter_map, unique
+lazy from pathlib         import Path
+from pydantic             import Field
+lazy from pydantic_core   import from_json
+lazy from subprocess      import run
 
-from tidemark.docs.inventory import Outputs
-from tidemark.repo.checks    import Check
-from tidemark.repo.schemas   import Finding
+from tidemark.docs.inventory    import Outputs
+from tidemark.repo.checks       import Check
+lazy from tidemark.repo.schemas import Finding
 
 
 class RenderCheck(Check):

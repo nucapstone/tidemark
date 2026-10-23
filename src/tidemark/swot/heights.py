@@ -6,15 +6,15 @@ analysis graph, which `tidemark run` computes, builds one for each pass at
 each gauge.
 """
 
-from dataclasses  import dataclass
-from math         import pi, sqrt
-from numpy        import isfinite, median, moveaxis, nanmedian, ndarray
-from numpy.random import Generator
-from polars       import DataFrame
-from scipy.stats  import bootstrap, median_abs_deviation
-from typing       import Self
+from dataclasses       import dataclass
+lazy from math         import pi, sqrt
+from numpy             import isfinite, median, moveaxis, nanmedian, ndarray
+lazy from numpy.random import Generator
+lazy from polars       import DataFrame
+lazy from scipy.stats  import bootstrap, median_abs_deviation
+lazy from typing       import Self
 
-from tidemark.pipeline.config import PipelineConfig, Reduction, Reference
+lazy from tidemark.pipeline.config import PipelineConfig, Reduction, Reference
 
 
 @dataclass(frozen=True, kw_only=True)

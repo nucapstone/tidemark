@@ -12,15 +12,12 @@ library's warning prints where `Screen` prints every log line:
 """
 
 import logging
-import warnings
+lazy import warnings
 
-from concurrent.futures import ProcessPoolExecutor
-from inspect            import currentframe
-from loguru             import logger
-from typing             import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from loguru import Logger
+lazy from concurrent.futures import ProcessPoolExecutor
+lazy from inspect            import currentframe
+from loguru      import logger
+lazy from loguru import Logger
 
 
 class InterceptHandler(logging.Handler):

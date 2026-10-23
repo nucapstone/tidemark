@@ -8,14 +8,14 @@ sets out. The settings take one flag per field rather than one flag of their
 own, so each field's own description is the help cyclopts renders for it.
 """
 
-from cyclopts import Parameter
-from typing   import Annotated
+lazy from cyclopts import Parameter
+lazy from typing   import Annotated
 
-from tidemark.cli.logs          import Verbose
-from tidemark.cli.screen        import screen
-from tidemark.identity.terminal import Choices, Failure, Guide, documented
-from tidemark.pipeline.config   import PipelineConfig
-from tidemark.pipeline.graph    import Graph
+lazy from tidemark.cli.logs          import Verbose
+lazy from tidemark.cli.screen        import screen
+lazy from tidemark.identity.terminal import Choices, Failure, Guide, documented
+lazy from tidemark.pipeline.config   import PipelineConfig
+lazy from tidemark.pipeline.graph    import Graph
 
 
 def run(

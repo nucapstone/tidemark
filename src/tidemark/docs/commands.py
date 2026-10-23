@@ -12,19 +12,19 @@ panel reads:
 - `Invocation`, the command line a task's file runs a subcommand with
 """
 
-from collections.abc      import Iterable, Iterator, Mapping, Sequence
-from cyclopts             import App, Argument, ArgumentCollection
-from cyclopts.annotations import resolve_optional
-from cyclopts.docs.base   import iterate_commands
-from cyclopts.help        import create_parameter_help_panel, format_usage
-from cyclopts.help.help   import docstring_parse
-from datetime             import date
-from enum                 import EnumType
-from pydantic             import BaseModel, Field, computed_field
-from re     import DOTALL, split, sub
-from typing import Protocol, Self, runtime_checkable
+lazy from collections.abc      import Iterable, Iterator, Mapping, Sequence
+lazy from cyclopts             import App, Argument, ArgumentCollection
+lazy from cyclopts.annotations import resolve_optional
+lazy from cyclopts.docs.base   import iterate_commands
+lazy from cyclopts.help        import create_parameter_help_panel, format_usage
+lazy from cyclopts.help.help   import docstring_parse
+lazy from datetime             import date
+lazy from enum                 import EnumType
+from pydantic import BaseModel, Field, computed_field
+lazy from re  import DOTALL, split, sub
+from typing   import Protocol, Self, runtime_checkable
 
-from tidemark.docs.outputs import Table
+lazy from tidemark.docs.outputs import Table
 
 
 @runtime_checkable
@@ -90,7 +90,7 @@ class CommandOption(
     Whether the option is read by its position rather than by its name.
     """
 
-    readings: dict[str, str]
+    readings: frozendict[str, str]
     """
     What each value in `choices` means, where the type the option reads
     states a meaning for each of its members, and nothing otherwise.

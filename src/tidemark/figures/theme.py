@@ -11,16 +11,16 @@ The faces are Young Serif, Literata, and JetBrains Mono, each shipped under
 any machine.
 """
 
-from functools               import cache
-from importlib.resources     import files
-from matplotlib              import RcParams, cycler
-from matplotlib.font_manager import fontManager
-from pathlib                 import Path
-from pydantic                import BaseModel, Field, HttpUrl, computed_field
-from typing import Literal, Self
+from functools                import cache
+lazy from importlib.resources import files
+lazy from matplotlib          import RcParams, cycler
+lazy from matplotlib.font_manager import fontManager
+lazy from pathlib                 import Path
+from pydantic import BaseModel, Field, HttpUrl, computed_field
+from typing   import Literal, Self
 
-from tidemark.identity.schemas import Palette
-from tidemark.identity.values  import Values
+from tidemark.identity.schemas     import Palette
+lazy from tidemark.identity.values import Values
 
 
 class Chrome(BaseModel, extra="forbid", frozen=True):

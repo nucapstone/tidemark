@@ -1,5 +1,5 @@
 {
-    "holdings": [
+    "holdings"   : [
         {
             "held":
                 "Ships with the clone in `src/tidemark/gauges/`, and its check compares it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard",
@@ -873,8 +873,7 @@
             ]
         }
     ],
-
-    "joins": [
+    "joins"      : [
         {
             "holds" :
                 "Which gauge a row is about, named as the station catalog files it",
@@ -889,8 +888,7 @@
             "name"  : "pass_number"
         }
     ],
-
-    "publishers": [
+    "publishers" : [
         {
             "key"    : "ERDDAP",
             "name"   : "the NERACOOS ERDDAP",

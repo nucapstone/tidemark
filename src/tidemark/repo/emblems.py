@@ -3,14 +3,14 @@ Holds `EmblemCheck`, which holds each mark the palette declares to the file
 drawing it and to the colors its fills take.
 """
 
-from collections.abc import Iterator
-from pathlib         import Path
-from pydantic        import Field
-from re              import findall
+lazy from collections.abc import Iterator
+lazy from pathlib         import Path
+from pydantic             import Field
+lazy from re              import findall
 
-from tidemark.identity.schemas import Palette
-from tidemark.repo.checks      import Check
-from tidemark.repo.schemas     import Finding
+from tidemark.identity.schemas  import Palette
+from tidemark.repo.checks       import Check
+lazy from tidemark.repo.schemas import Finding
 
 
 class EmblemCheck(Check):

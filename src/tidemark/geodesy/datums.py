@@ -3,8 +3,8 @@ Declares `Datum`, the vertical datums a water level request to NOAA's CO-OPS
 Data API can name its heights against.
 """
 
-from enum   import StrEnum, auto
-from typing import Self
+from enum        import StrEnum, auto
+lazy from typing import Self
 
 
 class Datum(StrEnum):

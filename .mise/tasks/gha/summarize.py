@@ -1,8 +1,8 @@
 #!/usr/bin/env -S uv run --exact --locked --script
 # MISE description = "Write a workflow step summary and exit with its gate verdict"
 # /// script
-# dependencies    = ["minijinja==2.24.0"]
-# requires-python = ">=3.14"
+# dependencies    = ["minijinja==3.0.3"]
+# requires-python = ">=3.15"
 # ///
 """
 Writes a Tidemark workflow step summary and gates the workflow's exit code

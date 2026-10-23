@@ -7,18 +7,18 @@ shebang through `hooks.shell`, which sits under `.claude/` rather than in
 the package, so this module imports only inside a checkout.
 """
 
-from functools     import cached_property
-from os            import X_OK, access
-from pathlib       import Path
-from pydantic      import BaseModel, PrivateAttr
-from pydantic_core import from_json
-from re            import search, sub
-from tomllib       import loads
-from urllib.parse  import urlsplit
-from yaml          import safe_load
+from functools          import cached_property
+lazy from os            import X_OK, access
+from pathlib            import Path
+from pydantic           import BaseModel, PrivateAttr
+lazy from pydantic_core import from_json
+lazy from re            import search, sub
+lazy from tomllib       import loads
+lazy from urllib.parse  import urlsplit
+lazy from yaml          import safe_load
 
-from hooks.shell           import Interpreter, argv, captures, stripped
-from tidemark.repo.schemas import Job, Task
+lazy from hooks.shell           import Interpreter, argv, captures, stripped
+lazy from tidemark.repo.schemas import Job, Task
 
 
 class Tree(BaseModel, extra="forbid", frozen=True):

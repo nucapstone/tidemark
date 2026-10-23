@@ -4,12 +4,12 @@ for pasting into an issue, a pull request, or a comment rather than typing
 it out.
 """
 
-from cyclopts import Parameter
-from typing   import Annotated
+lazy from cyclopts import Parameter
+lazy from typing   import Annotated
 
-from tidemark.citations.schemas import Bibliography
-from tidemark.cli.screen        import screen
-from tidemark.identity.terminal import Failure
+lazy from tidemark.citations.schemas import Bibliography
+lazy from tidemark.cli.screen        import screen
+lazy from tidemark.identity.terminal import Failure
 
 
 def cite(*keys: Annotated[str, Parameter(required=True)]) -> int:

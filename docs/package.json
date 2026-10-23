@@ -49,5 +49,8 @@
         "vitest"            : "5.0.3",
         "vue"               : "3.5.43"
     },
-    "overrides"       : {"fflate": "0.7.5","katex": "0.19.0"}
+    "overrides"       : {
+        "fflate" : "0.7.5",
+        "katex"  : "0.19.0"
+    }
 }

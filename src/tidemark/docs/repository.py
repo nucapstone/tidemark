@@ -12,21 +12,21 @@ sits under `.claude/` rather than in the package, so this module imports
 only inside a checkout.
 """
 
-from collections.abc import Mapping
-from cyclopts        import App
-from functools       import cached_property, partial
-from itertools       import pairwise
-from markdown_it     import MarkdownIt
-from pathlib         import Path
-from pydantic        import BaseModel
-from tomllib         import loads
-from typing          import ClassVar, Self
+lazy from collections.abc import Mapping
+lazy from cyclopts        import App
+from functools            import cached_property, partial
+lazy from itertools       import pairwise
+lazy from markdown_it     import MarkdownIt
+from pathlib              import Path
+from pydantic             import BaseModel
+lazy from tomllib         import loads
+from typing               import ClassVar, Self
 
-from hooks.shell            import Script
-from tidemark.docs.commands import Invocation
-from tidemark.docs.outputs  import Region, Table
-from tidemark.repo.schemas  import Registry, Task
-from tidemark.repo.tree     import Tree
+lazy from hooks.shell            import Script
+lazy from tidemark.docs.commands import Invocation
+lazy from tidemark.docs.outputs  import Region, Table
+from tidemark.repo.schemas       import Registry, Task
+from tidemark.repo.tree          import Tree
 
 
 class Doctor(BaseModel, extra="forbid", frozen=True):
@@ -35,7 +35,7 @@ class Doctor(BaseModel, extra="forbid", frozen=True):
     them under `[doctor.checks]`, each by name.
     """
 
-    declared: dict[str, dict[str, str]]
+    declared: frozendict[str, frozendict[str, str]]
 
     @property
     def table(self) -> str:
@@ -93,7 +93,7 @@ class Pins(BaseModel, extra="forbid", frozen=True):
     version is written by hand.
     """
 
-    tools: dict[str, str]
+    tools: frozendict[str, str]
 
     @classmethod
     def read(cls, tree: Tree | None = None) -> Self:
