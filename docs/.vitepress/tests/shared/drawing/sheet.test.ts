@@ -37,6 +37,12 @@ describe('the rules the site serves', () => {
   it.each(paint.MARKS)('paints %s through a rule of its own', mark => {
     expect(THEMED.classes).toContain(paint.of(mark))
   })
+
+  it('hides the lanterns except where the page’s root carries October', async () => {
+    const css = await themedCss()
+    expect(css).toMatch(/\.tr-lanterns \{\s*display: none;\s*\}/u)
+    expect(css).toMatch(/\.tr-lanterns:where\(\[data-october\], \[data-october\] \*\) \{\s*display: inline;\s*\}/u)
+  })
 })
 
 describe('standalone', () => {

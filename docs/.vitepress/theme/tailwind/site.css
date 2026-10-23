@@ -10,3 +10,4 @@
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
 @source '../components/identity/faces.ts';
+@source '../marks.ts';

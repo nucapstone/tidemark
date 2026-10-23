@@ -5,6 +5,7 @@
   --tm-chambray: #7db3e0;
   --tm-eureka: #e8c840;
   --tm-heath: #c08597;
+  --tm-october: #c67533;
   --tm-seacaller: #4b8488;
   --tm-toronto: #5069ad;
   --tm-ube: #8a80cb;
@@ -44,6 +45,7 @@
   --tm-cashmere-shown: light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
   --tm-celadon-shown: light-dark(var(--tm-celadon-ink), var(--tm-celadon));
   --tm-muted-shown: light-dark(var(--tm-muted-ink), var(--tm-muted));
+  --tm-october-shown: var(--tm-october);
   --tm-seacaller-shown: light-dark(var(--tm-seacaller), var(--tm-seacaller-lift));
   --tm-toronto-shown: light-dark(var(--tm-toronto-deep), var(--tm-toronto-mid));
   --tm-ube-shown: light-dark(var(--tm-ube-ink), var(--tm-ube-lift));

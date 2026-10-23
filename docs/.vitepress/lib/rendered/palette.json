@@ -21,6 +21,7 @@
         "muted"          : 50.0,
         "muted-ink"      : 45.0,
         "muted-lift"     : 55.0,
+        "october"        : 50.0,
         "seacaller"      : 50.0,
         "seacaller-lift" : 62.5,
         "toronto"        : 50.0,
@@ -56,6 +57,7 @@
         "muted"          : "#999999",
         "muted-ink"      : "#848484",
         "muted-lift"     : "#a3a3a3",
+        "october"        : "#c67533",
         "seacaller"      : "#4b8488",
         "seacaller-lift" : "#78a2a5",
         "toronto"        : "#5069ad",
@@ -179,6 +181,7 @@
             ]
         },
         {"label": "State hues", "colors": ["apricot", "eureka"]},
+        {"label": "Seasonal hues", "colors": ["october"]},
         {"label": "Neutrals", "colors": ["ground", "muted", "grid", "dark"]}
     ],
 
@@ -221,6 +224,13 @@
             "hex"     : "#c08597",
             "name"    : null,
             "purpose" : "The shell's pink the docs label wears, and a chart series"
+        },
+
+        "october": {
+            "hex"     : "#c67533",
+            "name"    : null,
+            "purpose" :
+                "The pumpkin of the jack-o'-lanterns floating on the front page's strip through October"
         },
 
         "seacaller": {
@@ -267,6 +277,7 @@
         "muted"          : "dark",
         "muted-ink"      : "dark",
         "muted-lift"     : "dark",
+        "october"        : "dark",
         "seacaller"      : "dark",
         "seacaller-lift" : "dark",
         "toronto"        : "ground",
@@ -305,6 +316,7 @@
         "ground"    : ["ground", "ground-lift"],
         "heath"     : ["heath"],
         "muted"     : ["muted-ink", "muted", "muted-lift"],
+        "october"   : ["october"],
         "seacaller" : ["seacaller", "seacaller-lift"],
         "toronto"   : [
             "toronto-night", "toronto-deep", "toronto",
@@ -389,6 +401,11 @@
             "says"  : "A pin, a trace, or another shape set in Mid Gray."
         },
         {
+            "color" : "october",
+            "role"  : "october-shown",
+            "says"  : "A pin, a trace, or another shape set in October."
+        },
+        {
             "color" : "seacaller",
             "role"  : "seacaller-shown",
             "says"  : "A pin, a trace, or another shape set in Seacaller."
@@ -435,6 +452,7 @@
         "muted"          : "Mid Gray",
         "muted-ink"      : "Mid Gray Ink",
         "muted-lift"     : "Mid Gray Lift",
+        "october"        : "October",
         "seacaller"      : "Seacaller",
         "seacaller-lift" : "Seacaller Lift",
         "toronto"        : "Toronto",
@@ -864,6 +882,7 @@
         "muted"          : "As declared",
         "muted-ink"      : "10% toward black",
         "muted-lift"     : "10% toward white",
+        "october"        : "As declared",
         "seacaller"      : "As declared",
         "seacaller-lift" : "25% toward white",
         "toronto"        : "As declared",
@@ -928,8 +947,9 @@
             "ink"         : {"dark": "ground", "kind": "text", "light": "dark"},
             "link"        : {"dark": "toronto-mid", "kind": "text", "light": "toronto"},
             "muted-shown" : {"dark": "muted", "kind": "mark", "light": "muted-ink"},
-            "page"        : {"dark": "dark", "kind": "ground", "light": "ground"},
-            "quiet"       : {"dark": "muted-lift", "kind": "text", "light": "grid"},
+            "october-shown" : {"dark": "october", "kind": "mark", "light": "october"},
+            "page"          : {"dark": "dark", "kind": "ground", "light": "ground"},
+            "quiet"         : {"dark": "muted-lift", "kind": "text", "light": "grid"},
             "raised": {"dark": "dark-lift", "kind": "ground", "light": "ground-lift"},
 
             "seacaller-shown": {
@@ -960,6 +980,7 @@
             "cashmere"  : {"dark": "cashmere", "kind": "mark", "light": "cashmere-ink"},
             "celadon"   : {"dark": "celadon", "kind": "mark", "light": "celadon-ink"},
             "muted"     : {"dark": "muted", "kind": "mark", "light": "muted-ink"},
+            "october"   : {"dark": "october", "kind": "mark", "light": "october"},
             "seacaller" : {
                 "dark"  : "seacaller-lift",
                 "kind"  : "mark",
@@ -1010,6 +1031,7 @@
             "ink"             : "var(--tm-ground)",
             "link"            : "var(--tm-toronto-mid)",
             "muted-shown"     : "var(--tm-muted)",
+            "october-shown"   : "var(--tm-october)",
             "page"            : "var(--tm-dark)",
             "quiet"           : "var(--tm-muted-lift)",
             "raised"          : "var(--tm-dark-lift)",
@@ -1036,6 +1058,7 @@
             "ink"             : "var(--tm-dark)",
             "link"            : "var(--tm-toronto)",
             "muted-shown"     : "var(--tm-muted-ink)",
+            "october-shown"   : "var(--tm-october)",
             "page"            : "var(--tm-ground)",
             "quiet"           : "var(--tm-grid)",
             "raised"          : "var(--tm-ground-lift)",
@@ -1049,6 +1072,8 @@
             "ube-text"        : "var(--tm-ube-ink)"
         }
     },
+
+    "seasonal": ["october"],
 
     "series": [
         "toronto", "cashmere", "celadon", "ube", "chambray", "seacaller", "heath"
@@ -1068,6 +1093,7 @@
             "ink"             : "#f2f1ee",
             "link"            : "#7c91c4",
             "muted-shown"     : "#999999",
+            "october-shown"   : "#c67533",
             "page"            : "#1a1a1a",
             "quiet"           : "#a3a3a3",
             "raised"          : "#232323",
@@ -1091,6 +1117,7 @@
             "ink"             : "#1a1a1a",
             "link"            : "#5069ad",
             "muted-shown"     : "#848484",
+            "october-shown"   : "#c67533",
             "page"            : "#f2f1ee",
             "quiet"           : "#535353",
             "raised"          : "#f8f8f6",
@@ -1129,6 +1156,7 @@
         "muted"          : ["muted-shown · dark", "rule · both"],
         "muted-ink"      : ["muted-shown · light"],
         "muted-lift"     : ["quiet · dark"],
+        "october"        : ["october-shown · both"],
         "seacaller"      : ["seacaller-shown · light", "series 6"],
         "seacaller-lift" : ["seacaller-shown · dark"],
 
