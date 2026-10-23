@@ -6,6 +6,7 @@
   --color-chambray: var(--tm-chambray);
   --color-eureka: var(--tm-eureka);
   --color-heath: var(--tm-heath);
+  --color-october: var(--tm-october);
   --color-seacaller: var(--tm-seacaller);
   --color-toronto: var(--tm-toronto);
   --color-ube: var(--tm-ube);
@@ -45,6 +46,7 @@
   --color-cashmere-shown: var(--tm-cashmere-shown);
   --color-celadon-shown: var(--tm-celadon-shown);
   --color-muted-shown: var(--tm-muted-shown);
+  --color-october-shown: var(--tm-october-shown);
   --color-seacaller-shown: var(--tm-seacaller-shown);
   --color-toronto-shown: var(--tm-toronto-shown);
   --color-ube-shown: var(--tm-ube-shown);

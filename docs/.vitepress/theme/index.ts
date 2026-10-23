@@ -48,6 +48,7 @@ import { FIGURE }       from '../lib/config/placements.ts'
 import { GlossaryTerm } from './components/glossary/term.ts'
 import { opening }      from './components/openings.ts'
 import { Layout }       from './layout.ts'
+import { useOctober }   from './season.ts'
 
 const figure = defineComponent({
   props : { name: { required: true, type: String } },
@@ -60,5 +61,9 @@ export default {
   enhanceApp : ({ app }) => {
     app.component(GlossaryTerm.name!, GlossaryTerm)
     app.component(FIGURE, figure)
+  },
+
+  setup: () => {
+    useOctober()
   }
 } satisfies Theme

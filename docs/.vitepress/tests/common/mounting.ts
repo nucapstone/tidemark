@@ -5,17 +5,20 @@ import { nextTick }                                          from 'vue'
 
 import { PAUSES }    from '../../lib/shared/timing.ts'
 import { useMotion } from '../../theme/motion.ts'
+import { OCTOBER }   from '../../theme/season.ts'
 
 /**
  * An empty page at the site's root address on a stopped clock, in a window of
- * the default size, whose frames never fire and whose reader welcomes motion
- * and has made no choice about the site's drawings, which every component test
- * starts from, so an address one test opens reaches no other. Every component
- * the test mounts is taken off the page once it ends.
+ * the default size, whose frames never fire, whose root carries no season, and
+ * whose reader welcomes motion and has made no choice about the site's
+ * drawings, which every component test starts from, so an address one test
+ * opens reaches no other. Every component the test mounts is taken off the
+ * page once it ends.
  */
 export const test = base.extend<{ page: void }>({
   page: [async ({ onTestFinished }, use) => {
     document.body.replaceChildren()
+    document.documentElement.removeAttribute(OCTOBER)
     window.history.replaceState(null, '', '/')
     browser().setViewport({ height: 768, width: 1024 })
     await asking('no-preference')

@@ -2,15 +2,13 @@ import { useData }       from 'vitepress'
 import DefaultTheme      from 'vitepress/theme-without-fonts'
 import { type VNode, h } from 'vue'
 
-import { CLOSING_KEY }  from '../lib/config/openings.ts'
-import { Contours }     from './components/front/contours.ts'
-import { Marquee }      from './components/front/strip/marquee.ts'
-import { MotionSwitch } from './components/motion.ts'
-import { NotFound }     from './components/orbit/not-found.ts'
-import { opening }      from './components/openings.ts'
-import { MARKS }        from './marks.ts'
-
-const brand = (css: string, src: string) => (): VNode => h('img', { alt: 'tidemark', class: css, src })
+import { CLOSING_KEY }     from '../lib/config/openings.ts'
+import { Contours }        from './components/front/contours.ts'
+import { Marquee }         from './components/front/strip/marquee.ts'
+import { MotionSwitch }    from './components/motion.ts'
+import { NotFound }        from './components/orbit/not-found.ts'
+import { opening }         from './components/openings.ts'
+import { MARKS, Wordmark } from './marks.ts'
 
 const closes = () => {
   const { frontmatter, page } = useData()
@@ -27,8 +25,8 @@ export const Layout = (): VNode => h(DefaultTheme.Layout, null, {
   'doc-after'             : closes,
   'home-hero-after'       : () => h('div', { class: 'tm-opening-strip' }, [opening('two-ways'), h(Marquee)]),
   'home-hero-before'      : () => h(Contours),
-  'home-hero-info-before' : brand('tm-wordmark', MARKS.wordmark),
+  'home-hero-info-before' : () => h(Wordmark),
   'nav-bar-content-after' : () => h(MotionSwitch),
-  'nav-bar-title-before'  : brand('logo', MARKS.monogram),
+  'nav-bar-title-before'  : () => h('img', { alt: 'tidemark', class: 'logo', src: MARKS.monogram }),
   'not-found'             : () => h(NotFound)
 })

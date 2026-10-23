@@ -7,6 +7,7 @@ import { Marquee }      from '../../theme/components/front/strip/marquee.ts'
 import { MotionSwitch } from '../../theme/components/motion.ts'
 import { NotFound }     from '../../theme/components/orbit/not-found.ts'
 import { Layout }       from '../../theme/layout.ts'
+import { Wordmark }     from '../../theme/marks.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
@@ -31,16 +32,17 @@ describe('the layout', () => {
     expect(Layout().type).toBe(DefaultTheme.Layout)
   })
 
-  it.each([
-    { slot: 'home-hero-info-before', stands: 'wordmark' },
-    { slot: 'nav-bar-title-before',  stands: 'monogram' }
-  ])('sets the $stands in the $slot slot, named for a screen reader', ({ slot }) => {
-    const mark = slots()[slot]!()
+  it('sets the monogram in the bar, named for a screen reader', () => {
+    const mark = slots()['nav-bar-title-before']!()
     expect(isVNode(mark)).toBe(true)
     expect(mark.type).toBe('img')
     expect(mark.props).toMatchObject({ alt: 'tidemark' })
-    // Vite inlines the monogram and serves the larger wordmark from a path, so both sources name an SVG.
+    // Vite inlines the monogram, so its source is an SVG's data address.
     expect(mark.props?.src).toContain('svg')
+  })
+
+  it('heads the hero with the wordmark', () => {
+    expect(slots()['home-hero-info-before']!().type).toBe(Wordmark)
   })
 
   it('leaves the monogram out of the hero, since the wordmark leads it', () => {
