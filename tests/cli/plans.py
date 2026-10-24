@@ -58,7 +58,11 @@ def test_every_file_is_fetched_at_once(monkeypatch: MonkeyPatch):
     monkeypatch.setattr(AvisoSubset, "settled", lambda self, found, part, path: path)
     plans = [plan_of(subset, [granule]), plan_of(aviso, [found])]
 
-    monkeypatch.setattr(Planned, "tallied", lambda self, cores, failed, shown: None)
+    monkeypatch.setattr(
+        Planned,
+        "tallied",
+        lambda self, cores, failed, shown: failed or None
+    )
     shown = Screen(console=Console(file=StringIO()), errors=Console(file=StringIO()))
 
     with ThreadPoolExecutor(2) as cores:

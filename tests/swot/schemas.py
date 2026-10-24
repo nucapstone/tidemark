@@ -1253,13 +1253,13 @@ def test_a_scan_finds_the_window_the_whole_strided_read_finds(
     Asserts that a scan reading the middle pixel of every fourth line, and
     then every fourth pixel of the lines that pixel finds alone, finds the
     window the positions of every fourth pixel on every fourth line of the
-    whole pass give, on a pass of 900 lines running north over a gauge 10
-    km in reach, whose swath spans 70 km either side of its nadir track,
-    even where the gauge lies far enough east of that track that the middle
-    pixel never comes within reach, and that its second read takes a small
-    share of the lines. Where a second gauge lies `south` degrees south and
-    further east, the box spans lines far from every gauge, which a pass on
-    the 2 km grid still keeps.
+    whole pass give, on a pass of 900 lines running north over a gauge 10 km
+    in reach, whose swath spans 70 km either side of its nadir track, even
+    where the gauge lies far enough east of that track that the middle pixel
+    never comes within reach, and that with one gauge its second read takes
+    a small share of the lines. Where a second gauge lies `south` degrees
+    south and further east, the box spans lines far from every gauge, which
+    a pass on the 2 km grid still keeps.
     """
     reach = Reach(
         gauges = (
