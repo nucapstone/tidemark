@@ -16,7 +16,7 @@ const LINE = 0.34
 /**
  * The rail of the tables the page it stands on sets out one after another,
  * which the page's words follow: a stop for each table, its row's drawing over
- * its file's name, on an opaque bar that stays in view, with a pill gliding to
+ * its file's name, on a sheer bar that stays in view, with a pill gliding to
  * the stop of the table whose heading a reader has scrolled past last. Each
  * stop goes to its table's section.
  */

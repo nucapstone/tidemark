@@ -10,6 +10,7 @@ import { h }                      from 'vue'
 vi.mock('vitepress', () => ({ withBase: (path: string) => `/under${path}` }))
 
 import { JOINS, TABLES, TOLD, holdersOf, routeOf } from '../../../../lib/shared/holdings.ts'
+import { listed }         from '../../../../lib/shared/listed.ts'
 import { JOINED }         from '../../../../lib/shared/tables/drawings.ts'
 import { DataKey }        from '../../../../theme/components/tables/keyed.ts'
 import { pointing, test } from '../../../common/mounting.ts'
@@ -56,11 +57,18 @@ describe('the key of the columns the tables join on', () => {
       .toStrictEqual(TABLES.map(table => `/under${routeOf(table)}`))
   })
 
+  test('counts each table\'s columns and marks the column of each shared key it holds', () => {
+    expect(placed().findAll('.tm-keyed-row').map(row => [
+      row.get('.tm-keyed-count').text(),
+      row.findAll('.tm-keyed-cell').map(cell => cell.find('[role="img"]').exists())
+    ])).toStrictEqual(TABLES.map(table => [`${table.columns} columns`, JOINS.map(key => table.keys.includes(key))]))
+  })
+
   test.each(JOINS)('lights the tables holding %s once a reader reaches its tile, and names them', async join => {
     const key = placed()
     await pointing(`.tm-key-tile[data-entry="${join}"]`)
     expect(key.findAll('.tm-keyed-row').map(row => row.classes('tm-keyed-dim')))
       .toStrictEqual(TABLES.map(table => !holdersOf(join).includes(table)))
-    expect(key.get('.tm-keyed-named .tm-stack-now').text()).toContain(holdersOf(join).at(-1)!.title)
+    expect(key.get('.tm-keyed-named .tm-stack-now').text()).toBe(`${join} joins ${listed(holdersOf(join).map(table => table.title))}.`)
   })
 })

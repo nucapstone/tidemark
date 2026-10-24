@@ -3,6 +3,7 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
 import { TABLES, type Table, holdersOf } from '../../../../lib/shared/holdings.ts'
+import { listed }                        from '../../../../lib/shared/listed.ts'
 import { TablePlate }                    from '../../../../theme/components/tables/plate.ts'
 import { pointing, test }                from '../../../common/mounting.ts'
 
@@ -22,11 +23,16 @@ describe('the plate opening a table\'s section', () => {
     ]).toStrictEqual([table.row, String(table.columns), [...table.keys]])
   })
 
+  test.each(TABLES.filter(table => table.keys.length > 0).map(table => [table.title, table] as const))('says at rest how many other tables %s shares each key with', (_, table) => {
+    expect(plated(table).get('.tm-plate-joins .tm-stack-now').text())
+      .toBe(`Shares ${listed(table.keys.map(key => `${key} with ${holdersOf(key).length - 1}`))} other tables.`)
+  })
+
   test.each(TABLES.flatMap(table => table.keys.map(key => [table.title, key, table] as const)))('names every other table %s joins on %s once its chip is reached', async (_, key, table) => {
     const plate = plated(table)
     await pointing(`.tm-plate-chip[data-entry="${key}"]`)
-    const named = plate.get('.tm-plate-joins .tm-stack-now').text()
-    expect(holdersOf(key).filter(other => other !== table).every(other => named.includes(other.title))).toBe(true)
+    expect(plate.get('.tm-plate-joins .tm-stack-now').text())
+      .toBe(`${key} also keys ${listed(holdersOf(key).filter(other => other !== table).map(other => other.title))}.`)
   })
 
   test('says a table holding no shared key joins no other', () => {

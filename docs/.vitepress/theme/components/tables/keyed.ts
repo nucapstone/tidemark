@@ -55,7 +55,7 @@ const indexed = (table: Table, lit?: string): VNode => h('a', {
  * for each shared key under its mark, its rows grouped under the title of the
  * page setting each out, each lit as `lit` reaches the key it holds.
  */
-const index = (lit?: string): VNode => h('nav', { 'aria-label': 'Every table the data pages set out', 'class': 'tm-keyed-index' }, [
+const index = (lit?: string): VNode => h('nav', { 'aria-label': 'Every table the Data pages and the pass schedule set out', 'class': 'tm-keyed-index' }, [
   h('div', { class: 'tm-keyed-heads' }, [
     h('span', { class: 'tm-caps' }, 'Table'),
     h('span', { class: 'tm-caps' }, 'One row'),

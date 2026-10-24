@@ -56,9 +56,12 @@ import { Layout }       from './layout.ts'
  * router moves to a link within the page through `history.pushState`, which
  * leaves `:target` on the element the page opened at, so each move it announces
  * is replayed as a fragment navigation to the same address, which moves no
- * history entry, and the entry's state is put back as the router left it.
+ * history entry, and the entry's state is put back as the router left it. A
+ * move to an address with no fragment is left alone, since replaying it would
+ * reload the page.
  */
 const retarget = (): void => {
+  if (!location.hash) return
   const { state } = history
   location.replace(location.href)
   history.replaceState(state, '')

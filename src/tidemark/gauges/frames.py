@@ -223,9 +223,9 @@ class TableSchema(DataFrameModel):
     @classmethod
     def row(cls) -> str:
         """
-        Reads what one row of the table is from the schema's docstring,
-        the words after `one row per` or `one row for each` up to the next
-        comma.
+        Reads what one row of the table is from the schema's docstring, the
+        words after `one row per` or `one row for each` up to the next comma
+        or period.
         """
         return search(
             r"one row (?:per|for each) ([^,.]+)",

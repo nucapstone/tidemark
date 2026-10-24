@@ -65,4 +65,12 @@ describe('the address a jump within the page names', () => {
     expect(replace).toHaveBeenCalledWith(location.href)
     expect(history.state).toStrictEqual({ scrollPosition: 12 })
   })
+
+  it('is left alone where the address names no fragment, since replaying it would reload the page', () => {
+    theme.enhanceApp!({ app: { component: () => null } } as never)
+    history.replaceState(null, '', '/page')
+    const replace = vi.spyOn(location, 'replace').mockReturnValue()
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    expect(replace).not.toHaveBeenCalled()
+  })
 })

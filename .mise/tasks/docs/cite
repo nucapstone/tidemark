@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "cite"
-#MISE description = "Print each entry's footnote, or check each DOI under --check"
+#MISE description = "Print each entry's footnote, or check each DOI under `-- --check`"
 
 tidemark cite "$@"

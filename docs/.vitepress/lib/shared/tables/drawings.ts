@@ -53,7 +53,7 @@ const tide = (): string[] => [
 ]
 
 /**
- * The ring every drawing sets around the one thing a row of its table is.
+ * The ring a drawing sets around the one thing a row of its table is.
  */
 const one = (at: svg.Point, r = 9): string => svg.circle(at, r, { class: paint.of('known') })
 
@@ -157,7 +157,7 @@ const SAMPLE = row([
  * tide, a month's mean level among its neighbors' above it, a sample of a pass
  * beside a gauge, a gauge ringed by the passes covering it, a cycle between its
  * ticks, a gauge's distance across a pass's track, a line of a nadir track,
- * and one cycle's look at a gauge, each ringed.
+ * and one cycle's look at a gauge, each but the distance ringed.
  */
 export const ROWS: Readonly<Record<string, string>> = {
   AvisoSampleSchema      : SAMPLE,

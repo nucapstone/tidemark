@@ -5,13 +5,14 @@ the footnote definition each form of entry takes, the entries
 and the fields `drift` reads differently from the DOI resolver's.
 """
 
-from bibtexparser import parse_file
-from pathlib      import Path
-from pydantic     import ValidationError
-from pytest       import MonkeyPatch, mark, param, raises
-from requests     import HTTPError
+from bibtexparser       import parse_file
+from bibtexparser.model import Entry
+from pathlib            import Path
+from pydantic           import ValidationError
+from pytest             import MonkeyPatch, mark, param, raises
+from requests           import HTTPError
 
-from tidemark.citations.schemas import Bibliography, Cited, Resolved, Study
+from tidemark.citations.schemas import Bibliography, Cited, Dataset, Resolved, Study
 
 
 def bibliography(text: str, tmp_path: Path) -> Bibliography:
@@ -225,34 +226,35 @@ def test_an_entry_of_a_type_the_file_reads_no_form_for_is_refused(tmp_path: Path
         bibliography(dataset().replace("@dataset", "@misc"), tmp_path)
 
 
-def test_every_data_product_says_what_the_project_reads_from_it():
+@mark.parametrize(
+    "product",
+    [
+        param(one, id=one.key)
+        for one in parse_file(Bibliography.file).entries
+        if one.entry_type == "dataset"
+    ]
+)
+def test_every_data_product_says_what_the_project_reads_from_it(product: Entry):
     """
     Asserts that every data product's entry in `docs/references.bib` carries
     an `annote`, which no record reads, since the site's citation leaves
     it out.
     """
-    datasets = [
-        entry
-        for entry in parse_file(Bibliography.file).entries
-        if entry.entry_type == "dataset"
-    ]
-
-    assert datasets
-    assert all(entry.get("annote") for entry in datasets)
+    assert product.get("annote")
 
 
+@mark.parametrize(
+    "product",
+    [param(one, id=key) for key, one in Bibliography.shipped().datasets.items()]
+)
 def test_every_data_product_the_site_cites_names_a_shorthand_and_a_link(
-    references: Bibliography
+    product: Dataset
 ):
     """
     Asserts that every data product `docs/references.bib` holds names the
-    short name a caption shows and carries a DOI or an address, and that the
-    bibliography holds at least one.
+    short name a caption shows and carries a DOI or an address.
     """
-    assert references.datasets
-    assert all(
-        one.shorthand and (one.doi or one.url) for one in references.datasets.values()
-    )
+    assert product.shorthand and (product.doi or product.url)
 
 
 def test_every_entry_the_bibliography_holds_reads_under_its_key(
@@ -498,7 +500,7 @@ def test_a_data_product_covers_its_producers_and_its_shorthand(
         ),
         param(
             {
-                "container-title" : "Ocean Science",
+                "container-title" : "Ocean Letters",
                 "issue"           : "2",
                 "title"           : "Tides Along <i>a</i> Coast",
                 "volume"          : "5",
@@ -506,12 +508,14 @@ def test_a_data_product_covers_its_producers_and_its_shorthand(
                 "issued"          : {"date-parts": [[2025]]}
             },
             [
+                "smith2024 carries journal as 'Ocean Science' where doi.org reads "
+                "'Ocean Letters'",
                 "smith2024 carries year as '2024' where doi.org reads '2025'",
                 "smith2024 carries volume as '4' where doi.org reads '5'",
                 "smith2024 carries number as None where doi.org reads '2'",
                 "smith2024 carries author count as 2 where doi.org reads 1"
             ],
-            id = "year-volume-issue-and-count-reported"
+            id = "journal-year-volume-issue-and-count-reported"
         )
     ]
 )
@@ -561,6 +565,22 @@ def test_a_study_is_held_to_its_resolver_field_by_field(
                 "noaa2024 carries version as '3' where doi.org reads '4'"
             ],
             id = "producer-and-version-reported"
+        ),
+        param(
+            {
+                "publisher" : "CNES",
+                "title"     : "Water Heights",
+                "version"   : "3",
+                "author"    : [{"literal": "NOAA CO-OPS"}],
+                "issued"    : {"date-parts": [[2025]]}
+            },
+            [
+                "noaa2024 carries title as 'Water Levels' where doi.org reads 'Water "
+                "Heights'",
+                "noaa2024 carries year as '2026' where doi.org reads '2025'",
+                "noaa2024 carries publisher as 'NOAA' where doi.org reads 'CNES'"
+            ],
+            id = "title-year-and-publisher-reported"
         )
     ]
 )
@@ -585,3 +605,21 @@ def test_a_data_product_is_held_to_its_resolver_field_by_field(
     )
 
     assert read.datasets["noaa2024"].drift(Resolved.model_validate(csl)) == drift
+
+
+@mark.parametrize(
+    ("value", "reduced"),
+    [
+        param("Sea‐Level, Non‑Tidal, 1‒2", "sea-level, non-tidal, 1-2", id="hyphens"),
+        param("1990–2020 — Maine", "1990-2020 - maine", id="en-and-em-dash"),
+        param("‘Tides’ at the Gauge’s", "'tides' at the gauge's", id="single-quotes"),
+        param("“Water” Levels", '"water" levels', id="double-quotes")
+    ]
+)
+def test_a_dash_or_a_quotation_mark_reads_as_its_plain_form(reduced: str, value: str):
+    """
+    Asserts that `plain` reads every dash as a hyphen and every curly
+    quotation mark as a straight one, so a title an agency sets with a
+    typographic dash or quotation mark reads alike the entry's.
+    """
+    assert Cited.plain(value) == reduced

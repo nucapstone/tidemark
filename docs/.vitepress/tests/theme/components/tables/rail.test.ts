@@ -20,11 +20,6 @@ import { frames, test }    from '../../../common/mounting.ts'
 
 page.relativePath = TABLES.at(-1)!.page
 const STOPS = TABLES.filter(table => table.page === page.relativePath)
-/**
- * How far down the window each stop's heading stands once a reader has
- * scrolled past the first two.
- */
-const TOPS = STOPS.map((_, index) => index < 2 ? 0 : 768)
 
 describe('the rail of a page\'s tables', () => {
   test('sets a stop for each table its page sets out, going to that table\'s section, over the page\'s words', () => {
@@ -33,19 +28,27 @@ describe('the rail of a page\'s tables', () => {
       .toStrictEqual([STOPS.map(table => `/under${routeOf(table)}`), 'The tables.'])
   })
 
-  test('glides its pill to the last table whose heading a reader has scrolled past', async () => {
-    const rail     = mount(TableRail, { attachTo: document.body })
-    const headings = STOPS.map((table, index) => {
+  test('glides its pill to the last table whose heading a reader has scrolled past, once the page scrolls', async () => {
+    const rail = mount(TableRail, { attachTo: document.body })
+    const tops = STOPS.map(() => 768)
+    for (const [index, table] of STOPS.entries()) {
       const heading = Object.assign(document.createElement('h3'), { id: table.anchor })
-      heading.getBoundingClientRect = () => ({ top: TOPS[index] } as DOMRect)
+      heading.getBoundingClientRect = () => ({ top: tops[index] } as DOMRect)
       document.body.append(heading)
-      return heading
-    })
+    }
+    const here = async (): Promise<(string | undefined)[]> => {
+      frames(1 / 60)
+      await nextTick()
+      return [rail.get('.tm-rail-here').attributes('href'), rail.get('nav').attributes('style')]
+    }
+    const opened = await here()
+    vi.mocked(requestAnimationFrame).mockClear()
+    tops.fill(0, 0, 2)
     globalThis.dispatchEvent(new Event('scroll'))
-    frames(1 / 60)
-    await nextTick()
-    expect([rail.get('.tm-rail-here').attributes('href'), rail.get('nav').attributes('style')])
-      .toStrictEqual([`/under${routeOf(STOPS[1]!)}`, `--tm-rail-at: 1; --tm-rail-stops: ${STOPS.length};`])
-    for (const heading of headings) heading.remove()
+    expect(requestAnimationFrame).toHaveBeenCalledOnce()
+    expect([opened, await here()]).toStrictEqual([
+      [`/under${routeOf(STOPS[0]!)}`, `--tm-rail-at: 0; --tm-rail-stops: ${STOPS.length};`],
+      [`/under${routeOf(STOPS[1]!)}`, `--tm-rail-at: 1; --tm-rail-stops: ${STOPS.length};`]
+    ])
   })
 })

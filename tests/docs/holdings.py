@@ -512,6 +512,39 @@ def test_the_index_names_each_table_by_a_heading_its_page_carries(table: dict):
     ) == (True, anchored(table["title"]))
 
 
+@mark.parametrize(
+    ("anchor", "columns", "keys"),
+    [
+        param(
+            "looks-parquet",
+            5,
+            ["station", "cycle_number", "pass_number"],
+            id = "looks"
+        ),
+        param("the-station-table", 23, ["station"], id="station-table"),
+        param("means-parquet", 2, [], id="means")
+    ]
+)
+def test_the_index_counts_each_tables_columns_and_names_the_shared_keys_it_holds(
+    anchor  : str,
+    columns : int,
+    keys    : list[str]
+):
+    """
+    Asserts that the index of the tables gives a table the count of its
+    columns and each column the tables join on that it holds, in the order
+    of the joins, and none where it holds no such column.
+    """
+    [table] = [
+        table
+        for one in SHIPPED.holdings
+        for table in one.indexed([join["name"] for join in SHIPPED.joins])
+        if table["anchor"] == anchor
+    ]
+
+    assert (table["columns"], table["keys"]) == (columns, keys)
+
+
 @mark.parametrize("held", KINDS)
 def test_the_document_lists_the_columns_of_every_table_each_kind_keeps(
     document : dict,

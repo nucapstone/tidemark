@@ -203,6 +203,10 @@ describe('a drawing opening its section', () => {
     expect(md.render('### `one.parquet`\n\nIts words.\n', { relativePath: 'opened.md' }).split('</h3>\n')[1])
       .toBe(`<${FIGURE} name="plate" of="one-parquet" />\n<p>Its words.</p>\n`)
   })
+
+  it.each(PLACEMENTS.filter(({ placement }) => placement.draw === 'plate'))('$page opens the section of $placement.of on its plate', ({ placement }) => {
+    expect(placement.opens).toBe(true)
+  })
 })
 
 describe('the rule placing each drawing', () => {

@@ -27,11 +27,11 @@
 /* The key and the index beneath it, whose columns the key's width lays out. */
 .tm-keyed { container-type: inline-size; }
 
-/* The index beneath the key of every table the data pages set out, on one raised card: a column for
-   each table's name, its column count, and the drawing of one of its rows, one for what a row is,
-   and one for each shared key, headed by the key's mark and marking each table holding it. Each
-   page's tables stand under the page's title, and reaching a key lights the tables holding it and
-   dims the rest. Every size reads a declared step. */
+/* The index beneath the key of every table the Data pages and the pass schedule set out, on one
+   raised card: a column for each table's name, its column count, and the drawing of one of its
+   rows, one for what a row is, and one for each shared key, headed by the key's mark and marking
+   each table holding it. Each page's tables stand under the page's title, and reaching a key lights
+   the tables holding it and dims the rest. Every size reads a declared step. */
 .tm-keyed-index {
   display               : grid;
   grid-template-columns : minmax(0, 1.25fr) minmax(0, 1fr) repeat(var(--tm-keyed-joins), calc(4.5 * var(--tm-space-12)));

@@ -28,9 +28,10 @@ const PARTS = /(?<=[^/]\/)(?!\/)|(?=\?)/u
  * Sets the text of each link a page writes as its own address, meaning an
  * address inside angle brackets or one markdown-it finds in the prose, as the
  * address's parts, each kept whole and each joined to the next by a place to
- * break, so a long address breaks only between its parts and no line opens on
- * its punctuation. The text is read back from every run of it, so a run another
- * rule kept whole inside the address joins its part.
+ * break, so a long address breaks only between its parts and a line opens only
+ * on a segment of its path or on its query. The text is read back from every
+ * run of it, so a run another rule kept whole inside the address joins its
+ * part.
  *
  * Args:
  *   children : The children of one inline token, with each run kept whole.
