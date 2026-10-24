@@ -27,7 +27,7 @@ from datetime            import datetime
 from inspect             import getmembers, isclass
 from pydantic            import BaseModel, ValidationError
 from pytest              import FixtureRequest, MonkeyPatch, approx, fixture, mark, param, raises
-from requests            import ConnectTimeout, ConnectionError as Unreachable, HTTPError, ReadTimeout
+from requests            import ConnectTimeout, ConnectionError as Unreachable, HTTPError, ReadTimeout, RequestException
 from requests.exceptions import ChunkedEncodingError, SSLError
 from socket              import gaierror
 from ssl                 import SSLError as Untrusted
@@ -58,6 +58,8 @@ from tidemark.gauges.schemas import (
 )
 from tidemark.gauges.vendors import Vendor
 from tidemark.geodesy.datums import Datum
+from tidemark.swot.aviso     import AvisoPass
+from tidemark.swot.schemas   import OpendapPass
 
 
 @fixture
@@ -687,21 +689,34 @@ def test_a_refused_request_is_sent_again_once_its_host_reopens_ten_times_at_most
     assert waited == approx([1, 2, 4, 8, 16, 32, 64, 120, 120])
 
 
+@mark.parametrize("record", [ErddapRecord, AvisoPass, OpendapPass])
+@mark.parametrize(
+    "failure",
+    [
+        param(
+            raised(Unreachable("reset"), over=ConnectionResetError()),
+            id = "a dropped connection"
+        ),
+        param(
+            ChunkedEncodingError("Response ended prematurely"),
+            id = "a reply cut short"
+        )
+    ]
+)
 @mark.usefixtures("waited")
 def test_a_request_whose_connection_the_service_dropped_is_sent_again(
-    answering: Answering
+    answering : Answering,
+    failure   : RequestException,
+    record    : type[Fetched]
 ):
     """
-    Asserts that a request whose connection the service dropped is sent
-    again and read from its second answer.
+    Asserts that a request whose connection the service dropped, or whose
+    reply the connection cut short partway, is sent again and read from its
+    second answer, by every record, those of SWOT's two services among them.
     """
-    session = answering(
-        ErddapRecord,
-        raised(Unreachable("reset"), over=ConnectionResetError()),
-        Answered(text="answered")
-    )
+    session = answering(record, failure, Answered(text="answered"))  # prose: ignore[inlinable-bindings]
 
-    assert ErddapRecord.answered(ErddapRecord.service).text == "answered"
+    assert record.answered("https://service.test/asked").text == "answered"
     assert len(session.calls) == 2
 
 
@@ -954,26 +969,34 @@ def test_coops_roster_keeps_the_maine_stations(answering: Answering):
 
 
 @mark.parametrize(
-    ("requests", "limits", "raised"),
+    ("requests", "running", "limits", "raised"),
     [
-        (64, (256, 10_000), []),
-        (512, (256, 10_000), [(1152, 10_000)]),
-        (512, (256, 1000), [(1000, 1000)]),
-        (512, (4096, 10_000), [])
+        (64, 0, (256, 10_000), []),
+        (512, 0, (256, 10_000), [(1152, 10_000)]),
+        (64, 100, (256, 10_000), [(456, 10_000)]),
+        (512, 0, (256, 1000), [(1000, 1000)]),
+        (512, 0, (4096, 10_000), [])
     ],
-    ids      = ["the default fits", "raised", "held to the hard limit", "already high"],
+    ids = [
+        "the default fits", "raised", "raised for the threads running",
+        "held to the hard limit", "already high"
+    ],
     indirect = ["limits"]
 )
 def test_a_pool_raises_the_soft_limit_on_open_files_where_its_requests_need_it(
-    limits   : list[tuple[int, int]],
-    raised   : list[tuple[int, int]],
-    requests : int
+    limits      : list[tuple[int, int]],
+    monkeypatch : MonkeyPatch,
+    raised      : list[tuple[int, int]],
+    requests    : int,
+    running     : int
 ):
     """
     Asserts that a pool raises the process's soft limit on open files to two
-    for each request it sends and 128 more, no further than the hard limit,
-    and leaves a limit already that high as it stands.
+    for each request it sends and for each thread already running, such as
+    those of another pool open beside it, and 128 more, no further than the
+    hard limit, and leaves a limit already that high as it stands.
     """
+    monkeypatch.setattr(schemas, "active_count", lambda: running)
     Fetched.pool(requests).shutdown()
 
     assert limits == raised

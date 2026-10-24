@@ -725,10 +725,10 @@ def test_fetching_counts_passes_in_its_progress_bar(
 ):
     """
     Asserts that a fetch waits under `Listing` and then under `Seeding` for
-    each file and under `Writing` for each table with no count, and that the
-    bar of each file counts toward the passes it requests rather than their
-    bytes, so a rerun counts toward only the passes still missing, here the
-    Expert pass that failed, and draws no bar for a file missing none.
+    each file and under `Writing` for each table with no count, and that
+    the one bar of every file's passes counts toward the passes it requests
+    rather than their bytes, so a rerun counts toward only the passes still
+    missing, here the Expert pass that failed.
     """
     archive.failing = {granules[1].name}
     invoke("fetch", "swot")
@@ -737,14 +737,11 @@ def test_fetching_counts_passes_in_its_progress_bar(
 
     assert opened == [
         *[("Listing", None, None), ("Seeding", None, None)] * 2,
-        ("Fetching", 2, Unit.PASS),
-        ("Writing", None, None),
-        ("Fetching", 2, Unit.PASS),
-        ("Writing", None, None),
+        ("Fetching", 4, Unit.PASS),
+        *[("Writing", None, None)] * 2,
         *[("Listing", None, None), ("Seeding", None, None)] * 2,
         ("Fetching", 1, Unit.PASS),
-        ("Writing", None, None),
-        ("Writing", None, None)
+        *[("Writing", None, None)] * 2
     ]
 
 
@@ -1063,9 +1060,10 @@ def test_a_large_fetch_asks_first_and_fetches_nothing_on_no(
 ):
     """
     Asserts that a fetch coming to its threshold prints a notice naming each
-    file's passes, size, and time, and asks before requesting any, in the
-    terminal's own ink and answering no by default, where an answer of no
-    fetches nothing and exits 0.
+    file's passes, size, and time, and asks before requesting any, naming
+    the time of the longest file, since every file's passes are requested
+    at once, in the terminal's own ink and answering no by default, where an
+    answer of no fetches nothing and exits 0.
     """
     result = invoke("fetch", "swot")
 
@@ -1077,7 +1075,7 @@ def test_a_large_fetch_asks_first_and_fetches_nothing_on_no(
         "requests at once"
     )
     assert [asked.args[0].plain for asked in large.call_args_list] == [
-        "Fetch about 0.0 GB over at least 0:00:45 into data/?"
+        "Fetch about 0.0 GB over at least 0:00:27 into data/?"
     ]
     assert large.call_args.kwargs["default"] is False
     assert large.call_args.kwargs["console"].get_style("prompt.choices") == Style()

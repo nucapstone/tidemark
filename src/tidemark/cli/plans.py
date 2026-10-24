@@ -1,25 +1,29 @@
 """
 Holds `Planned`, one file of one level `tidemark fetch swot` has listed,
 beside the passes it lacks and what fetching them takes, which the command
-reads to ask before a large fetch and to fetch each file in turn.
+reads to ask before a large fetch and to fetch every file at once.
 """
 
-from collections.abc    import Callable, Sized
-from concurrent.futures import Executor
+from collections.abc    import Callable, Iterator, Sequence, Sized
+from concurrent.futures import Executor, FIRST_COMPLETED, wait
+from contextlib         import ExitStack
 from dataclasses        import dataclass
 from datetime           import timedelta
+from more_itertools     import map_reduce
+from operator           import itemgetter
 
 from tidemark.identity.terminal import Failure, Notice, Screen, Unit, documented
 from tidemark.pipeline.config   import Level
 from tidemark.swot.aviso        import AvisoPass
-from tidemark.swot.schemas      import Granule, Parts, Subset, Tally
+from tidemark.swot.schemas      import Granule, Named, Parts, Tally
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclass(eq=False, frozen=True, kw_only=True)
 class Planned:
     """
     One file of one level a fetch has listed, holding the passes it lacks
-    and what fetching them takes, which `fetched` reads to fetch them.
+    and what fetching them takes, which `fetched` reads to fetch every
+    file's at once, each plan equal only to itself.
     """
 
     absent: list[Granule] | list[AvisoPass]
@@ -97,39 +101,133 @@ class Planned:
         """
         return min(self.threads or len(self.absent), len(self.absent)) or 1
 
-    def fetched(self, cores: Executor, shown: Screen) -> Failure | None:
+    @classmethod
+    def fetched(
+        cls,
+        cores   : Executor,
+        planned : Sequence[Planned],
+        shown   : Screen
+    ) -> list[Failure]:
         """
-        Fetches every pass the file lacks into its directory under a bar
-        on `shown`, settling each Level 2 part on the worker processes
-        `cores` holds, where `Parts.prepare` first empties a directory whose
-        manifest records another fetch. It then writes the file's samples
-        table from every part the directory holds on those processes and
-        closes on the file's ledger.
+        Fetches every pass each of `planned` lacks at once, as `landed`
+        fetches them, under one bar on `shown`, once each plan is `readied`,
+        then writes each file's samples table in turn, as `tallied` writes
+        it.
+
+        Returns:
+            The failure of each file naming how many of its passes failed to
+            fetch.
+        """
+        for plan in planned:
+            plan.readied()
+
+        failed = map_reduce(
+            (
+                (plan, found)
+                for plan, found, error in shown.track(
+                    cls.landed(cores, planned),
+                    total = sum(len(plan.absent) for plan in planned),
+                    unit  = Unit.PASS,
+                    word  = "Fetching"
+                )
+                if error is not None
+            ),
+            itemgetter(0),
+            itemgetter(1)
+        )
+
+        return [
+            failure
+            for plan in planned
+            if (failure := plan.tallied(cores, failed.get(plan, []), shown))
+        ]
+
+    @staticmethod
+    def landed(
+        cores   : Executor,
+        planned : Sequence[Planned]
+    ) -> Iterator[tuple[Planned, Named, BaseException | None]]:
+        """
+        Fetches every pass each of `planned` lacks at once, each file's
+        requested as `Parts.requesting` requests them, as wide as `width`,
+        settles each pass on `cores` through `Parts.settled` as it lands,
+        and moves each part into place through `Parts.keep`.
+
+        Parts are settled on processes, each holding a `Parts.lock` of its
+        own, so cuts in different processes run together, and each importing
+        `netCDF4` on the one thread it writes on, the one thread netCDF-C
+        writes a file cleanly on. Stopping partway cancels every pass not
+        yet started.
+
+        Yields:
+            Each plan beside one of its passes, once its part sits in the
+            file's directory beside `None`, or once its request or its part
+            fails beside the error that stopped it.
+        """
+        with ExitStack() as stack:
+            landing = {
+                future: (plan, found)
+                for plan in planned
+                for future, found in stack.enter_context(
+                    plan.subset.requesting(plan.absent, plan.width)
+                ).items()
+            }
+            settling = {}
+
+            try:
+                while landing or settling:
+                    done, _ = wait([*landing, *settling], return_when=FIRST_COMPLETED)
+
+                    for future in done:
+                        if future in landing:
+                            plan, found = landing.pop(future)
+
+                            if future.exception() is None:
+                                settling[cores.submit(
+                                    plan.subset.settled,
+                                    found,
+                                    *future.result()
+                                )] = plan, found
+                                continue
+                        else:
+                            plan, found = settling.pop(future)
+
+                            if future.exception() is None:
+                                plan.subset.keep(found, future.result())
+
+                        yield plan, found, future.exception()
+            finally:
+                for future in settling:
+                    future.cancel()
+
+    def readied(self):
+        """
+        Runs the file's login once wherever a pass it lacks needs one, then
+        readies its directory through `Parts.prepare`, which empties one
+        whose manifest records another fetch.
+        """
+        if self.absent and self.login is not None:
+            self.login()
+
+        self.subset.prepare()
+
+    def tallied(
+        self,
+        cores  : Executor,
+        failed : Sized,
+        shown  : Screen
+    ) -> Failure | None:
+        """
+        Removes each part the listing no longer names, then writes the
+        file's samples table from every part the directory holds on the
+        worker processes `cores` holds, under a bar on `shown`, and closes
+        on the file's ledger, counting the passes that `failed` to fetch.
 
         Returns:
             The failure naming how many passes failed to fetch, or `None`
             where every pass fetched.
         """
         subset = self.subset
-
-        if self.absent and self.login is not None:
-            self.login()
-
-        subset.prepare()
-
-        failed = [
-            found
-            for found, error in shown.track(
-                subset.fetched(cores, self.absent, self.threads)
-                if isinstance(subset, Subset)
-                else subset.fetched(self.absent, self.threads),
-                total = len(self.absent),
-                unit  = Unit.PASS,
-                word  = "Fetching"
-            )
-            if error is not None
-        ]
-
         subset.prune(self.listing)
 
         if not subset.passes:

@@ -6,26 +6,29 @@ reach, what a fetch asks PO.DAAC's OPeNDAP service for and what it keeps of
 each pass and where, and the samples a part holds.
 """
 
-from collections.abc    import Callable, Iterator
-from common.granules    import Archive, BAR_HARBOR, OPENDAP, Search, Service, around, listed, result, whole
+from collections.abc    import Callable
+from common.granules    import Archive, BAR_HARBOR, OPENDAP, Search, Service, around, fetched, listed, result, whole
 from common.releases    import Releasing, tarred
 from common.services    import Answered, Answering
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
 from datetime           import UTC, datetime
 from earthaccess        import Auth
-from numpy              import array, datetime64, degrees, full, nan, radians
+from importlib          import import_module
+from numpy              import arange, array, cos, datetime64, degrees, full, meshgrid, nan, ndarray, radians
 from operator           import itemgetter
 from pathlib            import Path
 from polars             import DataFrame, col, read_parquet
 from polars.exceptions  import InvalidOperationError
 from polars.testing     import assert_frame_equal
 from pydantic           import ValidationError
-from pytest             import MonkeyPatch, approx, fixture, mark, param, raises
+from pytest             import FixtureRequest, MonkeyPatch, approx, fixture, mark, param, raises
 from requests           import HTTPError
 from threading          import Event, current_thread, get_ident, main_thread
 from unittest.mock      import Mock, call
 from xarray             import DataTree, concat, open_dataset, open_datatree
-from xarray.testing     import assert_identical
+from xarray.backends.common  import BACKEND_ENTRYPOINTS
+from xarray.backends.plugins import list_engines
+from xarray.testing          import assert_identical
 
 from tidemark.gauges.schemas    import Fetched
 from tidemark.geodesy.sphere    import Position
@@ -61,16 +64,6 @@ class Stalled(Executor):
         self.waiting.append(future)
 
         return future
-
-
-@fixture
-def cores() -> Iterator[ThreadPoolExecutor]:
-    """
-    Runs the cuts and the reads a case sends on two threads, which serve the
-    same calls a pool of processes does without starting any.
-    """
-    with ThreadPoolExecutor(2) as pool:
-        yield pool
 
 
 @fixture
@@ -155,7 +148,7 @@ def track() -> list[Granule]:
 
 def landed(granule: Granule, subset: Subset) -> Path:
     """
-    Downloads, cuts, and keeps one pass in turn, as `Subset.fetched` does
+    Downloads, cuts, and keeps one pass in turn, as `Planned.landed` does
     for each pass across its pools, downloading into a `.partial` directory
     inside the fetch's own.
 
@@ -281,11 +274,33 @@ def test_a_directory_holding_parts_of_both_kinds_writes_the_same_table(
     subset.write(cores)
     tables = [read_parquet(subset.table)]
     (subset.directory / second.name).unlink()
-    dict(subset.fetched(cores, [second], threads=1))
+    dict(fetched(cores, subset, [second], threads=1))
     subset.write(cores)
     tables.append(read_parquet(subset.table))
 
     assert_frame_equal(*tables)
+
+
+@mark.usefixtures("archive")
+def test_a_cut_reads_the_whole_pass_where_xarray_names_no_netcdf4_engine(
+    cores       : ThreadPoolExecutor,
+    monkeypatch : MonkeyPatch,
+    request     : FixtureRequest,
+    subset      : Subset
+):
+    """
+    Asserts that a pass downloaded whole is cut where xarray holds no
+    engine named `netcdf4`, as in a worker process whose lazily imported
+    `xarray.backends` has not yet loaded the module registering it.
+    """
+    import_module("xarray.backends.netCDF4_")
+    monkeypatch.delitem(BACKEND_ENTRYPOINTS, "netcdf4")
+    list_engines.cache_clear()
+    request.addfinalizer(list_engines.cache_clear)
+    granules = listed(214)
+
+    assert dict(fetched(cores, subset, granules, threads=1)) == {granules[0]: None}
+    assert subset.read(subset.passes[0]).height == 6
 
 
 def test_a_cut_crossing_the_box_with_no_pixel_within_reach_keeps_its_lines_alone(
@@ -496,19 +511,29 @@ def test_a_gauge_past_the_outermost_gauges_empties_the_directory(
     assert grown.passes == []
 
 
+@mark.parametrize(
+    ("threads", "width"),
+    [(5, 5), (None, 6), (9, 6)],
+    ids = ["as many as given", "one for each pass", "no more than the passes"]
+)
 def test_a_fetch_sends_its_requests_on_a_pool_as_wide_as_it_is_given(
-    cores  : ThreadPoolExecutor,
-    pools  : Mock,
-    subset : Subset
+    cores       : ThreadPoolExecutor,
+    monkeypatch : MonkeyPatch,
+    pools       : Mock,
+    subset      : Subset,
+    threads     : int | None,
+    width       : int
 ):
     """
     Asserts that a fetch sends its requests through the pool `Fetched.pool`
-    opens for the number of requests it is given, before it requests any
-    pass.
+    opens for the number of requests it is given, or one for each pass where
+    it is given none, and never for more requests than passes, before it
+    requests any pass.
     """
-    dict(subset.fetched(cores, [], threads=5))
+    monkeypatch.setattr(Subset, "submitted", lambda self, *given: {})
+    dict(fetched(cores, subset, listed(*range(201, 207)), threads=threads))
 
-    assert pools.call_args_list == [call(5)]
+    assert pools.call_args_list == [call(width)]
 
 
 def test_a_flag_code_the_file_does_not_name_fails_the_read(subset: Subset):
@@ -581,7 +606,7 @@ def test_a_lookup_that_fails_moves_on_to_the_next_pass_on_its_track(
     """
     (other,)        = listed(242, served=True)
     service.failing = {stem(track[index]) for index in failing}
-    outcomes        = dict(subset.fetched(cores, [*track, other], threads=3))
+    outcomes        = dict(fetched(cores, subset, [*track, other], threads=3))
 
     assert [outcomes[granule] is None for granule in [*track, other]] == landed
     assert all(
@@ -618,8 +643,8 @@ def test_a_grouped_pass_slices_each_group_ahead_of_its_variables(
     each variable and each dimension by its path, and that a request for its
     window slices the `num_lines` and the `num_pixels` of each group before
     naming any variable, as the service accepts, naming only the variables
-    asked for, while a request for its positions reads every eighth line and
-    pixel of each group.
+    asked for, while a request for its positions reads the lines and the
+    pixels of each group it is given, each from its first to its last.
     """
     session = answering(
         OpendapPass,
@@ -640,7 +665,6 @@ def test_a_grouped_pass_slices_each_group_ahead_of_its_variables(
     )
     described = OpendapPass.described(f"{OPENDAP}/pass")
 
-    assert described.groups == ["/left", "/right"]
     assert described.variables == (
         "/left/latitude", "/left/longitude", "/right/latitude", "/right/longitude"
     )
@@ -652,12 +676,15 @@ def test_a_grouped_pass_slices_each_group_ahead_of_its_variables(
         "/right/num_pixels=[0:4];/left/latitude;/right/latitude"
     )
 
-    described.located(tmp_path / "positions.nc", 8)
+    described.located(
+        range(16, 82989, 8),
+        {"/left": range(120, 121), "/right": range(0, 240, 8)},
+        path = tmp_path / "positions.nc"
+    )
 
-    assert session.calls[-1]["params"]["dap4.ce"] == ";".join(
-        f"/{side}/{name}[0:8:82988][0:8:239]"
-        for side in ("left", "right")
-        for name in ("latitude", "longitude")
+    assert session.calls[-1]["params"]["dap4.ce"] == (
+        "/left/latitude[16:8:82984][120:1:120];/left/longitude[16:8:82984][120:1:120];"
+        "/right/latitude[16:8:82984][0:8:232];/right/longitude[16:8:82984][0:8:232]"
     )
 
 
@@ -884,7 +911,7 @@ def test_a_pass_crossing_none_of_the_box_keeps_a_part_holding_no_line(
     service.remote = {stem(granule)}
     part           = subset.directory / granule.name
 
-    assert dict(subset.fetched(cores, [granule], threads=1)) == {granule: None}
+    assert dict(fetched(cores, subset, [granule], threads=1)) == {granule: None}
 
     with open_dataset(part, engine="netcdf4") as kept:
         assert kept.sizes["num_lines"] == 0
@@ -913,7 +940,7 @@ def test_a_served_pass_keeps_the_response_as_its_part(
     (granule,) = listed(214, served=True)
     original   = whole(subset.directory / "original.nc")
 
-    assert dict(subset.fetched(cores, [granule], threads=2)) == {granule: None}
+    assert dict(fetched(cores, subset, [granule], threads=2)) == {granule: None}
 
     with (
         open_dataset(subset.directory / granule.name, engine="netcdf4") as kept,
@@ -952,7 +979,7 @@ def test_a_pass_with_no_address_downloads_whole_beside_the_served_ones(
     """
     (unserved,) = listed(214)
     (served,)   = listed(214, cycle_number=30, served=True)
-    outcomes    = dict(subset.fetched(cores, [unserved, served], threads=2))
+    outcomes    = dict(fetched(cores, subset, [unserved, served], threads=2))
 
     assert outcomes == {served: None, unserved: None}
     assert archive.asked == [unserved.name]
@@ -973,6 +1000,35 @@ def test_a_position_the_product_filled_with_nothing_is_not_within_reach(subset: 
     ) == [
         False, False
     ]
+
+
+def test_a_scan_of_a_pass_far_from_every_gauge_reads_its_middle_pixels_alone(
+    subset: Subset
+):
+    """
+    Asserts that a scan of a pass whose middle pixels lie far from every
+    gauge finds no line and no pixel of either group from the one read of
+    those pixels, reading no other position.
+    """
+    asked = []
+
+    def read(lines: range, pixels: Mapping[str, range]) -> tuple[ndarray, ndarray]:
+        """
+        Reads positions 14 degrees south of the gauge, recording what was
+        asked.
+        """
+        asked.append(pixels)
+        shape = (len(lines), len(pixels))
+
+        return full(shape, BAR_HARBOR.latitude - 14), full(shape, BAR_HARBOR.longitude)
+
+    assert subset.reach.scanned(
+        read,
+        lines  = 80,
+        stride = 8,
+        widths = {"/left": 240, "/right": 240}
+    ) == Window(range(0), {"/left": range(0), "/right": range(0)})
+    assert asked == [{"/left": range(120, 121), "/right": range(120, 121)}]
 
 
 def test_a_search_sends_the_box_around_the_gauges_and_the_file_it_reads(
@@ -1012,6 +1068,20 @@ def test_a_subset_packs_its_manifest_and_its_parts_alone(subset: Subset):
     ]
 
 
+@mark.parametrize("served", [True, False])
+def test_a_granule_reads_the_address_the_opendap_service_answers_at(served: bool):
+    """
+    Asserts that a granule reads the address its UMM record gives the
+    OPeNDAP service, named for the pass's stem, and reads none where the
+    record names no such address.
+    """
+    granule = Granule.model_validate(result(served=served))
+
+    assert granule.opendap == (
+        f"{OPENDAP}/{granule.name.removesuffix('.nc')}" if served else None
+    )
+
+
 def test_a_subset_slices_the_window_once_and_names_the_variables_asked_for(
     answering : Answering,
     tmp_path  : Path
@@ -1046,37 +1116,9 @@ def test_a_subset_slices_the_window_once_and_names_the_variables_asked_for(
     assert written.read_bytes() == b"the response"
 
 
-@mark.parametrize("served", [True, False])
-def test_a_granule_reads_the_address_the_opendap_service_answers_at(served: bool):
-    """
-    Asserts that a granule reads the address its UMM record gives the
-    OPeNDAP service, named for the pass's stem, and reads none where the
-    record names no such address.
-    """
-    granule = Granule.model_validate(result(served=served))
-
-    assert granule.opendap == (
-        f"{OPENDAP}/{granule.name.removesuffix('.nc')}" if served else None
-    )
-
-
-def test_a_track_names_the_orbit_beside_the_pass_number():
-    """
-    Asserts that a track names the orbit a pass was flown on beside its pass
-    number, so the daily orbit's pass 9 and the 21-day orbit's pass 9 fall
-    on two tracks while two cycles of one pass fall on one.
-    """
-    (daily,)   = listed(9, cycle_number=405)
-    (nominal,) = listed(9)
-    (later,)   = listed(9, cycle_number=30)
-
-    assert daily.track == (Orbit.DAILY, 9)
-    assert nominal.track == later.track == (Orbit.NOMINAL, 9)
-
-
 @mark.parametrize(
     ("missing", "metadata"),
-    [((0,), (0, 0, 1, 1)), ((0, 1), (0, 1))],
+    [((0,), (0, 0, 1)), ((0, 1), (0, 1))],
     ids = ["the lookup moves on", "no pass served"]
 )
 def test_a_pass_the_service_answers_with_a_404_downloads_whole(
@@ -1090,14 +1132,14 @@ def test_a_pass_the_service_answers_with_a_404_downloads_whole(
 ):
     """
     Asserts that a pass the OPeNDAP service answers with a 404 downloads
-    whole and is cut, that the lookup of its track's lines reads the DMR
-    of each pass it tries and moves on to the next pass on the track, and
-    that every pass on a track the service serves no pass of downloads whole
-    without its DMR being requested again.
+    whole and is cut, that the lookup of its track's lines reads the DMR of
+    each pass it tries and moves on to the next pass on the track, whose own
+    request reads no DMR again, and that every pass on a track the service
+    serves no pass of downloads whole without its DMR being requested again.
     """
     service.missing = {stem(track[index]) for index in missing}
 
-    assert set(dict(subset.fetched(cores, track, threads=2)).values()) == {None}
+    assert set(dict(fetched(cores, subset, track, threads=2)).values()) == {None}
     assert sorted(archive.asked) == sorted(track[index].name for index in missing)
     assert sorted(
         name for name, constraint in service.asked if not constraint
@@ -1140,6 +1182,75 @@ def test_a_tally_lists_what_a_fetch_did_as_its_ledger(failed: int, subset: Subse
     ]
 
 
+def test_a_track_names_the_orbit_beside_the_pass_number():
+    """
+    Asserts that a track names the orbit a pass was flown on beside its pass
+    number, so the daily orbit's pass 9 and the 21-day orbit's pass 9 fall
+    on two tracks while two cycles of one pass fall on one.
+    """
+    (daily,)   = listed(9, cycle_number=405)
+    (nominal,) = listed(9)
+    (later,)   = listed(9, cycle_number=30)
+
+    assert daily.track == (Orbit.DAILY, 9)
+    assert nominal.track == later.track == (Orbit.NOMINAL, 9)
+
+
+@mark.parametrize(
+    ("east", "boxed"),
+    [(0.0, False), (0.0, True), (0.7, False), (0.7, True)],
+    ids = [
+        "a gauge beneath the track",
+        "a gauge beneath the track, every line crossing the box",
+        "a gauge at the swath's edge",
+        "a gauge at the swath's edge, every line crossing the box"
+    ]
+)
+def test_a_scan_finds_the_window_the_whole_strided_read_finds(boxed: bool, east: float):
+    """
+    Asserts that a scan reading the middle pixel of every fourth line, and
+    then every fourth pixel of the lines that pixel finds alone, finds the
+    window the positions of every fourth pixel on every fourth line of the
+    whole pass give, on a pass of 900 lines running north over a gauge 10 km
+    in reach, whose swath spans 70 km either side of its nadir track, even
+    where the gauge lies far enough east of that track that the middle pixel
+    never comes within reach, and that its second read takes a small share
+    of the lines.
+    """
+    reach  = Reach(gauges=(BAR_HARBOR,), meters=10_000)
+    across = degrees(10_000 / Reach.RADIUS) / cos(radians(BAR_HARBOR.latitude))
+    latitude, longitude = meshgrid(
+        40.0 + 0.01 * arange(900),
+        BAR_HARBOR.longitude - east + across * (arange(15) - 7),
+        indexing = "ij"
+    )
+    asked = []
+
+    def read(lines: range, pixels: Mapping[str, range]) -> tuple[ndarray, ndarray]:
+        """
+        Reads the positions of `lines` and of the pixels of the root, as a
+        request to the service answers them, recording what was asked.
+        """
+        asked.append((lines, pixels[""]))
+
+        return latitude[lines][:, pixels[""]], longitude[lines][:, pixels[""]]
+
+    found = reach.scanned(read, boxed=boxed, lines=900, stride=4, widths={"": 15})
+    whole = reach.windowed(
+        latitude[::4, ::4],
+        longitude[::4, ::4],
+        boxed  = boxed,
+        lines  = range(0, 900, 4),
+        pixels = {"": range(0, 15, 4)}
+    )
+
+    assert found == whole
+    assert found.lines
+    assert [pixels for _, pixels in asked] == [range(7, 8), range(0, 15, 4)]
+    assert asked[0][0] == range(0, 900, 4)
+    assert len(asked[1][0]) < len(asked[0][0]) / 4
+
+
 def test_a_window_asked_for_names_the_first_line_and_pixel_of_an_empty_run():
     """
     Asserts that the window a request names holds the first line or pixel in
@@ -1164,9 +1275,8 @@ def test_a_window_holds_the_lines_and_each_groups_pixels_within_reach(subset: Su
     assert subset.reach.windowed(
         latitude,
         full((5, 6), BAR_HARBOR.longitude),
-        1,
-        {"/left": 3, "/right": 3},
-        lines = 5
+        lines  = range(5),
+        pixels = {"/left": range(3), "/right": range(3)}
     ) == Window(range(2, 4), {"/left": range(0), "/right": range(1, 2)})
 
 
@@ -1189,7 +1299,7 @@ def test_a_response_the_part_cannot_keep_fails_its_pass(
     """
     (granule,) = listed(214, served=True)
     setattr(service, cut, {stem(granule)})
-    outcomes = dict(subset.fetched(cores, [granule], threads=1))
+    outcomes = dict(fetched(cores, subset, [granule], threads=1))
 
     assert isinstance(outcomes[granule], raised)
     assert subset.passes == []
@@ -1263,7 +1373,7 @@ def test_every_pass_lands_even_when_one_cut_fails(
     pass still lands.
     """
     archive.broken = {granules[1].name}
-    outcomes       = dict(subset.fetched(cores, granules, threads=2))
+    outcomes       = dict(fetched(cores, subset, granules, threads=2))
 
     assert outcomes[granules[0]] is None
     assert isinstance(outcomes[granules[1]], OSError)
@@ -1295,7 +1405,7 @@ def test_a_fetch_imports_netcdf4_on_its_own_thread_before_any_download(
         "pool",
         staticmethod(lambda requests: events.append("pool") or opened(requests))
     )
-    dict(subset.fetched(cores, granules, threads=2))
+    dict(fetched(cores, subset, granules, threads=2))
 
     assert events[:2] == [("netCDF4", main_thread()), "pool"]
 
@@ -1320,10 +1430,9 @@ def test_the_lines_crossing_the_box_run_from_the_first_to_the_last(
     assert subset.reach.windowed(
         latitude,
         full(latitude.shape, BAR_HARBOR.longitude),
-        1,
-        {"": 2},
-        boxed = True,
-        lines = len(latitudes)
+        boxed  = True,
+        lines  = range(len(latitudes)),
+        pixels = {"": range(2)}
     ).lines == lines
 
 
@@ -1339,7 +1448,7 @@ def test_every_pass_lands_even_when_one_download_fails(
     directory the whole passes were downloaded into is removed afterwards.
     """
     archive.failing = {granules[1].name}
-    outcomes        = dict(subset.fetched(cores, granules, threads=2))
+    outcomes        = dict(fetched(cores, subset, granules, threads=2))
 
     assert sorted(archive.asked) == sorted(granule.name for granule in granules)
     assert outcomes[granules[0]] is None
@@ -1480,7 +1589,7 @@ def test_stopping_a_fetch_partway_cancels_every_cut_not_yet_started(
 
     monkeypatch.setattr(schemas, "download", download)
     monkeypatch.setattr(stalled, "submit", submit)
-    fetching       = subset.fetched(stalled, granules, threads=1)
+    fetching       = fetched(stalled, subset, granules, threads=1)
     granule, error = next(fetching)
     fetching.close()
 
@@ -1603,7 +1712,7 @@ def test_an_unsmoothed_pass_keeps_the_lines_its_strided_positions_find(
     monkeypatch.setattr(Variant, "stride", property(lambda variant: 2))
     granules = listed(214, served=True, variant=Variant.UNSMOOTHED)
 
-    assert dict(smoothed.fetched(cores, granules, threads=2)) == {granules[0]: None}
+    assert dict(fetched(cores, smoothed, granules, threads=2)) == {granules[0]: None}
 
     with open_datatree(smoothed.passes[0], engine="netcdf4") as kept:
         assert {side: kept[side].sizes["num_lines"] for side in ("left", "right")} == {
@@ -1663,15 +1772,18 @@ def test_the_lines_are_found_once_for_each_track(
     track   : list[Granule]
 ):
     """
-    Asserts that the positions of every pixel are requested once for each
-    track among the passes a fetch requests, however many cycles of a pass
-    it holds.
+    Asserts that the positions of the middle pixel of every line, and then
+    of every pixel of the lines that pixel finds, are requested once for
+    each track among the passes a fetch requests, however many cycles of a
+    pass it holds.
     """
-    dict(subset.fetched(cores, [*track, *listed(242, served=True)], threads=3))
+    dict(fetched(cores, subset, [*track, *listed(242, served=True)], threads=3))
+    asked = [constraint for _, constraint in service.asked]
 
-    assert [constraint for _, constraint in service.asked].count(
-        "/latitude[0:1:3][0:1:4];/longitude[0:1:3][0:1:4]"
-    ) == 2
+    assert [
+        asked.count(f"/latitude{lines}{pixels};/longitude{lines}{pixels}")
+        for lines, pixels in (("[0:1:3]", "[2:1:2]"), ("[1:1:2]", "[0:1:4]"))
+    ] == [2, 2]
 
 
 @mark.usefixtures("archive")
@@ -1688,7 +1800,7 @@ def test_an_unsmoothed_pass_crossing_none_of_the_box_keeps_both_groups_empty(
     granules       = listed(214, variant=Variant.UNSMOOTHED)
     archive.remote = {granules[0].name}
 
-    assert dict(smoothed.fetched(cores, granules, threads=2)) == {granules[0]: None}
+    assert dict(fetched(cores, smoothed, granules, threads=2)) == {granules[0]: None}
 
     with open_datatree(smoothed.passes[0], engine="netcdf4") as kept:
         assert [kept[side].sizes["num_lines"] for side in ("left", "right")] == [0, 0]
@@ -1710,11 +1822,12 @@ def test_a_strided_crossing_holds_its_run_inside_the_pass(
     pixels of each group the stand-in pass holds beneath a stride of eight.
     """
     monkeypatch.setattr(Reach, "run", staticmethod(lambda marked: range(0, 1)))
-
-    assert smoothed.crossing(
+    _, window = smoothed.crossing(
         tmp_path,
         listed(214, served=True, variant=Variant.UNSMOOTHED)
-    ) == Window(range(0, 4), {"/left": range(0, 5), "/right": range(0, 5)})
+    )
+
+    assert window == Window(range(0, 4), {"/left": range(0, 5), "/right": range(0, 5)})
 
 
 def test_the_lines_crossing_the_box_read_every_pixel_of_a_line(subset: Subset):
@@ -1733,10 +1846,9 @@ def test_the_lines_crossing_the_box_read_every_pixel_of_a_line(subset: Subset):
     assert subset.reach.windowed(
         array([[41.0, 41.0], [44.39, 44.39], [44.45, 44.45]]),
         longitude,
-        1,
-        {"": 2},
-        boxed = True,
-        lines = 3
+        boxed  = True,
+        lines  = range(3),
+        pixels = {"": range(2)}
     ).lines == range(1, 3)
 
 
@@ -1926,20 +2038,25 @@ def test_the_unsmoothed_lines_are_found_once_for_each_pass(
     """
     Asserts that the positions of an Unsmoothed pass are requested once for
     each pass rather than once for each track, since the file's grid follows
-    each pass's own timing, so two cycles of one pass request them twice.
+    each pass's own timing, so two cycles of one pass request them twice,
+    and that each pass's DMR is requested once, its own request taking the
+    one its lookup read.
     """
     passes = [
         *listed(214, served=True, variant=Variant.UNSMOOTHED),
         *listed(214, cycle_number=30, served=True, variant=Variant.UNSMOOTHED)
     ]
 
-    dict(smoothed.fetched(cores, passes, threads=2))
+    dict(fetched(cores, smoothed, passes, threads=2))
+
+    stems = sorted(map(stem, passes))
 
     assert sorted(
-        name for name, constraint in service.asked if constraint.startswith(
-            "/left/latitude["
-        )
-    ) == sorted(stem(granule) for granule in passes)
+        name
+        for name, constraint in service.asked
+        if constraint.startswith("/left/latitude[")
+    ) == stems
+    assert sorted(name for name, constraint in service.asked if not constraint) == stems
 
 
 @mark.parametrize(
