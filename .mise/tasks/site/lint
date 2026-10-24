@@ -24,7 +24,8 @@ docs/node_modules/.bin/oxlint \
   --config docs/.vitepress/.oxlintrc.json \
   --format "$format" \
   "$@" \
-  docs/.vitepress
+  docs/.vitepress \
+  docs/classroom/presentations
 
 mkdir -p "${held%/*}"
 git show "$base:$baseline" > "$held" 2> /dev/null || cp "$baseline" "$held"

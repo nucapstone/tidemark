@@ -126,6 +126,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
 | `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
 | `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline the base commit holds them to, as annotations under GitHub Actions* |
+| `mise present` | `site:present` | *Build a talk under `docs/classroom/presentations/` where it is out of date, then play it in the browser* |
 | `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it, and the built sheet and every style a page sets for a length, a time, a curve, or a color no declared value supplies* |
 | `mise scour` | `site:scour` | *Scour the site for unused files, exports, and dependencies and for import cycles* |
 | `mise serve` | `site:serve` | *Serve docs/ with hot reloading for local editing* |

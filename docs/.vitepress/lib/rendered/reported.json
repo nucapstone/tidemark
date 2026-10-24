@@ -1,0 +1,51 @@
+{
+    "goal"     : {
+        "authors"     : "Baranes et al.",
+        "centimeters" : 5.0,
+        "key"         : "baranes2026",
+        "surname"     : "Baranes",
+        "year"        : "2026"
+    },
+    "reported" : [
+        {
+            "authors"     : "Fan et al.",
+            "centimeters" : 29.5,
+            "corrected"   : null,
+            "key"         : "fan2026",
+            "scope"       : "12 NOAA gauges",
+            "statistic"   : "RMS",
+            "surname"     : "Fan",
+            "year"        : "2026"
+        },
+        {
+            "authors"     : "Lichtman et al.",
+            "centimeters" : 13.7,
+            "corrected"   : 10.1,
+            "key"         : "lichtman2025",
+            "scope"       : "Severn estuary",
+            "statistic"   : "RMS",
+            "surname"     : "Lichtman",
+            "year"        : "2025"
+        },
+        {
+            "authors"     : "Rong et al.",
+            "centimeters" : 13.0,
+            "corrected"   : null,
+            "key"         : "rong2026",
+            "scope"       : "98 matchups",
+            "statistic"   : "SD",
+            "surname"     : "Rong",
+            "year"        : "2026"
+        },
+        {
+            "authors"     : "Hay et al.",
+            "centimeters" : 3.33,
+            "corrected"   : null,
+            "key"         : "hay2025",
+            "scope"       : "against buoys",
+            "statistic"   : "SD",
+            "surname"     : "Hay",
+            "year"        : "2025"
+        }
+    ]
+}

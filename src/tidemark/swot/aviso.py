@@ -178,9 +178,8 @@ class AvisoPass(Fetched):
     def copied(variable: BaseType) -> Variable:
         """
         Copies `variable` as the product stores it, its packed integers
-        beside the scale and the fill value that decode them, compressed as
-        the product's own files are, with deflate at level 4 and the byte
-        shuffle, where it holds numbers.
+        beside the scale and the fill value that decode them, written with
+        the encoding `Parts.encoded` gives it.
         """
         attributes = dict(variable.attributes)
         fill       = attributes.pop("_FillValue", None)
@@ -190,11 +189,8 @@ class AvisoPass(Fetched):
             tuple(variable.dims),
             data,
             attributes,
-            encoding = ({} if fill is None else {"_FillValue": fill}) | (
-                {"compression": "gzip", "compression_opts": 4, "shuffle": True}
-                if data.dtype.kind in "fiu"
-                else {}
-            )
+            encoding = ({} if fill is None else {"_FillValue": fill})
+            | Parts.encoded(data.dtype.kind)
         )
 
     @staticmethod
@@ -308,12 +304,12 @@ class AvisoPass(Fetched):
 
         return answer
 
-    def subset(self, names: Iterable[str], path: Path, reach: Reach) -> Path:
+    def subset(self, names: Iterable[str], reach: Reach) -> Dataset:
         """
-        Writes the lines and the pixels of the pass holding every sample
-        within `reach` of a gauge, as `boxed` finds them, holding each
-        variable in `names` as the product stores it, to `path`, beside the
-        cycle, the pass, and the product version as global attributes.
+        Builds in memory the part of the pass holding the lines and the
+        pixels within `reach` of a gauge, as `boxed` finds them, with each
+        variable in `names` as the product stores it, beside the cycle, the
+        pass, and the product version as global attributes.
 
         Every variable is read in one request on those lines and pixels, or
         on the first line and pixel where the pass comes within reach of no
@@ -321,7 +317,7 @@ class AvisoPass(Fetched):
         pass as present.
 
         Returns:
-            `path`, once the part is written.
+            The part, which `Parts.written` writes to its path.
         """
         remote = self.described()
         found  = self.boxed(reach, remote)
@@ -340,19 +336,14 @@ class AvisoPass(Fetched):
             remote
         )
 
-        Dataset(
+        return Dataset(
             {name: self.copied(answer[name]) for name in names},
             attrs = {
                 "cycle_number"    : self.cycle_number,
                 "pass_number"     : self.pass_number,
                 "product_version" : str(remote.attributes["product_version"])
             }
-        ).isel(num_lines=slice(None if found.lines else 0)).to_netcdf(
-            path,
-            engine = "h5netcdf"
-        )
-
-        return path
+        ).isel(num_lines=slice(None if found.lines else 0))
 
 
 class AvisoSubset(Parts):
@@ -434,12 +425,14 @@ class AvisoSubset(Parts):
         threads : int | None
     ) -> Iterator[tuple[AvisoPass, BaseException | None]]:
         """
-        Fetches each of `passes` into a `.partial` directory inside the
-        fetch's own, `threads` passes at once on the pool `Fetched.pool`
-        opens, or every pass at once where `threads` is `None`, moving each
-        part into place through `keep` once it is whole, so a failed request
-        leaves nothing under the pass's own name and stopping partway
-        cancels every pass not yet started and leaves nothing at all.
+        Fetches each of `passes`, `threads` passes at once on the pool
+        `Fetched.pool` opens, or every pass at once where `threads` is
+        `None`, each building its part in memory through `subset`, and
+        writes each part through `Parts.written` into a `.partial` directory
+        inside the fetch's own on the calling thread, moving it into place
+        through `keep` once it is whole, so a failed request or write leaves
+        nothing under the pass's own name and stopping partway cancels every
+        pass not yet started and leaves nothing at all.
 
         Yields:
             Each pass beside `None` once its part sits in the directory, or
@@ -448,12 +441,7 @@ class AvisoSubset(Parts):
         with self.partial() as scratch:
             workers = Fetched.pool(threads or len(passes))
             pending = {
-                workers.submit(
-                    found.subset,
-                    self.variables,
-                    scratch / found.name,
-                    self.reach
-                ): found
+                workers.submit(found.subset, self.variables, self.reach): found
                 for found in passes
             }
 
@@ -461,10 +449,16 @@ class AvisoSubset(Parts):
                 for future in as_completed(pending):
                     found = pending[future]
 
-                    if future.exception() is None:
-                        self.keep(found, future.result())
+                    if (failure := future.exception()) is None:
+                        try:
+                            self.keep(
+                                found,
+                                self.written(future.result(), scratch / found.name)
+                            )
+                        except Exception as error:
+                            failure = error
 
-                    yield found, future.exception()
+                    yield found, failure
             finally:
                 workers.shutdown(cancel_futures=True)
 

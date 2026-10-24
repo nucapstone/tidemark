@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 
 import * as svg from '../../lib/shared/svg.ts'
@@ -152,5 +153,31 @@ describe('drawnIn', () => {
     { file: '<svg viewBox="0 0 1 1"></svg>', message: 'the file draws nothing'      }
   ])('refuses a broken file, saying $message', ({ file: broken, message }) => {
     expect(() => svg.drawnIn(broken)).toThrow(message)
+  })
+})
+
+describe('the live elements a moving drawing is made of', () => {
+  it('makes an element in the SVG namespace, setting its words and every attribute that holds a value', () => {
+    const parent = svg.node('g')
+    const made   = svg.node('text', { 'class': 'a', 'hidden': false, 'opacity': 0.125, 'text': 'h', 'x': null, 'y': undefined }, parent)
+    expect(made.namespaceURI).toBe('http://www.w3.org/2000/svg')
+    expect(made.parentNode).toBe(parent)
+    expect([made.textContent, made.getAttribute('class'), made.getAttribute('opacity')]).toStrictEqual(['h', 'a', '0.125'])
+    expect(['hidden', 'x', 'y'].map(name => made.hasAttribute(name))).toStrictEqual([false, false, false])
+  })
+
+  it('writes each fraction whole, where markup a drawing writes rounds it to a tenth', () => {
+    const made = svg.node('circle')
+    svg.assign(made, { r: 1.234_56 })
+    expect(made.getAttribute('r')).toBe('1.23456')
+    expect(svg.circle([0, 0], 1.234_56)).toContain('r="1.2"')
+  })
+
+  it('sets markup into its parent as live elements and hands back the first', () => {
+    const parent = svg.node('g')
+    const first  = svg.inserted(`${svg.circle([1, 2], 3)}${svg.circle([4, 5], 6)}`, parent)
+    expect(first.tagName).toBe('circle')
+    expect(first.parentNode).toBe(parent)
+    expect(parent.children).toHaveLength(2)
   })
 })

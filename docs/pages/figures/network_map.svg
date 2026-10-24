@@ -54,8 +54,10 @@
   --tr-accent: #bb6c58;
   --tr-deep: #37497b;
   --tr-faint: #848484;
+  --tr-flame: #e8c840;
   --tr-ground: #f8f8f6;
   --tr-ink: #535353;
+  --tr-lantern: #c67533;
   --tr-leg: #f8f8f6;
   --tr-pulse: #4b8488;
   --tr-sand: #7f6c59;
@@ -70,8 +72,10 @@
     --tr-accent: #e8876f;
     --tr-deep: #9babd3;
     --tr-faint: #999;
+    --tr-flame: #e8c840;
     --tr-ground: #232323;
     --tr-ink: #f2f1ee;
+    --tr-lantern: #c67533;
     --tr-leg: #f2f1ee;
     --tr-pulse: #78a2a5;
     --tr-sand: #e3c3a3;

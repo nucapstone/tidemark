@@ -35,7 +35,7 @@ class Doctor(BaseModel, extra="forbid", frozen=True):
     them under `[doctor.checks]`, each by name.
     """
 
-    declared: dict[str, dict[str, str]]
+    declared: frozendict[str, frozendict[str, str]]
 
     @property
     def table(self) -> str:
@@ -93,7 +93,7 @@ class Pins(BaseModel, extra="forbid", frozen=True):
     version is written by hand.
     """
 
-    tools: dict[str, str]
+    tools: frozendict[str, str]
 
     @classmethod
     def read(cls, tree: Tree | None = None) -> Self:

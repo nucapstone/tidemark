@@ -130,6 +130,10 @@ export const PLACES: readonly Place[] = gauges.sites()
   .map(site => placed(site))
   .toSorted((one, other) => one.longitude - other.longitude)
 /**
+ * The span each half swath covers in kilometers, as a label names it.
+ */
+export const SPAN = `${SWATH.inner / 1000} to ${SWATH.outer / 1000} km`
+/**
  * The first and the last instant a look was due at any gauge, which bound the
  * span the page draws.
  */

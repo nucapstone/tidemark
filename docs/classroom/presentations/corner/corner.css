@@ -1,0 +1,31 @@
+/* The speaker's corner: the portrait's face and rim, the rings printed from the voice on a canvas of
+   their own beneath it, and the rings a speaker enters on. */
+@utility tk-corner {
+  position       : absolute;
+  inset          : 0;
+  z-index        : 4;
+  width          : 100%;
+  height         : 100%;
+  overflow       : visible;
+  pointer-events : none;
+}
+
+@utility tk-rings {
+  position       : absolute;
+  z-index        : 4;
+  pointer-events : none;
+}
+
+@utility tk-face { fill: var(--tm-raised); }
+
+@utility tk-rim {
+  @apply stage-stroke-1.5;
+  fill   : none;
+  stroke : var(--tm-link);
+}
+
+/* A ring a speaker enters on, in the rim's water blue a little lighter. */
+@utility tk-ring {
+  fill   : none;
+  stroke : oklch(from var(--tm-link) calc(l + 0.045) c h);
+}

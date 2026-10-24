@@ -1,0 +1,56 @@
+/* Slide 8, Accuracy, Then Elevation: z's line and the goal in ube, the estimates and their mean in the
+   water's blue, what every pass shares and the jump in SWOT's apricot, and the labels on the chart
+   each in a box of the raised ground with a hairline edge. */
+@utility tk-goal-band {
+  @apply stage-stroke-1;
+  fill           : var(--tr-solve);
+  fill-opacity   : 0.16;
+  stroke         : var(--tr-solve);
+  stroke-opacity : 0.5;
+}
+
+@utility tk-offset {
+  @apply stage-stroke-2;
+  stroke: var(--tr-solve);
+}
+
+@utility tk-estimate {
+  fill         : var(--tr-trace);
+  fill-opacity : 0.75;
+  transition   : opacity var(--tm-time-fade);
+}
+
+@utility tk-mean {
+  @apply stage-stroke-1.5;
+  fill            : none;
+  stroke          : var(--tm-ink);
+  stroke-linejoin : round;
+}
+
+@utility tk-band-line {
+  @apply stage-stroke-1;
+  fill            : none;
+  stroke          : var(--tm-ink);
+  stroke-linejoin : round;
+  stroke-opacity  : 0.55;
+}
+
+@utility tk-settled {
+  @apply stage-stroke-1.5;
+  stroke           : var(--tr-accent);
+  stroke-dasharray : 10 8;
+}
+
+@utility tk-jump-mark {
+  @apply stroke-2;
+  fill             : none;
+  stroke           : var(--tr-accent);
+  stroke-dasharray : 3 5;
+}
+
+@utility tk-label-box {
+  @apply stage-stroke-1;
+  fill         : var(--tm-raised);
+  fill-opacity : 0.94;
+  stroke       : var(--tm-rule);
+}

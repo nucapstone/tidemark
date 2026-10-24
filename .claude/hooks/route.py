@@ -5,8 +5,9 @@ module's reply, if any.
 
 Every entry in `.claude/settings.json` runs this module through `hook.sh`,
 which starts the checkout's own interpreter under the `[env]` block of
-`.mise/config.toml` that puts `.claude` on the import path. The `[[routes]]`
-tables in `advice.toml` name the module that handles each event and tool.
+`.mise/config.toml`, where the `.pth` file `dev-mode-dirs` writes puts
+`.claude` on the import path. The `[[routes]]` tables in `advice.toml` name
+the module that handles each event and tool.
 """
 
 from importlib import import_module

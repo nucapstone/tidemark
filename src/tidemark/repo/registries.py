@@ -131,7 +131,7 @@ class Tags(BaseModel, extra="forbid", frozen=True):
     commit it names under the tag's name and `^{}`.
     """
 
-    commits: dict[str, str]
+    commits: frozendict[str, str]
 
     @classmethod
     def listed(cls, repository: str) -> Self:

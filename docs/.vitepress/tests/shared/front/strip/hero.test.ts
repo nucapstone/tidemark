@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { heroStrip } from '../../../../lib/shared/front/strip/hero.ts'
-import { of }        from '../../../../lib/shared/drawing/paint.ts'
-import * as recorder from '../../../../lib/shared/drawing/recorder.ts'
-import { SEA }       from '../../../../lib/shared/front/strip/schemas.ts'
-import * as strip    from '../../../../lib/shared/front/strip/strip.ts'
-import { range }     from '../../../../lib/shared/svg.ts'
-import * as markup   from '../../../common/markup.ts'
-import { spread }    from '../../../common/measure.ts'
+import { heroStrip }  from '../../../../lib/shared/front/strip/hero.ts'
+import { of }         from '../../../../lib/shared/drawing/paint.ts'
+import * as recorder  from '../../../../lib/shared/drawing/recorder.ts'
+import { lanternsAt } from '../../../../lib/shared/front/strip/lanterns.ts'
+import { SEA, STRIP } from '../../../../lib/shared/front/strip/schemas.ts'
+import * as strip     from '../../../../lib/shared/front/strip/strip.ts'
+import { fmt, range } from '../../../../lib/shared/svg.ts'
+import * as markup    from '../../../common/markup.ts'
+import { spread }     from '../../../common/measure.ts'
 
 const DRAWN  = markup.elementsIn(heroStrip())
 const TIMES  = range(1 / 60, SEA.sweep * 2, 1 / 60)
@@ -29,6 +30,21 @@ describe('the strip', () => {
 
   it('draws a pin for each crossing', () => {
     expect(markup.marked(DRAWN, of('pin'))).toHaveLength(recorder.passesAt().length)
+  })
+
+  it('gathers every lantern in the one group the season shows', () => {
+    expect(markup.marked(DRAWN, of('lanterns'))).toHaveLength(1)
+    expect(markup.marked(DRAWN, strip.hook('lantern'))).toHaveLength(STRIP.lanterns.at.length)
+    expect(markup.nested(heroStrip(), of('lanterns'), strip.hook('lantern'))).toBe(true)
+  })
+
+  it('draws each lantern where it floats on the frame the drawing rests on', () => {
+    const transforms = markup.marked(DRAWN, strip.hook('lantern'))
+      .map(one => markup.attributeOf(one.node, 'transform')!)
+    expect(transforms.every(transform => /^translate\([\d.]+ [\d.]+\) rotate\(-?[\d.]+\)$/u.test(transform)))
+      .toBe(true)
+    expect(transforms.map(transform => Number(/translate\(([\d.]+)/u.exec(transform)![1])))
+      .toStrictEqual(lanternsAt().map(x => Number(fmt(x))))
   })
 
   it('writes every mark the page moves under the name the page finds it by', () => {

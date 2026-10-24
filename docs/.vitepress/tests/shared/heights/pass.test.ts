@@ -116,3 +116,13 @@ describe('the reduction', () => {
     expect(reduced.height).toBeCloseTo(-24.009, 3)
   })
 })
+
+describe('the uncertainties as the widget writes them', () => {
+  it.each([
+    { meters: 0.0503, want: '5.03 cm' },
+    { meters: 0.0015, want: '0.15 cm' },
+    { meters: null,   want: 'none'    }
+  ])('writes $meters m as $want', ({ meters, want }) => {
+    expect(pass.centimeters(meters)).toBe(want)
+  })
+})

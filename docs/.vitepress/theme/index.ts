@@ -50,6 +50,7 @@ import { FIGURE }       from '../lib/config/placements.ts'
 import { GlossaryTerm } from './components/glossary/term.ts'
 import { opening }      from './components/openings.ts'
 import { Layout }       from './layout.ts'
+import { useOctober }   from './season.ts'
 
 /**
  * Moves the document's target to the element the address names. VitePress's
@@ -79,5 +80,9 @@ export default {
     app.component(GlossaryTerm.name!, GlossaryTerm)
     app.component(FIGURE, figure)
     useEventListener('hashchange', retarget)
+  },
+
+  setup: () => {
+    useOctober()
   }
 } satisfies Theme

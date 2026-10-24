@@ -18,10 +18,9 @@ from pydantic_core      import from_json
 from shutil             import rmtree
 from subprocess         import run
 from sys                import platform
-from typing             import ClassVar, Self, TYPE_CHECKING
+from typing             import ClassVar, Self
 
-if TYPE_CHECKING:
-    from tidemark.storage.releases import Seeded
+from tidemark.storage.releases import Seeded
 
 
 class Request(BaseModel, extra="forbid", frozen=True, strict=True):

@@ -43,6 +43,4 @@ class Audit(BaseModel, extra="forbid", frozen=True):
         Runs each of `checks` over `tree` and gathers every finding each
         makes, in the order the checks run.
         """
-        return [finding for check in self.checks for finding in check(
-            tree = self.tree
-        ).scan()]
+        return [*check(tree=self.tree).scan() for check in self.checks]

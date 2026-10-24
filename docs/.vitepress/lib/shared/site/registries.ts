@@ -55,7 +55,7 @@ export const SECTIONS = [
     asks  : 'Which colors, faces, and marks the site and its charts set, and where each one belongs',
     label : 'Identity',
     slug  : 'identity',
-    today : 'Sets out every color the palette declares, the faces the site and the charts set, and which '
+    today : 'Sets out every color the palette declares, the faces the site sets, and which '
           + 'mark belongs where, each table written from the declaration it describes.'
   }
 ] as const

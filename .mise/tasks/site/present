@@ -1,0 +1,6 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "present"
+#MISE depends     = ["site:install"]
+#MISE description = "Build a talk under `docs/classroom/presentations/` where it is out of date, then play it in the browser"
+
+tidemark present "$@"

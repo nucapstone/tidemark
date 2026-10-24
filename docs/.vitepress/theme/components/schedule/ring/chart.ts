@@ -139,7 +139,7 @@ export const RingChart = defineComponent({
     return () => [h('svg', {
       ...pointedAt(plate, emit, () => view.value),
       'aria-label' : props.held
-        ? `The Maine coast, with the ring ${picked.SPAN} around ${props.held.picked.name}`
+        ? `The Maine coast, with the ring ${schedule.SPAN} around ${props.held.picked.name}`
         : network.NETWORK_SAID,
       'class'      : ['tr', 'tm-ring-plate', {
         'tm-ring-focus'   : props.held?.focused !== undefined,

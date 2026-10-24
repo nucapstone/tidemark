@@ -153,13 +153,13 @@ class Fetched(Retrieved):
 
     @staticmethod
     @cache
-    def addresses() -> dict[str, str]:
+    def addresses() -> frozendict[str, str]:
         """
         Reads the addresses `[project.urls]` names, as the installed
         package's metadata carries them, keyed by their labels, such as
         `Repository`.
         """
-        return dict(
+        return frozendict(
             url.split(", ") for url in metadata("tidemark").get_all("Project-URL")
         )
 
@@ -1073,7 +1073,7 @@ class CoopsStation(CoopsRecord, Positioned):
     where the datums block names none.
     """
 
-    datums: dict[str, float | None] = Field(
+    datums: frozendict[str, float | None] = Field(
         validation_alias = AliasPath("stations", 0, "datums", "datums")
     )
     """

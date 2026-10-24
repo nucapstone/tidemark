@@ -15,7 +15,6 @@ from collections.abc    import Callable, Collection, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import contextmanager
 from datetime           import UTC, datetime
-from itertools          import chain
 from json               import dumps
 from more_itertools     import map_reduce
 from operator           import attrgetter
@@ -186,8 +185,10 @@ class Attempt(BaseModel, extra="forbid", frozen=True):
         """
         Writes what the attempt found, in a sentence naming its log.
         """
-        lift = "The whole lift" if self.held is None else (
-            f"The lift holding {self.held.name} at {self.held.current}"
+        lift = (
+            "The whole lift"
+            if self.held is None
+            else f"The lift holding {self.held.name} at {self.held.current}"
         )
         verdict = "passes" if self.passed else "fails"
         return f"{lift} {verdict} mise verify, as {self.log} records."
@@ -372,7 +373,7 @@ class Packages(Manager):
         lockfile at once, each dating the releases its packages move to.
         """
         homes = [cls.home, *(f"{script}.lock" for script in Tree().standalone)]
-        return cls(lifts=tuple(chain.from_iterable(concurrently(homes, cls.reported))))
+        return cls(lifts=tuple(*found for found in concurrently(homes, cls.reported)))
 
     @staticmethod
     def reported(home: str) -> list[Lift]:
@@ -420,9 +421,7 @@ class Packages(Manager):
                     [
                         "uv", "lock", "--no-locked",
                         *self.scope(home),
-                        *chain.from_iterable(
-                            ("--upgrade-package", name) for name in moved
-                        )
+                        *(*("--upgrade-package", name) for name in moved)
                     ],
                     check = True,
                     cwd   = root
@@ -462,9 +461,8 @@ class Requirements(Manager):
         }
         return cls(
             lifts = tuple(
-                lift
+                *cls.resolved(home=home, pinned=pinned, resolved=resolved)
                 for home, (resolved, pinned) in groups.items()
-                for lift in cls.resolved(home=home, pinned=pinned, resolved=resolved)
             )
         )
 
@@ -763,7 +761,7 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         Lists every lift each manager found, in the managers' order.
         """
-        return [lift for manager in self.found for lift in manager.lifts]
+        return [*manager.lifts for manager in self.found]
 
     @property
     def majors(self) -> list[Lift]:
@@ -837,7 +835,7 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                     for argv in (
                         [
                             "mise", "run", "lock:lift", "--", "--write",
-                            *chain.from_iterable(("--hold", name) for name in holds)
+                            *(*("--hold", name) for name in holds)
                         ],
                         ["mise", "x", "--", "uv", "venv", "--clear", "--quiet"],
                         ["mise", "run", "repo:verify"]

@@ -10,6 +10,7 @@ from pathlib         import Path
 from pydantic        import RootModel
 from typing          import Self
 
+from tidemark.citations.reports import Reports
 from tidemark.citations.schemas import Bibliography
 from tidemark.cli               import app
 from tidemark.docs.captions     import Caption
@@ -19,6 +20,7 @@ from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Outpu
 from tidemark.docs.records      import Columns, Identity, Records
 from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
 from tidemark.docs.session      import Session
+from tidemark.docs.talks        import Talk
 from tidemark.gauges.catalog    import Catalog
 from tidemark.identity.marks    import Marks
 from tidemark.identity.schemas  import Report
@@ -149,6 +151,11 @@ class Outputs(RootModel[list[Output]]):
                 value = lambda: catalog().positions
             ),
             Document.json(
+                name  = "reported",
+                page  = RENDERED / "reported.json",
+                value = lambda: Reports.shipped().listed
+            ),
+            Document.json(
                 name  = "schedule",
                 page  = RENDERED / "schedule.json",
                 value = lambda: schedule().document
@@ -167,6 +174,11 @@ class Outputs(RootModel[list[Output]]):
                 name  = "subcommands",
                 page  = RENDERED / "commands.json",
                 value = lambda: commands().model_dump()
+            ),
+            Document.json(
+                name  = "talks",
+                page  = RENDERED / "talks.json",
+                value = lambda: [talk.name for talk in Talk.named()]
             ),
             Document.json(
                 name  = "title",
@@ -228,11 +240,7 @@ class Outputs(RootModel[list[Output]]):
                 rendered = lambda: catalog().vendors
             ),
             *tasks.regions(),
-            *(
-                region
-                for caption in Caption.committed()
-                for region in caption.regions(bibliography)
-            )
+            *(*caption.regions(bibliography) for caption in Caption.committed())
         ]
         return cls(
             [

@@ -34,25 +34,26 @@ function styled(id: string): boolean {
 
 /**
  * Builds the site's utilities through Tailwind and lays every other stylesheet
- * beneath them.
+ * beneath them, where `entry` is the sheet the utilities are built from, the
+ * site's own or a talk's that builds on it.
  */
-export const layered = (): PluginOption[] => [tailwindcss(), legacyLayer()]
+export const layered = (entry = ENTRY): PluginOption[] => [tailwindcss(), legacyLayer(entry)]
 
 /**
  * Wraps every stylesheet the build reads in the `legacy` cascade layer except
- * `ENTRY`, the sheet declaring the order of the layers, so the default theme's,
+ * `entry`, the sheet declaring the order of the layers, so the default theme's,
  * KaTeX's, the generated sheets, and the theme's own keep their cascade among
  * themselves, and each utility outranks every rule among them but one marked
  * `!important`. A sheet's leading `@import` statements stay ahead of the
  * block, each importing into the same layer.
  */
-export function legacyLayer(): Plugin {
+export function legacyLayer(entry = ENTRY): Plugin {
   return {
     enforce : 'pre',
     name    : 'tidemark-legacy-layer',
 
     transform(code, id) {
-      if (id.split('?', 1)[0]!.endsWith(ENTRY) || !styled(id)) return null
+      if (id.split('?', 1)[0]!.endsWith(entry) || !styled(id)) return null
       const imports = /^(?:\s*@import [^;]+;)*/u.exec(code)![0]
       const rules   = code.slice(imports.length)
       return { code: `${imports.replaceAll(';', ' layer(legacy);')}\n@layer legacy {\n${rules}\n}\n`, map: null }

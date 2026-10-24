@@ -87,6 +87,8 @@
         "muted-ink"      : "#848484",
         "muted-lift"     : "#a3a3a3",
         "muted-shown"    : "light-dark(var(--tm-muted-ink), var(--tm-muted))",
+        "october"        : "#c67533",
+        "october-shown"  : "var(--tm-october)",
         "page"           : "light-dark(var(--tm-ground), var(--tm-dark))",
         "pause-aim"      : "450ms",
         "pause-glossary" : "250ms",

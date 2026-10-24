@@ -306,21 +306,13 @@ def test_the_hook_task_never_fails_on_repository_state():
     assert ("--no-sync" in command, "--locked" in command) == (True, False)
 
 
-@mark.parametrize(
-    ("name", "folder"),
-    [
-        param("HOOKS_STATE_DIR", "ledger", id="the-ledger-every-advisory-reads"),
-        param("MPLCONFIGDIR", "matplotlib", id="the-font-list-kept-out-of-home")
-    ]
-)
-def test_the_mise_config_routes_each_cache_under_the_repository(name: str, folder: str):
+def test_the_mise_config_routes_the_ledger_under_the_repository():
     """
-    Pins that the mise config points `name` at its folder under the
-    repository's cache, since the hooks repeat every advisory on every call
-    when nothing sets `HOOKS_STATE_DIR`, and matplotlib writes its font list
-    under the home directory when nothing sets `MPLCONFIGDIR`.
+    Pins that the mise config points `HOOKS_STATE_DIR` at the ledger under
+    the repository's cache, since the hooks repeat every advisory on every
+    call when nothing sets it.
     """
-    assert MISE["env"][name] == f"{{{{config_root}}}}/.cache/{folder}"
+    assert MISE["env"]["HOOKS_STATE_DIR"] == "{{config_root}}/.cache/ledger"
 
 
 @mark.parametrize(
@@ -487,8 +479,8 @@ def test_the_routing_script_sets_the_environment_the_mise_config_declares(
     lines = launched(
         Payload.bash("ls", stand_in),
         stand_in,
-        HOOKS_STATE_DIR = str(SCRATCH),
-        PYTHONPATH      = str(SCRATCH)
+        HOOKS_STATE_DIR     = str(SCRATCH),
+        PYTHONPYCACHEPREFIX = str(SCRATCH)
     )
     declared = {name: value for name, value in MISE["env"].items() if name != "_"}
     started  = {

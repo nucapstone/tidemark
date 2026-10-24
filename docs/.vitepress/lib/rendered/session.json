@@ -42,17 +42,17 @@
                 {"text": "aqua:lycheeverse/lychee", "styles": ["blue"]},
                 {"text": "@0.24.2, ", "styles": []},
                 {"text": "bun", "styles": ["blue"]},
-                {"text": "@1.4.2, ", "styles": []},
+                {"text": "@1.4.4, ", "styles": []},
                 {"text": "gh", "styles": ["blue"]},
-                {"text": "@2.102.0, ", "styles": []},
+                {"text": "@2.103.0, ", "styles": []},
                 {"text": "node", "styles": ["blue"]},
-                {"text": "@26.10.0, ", "styles": []},
+                {"text": "@26.12.1, ", "styles": []},
                 {"text": "python", "styles": ["blue"]},
-                {"text": "@3.14.8, ", "styles": []},
+                {"text": "@3.15.1, ", "styles": []},
                 {"text": "uv", "styles": ["blue"]},
-                {"text": "@0.12.23, ", "styles": []},
+                {"text": "@0.13.5, ", "styles": []},
                 {"text": "zizmor", "styles": ["blue"]},
-                {"text": "@1.30.1", "styles": []}
+                {"text": "@1.31.1", "styles": []}
             ]]
         },
         {"command": "cd tidemark", "seconds": null, "printed": []},
@@ -61,10 +61,10 @@
             "seconds" : 33.69,
             "printed" : [
                 [
-                    {"text": "Using CPython 3.14.8 interpreter at: ", "styles": []},
+                    {"text": "Using CPython 3.15.1 interpreter at: ", "styles": []},
                     {
                         "text"   :
-                            "/Users/you/.local/share/mise/installs/python/3.14.8/bin/python3",
+                            "/Users/you/.local/share/mise/installs/python/3.15.1/bin/python3",
                         "styles" : ["cyan"]
                     }
                 ],
@@ -346,6 +346,82 @@
                     {
                         "text"   :
                             "owner, or group of its own:                                     │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "present    ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Builds a talk with the site's own toolchain, Vite under the     │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "package's configuration with the site's Tailwind sheets, into   │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   : ".cache/presentations/",
+                        "styles" : ["bold", "cyan", "on-black"]
+                    },
+                    {
+                        "text"   : " where no build stands or a file the last  │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "build read has changed since, then serves the build on          │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "127.0.0.1 and opens it in the browser until the command is      │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "stopped. The arrow keys, a click, or the space bar step through │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "each slide's beats, F fills the screen, and D turns the dark    │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "scheme off and on.                                              │",
                         "styles" : []
                     }
                 ],

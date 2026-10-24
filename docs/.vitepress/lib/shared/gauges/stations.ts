@@ -20,6 +20,8 @@ export interface Station {
   latitude  : number
   longitude : number
   name      : string
+  // The height of NAVD 88 above the station datum, where NOAA publishes the tie.
+  navd88_stnd_m : number | null
   operator  : string
   retired   : string | null
   sensor    : string | null

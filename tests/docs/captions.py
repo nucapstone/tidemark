@@ -76,6 +76,6 @@ def test_every_committed_caption_cites_a_data_product_the_bibliography_holds(
     Asserts that each key a committed drawing cites names a data product
     `docs/references.bib` holds, and that at least one drawing cites one.
     """
-    cited = {key for caption in Caption.committed() for key in caption.cited}
+    cited = {*caption.cited for caption in Caption.committed()}
 
     assert cited and cited <= set(references.datasets)

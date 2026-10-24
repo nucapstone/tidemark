@@ -14,6 +14,7 @@ from os                import pathsep
 from pathlib           import Path
 from pytest            import Config, MonkeyPatch, TempPathFactory, fixture
 from pytest_subprocess import FakeProcess
+from sys               import modules
 from task_io           import GhCall
 from types             import ModuleType
 
@@ -79,10 +80,13 @@ def load_task(pytestconfig: Config) -> TaskLoader:
     def load(path: str) -> ModuleType:
         """
         Imports the script at `path` under the worktree root as a module
-        named for its file stem.
+        named for its file stem, registered in `sys.modules` before it
+        runs as the import system registers every module it imports, since
+        `pydantic` reads that module back through `sys.modules` when a
+        script parametrizes a generic model.
         """
-        spec   = spec_from_file_location(Path(path).stem, pytestconfig.rootpath / path)
-        module = module_from_spec(spec)
+        spec = spec_from_file_location(Path(path).stem, pytestconfig.rootpath / path)
+        module = modules[spec.name] = module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
 

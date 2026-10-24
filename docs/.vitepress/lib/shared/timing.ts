@@ -1,3 +1,5 @@
+import { easeCubicInOut, easeCubicOut, easeSinInOut } from 'd3-ease'
+
 import values from '../rendered/values.json' with { type: 'json' }
 
 import { clamp } from './svg.ts'
@@ -24,10 +26,28 @@ export const EASED     = values.properties.glide
 export const PAUSES    = values.pauses
 
 /**
+ * How far a motion easing in and out along the cube has come a share `u` of
+ * the way through.
+ */
+export const cubicInOut = (u: number): number => easeCubicInOut(clamp(u))
+
+/**
+ * How far a motion easing out along the cube has come a share `u` of the way
+ * through, so it sets off fast and lands softly.
+ */
+export const cubicOut = (u: number): number => easeCubicOut(clamp(u))
+
+/**
  * How far a motion easing out along the fourth power has come a share `u` of
  * the way through, so it sets off fast and lands softly.
  */
 export const easeOut = (u: number): number => 1 - (1 - clamp(u)) ** 4
+
+/**
+ * How far a motion easing in and out along a half cosine has come a share `u`
+ * of the way through.
+ */
+export const sineInOut = (u: number): number => easeSinInOut(clamp(u))
 
 /**
  * How far a motion easing in and out has come a share `u` of the way through,

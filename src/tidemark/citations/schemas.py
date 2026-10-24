@@ -417,8 +417,8 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
 
     file: ClassVar[Path] = Path("docs", "references.bib")
 
-    studies  : dict[str, Study]
-    datasets : dict[str, Dataset] = {}
+    studies  : frozendict[str, Study]
+    datasets : frozendict[str, Dataset] = frozendict()
 
     kinds: ClassVar[dict[str, type[Cited]]] = {"article": Study, "dataset": Dataset}
     """
@@ -426,7 +426,7 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
     """
 
     @property
-    def entries(self) -> dict[str, Cited]:
+    def entries(self) -> frozendict[str, Cited]:
         """
         Gathers every entry the file holds, studies and data products alike,
         under its key.
@@ -494,7 +494,7 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
         ]
         with Fetched.pool(len(held)) as pool:
             sent = {entry.key: pool.submit(entry.checked) for entry in held}
-            return [line for entry in track(held) for line in sent[entry.key].result()]
+            return [*sent[entry.key].result() for entry in track(held)]
 
     @classmethod
     def located(cls) -> Path:

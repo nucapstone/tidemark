@@ -14,12 +14,11 @@ dependencies    = [
     "cyclopts",
     "earthaccess",
     "erddapy",
-    "h5netcdf[h5py]",
     "loguru",
     "markdown-it-py",
-    "matplotlib",
     "mdit-py-plugins",
     "more-itertools",
+    "netcdf4",
     "numpy",
     "packaging",
     "pandera[polars]",
@@ -52,11 +51,11 @@ keywords        = [
     "flooding"
 ]
 license         = "MIT AND OFL-1.1"
-license-files   = ["LICENSE.md", "src/tidemark/figures/fonts/*/OFL.txt"]
+license-files   = ["LICENSE.md", "src/tidemark/identity/fonts/*/OFL.txt"]
 name            = "tidemark"
 readme          = ".github/README.md"
-requires-python = ">=3.14"
-version         = "1.0.0"
+requires-python = ">=3.15"
+version         = "1.1.0"
 
 [project.scripts]
 tidemark = "tidemark.cli:app"
@@ -108,7 +107,7 @@ data_file = ".cache/coverage/data"
 source    = [".claude/drafts", ".claude/hooks", "src/tidemark"]
 
 [tool.hatch.build]
-dev-mode-dirs = [".mise/tasks/gha", "src"]
+dev-mode-dirs = [".claude", ".mise/tasks/gha", "src"]
 
 [tool.hatch.build.targets.sdist]
 only-include = [
@@ -126,8 +125,15 @@ only-include = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/tidemark"]
 
+[tool.hatch.build.targets.wheel.force-include]
+".cache/hatch/tidemark.start" = "tidemark.start"
+
+[tool.hatch.build.targets.wheel.hooks.version]
+path     = ".cache/hatch/tidemark.start"
+template = "tidemark.startup.imports:start"
+
 [tool.prose]
-target-version = "3.14"
+target-version = "3.15"
 
 [tool.prose.imports]
 first-party = ["drafts", "hooks", "tidemark"]
@@ -165,11 +171,11 @@ testpaths                = ["tests"]
 build-constraint-dependencies = [
     "packaging==26.3",
     "pathspec==1.1.1",
-    "pluggy==1.6.0",
-    "tomlkit==0.15.1",
+    "pluggy==1.7.0",
+    "tomlkit==0.15.2",
     "trove-classifiers==2026.9.21.13"
 ]
 preview-features              = ["audit-command"]
 python-downloads              = "never"
 python-preference             = "only-system"
-required-version              = "==0.12.23"
+required-version              = "==0.13.5"

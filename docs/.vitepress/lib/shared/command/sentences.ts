@@ -81,6 +81,7 @@ export const ANYTIME: readonly Errand[] = [
   { name: 'Fetch the GNSS rates', subcommand: 'tidemark fetch gnss' },
   { name: 'Log in to AVISO+', subcommand: 'tidemark login aviso' },
   { name: 'Pack the data', subcommand: 'tidemark pack' },
+  { name: 'Play a talk', subcommand: 'tidemark present' },
   { name: 'Rebuild the schedule', subcommand: 'tidemark schedule' }
 ]
 export const ANYTIME_HUE: PaletteName = 'cashmere'
@@ -92,6 +93,7 @@ export const LISTS: Readonly<Record<string, List>> = {
   KEYS     : { empty: 'a study', noun: 'study', nouns: 'studies' },
   GAUGES   : { empty: 'every gauge the station catalog lists', noun: 'gauge', nouns: 'gauges' },
   LEVELS   : { empty: 'Level 2', noun: 'level', nouns: 'levels' },
+  NAME     : { empty: 'a talk', noun: 'talk', nouns: 'talks' },
   STEPS    : { empty: 'every step', noun: 'step', nouns: 'steps' }
 }
 /**
@@ -179,6 +181,10 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   ],
   'tidemark pack': [
     { lead: 'Pack' }, ' each source’s files under `data/` into the tar a release carries for it.'
+  ],
+  'tidemark present': [
+    { lead: 'Play' }, ' ', { blank: 'NAME' }, ' in the browser, building it',
+    { flag: '--rebuild', off: ' where it is out of date', on: ' again first', turns: true }, '.'
   ],
   'tidemark schedule': [
     { flag: '--check', off: 'Rebuild', on: 'Check', turns: true }, ' ', { lead: 'the pass schedule' },

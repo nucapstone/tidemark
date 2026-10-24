@@ -22,7 +22,6 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from functools          import partial
-from importlib          import import_module
 from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
@@ -39,10 +38,12 @@ from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
 from tidemark.citations.schemas   import Bibliography
+from tidemark.cli                 import fetch
 from tidemark.credentials         import logins
 from tidemark.credentials.prompts import Entered
 from tidemark.docs.inventory      import Outputs
 from tidemark.docs.outputs        import Output, Region
+from tidemark.docs.talks          import Talk
 from tidemark.gauges.catalog      import Catalog
 from tidemark.gauges.pacing       import Pace
 from tidemark.gauges.schemas      import Fetched
@@ -136,7 +137,7 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         """
         Lists every variable the groups hold.
         """
-        return [name for _, held in self for name in held]
+        return [*held for _, held in self]
 
 
 @fixture
@@ -256,6 +257,26 @@ def data(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Stor
     monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
 
     return Store()
+
+
+@fixture
+def talk(data: Store) -> Talk:
+    """
+    Lays out the 1.0 talk in the package of the test's own repository, its
+    page, the package's Vite configuration, and the Vite command each a file
+    of one line, so a test builds and serves it through `fp`.
+    """
+    talk = Talk(name="1.0")
+
+    for path in (
+        talk.folder / "index.html",
+        talk.root / Talk.package / "vite.config.ts",
+        talk.vite
+    ):
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_text(f"{path.name}\n", encoding="utf-8")
+
+    return talk
 
 
 @fixture(autouse=True)
@@ -679,7 +700,7 @@ def terminal(monkeypatch: MonkeyPatch, request: FixtureRequest):
     """
     attached = SimpleNamespace(isatty=lambda: getattr(request, "param", True))
 
-    for module in (logins, import_module("tidemark.cli.fetch")):
+    for module in (logins, fetch):
         monkeypatch.setattr(module, "stdin", attached)
 
 
@@ -694,7 +715,7 @@ def threaded(monkeypatch: MonkeyPatch) -> MagicMock:
         The stand-in for `pool`, which records each pool the command opens.
     """
     opened = MagicMock(wraps=ThreadPoolExecutor)
-    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "pool", opened)
+    monkeypatch.setattr(fetch, "pool", opened)
 
     return opened
 
