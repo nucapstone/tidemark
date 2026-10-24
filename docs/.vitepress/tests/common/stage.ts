@@ -12,9 +12,9 @@ import { measuring, test as page } from './mounting.ts'
  */
 export const BLANK: Slide = { beats: ['one'], cls: 'tk-blank', draw: () => {}, name: 'Blank' }
 /**
- * The stage's water blue, as a page computes the rim's stroke.
+ * The stage's water blue, as the dark stage computes the rim's stroke.
  */
-export const BLUE = '#3a6ea5'
+export const BLUE = '#7c91c4'
 /**
  * The attributes a shape's own box is read from, by its tag: a circle's
  * middle and radius, a box's corner and size, a line's two ends, and the
@@ -45,7 +45,7 @@ const INITIAL = { opacity: '1', visibility: 'visible' } as const
 
 /**
  * A page like every component test's whose frames fire on its stopped clock,
- * sixty a second as `after` moves it on, which a test of a talk's drawing on
+ * one every 16 ms as `after` moves it on, which a test of a talk's drawing on
  * animation frames runs on.
  */
 export const test = page.extend({ frame: 'clocked' })

@@ -27,8 +27,8 @@ interface Hearing {
 }
 
 /**
- * A browser's options for a gain, an oscillator, a compressor, and an
- * analyser, as the page builds each.
+ * The options of a gain, an oscillator, a compressor, and an analyser the
+ * page builds that the suite reads back.
  */
 interface Options {
   fftSize?   : number
@@ -51,10 +51,9 @@ interface Stream {
 }
 
 /**
- * An analyser on the stand-in, which the stand-in builds only as a gain:
- * each frame of samples stands at the level of the stream whose source feeds
- * the context it was opened on, and its spectrum holds that stream's pitch
- * alone.
+ * An analyser on the stand-in, whose own analyser reads nothing: each frame
+ * of samples stands at the level of the stream whose source feeds the
+ * context it was opened on, and its spectrum holds that stream's pitch alone.
  */
 class Analyser extends mock.AudioNode<mock.AudioContext> {
   readonly fftSize           : number

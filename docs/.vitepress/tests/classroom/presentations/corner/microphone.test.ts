@@ -65,4 +65,14 @@ describe('the speaker’s voice, read', () => {
     Object.assign(audio.stream, { level: 0.1, pitch: 240 })
     expect(readings(await heard())).toStrictEqual([0.45, 0.49, 0.06])
   })
+
+  test('holds how high and how bright the voice sounds once it falls too quiet to read', async ({ audio }) => {
+    Object.assign(audio.stream, { level: 0.1, pitch: 240 })
+    const mic          = await heard()
+    audio.stream.level = 0.001
+    for (let frame = 0; frame < 20; frame++) mic.read()
+    audio.stream.pitch = 380
+    mic.read()
+    expect(readings(mic)).toStrictEqual([0.01, 0.49, 0.06])
+  })
 })

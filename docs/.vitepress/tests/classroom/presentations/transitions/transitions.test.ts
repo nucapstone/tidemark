@@ -43,11 +43,12 @@ describe('each transition', () => {
         await after(take.duration / 4)
         return [...seen, ...[...frame.querySelectorAll('svg')].flatMap(broken)]
       }, Promise.resolve([]))
+      const veiled = frame.querySelector('.tk-veil') !== null
       await after(take.duration)
       await running
       const left = [frame.querySelector('.tk-veil'), incoming.style.clipPath, outgoing.style.opacity]
-      expect([odd, left, audio.tones()]).toStrictEqual([
-        [], [null, '', ''], tonesOf(SOUNDS.transitions[take.cue]!)
+      expect([odd, veiled, left, audio.tones()]).toStrictEqual([
+        [], true, [null, '', ''], tonesOf(SOUNDS.transitions[take.cue]!)
       ])
     }
   )

@@ -1,7 +1,7 @@
 /**
  * One frame loop for every scene on the page, run through the site's
- * `ticking` and paused while nothing moves, and one clock for the page, so the
- * water runs on unbroken from one slide to the next.
+ * `ticking` and paused while nothing is left to draw, and one clock for the
+ * page, so the water runs on unbroken from one slide to the next.
  */
 import { ticking }   from '../../../.vitepress/lib/shared/front/frames.ts'
 import { useMotion } from '../../../.vitepress/theme/motion.ts'

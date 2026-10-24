@@ -67,7 +67,7 @@ describe('the other instruments', () => {
     ])
   })
 
-  test('mark a Morse beat a tenth longer than its length at the beacon’s pitch unless given another', ({
+  test('mark a Morse beat a tenth of a second past its length at the beacon’s pitch unless given another', ({
     audio
   }) => {
     const ctx = new AudioContext()

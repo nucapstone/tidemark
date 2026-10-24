@@ -9,8 +9,8 @@ import { OCTOBER }   from '../../theme/season.ts'
 
 /**
  * Which frames a page fires: none, so a test hands each to the page through
- * `frames`, or the stopped clock's own, sixty a second as `after` moves it on,
- * with `performance.now()` moving in step, which a test of a drawing on
+ * `frames`, or the stopped clock's own, one every 16 ms as `after` moves it
+ * on, with `performance.now()` moving in step, which a test of a drawing on
  * animation frames sets by extending `test` with `frame: 'clocked'`.
  */
 type Frame = 'clocked' | 'never'

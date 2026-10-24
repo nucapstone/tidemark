@@ -85,7 +85,7 @@ describe('a talk built on the site', () => {
 describe('where the stylesheets sit', () => {
   it('keeps every sheet the site and the talks build from in a folder holding no module', () => {
     const docs   = docsDir(import.meta.url)
-    const sheets = globSync('{.vitepress/lib,.vitepress/theme,classroom/presentations}/**/*.css', { cwd: docs })
+    const sheets = globSync('{.vitepress,classroom}/**/*.css', { cwd: docs })
     const mixed  = [...new Set(sheets.map(sheet => dirname(sheet)))]
       .filter(folder => globSync('*.{ts,vue}', { cwd: join(docs, folder) }).length > 0)
     expect([sheets.length > 20, mixed]).toStrictEqual([true, []])
