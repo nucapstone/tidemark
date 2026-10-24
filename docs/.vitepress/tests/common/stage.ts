@@ -16,6 +16,12 @@ export const BLANK: Slide = { beats: ['one'], cls: 'tk-blank', draw: () => {}, n
  */
 export const BLUE = '#7c91c4'
 /**
+ * The time a test reading every state of slide 6 takes, since each state
+ * bootstraps its uncertainties, which runs past the default five seconds
+ * under coverage.
+ */
+export const BOOTSTRAPPED = { timeout: 30_000 }
+/**
  * The attributes a shape's own box is read from, by its tag: a circle's
  * middle and radius, a box's corner and size, a line's two ends, and the
  * points a polyline, a polygon, or a path runs through.

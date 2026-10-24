@@ -1,17 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, expect } from 'vitest'
 
-import { type State, states }    from '../../../../../classroom/presentations/1.0/slides/reductions.ts'
-import { SLIDES }                from '../../../../../classroom/presentations/1.0/slides/slides.ts'
-import { COUNT }                 from '../../../../../classroom/presentations/stage/type.ts'
-import { after }                 from '../../../common/mounting.ts'
-import { staged, staging, test } from '../../../common/stage.ts'
-
-/**
- * The time a test reading every state takes, since each state bootstraps its
- * uncertainties, which runs past the default five seconds under coverage.
- */
-const BOOTSTRAPPED = { timeout: 30_000 }
+import { type State, states } from '../../../../../classroom/presentations/1.0/slides/reductions.ts'
+import { SLIDES }             from '../../../../../classroom/presentations/1.0/slides/slides.ts'
+import { COUNT }              from '../../../../../classroom/presentations/stage/type.ts'
+import { after }              from '../../../common/mounting.ts'
+import { BOOTSTRAPPED, staged, staging, test } from '../../../common/stage.ts'
 
 /**
  * The count the readout ends `beat` on for `state`, the samples within reach
