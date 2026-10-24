@@ -1,0 +1,96 @@
+/* Slide 3, One Number, Read Two Ways, and the bracket slide 8 draws too. */
+@utility tk-readings {
+  & .tk-suspect {
+    @apply tk-halo;
+    color: var(--tk-gold);
+  }
+
+  & .tk-whose tspan:last-child {
+    color       : var(--tm-ink);
+    font-weight : 500;
+  }
+}
+
+/* The gauge's parts in the ink, and the column's two lengths in their colors. */
+@utility tk-piling {
+  @apply stage-stroke-3;
+  stroke         : var(--tm-quiet);
+  stroke-linecap : round;
+}
+
+@utility tk-arm { fill: var(--tm-ink); }
+
+@utility tk-sensor { fill: var(--tr-stand); }
+
+@utility tk-datum {
+  @apply stage-stroke-1.2;
+  fill             : none;
+  stroke           : var(--tr-sand);
+  stroke-dasharray : 12 8;
+}
+
+@utility tk-surface {
+  @apply stage-stroke-1.75;
+  fill            : none;
+  stroke          : var(--tr-trace);
+  stroke-linecap  : round;
+  stroke-linejoin : round;
+}
+
+@utility tk-col {
+  stroke-linecap : butt;
+  stroke-width   : calc(var(--tm-space-6) * var(--tk-zoom));
+}
+
+@utility tk-col-h { stroke: var(--tr-accent); }
+
+@utility tk-col-d { stroke: var(--tr-stand); }
+
+/* SWOT's beams onto the water, the site's wash of h under an edge of it. */
+@utility tk-beam-edge {
+  @apply stage-stroke-1.5;
+  fill    : none;
+  opacity : 0.5;
+  stroke  : var(--tr-accent);
+}
+
+/* The gap's two ticks and the bracket between them. */
+@utility tk-tick {
+  @apply stage-stroke-2;
+  stroke-linecap: round;
+}
+
+@utility tk-tick-h { stroke: var(--tr-accent); }
+
+@utility tk-tick-d { stroke: var(--tm-ink); }
+
+@utility tk-bracket {
+  @apply stage-stroke-1.25;
+  fill            : none;
+  stroke          : var(--tm-ink);
+  stroke-linejoin : round;
+}
+
+@utility tk-letter { @apply tk-halo; }
+
+/* The sum in bars: h, d, and z in their colors, the gap SWOT's h runs past z's end dashed, and where
+   the bars end. */
+@utility tk-bar-h { fill: var(--tr-accent); }
+
+@utility tk-bar-d { fill: var(--tr-stand); }
+
+@utility tk-bar-z { fill: var(--tr-solve); }
+
+@utility tk-bar-extra {
+  @apply stage-stroke-1.5;
+  fill             : none;
+  stroke           : var(--tr-accent);
+  stroke-dasharray : 6 5;
+}
+
+@utility tk-ends {
+  @apply stage-stroke-1;
+  stroke           : var(--tm-quiet);
+  stroke-dasharray : 3 6;
+  stroke-linecap   : round;
+}

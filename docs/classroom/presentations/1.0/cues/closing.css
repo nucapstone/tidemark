@@ -1,0 +1,24 @@
+/* The closing cue: the slide's own ground under the water's warp. */
+@utility tk-glass-ground { fill: var(--tm-page); }
+
+/* The water on the glass, its light in the palette's lightest ground and its shade in the darkest, and
+   its color down from its edge in Toronto's blues, Chambray paling the edge. */
+@utility tk-water-light { fill: var(--tm-ground-lift); }
+
+@utility tk-water-line { stroke: var(--tm-ground-lift); }
+
+@utility tk-water-shade { stroke: var(--tm-dark-sink); }
+
+@utility tk-water-sheen { lighting-color: var(--tm-ground-lift); }
+
+@utility tk-stop-light { stop-color: var(--tm-ground-lift); }
+
+@utility tk-stop-shade { stop-color: var(--tm-dark-sink); }
+
+@utility tk-stop-edge { stop-color: color-mix(in oklab, var(--tm-ground-lift) 83%, var(--tm-chambray)); }
+
+@utility tk-stop-pale { stop-color: color-mix(in oklab, var(--tm-ground-lift) 8%, var(--tm-toronto-pale)); }
+
+@utility tk-stop-deep { stop-color: color-mix(in oklab, var(--tm-toronto-deep) 9%, var(--tm-toronto-night)); }
+
+@utility tk-stop-night { stop-color: color-mix(in oklab, var(--tm-dark-sink) 59%, var(--tm-toronto-night)); }

@@ -395,6 +395,33 @@ Pack every source's files into `data/packs/`:
 mise run data:pack
 ```
 
+### `tidemark present`
+
+Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, and D turns the dark scheme off and on.
+
+Closes on `Built` or `Kept` beside the build's folder, over a ledger naming how many files the build read. Exits 1 where the package holds no such talk, where the site's packages are not installed, or where the build fails, printing Vite's output above the failure line.
+
+```console
+tidemark present [OPTIONS] NAME
+```
+
+| **Option** | **Accepts** | **Left Out** | **Meaning** |
+|---|---|---|---|
+| `NAME` | Text | Required | *The talk to play, by its folder under `docs/classroom/presentations/`* |
+| `--rebuild` | No value | Off | *Build the talk even where its build is current* |
+
+Play the 1.0 talk, building it first where it is out of date:
+
+```bash
+mise run site:present -- 1.0
+```
+
+Build the talk again before playing it:
+
+```bash
+tidemark present 1.0 --rebuild
+```
+
 ### `tidemark run`
 
 Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens.

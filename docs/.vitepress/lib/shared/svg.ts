@@ -4,6 +4,12 @@ export type Attributes = Readonly<Record<string, Value>>
 
 export type Box = readonly [left: number, top: number, across: number, down: number]
 
+/**
+ * What a live element is made with, where a value that is null, undefined, or
+ * false leaves its attribute unset, and `text` sets its words.
+ */
+export type Live = Readonly<Record<string, Value | boolean | null | undefined>>
+
 export type Point = readonly [x: number, y: number]
 
 type Value = number | string
@@ -40,6 +46,19 @@ const SAME                            = 1e-9
 const SHEET                           = /<style>.*?<\/style>/su
 export const TAU                      = Math.PI * 2
 const XMLNS                           = 'http://www.w3.org/2000/svg'
+
+/**
+ * Writes each of `attributes` onto `element` as written, unrounded, since a
+ * live element's fractions, such as a stop's offset or a mark's opacity, keep
+ * every place, and leaves unset each whose value is null, undefined, or false.
+ */
+export function assign(element: Element, attributes: Live): void {
+  for (const [key, value] of Object.entries(attributes)) {
+    if (value === null || value === undefined || value === false) continue
+    if (key === 'text') element.textContent = String(value)
+    else element.setAttribute(key, String(value))
+  }
+}
 
 export const circle = ([cx, cy]: Point, r: number, attributes: Attributes = {}): string =>
   el('circle', { ...attributes, cx, cy, r })
@@ -120,11 +139,39 @@ export function fixed(value: Value, places: number): string {
 export const fmt = (value: Value): string => fixed(value, 1)
 
 /**
+ * Sets `markup`, as the functions here write it, into `parent` as live
+ * elements, handing back the first of them.
+ */
+export function inserted(markup: string, parent: Element): SVGElement {
+  const holder     = node('g')
+  holder.innerHTML = markup
+  const first      = holder.firstElementChild as SVGElement
+  parent.append(...holder.childNodes)
+  return first
+}
+
+/**
  * The number `share` of the way from `from` to `to`.
  */
 export const lerp = (from: number, to: number, share: number): number => from + (to - from) * share
 
 export const level = (y: number, from: number, to: number): string => `M${xy([from, y])} H${fmt(to)}`
+
+/**
+ * Makes a live element of `name`, for a drawing that moves its parts after it
+ * is drawn rather than one written out whole as markup, appended to `parent`
+ * where one is given.
+ */
+export function node<Name extends keyof SVGElementTagNameMap>(
+  name       : Name,
+  attributes : Live     = {},
+  parent?    : Element
+): SVGElementTagNameMap[Name] {
+  const made = document.createElementNS(XMLNS, name)
+  assign(made, attributes)
+  parent?.append(made)
+  return made
+}
 
 export const plumb = (x: number, from: number, to: number): string => `M${xy([x, from])} V${fmt(to)}`
 

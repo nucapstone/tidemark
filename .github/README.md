@@ -84,6 +84,7 @@ mise doctor project
 | `mise format` | *Rewrites the Python source to the house style* |
 | `mise serve` | *Serves the site, reloading a page as it is edited* |
 | `mise build` | *Builds the site exactly as the deployment serves it* |
+| `mise present -- 1.0` | *Plays the 1.0 talk in the browser, slide by slide and beat by beat with each speaker in the corner, building it first wherever a file it reads has changed* |
 | `mise audit` | *Reports every place two files state one value differently, and every install a task or a script under `.mise/bin` runs without its lockfile* |
 
 `mise lint`, `mise cover`, `mise build`, and `mise audit` are also checks GitHub Actions runs on a pull request, so a pull request fails on the same command that fails locally. **[The Tasks](https://tidemark.fyi/reproduce/tasks)** names every task beside the aliases above, and **[The Command Line](https://tidemark.fyi/reproduce/commands)** names each `tidemark` subcommand and what its options accept. [CONTRIBUTING.md](CONTRIBUTING.md) follows a change from setting up through picking up an issue, committing, opening a pull request, and the weekly release, and it lists every check a pull request runs.

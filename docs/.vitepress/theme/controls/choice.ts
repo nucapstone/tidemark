@@ -1,5 +1,7 @@
 import { type MaybeRefOrGetter, type Ref, toValue } from 'vue'
 
+import { clamp } from '../../lib/shared/svg.ts'
+
 /**
  * How far along the options each arrow key moves a choice.
  */
@@ -7,13 +9,15 @@ const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowLeft: -1, A
 
 /**
  * Where `key` lands a choice resting at `at` among `count` options, the arrow
- * keys wrapping at either end, or nothing for a key that moves no choice.
+ * keys wrapping at either end, or held there where `wrap` is false, or nothing
+ * for a key that moves no choice.
  */
-export function landing(key: string, at: number, count: number): number | undefined {
+export function landing(key: string, at: number, count: number, wrap = true): number | undefined {
   if (key === 'Home') return 0
   if (key === 'End') return count - 1
   const step = STEPS[key]
-  return step === undefined ? undefined : (at + step + count) % count
+  if (step === undefined) return undefined
+  return wrap ? (at + step + count) % count : clamp(at + step, 0, count - 1)
 }
 
 /**

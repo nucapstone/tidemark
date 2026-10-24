@@ -1,6 +1,6 @@
 import { type VNode, h } from 'vue'
 
-import type * as pass from '../../../lib/shared/heights/pass.ts'
+import * as pass     from '../../../lib/shared/heights/pass.ts'
 import { HEIGHTS }    from '../../../lib/shared/heights/schemas.ts'
 import * as svg       from '../../../lib/shared/svg.ts'
 
@@ -19,11 +19,6 @@ const ROWS = [
  * The meters between the ticks on the height axis.
  */
 const TICK = 0.1
-
-/**
- * A length in meters as a row writes it, in centimeters to two places.
- */
-const centimeters = (meters: number | null): string => meters === null ? 'none' : `${(meters * 100).toFixed(2)} cm`
 
 /**
  * Where the plate draws, every height in pixels from the top, the samples
@@ -101,7 +96,7 @@ function rowsOf(reduced: pass.Reduced, rows: number): (VNode | null)[] {
           class : kind,
           d     : `${svg.level(y, a, b)} ${svg.plumb(a, y - 5, y + 5)} ${svg.plumb(b, y - 5, y + 5)}`
         }),
-        h('text', { 'class': 'tm-heights-label', 'x': right + 10, 'y': y + 4 }, centimeters(reach))
+        h('text', { 'class': 'tm-heights-label', 'x': right + 10, 'y': y + 4 }, pass.centimeters(reach))
       ]
     })
   ]

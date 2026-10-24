@@ -28,11 +28,6 @@ export interface Named {
 }
 
 /**
- * The span each half swath covers, as the ring's label names it.
- */
-export const SPAN = `${schedule.SWATH.inner / 1000} to ${schedule.SWATH.outer / 1000} km`
-
-/**
  * The definitions the ring is drawn with, meaning the hatch the gap is filled
  * with and the circle inside the ring each lit track is clipped to.
  */
@@ -190,5 +185,5 @@ export function span(held: Held, view: View, spec: Ring = SCHEDULE.ring): VNode 
     'text-anchor' : 'middle',
     'x'           : svg.fmt(x),
     'y'           : svg.fmt(y - outer - spec.span)
-  }, SPAN)
+  }, schedule.SPAN)
 }

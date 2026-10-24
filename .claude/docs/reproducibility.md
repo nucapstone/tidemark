@@ -101,6 +101,8 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The advisory ledger | `.cache/ledger/` | `HOOKS_STATE_DIR` in the mise `[env]` block |
 | Bun's packages | `.cache/bun/` | `[install.cache].dir` in `docs/bunfig.toml` |
 | VitePress | `.cache/vitepress/` | `cacheDir` in `docs/.vitepress/config.ts` |
+| Vite, building a talk | `.cache/vite/` | `cacheDir` in `docs/classroom/presentations/vite.config.ts` |
+| Each talk's build | `.cache/presentations/` | `Talk.built` in `tidemark.docs.talks` |
 | Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/vitest.config.ts` |
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
 | The Stylelint baseline of the base commit | `.cache/stylelint/` | `held` in `.mise/tasks/site/lint` |

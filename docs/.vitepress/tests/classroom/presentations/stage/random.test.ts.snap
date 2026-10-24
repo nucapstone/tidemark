@@ -1,0 +1,9 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`seeded noise > keeps the draws the schematic and the closing were picked from 1`] = `
+[
+  "0.395341",
+  "0.613792",
+  "0.267401",
+]
+`;

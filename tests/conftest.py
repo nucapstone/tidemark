@@ -43,6 +43,7 @@ from tidemark.credentials         import logins
 from tidemark.credentials.prompts import Entered
 from tidemark.docs.inventory      import Outputs
 from tidemark.docs.outputs        import Output, Region
+from tidemark.docs.talks          import Talk
 from tidemark.gauges.catalog      import Catalog
 from tidemark.gauges.pacing       import Pace
 from tidemark.gauges.schemas      import Fetched
@@ -252,6 +253,26 @@ def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
     monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
 
     return Store()
+
+
+@fixture
+def talk(data: Store) -> Talk:
+    """
+    Lays out the 1.0 talk in the package of the test's own repository, its
+    page, the package's Vite configuration, and the Vite command each a file
+    of one line, so a test builds and serves it through `fp`.
+    """
+    talk = Talk(name="1.0")
+
+    for path in (
+        talk.folder / "index.html",
+        talk.root / Talk.package / "vite.config.ts",
+        talk.vite
+    ):
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_text(f"{path.name}\n", encoding="utf-8")
+
+    return talk
 
 
 @fixture(autouse=True)

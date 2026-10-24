@@ -1,0 +1,94 @@
+/* Slide 6, From a Pass to One Height, and the major ticks slide 8 draws too. */
+@utility tk-tick-major {
+  @apply stage-stroke-1;
+  stroke: var(--tm-quiet);
+}
+
+/* The pass's cells, those out of reach or near the shore faded, each quickly at its own moment, the
+   clipped ones left faint. Each cell is edged in its own color, so neighbors meet with no seam
+   between them, and a faded cell lets its edge go, so faded neighbors never overlap into a brighter
+   grid. */
+@utility tk-six-cell {
+  @apply stroke-1;
+  fill       : var(--tr-trace);
+  stroke     : var(--tr-trace);
+  transition :
+    opacity var(--tm-time-enter) var(--tm-glide),
+    fill-opacity var(--tm-time-enter) var(--tm-glide),
+    stroke-opacity var(--tm-time-enter) var(--tm-glide);
+
+  &:is(.tk-six-away, .tk-six-cut, .tk-six-clip) { stroke-opacity: 0; }
+
+  &.tk-six-away { opacity: 0.07; }
+
+  &.tk-six-cut { opacity: 0.22; }
+
+  &.tk-six-clip { fill-opacity: 0.15; }
+
+  :where(.tk-instant) & { transition: none; }
+}
+
+@utility tk-six-ring {
+  @apply stage-stroke-1.5;
+  fill             : none;
+  stroke           : var(--tm-ink);
+  stroke-dasharray : 8 6;
+}
+
+@utility tk-six-gauge {
+  @apply stroke-3;
+  fill   : var(--tr-stand);
+  stroke : var(--tm-page);
+}
+
+@utility tk-six-scale {
+  @apply stroke-3;
+  stroke: var(--tm-quiet);
+}
+
+@utility tk-six-median {
+  @apply stage-stroke-1.5;
+  stroke: var(--tm-ink);
+}
+
+/* Each bead flies or falls at its own moment, `--at`, and turns color at once, over the site's fade;
+   a clipped one turns to h's color, then falls out of its bin and fades in its turn. */
+@utility tk-six-bead {
+  fill       : var(--tr-trace);
+  opacity    : 0;
+  transform  : translate(var(--fx), var(--fy));
+  transition :
+    transform var(--tm-time-travel) var(--tm-glide) var(--at, 0ms),
+    opacity var(--tm-time-settle) var(--at, 0ms),
+    fill-opacity var(--tm-time-fill) var(--at, 0ms),
+    fill var(--tm-time-fade);
+
+  &.on {
+    opacity   : 1;
+    transform : none;
+  }
+
+  &.on.tk-six-out {
+    fill      : var(--tr-accent);
+    opacity   : 0;
+    transform : translateY(calc((var(--tm-space-20) - var(--tm-space-5)) * var(--tk-zoom)));
+  }
+
+  :where(.tk-instant) & { transition: none; }
+}
+
+@utility tk-six-bar { fill: var(--tr-trace); }
+
+@utility tk-six-spread { fill-opacity: 0.35; }
+
+/* The clipped tails and their bounds. */
+@utility tk-six-tail {
+  fill         : var(--tr-accent);
+  fill-opacity : 0.1;
+}
+
+@utility tk-six-bound {
+  @apply stage-stroke-1.5;
+  stroke           : var(--tm-apricot-text);
+  stroke-dasharray : 6 5;
+}

@@ -1,0 +1,52 @@
+/* Slide 5, Where SWOT Sees Maine: the outlined swaths, the reach and the gap measured across the lit
+   pass, the pass numbers' ticks, and the gauges in the gap ringing gold on the gap's beat. */
+@utility tk-swaths {
+  & .gauge * { transition: stroke var(--tm-time-fill) var(--tm-glide); }
+
+  & .gauge.tk-gap-lit * { stroke: var(--tk-gold); }
+}
+
+@utility tk-map-cool {
+  @variant dark { --tk-sea: color-mix(in oklch, var(--tm-toronto-haze) 18%, var(--tm-dark)); }
+
+  & .tr-land-wash { display: none; }
+}
+
+@utility tk-swath-ghost {
+  @apply stage-stroke-0.75;
+  fill            : none;
+  stroke          : var(--tr-accent);
+  stroke-linejoin : round;
+  stroke-opacity  : 0.3;
+}
+
+@utility tk-swath-outline {
+  @apply stage-stroke-0.75;
+  fill            : var(--tr-accent);
+  fill-opacity    : 0.035;
+  stroke          : var(--tr-accent);
+  stroke-linejoin : round;
+  stroke-opacity  : 0.55;
+
+  .tk-swath-lit & {
+    @apply stage-stroke-1.5;
+    fill-opacity   : 0.16;
+    stroke-opacity : 1;
+  }
+}
+
+@utility tk-dim {
+  @apply stage-stroke-1;
+  fill   : none;
+  stroke : var(--tm-ink);
+}
+
+@utility tk-dim-gap { stroke: var(--tk-gold); }
+
+@utility tk-pass-tick {
+  @apply stroke-1.5;
+  stroke           : var(--tr-accent);
+  stroke-dasharray : 2 4;
+  stroke-opacity   : 0.6;
+}
+
