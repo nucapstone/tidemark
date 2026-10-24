@@ -8,15 +8,8 @@
 
 @utility tk-ring-study {
   @apply stage-stroke-1.5;
-  fill              : none;
-  stroke            : var(--tr-trace);
-  stroke-dasharray  : 1;
-  stroke-dashoffset : 1;
-  transition        : stroke-dashoffset var(--tm-time-miss) var(--tm-glide);
-
-  &.on { stroke-dashoffset: 0; }
-
-  :where(.tk-instant) & { transition: none; }
+  fill   : none;
+  stroke : var(--tr-trace);
 }
 
 @utility tk-ring-dot { fill: var(--tr-trace); }

@@ -3,15 +3,16 @@
  * gauge's rings, a pass's swaths and track, and SWOT flying it, each drawn by
  * the module that draws it on the site.
  */
-import { craft as swot }          from '../../../.vitepress/lib/shared/drawing/marks.ts'
-import { ringAt }                 from '../../../.vitepress/lib/shared/front/cycle/marks.ts'
-import { Plate }                  from '../../../.vitepress/lib/shared/front/cycle/plate.ts'
-import { type Fitting, SETTLING } from '../../../.vitepress/lib/shared/front/cycle/schemas.ts'
-import { FILTER }                 from '../../../.vitepress/lib/shared/schedule/network.ts'
-import * as schedule              from '../../../.vitepress/lib/shared/schedule/schedule.ts'
-import { type Box, type Point, inserted, node, polygon } from '../../../.vitepress/lib/shared/svg.ts'
-import { GAUGES, type Located }   from './gauges.ts'
-import { bearing, share }         from './svg.ts'
+import { craft as swot }                     from '../../../.vitepress/lib/shared/drawing/marks.ts'
+import { ringAt }                            from '../../../.vitepress/lib/shared/front/cycle/marks.ts'
+import { Plate }                             from '../../../.vitepress/lib/shared/front/cycle/plate.ts'
+import { type Fitting, SETTLING }            from '../../../.vitepress/lib/shared/front/cycle/schemas.ts'
+import { FILTER }                            from '../../../.vitepress/lib/shared/schedule/network.ts'
+import * as schedule                         from '../../../.vitepress/lib/shared/schedule/schedule.ts'
+import { distance, inserted, node, polygon } from '../../../.vitepress/lib/shared/svg.ts'
+import type { Box, Point }                   from '../../../.vitepress/lib/shared/svg.ts'
+import { GAUGES, type Located }              from './gauges.ts'
+import { bearing, pointed, share }           from './svg.ts'
 
 /**
  * What the stage reads of a scene: its own ids and its groups.
@@ -108,9 +109,8 @@ export function halves(sc: Drawn, ch: Plated, number: number): SVGGElement {
  * How many of the plate's units a kilometer north of `place` spans there.
  */
 export function kilometer(fit: Plate, place: Located): number {
-  const [ax, ay] = fit.at(place)
-  const [bx, by] = fit.at({ latitude: place.latitude + 1 / 111.13, longitude: place.longitude })
-  return Math.hypot(bx - ax, by - ay)
+  const north = fit.at({ latitude: place.latitude + 1 / 111.13, longitude: place.longitude })
+  return distance(fit.at(place), north)
 }
 
 /**
@@ -177,12 +177,12 @@ export function sweep(
   const clip = node('polygon', {}, node('clipPath', { id }, sc.svg))
   group.setAttribute('clip-path', `url(#${id})`)
   const [[ax, ay], [bx, by]] = endsOf(ch, number)
-  const length        = Math.hypot(bx - ax, by - ay)
+  const length        = distance([ax, ay], [bx, by])
   const [ux, uy]      = [(bx - ax) / length, (by - ay) / length]
   const [nx, ny]      = [-uy, ux]
   const wide          = 2000
   const [sx, sy]      = [ax - ux * 40, ay - uy * 40]
-  const corners       = [0, 1, 2, 3].map(() => clip.points.appendItem(sc.svg.createSVGPoint()))
+  const corners       = pointed(clip, 4)
   const sat           = craft(ch.top, scale)
   const [ox, oy]      = ch.box
   const pose          = sat.transform.baseVal

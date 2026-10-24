@@ -7,7 +7,7 @@ import * as svg       from '../../../../.vitepress/lib/shared/svg.ts'
 import { seconds }    from '../../beats/loop.ts'
 import type { Scene } from '../../beats/scene.ts'
 import { H }          from '../../stage/schemas.ts'
-import * as lines     from './lines.ts'
+import { pointed }    from '../../stage/svg.ts'
 
 /**
  * The gauge as slide 3 draws it: where its column stands, the datum and the
@@ -58,8 +58,8 @@ export function tideGauge(sc: Scene, x: number, datumY: number, sensorY: number,
   const water = (ago = 0): number => datumY - tideShare(ago) * z
   const group = sc.g()
   const steps = Math.floor((SHORE - from) / 10) + 1
-  const body  = lines.pointed(sc, steps + 2, 'tk-sea', group)
-  const line  = lines.pointed(sc, steps, 'tk-surface', group)
+  const body  = pointed(sc.el('polyline', { class: 'tk-sea' }, group), steps + 2)
+  const line  = pointed(sc.el('polyline', { class: 'tk-surface' }, group), steps)
   sc.el('line', { class: 'tk-datum', x1: from, x2: SHORE, y1: datumY, y2: datumY }, group)
   sc.text(from, datumY + 44, 'NAVD 88', 'tk-label text-cashmere-text', {}, group)
   const post = x + 74

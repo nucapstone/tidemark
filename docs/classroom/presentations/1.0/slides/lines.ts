@@ -1,7 +1,6 @@
 /**
- * The lines and words slide 3 draws with: a polyline whose points move in
- * place each frame, a bracket drawn on four of them, and a formula whose
- * subscripts drop.
+ * The lines and words slide 3 draws with: a bracket drawn on four points a
+ * frame moves in place, and a formula whose subscripts drop.
  */
 import { node }       from '../../../../.vitepress/lib/shared/svg.ts'
 import type { Scene } from '../../beats/scene.ts'
@@ -58,12 +57,4 @@ export function formula(
     }, text)
   }
   return text
-}
-
-/**
- * A polyline of `count` points, every one moved in place each frame.
- */
-export function pointed(sc: Scene, count: number, cls: string, parent: Element): DOMPoint[] {
-  const line = sc.el('polyline', { class: cls }, parent)
-  return Array.from({ length: count }, () => line.points.appendItem(sc.svg.createSVGPoint()))
 }

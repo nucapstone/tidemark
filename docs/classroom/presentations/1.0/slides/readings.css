@@ -46,9 +46,7 @@
 
 @utility tk-col-d { stroke: var(--tr-stand); }
 
-/* SWOT's beams onto the water, a wash of h under an edge of it. */
-@utility tk-beam-stop { stop-color: var(--tr-accent); }
-
+/* SWOT's beams onto the water, the site's wash of h under an edge of it. */
 @utility tk-beam-edge {
   @apply stage-stroke-1.5;
   fill    : none;

@@ -7,8 +7,6 @@
  * low-cost gauge waits on. The transitions read its marks in the order it
  * draws them.
  */
-import { Plate }             from '../../../../.vitepress/lib/shared/front/cycle/plate.ts'
-import { SETTLING }          from '../../../../.vitepress/lib/shared/front/cycle/schemas.ts'
 import { type Point, node }  from '../../../../.vitepress/lib/shared/svg.ts'
 import type { Scene, Slide } from '../../beats/scene.ts'
 import * as gauges           from '../../stage/gauges.ts'
@@ -85,7 +83,7 @@ const PLACES: readonly Placed[] = [
  * The gauges' places on the whole stage, as the opening frames the coast,
  * which orders each network's gauges along the coast.
  */
-const SPREAD = new Plate(gauges.GAUGES, { ...SETTLING.plate, height: schemas.H, pad: 90, width: schemas.W })
+const SPREAD = site.fitOf([0, 0, schemas.W, schemas.H], gauges.GAUGES, 90)
 /**
  * The coast's two ends on the whole stage, Seavey Island and Eastport.
  */

@@ -12,16 +12,13 @@ import * as svg       from '../../../.vitepress/lib/shared/svg.ts'
 
 /**
  * One gauge as the stage draws it: the catalog's station beside the network it
- * belongs to, how many passes the schedule holds over it, how many a cycle
- * brings, the numbers of the passes that reach it, and how far off each pass's
- * track it sits.
+ * belongs to, how many passes the schedule holds over it, and the numbers of
+ * the passes whose half swaths cover it.
  */
 export interface Gauge extends stations.Station {
-  distances : readonly Side[]
-  network   : Network
-  numbers   : readonly number[]
-  passes    : number
-  perCycle  : number
+  network : Network
+  numbers : readonly number[]
+  passes  : number
 }
 
 /**
@@ -35,17 +32,6 @@ export type Located = Pick<stations.Station, 'latitude' | 'longitude'>
  */
 type Network = 'lowcost' | 'noaa' | 'usgs'
 
-/**
- * Where a pass reaches a gauge: the pass's number, how far off its track the
- * gauge sits in kilometers, left of it below zero, and the half swath that
- * covers it, or none where it sits in the gap at nadir or beyond the swath.
- */
-interface Side {
-  half : 'left' | 'right' | null
-  km   : number
-  pass : number
-}
-
 const MARKS = SETTLING.marks
 /**
  * What the pass schedule holds for each station.
@@ -57,15 +43,9 @@ const SCHEDULED = new Map(schedule.gauges.map(one => [one.station, one]))
 export const GAUGES: readonly Gauge[] = stations.STATIONS.map(station => {
   const seen = SCHEDULED.get(station.station)
   return Object.assign({
-    distances : (seen?.distances ?? []).map(one => ({
-      half : one.half_swath as Side['half'],
-      km   : Math.round(one.cross_track_distance / 10) / 100,
-      pass : one.pass_number
-    })),
-    network   : station.vendor === null ? 'noaa' : station.vendor === 'USGS' ? 'usgs' : 'lowcost',
-    numbers   : seen?.pass_numbers ?? [],
-    passes    : seen?.passes ?? 0,
-    perCycle  : seen?.passes_per_cycle ?? 0
+    network : station.vendor === null ? 'noaa' : station.vendor === 'USGS' ? 'usgs' : 'lowcost',
+    numbers : seen?.pass_numbers ?? [],
+    passes  : seen?.passes ?? 0
   } as const, station)
 })
 /**
@@ -87,13 +67,6 @@ export const IN_GAP = GAUGES.filter(gauge => gauge.passes === 0)
 export const LOWCOST = ACTIVE.filter(gauge => !gauge.anchor)
 export const NOAA    = ACTIVE.filter(gauge => gauge.network === 'noaa')
 export const USGS    = ACTIVE.filter(gauge => gauge.network === 'usgs')
-
-/**
- * Whether a pass's half swath covers a gauge, rather than leaving it in the
- * gap at nadir.
- */
-export const covers = (number: number, gauge: Gauge): boolean =>
-  gauge.distances.some(side => side.pass === number && side.half !== null)
 
 /**
  * A gauge's dot from the site's cycle, `r` across with the cycle's own stroke,

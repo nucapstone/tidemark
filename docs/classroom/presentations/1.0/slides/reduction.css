@@ -81,7 +81,7 @@
 
 @utility tk-six-spread { fill-opacity: 0.35; }
 
-/* The clipped tails, their bounds, and their names. */
+/* The clipped tails and their bounds. */
 @utility tk-six-tail {
   fill         : var(--tr-accent);
   fill-opacity : 0.1;
@@ -92,5 +92,3 @@
   stroke           : var(--tm-apricot-text);
   stroke-dasharray : 6 5;
 }
-
-@utility tk-six-clipped { color: var(--tm-apricot-text); }

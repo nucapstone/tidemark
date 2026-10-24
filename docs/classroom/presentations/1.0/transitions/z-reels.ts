@@ -5,8 +5,8 @@
  */
 import { type Point, lerp, node }   from '../../../../.vitepress/lib/shared/svg.ts'
 import { cubicInOut }               from '../../../../.vitepress/lib/shared/timing.ts'
-import { opacityOf, pixels }        from '../../stage/svg.ts'
-import { lengthsOf }                from '../../transition/geometry.ts'
+import { opacityOf }                from '../../stage/svg.ts'
+import { lengthsOf, widthOf }       from '../../transition/geometry.ts'
 import { blend, colorOf, copyOf }   from '../../transition/look.ts'
 import { type Reading, away, take } from '../../transition/take.ts'
 import type { Moment }              from '../../transition/transition.ts'
@@ -54,7 +54,7 @@ function parted({ from, layer, to }: Reading): Parts {
     middle : [cx, cy],
     pip    : pip,
     pose   : holder.transform.baseVal.appendItem(from.createSVGTransform()),
-    rim    : pixels(look.strokeWidth),
+    rim    : widthOf(disk),
     tape   : tape
   }
 }

@@ -6,6 +6,7 @@
  */
 import values from '../../../.vitepress/lib/rendered/values.json' with { type: 'json' }
 
+import { WIDGETS }    from '../../../.vitepress/lib/shared/identity/schemas.ts'
 import * as svg       from '../../../.vitepress/lib/shared/svg.ts'
 import type { Scene } from '../beats/scene.ts'
 import * as schemas   from './schemas.ts'
@@ -61,10 +62,10 @@ export const CHIP = {
  */
 export const COUNT = new Intl.NumberFormat('en-US')
 /**
- * JetBrains Mono sets every glyph at six tenths of its size, the share the
- * site's dimension chip declares, so a chip's width follows from its words.
+ * The share of its size JetBrains Mono sets every glyph at, as the site's
+ * dimension chip declares it, so a chip's width follows from its words.
  */
-export const GLYPH = 0.6
+export const GLYPH = WIDGETS.title.chip.glyph
 /**
  * The marks a chip can carry before its words, each a path drawn in its own
  * box.

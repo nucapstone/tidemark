@@ -16,7 +16,7 @@ import * as site                            from '../../stage/site.ts'
 import { opacityOf, ramp }                  from '../../stage/svg.ts'
 import { CHIP, GLYPH, chip, heading, step } from '../../stage/type.ts'
 import * as cycle                           from './cycle.ts'
-import { gapPass, measured }                from './gap.ts'
+import { GAP_PASS, measured }               from './gap.ts'
 import { openMap }                          from './survey.ts'
 
 
@@ -52,7 +52,7 @@ function column(sc: Scene): SVGTextElement {
   const { left } = schemas.BOX
   const block    = sc.g()
   const day      = sc.text(left, 392, '1', 'tk-title text-ink', {}, block)
-  sc.text(left, 434, `day of the ${cycle.DAYS}-day cycle`, 'tk-small', {}, block)
+  sc.text(left, 434, `day of the ${cycle.NETWORK.days}-day cycle`, 'tk-small', {}, block)
   sc.at(1, block)
   const gapWords = sc.g()
   sc.text(left, 512, `${gauges.IN_GAP.length} gauges in the gap`, 'tk-small tk-is-gold', {}, gapWords)
@@ -129,7 +129,7 @@ function flying(
       pass.ghost.style.opacity = opacityOf(1 - local)
       named.get(pass)?.setAttribute('opacity', local >= 1 ? '1' : '0')
     }
-    const now = Math.min(cycle.DAYS, Math.floor(days) + 1)
+    const now = Math.min(cycle.NETWORK.days, Math.floor(days) + 1)
     if (now !== today) day.textContent = String(today = now)
   })
 }
@@ -211,7 +211,7 @@ export const SWATHS: Slide = {
     const named = numbered(sc, ch, flown)
     // The title runs on one line over the map's faded corner, so it is set over the map and its fades.
     heading(sc, 'Data', 'Where SWOT sees Maine')
-    const lit = flown.find(pass => pass.number === gapPass(ch))!
+    const lit = flown.find(pass => pass.number === GAP_PASS)!
     sc.on(beat => lit.group.classList.toggle('tk-swath-lit', beat >= 2))
     measured(sc, ch, lit.number)
     flying(sc, ch, flown, named, column(sc))

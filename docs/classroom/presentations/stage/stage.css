@@ -228,6 +228,9 @@
    counting. */
 @utility tk-fade-stop { stop-color: var(--tm-page); }
 
+/* A mask's ramp in white, since a mask reads only how bright each stop is, never its color. */
+@utility tk-white-stop { stop-color: #fff; }
+
 /* The plate behind words over a busy map: the ground at a little under half, so the map still
    shows through. */
 @utility tk-backing {
@@ -323,14 +326,17 @@
   }
 }
 
+/* A part drawn along its length takes its own transition over `tk-bt`'s, which the sheet writes
+   later at the same specificity. */
 @utility tk-bt-draw {
   stroke-dasharray  : 1;
   stroke-dashoffset : 1;
-  transition        : stroke-dashoffset var(--tm-time-miss) var(--tm-glide);
+
+  &.tk-bt { transition: stroke-dashoffset var(--tm-time-miss) var(--tm-glide); }
 
   &.on { stroke-dashoffset: 0; }
 
-  :where(.tk-instant) & { transition: none; }
+  :where(.tk-instant) &.tk-bt { transition: none; }
 }
 
 @utility tk-bt-dim { &.on { opacity: 0.2; } }

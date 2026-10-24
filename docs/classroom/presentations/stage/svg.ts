@@ -1,11 +1,11 @@
 /**
  * The stage's own arithmetic beside what the site's `lib/shared/svg.ts`
  * provides: the stage's units as shares of a layer, how far a point stands
- * along a line, the bearing a mark turns to,
- * the ramp a fade into the ground runs through, the frame of a filter in the
- * stage's units, an opacity and a style in hundredths as text and on a part, a
- * flat run of coordinates as points, a computed length as a number, and an id
- * the page has not yet given.
+ * along a line, the bearing a mark turns to, the ramp of stops a gradient runs
+ * through, the frame of a filter in the stage's units, an opacity and a style
+ * in hundredths as text and on a part, a flat run of coordinates as points, a
+ * shape's points moved in place, a computed length as a number, and an id the
+ * page has not yet given.
  */
 import * as svg from '../../../.vitepress/lib/shared/svg.ts'
 
@@ -13,9 +13,10 @@ import { H, W } from './schemas.ts'
 
 
 /**
- * One stop of a gradient a ramp fades through, as its offset and its opacity.
+ * One stop of a gradient a ramp runs through, as its offset, its opacity, and
+ * the class its color takes from the sheet where it departs from the ramp's.
  */
-export type Faded = readonly [offset: number, opacity: number]
+export type Faded = readonly [offset: number, opacity: number, cls?: string]
 
 /**
  * Every value from none to ten in hundredths, as the text a style takes, made
@@ -40,7 +41,7 @@ export const across = (x: number): string => `${(x / W * 100).toFixed(3)}%`
  * The degrees a mark turns to head along (`x`, `y`), where a mark drawn heading
  * up turns none.
  */
-export const bearing = (x: number, y: number): number => Math.atan2(y, x) * 180 / Math.PI + 90
+export const bearing = (x: number, y: number): number => Math.atan2(y, x) / svg.DEGREE + 90
 
 /**
  * Stage units down as a share of a layer's box.
@@ -74,18 +75,27 @@ export const pairsOf = (values: readonly number[]): svg.Point[] => Array.from(
 export const pixels = (length: string): number => Number(length.replace('px', ''))
 
 /**
- * A gradient in the stage's own units whose stops fade the ground by the
- * opacities `faded` gives, its color left to the sheet.
+ * `count` points appended to `shape`, each one a frame moves in place.
+ */
+export const pointed = (shape: SVGPolygonElement | SVGPolylineElement, count: number): DOMPoint[] =>
+  Array.from({ length: count }, () => shape.points.appendItem(shape.ownerSVGElement!.createSVGPoint()))
+
+/**
+ * A gradient in the stage's own units, unless `attributes` sets its units,
+ * whose stops run through the opacities `faded` gives, each stop's color left
+ * to the sheet through the class it names or, where it names none, `stop`,
+ * which fades the ground.
  */
 export function ramp<Tag extends 'linearGradient' | 'radialGradient'>(
   tag        : Tag,
   attributes : svg.Live,
   faded      : readonly Faded[],
-  parent     : Element
+  parent     : Element,
+  stop       : string = 'tk-fade-stop'
 ): SVGElementTagNameMap[Tag] {
-  const made = svg.node(tag, { ...attributes, gradientUnits: 'userSpaceOnUse' }, parent)
-  for (const [offset, opacity] of faded) {
-    svg.node('stop', { 'class': 'tk-fade-stop', 'offset': offset, 'stop-opacity': opacity }, made)
+  const made = svg.node(tag, { gradientUnits: 'userSpaceOnUse', ...attributes }, parent)
+  for (const [offset, opacity, cls = stop] of faded) {
+    svg.node('stop', { 'class': cls, 'offset': offset, 'stop-opacity': opacity }, made)
   }
   return made
 }

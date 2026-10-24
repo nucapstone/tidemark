@@ -3,16 +3,16 @@
  * under the water and the water drawn on the glass, every frame moving what
  * each draws in place, so a frame writes no new string.
  */
-import { clamp, lerp } from '../../../../.vitepress/lib/shared/svg.ts'
-import { smoothstep }  from '../../../../.vitepress/lib/shared/timing.ts'
-import * as loop       from '../../beats/loop.ts'
-import type { Corner } from '../../corner/corner.ts'
-import { seeded }      from '../../stage/random.ts'
-import { H, W }        from '../../stage/schemas.ts'
-import { opacityOf }   from '../../stage/svg.ts'
-import { Melting }     from './melting.ts'
-import * as tide       from './tide.ts'
-import { Water }       from './water.ts'
+import { clamp, lerp, range } from '../../../../.vitepress/lib/shared/svg.ts'
+import { smoothstep }         from '../../../../.vitepress/lib/shared/timing.ts'
+import * as loop              from '../../beats/loop.ts'
+import type { Corner }        from '../../corner/corner.ts'
+import { seeded }             from '../../stage/random.ts'
+import { H, W }               from '../../stage/schemas.ts'
+import { opacityOf, pointed } from '../../stage/svg.ts'
+import { Melting }            from './melting.ts'
+import * as tide              from './tide.ts'
+import { Water }              from './water.ts'
 
 /**
  * The flood the cue plays over the slide: the slide melting under the water
@@ -38,7 +38,7 @@ export class Flood implements loop.Framed {
     this.#melting = new Melting(svg, corner, tide.CUE.seed, random)
     this.#water   = new Water(svg.closest('.tk-frame')!, tide.CUE.seed)
     const edge    = tide.sheetEdge(random)
-    this.#xs      = Array.from({ length: W / 16 + 1 }, (_, index) => index * 16)
+    this.#xs      = range(0, W, 16)
     this.#lip     = this.#xs.map(x => edge(x) * 0.35)
     this.#melting.wetUnder(this.#xs.map((x, index) => [x, tide.WET.lift + this.#lip[index]!]), tide.WET.tall)
     this.#bubbles = tide.bubblesOf(this.#water, random)
@@ -60,8 +60,8 @@ export class Flood implements loop.Framed {
         seen : 1000,
         span : 1 + own() * 0.4
       }] : [])
-    this.#rim     = this.#xs.map(() => this.#water.rim.points.appendItem(svg.createSVGPoint()))
-    this.#outline = [...this.#xs, W, 0].map(() => this.#water.outline.points.appendItem(svg.createSVGPoint()))
+    this.#rim     = pointed(this.#water.rim, this.#xs.length)
+    this.#outline = pointed(this.#water.outline, this.#xs.length + 2)
     this.#outline.at(-2)!.x = W
     this.#outline.at(-2)!.y = this.#outline.at(-1)!.y = H + 60
   }

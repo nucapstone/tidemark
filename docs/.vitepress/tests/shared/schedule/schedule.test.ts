@@ -118,6 +118,10 @@ describe('the words the widgets read', () => {
     expect(schedule.sideOf({ ...side, cross_track_distance: 1 })).toBe('right')
   })
 
+  it('names the span each half swath covers in kilometers', () => {
+    expect(schedule.SPAN).toBe('10 to 60 km')
+  })
+
   it('reads a pass as northbound where its heading points north of east and west', () => {
     const pass = schedule.PASSES.values().next().value!
     expect(schedule.northbound({ ...pass, heading: 14 })).toBe(true)

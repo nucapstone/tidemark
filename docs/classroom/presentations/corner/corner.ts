@@ -3,6 +3,8 @@
  * printed from the voice around it, the stamp naming the speaker, and the
  * entrance a speaker makes the first time they speak.
  */
+import { type UseResizeObserverReturn, useResizeObserver } from '@vueuse/core'
+
 import { clamp, node }             from '../../../.vitepress/lib/shared/svg.ts'
 import { cubicInOut, cubicOut }    from '../../../.vitepress/lib/shared/timing.ts'
 import * as loop                   from '../beats/loop.ts'
@@ -75,7 +77,7 @@ export class Corner implements loop.Framed {
   readonly #label   : SVGGElement
   readonly #last    = new Int16Array(10).fill(-1)
   readonly #moves   : Record<'from' | 'size' | 'slide' | 'to', SVGTransform>
-  readonly #observer: ResizeObserver
+  readonly #observer: UseResizeObserverReturn
   readonly #photo   : SVGImageElement
   readonly #rim     : SVGCircleElement
   readonly #rings   = new rings.Printing()
@@ -113,8 +115,7 @@ export class Corner implements loop.Framed {
     this.#label.transform.baseVal.appendItem(this.#moves.slide)
     this.#moves.to.setTranslate(cx, cy)
     this.#moves.from.setTranslate(-cx, -cy)
-    this.#observer = new ResizeObserver(() => this.#rings.fit(this.#canvas))
-    this.#observer.observe(this.#canvas)
+    this.#observer = useResizeObserver(this.#canvas, () => this.#rings.fit(this.#canvas))
     this.restyle()
     loop.add(this)
   }
@@ -128,7 +129,7 @@ export class Corner implements loop.Framed {
 
   dispose(): void {
     loop.drop(this)
-    this.#observer.disconnect()
+    this.#observer.stop()
     this.#canvas.remove()
     this.svg.remove()
   }

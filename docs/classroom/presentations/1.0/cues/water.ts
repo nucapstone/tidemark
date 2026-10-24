@@ -4,11 +4,11 @@
  * it breaks, the bubbles rising in it, and the beads and rivulets it leaves as
  * it drains. Every frame moves what it draws in place.
  */
-import { lerp, node }         from '../../../../.vitepress/lib/shared/svg.ts'
-import { H, W }               from '../../stage/schemas.ts'
-import { opacityOf, uid }     from '../../stage/svg.ts'
-import { veilIn }             from '../../transition/transition.ts'
-import { frothing, glossing } from './filters.ts'
+import { lerp, node }                      from '../../../../.vitepress/lib/shared/svg.ts'
+import { H, W }                            from '../../stage/schemas.ts'
+import { type Faded, opacityOf, ramp, uid } from '../../stage/svg.ts'
+import { veilIn }                          from '../../transition/transition.ts'
+import { frothing, glossing }              from './filters.ts'
 
 /**
  * A bead of water on the glass: its mark and that mark's place, where it
@@ -26,30 +26,24 @@ export interface Bead {
 }
 
 /**
- * One stop of a gradient: its offset, the class its color takes from the
- * sheet, and its opacity.
- */
-type Stop = readonly [offset: number, cls: string, alpha: number]
-
-/**
  * The stops each of the water's gradients runs through: a bead's from its
  * clear heart out to its dark rim, the break's foam fading below the top of
  * the water, and the water's color down from its edge, pale at the edge and
  * deepening below it.
  */
 const STOPS = {
-  ride : [[0, 'tk-stop-light', 1], [0.35, 'tk-stop-light', 0.6], [1, 'tk-stop-light', 0]],
+  ride : [[0, 1, 'tk-stop-light'], [0.35, 0.6, 'tk-stop-light'], [1, 0, 'tk-stop-light']],
 
   bead: [
-    [0, 'tk-stop-light', 0.03], [0.55, 'tk-stop-light', 0.07], [0.8, 'tk-stop-light', 0.42],
-    [0.91, 'tk-stop-light', 0.14], [1, 'tk-stop-shade', 0.5]
+    [0, 0.03, 'tk-stop-light'], [0.55, 0.07, 'tk-stop-light'], [0.8, 0.42, 'tk-stop-light'],
+    [0.91, 0.14, 'tk-stop-light'], [1, 0.5, 'tk-stop-shade']
   ],
 
   tint: [
-    [0, 'tk-stop-edge', 0.26], [0.03, 'tk-stop-pale', 0.14], [0.3, 'tk-stop-deep', 0.18],
-    [1, 'tk-stop-night', 0.3]
+    [0, 0.26, 'tk-stop-edge'], [0.03, 0.14, 'tk-stop-pale'], [0.3, 0.18, 'tk-stop-deep'],
+    [1, 0.3, 'tk-stop-night']
   ]
-} as const satisfies Record<string, readonly Stop[]>
+} as const satisfies Record<string, readonly Faded[]>
 
 /**
  * A gradient down the frame from its top over `length` units through each of
@@ -59,17 +53,9 @@ function downward(
   defs   : SVGDefsElement,
   name   : string,
   length : number,
-  list   : readonly Stop[]
+  list   : readonly Faded[]
 ): SVGLinearGradientElement {
-  const gradient = node('linearGradient', {
-    gradientUnits : 'userSpaceOnUse',
-    id            : uid(name),
-    x1            : 0,
-    x2            : 0,
-    y1            : 0,
-    y2            : length
-  }, defs)
-  return stops(gradient, list)
+  return ramp('linearGradient', { id: uid(name), x1: 0, x2: 0, y1: 0, y2: length }, list, defs)
 }
 
 /**
@@ -78,8 +64,15 @@ function downward(
  * top.
  */
 function drop(defs: SVGDefsElement): string {
-  const glass = node('radialGradient', { cx: 0.5, cy: 0.5, fx: 0.5, fy: 0.74, id: uid('bead'), r: 0.5 }, defs)
-  const bead  = stops(glass, STOPS.bead)
+  const bead = ramp('radialGradient', {
+    cx            : 0.5,
+    cy            : 0.5,
+    fx            : 0.5,
+    fy            : 0.74,
+    gradientUnits : 'objectBoundingBox',
+    id            : uid('bead'),
+    r             : 0.5
+  }, STOPS.bead, defs)
   const drawn = node('g', { id: uid('drop') }, defs)
   node('circle', { fill: `url(#${bead.id})`, r: 1 }, drawn)
   node('circle', {
@@ -111,16 +104,6 @@ function rimmed(body: SVGGElement, rim: SVGPolylineElement): void {
     'stroke-opacity'  : 0.62,
     'stroke-width'    : 2.2
   }, body)
-}
-
-/**
- * Sets each of `list` on `gradient` as a stop, handing the gradient back.
- */
-function stops<Gradient extends SVGGradientElement>(gradient: Gradient, list: readonly Stop[]): Gradient {
-  for (const [offset, cls, alpha] of list) {
-    node('stop', { 'class': cls, 'offset': offset, 'stop-opacity': alpha }, gradient)
-  }
-  return gradient
 }
 
 /**

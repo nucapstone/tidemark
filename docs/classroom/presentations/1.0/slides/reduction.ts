@@ -147,7 +147,7 @@ function clipped(sc: Scene, reductions: readonly State[]): void {
       x      : from,
       y      : 330
     }, tails)
-    sc.text((from + to) / 2, 362, 'Clipped', 'tk-label tk-mid tk-six-clipped', {}, tails)
+    sc.text((from + to) / 2, 362, 'Clipped', 'tk-label tk-mid text-apricot-text', {}, tails)
   }
   for (const edge of [lo, hi]) sc.el('line', {
     class : 'tk-six-bound',

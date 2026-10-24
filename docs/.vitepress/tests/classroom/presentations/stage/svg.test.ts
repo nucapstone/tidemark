@@ -59,3 +59,31 @@ describe('the stage’s styles on a part', () => {
     expect(part.style.getPropertyValue('stroke-width')).toBe('3')
   })
 })
+
+describe('the stage’s live drawing', () => {
+  it('appends points to a shape, each moved in place as one of the shape’s own', () => {
+    const root = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline')
+    root.append(line)
+    const [, end] = svg.pointed(line, 2)
+    Object.assign(end!, { x: 3, y: 4 })
+    expect([line.points.numberOfItems, line.points.getItem(1).x, line.points.getItem(1).y])
+      .toStrictEqual([2, 3, 4])
+  })
+
+  it('sets a ramp in the stage’s units, a stop naming no class of its own fading the ground', () => {
+    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
+    const made = svg.ramp('linearGradient', {}, [[0, 0], [1, 0.5, 'tk-white-stop']], defs)
+    expect(made.getAttribute('gradientUnits')).toBe('userSpaceOnUse')
+    expect([...made.children].map(stop => [stop.getAttribute('class'), stop.getAttribute('stop-opacity')]))
+      .toStrictEqual([['tk-fade-stop', '0'], ['tk-white-stop', '0.5']])
+  })
+
+  it('sets a ramp in the units its attributes name, each stop taking the class the ramp is given', () => {
+    const defs  = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
+    const units = { gradientUnits: 'objectBoundingBox' }
+    const made  = svg.ramp('radialGradient', units, [[0, 1]], defs, 'tk-stop-light')
+    expect([made.getAttribute('gradientUnits'), made.firstElementChild!.getAttribute('class')])
+      .toStrictEqual(['objectBoundingBox', 'tk-stop-light'])
+  })
+})

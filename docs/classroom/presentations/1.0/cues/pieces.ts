@@ -3,7 +3,8 @@
  * words split into its letters, each GitHub mark, the horizon, and the
  * wordmark's letters, each with the rate and the lag it melts at.
  */
-import { node } from '../../../../.vitepress/lib/shared/svg.ts'
+import { node }     from '../../../../.vitepress/lib/shared/svg.ts'
+import { matrixOf } from '../../transition/geometry.ts'
 
 /**
  * A part of the slide that melts on its own: the group it is drawn in and that
@@ -103,9 +104,8 @@ export function split(
   random : () => number
 ): Piece[] {
   const pieces: Piece[] = []
-  const base            = DOMMatrix.fromMatrix(svg.getScreenCTM()!.inverse())
   const held            = (part: SVGGraphicsElement): [SVGGElement, DOMMatrix] => {
-    const m = base.multiply(DOMMatrix.fromMatrix(part.getScreenCTM()!))
+    const m = matrixOf(part, svg)
     return [node('g', { transform: m.toString() }, melt), m]
   }
   const adopt = (wrap: SVGGElement, m: DOMMatrix, alpha: number, ink: Piece['ink']): void => {

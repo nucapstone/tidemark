@@ -4,9 +4,9 @@
  * curve through them, a swath's strip, the fit between two sets of points, a
  * card cut out of the frame.
  */
-import { type Point, lerp } from '../../../.vitepress/lib/shared/svg.ts'
-import { CARD, H, W }       from '../stage/schemas.ts'
-import { pairsOf, pixels }  from '../stage/svg.ts'
+import { type Point, distance, lerp } from '../../../.vitepress/lib/shared/svg.ts'
+import { CARD, H, W }                 from '../stage/schemas.ts'
+import { pairsOf, pixels }            from '../stage/svg.ts'
 
 
 /**
@@ -62,7 +62,7 @@ export function around(points: readonly Point[], n: number): Point[] {
   const edges = points
     .map((point, index): [Point, Point, number] => {
       const next = points[(index + 1) % points.length]!
-      return [point, next, Math.hypot(next[0] - point[0], next[1] - point[1])]
+      return [point, next, distance(point, next)]
     })
     .filter(([, , length]) => length > 1e-6)
   const total  = edges.reduce((sum, [, , length]) => sum + length, 0)
@@ -280,7 +280,7 @@ export const strokeOf = (part: SVGGraphicsElement, svg: SVGSVGElement): number =
 export const thinned = (d: string, step: number): Point[][] => d.split(/(?=M)/u)
   .map(run => pairsOf(numbers(run)).reduce<Point[]>((kept, [x, y]) => {
     const last = kept.at(-1)
-    if (!last || Math.hypot(x - last[0], y - last[1]) >= step) kept.push([x, y])
+    if (!last || distance([x, y], last) >= step) kept.push([x, y])
     return kept
   }, []))
   .filter(points => points.length > 3)

@@ -5,27 +5,16 @@
 import { bisectRight } from 'd3-array'
 
 import { Network }    from '../../../../.vitepress/lib/shared/front/cycle/network.ts'
-import { sites }      from '../../../../.vitepress/lib/shared/gauges/stations.ts'
 import * as schedule  from '../../../../.vitepress/lib/shared/schedule/schedule.ts'
 import { clamp }      from '../../../../.vitepress/lib/shared/svg.ts'
 import { cubicInOut } from '../../../../.vitepress/lib/shared/timing.ts'
-import { BY_STATION } from '../../stage/gauges.ts'
 
 /**
  * The cycle as the front page's network flies it: each pass's day in the
- * cycle, and how long a cycle runs.
+ * cycle, how long a cycle runs, and every place a pin stands for beside those
+ * a swath covers.
  */
 export const NETWORK = new Network()
-/**
- * How many whole days a cycle runs, as the slide counts them.
- */
-export const DAYS = Math.round(NETWORK.length)
-/**
- * Every place a pin stands for, a pair of sensors on one pier counted once,
- * and those a swath covers.
- */
-const PLACES = sites()
-const SEEN   = PLACES.filter(place => place.some(station => BY_STATION.get(station.station)!.passes > 0))
 /**
  * The month the first cycle the schedule holds began, as the totals name it.
  */
@@ -40,7 +29,7 @@ const SINCE = new Intl.DateTimeFormat('en-US', {
  */
 export const TOTALS = [
   [String(schedule.PASSES.size), 'passes over Maine each cycle'],
-  [`${SEEN.length} of ${PLACES.length}`, 'places under a swath'],
+  [`${NETWORK.covered.length} of ${NETWORK.places.length}`, 'places under a swath'],
   [String(schedule.CYCLES.length), `cycles since ${SINCE}`]
 ] as const
 /**

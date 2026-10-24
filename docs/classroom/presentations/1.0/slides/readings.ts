@@ -6,12 +6,13 @@
  * z's, and the gap Dr. Baranes's comparison reads, which on her turn pushes the
  * sum past z's end by exactly that gap.
  */
-import { swaths }            from '../../../../.vitepress/lib/shared/drawing/marks.ts'
+import { beamWash, swaths }  from '../../../../.vitepress/lib/shared/drawing/marks.ts'
 import * as svg              from '../../../../.vitepress/lib/shared/svg.ts'
 import { cubicInOut }        from '../../../../.vitepress/lib/shared/timing.ts'
 import type { Scene, Slide } from '../../beats/scene.ts'
 import { BOX, H }            from '../../stage/schemas.ts'
 import { craft }             from '../../stage/site.ts'
+import { pointed }           from '../../stage/svg.ts'
 import { heading, tag }      from '../../stage/type.ts'
 import { type Gauge, SHORE, TIDE, tideGauge, tideShare } from './gauge.ts'
 import * as lines            from './lines.ts'
@@ -59,7 +60,7 @@ function gapAtColumn(sc: Scene, gauge: Gauge, bx: number): void {
   const low            = sc.g({}, gauge.top)
   const swot           = sc.el('line', { class: 'tk-tick tk-tick-h', x1: x - 24, x2: x + 24 }, low)
   const mark           = sc.el('line', { class: 'tk-tick tk-tick-d', x1: x - 24, x2: x + 24 }, low)
-  const bracket        = lines.pointed(sc, 4, 'tk-bracket', low)
+  const bracket        = pointed(sc.el('polyline', { class: 'tk-bracket' }, low), 4)
   const named          = (['S', 'g'] as const).map((sub, k) => {
     const group = sc.g({}, low)
     const role  = k ? 'tm-length-d' : 'tm-length-h'
@@ -70,7 +71,7 @@ function gapAtColumn(sc: Scene, gauge: Gauge, bx: number): void {
   })
   sc.at(4, low)
   const high  = sc.g({}, gauge.top)
-  const climb = lines.pointed(sc, 4, 'tk-bracket', high)
+  const climb = pointed(sc.el('polyline', { class: 'tk-bracket' }, high), 4)
   sc.el('line', {
     class : 'tk-tick tk-tick-h',
     x1    : x - 24,
@@ -181,25 +182,16 @@ function swotOver(
   const beams = sc.g({ 'clip-path': `url(#${id})` })
   sc.svg.insertBefore(beams, gauge.group.nextSibling)
   sc.at(1, beams)
-  const crown = at[1] + 20
-  const wash  = svg.node('linearGradient', {
-    gradientUnits : 'userSpaceOnUse',
-    id            : `${id}w`,
-    x1            : 0,
-    x2            : 0,
-    y1            : crown,
-    y2            : gauge.water()
-  }, sc.defs)
-  svg.node('stop', { class: 'tk-beam-stop', offset: 0, style: 'stop-opacity: 0' }, wash)
-  svg.node('stop', { class: 'tk-beam-stop', offset: 1, style: 'stop-opacity: 0.2' }, wash)
+  const crown  = at[1] + 20
+  const wash   = svg.inserted(svg.scoped(beamWash(crown, gauge.water()), id), sc.defs)
   const points = swaths(at[0], crown, { nadir: 60, reach: 300 }, gauge.swell).flatMap(({ edge }, index) => {
-    const line   = lines.pointed(sc, edge.length, 'tk-beam-edge', beams)
-    const wedge  = sc.el('polygon', { fill: `url(#${id}w)` }, beams)
-    const apex   = wedge.points.appendItem(sc.svg.createSVGPoint())
+    const line   = pointed(sc.el('polyline', { class: 'tk-beam-edge' }, beams), edge.length)
+    const wedge  = pointed(sc.el('polygon', { fill: `url(#${wash.id})` }, beams), edge.length + 1)
+    const apex   = wedge[0]!
     apex.x       = at[0] + (index ? 4 : -4)
     apex.y       = crown
     return edge.map(([x], k) => {
-      const corner = wedge.points.appendItem(sc.svg.createSVGPoint())
+      const corner = wedge[k + 1]!
       corner.x     = line[k]!.x = x
       return { corner, edge: line[k]!, x }
     })

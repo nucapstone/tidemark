@@ -24,16 +24,9 @@
   stroke-linejoin : round;
 }
 
-/* The marks fly from the counts to their places on the coast. */
-@utility tk-fly {
-  transition :
-    opacity var(--tm-time-fill) var(--tm-glide),
-    transform var(--tm-time-travel) var(--tm-glide);
-
-  &:not(.on) { transform: translate(var(--fx), var(--fy)); }
-
-  :where(.tk-instant) & { transition: none; }
-}
+/* The marks fly from the counts to their places on the coast, on the transition `tk-bt` gives
+   each. */
+@utility tk-fly { &:not(.on) { transform: translate(var(--fx), var(--fy)); } }
 
 /* The survey each low-cost gauge waits on, a dashed ring of z blooming round it. */
 @utility tk-stroke-z {

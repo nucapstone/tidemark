@@ -69,7 +69,7 @@ const TARGET = {
   cx    : 740,
   cy    : 512,
   k     : 9.6,
-  leans : { [-1]: 38 * Math.PI / 180, 1: 28 * Math.PI / 180 },
+  leans : { [-1]: 38 * svg.DEGREE, 1: 28 * svg.DEGREE },
   reach : 300
 } as const
 /**
@@ -154,14 +154,13 @@ function study(sc: Scene, reported: Study): void {
   const { cx, cy, k, leans, reach } = TARGET
   const { beat, half, side }        = PLACES[reported.key]!
   const group                       = sc.g()
-  const ring                        = sc.el('circle', {
-    class      : 'tk-ring-study',
-    cx         : cx,
-    cy         : cy,
-    pathLength : 1,
-    r          : reported.centimeters * k,
-    transform  : `rotate(-90 ${cx} ${cy})`
-  }, group)
+  const ring                        = sc.at(beat, sc.el('circle', {
+    class     : 'tk-ring-study',
+    cx        : cx,
+    cy        : cy,
+    r         : reported.centimeters * k,
+    transform : `rotate(-90 ${cx} ${cy})`
+  }, group), 'draw')
   const parts = sc.g({}, group)
   const angle = side === 'left' ? Math.PI - half * leans[half] : half * leans[half]
   const ey    = cy + Math.sin(angle) * reach
@@ -179,7 +178,6 @@ function study(sc: Scene, reported: Study): void {
     : chipRow(sc, parts, side, ey, [['Gauge offsets removed', 'tint', { hue: '--tr-solve' }]])
   removed?.style.setProperty('opacity', '0')
   sc.at(beat, parts)
-  sc.on(at => ring.classList.toggle('on', at >= beat))
   tightening(sc, reported, { angle, end, figure, foot, removed, ring, row })
 }
 

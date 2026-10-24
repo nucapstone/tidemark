@@ -6,7 +6,8 @@
  * thanks, the sources, and each of us with our GitHub account typed in, the
  * repository under them.
  */
-import authors from '../../../../.vitepress/lib/rendered/authors.json' with { type: 'json' }
+import authors  from '../../../../.vitepress/lib/rendered/authors.json' with { type: 'json' }
+import measured from '../../../../.vitepress/lib/rendered/title.json' with { type: 'json' }
 
 import * as svg                        from '../../../../.vitepress/lib/shared/svg.ts'
 import { seconds }                     from '../../beats/loop.ts'
@@ -168,7 +169,7 @@ export const CLOSING: Slide = {
     // The horizon stands at the height of the stroke under the wordmark's m, two of the mark's units under
     // its baseline, and stops short of the title on either side, so no line crosses the wordmark, which spans
     // 470 to 1130.
-    const level = 250 + 2 * 660 / 975.2
+    const level = 250 + 2 * 660 / measured.ink.wide
     underwater(sc, ground, level, scale)
     const horizon = sc.el('path', {
       class : 'tk-horizon tk-draw-across',

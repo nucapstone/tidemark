@@ -5,7 +5,8 @@
  * each step the sea deepens, so the shore is where the two runs of steps meet,
  * with pass 313 flying over it, and the site's title on a fine horizon.
  */
-import terrain from '../data/terrain.json' with { type: 'json' }
+import measured from '../../../../.vitepress/lib/rendered/title.json' with { type: 'json' }
+import terrain  from '../data/terrain.json' with { type: 'json' }
 
 import * as svg       from '../../../../.vitepress/lib/shared/svg.ts'
 import type { Scene } from '../../beats/scene.ts'
@@ -73,7 +74,7 @@ function openingWater(sc: Scene): site.Plated {
   const rings = gauges.ACTIVE.flatMap(gauge => {
     const at = ch.P(gauge)
     gauges.gaugeDot(at, gauge, ch.top, 7)
-    if (!gauges.covers(313, gauge)) return []
+    if (!gauge.numbers.includes(313)) return []
     const ring = site.ringOf(at, 7, 0, ch.top)
     ring.classList.add('tk-bloom')
     return [{ along: site.along(ch, 313, gauge), ring }]
@@ -144,15 +145,15 @@ export function terrainMap(
 /**
  * The title the site draws today, the name with the monogram as its m on a
  * fine horizon, its letters' left edge at `x` and their baseline at
- * `baseline`, `wide` across the letters. In its own units the letters run
- * from 24 to 999.2 and stand on 184, the horizon and the water's dashes
- * beneath them.
+ * `baseline`, `wide` across the letters. In its own units the letters span the
+ * ink `title.json` measures and stand on 184, the horizon and the water's
+ * dashes beneath them.
  */
 export function titleMark(x: number, baseline: number, wide: number, parent: Element): SVGGElement {
-  const scale = wide / 975.2
-  const place = `translate(${(x - 24 * scale).toFixed(2)} ${(baseline - 184 * scale).toFixed(2)}) `
-              + `scale(${scale.toFixed(4)})`
+  const scale = wide / measured.ink.wide
+  const place = `translate(${(x - measured.ink.x0 * scale).toFixed(2)} `
+              + `${(baseline - 184 * scale).toFixed(2)}) scale(${scale.toFixed(4)})`
   const group = svg.node('g', { class: 'tk-wordmark', transform: place }, parent)
-  svg.node('use', { height: 243.8, href: `#${TITLE}`, width: 1023.2 }, group)
+  svg.node('use', { height: measured.view[1]!, href: `#${TITLE}`, width: measured.view[0]! }, group)
   return group
 }

@@ -9,7 +9,7 @@ import { mean } from 'd3-array'
 import * as svg                     from '../../../../.vitepress/lib/shared/svg.ts'
 import { cubicInOut }               from '../../../../.vitepress/lib/shared/timing.ts'
 import { H }                        from '../../stage/schemas.ts'
-import { down, opacityOf, pixels }  from '../../stage/svg.ts'
+import { down, opacityOf, pointed } from '../../stage/svg.ts'
 import * as geometry                from '../../transition/geometry.ts'
 import { blend, colorOf }           from '../../transition/look.ts'
 import { type Reading, away, take } from '../../transition/take.ts'
@@ -45,9 +45,10 @@ interface Parts {
  */
 function lifting(parts: Parts): Moment {
   const { arm, bar, corners, mark, middle: [sx, sy], piling, post, rays, sensor, shape, start, turns } = parts
-  const look                 = getComputedStyle(mark.querySelector('.tk-glyph-body')!)
+  const glyph                = mark.querySelector('.tk-glyph-body')!
+  const look                 = getComputedStyle(glyph)
   const fill                 = blend(look.fill, getComputedStyle(sensor).fill)
-  const [stroke, washed]     = [pixels(look.strokeWidth), Number(look.fillOpacity)]
+  const [stroke, washed]     = [geometry.widthOf(glyph), Number(look.fillOpacity)]
   const [ax, ay, aw, ah, ar] = geometry.lengthsOf(arm.x, arm.y, arm.width, arm.height, arm.rx)
   const [px, top, foot]      = geometry.lengthsOf(piling.x1, piling.y1, piling.y2)
   return (t, incoming, out) => {
@@ -104,7 +105,7 @@ function parted({ from, layer, to }: Reading): Parts {
   }, layer)
   const bar     = svg.node('rect', { fill: colorOf(arm, 'fill') }, layer)
   const shape   = svg.node('polygon', { 'stroke': colorOf(body, 'fill'), 'stroke-linejoin': 'round' }, layer)
-  const corners = rays.map(() => shape.points.appendItem(from.createSVGPoint()))
+  const corners = pointed(shape, rays.length)
   const start   = Object.assign(geometry.centerOf(mark, from), { r: body.r.baseVal.value })
   const turns   = rays.map(([x, y]): svg.Point => [Math.cos(Math.atan2(y, x)), Math.sin(Math.atan2(y, x))])
   return { arm, bar, corners, mark, middle, piling, post, rays, sensor, shape, start, turns }

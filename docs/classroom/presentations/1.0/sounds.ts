@@ -71,21 +71,6 @@ const CUES: Voices = {
 const DROPS = [0, 1, 2, 3, 4].map(k =>
   (DROP.first + DROP.apart * k + DROP.fall) * COAST_CARRIES.duration / 1000)
 /**
- * Each sound's own trim in decibels, so that at full level it peaks near -26
- * LUFS, under the compressor's threshold, and the gain `levelOf` sets from
- * `LOUDEST` stays close to one.
- */
-const TRIM: Readonly<Record<string, number>> = {
-  bowFallB     : 0.7,
-  breathDroneD : -0.7,
-  coastTapeC   : -0.3,
-  diveWhooshA  : -1.5,
-  levelRunD    : -3.5,
-  liftGlideA   : -3.8,
-  markFlightA  : -2.2,
-  woodKnocksC  : 0.4
-}
-/**
  * Each transition's sound.
  */
 const TRANSITIONS: Voices = {
@@ -221,26 +206,24 @@ const TRANSITIONS: Voices = {
   }
 }
 /**
- * The talk's sounds, each transition's under its own trim.
+ * The talk's sounds, each at the level `levelOf` sets from the loudness it was
+ * measured at.
  */
 export const SOUNDS: sound.Sounds = {
   cues        : CUES,
-  // The loudest 400 ms of each cue and of the one transition sound not at -26 LUFS, rendered offline through
-  // the page's output at full level, where the other seven measure -26.0.
-  loudest     : { floodA: -24.1, morse: -22.1, woodKnocksC: -26.1 },
-  transitions : Object.fromEntries(
-    Object.entries(TRANSITIONS).map(([name, voice]) => [name, trimmed(voice, TRIM[name] ?? 0)])
-  )
-}
-
-/**
- * `voice` played `decibels` louder or quieter.
- */
-function trimmed(voice: sound.Voice, decibels: number): sound.Voice {
-  return (ctx, at, out) => {
-    const trim = new GainNode(ctx, { gain: 10 ** (decibels / 20) })
-    trim.connect(out)
-    voice(ctx, at, trim)
+  transitions : TRANSITIONS,
+  // The loudest 400 ms of each voice in LUFS, rendered offline through the page's output at full level.
+  loudest     : {
+    bowFallB     : -26.7,
+    breathDroneD : -25.3,
+    coastTapeC   : -25.7,
+    diveWhooshA  : -24.5,
+    floodA       : -24.1,
+    levelRunD    : -22.5,
+    liftGlideA   : -22.2,
+    markFlightA  : -23.8,
+    morse        : -22.1,
+    woodKnocksC  : -26.5
   }
 }
 

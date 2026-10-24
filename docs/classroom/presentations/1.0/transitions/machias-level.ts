@@ -7,7 +7,7 @@ import { mean } from 'd3-array'
 
 import * as svg                     from '../../../../.vitepress/lib/shared/svg.ts'
 import { cubicInOut, smoothstep }   from '../../../../.vitepress/lib/shared/timing.ts'
-import { opacityOf }                from '../../stage/svg.ts'
+import { opacityOf, pointed }       from '../../stage/svg.ts'
 import * as geometry                from '../../transition/geometry.ts'
 import * as look                    from '../../transition/look.ts'
 import { type Reading, away, take } from '../../transition/take.ts'
@@ -117,7 +117,7 @@ function parted({ from, layer, to }: Reading): Parts {
     x     : x,
     y     : y
   }))
-  const corners = samples.map(() => line.points.appendItem(from.createSVGPoint()))
+  const corners = pointed(line, samples.length)
   const hidden  = [trace, jumped, stuck, goal, offset]
   const rise    = base - height(points.filter(([x]) => x > at + 8 && x < held))
   return { band, base, corners, goal, hidden, line, marks, offset, rise, samples, trace }

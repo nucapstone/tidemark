@@ -3,34 +3,24 @@
  * that pass measured across its half swaths with the gap at nadir between
  * them.
  */
-import { PASSES }     from '../../../../.vitepress/lib/shared/schedule/schedule.ts'
-import { trail }      from '../../../../.vitepress/lib/shared/svg.ts'
-import type { Scene } from '../../beats/scene.ts'
-import * as gauges    from '../../stage/gauges.ts'
-import * as site      from '../../stage/site.ts'
-import { bearing }    from '../../stage/svg.ts'
-
-/**
- * The USGS gauge at Hallowell on the Kennebec, which the gap's pass is
- * chosen and measured by.
- */
-const HALLOWELL = gauges.BY_STATION.get('USGS_tide_Hallowell_ME')!
+import { SPAN, placeOf }    from '../../../../.vitepress/lib/shared/schedule/schedule.ts'
+import { distance, trail } from '../../../../.vitepress/lib/shared/svg.ts'
+import type { Scene }      from '../../beats/scene.ts'
+import * as gauges         from '../../stage/gauges.ts'
+import * as site           from '../../stage/site.ts'
+import { bearing }         from '../../stage/svg.ts'
 
 /**
  * The pass whose track runs nearest the Kennebec, whose gap under its track
- * leaves the river's gauges unseen.
+ * leaves the river's gauges unseen. The schedule lists it first at Hallowell,
+ * since no half swath covers that gauge and the nearest track leads its list.
  */
-export function gapPass(ch: site.Plated): number {
-  const [hx, hy] = ch.local(HALLOWELL)
-  let best       = { d: Infinity, number: 0 }
-  for (const number of PASSES.keys()) {
-    const [[ax, ay], [bx, by]] = site.endsOf(ch, number)
-    const cross = (by - ay) * hx - (bx - ax) * hy + bx * ay - by * ax
-    const d     = Math.abs(cross) / Math.hypot(bx - ax, by - ay)
-    if (d < best.d) best = { d, number }
-  }
-  return best.number
-}
+export const GAP_PASS = placeOf('USGS_tide_Hallowell_ME').sides[0]!.pass_number
+/**
+ * The USGS gauge at Hallowell on the Kennebec, which the gap's pass is
+ * measured by.
+ */
+const HALLOWELL = gauges.BY_STATION.get('USGS_tide_Hallowell_ME')!
 
 /**
  * The pass the gap's beat lights, measured offshore along its own track,
@@ -40,7 +30,7 @@ export function gapPass(ch: site.Plated): number {
 export function measured(sc: Scene, ch: site.Plated, number: number): void {
   const [[ax, ay], [bx, by]] = site.endsOf(ch, number)
   const [hx, hy] = ch.local(HALLOWELL)
-  const length   = Math.hypot(bx - ax, by - ay)
+  const length   = distance([ax, ay], [bx, by])
   const [ux, uy] = [(bx - ax) / length, (by - ay) / length]
   const t        = (hx - ax) * ux + (hy - ay) * uy + 350
   const k        = site.kilometer(ch.fit, HALLOWELL)
@@ -70,7 +60,7 @@ export function measured(sc: Scene, ch: site.Plated, number: number): void {
                  + `rotate(${upright.toFixed(1)}) translate(0 6)`
     sc.text(0, 0, words, cls, { transform: place }, measure)
   }
-  along(outer - 7, -30, `${inner} to ${outer} km`, 'tk-label tk-mid tk-on-chart')
+  along(outer - 7, -30, SPAN, 'tk-label tk-mid tk-on-chart')
   along(0, 34, `${2 * inner} km gap`, 'tk-label tk-mid tk-on-chart tk-is-gold')
   sc.at(2, measure)
 }

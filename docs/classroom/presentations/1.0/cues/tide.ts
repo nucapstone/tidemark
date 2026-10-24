@@ -7,6 +7,7 @@
 import * as svg             from '../../../../.vitepress/lib/shared/svg.ts'
 import { smoothstep }       from '../../../../.vitepress/lib/shared/timing.ts'
 import { H, W }             from '../../stage/schemas.ts'
+import { pointed }          from '../../stage/svg.ts'
 import type { Bead, Water } from './water.ts'
 
 /**
@@ -160,8 +161,7 @@ export const streaksOf = (
     'style'          : 'visibility: hidden'
   }, water.trails)
   const lip    = edge(x) * 0.35
-  const points = Array.from({ length: RUN }, () =>
-    line.points.appendItem(line.ownerSVGElement!.createSVGPoint()))
+  const points = pointed(line, RUN)
   return { at, from: -90 + lip, lean, line, lip, pace, points, x }
 })
 

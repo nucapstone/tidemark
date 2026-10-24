@@ -7,7 +7,7 @@
 import * as svg                                        from '../../../../.vitepress/lib/shared/svg.ts'
 import { cubicInOut }                                  from '../../../../.vitepress/lib/shared/timing.ts'
 import { H, W }                                        from '../../stage/schemas.ts'
-import { opacityOf, uid }                              from '../../stage/svg.ts'
+import { opacityOf, pointed, ramp, uid }               from '../../stage/svg.ts'
 import * as geometry                                   from '../../transition/geometry.ts'
 import { colorOf }                                     from '../../transition/look.ts'
 import { type Mask, type Reading, away, maskOf, take } from '../../transition/take.ts'
@@ -134,7 +134,7 @@ function parted({ defs, from, layer, to }: Reading): Parts {
     const ribbon = svg.node('polygon', { fill: colorOf(horizon, 'fill') }, layer)
     return {
       arm     : arm,
-      corners : [...xs, ...xs].map(() => ribbon.points.appendItem(from.createSVGPoint())),
+      corners : pointed(ribbon, 2 * xs.length),
       ribbon  : ribbon,
       side    : sides[s]!,
       taper   : xs.map(x => arm.thick(x)),
@@ -142,17 +142,11 @@ function parted({ defs, from, layer, to }: Reading): Parts {
     }
   })
   const mask = maskOf(defs)
-  const edge = svg.node('linearGradient', {
-    gradientUnits : 'userSpaceOnUse',
-    id            : uid('rise'),
-    x1            : 0,
-    x2            : 0
-  }, defs)
-  for (const [offset, strength] of [[0, 0], [1, 1]]) svg.node('stop', {
-    'offset'       : offset,
-    'stop-color'   : '#fff',
-    'stop-opacity' : strength
-  }, edge)
+  const edge = ramp('linearGradient', {
+    id : uid('rise'),
+    x1 : 0,
+    x2 : 0
+  }, [[0, 0], [1, 1]], defs, 'tk-white-stop')
   const below = svg.node('rect', { fill: `url(#${edge.id})`, width: W + 20, x: -10 }, mask.g)
   return {
     all     : mask.whole(),

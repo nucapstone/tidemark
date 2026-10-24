@@ -13,7 +13,7 @@ import { cubicInOut }           from '../../../../.vitepress/lib/shared/timing.t
 import type { Scene, Slide }    from '../../beats/scene.ts'
 import { seeded }               from '../../stage/random.ts'
 import { BOX }                  from '../../stage/schemas.ts'
-import { opacityTo }            from '../../stage/svg.ts'
+import { opacityTo, pointed }   from '../../stage/svg.ts'
 import { backed, heading, tag } from '../../stage/type.ts'
 
 /**
@@ -81,7 +81,7 @@ function estimates(sc: Scene): { dots: SVGCircleElement[], lines: [DOMPoint[], D
   }, moving))
   const lines = (['tk-mean', 'tk-band-line', 'tk-band-line'] as const).map(cls => {
     const line = sc.at(2, sc.el('polyline', { class: cls }, moving))
-    return SETTLE.raw.map(() => line.points.appendItem(sc.svg.createSVGPoint()))
+    return pointed(line, SETTLE.raw.length)
   }) as [DOMPoint[], DOMPoint[], DOMPoint[]]
   return { dots, lines }
 }
@@ -174,10 +174,7 @@ function sharing(sc: Scene): {
   const group   = sc.at(3, sc.g())
   const settled = sc.el('line', { class: 'tk-settled', x1: CHART.left, x2: right }, group)
   const brace   = sc.el('polyline', { class: 'tk-bracket' }, group)
-  const corners = [0, 1, 2, 3].map(() => Object.assign(brace.points.appendItem(sc.svg.createSVGPoint()), {
-    x : right + 8,
-    y : mid
-  }))
+  const corners = pointed(brace, 4).map(corner => Object.assign(corner, { x: right + 8, y: mid }))
   const words = sc.g({}, group)
   sc.text(right + 24, -20, 'What passes share', 'tk-small text-apricot-text', {}, words)
   sc.text(right + 24, 8, 'never averages away', 'tk-small text-apricot-text', {}, words)
