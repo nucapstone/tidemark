@@ -6,7 +6,7 @@ reach, what a fetch asks PO.DAAC's OPeNDAP service for and what it keeps of
 each pass and where, and the samples a part holds.
 """
 
-from collections.abc    import Callable
+from collections.abc    import Callable, Mapping
 from common.granules    import Archive, BAR_HARBOR, OPENDAP, Search, Service, around, fetched, listed, result, whole
 from common.releases    import Releasing, tarred
 from common.services    import Answered, Answering
@@ -1002,6 +1002,43 @@ def test_a_position_the_product_filled_with_nothing_is_not_within_reach(subset: 
     ]
 
 
+@mark.parametrize(
+    ("manifest", "boxed"),
+    [("subset", True), ("smoothed", False)],
+    ids = ["the Expert file", "the Unsmoothed file"]
+)
+@mark.usefixtures("data", "service")
+def test_a_crossing_keeps_every_line_crossing_the_box_on_the_2_km_grid_alone(
+    boxed       : bool,
+    manifest    : str,
+    monkeypatch : MonkeyPatch,
+    request     : FixtureRequest,
+    tmp_path    : Path
+):
+    """
+    Asserts that the lookup of a pass's window counts every line crossing
+    the box on the Expert file, whose nadir track the pass schedule reads
+    across the whole box, and only the lines near a gauge on the Unsmoothed
+    file.
+    """
+    parts   = request.getfixturevalue(manifest)
+    seen    = []
+    scanned = Reach.scanned
+
+    def recorded(self: Reach, read: Callable, **given: object) -> Window:
+        """
+        Records whether the scan counts the lines crossing the box.
+        """
+        seen.append(given.get("boxed", False))
+
+        return scanned(self, read, **given)
+
+    monkeypatch.setattr(Reach, "scanned", recorded)
+    parts.crossing(tmp_path, listed(214, served=True, variant=parts.variant))
+
+    assert (parts.boxed, seen) == (boxed, [boxed])
+
+
 def test_a_scan_of_a_pass_far_from_every_gauge_reads_its_middle_pixels_alone(
     subset: Subset
 ):
@@ -1197,27 +1234,40 @@ def test_a_track_names_the_orbit_beside_the_pass_number():
 
 
 @mark.parametrize(
-    ("east", "boxed"),
-    [(0.0, False), (0.0, True), (0.7, False), (0.7, True)],
+    ("east", "boxed", "south"),
+    [(0.0, False, 0), (0.0, True, 0), (0.7, False, 0), (0.7, True, 0), (0.0, True, 2)],
     ids = [
         "a gauge beneath the track",
         "a gauge beneath the track, every line crossing the box",
         "a gauge at the swath's edge",
-        "a gauge at the swath's edge, every line crossing the box"
+        "a gauge at the swath's edge, every line crossing the box",
+        "a box reaching far past the gauge, every line crossing it"
     ]
 )
-def test_a_scan_finds_the_window_the_whole_strided_read_finds(boxed: bool, east: float):
+def test_a_scan_finds_the_window_the_whole_strided_read_finds(
+    boxed : bool,
+    east  : float,
+    south : int
+):
     """
     Asserts that a scan reading the middle pixel of every fourth line, and
     then every fourth pixel of the lines that pixel finds alone, finds the
     window the positions of every fourth pixel on every fourth line of the
-    whole pass give, on a pass of 900 lines running north over a gauge 10 km
-    in reach, whose swath spans 70 km either side of its nadir track, even
-    where the gauge lies far enough east of that track that the middle pixel
-    never comes within reach, and that its second read takes a small share
-    of the lines.
+    whole pass give, on a pass of 900 lines running north over a gauge 10
+    km in reach, whose swath spans 70 km either side of its nadir track,
+    even where the gauge lies far enough east of that track that the middle
+    pixel never comes within reach, and that its second read takes a small
+    share of the lines. Where a second gauge lies `south` degrees south and
+    further east, the box spans lines far from every gauge, which a pass on
+    the 2 km grid still keeps.
     """
-    reach  = Reach(gauges=(BAR_HARBOR,), meters=10_000)
+    reach = Reach(
+        gauges = (
+            BAR_HARBOR,
+            Position(BAR_HARBOR.latitude - south, BAR_HARBOR.longitude + 1.5 * south)
+        ),
+        meters = 10_000
+    )
     across = degrees(10_000 / Reach.RADIUS) / cos(radians(BAR_HARBOR.latitude))
     latitude, longitude = meshgrid(
         40.0 + 0.01 * arange(900),
@@ -1248,7 +1298,7 @@ def test_a_scan_finds_the_window_the_whole_strided_read_finds(boxed: bool, east:
     assert found.lines
     assert [pixels for _, pixels in asked] == [range(7, 8), range(0, 15, 4)]
     assert asked[0][0] == range(0, 900, 4)
-    assert len(asked[1][0]) < len(asked[0][0]) / 4
+    assert south or len(asked[1][0]) < len(asked[0][0]) / 4
 
 
 def test_a_window_asked_for_names_the_first_line_and_pixel_of_an_empty_run():

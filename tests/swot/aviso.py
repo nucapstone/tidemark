@@ -708,6 +708,7 @@ def test_the_listing_reads_every_catalog_of_a_level_at_once(
     """
     cycles  = ("forward/cycle_052", "forward/cycle_053", "reproc/cycle_052")
     meeting = Barrier(len(cycles), timeout=5)
+    opening = Barrier(2, timeout=5)
     answers = {
         "forward" : catalog("cycle_052/catalog.xml", "cycle_053/catalog.xml"),
         "reproc"  : catalog("cycle_052/catalog.xml")
@@ -715,12 +716,14 @@ def test_the_listing_reads_every_catalog_of_a_level_at_once(
 
     def answered(cls: type[AvisoPass], url: str) -> Answered:
         """
-        Answers each directory's catalog at once, and each cycle's only once
-        every cycle's catalog has been asked for.
+        Answers each directory's catalog only once both directories' have
+        been asked for, and each cycle's only once every cycle's has.
         """
         folder = url.split(f"{cls.folder}/")[1].rsplit("/", 1)[0]
 
         if folder in answers:
+            opening.wait()
+
             return answers[folder]
 
         meeting.wait()

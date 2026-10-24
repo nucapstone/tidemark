@@ -5,23 +5,25 @@ covering how the passes every file lacks are fetched at once.
 
 from common.granules    import around, aviso_path, listed, plan_of
 from concurrent.futures import ThreadPoolExecutor
+from io                 import StringIO
 from pathlib            import Path
 from pytest             import MonkeyPatch, mark
+from rich.console       import Console
 from threading          import Barrier
 
-from tidemark.cli.plans       import Planned
-from tidemark.pipeline.config import Level
-from tidemark.swot.aviso      import AvisoPass, AvisoSubset
-from tidemark.swot.schemas    import Named, Subset, Window
+from tidemark.cli.plans         import Planned
+from tidemark.identity.terminal import Screen
+from tidemark.swot.aviso        import AvisoPass, AvisoSubset
+from tidemark.swot.schemas      import Named, Subset, Window
 
 
 @mark.usefixtures("data")
 def test_every_file_is_fetched_at_once(monkeypatch: MonkeyPatch):
     """
-    Asserts that a fetch requests the passes of every file it is given
-    at once, a Level 2 file's beside a Level 3 file's, each landing only
-    once the other's request has started, and keeps each in its own file's
-    directory.
+    Asserts that the command's fetch requests the passes of every file it
+    is given at once, a Level 2 file's beside a Level 3 file's, each landing
+    only once the other's request has started, and keeps each in its own
+    file's directory.
     """
     meeting    = Barrier(2, timeout=5)
     subset     = around()
@@ -56,16 +58,11 @@ def test_every_file_is_fetched_at_once(monkeypatch: MonkeyPatch):
     monkeypatch.setattr(AvisoSubset, "settled", lambda self, found, part, path: path)
     plans = [plan_of(subset, [granule]), plan_of(aviso, [found])]
 
-    for plan in plans:
-        plan.subset.prepare()
+    monkeypatch.setattr(Planned, "tallied", lambda self, cores, failed, shown: None)
+    shown = Screen(console=Console(file=StringIO()), errors=Console(file=StringIO()))
 
     with ThreadPoolExecutor(2) as cores:
-        landed = {
-            (plan.level, each.name, error)
-            for plan, each, error in Planned.landed(cores, plans)
-        }
-
-    assert landed == {(Level.L2, granule.name, None), (Level.L3, found.name, None)}
+        assert Planned.fetched(cores, plans, shown) == []
     assert [plan.subset.passes for plan in plans] == [
         [subset.directory / granule.name],
         [aviso.directory / found.name]

@@ -743,14 +743,15 @@ class Reach(Request):
         `stride`th line, and a line counts where that pixel sits within
         the reach widened by 75 km and by the `Variant.SPACING` `windowed`
         widens it by, or inside the box of that reach under `boxed`. The
-        75 km is the largest `cross_track_distance` JPL D-56407 declares
-        valid (Tables 11 and 14), past the 60 km either side of the track
-        the swath covers, so no sample of a line lies farther from the pixel
-        read on it. The second takes every `stride`th pixel of each group
-        on every `stride`th line from the first that counts to the last,
-        which `windowed` reads into the window, so the window is the one the
-        positions of every `stride`th pixel on every `stride`th line of the
-        whole pass give.
+        75 km is the largest `cross_track_distance` JPL D-56407 (Tables
+        11 and 14) and the Level 3 file each declare valid, past the 70 km
+        either side of the reference track the 2 km grid spans (§3.4.2) and
+        the 64 km from nadir an Unsmoothed half swath reaches, so no sample
+        of a line lies farther from the pixel read on it. The second takes
+        every `stride`th pixel of each group on every `stride`th line from
+        the first that counts to the last, which `windowed` reads into the
+        window, so the window is the one the positions of every `stride`th
+        pixel on every `stride`th line of the whole pass give.
 
         Args:
             read   : Reads the latitudes and the longitudes of the lines and
