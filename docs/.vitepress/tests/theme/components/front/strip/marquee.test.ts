@@ -93,6 +93,10 @@ describe('painting the strip', () => {
     expect(written(face, 'glow', 'd')).toStrictEqual(FRAME.lit)
     expect(written(face, 'edge', 'd')).toStrictEqual(FRAME.lit)
   })
+
+  it('floats each lantern where the water stands under it on the frame', () => {
+    expect(written(painted(), 'lantern', 'transform')).toStrictEqual(FRAME.lanterns)
+  })
 })
 
 describe('the marks an entry gathers', () => {

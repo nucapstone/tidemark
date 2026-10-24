@@ -1,4 +1,4 @@
-min_version = "2026.10.10"
+min_version = "2026.10.17"
 
 [doctor.checks.activated]
 description = "`mise` is activated in the shell, which is what puts `.mise/bin` on the path"
@@ -85,15 +85,12 @@ run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || { test -d 
 timeout     = "5s"
 
 [env]
-HAMILTON_AUTOLOAD_EXTENSIONS = "0"
-HOOKS_STATE_DIR              = "{{config_root}}/.cache/ledger"
-MPLCONFIGDIR                 = "{{config_root}}/.cache/matplotlib"
-NODE_COMPILE_CACHE           = "{{config_root}}/.cache/node"
-PROSE_CACHE_DIR              = "{{config_root}}/.cache/prose"
-PYTHONPATH                   = "{{config_root}}/.claude"
-PYTHONPYCACHEPREFIX          = "{{config_root}}/.cache/pycache"
-UV_LOCKED                    = "1"
-_.path                       = ".mise/bin"
+HOOKS_STATE_DIR     = "{{config_root}}/.cache/ledger"
+NODE_COMPILE_CACHE  = "{{config_root}}/.cache/node"
+PROSE_CACHE_DIR     = "{{config_root}}/.cache/prose"
+PYTHONPYCACHEPREFIX = "{{config_root}}/.cache/pycache"
+UV_LOCKED           = "1"
+_.path              = ".mise/bin"
 
 [settings]
 auto_install = false
@@ -120,9 +117,9 @@ locked = true
 
 [tools]
 "aqua:lycheeverse/lychee" = "0.24.2"
-bun                       = "1.4.2"
-gh                        = "2.102.0"
-node                      = "26.10.0"
-python                    = "3.14.8"
-uv                        = "0.12.23"
-zizmor                    = "1.30.1"
+bun                       = "1.4.4"
+gh                        = "2.103.0"
+node                      = "26.12.1"
+python                    = "3.15.1"
+uv                        = "0.13.5"
+zizmor                    = "1.31.1"

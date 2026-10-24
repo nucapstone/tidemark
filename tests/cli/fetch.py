@@ -18,7 +18,6 @@ from common.services    import Answered, Answering
 from concurrent.futures import Executor, Future
 from datetime           import date
 from hashlib            import sha256
-from importlib          import import_module
 from pathlib            import Path
 from polars             import read_parquet
 from pyarrow            import ArrowInvalid
@@ -33,6 +32,7 @@ from threading          import Barrier
 from time_machine       import TimeMachineFixture
 from unittest.mock      import MagicMock, Mock, call
 
+from tidemark.cli               import fetch, login
 from tidemark.cli.fetch         import estimated
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import KEY
@@ -110,7 +110,7 @@ def carrying(monkeypatch: MonkeyPatch, released: Releasing, tmp_path: Path) -> C
             }
         )
         monkeypatch.setattr(
-            import_module("tidemark.cli.fetch"),
+            fetch,
             type(download).__name__,
             lambda: download
         )
@@ -197,7 +197,7 @@ def large(monkeypatch: MonkeyPatch, terminal: None) -> MagicMock:
         input it ends through `side_effect`, as a Ctrl-D does.
     """
     asked = MagicMock(return_value=False)
-    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "ASKED_FROM", 0)
+    monkeypatch.setattr(fetch, "ASKED_FROM", 0)
     monkeypatch.setattr(Confirm, "ask", asked)
 
     return asked
@@ -660,7 +660,7 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     to download every pass.
     """
     opened = MagicMock()
-    monkeypatch.setattr(import_module("tidemark.cli.login"), "screen", opened)
+    monkeypatch.setattr(login, "screen", opened)
     result = invoke("fetch", "swot")
 
     assert result.code == 0
@@ -933,7 +933,7 @@ def test_fetching_the_geoid_closes_on_the_grid_it_fetched_then_kept(
     naming the grid's file and its bytes.
     """
     grid = GeoidGrid(digest=sha256(b"grid").hexdigest())
-    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "GeoidGrid", lambda: grid)
+    monkeypatch.setattr(fetch, "GeoidGrid", lambda: grid)
     answering(Fetched, Answered(content=b"grid"))
 
     fetched, kept = invoke("fetch", "geoid"), invoke("fetch", "geoid")
@@ -1203,9 +1203,8 @@ def test_a_level_3_fetch_lists_under_its_own_screen(
     saved AVISO+ login and waits under `Listing` while AVISO's catalog is
     read.
     """
-    commands = import_module("tidemark.cli.fetch")
-    screens  = MagicMock(wraps=commands.screen)
-    monkeypatch.setattr(commands, "screen", screens)
+    screens = MagicMock(wraps=fetch.screen)
+    monkeypatch.setattr(fetch, "screen", screens)
     invoke("fetch", "swot", "l3")
 
     screens.assert_called_once_with()

@@ -12,7 +12,7 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 | `🌊 Pages` (*`pages.yml`*) | A push to `main`, and `workflow_dispatch` | *A `🪸 Build` job that reuses each coverage report the merged pull request's runs attached on the tree it deploys, runs under coverage each suite whose report no such run holds and attaches that suite's HTML report, writes the pooled total and its history into `docs/public/`, and builds the site with VitePress, a `🚢 Pages` job that deploys the result, then the `⚓ All Clear` gate* |
 | `🌊 Warm` (*`warm.yml`*) | A push to `main` touching the composite action, the workflow itself, the mise pins and their lockfile, or `docs/bun.lock`, which are the files a cache key is built from, and `workflow_dispatch` | *A `🦪 Sweep` job that installs every tool and the site's packages so the full tool archive and Bun's cache are saved, a `🎒 Package Kit`, a `🎒 Site Kit`, and a `🎒 Workflow Kit` job that each install one tool subset and save its archive, a `🧹 Prune` job that holds `actions: write` and deletes the replaced entries, then the `⚓ All Clear` gate that writes the workflow step summary* |
 
-Every job names its runner image by release, `ubuntu-26.04`, rather than by the `ubuntu-latest` label, which GitHub moves onto a newer image on its own schedule. `ubuntu-26.04` is also the release whose own `python3` is the 3.14 the project pins, which `cut.py` and `prune.py` run on.
+Every job names its runner image by release, `ubuntu-26.04`, rather than by the `ubuntu-latest` label, which GitHub moves onto a newer image on its own schedule. `ubuntu-26.04` carries its own `python3` at 3.14, which `cut.py` and `prune.py` run on, so those two scripts and the `task_io.py` they import keep to the syntax Python 3.14 reads, whereas every other module runs on the 3.15 the project pins.
 
 The CI rows, each a `mise run` of one task:
 
@@ -102,10 +102,10 @@ A pull request that touches only the site's pages or its `docs/.vitepress/` fold
 | **Piece** | **What It Does** |
 |---|---|
 | `ci.yml`'s filter | Takes `'**'` and excludes the directories only the site reads, then names again the files `docs:render` writes under `docs/.vitepress/lib/rendered/` and the identity page, so a change anywhere else fires it |
-| `site.yml`'s filter | Names `docs/**`, the faces under `src/tidemark/figures/fonts/` the preview cards are set in, the site's own tasks and workflow, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
+| `site.yml`'s filter | Names `docs/**`, the faces under `src/tidemark/identity/fonts/` the preview cards are set in, the site's own tasks and workflow, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
 | The shared gate name | Both workflows end on a job named `⚓ All Clear`, so the ruleset requires one check and whichever workflow ran reports it |
 
-- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, `docs/package.json`, the marks and badge glyphs under `docs/assets/` and `docs/public/`, the files `docs:render` writes under `docs/.vitepress/lib/rendered/`, and the identity page, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason and the faces under `src/tidemark/figures/fonts/` the preview cards are set in
+- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, `docs/package.json`, the marks and badge glyphs under `docs/assets/` and `docs/public/`, the files `docs:render` writes under `docs/.vitepress/lib/rendered/`, and the identity page, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason and the faces under `src/tidemark/identity/fonts/` the preview cards are set in
 - Every pull request fires at least one of them, because `ci.yml` excludes only paths `site.yml` names, which is what keeps a required check from stranding on a pull request no workflow ran
 - The gate name is shared rather than distinct, so the ruleset carries one context instead of one per workflow, and the audit's `GateCheck` reads the gate names as a set and holds that set to the contexts the ruleset requires
 - A `workflow_dispatch` run carries no filter and runs every row of the workflow it names
@@ -126,7 +126,7 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 - The composite takes a `save` input defaulting to `false`, which becomes `cache_save` on `jdx/mise-action` and selects `actions/cache/restore` or `actions/cache` for each package cache. Every caller therefore restores whatever it finds, and only a caller passing `save: 'true'` writes anything back
 - The `caches` input names the package caches a job restores, which is `bun` alone, Bun's install cache keyed on the hash of `docs/bun.lock`. uv's cache is left out on the evidence of the store itself, in that an entry `🌊 Warm` saved held **109,949 bytes** beside a tool archive of 108 MB, because `uv cache prune --ci` keeps only the wheels built from source and the package builds none, so every row downloaded its wheels whether or not the restore ran. A dependency that builds from source would be the reason to bring it back
 - Whether Bun's cache earns its restore is unmeasured, since no workflow run of the site rows exists yet, so the first one is compared against a `workflow_dispatch` workflow run that passes no `caches`, and a tie retires it as well
-- The `tools` input names a subset of the pinned tools, and mise runs a task with the rest missing because `auto_install` is off. `jdx/mise-action` hashes the subset's names into its cache key, so each subset is an archive of its own, which is why `🌊 Warm` carries a Kit job per subset, and the `🦈 Audit` row fails where the subsets the workflows install differ from the subsets a saving job saves
+- The `tools` input names a subset of the pinned tools, and mise runs a task with the rest missing because `auto_install` is off. `jdx/mise-action` hashes the subset's names into its cache key, so each subset is an archive of its own, which is why `🌊 Warm` carries a Kit job per subset, and the `🦈 Audit` row fails where the subsets the workflows install differ from the subsets a saving job saves. The composite sets `cache_max_age_days` to `0`, which keeps out of the key the 30-day period `jdx/mise-action` would add, so `gha:prune` reads every archive of one subset as one cache and deletes each one a newer archive replaced
 - No site task calls Python, which is what lets the site rows leave it out. `site:linkcheck` reads the site's homepage and base path through `projectFacts` in `lib/shared/site/manifest.ts`, the reader the site's configuration uses, which node loads through its own type stripping as it does the helpers `site:proof` imports, and maps each link to the homepage onto the built site
 - The composite asks Bun for its cache directory with `bun pm cache --cwd docs`, because the workflow step starts at the repository root, where no `package.json` sits and the bare command exits 1 with nothing printed, which the workflow step's own guard against an empty path would turn into a failure on every row
 - `🌊 Warm` only fills caches, in that its `🦪 Sweep` job installs the tools and runs `site:install` and nothing else. It runs no test, because `actions/cache` saves at the end of a job that succeeded, so a failing test on `main` would otherwise leave every later pull request without a cache, and `🌊 Pages` deploys a push to `main` only once each suite has passed on that tree, on the merged pull request or in its own run
@@ -169,6 +169,27 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 ### Held Back
 
 A major lift the code cannot meet stays where it stands, so the table keeps listing it and a write names it under `--hold` until the release that blocks it moves.
+
+### Rechecking the Eager Packages
+
+`EAGER` in `tidemark.startup.imports` names each package whose own imports load as each runs, since each raises once they load lazily, and `tidemark.gauges.frames` imports `pandera.backends.base.builtin_checks` by name, since that import alone registers pandera's built-in checks and a lazy one never runs. Either workaround goes once a release carries the fix, so a lift checks both:
+
+- When `mise lift` moves one of the packages `EAGER` names to a new release, run that entry's reproduction below with the entry removed, drop the entry once it passes, and read the state of the upstream issue the entry's comment names
+- Drop the explicit pandera import once `mise x -- uv run --locked python -c "from pandera.polars import Field; Field(isin=[1])"` passes without it rather than raising `KeyError: 'isin'`
+
+A reproduction runs with its entry removed through the command below, which lets that one package's imports load lazily for the run, so it fails while the defect stands, whereas the reproduction alone passes with the entry in place:
+
+```bash
+mise x -- uv run --locked python -c "import sys; f = sys.get_lazy_imports_filter(); sys.set_lazy_imports_filter(lambda i, n, l: (i or '').partition('.')[0] == '<entry>' or f(i, n, l)); <reproduction>"
+```
+
+| **Entry** | **Reproduction** |
+|---|---|
+| `_pytest` | `import pytest; raise SystemExit(pytest.main(['-q', '--co', 'tests/hooks/route.py']))` |
+| `pandas` | `import pandas; pandas.DataFrame({'a': [1]})` |
+| `polars` | `from polars import int_ranges, int_range; int_ranges(0, 3); int_range(3)` |
+| `pyarrow` | `import pyarrow.compute as pc; pc.sum` |
+| `requests` | `import warnings, requests; requests.__version__; warnings.simplefilter('error'); requests.Session()` |
 
 ## The Registries
 

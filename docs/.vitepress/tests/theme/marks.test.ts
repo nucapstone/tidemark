@@ -1,16 +1,20 @@
+// @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
 
 import { Resvg }                from '@resvg/resvg-js'
+import { mount }                from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import logo from '../../../assets/logo.svg?raw'
 
-import { drawnIn } from '../../lib/shared/svg.ts'
-import { Sheet }   from '../common/sheet/sheet.ts'
+import { drawnIn }         from '../../lib/shared/svg.ts'
+import { MARKS, Wordmark } from '../../theme/marks.ts'
+import { test }            from '../common/mounting.ts'
+import { Sheet }           from '../common/sheet/sheet.ts'
 
 // The pixels a browser's own root size sets a rem to, in which the bar's logo height is written.
 const REM    = 16
-const TOKENS = readFileSync(new URL('../../theme/styles/tokens.css', import.meta.url), 'utf8')
+const TOKENS = readFileSync(`${import.meta.dirname}/../../theme/styles/tokens.css`, 'utf8')
 
 describe('the monogram the navigation bar sets', () => {
   it('stands 18.7 pixels tall, its ink in the middle of the logo height the bar sets', () => {
@@ -23,5 +27,18 @@ describe('the monogram the navigation bar sets', () => {
       expect.closeTo(across * scale / 2, 0),
       expect.closeTo(down * scale / 2, 0)
     ])
+  })
+})
+
+describe('the wordmark heading the front page', () => {
+  test('sets the title under the name a screen reader hears, from the title’s own file', () => {
+    const title = mount(Wordmark).get('img')
+    expect([title.attributes('alt'), title.attributes('src')]).toStrictEqual(['tidemark', MARKS.wordmark])
+  })
+
+  test('perches the bat above the title, hidden from a screen reader and shown only through October', () => {
+    const bat = mount(Wordmark).get('span')
+    expect(bat.classes()).toEqual(expect.arrayContaining(['hidden', 'october:block']))
+    expect(bat.get('svg').attributes('aria-hidden')).toBe('true')
   })
 })

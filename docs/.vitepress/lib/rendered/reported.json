@@ -1,13 +1,12 @@
 {
-    "goal": {
+    "goal"     : {
         "authors"     : "Baranes et al.",
         "centimeters" : 5.0,
         "key"         : "baranes2026",
         "surname"     : "Baranes",
         "year"        : "2026"
     },
-
-    "reported": [
+    "reported" : [
         {
             "authors"     : "Fan et al.",
             "centimeters" : 29.5,

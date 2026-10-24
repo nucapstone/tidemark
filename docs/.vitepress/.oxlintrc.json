@@ -12,7 +12,7 @@
     "options"   : {"reportUnusedDisableDirectives": "deny"},
 
     "overrides": [{
-        "files" : ["theme/components/identity/faces.ts"],
+        "files" : ["theme/components/identity/faces.ts", "theme/marks.ts"],
         "rules" : {
             "better-tailwindcss/enforce-canonical-classes" : "error",
             "better-tailwindcss/no-concatenated-classes"   : "error",

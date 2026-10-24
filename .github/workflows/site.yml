@@ -14,7 +14,7 @@ on:
       - .mise/mise.lock
       - .mise/tasks/site/**
       - docs/**
-      - src/tidemark/figures/fonts/**
+      - src/tidemark/identity/fonts/**
 
   workflow_dispatch:
 

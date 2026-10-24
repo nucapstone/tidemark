@@ -14,6 +14,7 @@ QARTOD's flags gives it.
 """
 
 from enum           import IntEnum
+from importlib      import import_module
 from pandera.polars import DataFrameModel, Field, PolarsData, dataframe_check
 from pandera.typing.polars import DataFrame
 from polars                import Datetime, Expr, LazyFrame, col
@@ -21,6 +22,9 @@ from typing                import Any, Literal, Self
 
 from tidemark.gauges.vendors import Vendor
 from tidemark.geodesy.datums import Datum
+
+# Only this import registers pandera's built-in checks, which a lazy import never runs.
+import_module("pandera.backends.base.builtin_checks")
 
 # `Instant` is the type every table holds an instant in, to the microsecond in
 # UTC. `LATITUDE` and `LONGITUDE` hold Maine's extent in decimal degrees, which

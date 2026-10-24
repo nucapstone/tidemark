@@ -21,6 +21,7 @@
         "muted"          : 50.0,
         "muted-ink"      : 45.0,
         "muted-lift"     : 55.0,
+        "october"        : 50.0,
         "seacaller"      : 50.0,
         "seacaller-lift" : 62.5,
         "toronto"        : 50.0,
@@ -56,6 +57,7 @@
         "muted"          : "#999999",
         "muted-ink"      : "#848484",
         "muted-lift"     : "#a3a3a3",
+        "october"        : "#c67533",
         "seacaller"      : "#4b8488",
         "seacaller-lift" : "#78a2a5",
         "toronto"        : "#5069ad",
@@ -72,7 +74,7 @@
     "contrasts": {"mark": 3.0, "text": 4.5},
 
     "emblems": {
-        "docs/assets/logo.svg": {
+        "docs/assets/logo.svg"    : {
             "carries": "The monogram alone, its ink centered in the file",
 
             "surface":
@@ -88,8 +90,7 @@
                 "side"  : "height"
             }
         },
-
-        "docs/assets/title.svg": {
+        "docs/assets/title.svg"   : {
             "carries":
                 "The name with the monogram as its m, the monogram on a fine horizon along the foot of its letters above the short dashes its light breaks into on the water, with pale glints among them",
 
@@ -111,8 +112,7 @@
                 "side"  : "width"
             }
         },
-
-        "docs/assets/touch.svg": {
+        "docs/assets/touch.svg"   : {
             "carries":
                 "The monogram alone in Cararra, centered on a square of Toronto that a phone rounds",
 
@@ -129,8 +129,7 @@
                 "side"  : "height"
             }
         },
-
-        "docs/public/favicon.svg": {
+        "docs/public/favicon.svg" : {
             "carries":
                 "The monogram alone, centered in a square, in Toronto Pale under a dark color scheme",
 
@@ -179,65 +178,64 @@
             ]
         },
         {"label": "State hues", "colors": ["apricot", "eureka"]},
+        {"label": "Seasonal hues", "colors": ["october"]},
         {"label": "Neutrals", "colors": ["ground", "muted", "grid", "dark"]}
     ],
 
     "hues": {
-        "apricot": {
+        "apricot"   : {
             "hex"     : "#e8876f",
             "name"    : null,
             "purpose" :
                 "The critical state, and the water's height above the datum and the pass in every drawing"
         },
-
-        "cashmere": {
+        "cashmere"  : {
             "hex"     : "#e3c3a3",
             "name"    : null,
             "purpose" :
                 "The second color and the sand, on fills and washes under either scheme, on words under the dark one alone, and on the datum and the shore in every drawing"
         },
-
-        "celadon": {
+        "celadon"   : {
             "hex"     : "#8cc5a3",
             "name"    : null,
             "purpose" :
                 "The cool complement and the success state, and the gauge and the distance it reads in every drawing"
         },
-
-        "chambray": {
+        "chambray"  : {
             "hex"     : "#7db3e0",
             "name"    : null,
             "purpose" : "A cool accent and a chart series"
         },
-
-        "eureka": {
+        "eureka"    : {
             "hex"     : "#e8c840",
             "name"    : null,
             "purpose" :
                 "The warning state, on a line a coverage report finds partly covered"
         },
-
-        "heath": {
+        "heath"     : {
             "hex"     : "#c08597",
             "name"    : null,
             "purpose" : "The shell's pink the docs label wears, and a chart series"
         },
-
-        "seacaller": {
+        "october"   : {
+            "hex"     : "#c67533",
+            "name"    : null,
+            "purpose" :
+                "The pumpkin of the jack-o'-lanterns floating on the front page's strip through October"
+        },
+        "seacaller" : {
             "hex"     : "#4b8488",
             "name"    : null,
             "purpose" :
                 "The deep teal, a chart series, and the moment a reading is taken in every drawing"
         },
-
-        "toronto": {
+        "toronto"   : {
             "hex"     : "#5069ad",
             "name"    : null,
             "purpose" :
                 "The lead color, on the monogram in the logo and the title and on the title's water, on the favicon's monogram under the light scheme, on the touch icon's square, on the buttons and the badges under both schemes, and on a link under the light one"
         },
-
-        "ube": {
+        "ube"       : {
             "hex"     : "#8a80cb",
             "name"    : null,
             "purpose" :
@@ -267,6 +265,7 @@
         "muted"          : "dark",
         "muted-ink"      : "dark",
         "muted-lift"     : "dark",
+        "october"        : "dark",
         "seacaller"      : "dark",
         "seacaller-lift" : "dark",
         "toronto"        : "ground",
@@ -281,13 +280,12 @@
     },
 
     "labels": {
-        "darkest-forest": {
+        "darkest-forest" : {
             "hex"     : "#233112",
             "name"    : null,
             "purpose" : "The forest night behind the sparkles"
         },
-
-        "titan-white": {
+        "titan-white"    : {
             "hex"     : "#e6e6ff",
             "name"    : null,
             "purpose" : "The white of a sail"
@@ -305,6 +303,7 @@
         "ground"    : ["ground", "ground-lift"],
         "heath"     : ["heath"],
         "muted"     : ["muted-ink", "muted", "muted-lift"],
+        "october"   : ["october"],
         "seacaller" : ["seacaller", "seacaller-lift"],
         "toronto"   : [
             "toronto-night", "toronto-deep", "toronto",
@@ -389,6 +388,11 @@
             "says"  : "A pin, a trace, or another shape set in Mid Gray."
         },
         {
+            "color" : "october",
+            "role"  : "october-shown",
+            "says"  : "A pin, a trace, or another shape set in October."
+        },
+        {
             "color" : "seacaller",
             "role"  : "seacaller-shown",
             "says"  : "A pin, a trace, or another shape set in Seacaller."
@@ -435,6 +439,7 @@
         "muted"          : "Mid Gray",
         "muted-ink"      : "Mid Gray Ink",
         "muted-lift"     : "Mid Gray Lift",
+        "october"        : "October",
         "seacaller"      : "Seacaller",
         "seacaller-lift" : "Seacaller Lift",
         "toronto"        : "Toronto",
@@ -449,28 +454,25 @@
     },
 
     "neutrals": {
-        "dark": {
+        "dark"   : {
             "hex"     : "#1a1a1a",
             "name"    : "Near Black",
             "purpose" :
                 "The dark ground on the site and on every chart, and body text on the light ground"
         },
-
-        "grid": {
+        "grid"   : {
             "hex"     : "#535353",
             "name"    : "Emperor",
             "purpose" :
                 "GMRI's dark gray, for the grid of every chart and quiet text on the light ground"
         },
-
-        "ground": {
+        "ground" : {
             "hex"     : "#f2f1ee",
             "name"    : "Cararra",
             "purpose" :
                 "GMRI's warm white, the light ground, body text on the dark ground, and the touch icon's monogram"
         },
-
-        "muted": {
+        "muted"  : {
             "hex"     : "#999999",
             "name"    : "Mid Gray",
             "purpose" :
@@ -739,14 +741,13 @@
         },
 
         "dark": {
-            "lift": {
+            "lift" : {
                 "chroma" : 1,
                 "hex"    : "#232323",
                 "share"  : 5,
                 "toward" : "white"
             },
-
-            "sink": {
+            "sink" : {
                 "chroma" : 1,
                 "hex"    : "#0e0e0e",
                 "share"  : 25,
@@ -764,14 +765,13 @@
         },
 
         "muted": {
-            "ink": {
+            "ink"  : {
                 "chroma" : 1,
                 "hex"    : "#848484",
                 "share"  : 10,
                 "toward" : "black"
             },
-
-            "lift": {
+            "lift" : {
                 "chroma" : 1,
                 "hex"    : "#a3a3a3",
                 "share"  : 10,
@@ -789,35 +789,31 @@
         },
 
         "toronto": {
-            "deep": {
+            "deep"  : {
                 "chroma" : 1,
                 "hex"    : "#37497b",
                 "share"  : 22,
                 "toward" : "black"
             },
-
-            "haze": {
+            "haze"  : {
                 "chroma" : 0.5,
                 "hex"    : "#8792ac",
                 "share"  : 27,
                 "toward" : "white"
             },
-
-            "mid": {
+            "mid"   : {
                 "chroma" : 1,
                 "hex"    : "#7c91c4",
                 "share"  : 27,
                 "toward" : "white"
             },
-
-            "night": {
+            "night" : {
                 "chroma" : 1,
                 "hex"    : "#1f2a4b",
                 "share"  : 45,
                 "toward" : "black"
             },
-
-            "pale": {
+            "pale"  : {
                 "chroma" : 1,
                 "hex"    : "#9babd3",
                 "share"  : 45,
@@ -826,14 +822,13 @@
         },
 
         "ube": {
-            "ink": {
+            "ink"  : {
                 "chroma" : 1,
                 "hex"    : "#5a5387",
                 "share"  : 26,
                 "toward" : "black"
             },
-
-            "lift": {
+            "lift" : {
                 "chroma" : 1,
                 "hex"    : "#9e97d5",
                 "share"  : 18,
@@ -864,6 +859,7 @@
         "muted"          : "As declared",
         "muted-ink"      : "10% toward black",
         "muted-lift"     : "10% toward white",
+        "october"        : "As declared",
         "seacaller"      : "As declared",
         "seacaller-lift" : "25% toward white",
         "toronto"        : "As declared",
@@ -928,8 +924,9 @@
             "ink"         : {"dark": "ground", "kind": "text", "light": "dark"},
             "link"        : {"dark": "toronto-mid", "kind": "text", "light": "toronto"},
             "muted-shown" : {"dark": "muted", "kind": "mark", "light": "muted-ink"},
-            "page"        : {"dark": "dark", "kind": "ground", "light": "ground"},
-            "quiet"       : {"dark": "muted-lift", "kind": "text", "light": "grid"},
+            "october-shown" : {"dark": "october", "kind": "mark", "light": "october"},
+            "page"          : {"dark": "dark", "kind": "ground", "light": "ground"},
+            "quiet"         : {"dark": "muted-lift", "kind": "text", "light": "grid"},
             "raised": {"dark": "dark-lift", "kind": "ground", "light": "ground-lift"},
 
             "seacaller-shown": {
@@ -960,6 +957,7 @@
             "cashmere"  : {"dark": "cashmere", "kind": "mark", "light": "cashmere-ink"},
             "celadon"   : {"dark": "celadon", "kind": "mark", "light": "celadon-ink"},
             "muted"     : {"dark": "muted", "kind": "mark", "light": "muted-ink"},
+            "october"   : {"dark": "october", "kind": "mark", "light": "october"},
             "seacaller" : {
                 "dark"  : "seacaller-lift",
                 "kind"  : "mark",
@@ -1010,6 +1008,7 @@
             "ink"             : "var(--tm-ground)",
             "link"            : "var(--tm-toronto-mid)",
             "muted-shown"     : "var(--tm-muted)",
+            "october-shown"   : "var(--tm-october)",
             "page"            : "var(--tm-dark)",
             "quiet"           : "var(--tm-muted-lift)",
             "raised"          : "var(--tm-dark-lift)",
@@ -1036,6 +1035,7 @@
             "ink"             : "var(--tm-dark)",
             "link"            : "var(--tm-toronto)",
             "muted-shown"     : "var(--tm-muted-ink)",
+            "october-shown"   : "var(--tm-october)",
             "page"            : "var(--tm-ground)",
             "quiet"           : "var(--tm-grid)",
             "raised"          : "var(--tm-ground-lift)",
@@ -1049,6 +1049,8 @@
             "ube-text"        : "var(--tm-ube-ink)"
         }
     },
+
+    "seasonal": ["october"],
 
     "series": [
         "toronto", "cashmere", "celadon", "ube", "chambray", "seacaller", "heath"
@@ -1068,6 +1070,7 @@
             "ink"             : "#f2f1ee",
             "link"            : "#7c91c4",
             "muted-shown"     : "#999999",
+            "october-shown"   : "#c67533",
             "page"            : "#1a1a1a",
             "quiet"           : "#a3a3a3",
             "raised"          : "#232323",
@@ -1091,6 +1094,7 @@
             "ink"             : "#1a1a1a",
             "link"            : "#5069ad",
             "muted-shown"     : "#848484",
+            "october-shown"   : "#c67533",
             "page"            : "#f2f1ee",
             "quiet"           : "#535353",
             "raised"          : "#f8f8f6",
@@ -1129,6 +1133,7 @@
         "muted"          : ["muted-shown · dark", "rule · both"],
         "muted-ink"      : ["muted-shown · light"],
         "muted-lift"     : ["quiet · dark"],
+        "october"        : ["october-shown · both"],
         "seacaller"      : ["seacaller-shown · light", "series 6"],
         "seacaller-lift" : ["seacaller-shown · dark"],
 

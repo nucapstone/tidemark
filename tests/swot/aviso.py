@@ -22,14 +22,15 @@ from pytest               import MonkeyPatch, approx, fixture, mark
 from pytest_subprocess    import FakeProcess
 from re            import findall
 from requests      import ConnectionError as Unreachable
-from threading     import Event
-from unittest.mock import MagicMock
-from xarray        import open_dataset
+from threading     import Event, current_thread, main_thread
+from unittest.mock import MagicMock, Mock
+from xarray        import Dataset, open_dataset
 
 from tidemark.credentials.logins import AvisoLogin
 from tidemark.pipeline.config    import Variant
 from tidemark.storage.releases   import Credit, Pack
 from tidemark.storage.store      import Store
+from tidemark.swot               import schemas
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
 from tidemark.swot.frames        import AvisoSampleSchema
 from tidemark.swot.schedule      import Schedule
@@ -260,22 +261,29 @@ def test_a_part_keeps_the_values_as_the_product_stores_them(
     """
     Asserts that a part holds every variable on the lines within reach of
     the gauge as the packed integers the product stores, beside the scale
-    and the fill value that decode them, and the cycle, the pass, and the
-    version.
+    and the fill value that decode them, compressed with deflate at level 4
+    and the byte shuffle, and the cycle, the pass, and the version.
     """
     found                 = AvisoPass.named(path(52, 270), "forward")
     served[found.address] = remote([40.0, 43.6, 43.7, 48.0])
 
     with open_dataset(
-        found.subset(AvisoSampleSchema.stored(), tmp_path / found.name, reach),
+        AvisoSubset.written(
+            found.subset(AvisoSampleSchema.stored(), reach),
+            tmp_path / found.name
+        ),
         decode_times   = False,
-        engine         = "h5netcdf",
+        engine         = "netcdf4",
         mask_and_scale = False
     ) as kept:
         assert kept.sizes["num_lines"] == 2
         assert kept["ssha_unfiltered"].dtype == int32
         assert kept["ssha_unfiltered"].attrs["scale_factor"] == 1e-4
         assert kept["ssha_unfiltered"].attrs["_FillValue"] == -2147483647
+        assert {
+            key: kept["ssha_unfiltered"].encoding[key]
+            for key in ("complevel", "shuffle", "zlib")
+        } == {"complevel": 4, "shuffle": True, "zlib": True}
         assert {key: kept.attrs[key] for key in ("cycle_number", "pass_number")} == {
             "cycle_number" : 52,
             "pass_number"  : 270
@@ -351,7 +359,10 @@ def test_a_part_reads_back_as_samples_within_reach(
     )
 
     samples = AvisoSubset(reach=reach).read(
-        found.subset(AvisoSampleSchema.stored(), tmp_path / found.name, reach)
+        AvisoSubset.written(
+            found.subset(AvisoSampleSchema.stored(), reach),
+            tmp_path / found.name
+        )
     )
 
     assert AvisoSampleSchema.validate(samples).height == 9
@@ -372,15 +383,68 @@ def test_each_thread_holds_a_session_sending_the_login_over_https():
 
 
 @mark.usefixtures("data")
-def test_a_failed_pass_leaves_nothing_under_its_name(
+def test_every_part_is_written_on_the_thread_running_the_fetch(
     monkeypatch : MonkeyPatch,
     reach       : Reach
 ):
     """
-    Asserts that a pass whose request fails is reported beside its error and
-    leaves no file under its own name, whereas a pass that lands sits in the
-    directory under the name the catalog gives its file, and that the fetch
-    leaves no `.partial` directory behind.
+    Asserts that a fetch imports `netCDF4` on the thread that runs it before
+    any part is built and writes each part on that thread, whereas the
+    threads of its pool build each part in memory.
+    """
+    subset  = AvisoSubset(reach=reach)
+    passes  = [AvisoPass.named(path(52, number), "forward") for number in (7, 270, 313)]
+    built   = set()
+    loaded  = []
+    written = []
+    subset.directory.mkdir(parents=True)
+
+    def imported(name: str):
+        """
+        Records the module named, the thread importing it, and how many
+        threads have built a part by then.
+        """
+        loaded.append((name, current_thread(), len(built)))
+
+    def wrote(path: Path, *, engine: str):
+        """
+        Writes a stand-in part's bytes to `path`, recording the thread that
+        writes them.
+        """
+        written.append(current_thread())
+        path.write_bytes(b"part")
+
+    def part(self: AvisoPass, names: list[str], reach: Reach) -> Mock:
+        """
+        Builds a stand-in part, recording the thread that builds it.
+        """
+        built.add(current_thread())
+
+        return Mock(to_netcdf=wrote)
+
+    monkeypatch.setattr(AvisoPass, "subset", part)
+    monkeypatch.setattr(schemas, "import_module", imported)
+    dict(subset.fetched(passes, 3))
+
+    assert (loaded, main_thread() in built, written) == (
+        [("netCDF4", main_thread(), 0)],
+        False,
+        [main_thread()] * 3
+    )
+
+
+@mark.parametrize("failing", ["subset", "written"])
+@mark.usefixtures("data")
+def test_a_failed_pass_leaves_nothing_under_its_name(
+    failing     : str,
+    monkeypatch : MonkeyPatch,
+    reach       : Reach
+):
+    """
+    Asserts that a pass whose request or whose write fails is reported
+    beside its error and leaves no file under its own name, whereas a pass
+    that lands sits in the directory under the name the catalog gives its
+    file, and that the fetch leaves no `.partial` directory behind.
     """
     subset = AvisoSubset(reach=reach)
     subset.directory.mkdir(parents=True)
@@ -389,19 +453,31 @@ def test_a_failed_pass_leaves_nothing_under_its_name(
         AvisoPass.named(path(52, 313), "forward")
     ]
 
-    def written(self: AvisoPass, names: list[str], part: Path, reach: Reach) -> Path:
+    def built(self: AvisoPass, names: list[str], reach: Reach) -> Dataset:
         """
-        Writes a stand-in part for every pass but 313, whose request fails
-        as a refused connection does.
+        Builds a stand-in part carrying its pass number, where the request
+        for pass 313 fails as a refused connection does when the case fails
+        the request.
         """
-        if self.pass_number == 313:
+        if self.pass_number == 313 and failing == "subset":
             raise Unreachable("refused")
 
-        part.write_bytes(b"part")
+        return Dataset(attrs={"pass_number": self.pass_number})
 
-        return part
+    def written(part: Dataset, path: Path) -> Path:
+        """
+        Writes a stand-in part's bytes to `path`, where the write of pass
+        313 fails as a refused connection does.
+        """
+        if part.attrs["pass_number"] == 313:
+            raise Unreachable("refused")
 
-    monkeypatch.setattr(AvisoPass, "subset", written)
+        path.write_bytes(b"part")
+
+        return path
+
+    monkeypatch.setattr(AvisoPass, "subset", built)
+    monkeypatch.setattr(AvisoSubset, "written", staticmethod(written))
 
     outcome = {found.pass_number: error for found, error in subset.fetched(passes, 2)}
 
@@ -652,9 +728,9 @@ def test_stopping_a_fetch_partway_cancels_every_pass_not_yet_started(
     release = Event()
     subset.directory.mkdir(parents=True)
 
-    def written(self: AvisoPass, names: list[str], part: Path, reach: Reach) -> Path:
+    def built(self: AvisoPass, names: list[str], reach: Reach) -> Dataset:
         """
-        Writes a stand-in part, the second pass's once the case has closed
+        Builds a stand-in part, the second pass's once the case has closed
         the fetch or a second has passed.
         """
         started.append(self.pass_number)
@@ -662,11 +738,9 @@ def test_stopping_a_fetch_partway_cancels_every_pass_not_yet_started(
         if self.pass_number == 270:
             release.wait(timeout=1)
 
-        part.write_bytes(b"part")
+        return Dataset()
 
-        return part
-
-    monkeypatch.setattr(AvisoPass, "subset", written)
+    monkeypatch.setattr(AvisoPass, "subset", built)
     fetching = subset.fetched(passes, 1)
 
     assert next(fetching) == (passes[0], None)

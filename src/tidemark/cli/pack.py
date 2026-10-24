@@ -106,7 +106,7 @@ def pack() -> int:
 
     for each in Pack:
         holding = [holder for holder in held if holder.pack is each]
-        files   = [file for holder in holding for file in holder.files]
+        files   = [*holder.files for holder in holding]
 
         with shown.waiting("Packing"):
             paths = each.write(

@@ -22,7 +22,6 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from functools          import partial
-from importlib          import import_module
 from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
@@ -39,6 +38,7 @@ from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
 from tidemark.citations.schemas   import Bibliography
+from tidemark.cli                 import fetch
 from tidemark.credentials         import logins
 from tidemark.credentials.prompts import Entered
 from tidemark.docs.inventory      import Outputs
@@ -137,7 +137,7 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         """
         Lists every variable the groups hold.
         """
-        return [name for _, held in self for name in held]
+        return [*held for _, held in self]
 
 
 @fixture
@@ -696,7 +696,7 @@ def terminal(monkeypatch: MonkeyPatch, request: FixtureRequest):
     """
     attached = SimpleNamespace(isatty=lambda: getattr(request, "param", True))
 
-    for module in (logins, import_module("tidemark.cli.fetch")):
+    for module in (logins, fetch):
         monkeypatch.setattr(module, "stdin", attached)
 
 
@@ -711,7 +711,7 @@ def threaded(monkeypatch: MonkeyPatch) -> MagicMock:
         The stand-in for `pool`, which records each pool the command opens.
     """
     opened = MagicMock(wraps=ThreadPoolExecutor)
-    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "pool", opened)
+    monkeypatch.setattr(fetch, "pool", opened)
 
     return opened
 

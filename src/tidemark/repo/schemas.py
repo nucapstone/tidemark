@@ -12,13 +12,11 @@ from pydantic       import BaseModel, BeforeValidator, Field, StringConstraints
 from pydantic_core  import from_json
 from subprocess     import check_output
 from tomllib        import loads
-from typing         import Annotated, ClassVar, Literal, Self, TYPE_CHECKING
+from typing         import Annotated, ClassVar, Literal, Self
 from yaml           import safe_load
 
 from tidemark.identity.schemas import DIGITS
-
-if TYPE_CHECKING:
-    from tidemark.repo.tree import Tree
+from tidemark.repo.tree        import Tree
 
 
 class Author(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -109,11 +107,11 @@ class Job(BaseModel, extra="ignore", frozen=True):
     runner it names, is dropped in the parse.
     """
 
-    env      : dict[str, str] = {}
-    name     : str | None     = None
+    env      : frozendict[str, str] = frozendict()
+    name     : str | None           = None
     needs    : Annotated[list[str], BeforeValidator(always_iterable)] = []
     steps    : list[dict] = []
-    strategy : dict       = {}
+    strategy : frozendict = frozendict()
 
     @property
     def matrix(self) -> list[dict]:

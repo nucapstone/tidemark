@@ -15,6 +15,7 @@ from re              import Pattern, compile
 from typing          import ClassVar, Self
 from urllib.parse    import urlsplit
 
+from drafts.lint   import Spec
 from hooks.options import Usage, program
 from hooks.paths   import Checkout
 
@@ -303,9 +304,6 @@ class Gh:
             return "issue"
         if self.command == "api" or not (self.body_file or self.fields):
             return None
-
-        # The lint loads Pydantic, so only a filing or an edit imports it.
-        from drafts.lint import Spec
 
         try:
             text = self.read(self.body_file) if self.body_file else ""

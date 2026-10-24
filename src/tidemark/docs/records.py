@@ -14,12 +14,12 @@ from pydantic  import BaseModel, Field
 from typing    import ClassVar, Self
 
 from tidemark.docs.outputs     import Region, Table
-from tidemark.figures.theme    import Faces
 from tidemark.gauges           import schemas as gauges
 from tidemark.gauges.frames    import TableSchema
 from tidemark.gauges.schemas   import Retrieved
 from tidemark.identity.schemas import Palette
 from tidemark.identity.title   import Title
+from tidemark.identity.values  import Faces
 from tidemark.pipeline.schemas import DeclaredStep
 from tidemark.swot             import aviso, schemas as swot
 
@@ -30,7 +30,7 @@ class Attribute(BaseModel, extra="forbid", frozen=True):
     describes the field.
     """
 
-    declared: dict
+    declared: frozendict
 
     @property
     def description(self) -> str:
@@ -83,7 +83,7 @@ class Columns(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The schema the table is checked against.
     """
 
-    joined: dict[str, str] = {}
+    joined: frozendict[str, str] = frozendict()
     """
     What each column the tables join on holds in the written table, by the
     column's name, in place of its own description.

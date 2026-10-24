@@ -1,9 +1,11 @@
 /* The site's states, meaning the dark scheme the default theme marks with its dark class, the dark
-   scheme a reader's system sets, which a committed drawing read as an image of its own follows, and
-   the pause the site's switch sets on the page's root. */
+   scheme a reader's system sets, which a committed drawing read as an image of its own follows, the
+   pause the site's switch sets on the page's root, and the month of October by the reader's own
+   clock, which the page's root carries once the page is mounted. */
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant system-dark (@media (prefers-color-scheme: dark));
 @custom-variant paused (&:where([data-paused], [data-paused] *));
+@custom-variant october (&:where([data-october], [data-october] *));
 
 /* The pen line, a stroke in one color with nothing filled beneath it. */
 @utility pen-* {

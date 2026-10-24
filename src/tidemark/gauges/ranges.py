@@ -18,15 +18,13 @@ from polars          import DataFrame, Expr, Int64, LazyFrame, all_horizontal, a
 from polars          import scan_parquet
 from pyarrow.parquet import read_metadata
 from pydantic        import AwareDatetime, BaseModel, model_validator
-from typing          import ClassVar, Self, TYPE_CHECKING
+from typing          import ClassVar, Self
 from urllib.parse    import quote
 
 from tidemark.gauges.frames   import Instant, KEY, SeriesSchema
+from tidemark.gauges.series   import ErddapRequest
 from tidemark.pipeline.config import Days
 from tidemark.storage.store   import Request, Store
-
-if TYPE_CHECKING:
-    from tidemark.gauges.series import ErddapRequest
 
 
 class Extent(BaseModel, extra="forbid", frozen=True):

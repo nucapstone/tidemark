@@ -217,7 +217,7 @@ def test_the_identity_palette_table_names_every_color_beside_its_purpose(
     """
     tabulated(
         headers  = "| **Token** | **Hex** | **Name** | **Purpose** |",
-        keys     = [name for group in identity.palette.groups for name in group.colors],
+        keys     = [*group.colors for group in identity.palette.groups],
         rendered = tabled(identity, "palette").split("\n\n")[0]
     )
 

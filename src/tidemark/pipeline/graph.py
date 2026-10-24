@@ -16,7 +16,6 @@ from hamilton.driver          import Builder, Driver, Variable
 from hamilton.function_modifiers import IS_DATA_VALIDATOR_TAG, cache, check_output
 from hamilton.io.materialization import MaterializerFactory, partial_materializer
 from importlib      import import_module
-from itertools      import chain
 from loguru         import logger
 from pandera.polars import DataFrameModel, DataFrameSchema
 from pathlib        import Path
@@ -32,9 +31,9 @@ from tidemark.pipeline.runs     import Legible, Recorder, Run
 from tidemark.pipeline.schemas  import CachedStep, DeclaredStep
 from tidemark.storage.store     import Store
 
-# Hamilton's autoload stays off, since it imports an extension for every
-# library installed, so this module loads the polars one its checks use and
-# registers the Parquet reader and writer a step keeps a polars frame through.
+# Hamilton's autoload is off, as `tidemark.startup.imports` sets it, so this
+# module loads the polars extension its checks use and registers the Parquet
+# reader and writer a step keeps a polars frame through.
 registry.load_extension("polars")
 registry.register_adapter(ParquetReader)
 registry.register_adapter(ParquetWriter)
@@ -112,9 +111,7 @@ class Graph(BaseModel, extra="forbid"):
         logger.debug("Reading {} runs from {}", len(runs), type(store).__name__)
         history    = [store.get_run(run_id) for run_id in runs]
         recomputed = {entry["node_name"] for entry in history[-1]}
-        versions   = {
-            entry["node_name"]: entry for entry in chain.from_iterable(history)
-        }
+        versions   = {entry["node_name"]: entry for entry in [*run for run in history]}
 
         return [
             CachedStep(
@@ -139,10 +136,9 @@ class Graph(BaseModel, extra="forbid"):
         """
         variables = self.variables
         hidden    = {
-            name
+            *(variable.name, *variable.required_dependencies)
             for variable in variables
             if IS_DATA_VALIDATOR_TAG in variable.tags
-            for name in (variable.name, *variable.required_dependencies)
         }
 
         return [

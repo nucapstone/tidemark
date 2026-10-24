@@ -100,9 +100,9 @@ class KitCheck(Check):
         Names the subsets the workflows install that no saving job saves,
         and the subsets a saving job saves that no job installs.
         """
-        jobs = [job for flow in self.tree.jobs.values() for job in flow.values()]
+        jobs             = [*flow.values() for flow in self.tree.jobs.values()]
         installed, saved = (
-            {tool for job in group for tool in job.tools}
+            {*job.tools for job in group}
             for group in partition(attrgetter("saves"), jobs)
         )
 
