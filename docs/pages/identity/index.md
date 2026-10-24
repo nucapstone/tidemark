@@ -1,6 +1,6 @@
 # Identity
 
-***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`, and this page sets out each color, the faces the site and the charts share, and which mark belongs where. [`mise run docs:render`](../reproduce/tasks.md#docs) writes every table on this page from that declaration, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex all three set. [The audit](../reproduce/gates.md#the-declarations-agree) fails a pull request where a table or a mark has drifted from the palette, and on the site, each hex opens on a swatch of its color.
+***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`, and this page sets out each color, the faces the site sets, and which mark belongs where. [`mise run docs:render`](../reproduce/tasks.md#docs) writes every table on this page from that declaration, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex all three set. [The audit](../reproduce/gates.md#the-declarations-agree) fails a pull request where a table or a mark has drifted from the palette, and on the site, each hex opens on a swatch of its color.
 
 ## Color
 
@@ -119,18 +119,18 @@ A chart colors its series in the order below and leaves out the two state colors
 
 ## Typefaces
 
-The site and the charts set the same faces, which `Faces` in `tidemark.figures.theme` declares once.
+The site sets the faces `Faces` in `tidemark.identity.values` declares once.
 
-- **The site** loads each face through its [Fontsource](https://fontsource.org/) package.
-- **A chart** draws in the Regular file `tidemark` ships under `src/tidemark/figures/fonts/`, beside the [SIL Open Font License](https://openfontlicense.org/) each face is published under.
+- **A page** loads each face through its [Fontsource](https://fontsource.org/) package.
+- **A preview card and the title** set their words in the Regular file `tidemark` ships under `src/tidemark/identity/fonts/`, beside the [SIL Open Font License](https://openfontlicense.org/) each face is published under.
 
 <!-- tidemark-identity-faces -->
 
 | **Face** | **Sets** | **Site Package** |
 |---|---|---|
 | [Young Serif](https://fonts.google.com/specimen/Young+Serif) | *Display text, titles, and the wordmark* | [`@fontsource/young-serif`](https://fontsource.org/fonts/young-serif) |
-| [Literata](https://fonts.google.com/specimen/Literata) | *Body text, and a chart's axis labels and legend* | [`@fontsource-variable/literata`](https://fontsource.org/fonts/literata) |
-| [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | *Code, and a chart's tick values* | [`@fontsource-variable/jetbrains-mono`](https://fontsource.org/fonts/jetbrains-mono) |
+| [Literata](https://fonts.google.com/specimen/Literata) | *Body text* | [`@fontsource-variable/literata`](https://fontsource.org/fonts/literata) |
+| [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | *Code* | [`@fontsource-variable/jetbrains-mono`](https://fontsource.org/fonts/jetbrains-mono) |
 
 <!-- /tidemark-identity-faces -->
 

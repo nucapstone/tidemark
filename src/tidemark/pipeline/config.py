@@ -309,8 +309,8 @@ class Reference(StrEnum):
         ellipsoid itself.
         """
         match self:
-            case Reference.ELLIPSOID: return ()
-            case Reference.NAVD88: return (
+            case Reference.ELLIPSOID : return ()
+            case Reference.NAVD88    : return (
                 "frame_shift", "geoid_height", "height_ellipsoid"
             )
 

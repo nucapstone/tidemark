@@ -12,7 +12,6 @@ from collections.abc import Iterable
 from common.services import Answered
 from datetime        import datetime, timedelta
 from functools       import cache
-from io              import BytesIO
 from numpy           import arange, array, nan
 from pathlib         import Path
 from re              import findall
@@ -21,7 +20,7 @@ from xarray          import DataArray, DataTree, Dataset, open_datatree
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Variant
 from tidemark.swot.frames     import Held, SampleSchema, TrackSchema, UnsmoothedSampleSchema
-from tidemark.swot.schemas    import Granule, Reach, Subset
+from tidemark.swot.schemas    import Granule, Parts, Reach, Subset
 
 BAR_HARBOR = Position(44.392193, -68.20428)
 FLAGS      = {
@@ -467,20 +466,21 @@ def packed(
         names = {*SampleSchema.held(Held.VARIABLE), *TrackSchema.held(Held.VARIABLE)}
         tree  = {"/": side("sig0_karin", names).assign_attrs(attributes)}
 
-    return bytes(
-        DataTree.from_dict(tree).to_netcdf(
-            encoding = {
-                path: {
-                    name: given
-                    for name, given in encoding(variant).items()
-                    if name in group.variables
-                }
-                for path, group in tree.items()
-                if group.variables
-            },
-            engine = "h5netcdf"
+    with Parts.lock:
+        return bytes(
+            DataTree.from_dict(tree).to_netcdf(
+                encoding = {
+                    path: {
+                        name: given
+                        for name, given in encoding(variant).items()
+                        if name in group.variables
+                    }
+                    for path, group in tree.items()
+                    if group.variables
+                },
+                engine = "netcdf4"
+            )
         )
-    )
 
 
 def requested(constraint: str, *, clipped: bool) -> tuple[
@@ -654,12 +654,15 @@ def served(
     Returns:
         The body the service would answer with.
     """
-    with open_datatree(
-        BytesIO(packed(**numbered(stem), remote=remote, started=STARTED)),
-        decode_times   = False,
-        engine         = "h5netcdf",
-        mask_and_scale = False
-    ) as stored:
+    with (
+        Parts.lock,
+        open_datatree(
+            packed(**numbered(stem), remote=remote, started=STARTED),
+            decode_times   = False,
+            engine         = "netcdf4",
+            mask_and_scale = False
+        ) as stored
+    ):
         if suffix == "dmr":
             return described(stored)
         if short:
@@ -678,7 +681,7 @@ def served(
         )
         answer.attrs = stored.attrs
 
-    return bytes(answer.to_netcdf(engine="h5netcdf"))
+        return bytes(answer.to_netcdf(engine="netcdf4"))
 
 
 def whole(

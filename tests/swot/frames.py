@@ -152,7 +152,7 @@ def test_every_column_names_where_a_granule_holds_it(
     Asserts that each column is read from a variable, a coordinate, or an
     attribute, or holds the band of a flag, and never more than one.
     """
-    sources = [*(name for kind in Held for name in schema.held(kind)), *bands]
+    sources = [*(*schema.held(kind) for kind in Held), *bands]
 
     assert sorted(sources) == sorted(schema.columns())
 

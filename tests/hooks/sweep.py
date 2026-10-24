@@ -161,12 +161,11 @@ def test_the_detached_removal_reads_the_whole_entry(
 def test_the_detached_removal_runs_as_its_own_process(monkeypatch: MonkeyPatch):
     """
     Asserts that the command `Sweep.clear` starts removes an entry ending
-    in `.junk` when it runs as a process of its own on the import path
-    `hook.sh` exports from the `[env]` block of `.mise/config.toml`. The
-    test waits for that process rather than detaching it.
+    in `.junk` when it runs as a process of its own, which finds `hooks` on
+    the path the editable install puts `.claude` on. The test waits for that
+    process rather than detaching it.
     """
     entry("tidemark-47-probe.abc123.junk", Sweep())
-    monkeypatch.setenv("PYTHONPATH", str(Checkout.repository() / ".claude"))
     monkeypatch.setattr(hook, "Popen", run)
 
     Sweep().clear()

@@ -9,11 +9,10 @@ and a check, a column, or a flag that would leave a sentence untrue raises
 
 from collections.abc    import Callable, Iterable, Iterator, Mapping, Sequence
 from decimal            import Decimal
-from itertools          import chain
 from pandera.api.checks import Check
 from pandera.polars     import Column, DataFrameModel, DataFrameSchema
 from pydantic           import BaseModel
-from typing             import Any, Self, get_args
+from typing             import Any, Self, TypeForm, get_args
 
 from tidemark.pipeline.exceptions import Unphrased
 
@@ -194,7 +193,7 @@ class Promises(BaseModel, extra="forbid", frozen=True):
             model     = model.__name__,
             sentences = (
                 *cls.keyed(schema),
-                *chain.from_iterable(map(cls.checked, columns)),
+                *(*cls.checked(column) for column in columns),
                 *(cls.described(check) for check in schema.checks),
                 cls.emptied(columns),
                 cls.framed(schema)
@@ -202,7 +201,7 @@ class Promises(BaseModel, extra="forbid", frozen=True):
         )
 
     @classmethod
-    def promised(cls, annotation: Any) -> Self | None:
+    def promised(cls, annotation: TypeForm[Any]) -> Self | None:
         """
         Finds the schema a step's return annotation names, through any
         wrapper around it, and states its promises.

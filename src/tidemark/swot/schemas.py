@@ -16,9 +16,10 @@ from contextlib         import contextmanager, suppress
 from datetime           import datetime
 from earthaccess        import __auth__, download, search_data
 from functools          import cache
-from h5netcdf           import File
+from importlib          import import_module
 from itertools          import repeat
 from more_itertools     import map_reduce
+from netCDF4            import Dataset as File
 from numpy              import array, cos, cumsum, degrees, flatnonzero, ndarray, radians, split, zeros
 from operator           import attrgetter
 from pathlib            import Path
@@ -26,6 +27,7 @@ from polars             import DataFrame, Expr, Int64, LazyFrame, Series, String
 from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
 from requests           import HTTPError, Response, Session
 from shutil             import rmtree
+from threading          import RLock
 from typing             import ClassVar, NamedTuple, Protocol, Self
 from xarray             import DataTree, Dataset, concat as combined, decode_cf, open_datatree
 from xml.etree.ElementTree import Element, fromstring
@@ -359,8 +361,6 @@ class Window(NamedTuple):
         """
         pixels = self.pixels.get(group)
 
-        # xarray reads a long run of lines beside an empty run of pixels as
-        # one h5py selection of both, which h5py refuses, so each run is a slice.
         return {
             "num_lines"  : slice(self.lines.start, self.lines.stop),
             "num_pixels" : slice(None) if pixels is None else slice(
@@ -385,7 +385,7 @@ class OpendapPass(Fetched):
 
     refusals: ClassVar[frozenset[int]] = Fetched.refusals - {500}
 
-    sizes: dict[str, int]
+    sizes: frozendict[str, int]
     """
     The size of every dimension the DMR names, under the dimension's path,
     such as `/num_lines` at the root or `/left/num_lines` within a group.
@@ -827,6 +827,15 @@ class Parts(Request):
     of fetch.
     """
 
+    lock: ClassVar[RLock] = RLock()
+    """
+    The lock every read and write of a NetCDF file in the process holds,
+    and which the thread holding it takes again freely, since netCDF-C is
+    not thread-safe and `netCDF4` releases the GIL around each call into
+    it, whereas `xarray` locks only the opening of a file and each array it
+    reads or writes.
+    """
+
     reach: Reach
     """
     The gauges each pass is kept around and the distance it is kept within.
@@ -934,29 +943,43 @@ class Parts(Request):
         """
         return samples
 
-    @staticmethod
-    def decoded(names: Iterable[str], path: Path, group: str = "") -> Dataset:
+    @classmethod
+    def decoded(cls, names: Iterable[str], path: Path, group: str = "") -> Dataset:
         """
         Reads the variables `names` lists out of the group at `group` of
         one part a fetch kept, the root by default, beside the part's own
-        global attributes, through `h5netcdf`, and decodes each one through
+        global attributes, through `opened`, and decodes each one through
         `xarray.decode_cf` as the product describes it, so a fill value
         reads as missing and a packed integer as the value it stands for.
         """
-        with File(path, "r") as part:
+        with cls.opened(path) as part:
             stored = Dataset(
                 {
                     name: (
                         (variable := part[f"{group}/{name}"]).dimensions,
                         variable[...],
-                        dict(variable.attrs)
+                        vars(variable)
                     )
                     for name in names
                 },
-                attrs = dict(part.attrs)
+                attrs = vars(part)
             )
 
         return decode_cf(stored)
+
+    @staticmethod
+    def encoded(kind: str) -> dict[str, object]:
+        """
+        Gives the encoding a variable whose values are of the NumPy kind
+        `kind` is written with, compressed where it holds numbers as the
+        product's own files are, with deflate at level 4 and the byte
+        shuffle, and none otherwise.
+        """
+        return (
+            {"complevel": 4, "compression": "zlib", "shuffle": True}
+            if kind in "fiu"
+            else {}
+        )
 
     def gathered(
         self,
@@ -1036,15 +1059,39 @@ class Parts(Request):
             .filter(col("distance") <= meters)
         )
 
+    @classmethod
+    @contextmanager
+    def opened(cls, path: Path) -> Iterator[File]:
+        """
+        Opens the NetCDF file at `path` through `netCDF4` for the block it
+        opens, holding `lock` until the block ends, with masking and scaling
+        turned off in every group, so each variable reads as the numbers the
+        file stores and each attribute as the file holds it.
+
+        Yields:
+            The file, open for reading.
+        """
+        with cls.lock, File(path) as part:
+            part.set_auto_maskandscale(False)
+
+            yield part
+
     @contextmanager
     def partial(self) -> Iterator[Path]:
         """
         Empties the `.partial` directory inside the fetch's own for the
         block it opens, and removes it once the block ends, however it ends.
+        A fetch opens it on its calling thread, before any thread of its
+        pool starts.
 
         Yields:
             The emptied directory.
         """
+        # netCDF-C turns HDF5's error report off only on the thread that
+        # imports `netCDF4`, so it loads here, ahead of any thread a fetch
+        # opens that reads a file through it.
+        import_module("netCDF4")
+
         scratch = self.directory / ".partial"
         rmtree(scratch, ignore_errors=True)
         scratch.mkdir()
@@ -1264,6 +1311,24 @@ class Parts(Request):
             ).sink_parquet(self.table)
 
         return counts
+
+    @classmethod
+    def written(cls, part: Dataset | DataTree, path: Path) -> Path:
+        """
+        Writes `part` to `path` through `netCDF4`, holding `lock`, on the
+        thread that calls it. A fetch calls it on the thread that imported
+        `netCDF4`, because netCDF-C turns HDF5's error report off only
+        on the thread importing it, so a file created on any other thread
+        prints HDF5's report of a failed check that netCDF-C then handles
+        itself.
+
+        Returns:
+            `path`, once the part is written.
+        """
+        with cls.lock:
+            part.to_netcdf(path, engine="netcdf4")
+
+        return path
 
 
 class Subset(Parts):
@@ -1533,9 +1598,8 @@ class Subset(Parts):
 
         The part keeps each variable `variables` names in every group,
         stored as the product stores it, on the window `windowed` finds,
-        compressed as the product's own files are, with deflate at level 4
-        and the byte shuffle. A pass with no such line is written holding
-        none, so a later fetch counts it as present.
+        with the encoding `encoded` gives each. A pass with no such line is
+        written holding none, so a later fetch counts it as present.
 
         Args:
             granule : The pass `whole` holds.
@@ -1546,16 +1610,17 @@ class Subset(Parts):
             The part, named for the pass's file after `part-`, in the
             directory the whole pass sat in.
         """
-        part       = whole.with_name(f"part-{granule.name}")
-        compressed = {"compression": "gzip", "compression_opts": 4, "shuffle": True}
         latitude, longitude = self.positions(whole)
 
-        with open_datatree(
-            whole,
-            decode_times   = False,
-            engine         = "h5netcdf",
-            mask_and_scale = False
-        ) as stored:
+        with (
+            self.lock,
+            open_datatree(
+                whole,
+                decode_times   = False,
+                engine         = "netcdf4",
+                mask_and_scale = False
+            ) as stored
+        ):
             window = self.windowed(
                 latitude,
                 longitude,
@@ -1575,16 +1640,12 @@ class Subset(Parts):
                 }
             ).load()
 
-        for node in kept.subtree:
-            for variable in node.variables.values():
-                variable.encoding = (
-                    compressed if variable.size and variable.dtype.kind in "fiu" else {}
-                )
+        for variable in (*node.variables.values() for node in kept.subtree):
+            variable.encoding = self.encoded(variable.dtype.kind)
 
-        kept.to_netcdf(part, engine="h5netcdf")
         whole.unlink()
 
-        return part
+        return self.written(kept, whole.with_name(f"part-{granule.name}"))
 
     def downloaded(
         self,
@@ -1640,11 +1701,11 @@ class Subset(Parts):
 
         The window within reach of a gauge is found once for each lookup
         `lookup` names, before any pass waiting on it is requested. Parts
-        are settled on processes, because h5py holds one lock per process
-        across every HDF5 call and would run cuts on threads one at a time.
-        The `.partial` directory is emptied before the first request and
-        removed after the last, and stopping partway cancels every pass not
-        yet started.
+        are settled on processes, because every read and write of a NetCDF
+        file in one process holds `lock`, which would run cuts on threads
+        one at a time. The `.partial` directory is emptied before the first
+        request and removed after the last, and stopping partway cancels
+        every pass not yet started.
 
         Args:
             cores    : The pool the parts are settled on.
@@ -1808,7 +1869,7 @@ class Subset(Parts):
         if not window.lines:
             return self.cut(granule, path)
 
-        with File(path, "r") as response:
+        with self.opened(path) as response:
             held = [response[f"{group}/time"].shape[0] for group in self.variant.groups]
 
         if mismatched := [count for count in held if count != len(window.lines)]:

@@ -76,12 +76,7 @@ def dashes(drawn: Element, *names: str) -> list[Path]:
     Reads each dash a drawing lays on its water in one of `names` as one
     closed contour.
     """
-    return [
-        contour for outline in outlines(
-            drawn,
-            *names
-        ) for contour in outline.path.contours
-    ]
+    return [*outline.path.contours for outline in outlines(drawn, *names)]
 
 
 def opacities(drawn: Element, name: str) -> list[float]:
@@ -689,7 +684,7 @@ def test_the_water_lies_alike_beneath_a_monogram_of_any_size(bar: Shape):
     )
 
     assert list(large) == list(small)
-    assert [side for box in large.values() for side in box] == approx(
+    assert [*box for box in large.values()] == approx(
         [3 * side for box in small.values() for side in box]
     )
 

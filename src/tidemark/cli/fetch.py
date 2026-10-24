@@ -7,11 +7,10 @@ task runs `tidemark fetch gnss`, and the `data:fetch:swot` task runs
 passes and, for `l3`, AVISO's Level 3 passes.
 """
 
-from collections.abc    import Callable, Iterator, Sized
-from concurrent.futures import Executor, Future
+from collections.abc    import Callable, Iterator
+from concurrent.futures import Future
 from contextlib         import suppress
 from cyclopts           import Parameter
-from dataclasses        import dataclass
 from datetime           import timedelta
 from functools          import cache, partial
 from math               import ceil
@@ -24,6 +23,7 @@ from sys                import stdin
 from typing             import Annotated
 
 from tidemark.cli.login          import logging_in
+from tidemark.cli.plans          import Planned
 from tidemark.cli.screen         import screen
 from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
 from tidemark.gauges.catalog     import Catalog
@@ -41,7 +41,7 @@ from tidemark.pipeline.config    import Level, Variant
 from tidemark.storage.releases   import Pack, Seeded
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
-from tidemark.swot.schemas       import Granule, Listing, Parts, Subset, Tally
+from tidemark.swot.schemas       import Listing, Subset
 
 ASKED_FROM = 1
 """
@@ -69,6 +69,52 @@ def awaited[T](
     except (ArrowInvalid, RequestException) as error:
         failed[station] = error
         return None
+
+
+def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
+    """
+    Asks at the terminal whether to fetch what `planned` lacks, below a
+    notice naming each file's passes, size, and time, wherever the whole
+    comes to `ASKED_FROM` gigabytes or more and `yes` is not set.
+
+    Returns:
+        `None` to go on, 1 where no terminal is attached to ask at or
+        nothing answers the prompt, or 0 where the answer is no.
+    """
+    gigabytes = sum(plan.gigabytes for plan in planned)
+
+    if yes or gigabytes < ASKED_FROM:
+        return None
+
+    shown.noted(plan.notice for plan in planned if plan.absent)
+    duration = timedelta(seconds=round(sum(plan.seconds for plan in planned)))
+
+    if stdin.isatty():
+        with suppress(EOFError):
+            return None if Confirm.ask(
+                Text(
+                    f"Fetch about {gigabytes:.1f} GB over at least {duration} into "
+                    f"{relative(Store().root)}?"
+                ),
+                console = shown.console,
+                default = False
+            ) else 0
+
+    shown.errors.print(
+        Failure(
+            item    = f"{gigabytes:.1f} GB",
+            link    = documented("data/swot#the-local-machine"),
+            problem = "to fetch with no answer at a terminal to confirm it",
+            remedy  = " ".join(
+                [
+                    "mise run data:fetch:swot",
+                    *dict.fromkeys(plan.level for plan in planned),
+                    "--yes"
+                ]
+            )
+        )
+    )
+    return 1
 
 
 def downloaded(
@@ -424,151 +470,114 @@ def gnss(*, refresh: bool = False) -> int:
     )
 
 
-@dataclass(frozen=True, kw_only=True)
-class Planned:
+def level2(
+    shown   : Screen,
+    threads : int | None,
+    variant : Variant | None = None
+) -> Iterator[Planned | Failure]:
     """
-    One file of one level a fetch has listed, holding the passes it lacks
-    and what fetching them takes, which `fetched` reads to fetch them.
-    """
+    Lists every pass of PO.DAAC's SWOT Level 2 product within reach of a
+    gauge in each file `Subset.kept` names for `variant`, which `swot` runs
+    for `l2`, each under a bar on `shown`, seeding each file from the newest
+    release carrying its tar first, as `Parts.seeded` sets out, and printing
+    the line the seed prints.
 
-    absent: list[Granule] | list[AvisoPass]
+    Yields:
+        The plan of each file, or the failure naming a file Earthdata lists
+        no pass of, where each plan logs in to NASA Earthdata at most once
+        across both.
     """
-    The listed passes the file's directory holds no part of yet.
-    """
-
-    level: Level
-    """
-    The level the file belongs to, which a fetch names to request it again.
-    """
-
-    listing: Sized
-    """
-    Every pass the search or the catalog listed.
-    """
-
-    login: Callable[[], None] | None
-    """
-    The login a request of the file needs, which `fetched` runs once before
-    the first, or `None` where the record's own session carries it.
-    """
-
-    subset: Parts
-    """
-    The manifest of the file's fetch.
-    """
-
-    threads: int | None
-    """
-    The most requests in flight at once, or `None` for one for each pass.
-    """
-
-    @property
-    def gigabytes(self) -> float:
+    @cache
+    def login():
         """
-        Estimates the gigabytes fetching the missing parts downloads, at the
-        size per request `pace` gives.
+        Logs in to NASA Earthdata once for every file, printing the line a
+        login typed at the prompt prints.
         """
-        return len(self.absent) * self.subset.pace[0] / 1000
+        with logging_in(EarthdataLogin, shown) as earthdata:
+            if line := earthdata.obtained():
+                shown.console.print(line)
 
-    @property
-    def notice(self) -> Notice:
-        """
-        Names the passes the file lacks and what fetching them takes, as the
-        notice `declined` prints before it asks.
-        """
-        duration = timedelta(seconds=round(self.seconds))
+    for subset in Subset.kept(variant=variant):
+        with shown.waiting("Listing"):
+            listing = Listing.searched(subset)
 
-        return Notice(
-            item   = self.subset.kind,
-            reason = (
-                f"{Unit.PASS.amount(len(self.absent))} to fetch, about "
-                f"{self.gigabytes:.1f} GB, at least {duration} at {self.width:,} "
-                "requests at once"
+        if not listing:
+            yield Failure(
+                item    = subset.kind,
+                link    = documented("methods/graph#every-setting-declared-once"),
+                problem = f"NASA Earthdata lists no pass {subset.reach.over}",
+                remedy  = "set collection-short-name under [tool.tidemark]"
             )
+            continue
+
+        seeding(partial(subset.seeded, listing), shown)
+
+        yield Planned(
+            absent  = subset.absent(listing),
+            level   = Level.L2,
+            listing = listing,
+            login   = login,
+            subset  = subset,
+            threads = threads
         )
 
-    @property
-    def seconds(self) -> float:
-        """
-        Estimates the fewest seconds the missing parts take to fetch, at the
-        time per part `pace` gives, with every request in flight taking as
-        long as one alone does, so a connection too slow to carry them all
-        at that pace takes longer.
-        """
-        return len(self.absent) * self.subset.pace[1] / self.width
 
-    @property
-    def width(self) -> int:
-        """
-        Counts the requests in flight at once, `threads` or one for each
-        missing pass where `threads` is `None`, and never more than the
-        passes missing nor fewer than one.
-        """
-        return min(self.threads or len(self.absent), len(self.absent)) or 1
+def level3(shown: Screen, threads: int | None) -> Iterator[Planned | Failure]:
+    """
+    Lists every pass of AVISO's SWOT Level 3 Unsmoothed product on a track
+    whose swath covers a gauge, which `swot` runs for `l3`, under a bar on
+    `shown`, seeding the passes the directory lacks from the newest release
+    carrying their tar first, as `Parts.seeded` sets out, and printing the
+    line the seed prints, to be fetched `threads` requests at once, or one
+    for each pass where `threads` is `None`.
 
-    def fetched(self, cores: Executor, shown: Screen) -> Failure | None:
-        """
-        Fetches every pass the file lacks into its directory under a bar
-        on `shown`, settling each Level 2 part on the worker processes
-        `cores` holds, where `Parts.prepare` first empties a directory whose
-        manifest records another fetch. It then writes the file's samples
-        table from every part the directory holds on those processes and
-        closes on the file's ledger.
+    Yields:
+        The plan of the file, or the failure naming a catalog that lists no
+        pass or does not answer.
 
-        Returns:
-            The failure naming how many passes failed to fetch, or `None`
-            where every pass fetched.
-        """
-        subset = self.subset
+    Raises:
+        SystemExit: With status 1, once the line naming the missing login
+                    is printed, where a pass is still missing after the seed
+                    and no AVISO+ login is saved.
+    """
+    subset = AvisoSubset.over()
 
-        if self.absent and self.login is not None:
-            self.login()
-
-        subset.prepare()
-
-        failed = [
-            found
-            for found, error in shown.track(
-                subset.fetched(cores, self.absent, self.threads)
-                if isinstance(subset, Subset)
-                else subset.fetched(self.absent, self.threads),
-                total = len(self.absent),
-                unit  = Unit.PASS,
-                word  = "Fetching"
-            )
-            if error is not None
-        ]
-
-        subset.prune(self.listing)
-
-        if not subset.passes:
-            return self.unfetched(len(self.absent))
-
-        with shown.waiting("Writing"):
-            tally = Tally.counted(
-                absent  = self.absent,
-                failed  = failed,
-                listing = self.listing,
-                samples = subset.write(cores),
-                subset  = subset
-            )
-
-        shown.closed(sheet=tally.ledger, where=subset.directory, word="Fetched")
-
-        return self.unfetched(tally.failed) if tally.failed else None
-
-    def unfetched(self, passes: int) -> Failure:
-        """
-        Writes the failure the fetch closes on where `passes` of the file's
-        passes failed to fetch, which a fetch of the file's level requests
-        again.
-        """
-        return Failure(
-            item    = self.subset.kind,
-            link    = documented("reproduce/commands#tidemark-fetch-swot"),
-            problem = f"{Unit.PASS.amount(passes)} failed to fetch",
-            remedy  = f"mise run data:fetch:swot {self.level}"
+    try:
+        with shown.waiting("Listing"):
+            listing = AvisoPass.listed(tracks())
+    except RequestException as error:
+        yield Failure(
+            item    = subset.kind,
+            link    = documented("data/swot#fetching-level-3-passes"),
+            problem = f"AVISO's catalog could not be read ({type(error).__name__})",
+            remedy  = f"mise run data:fetch:swot {Level.L3}"
         )
+        return
+
+    if not listing:
+        yield Failure(
+            item    = subset.kind,
+            link    = documented("methods/schedule"),
+            problem =
+                "AVISO's catalog lists no pass on a track the pass schedule covers",
+            remedy = "mise run data:schedule"
+        )
+        return
+
+    seeding(partial(subset.seeded, listing), shown)
+
+    if (absent := subset.absent(listing)) and AvisoLogin.saved() is None:
+        with logging_in(AvisoLogin, shown) as login:
+            raise login.refused(f"{login.missing()}.")
+
+    yield Planned(
+        absent  = absent,
+        level   = Level.L3,
+        listing = listing,
+        login   = None,
+        subset  = subset,
+        threads = threads
+    )
 
 
 def seeding(seed: Callable[[], Seeded | None], shown: Screen):
@@ -748,12 +757,7 @@ def swot(
         list,
         partition(
             lambda plan: isinstance(plan, Planned),
-            [
-                plan
-                for level in Level
-                if level in named
-                for plan in listings[level](shown, threads)
-            ]
+            [*listings[level](shown, threads) for level in Level if level in named]
         )
     )
 
@@ -780,159 +784,3 @@ def swot(
         shown.errors.print(*failed)
 
     return 1 if refused or failed else 0
-
-
-def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
-    """
-    Asks at the terminal whether to fetch what `planned` lacks, below a
-    notice naming each file's passes, size, and time, wherever the whole
-    comes to `ASKED_FROM` gigabytes or more and `yes` is not set.
-
-    Returns:
-        `None` to go on, 1 where no terminal is attached to ask at or
-        nothing answers the prompt, or 0 where the answer is no.
-    """
-    gigabytes = sum(plan.gigabytes for plan in planned)
-
-    if yes or gigabytes < ASKED_FROM:
-        return None
-
-    shown.noted(plan.notice for plan in planned if plan.absent)
-    duration = timedelta(seconds=round(sum(plan.seconds for plan in planned)))
-
-    if stdin.isatty():
-        with suppress(EOFError):
-            return None if Confirm.ask(
-                Text(
-                    f"Fetch about {gigabytes:.1f} GB over at least {duration} into "
-                    f"{relative(Store().root)}?"
-                ),
-                console = shown.console,
-                default = False
-            ) else 0
-
-    shown.errors.print(
-        Failure(
-            item    = f"{gigabytes:.1f} GB",
-            link    = documented("data/swot#the-local-machine"),
-            problem = "to fetch with no answer at a terminal to confirm it",
-            remedy  = " ".join(
-                [
-                    "mise run data:fetch:swot",
-                    *dict.fromkeys(plan.level for plan in planned),
-                    "--yes"
-                ]
-            )
-        )
-    )
-    return 1
-
-
-def level2(
-    shown   : Screen,
-    threads : int | None,
-    variant : Variant | None = None
-) -> Iterator[Planned | Failure]:
-    """
-    Lists every pass of PO.DAAC's SWOT Level 2 product within reach of a
-    gauge in each file `Subset.kept` names for `variant`, which `swot` runs
-    for `l2`, each under a bar on `shown`, seeding each file from the newest
-    release carrying its tar first, as `Parts.seeded` sets out, and printing
-    the line the seed prints.
-
-    Yields:
-        The plan of each file, or the failure naming a file Earthdata lists
-        no pass of, where each plan logs in to NASA Earthdata at most once
-        across both.
-    """
-    @cache
-    def login():
-        """
-        Logs in to NASA Earthdata once for every file, printing the line a
-        login typed at the prompt prints.
-        """
-        with logging_in(EarthdataLogin, shown) as earthdata:
-            if line := earthdata.obtained():
-                shown.console.print(line)
-
-    for subset in Subset.kept(variant=variant):
-        with shown.waiting("Listing"):
-            listing = Listing.searched(subset)
-
-        if not listing:
-            yield Failure(
-                item    = subset.kind,
-                link    = documented("methods/graph#every-setting-declared-once"),
-                problem = f"NASA Earthdata lists no pass {subset.reach.over}",
-                remedy  = "set collection-short-name under [tool.tidemark]"
-            )
-            continue
-
-        seeding(partial(subset.seeded, listing), shown)
-
-        yield Planned(
-            absent  = subset.absent(listing),
-            level   = Level.L2,
-            listing = listing,
-            login   = login,
-            subset  = subset,
-            threads = threads
-        )
-
-
-def level3(shown: Screen, threads: int | None) -> Iterator[Planned | Failure]:
-    """
-    Lists every pass of AVISO's SWOT Level 3 Unsmoothed product on a track
-    whose swath covers a gauge, which `swot` runs for `l3`, under a bar on
-    `shown`, seeding the passes the directory lacks from the newest release
-    carrying their tar first, as `Parts.seeded` sets out, and printing the
-    line the seed prints, to be fetched `threads` requests at once, or one
-    for each pass where `threads` is `None`.
-
-    Yields:
-        The plan of the file, or the failure naming a catalog that lists no
-        pass or does not answer.
-
-    Raises:
-        SystemExit: With status 1, once the line naming the missing login
-                    is printed, where a pass is still missing after the seed
-                    and no AVISO+ login is saved.
-    """
-    subset = AvisoSubset.over()
-
-    try:
-        with shown.waiting("Listing"):
-            listing = AvisoPass.listed(tracks())
-    except RequestException as error:
-        yield Failure(
-            item    = subset.kind,
-            link    = documented("data/swot#fetching-level-3-passes"),
-            problem = f"AVISO's catalog could not be read ({type(error).__name__})",
-            remedy  = f"mise run data:fetch:swot {Level.L3}"
-        )
-        return
-
-    if not listing:
-        yield Failure(
-            item    = subset.kind,
-            link    = documented("methods/schedule"),
-            problem =
-                "AVISO's catalog lists no pass on a track the pass schedule covers",
-            remedy = "mise run data:schedule"
-        )
-        return
-
-    seeding(partial(subset.seeded, listing), shown)
-
-    if (absent := subset.absent(listing)) and AvisoLogin.saved() is None:
-        with logging_in(AvisoLogin, shown) as login:
-            raise login.refused(f"{login.missing()}.")
-
-    yield Planned(
-        absent  = absent,
-        level   = Level.L3,
-        listing = listing,
-        login   = None,
-        subset  = subset,
-        threads = threads
-    )

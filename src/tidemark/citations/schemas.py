@@ -97,7 +97,7 @@ class Bibliography(BaseModel, extra="forbid", frozen=True):
 
     file: ClassVar[Path] = Path("docs", "references.bib")
 
-    studies: dict[str, Study]
+    studies: frozendict[str, Study]
 
     @property
     def listed(self) -> list[dict[str, str]]:

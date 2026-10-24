@@ -10,7 +10,6 @@ This file is the operational reference for *Tidemark*'s visual identity, holding
 | Body | Literata, which shares Young Serif's large x-height and low contrast at text weight and carries optical sizes and a weight axis, so heading and paragraph read as one family, picked over Gelasio and Bitter | Settled |
 | Code | JetBrains Mono | Settled |
 | Formulas and the letters *h*, *d*, and *z* | KaTeX's math italic, `KaTeX_Math`, which `MATH` in `lib/shared/identity/faces.ts` names, for every formula and for each length's letter in a drawing, among words, and in the sum, each letter in its length's color, with Georgia behind it where the committed drawings show on GitHub | Settled |
-| Figures | Young Serif for titles, Literata for axis labels and legends, and JetBrains Mono for tick values, the three shipped with the package per `.claude/docs/plotting.md` | Settled |
 
 ## Logo
 
@@ -110,7 +109,7 @@ Every label takes its hex from the palette, whether a hue, a neutral, a ramp ste
 
 ### Categorical-Viz Order
 
-`series` on `Palette.shipped()` in `tidemark.identity.schemas` declares the order bar charts, gauge series, and map layers take their colors in, and the chart theme takes each hue in turn through `Palette.series_hexes`. The sequence opens on the primary and the secondary and closes on Heath, the docs label's pink, which gives the seventh section of the site its card, and the state colors (*Eureka, Apricot*) are excluded from it.
+`series` on `Palette.shipped()` in `tidemark.identity.schemas` declares the order bar charts, gauge series, and map layers take their colors in. The sequence opens on the primary and the secondary and closes on Heath, the docs label's pink, which gives the seventh section of the site its card, and the state colors (*Eureka, Apricot*) are excluded from it.
 
 ### The Terminal
 
@@ -125,7 +124,7 @@ On a terminal 60 columns wide or wider, a ledger keeps each name and each count 
 
 ## Declared Values
 
-Beside the palette, `Values.shipped()` in `tidemark.identity.values` declares every other value the site and the charts read, meaning the type sizes, the spacing steps, the radii, the stroke weights, and the leadings, the surfaces a frame and a raised card draw, the glide with every duration and pause, the size KaTeX sets a formula at and each type size that shrinks with its box, and the shape language's dashes and tints, the weight each mark a drawing and a chart share is stroked at, `grown`, how much a reached gauge grows, and `half`, how much of the water a half swath covers. Each step of a scale is named for the value it holds, so a utility reads as the size it sets (*`text-27`, `gap-12`, `stroke-1.75`*), and `docs:render` writes every value as a `--tm-*` custom property beside the theme Tailwind builds its utilities from. A literal a legacy sheet still carries stays under the Stylelint baseline until the widget around it moves onto utilities, whereas `site:lint` refuses a new one in a sheet, a shorthand's parts among them, `site:proof` refuses one in the built stylesheet or a style a page sets, and the site's suite refuses one in a sheet a module writes or a committed drawing.
+Beside the palette, `Values.shipped()` in `tidemark.identity.values` declares every other value the site reads, meaning the type sizes, the spacing steps, the radii, the stroke weights, and the leadings, the surfaces a frame and a raised card draw, the glide with every duration and pause, the size KaTeX sets a formula at and each type size that shrinks with its box, and the shape language's dashes and tints, the weight each mark a drawing draws is stroked at, `grown`, how much a reached gauge grows, and `half`, how much of the water a half swath covers. Each step of a scale is named for the value it holds, so a utility reads as the size it sets (*`text-27`, `gap-12`, `stroke-1.75`*), and `docs:render` writes every value as a `--tm-*` custom property beside the theme Tailwind builds its utilities from. A literal a legacy sheet still carries stays under the Stylelint baseline until the widget around it moves onto utilities, whereas `site:lint` refuses a new one in a sheet, a shorthand's parts among them, `site:proof` refuses one in the built stylesheet or a style a page sets, and the site's suite refuses one in a sheet a module writes or a committed drawing.
 
 ## Tagline and Byline
 
@@ -141,7 +140,7 @@ A field scientist's notebook typeset with care, plain about what the data show, 
 
 ## The Tide Recorder
 
-Every schematic drawing the site carries is in one style, named for the instrument a tide gauge used to be, a pen resting on a drum of paper. A drawing states an idea the prose cannot, and it is never data, so a figure carrying a measured result adopts the same chrome through `plotting.md` rather than the other way round.
+Every schematic drawing the site carries is in one style, named for the instrument a tide gauge used to be, a pen resting on a drum of paper. A drawing states an idea the prose cannot, and it is never data.
 
 ### The Style Itself
 
@@ -200,7 +199,7 @@ The modules under `docs/.vitepress/lib/shared/` hold what the site computes apar
 ## Settled Decisions
 
 - The repository's `docs/` stays plain Markdown written to publish as-is, which VitePress renders into the Pages site through the `site:build` task, and the palette above reaches the default theme through `docs/.vitepress/theme/styles/tokens.css`, per `.claude/docs/docs-site.md` → The Theme
-- The tagline is settled, and the glyph treatment and the standalone mark are settled by the monogram. The site loads the faces through their Fontsource packages, which `Faces` in `tidemark.figures.theme` names beside the entries `docs/.vitepress/lib/shared/identity/faces.ts` imports, and **[Identity](https://tidemark.fyi/identity/)** records the wordmark's construction
+- The tagline is settled, and the glyph treatment and the standalone mark are settled by the monogram. The site loads the faces through their Fontsource packages, which `Faces` in `tidemark.identity.values` names beside the entries `docs/.vitepress/lib/shared/identity/faces.ts` imports, and **[Identity](https://tidemark.fyi/identity/)** records the wordmark's construction
 - The sand settled as Cashmere `#e3c3a3`, picked over Whiskey and its other neighbors, and the user then named it the secondary, so its token is `secondary` and Celadon's is `success`, with the README carrying no tagline beneath the title by the same decision
 - Celadon and Monte Carlo read as too close for the user, sitting 4 apart in OKLab, so Monte Carlo gave way to Seacaller `#4b8488`, which is Monte Carlo taken 28% toward black and 20° toward cyan and named Seacaller, one word at the user's ask, for the nearest entry in the color.pizza list, Sea Caller `#45868b` at a distance of 1.25, once the Name That Color match Smalt Blue read as flat, putting the pair 21 apart with Celadon untouched
 - Heath `#c08597`, the `🐚 docs` label's pink, joined the chart series as its seventh hue, picked by the user over Moss `#88a36a` and Mulberry `#965971`. It reads at 5.84:1 on Near Black and sits 11.9 apart in OKLab, scaled by 100, from its nearest series hue, Ube, where the six before it sit at least 11.1 apart, and its nearest series hue sits 9.3, 5.3, and 12.2 apart under the deutan, protan, and tritan simulations of Machado, Oliveira, and Fernandes (2009), against the six's own closest pairs at 7.3, 2.6, and 4.7

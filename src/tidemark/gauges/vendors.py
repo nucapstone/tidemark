@@ -47,32 +47,34 @@ class Vendor(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     @staticmethod
     @cache
-    def known() -> dict[str, Vendor]:
+    def known() -> frozendict[str, Vendor]:
         """
         Declares each maker and operator the station catalog keeps gauges
         from, keyed by its prefix.
         """
-        return {
-            vendor.prefix: vendor
-            for vendor in (
-                Vendor(
-                    address = "https://www.brown.edu/",
-                    anchor  = False,
-                    name    = "Brown University",
-                    prefix  = "brown"
-                ),
-                Vendor(anchor=False, name="Greenstream", prefix="greenstream"),
-                Vendor(
-                    address = "https://www.hohonu.io/",
-                    anchor  = False,
-                    name    = "Hohonu",
-                    prefix  = "hohonu"
-                ),
-                Vendor(
-                    address = "https://www.usgs.gov/",
-                    anchor  = True,
-                    name    = "USGS",
-                    prefix  = "usgs"
+        return frozendict(
+            {
+                vendor.prefix: vendor
+                for vendor in (
+                    Vendor(
+                        address = "https://www.brown.edu/",
+                        anchor  = False,
+                        name    = "Brown University",
+                        prefix  = "brown"
+                    ),
+                    Vendor(anchor=False, name="Greenstream", prefix="greenstream"),
+                    Vendor(
+                        address = "https://www.hohonu.io/",
+                        anchor  = False,
+                        name    = "Hohonu",
+                        prefix  = "hohonu"
+                    ),
+                    Vendor(
+                        address = "https://www.usgs.gov/",
+                        anchor  = True,
+                        name    = "USGS",
+                        prefix  = "usgs"
+                    )
                 )
-            )
-        }
+            }
+        )

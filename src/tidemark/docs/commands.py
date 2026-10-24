@@ -90,7 +90,7 @@ class CommandOption(
     Whether the option is read by its position rather than by its name.
     """
 
-    readings: dict[str, str]
+    readings: frozendict[str, str]
     """
     What each value in `choices` means, where the type the option reads
     states a meaning for each of its members, and nothing otherwise.

@@ -64,7 +64,7 @@ So a definition in a new position is checked against an annotation change before
 
 | **Key** | **Value** | **Effect** |
 |---|---|---|
-| `[tool.prose].target-version` | `"3.14"` | The version-gated rewrites (*`modernize-annotations`, `prefer-fstring`, `prune-inert-imports`*) run rather than sit idle |
+| `[tool.prose].target-version` | `"3.15"` | The version-gated rewrites (*`modernize-annotations`, `prefer-fstring`, `prune-inert-imports`*) run rather than sit idle |
 | `[tool.prose.imports].first-party` | `["drafts", "hooks", "tidemark"]` | An import from the package's own modules, or from the flat packages under `.claude/`, lands in the local-package group beneath the external `from` imports |
 
 Everything else runs at its default, including the 88-character code budget and the 76-character docstring-prose budget. Before adding an entry, measure what the default does to the file with a diff, since most of what looks like it needs an override turns out to be harmless or advisory-only.
@@ -81,12 +81,13 @@ src/tidemark/
 ├── cli/            The cyclopts App and one module per subcommand
 ├── credentials/    The login to each service a fetch reads from and the ~/.netrc entry it saves
 ├── docs/           The kinds of file docs:render writes and the tables it builds from the repository's declarations
-├── figures/        The chart theme and the figure builders
 ├── gauges/         Station catalog, gauge series, NOAA stations
 ├── geodesy/        The datums CO-OPS names and the distances on the sphere
 ├── identity/       The palette, declared once for the figures and the site alike
 ├── pipeline/       The typed config, the Hamilton driver and the Parquet adapters it registers, and the record of each run
 ├── repo/           The checks repo:audit runs and the checkout they read
+├── startup/        The entry point setting how every interpreter of the environment
+│                   loads its imports
 ├── storage/        The data/ directory per source, the manifest each fetch writes, and the
 │                   release a fetch seeds from
 └── swot/           SWOT product search, download, pass geometry, pixel selection
@@ -100,10 +101,12 @@ src/tidemark/
 - **`exceptions.py` holds each exception a subpackage raises.** It sits beside the code that raises it, one module per subpackage that raises a custom exception, and no exception there derives from another subpackage's, so `Refused` and `Unsaved` live in `tidemark.credentials.exceptions`, `Unserved` in `tidemark.swot.exceptions`, and `Unphrased` in `tidemark.pipeline.exceptions`
 - **`frames.py` holds the pandera schema for each table the subpackage writes.** It sits beside `schemas.py` rather than inside it, since a frame schema carries no `from_*` constructor and owns a nested `Config`, and keeping them apart also stops pandera's `Field` and `DataFrame` colliding with Pydantic's and polars's
 - No empty directory, so each subpackage above lands with its first module
-- No `__init__.py`, because Python 3.14 resolves `tidemark` and each subpackage as a namespace package, the one exception being a package that must itself be an object at import time, which is why `cli/__init__.py` exists to hold the `App` the entry point names
+- No `__init__.py`, because Python resolves `tidemark` and each subpackage as a namespace package, the one exception being a package that must itself be an object at import time, which is why `cli/__init__.py` exists to hold the `App` the entry point names
 - A subpackage per subject holds the steps for that subject, where a function two subjects use lives in the one that owns the data it reads and a function used by exactly one stays private to it
 - **A fetch is a task rather than a function's side effect.** The first fetch lands a task under `.mise/tasks/data/` that downloads a granule or a gauge series into `data/`, and a function reads a file that task already produced
 - **Imports go at the top.** The formatter groups and aligns them, with the package's own modules in their own group beneath the external ones, and a module imports a sibling by its package path (*`from tidemark.geodesy import to_navd88`*)
+- **The runner's scripts keep to 3.14.** `cut.py` and `prune.py` under `.mise/tasks/gha/`, and the `task_io.py` they import, run on the `python3` that `ubuntu-26.04` carries, which is 3.14, so they take none of the 3.15 forms this guide sets, meaning a `frozendict`, unpacking in a comprehension, and `TypeForm`, per `ci.md`
+- **An import loads where a line first reads it.** `start` in `tidemark.startup.imports`, the entry point the wheel installs as `tidemark.start`, sets Python's global mode `all` beside the filter `lazily`, so every import at the top of a module binds its name at once and loads the module once a line reads that name. The one exception is an import that a module of a package `EAGER` names makes, which loads as it runs, since each of those packages raises once its own imports load lazily, per `ci.md` → Lifting the Pins. A module therefore marks no import `lazy` and keeps no `if TYPE_CHECKING:` block, a command imports only the modules it runs, and `tidemark --help` imports none of the analysis stack. An import made for what it does as it runs is an explicit call where that effect is needed, since a lazy import whose name no line reads never loads, so `tidemark.gauges.frames` calls `import_module("pandera.backends.base.builtin_checks")`, the import that registers pandera's built-in checks, and a fetch writing AVISO parts calls `import_module("netCDF4")` on the thread writing them, the one thread netCDF-C turns HDF5's error report off on
 - **An import keeps its own name.** An `as` alias earns its place only where the bare name would collide with another import, with a name the module defines, or with a builtin it would shadow (*`from polars import DataFrame as Frame` beside pandera's `DataFrame`, `from tomllib import loads as from_toml` beside `json`'s `loads`*), and a builtin the library would shadow is better left unimported in favor of the library's own method (*`col("seen").len()` rather than polars' `len`*)
 - **Tests live under `tests/`.** One module lands per subpackage as it gains functions, per `testing.md`
 - **No notebook enters the repository.** Prototyping happens in a scratch file under a `mktemp -d` directory, and the answer lands as a function under `src/tidemark/`
@@ -112,7 +115,7 @@ src/tidemark/
 
 ## The Command Line
 
-The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the `App` the entry point in `pyproject.toml` points at. Each subcommand is a plain function in its own module under `cli/`, carrying no decorator, and the `App` registers it by calling the decorator as a function (*`app.command(catalog)`*), so a subcommand module imports nothing from the app and stays importable on its own.
+The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the `App` the entry point in `pyproject.toml` points at. Each subcommand is a plain function in its own module under `cli/`, carrying no decorator, and the `App` registers it by calling the decorator as a function (*`app.command(catalog)`*), so a subcommand module imports nothing from the app and stays importable on its own. A command group is registered as an `App` of its own and reached by its name (*`app["fetch"].command(gauges)`*) rather than bound to a module-level name, since loading the submodule `tidemark.cli.fetch` sets the package's `fetch` attribute to that module
 
 | **Rule** | **Detail** |
 |---|---|
@@ -190,6 +193,8 @@ Type hints go on every function in the package, and the `signature-annotations` 
 | An instant or a duration | The standard library's `datetime` and `timedelta`, which polars reads into a `Datetime` column and hands back out of one |
 | A parameter a function only iterates or measures | The `collections.abc` protocol it actually uses (*`Iterable`, `Collection`, `Mapping`*) rather than `list` or `dict`, so a caller may hand it a set, a `dict_items` view, or a generator |
 | What a classmethod constructor returns | `Self`, so a subclass inherits the annotation rather than being annotated with the base class |
+| A mapping field of a frozen model, or a mapping a `functools.cache` function returns | The built-in `frozendict[K, V]`, so nothing mutates what the record or the cache hands out, except a mapping `yaml.safe_dump` writes, which PyYAML rejects |
+| A parameter taking a type expression as its value | `TypeForm[...]` (*`Promises.promised`*), which names a type expression rather than an instance of the type |
 | A constraint repeated across fields | One named alias (*`type Meters = Annotated[int, Field(ge=0)]`*), which Pydantic resolves through a PEP 695 alias, so the bound is declared once |
 | An object supplied by a dependency | A `Protocol` naming the attributes the code reads, declared where it is consumed, so the real object and a test double satisfy one contract |
 
@@ -208,7 +213,7 @@ The choice among the record kinds follows what the data is rather than taste, an
 | A `StrEnum` or `IntEnum` | The values are a closed set, `StrEnum` with `auto()` where the member's lowercase name is the wire value and `IntEnum` where the source publishes numeric codes | A data source directory, a QARTOD flag |
 
 - A Pydantic model expresses a per-field rule as a constraint or a field validator, and a rule reading more than one field as a model validator running after construction, since a field validator cannot see its siblings
-- A field holding a library's own type, such as a rich `Console`, a pandera `DataFrameSchema`, or a matplotlib `Path`, takes `InstanceOf[T]`, which Pydantic checks through `isinstance` and keeps as the very object given, so the model needs no `arbitrary_types_allowed`. `model_json_schema()` raises on such a field, so a record whose schema reaches a page gives the field a `WithJsonSchema` as well
+- A field holding a library's own type, such as a rich `Console`, a pandera `DataFrameSchema`, or a `threading` `Condition`, takes `InstanceOf[T]`, which Pydantic checks through `isinstance` and keeps as the very object given, so the model needs no `arbitrary_types_allowed`. `model_json_schema()` raises on such a field, so a record whose schema reaches a page gives the field a `WithJsonSchema` as well
 - Validation that must report rather than raise runs inside a `try`, through a `TypeAdapter` over the rows alone or through a model's `model_validate` where a model declares the shape the file wraps them in, so a malformed row becomes a finding instead of ending the run
 
 The hook package under `.claude/hooks/` meets the last of those conditions, because Claude Code starts it in a fresh interpreter on every hook event, where importing Pydantic would cost more than the hook's own work. Its records are therefore frozen dataclasses, and the two read at a boundary validate by hand what the hooks rely on, with `Request.parsed` rejecting a payload field of the wrong type and `Advice.parsed` rejecting a key `advice.toml` adds or leaves out.
@@ -247,6 +252,7 @@ Every comment and docstring rule lives at `code-comments.md`, and after a change
 
 | **Construct** | **Reach for It When** | **Skip It When** |
 |---|---|---|
+| Unpacking in a comprehension | A comprehension or `chain.from_iterable` flattens nested iterables, which `[*holder.files for holder in holding]` writes as one clause | The items are transformed as they are flattened, where a second `for` clause reads better |
 | A comprehension | A `for` loop builds a collection | It carries more than two clauses or wraps across lines, where a named loop reads better |
 | Method chaining | A polars expression chain stays linear, broken across lines with leading dots | A step would be opaque without a name |
 | The walrus | Folding an assignment into a condition removes a redundant line | It obscures intent |
@@ -283,7 +289,7 @@ Verify every call named below against the installed version rather than from mem
 
 | **Library** | **Reads** | **Conventions** |
 |---|---|---|
-| xarray | *A SWOT granule, a NetCDF file `xr.open_dataset` reads lazily through the `h5netcdf` engine* | Select the variables and dimension slices needed before pulling values into memory, keep the coordinate variables the product ships (*latitude, longitude, time*) beside any height extracted, carry the product's quality flags through the selection, open a grouped product with `group=`. A file that has to decode to exactly the values the product stored is opened with `mask_and_scale=False` and `decode_times=False`, so each value stays the whole number the product wrote beside the scale and the fill value that decode it. A read needing a few of the many variables a file holds goes through `h5netcdf.File` and `xarray.decode_cf`, because `open_dataset` prepares every variable the file holds before reading any, and work calling into HDF5 on many files at once runs on a pool of processes rather than threads, because h5py holds one lock for the whole of a Python process while it runs |
+| xarray | *A SWOT granule, a NetCDF file `xr.open_dataset` reads lazily through the `netcdf4` engine* | Select the variables and dimension slices needed before pulling values into memory, keep the coordinate variables the product ships (*latitude, longitude, time*) beside any height extracted, carry the product's quality flags through the selection, open a grouped product with `group=`. A file that has to decode to exactly the values the product stored is opened with `mask_and_scale=False` and `decode_times=False`, so each value stays the whole number the product wrote beside the scale and the fill value that decode it. A read needing a few of the many variables a file holds goes through `Parts.opened` and `xarray.decode_cf`, because `open_dataset` prepares every variable the file holds before reading any. Every read and write of a NetCDF file holds `Parts.lock`, because netCDF-C is not thread-safe, so work reading or writing many files at once runs on a pool of processes rather than threads, and a file is created only on the thread that imported `netCDF4`, since netCDF-C turns HDF5's error report off on that thread alone |
 | polars | *A gauge series, water levels in meters above a datum* | Hold it in a `pl.DataFrame` carrying a UTC `Datetime` column beside the height, with `load_series` returning one shape whatever gauge it read |
 | earthaccess | *The granule listing, the files it names, and the Earthdata login* | `earthaccess.login()` reads the environment, then `~/.netrc`, and prompts otherwise, `earthaccess.search_data` takes a collection's short name and version, a granule name pattern, and a bounding box and returns the listing, `earthaccess.download` takes the addresses that listing names and writes each file under a temporary name before renaming it, on as many threads as it is given and trying each file up to three times, and `Auth.get_session` on the login `earthaccess.login` holds builds a session sending its token as a bearer token, which each thread's requests to PO.DAAC's OPeNDAP service go through |
 | erddapy | *Gauge series from the NERACOOS ERDDAP* | `erddapy.ERDDAP` takes the server and a protocol, then a dataset id, a variable list, and constraints, and with `parquet` as the response the server returns a typed Parquet file the loader caches as it arrived and reads back with `pl.read_parquet`, since erddapy itself offers `.to_pandas()` and `.to_xarray()` and no polars reader |
@@ -311,12 +317,6 @@ sampled = rng.choice(passes, size=n, replace=False)
 ```
 
 The repository-level rules live at `reproducibility.md`, and the test suite's shape at `testing.md`.
-
----
-
-## Plot Style
-
-Every plotting convention, from the choice of seaborn over raw matplotlib to the save path under `docs/pages/figures/`, lives at `plotting.md`.
 
 ---
 

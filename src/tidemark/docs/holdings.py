@@ -147,9 +147,11 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         Builds the region of `page` setting out the codes a QARTOD column of
         the table holds, or none where the table carries no such column.
         """
-        return [Region(name=self.flagged, page=page, rendered=lambda: self.coded)] if (
-            self.codes
-        ) else []
+        return (
+            [Region(name=self.flagged, page=page, rendered=lambda: self.coded)]
+            if self.codes
+            else []
+        )
 
     def region(self, joined: dict[str, str], name: str, page: Path) -> Region:
         """
@@ -315,7 +317,7 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The task that fetches or builds the data.
     """
 
-    derived: dict[str, Kept] = {}
+    derived: frozendict[str, Kept] = frozendict()
     """
     Each table a step derives from the data on every run without keeping
     it, under the name of the region of the data's page that lists its
@@ -429,7 +431,7 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 page     = self.page,
                 rendered = lambda: self.sections(joined)
             ),
-            *(region for kept in self.tables for region in kept.flags(self.page)),
+            *(*kept.flags(self.page) for kept in self.tables),
             *(
                 [Region(
                     name     = self.banded,
@@ -732,11 +734,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         return [
             Region(name="holdings", page=self.overview, rendered=lambda: self.table),
             Region(name="joins", page=self.overview, rendered=lambda: self.keys),
-            *(
-                region
-                for holding in self.holdings
-                for region in holding.regions(self.joined(holding.page))
-            )
+            *(*holding.regions(self.joined(holding.page)) for holding in self.holdings)
         ]
 
     def row(self, holding: Holding) -> list[str]:
@@ -759,9 +757,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         if holding.ships:
             return [holding.check]
         return [
-            command
+            *self.reading(argument, holding, served)
             for argument, served in self.served(holding).items()
-            for command in self.reading(argument, holding, served)
         ]
 
     def served(self, holding: Holding) -> dict[str | None, list[Publisher]]:
