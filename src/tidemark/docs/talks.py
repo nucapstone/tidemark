@@ -87,7 +87,10 @@ class Talk(BaseModel, extra="forbid", frozen=True):
                     count = len(loads(self.listing.read_text(encoding="utf-8"))),
                     label = self.name,
                     link  = self.listing,
-                    rest  = ("file read", "the build's own and the site's it imports")
+                    rest  = (
+                        "file read",
+                        "its own, the site's it imports, and each sheet it can inline"
+                    )
                 )
             ]
         )

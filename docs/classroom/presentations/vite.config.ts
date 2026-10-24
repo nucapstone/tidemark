@@ -4,8 +4,8 @@
  * the site writes from its declarations, and beside the build the list of
  * every file it read, which `tidemark present` holds the build to.
  */
-import { globSync } from 'node:fs'
-import path         from 'node:path'
+import { globSync, readFileSync } from 'node:fs'
+import path                       from 'node:path'
 
 import { type Plugin, defineConfig } from 'vite'
 
@@ -28,12 +28,30 @@ const READ = 'read.json'
  * modules.
  */
 const SHEETS = 'docs/{classroom/presentations,.vitepress/theme,.vitepress/lib}/**/*.css'
+/**
+ * A file a sheet takes utilities from through an `@source` line, which
+ * Tailwind scans for the classes it builds.
+ */
+const SOURCED = /@source\s+'([^']+)'/gu
+
+/**
+ * Every sheet `SHEETS` names and every file one of them takes utilities from
+ * through `@source`, each by its path from `root`, where a folder a sheet
+ * names is the build's own and its modules list it.
+ */
+function sheetsUnder(root: string): string[] {
+  const sheets  = globSync(SHEETS, { cwd: root })
+  const sourced = sheets.flatMap(sheet => [...readFileSync(path.join(root, sheet), 'utf8').matchAll(SOURCED)]
+    .map(([, source]) => path.join(path.dirname(sheet), source!))
+    .filter(file => path.extname(file)))
+  return [...sheets, ...sourced]
+}
 
 /**
  * Writes `READ` beside the build, each module the build read from the
- * repository and each sheet `SHEETS` names, by its path from the repository's
- * root, this configuration among them, so a build is out of date once any of
- * them changes.
+ * repository and each file `sheetsUnder` names, by its path from the
+ * repository's root, this configuration among them, so a build is out of date
+ * once any of them changes.
  */
 function listed(root: string): Plugin {
   return {
@@ -44,7 +62,7 @@ function listed(root: string): Plugin {
         .map(id => id.split('?', 1)[0]!)
         .filter(id => path.isAbsolute(id) && id.startsWith(root))
         .map(id => path.relative(root, id))
-      const files = [...modules, ...globSync(SHEETS, { cwd: root })]
+      const files = [...modules, ...sheetsUnder(root)]
       this.emitFile({ fileName: READ, source: JSON.stringify([...new Set(files)].toSorted()), type: 'asset' })
     }
   }

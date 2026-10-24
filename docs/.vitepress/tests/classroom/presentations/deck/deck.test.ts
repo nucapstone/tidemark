@@ -63,10 +63,20 @@ const TALK: Talk = {
 let deck: Deck | null = null
 
 /**
- * Starts the talk at the address `hash` names.
+ * The name of the slide on the stage `host` holds.
  */
-function started(hash = ''): HTMLElement {
+const onStage = (host: HTMLElement): string | null | undefined =>
+  host.querySelector('.tk-layer svg')?.getAttribute('aria-label')
+
+/**
+ * Starts the talk at the address `hash` names, once the page has heard of the
+ * change, which happy-dom tells on a timer of its own.
+ */
+async function started(hash = ''): Promise<HTMLElement> {
   location.hash = hash
+  await new Promise<void>(resolve => {
+    setTimeout(resolve)
+  })
   Object.assign(seen, { closing: 0, entered: [], opening: 0 })
   const host    = document.createElement('div')
   document.body.append(host)
@@ -75,13 +85,17 @@ function started(hash = ''): HTMLElement {
 }
 
 /**
- * Presses `key`, then the name of the slide on the stage once every motion it
- * starts has settled.
+ * Presses `key` with the modifiers `held`, then the name of the slide on the
+ * stage once every motion it starts has settled.
  */
-async function pressed(host: HTMLElement, key: string): Promise<string | null | undefined> {
-  document.dispatchEvent(new KeyboardEvent('keydown', { key }))
+async function pressed(
+  host : HTMLElement,
+  key  : string,
+  held : KeyboardEventInit = {}
+): Promise<string | null | undefined> {
+  document.dispatchEvent(new KeyboardEvent('keydown', { ...held, key }))
   await vi.waitFor(() => expect(host.querySelectorAll('.tk-layer')).toHaveLength(1))
-  return host.querySelector('.tk-layer svg')?.getAttribute('aria-label')
+  return onStage(host)
 }
 
 afterEach(() => {
@@ -91,7 +105,7 @@ afterEach(() => {
 
 describe('the step-through', () => {
   it('opens on the first press, its first speaker entering, and brings each speaker in once', async () => {
-    const host  = started()
+    const host  = await started()
     const shown = [
       await pressed(host, 'ArrowRight'), await pressed(host, 'ArrowRight'), await pressed(host, 'Enter'),
       await pressed(host, ' '), await pressed(host, 'PageDown')
@@ -101,7 +115,7 @@ describe('the step-through', () => {
   })
 
   it('steps back with Backspace and holds at the first beat', async () => {
-    const host = started('#2')
+    const host = await started('#2')
     const back = [
       await pressed(host, 'Backspace'), await pressed(host, 'Backspace'), await pressed(host, 'Backspace')
     ]
@@ -109,8 +123,31 @@ describe('the step-through', () => {
   })
 
   it('plays the closing cue once past the last beat and steps no further', async () => {
-    const host = started('#3.2')
+    const host = await started('#3.2')
     const shown = [await pressed(host, 'ArrowRight'), await pressed(host, 'ArrowRight')]
     expect([shown, seen.closing]).toStrictEqual([['three', 'three'], 1])
+  })
+
+  it.each([['PageUp', '#2', 'one'], ['Home', '#3', 'one'], ['End', '#1', 'three']])(
+    'takes %s from %s to slide %s', async (key, hash, name) => {
+      expect(await pressed(await started(hash), key)).toBe(name)
+    }
+  )
+
+  it('leaves a press held with a modifier to the browser', async () => {
+    expect(await pressed(await started('#1.2'), 'ArrowRight', { metaKey: true })).toBe('one')
+  })
+
+  it('steps on with a click on the stage', async () => {
+    const host = await started('#1.2')
+    host.click()
+    await vi.waitFor(() => expect(onStage(host)).toBe('two'))
+  })
+
+  it('brings in no speaker the address set in the corner', async () => {
+    const host = await started('#1.2')
+    await pressed(host, 'ArrowRight')
+    await pressed(host, 'ArrowRight')
+    expect(seen.entered).toStrictEqual(['emma'])
   })
 })
