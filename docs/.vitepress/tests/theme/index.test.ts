@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import DefaultTheme                 from 'vitepress/theme-without-fonts'
 import { describe, expect, it, vi } from 'vitest'
 import { type VNode, h }            from 'vue'
@@ -52,5 +53,16 @@ describe('what the theme hands the renderer', () => {
     const words = [h('p', {}, 'The section’s own words.')]
     const cards = registered('inputs', () => words)
     expect((cards!.children as VNode[]).at(-1)).toBe(words[0])
+  })
+})
+
+describe('the address a jump within the page names', () => {
+  it('becomes the document’s target, the entry keeping the state the router left it', () => {
+    theme.enhanceApp!({ app: { component: () => null } } as never)
+    history.replaceState({ scrollPosition: 12 }, '', '/page#footnote-a')
+    const replace = vi.spyOn(location, 'replace').mockImplementation(() => { history.replaceState(null, '') })
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    expect(replace).toHaveBeenCalledWith(location.href)
+    expect(history.state).toStrictEqual({ scrollPosition: 12 })
   })
 })

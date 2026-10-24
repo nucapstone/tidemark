@@ -79,22 +79,29 @@ mise run data:catalog -- --check
 
 ### `tidemark cite`
 
-Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
+Prints the footnote definition citing each study or data product named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out for its kind. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.
 
-Prints a failure line for each key no entry in the file holds, and exits 1 without printing any definition, as it does when no key is named.
+Prints a failure line for each key no entry in the file holds, and exits 1 without printing any definition, as it does when neither a key nor `--check` is given.
 
 ```console
-tidemark cite KEYS...
+tidemark cite [OPTIONS] [ARGS...]
 ```
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
-| `KEYS` | Text, any number of times | Required | *The key of each study to cite, such as `lichtman2025`* |
+| `KEYS` | Text, any number of times | Optional | *The key of each entry to cite, such as `lichtman2025`, or to check under `--check`* |
+| `--check` | No value | Off | *Asks the DOI resolver for the citation of each entry carrying a DOI, every one or those named, prints each field an entry reads differently and each DOI the resolver refuses, and exits 1 where anything differs* |
 
 Print the definition of each of two studies for a pull request or an issue, since a page takes its own from `mise run docs:render`:
 
 ```bash
-tidemark cite lichtman2025 hay2025
+mise run docs:cite -- lichtman2025 hay2025
+```
+
+Hold every entry carrying a DOI to the citation the DOI resolver answers:
+
+```bash
+mise run docs:cite -- --check
 ```
 
 ### `tidemark clean`

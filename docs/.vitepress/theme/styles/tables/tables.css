@@ -1,0 +1,463 @@
+/* The values a widget sets on its own element, the display face the faces' sheet declares, the
+   count of a rail's stops and of the shared keys, and the stop a rail's pill stands at, each
+   registered so a rule reads it as a declared property. */
+@property --tm-font-display {
+  syntax   : '*';
+  inherits : true;
+}
+
+@property --tm-keyed-joins {
+  syntax        : '<integer>';
+  inherits      : true;
+  initial-value : 1;
+}
+
+@property --tm-rail-at {
+  syntax        : '<number>';
+  inherits      : true;
+  initial-value : 0;
+}
+
+@property --tm-rail-stops {
+  syntax        : '<integer>';
+  inherits      : true;
+  initial-value : 1;
+}
+
+/* The key and the index beneath it, whose columns the key's width lays out. */
+.tm-keyed { container-type: inline-size; }
+
+/* The index beneath the key of every table the data pages set out, on one raised card: a column for
+   each table's name, its column count, and the drawing of one of its rows, one for what a row is,
+   and one for each shared key, headed by the key's mark and marking each table holding it. Each
+   page's tables stand under the page's title, and reaching a key lights the tables holding it and
+   dims the rest. Every size reads a declared step. */
+.tm-keyed-index {
+  display               : grid;
+  grid-template-columns : minmax(0, 1.25fr) minmax(0, 1fr) repeat(var(--tm-keyed-joins), calc(4.5 * var(--tm-space-12)));
+  overflow              : hidden;
+  border                : var(--tm-hairline);
+  border-radius         : var(--tm-radius-12);
+  background            : var(--tm-raised);
+}
+
+.tm-keyed-heads,
+.vp-doc .tm-keyed-row {
+  display               : grid;
+  grid-column           : 1 / -1;
+  grid-template-columns : subgrid;
+  align-items           : center;
+}
+
+.tm-keyed-heads {
+  border-bottom : var(--tm-hairline);
+
+  > .tm-caps {
+    padding : var(--tm-space-14) var(--tm-space-12) var(--tm-space-12) var(--tm-space-16);
+    color   : var(--tm-quiet);
+  }
+}
+
+.tm-keyed-head {
+  display         : flex;
+  justify-content : center;
+  align-self      : stretch;
+  align-items     : center;
+  padding         : var(--tm-space-8) 0;
+  cursor          : pointer;
+  transition      : background-color var(--tm-time-fade) var(--tm-glide);
+
+  svg {
+    width  : var(--tm-space-20);
+    height : var(--tm-space-20);
+  }
+
+  &:focus-visible {
+    outline        : var(--tm-stroke-2) solid var(--tm-link);
+    outline-offset : calc(-1 * var(--tm-space-3));
+    border-radius  : var(--tm-radius-8);
+  }
+}
+
+.vp-doc .tm-keyed-group {
+  grid-column : 1 / -1;
+  margin      : 0;
+  border-top  : var(--tm-hairline);
+  padding     : var(--tm-space-16) var(--tm-space-16) var(--tm-space-8);
+  color       : var(--tm-quiet);
+}
+
+.vp-doc .tm-keyed-row {
+  position        : relative;
+  color           : inherit;
+  text-decoration : none;
+  transition      : opacity var(--tm-time-fade) var(--tm-glide), background-color var(--tm-time-fade) var(--tm-glide);
+
+  &:hover { background: color-mix(in srgb, var(--tm-link) 6%, transparent); }
+
+  &:focus-visible {
+    outline        : var(--tm-stroke-2) solid var(--tm-link);
+    outline-offset : calc(-1 * var(--tm-space-2));
+  }
+}
+
+.tm-keyed-row + .tm-keyed-row { border-top: var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-rule) 60%, transparent); }
+
+.vp-doc .tm-keyed-dim { opacity: 0.3; }
+
+.tm-keyed-thumb {
+  position  : absolute;
+  top       : 50%;
+  left      : var(--tm-space-14);
+  width     : calc(5 * var(--tm-space-16));
+  translate : 0 -50%;
+
+  svg {
+    display       : block;
+    width         : 100%;
+    height        : auto;
+    border        : var(--tm-hairline);
+    border-radius : var(--tm-radius-6);
+    background    : var(--tm-page);
+  }
+}
+
+.tm-keyed-name {
+  display       : grid;
+  align-content : center;
+  gap           : var(--tm-space-3);
+  min-width     : 0;
+  min-height    : calc(7 * var(--tm-space-8));
+  padding       : var(--tm-space-12) var(--tm-space-12) var(--tm-space-12) calc(7 * var(--tm-space-16));
+
+  > span:first-child {
+    font-family           : var(--tm-font-display);
+    font-size             : var(--tm-text-16);
+    line-height           : var(--tm-leading-1\.25);
+    font-feature-settings : 'lnum' 1;
+  }
+}
+
+.vp-doc .tm-keyed-name .tm-plate-file {
+  justify-self  : start;
+  max-width     : 100%;
+  color         : var(--tm-ink);
+  font-size     : var(--tm-text-12);
+  overflow-wrap : anywhere;
+}
+
+.tm-keyed-count {
+  color                : var(--tm-quiet);
+  font-variant-numeric : tabular-nums;
+}
+
+.tm-keyed-says {
+  padding     : var(--tm-space-10) var(--tm-space-14) var(--tm-space-10) var(--tm-space-4);
+  font-size   : var(--tm-text-14);
+  font-style  : italic;
+  line-height : var(--tm-leading-1\.4);
+  text-wrap   : pretty;
+}
+
+.tm-keyed-cell {
+  display         : flex;
+  justify-content : center;
+  align-self      : stretch;
+  align-items     : center;
+  transition      : background-color var(--tm-time-fade) var(--tm-glide);
+
+  > span {
+    display         : inline-flex;
+    justify-content : center;
+    align-items     : center;
+    width           : calc(7.5 * var(--tm-space-4));
+    height          : calc(7.5 * var(--tm-space-4));
+    border          : var(--tm-hairline);
+    border-radius   : calc(2 * var(--tm-radius-10));
+    background      : var(--tm-page);
+    transition      : border-color var(--tm-time-fade) var(--tm-glide), background-color var(--tm-time-fade) var(--tm-glide);
+  }
+
+  svg {
+    width  : var(--tm-space-20);
+    height : var(--tm-space-20);
+  }
+}
+
+.tm-keyed-cell-lit {
+  background: var(--tm-tint);
+
+  > span {
+    border-color : var(--tm-link);
+    background   : var(--tm-raised);
+  }
+}
+
+.vp-doc .tm-keyed-named {
+  margin      : var(--tm-space-12) 0 0;
+  color       : var(--tm-quiet);
+  font-size   : var(--tm-text-14);
+  line-height : var(--tm-leading-1\.55);
+
+  p { margin: 0; }
+}
+
+@container (width < 37.5rem) {
+  .tm-keyed-index { grid-template-columns: minmax(0, 1fr) repeat(var(--tm-keyed-joins), calc(11 * var(--tm-space-4))); }
+
+  .tm-keyed-heads > .tm-caps:nth-child(2),
+  .tm-keyed-says { display: none; }
+
+  .tm-keyed-name {
+    min-height   : calc(13 * var(--tm-space-4));
+    padding-left : calc(18.5 * var(--tm-space-4));
+  }
+
+  .tm-keyed-thumb {
+    left  : var(--tm-space-12);
+    width : calc(12.5 * var(--tm-space-4));
+  }
+
+  .tm-keyed-cell > span {
+    width  : var(--tm-space-24);
+    height : var(--tm-space-24);
+  }
+}
+
+/* The plate opening each table's section: the drawing of one of its rows, what one row is over the
+   chip of each shared key it holds and the sentence naming what that key joins it to, and its count
+   of columns set large at the right, on a raised card the width of the figure holding it lays out.
+   Every size reads a declared step. */
+.vp-doc .tm-plate {
+  container-type : inline-size;
+  margin         : var(--tm-space-16) 0 var(--tm-space-20);
+}
+
+.tm-plate-card {
+  display               : grid;
+  grid-template-columns : calc(7 * var(--tm-space-24)) minmax(0, 1fr) auto;
+  grid-template-areas   : 'drawing words count';
+  gap                   : var(--tm-space-20);
+  align-items           : center;
+  border                : var(--tm-hairline);
+  border-radius         : var(--tm-radius-12);
+  padding               : var(--tm-space-12) var(--tm-space-24) var(--tm-space-12) var(--tm-space-12);
+  background            : var(--tm-raised);
+}
+
+.tm-plate-drawing {
+  grid-area: drawing;
+
+  svg {
+    display       : block;
+    width         : 100%;
+    height        : auto;
+    border        : var(--tm-hairline);
+    border-radius : var(--tm-radius-10);
+    background    : var(--tm-page);
+  }
+}
+
+.tm-plate-words {
+  grid-area     : words;
+  display       : grid;
+  gap           : var(--tm-space-4);
+  justify-items : start;
+  min-width     : 0;
+
+  p { margin: 0; }
+}
+
+.tm-plate-label { color: var(--tm-quiet); }
+
+.tm-plate-says {
+  font-family           : var(--tm-font-display);
+  font-size             : var(--tm-text-20);
+  line-height           : var(--tm-leading-1\.25);
+  font-feature-settings : 'lnum' 1;
+  text-wrap             : balance;
+}
+
+.tm-plate-keys {
+  display   : flex;
+  flex-wrap : wrap;
+  gap       : var(--tm-space-6);
+
+  &:empty { display: none; }
+}
+
+.tm-plate-chip {
+  display       : inline-flex;
+  align-items   : center;
+  gap           : var(--tm-space-6);
+  border        : var(--tm-hairline);
+  border-radius : var(--tm-radius-12);
+  padding       : var(--tm-space-2) var(--tm-space-8) var(--tm-space-2) var(--tm-space-4);
+  background    : var(--tm-page);
+  cursor        : default;
+  transition    : background-color var(--tm-time-fade) var(--tm-glide), border-color var(--tm-time-fade) var(--tm-glide);
+
+  svg {
+    width  : var(--tm-space-16);
+    height : var(--tm-space-16);
+  }
+
+  &:focus-visible {
+    outline        : var(--tm-stroke-2) solid var(--tm-link);
+    outline-offset : var(--tm-space-2);
+  }
+}
+
+.vp-doc .tm-plate-chip code {
+  padding    : 0;
+  background : none;
+  font-size  : var(--tm-text-12);
+}
+
+.tm-plate-lit {
+  border-color : var(--tm-link);
+  background   : var(--tm-tint);
+}
+
+.tm-plate-joins {
+  margin-top  : var(--tm-space-4);
+  color       : var(--tm-quiet);
+  font-size   : var(--tm-text-14);
+  line-height : var(--tm-leading-1\.4);
+  text-wrap   : pretty;
+}
+
+.vp-doc .tm-plate-count {
+  grid-area     : count;
+  display       : grid;
+  align-self    : stretch;
+  align-content : center;
+  justify-items : center;
+  gap           : var(--tm-space-2);
+  border-left   : var(--tm-hairline);
+  padding-left  : var(--tm-space-20);
+
+  b {
+    font-family           : var(--tm-font-display);
+    font-weight           : 400;
+    font-size             : calc(2 * var(--tm-text-16));
+    line-height           : var(--tm-leading-1);
+    font-feature-settings : 'lnum' 1;
+    font-variant-numeric  : tabular-nums;
+  }
+
+  .tm-caps { color: var(--tm-quiet); }
+}
+
+@container (width < 40rem) {
+  .tm-plate-card {
+    grid-template-columns : calc(4 * var(--tm-space-24)) minmax(0, 1fr);
+    grid-template-areas   : 'drawing words' 'count count';
+    gap                   : var(--tm-space-10) var(--tm-space-14);
+    padding               : var(--tm-space-10) var(--tm-space-12) var(--tm-space-10) var(--tm-space-10);
+  }
+
+  .tm-plate-says { font-size: var(--tm-text-16); }
+
+  .vp-doc .tm-plate-count {
+    grid-auto-flow  : column;
+    justify-content : start;
+    align-items     : baseline;
+    gap             : var(--tm-space-6);
+    border-top      : var(--tm-hairline);
+    border-left     : 0;
+    padding         : var(--tm-space-8) 0 0;
+
+    b { font-size: var(--tm-text-20); }
+  }
+}
+
+/* The mark of a shared key before its name, on that key's row of every table of columns. */
+.tm-joined-mark {
+  display        : inline-flex;
+  margin-right   : var(--tm-space-6);
+  vertical-align : middle;
+
+  svg {
+    width  : var(--tm-space-16);
+    height : var(--tm-space-16);
+  }
+}
+
+/* The rail through the tables a page sets out one after another, on the site's sheer surface over
+   the raised ground, which stays in view below the bar, with a pill gliding to the table a reader is
+   in at the pace reduced motion shortens. */
+.tm-rail {
+  position              : sticky;
+  top                   : calc(var(--vp-nav-height) + var(--tm-space-10));
+  z-index               : 5;
+  display               : grid;
+  grid-template-columns : repeat(var(--tm-rail-stops), minmax(0, 1fr));
+  gap                   : var(--tm-space-6);
+  margin                : var(--tm-space-16) 0 var(--tm-space-6);
+  border                : var(--tm-hairline);
+  border-radius         : var(--tm-radius-12);
+  padding               : var(--tm-space-6);
+  background            : var(--tm-sheer, var(--tm-raised));
+  box-shadow            : var(--tm-rise);
+}
+
+.tm-rail-pill {
+  position      : absolute;
+  top           : var(--tm-space-6);
+  bottom        : var(--tm-space-6);
+  left          : var(--tm-space-6);
+  width         : calc((100% - (var(--tm-rail-stops) + 1) * var(--tm-space-6)) / var(--tm-rail-stops));
+  border        : var(--tm-stroke-1) solid color-mix(in srgb, var(--tm-link) 30%, transparent);
+  border-radius : var(--tm-radius-10);
+  background    : var(--tm-tint);
+  translate     : calc(var(--tm-rail-at) * (100% + var(--tm-space-6))) 0;
+  transition    : translate var(--tm-time-settle) var(--tm-glide);
+}
+
+.vp-doc .tm-rail-stop {
+  position        : relative;
+  display         : grid;
+  align-content   : start;
+  justify-items   : center;
+  gap             : var(--tm-space-5);
+  border-radius   : var(--tm-radius-10);
+  padding         : var(--tm-space-7) var(--tm-space-4) var(--tm-space-6);
+  color           : var(--tm-ink);
+  text-decoration : none;
+
+  code {
+    padding    : 0;
+    background : none;
+    color      : var(--tm-quiet);
+    font-size  : var(--tm-text-12);
+    text-align : center;
+    transition : color var(--tm-time-fade) var(--tm-glide);
+  }
+
+  &:focus-visible {
+    outline        : var(--tm-stroke-2) solid var(--tm-link);
+    outline-offset : calc(-1 * var(--tm-space-2));
+  }
+}
+
+.vp-doc .tm-rail-here code { color: var(--tm-ink); }
+
+.tm-rail-drawing svg {
+  display       : block;
+  width         : calc(17 * var(--tm-space-4));
+  height        : auto;
+  border        : var(--tm-hairline);
+  border-radius : var(--tm-radius-6);
+  background    : var(--tm-page);
+}
+
+@media (width < 40rem) {
+  .tm-rail-drawing svg { width: calc(12 * var(--tm-space-4)); }
+
+  .vp-doc .tm-rail-stop {
+    padding: var(--tm-space-5) var(--tm-space-2);
+
+    code { font-size: var(--tm-text-11); }
+  }
+}

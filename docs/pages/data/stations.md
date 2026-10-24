@@ -4,7 +4,7 @@ Comparing a satellite pass against a tide gauge starts with knowing where the ga
 
 ## The Services
 
-The gauges this project serves are the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, built from gauges by two makers, Hohonu and Greenstream. NERACOOS publishes one dataset per gauge on its [ERDDAP server](https://data.neracoos.org/erddap/), and that server carries gauges from other operators beside them, including the four the USGS runs up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis and the two Brown University runs at Rockland, so the catalog reads no USGS service of its own.
+The gauges this project serves are the network the [Gulf of Maine Research Institute](https://gmri.org/) and [NERACOOS](https://neracoos.org/) operate along the Maine coast, built from gauges by two makers, Hohonu and Greenstream. NERACOOS publishes one dataset per gauge on its [ERDDAP server](https://data.neracoos.org/erddap/)[^gmri2026], and that server carries gauges from other operators beside them, including the four the USGS runs up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis[^usgs1994] and the two Brown University runs at Rockland, so the catalog reads no USGS service of its own.
 
 The stations NOAA operates come from its Center for Operational Oceanographic Products and Services (CO-OPS), whose [metadata API](https://api.tidesandcurrents.noaa.gov/mdapi/prod/) lists its water level stations and, for a station it has removed, the first and last dates of its series. The same answer carries each station's datum table, from which the catalog keeps the heights of NAVD 88 and of mean lower low water above the station datum, their epoch, and the date CO-OPS accepted them, so [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) reports a revision of any of them. A station's `datum` reads NAVD 88 wherever that table lists `NAVD88` and mean lower low water otherwise, which leaves Bar Harbor, whose table lists no NAVD 88 tie, on mean lower low water, and [A NOAA Station's Reading](series.md#a-noaa-station-s-reading) sets out how its series reads each height on that datum.
 
@@ -25,7 +25,7 @@ Each dataset id opens on the name of the gauge's maker or of the network running
 
 ### Reading the Sensor Type
 
-Neither service publishes whether a gauge measures the water by ultrasound or by radar, a difference that matters for the reasons [The Gauge’s Reading](../studies/gauge.md#the-error-itself) gives, so the catalog reads it from the [Hohonu dashboard](https://dashboard.hohonu.io/), whose page for each station names the sensors installed there. The catalog keeps each gauge's station on the dashboard beside the technology that page reports, taking the first sensor where a page lists more than one.
+Neither service publishes whether a gauge measures the water by ultrasound or by radar, a difference that matters for the reasons [The Gauge’s Reading](../studies/gauge.md#the-error-itself) gives, so the catalog reads it from the [Hohonu dashboard](https://dashboard.hohonu.io/)[^hohonu2026], whose page for each station names the sensors installed there. The catalog keeps each gauge's station on the dashboard beside the technology that page reports, taking the first sensor where a page lists more than one.
 
 A Greenstream, Brown University, or USGS gauge appears under no Hohonu station, and the GMRI Pier gauge in Portland has one whose page lists no sensor, so each keeps the column empty and raises a notice. The NOAA stations reach the table from CO-OPS and are never looked up on the dashboard.
 
@@ -39,6 +39,8 @@ Two filters decide which gauges the catalog reads:
    - A dataset naming no state, and one naming two different states, are both left out.
 
 The catalog then writes a gauge it reads only where it declares the vendor its dataset id opens on, as [The Vendors](#the-vendors) sets out, and leaves any other out of the table. Each gauge it writes from the ERDDAP reports the datum its own water level sits on, read from the attribute the ERDDAP publishes on that variable, so the table records a verified reference rather than an assumed one. Every Maine gauge on that server names the [North American Vertical Datum of 1988](https://geodesy.noaa.gov/datums/vertical/north-american-vertical-datum-1988.shtml).
+
+The map below sets every gauge the catalog keeps on a coast cut from the provinces' boundary file Statistics Canada publishes[^statcan2021] and the states' file the U.S. Census Bureau publishes[^census2024], as every map on the site does.
 
 ## The Machias Pair
 
@@ -77,7 +79,7 @@ A rebuild and a check both print a notice for anything the services left unread 
 - A column no service publishes has gone missing from the table, so every gauge would read it as empty.
 - A gauge's dataset id opens on a prefix the catalog declares no vendor under, so the table leaves it out, and the check lists it among the stations the live answer adds until `Vendor.known` declares its vendor.
 
-## The Columns
+## The Station Table
 
 [`mise run docs:render`](../reproduce/tasks.md#docs) writes the table below from `StationSchema`, each column beside the service that fills it. The columns no service publishes are read from the table a rebuild is about to replace, so a gauge's Hohonu station and the stakeholder's survey values survive one. Since `vendor` comes from the ERDDAP alone, it stays empty on a row that reached the table from CO-OPS, whereas `datum` takes the one spelling `Datum` declares for both services, `navd` for NAVD 88 and `mllw` for mean lower low water.
 
@@ -112,3 +114,13 @@ A rebuild and a check both print a notice for anything the services left unread 
 <!-- /tidemark-tables-catalog -->
 
 The first steps of [the analysis graph](../methods/graph.md#anchors-and-targets) read the table the package ships and hold its anchors and its targets apart.
+
+[^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>. These research findings were informed in part by data provided by the Northeastern Regional Association of Coastal Ocean Observing Systems (NERACOOS) and accessed through NERACOOS's ERDDAP. NERACOOS is a component of the U.S. Integrated Ocean Observing System.
+
+[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>. Credit: U.S. Geological Survey
+
+[^hohonu2026]: Hohonu 2026. "Hohonu Dashboard." <https://dashboard.hohonu.io/>.
+
+[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>. Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.
+
+[^census2024]: U.S. Census Bureau 2024. "2024 Cartographic Boundary File (SHP), State and Equivalent Entities for United States, 1:500,000." <https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip>.

@@ -923,5 +923,130 @@
             "stamp" : "Free account",
             "runs"  : ["mise run data:login:aviso", "mise run data:fetch:swot l3"]
         }
+    ],
+
+    "tables": [
+        {
+            "anchor"  : "the-station-table",
+            "code"    : false,
+            "columns" : 23,
+            "page"    : "data/stations.md",
+            "row"     : "gauge",
+            "schema"  : "StationSchema",
+            "title"   : "The Station Table",
+            "keys"    : ["station"]
+        },
+        {
+            "anchor"  : "the-series-table",
+            "code"    : false,
+            "columns" : 16,
+            "page"    : "data/series.md",
+            "row"     : "reading",
+            "schema"  : "SeriesSchema",
+            "title"   : "The Series Table",
+            "keys"    : ["station"]
+        },
+        {
+            "anchor"  : "means-parquet",
+            "code"    : true,
+            "columns" : 2,
+            "page"    : "data/series.md",
+            "row"     : "month",
+            "schema"  : "MeansSchema",
+            "title"   : "means.parquet",
+            "keys"    : []
+        },
+        {
+            "anchor"  : "swot-l2-lr-ssh-d-expert-samples-parquet",
+            "code"    : true,
+            "columns" : 33,
+            "page"    : "data/swot.md",
+            "row"     : "sample on its 2 km grid",
+            "schema"  : "SampleSchema",
+            "title"   : "SWOT_L2_LR_SSH_D/Expert/samples.parquet",
+            "keys"    : ["cycle_number", "pass_number"]
+        },
+        {
+            "anchor"  : "swot-l2-lr-ssh-d-unsmoothed-samples-parquet",
+            "code"    : true,
+            "columns" : 31,
+            "page"    : "data/swot.md",
+            "row"     : "sample on its grid of 250 meters",
+            "schema"  : "UnsmoothedSampleSchema",
+            "title"   : "SWOT_L2_LR_SSH_D/Unsmoothed/samples.parquet",
+            "keys"    : ["cycle_number", "pass_number"]
+        },
+        {
+            "anchor"  : "swot-l3-lr-ssh-unsmoothed-samples-parquet",
+            "code"    : true,
+            "columns" : 14,
+            "page"    : "data/swot.md",
+            "row"     : "sample of AVISO's Unsmoothed product within reach of a gauge",
+            "schema"  : "AvisoSampleSchema",
+            "title"   : "SWOT_L3_LR_SSH/Unsmoothed/samples.parquet",
+            "keys"    : ["cycle_number", "pass_number"]
+        },
+        {
+            "anchor"  : "the-nadir-tracks",
+            "code"    : false,
+            "columns" : 7,
+            "page"    : "data/swot.md",
+            "row"     : "line of each pass",
+            "schema"  : "TrackSchema",
+            "title"   : "The Nadir Tracks",
+            "keys"    : ["cycle_number", "pass_number"]
+        },
+        {
+            "anchor"  : "counts-parquet",
+            "code"    : true,
+            "columns" : 5,
+            "page"    : "methods/schedule.md",
+            "row"     : "gauge the station catalog holds",
+            "schema"  : "CountSchema",
+            "title"   : "counts.parquet",
+            "keys"    : ["station"]
+        },
+        {
+            "anchor"  : "cycles-parquet",
+            "code"    : true,
+            "columns" : 2,
+            "page"    : "methods/schedule.md",
+            "row"     : "cycle of the 21-day orbit",
+            "schema"  : "CycleSchema",
+            "title"   : "cycles.parquet",
+            "keys"    : ["cycle_number"]
+        },
+        {
+            "anchor"  : "distances-parquet",
+            "code"    : true,
+            "columns" : 4,
+            "page"    : "methods/schedule.md",
+            "row"     :
+                "gauge and each pass of the 21-day orbit whose nadir track runs within 60 km of it",
+            "schema"  : "DistanceSchema",
+            "title"   : "distances.parquet",
+            "keys"    : ["station", "pass_number"]
+        },
+        {
+            "anchor"  : "ground-tracks-parquet",
+            "code"    : true,
+            "columns" : 4,
+            "page"    : "methods/schedule.md",
+            "row"     :
+                "line of the nadir track of every pass whose track runs within 60 km of a gauge",
+            "schema"  : "GroundTrackSchema",
+            "title"   : "ground_tracks.parquet",
+            "keys"    : ["pass_number"]
+        },
+        {
+            "anchor"  : "looks-parquet",
+            "code"    : true,
+            "columns" : 5,
+            "page"    : "methods/schedule.md",
+            "row"     : "cycle of each pass whose swath covers a gauge",
+            "schema"  : "LookSchema",
+            "title"   : "looks.parquet",
+            "keys"    : ["station", "cycle_number", "pass_number"]
+        }
     ]
 }

@@ -23,7 +23,7 @@ A shade is a darker or a lighter form of its color, mixed toward black or white 
 | `toronto` | `#5069ad` | Toronto | *The lead color, on the monogram in the logo and the title and on the title's water, on the favicon's monogram under the light scheme, on the touch icon's square, on the buttons and the badges under both schemes, and on a link under the light one* |
 | `cashmere` | `#e3c3a3` | Cashmere | *The second color and the sand, on fills and washes under either scheme, on words under the dark one alone, and on the datum and the shore in every drawing* |
 | `celadon` | `#8cc5a3` | Celadon | *The cool complement and the success state, and the gauge and the distance it reads in every drawing* |
-| `ube` | `#8a80cb` | Ube | *The violet below the lead, a chart series, the sensor's height in every drawing, and a cited study on every page* |
+| `ube` | `#8a80cb` | Ube | *The violet below the lead, a chart series, the sensor's height in every drawing, and a citation on every page* |
 | `chambray` | `#7db3e0` | Chambray | *A cool accent and a chart series* |
 | `seacaller` | `#4b8488` | Seacaller | *The deep teal, a chart series, and the moment a reading is taken in every drawing* |
 | `heath` | `#c08597` | Heath | *The shell's pink the docs label wears, and a chart series* |
@@ -72,7 +72,7 @@ A translucent role, such as `rule`, `sheer`, or `tint`, lays a share of another 
 
 | **Role** | **Meaning** | **Light** | **Dark** |
 |---|---|---|---|
-| `cited` | *The color a study's citation mark takes while the pointer rests on it* | `toronto-night` `#1f2a4b` | `ground` `#f2f1ee` |
+| `cited` | *The color a citation mark takes while the pointer rests on it* | `toronto-night` `#1f2a4b` | `ground` `#f2f1ee` |
 | `deep` | *The color a link takes while the pointer rests on it, and the color of a link on a tinted ground* | `toronto-deep` `#37497b` | `toronto-pale` `#9babd3` |
 | `elevated` | *A surface floating above the page, such as a card or a menu* | `ground` `#f2f1ee` | `dark-lift` `#232323` |
 | `ink` | *Body text* | `dark` `#1a1a1a` | `ground` `#f2f1ee` |

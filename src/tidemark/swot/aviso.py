@@ -364,11 +364,8 @@ class AvisoSubset(Parts):
     """
 
     credit: ClassVar[Credit] = Credit(
-        citation = (
-            "AVISO/DUACS. 2024. SWOT Level-3 SSH Unsmoothed, version 3. CNES. "
-            "<https://doi.org/10.24400/527896/A01-2024.003>"
-        ),
-        cut = (
+        cited = ("aviso2024",),
+        cut   = (
             "Tidemark modified the data this tar holds from the product. Each "
             "part holds only the lines and the pixels of one pass within reach of "
             "a gauge and the variables Tidemark's tables read, cut through AVISO's "
@@ -392,10 +389,11 @@ class AvisoSubset(Parts):
     )
     """
     The four items §3.1 of the AVISO License asks a share to carry, meaning
-    the producer and CNES as the Licensor, the citation with its DOI as the
-    DOI resolver gives it, the license, and the statement that the data
-    were modified, beside §3.2 quoted unmodified, the condition §2.5 asks a
-    share of the original product to pass on.
+    the producer and CNES as the Licensor, the citation with its DOI, the
+    license, and the statement that the data were modified, which the
+    product's entry in `docs/references.bib` words, beside §3.2 quoted
+    unmodified, the condition §2.5 asks a share of the original product to
+    pass on.
     """
 
     kind: ClassVar[str] = "Level 3 Unsmoothed"

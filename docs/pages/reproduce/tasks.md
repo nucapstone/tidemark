@@ -41,6 +41,7 @@ The `docs:` group rewrites every region a page takes from a declaration the repo
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
+| `mise cite` | `docs:cite` | *Print each entry's footnote, or check each DOI under --check* |
 | `mise render` | `docs:render` | *Render the tables, footnotes, and marks the declarations describe* |
 
 <!-- /tidemark-tasks-docs -->

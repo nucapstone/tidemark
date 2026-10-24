@@ -16,6 +16,19 @@ Each gauge the [station catalog](data/stations.md) carries on the Maine coast ta
 
 ![Every gauge on the Maine coast, ringed once for each pass whose swath covers it](figures/network_cycle.svg)
 
+<!-- tidemark-caption-network_cycle -->
+
+Data from
+
+- [^statcan2021] Statistics Canada
+- [^census2024] U.S. Census Bureau
+- [^gmri2026] GMRI, NERACOOS
+- [^usgs1994] USGS
+- [^coops2026] NOAA CO-OPS
+- [^swot2025] SWOT, PO.DAAC
+
+<!-- /tidemark-caption-network_cycle -->
+
 ## First Soundings
 
 A crew coming into unfamiliar water takes its first soundings to find a way through, and a reader new to the project takes these sections first. They set out why a gauge waits on a survey, what data the project keeps, what it computes from them, and how to run it, each opening on the page named with it, whose feature stands in the window beside the staff.
@@ -27,3 +40,15 @@ The [Data](data/index.md) overview sets out each kind of data the project keeps,
 ## The Team
 
 Advised by [Professor Bogden](https://www.khoury.northeastern.edu/people/philip-bogden/) at Northeastern University's [Roux Institute](https://roux.northeastern.edu/). The [Gulf of Maine Research Institute](https://gmri.org/) runs the low-cost gauge network with NERACOOS, and its Coastal Dynamics Lab, where [Dr. Baranes](https://www.researchgate.net/profile/Hannah-Baranes) is the project's stakeholder, holds the surveyed sensor elevations and shares them.
+
+[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>. Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.
+
+[^census2024]: U.S. Census Bureau 2024. "2024 Cartographic Boundary File (SHP), State and Equivalent Entities for United States, 1:500,000." <https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip>.
+
+[^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>. These research findings were informed in part by data provided by the Northeastern Regional Association of Coastal Ocean Observing Systems (NERACOOS) and accessed through NERACOOS's ERDDAP. NERACOOS is a component of the U.S. Integrated Ocean Observing System.
+
+[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>. Credit: U.S. Geological Survey
+
+[^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API." <https://api.tidesandcurrents.noaa.gov/api/prod/>.
+
+[^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.

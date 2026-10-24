@@ -1,8 +1,9 @@
 import './tailwind/site.css'
 
-import type { Theme }      from 'vitepress'
-import DefaultTheme        from 'vitepress/theme-without-fonts'
-import { defineComponent } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import type { Theme }       from 'vitepress'
+import DefaultTheme         from 'vitepress/theme-without-fonts'
+import { defineComponent }  from 'vue'
 
 import 'katex/dist/katex.min.css'
 import 'virtual:tidemark-faces.css'
@@ -39,6 +40,7 @@ import './styles/schedule/ring.css'
 import './styles/schedule/calendar.css'
 import './styles/catalog/catalog.css'
 import './styles/tables/keyed.css'
+import './styles/tables/tables.css'
 import './styles/tables/flags.css'
 import './styles/data/clone.css'
 import './styles/install/terminal.css'
@@ -49,9 +51,22 @@ import { GlossaryTerm } from './components/glossary/term.ts'
 import { opening }      from './components/openings.ts'
 import { Layout }       from './layout.ts'
 
+/**
+ * Moves the document's target to the element the address names. VitePress's
+ * router moves to a link within the page through `history.pushState`, which
+ * leaves `:target` on the element the page opened at, so each move it announces
+ * is replayed as a fragment navigation to the same address, which moves no
+ * history entry, and the entry's state is put back as the router left it.
+ */
+const retarget = (): void => {
+  const { state } = history
+  location.replace(location.href)
+  history.replaceState(state, '')
+}
+
 const figure = defineComponent({
-  props : { name: { required: true, type: String } },
-  setup : (props, { slots }) => () => opening(props.name, { words: slots.default })
+  props : { name: { required: true, type: String }, of: { default: undefined, type: String } },
+  setup : (props, { slots }) => () => opening(props.name, { of: props.of, words: slots.default })
 })
 
 export default {
@@ -60,5 +75,6 @@ export default {
   enhanceApp : ({ app }) => {
     app.component(GlossaryTerm.name!, GlossaryTerm)
     app.component(FIGURE, figure)
+    useEventListener('hashchange', retarget)
   }
 } satisfies Theme

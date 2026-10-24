@@ -4,7 +4,7 @@ Each time the Surface Water and Ocean Topography (*SWOT*) satellite passes over 
 
 ## The Passes Kept
 
-The passes come from PO.DAAC's [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://doi.org/10.5067/SWOT-SSH-D) product, Version D, and the fetch reads two of the four files the archive publishes for each pass. The Expert file, on a 2 km grid, carries every variable of the Basic and WindWave files beside the terms of each correction, whereas the Unsmoothed file, on a grid of about 250 meters, keeps the heights KaRIn measures before they are smoothed onto the coarser grid. Beside them, the fetch reads AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product, which AVISO [builds from the same Level 2 heights](#level-3-s-differences).
+The passes come from PO.DAAC's [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://doi.org/10.5067/SWOT-SSH-D) product, Version D[^swot2025], and the fetch reads two of the four files the archive publishes for each pass. The Expert file, on a 2 km grid, carries every variable of the Basic and WindWave files beside the terms of each correction, whereas the Unsmoothed file, on a grid of about 250 meters, keeps the heights KaRIn measures before they are smoothed onto the coarser grid. Beside them, the fetch reads AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product, which AVISO [builds from the same Level 2 heights](#level-3-s-differences).
 
 The Expert file takes every pass, from the first the archive holds to the newest, whose footprint crosses a box drawn around the 50 km reach of every gauge in the [station catalog](stations.md), a retired gauge included, so a retirement never changes which passes are kept. That reach is the [setting](../methods/graph.md#every-setting-declared-once) `reach-m`, and the two products on the 250 meter grid keep their samples within the same 50 km under `unsmoothed-reach-m`, both chosen from the radii [The Moving Water](../studies/water.md#its-measured-size) reports. That grid holds 64 times as many samples as the 2 km one over the same water, so a 50 km reach keeps about 211,000 Unsmoothed samples of a pass on cycle 52 and a table of more than 100 million rows over the mission, which the fetch [writes one pass at a time](#fetching-the-passes). The search radius `radius-m` can be no wider than either reach.
 
@@ -76,7 +76,7 @@ The [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/Lice
 
 - Each part holds only the lines and the pixels of a pass within reach of a gauge and the variables the table reads, which the project reads as a Value-Added Product, modified from the product while keeping its data structure (*§1c*).
 - [`mise run gha:roll`](../reproduce/tasks.md#github-actions) therefore packs the parts into each weekly release, never a file as AVISO serves it, beneath a `CREDITS.md` naming AVISO as the producer and CNES as the licensor, the product's citation and DOI, the license, and a statement that the data were modified (*§3.1*), beside §3.2 itself.
-- A figure or a statistic computed from the Level 3 parts is published credited the same way, implying no endorsement by either (*§2.6*).
+- A figure or a statistic computed from the Level 3 parts is published credited the same way, through the product's entry in `docs/references.bib`[^aviso2024], implying no endorsement by either (*§2.6*).
 
 ### The Local Machine
 
@@ -109,7 +109,7 @@ Each height's quality flag is a set of bits naming what lowered the quality rath
 
 ### `SWOT_L2_LR_SSH_D/Expert/samples.parquet`
 
-The samples table of the Expert file, on its 2 km grid, holding where and when each sample was measured, its two heights, and their quality beside the terms of each correction the product applies to an anomaly, the flags of rain and ice, and the significant wave height.
+The samples table of the Expert file, one row per sample on its 2 km grid, holding where and when each sample was measured, its two heights, and their quality beside the terms of each correction the product applies to an anomaly, the flags of rain and ice, and the significant wave height.
 
 | **Column** | **Holds** |
 |---|---|
@@ -149,7 +149,7 @@ The samples table of the Expert file, on its 2 km grid, holding where and when e
 
 ### `SWOT_L2_LR_SSH_D/Unsmoothed/samples.parquet`
 
-The samples table of the Unsmoothed file, on its grid of 250 meters, holding where and when each sample was measured, its two heights, and their quality across both half swaths, beside the anomaly the file computes from `ssh_karin_2` and its flag.
+The samples table of the Unsmoothed file, one row per sample on its grid of 250 meters, holding where and when each sample was measured, its two heights, and their quality across both half swaths, beside the anomaly the file computes from `ssh_karin_2` and its flag.
 
 | **Column** | **Holds** |
 |---|---|
@@ -187,7 +187,7 @@ The samples table of the Unsmoothed file, on its grid of 250 meters, holding whe
 
 ### `SWOT_L3_LR_SSH/Unsmoothed/samples.parquet`
 
-The Level 3 samples table, one row per sample of AVISO's SWOT Level 3 Unsmoothed product within reach of a gauge across every pass a fetch kept, each column named as the DUACS Level 3 handbook names the variable it holds.
+The Level 3 samples table, one row per sample of AVISO's Unsmoothed product within reach of a gauge, across every pass a fetch kept, each column named as the DUACS Level 3 handbook names the variable it holds.
 
 | **Column** | **Holds** |
 |---|---|
@@ -239,3 +239,7 @@ Every Expert pass also carries, for each line across its swaths, the point direc
 | `velocity_heading` | *The direction the satellite flew over the ground, in degrees clockwise from true north* |
 
 <!-- /tidemark-tables-tracks -->
+
+[^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.
+
+[^aviso2024]: AVISO/DUACS 2024. "SWOT Level-3 SSH Unsmoothed." Version 3. *CNES*. <https://doi.org/10.24400/527896/A01-2024.003>. "The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project." CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>, and Tidemark modified it, keeping only the lines and the pixels of each pass within reach of a gauge and the variables its tables read.

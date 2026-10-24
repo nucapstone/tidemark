@@ -22,7 +22,7 @@ const SERVED = flattened([await themedCss(), ...WRITTEN.map(sheet => sheet.css)]
  */
 const SET = {
   chart   : `<div class="tm-coast-plate">${coast.coastChart()}</div>`,
-  figures : Object.values(FIGURES).map(draw => paint.embedded(draw(), '')).join(''),
+  figures : Object.values(FIGURES).map(({ draw }) => paint.embedded(draw(), '')).join(''),
   keys    : KEY.map(({ mark }) => coast.keyMark(mark)).join(''),
   plate   : `<svg>${KEY.map(({ mark }) => coast.markAt(mark, [0, 0])).join('')}</svg>`
 }

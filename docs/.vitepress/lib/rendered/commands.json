@@ -51,23 +51,40 @@
             "name": "tidemark cite",
 
             "summary":
-                "Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.",
+                "Prints the footnote definition citing each study or data product named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out for its kind. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.",
 
-            "task"  : null,
-            "usage" : "tidemark cite KEYS...",
+            "usage": "tidemark cite [OPTIONS] [ARGS...]",
 
-            "options": [{
-                "accepts"    : "Text, any number of times",
-                "default"    : null,
-                "flag"       : false,
-                "help"       : "The key of each study to cite, such as `lichtman2025`.",
-                "left"       : "Required",
-                "name"       : "KEYS",
-                "positional" : true,
-                "required"   : true,
-                "choices"    : [],
-                "readings"   : {}
-            }]
+            "options": [
+                {
+                    "accepts"    : "Text, any number of times",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The key of each entry to cite, such as `lichtman2025`, or to check under `--check`.",
+                    "left"       : "Optional",
+                    "name"       : "KEYS",
+                    "positional" : true,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Asks the DOI resolver for the citation of each entry carrying a DOI, every one or those named, prints each field an entry reads differently and each DOI the resolver refuses, and exits 1 where anything differs.",
+                    "left"       : "Off",
+                    "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+
+            "task": {"forwards": true, "name": "docs:cite"}
         },
         {
             "name"    : "tidemark clean",
