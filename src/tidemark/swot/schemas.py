@@ -1081,8 +1081,8 @@ class Parts(Request):
         """
         Empties the `.partial` directory inside the fetch's own for the
         block it opens, and removes it once the block ends, however it ends.
-        A fetch opens it on the thread that writes its parts, before any
-        thread of its pool starts.
+        A fetch opens it on its calling thread, before any thread of its
+        pool starts.
 
         Yields:
             The emptied directory.
