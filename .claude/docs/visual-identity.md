@@ -32,7 +32,7 @@ The mark is a lowercase serif m whose three stems end in wave crests, supplied b
 
 ## Color Palette
 
-The lead color is **Toronto**, a deep periwinkle blue, and the secondary is **Cashmere** because it reads as dry sand against the blue. Every name is the one the existing palette uses for that hex, and two of the neutrals are GMRI's own dark gray and warm white.
+The lead color is **Toronto**, a deep periwinkle blue, and the secondary is **Cashmere** because it reads as dry sand against the blue. Every name but October's is the one the existing palette uses for that hex, whereas October, the one hue added since, takes its name from [color-name-list](https://www.npmjs.com/package/color-name-list), and two of the neutrals are GMRI's own dark gray and warm white.
 
 | **Token** | **Hex** | **Name** | **Role** |
 |---|---|---|---|
@@ -45,6 +45,7 @@ The lead color is **Toronto**, a deep periwinkle blue, and the secondary is **Ca
 | `pink` | `#c08597` | Heath | The shell's pink, the `🐚 docs` label, and the seventh chart series |
 | `warning` | `#e8c840` | Eureka | Warning state |
 | `critical` | `#e8876f` | Apricot | Critical state |
+| `seasonal` | `#c67533` | October | The jack-o'-lanterns floating on the front page's strip through October, the one hue the site sets in a single month, named from [color-name-list](https://www.npmjs.com/package/color-name-list) |
 
 | **Token** | **Hex** | **Name** | **Role** |
 |---|---|---|---|
@@ -53,7 +54,7 @@ The lead color is **Toronto**, a deep periwinkle blue, and the secondary is **Ca
 | `grid` | `#535353` | Emperor | Grid lines on figures and quiet text on the light ground, GMRI's dark gray |
 | `dark` | `#1a1a1a` | Near Black | The dark ground on the site and on figures, and body text on the light ground |
 
-Cararra and Emperor are the two GMRI grays kept, the mid gray and the near black are plain hexes with no palette name, and Aqua Pearl and Orient are removed entirely, so no hue sits in reserve.
+Cararra and Emperor are the two GMRI grays kept, the mid gray and the near black are plain hexes with no palette name, and Aqua Pearl and Orient are removed entirely, so no hue sits in reserve, and the one seasonal hue, October, is set every October rather than held for a later use.
 
 ### Brand Ramp
 

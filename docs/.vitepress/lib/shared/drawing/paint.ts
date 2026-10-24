@@ -38,29 +38,33 @@ export const MARKS = [
   'anchor', 'arrow', 'arrow-unknown', 'band', 'bead', 'beam-stop', 'bench', 'bench-line', 'built',
   'coast', 'cone', 'cone-stop', 'craft', 'datum', 'depth', 'disc', 'dotted', 'edge', 'footprint', 'gap',
   'gauge-anchor', 'gauge-retired', 'gauge-target', 'glow', 'ground', 'half', 'halo', 'key', 'known',
-  'land', 'land-wash', 'lead', 'lead-edge', 'leader', 'leg', 'paper', 'pass-ring', 'pin', 'rail', 'reach',
-  'ring', 'sea', 'sensor', 'serif', 'shade', 'swath', 'target', 'tick', 'tick-mid', 'tick-top', 'trace',
-  'track', 'turned', 'unknown', 'wash-stop', 'witness'
+  'land', 'land-wash', 'lantern', 'lantern-face', 'lantern-stem', 'lanterns', 'lead', 'lead-edge',
+  'leader', 'leg', 'paper', 'pass-ring', 'pin', 'rail', 'reach', 'ring', 'sea', 'sensor', 'serif',
+  'shade', 'swath', 'target', 'tick', 'tick-mid', 'tick-top', 'trace', 'track', 'turned', 'unknown',
+  'wash-stop', 'witness'
 ] as const
 /**
  * What each slot is painted in. A slot naming a palette color takes that
  * color's shown ramp step, which reads as a mark on each scheme's ground, and
  * every other slot takes a pair, either a role every surface shares or the
- * drawings' own for the hand-built ink, the leg a pin stands on, and the shore.
+ * drawings' own for the hand-built ink, the leg a pin stands on, the shore,
+ * and the flame inside a jack-o'-lantern.
  */
 export const PAINTED = {
-  accent : 'apricot',
-  deep   : ROLES.deep,
-  faint  : 'muted',
-  ground : ROLES.raised,
-  ink    : { dark: 'ground', light: 'grid' },
-  leg    : { dark: 'ground', light: 'ground-lift' },
-  pulse  : 'seacaller',
-  sand   : 'cashmere',
-  shore  : { dark: 'cashmere', light: 'cashmere' },
-  solve  : 'ube',
-  stand  : 'celadon',
-  trace  : 'toronto'
+  accent  : 'apricot',
+  deep    : ROLES.deep,
+  faint   : 'muted',
+  flame   : { dark: 'eureka', light: 'eureka' },
+  ground  : ROLES.raised,
+  ink     : { dark: 'ground', light: 'grid' },
+  lantern : 'october',
+  leg     : { dark: 'ground', light: 'ground-lift' },
+  pulse   : 'seacaller',
+  sand    : 'cashmere',
+  shore   : { dark: 'cashmere', light: 'cashmere' },
+  solve   : 'ube',
+  stand   : 'celadon',
+  trace   : 'toronto'
 } as const satisfies Record<Slot, Pair | keyof typeof SHOWN>
 /**
  * The palette color each scheme gives each slot.
@@ -72,7 +76,8 @@ export const PAINTS = schemes(PAINTED)
  */
 export const PLATE_MARK = 'tr-plate'
 export const SLOTS      = [
-  'accent', 'deep', 'faint', 'ground', 'ink', 'leg', 'pulse', 'sand', 'shore', 'solve', 'stand', 'trace'
+  'accent', 'deep', 'faint', 'flame', 'ground', 'ink', 'lantern', 'leg', 'pulse', 'sand', 'shore', 'solve',
+  'stand', 'trace'
 ] as const
 
 /**

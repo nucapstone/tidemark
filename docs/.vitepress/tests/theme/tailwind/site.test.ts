@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync }  from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
-import { expect, it } from 'vitest'
+import { compile, optimize } from '@tailwindcss/node'
+import { expect, it }        from 'vitest'
 
 import lint from '../../../.oxlintrc.json' with { type: 'json' }
 
@@ -28,4 +30,10 @@ it('holds every module Tailwind reads, and no other, to the classes Tailwind kno
     .flatMap(override => override.files)
     .map(module => new URL(module, new URL('../../../', import.meta.url)).href)
   expect(linted).toStrictEqual(read)
+})
+
+it('builds the bat’s October rule, so the bat shows while the page’s root carries the season', async () => {
+  const built = await compile(SITE, { base: fileURLToPath(new URL('.', SHEET)), onDependency: () => {} })
+  expect(optimize(built.build(['october:block'])).code)
+    .toMatch(/\.october\\:block:where\(\[data-october\], \[data-october\] \*\) \{\s*display: block;/u)
 })

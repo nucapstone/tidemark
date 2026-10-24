@@ -844,6 +844,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     this palette holds.
     """
 
+    seasonal: list[str]
+    """
+    The hues the site sets only through the month a seasonal touch shows,
+    each by name.
+    """
+
     series: list[str]
     """
     The hues a chart colors its series with, each by name and in the order a
@@ -959,16 +965,21 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Sets the declared colors out in the rows the identity page shows
         them in, meaning the series hues in the order a chart takes them,
-        the state hues the series leaves out, and the neutrals from the
-        lightest to the darkest. The dump carries it as a list, which keeps
-        this order where the file sorts a dictionary's keys.
+        the state hues that neither the series nor the seasonal hues
+        hold, the seasonal hues, and the neutrals from the lightest to the
+        darkest. The dump carries it as a list, which keeps this order where
+        the file sorts a dictionary's keys.
         """
         return [
             Group(colors=self.series, label="Series hues"),
             Group(
-                colors = [hue for hue in self.hues if hue not in self.series],
-                label  = "State hues"
+                colors = [hue for hue in self.hues if hue not in {
+                    *self.series,
+                    *self.seasonal
+                }],
+                label = "State hues"
             ),
+            Group(colors=self.seasonal, label="Seasonal hues"),
             Group(
                 colors = sorted(
                     self.neutrals,
@@ -1011,6 +1022,15 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             )
             for name in self.declared
         }
+
+    @model_validator(mode="after")
+    def listed_hues_are_declared(self) -> Self:
+        """
+        Raises where `series` or `seasonal` names a color that is not a hue,
+        a neutral among them.
+        """
+        self.require(kind="hue", known=self.hues, names=[*self.series, *self.seasonal])
+        return self
 
     def luminance_of(self, name: str) -> float:
         """
@@ -1182,15 +1202,6 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             for scheme in SCHEMES
         }
 
-    @model_validator(mode="after")
-    def series_take_declared_hues(self) -> Self:
-        """
-        Raises where `series` names a color that is not a hue, a neutral
-        among them.
-        """
-        self.require(kind="hue", known=self.hues, names=self.series)
-        return self
-
     def shade(self, name: str, scheme: Scheme | None = None) -> str:
         """
         Looks up the hex a palette color takes, or the one a role holding
@@ -1265,6 +1276,12 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     hex     = "#c08597",
                     purpose = "The shell's pink the docs label wears, and a chart "
                     "series"
+                ),
+
+                "october": Color(
+                    hex     = "#c67533",
+                    purpose = "The pumpkin of the jack-o'-lanterns floating on the "
+                    "front page's strip through October"
                 ),
 
                 "seacaller": Color(
@@ -1458,6 +1475,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     "cashmere"  : Mark(dark="cashmere", light="cashmere-ink"),
                     "celadon"   : Mark(dark="celadon", light="celadon-ink"),
                     "muted"     : Mark(dark="muted", light="muted-ink"),
+                    "october"   : Mark(dark="october", light="october"),
                     "seacaller" : Mark(dark="seacaller-lift", light="seacaller"),
                     "toronto"   : Mark(dark="toronto-mid", light="toronto-deep"),
                     "ube"       : Mark(dark="ube-lift", light="ube-ink")
@@ -1469,7 +1487,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                     "ube"      : Text(dark="ube-lift", light="ube-ink")
                 }
             ),
-            series = [
+            seasonal = ["october"],
+            series   = [
                 "toronto", "cashmere", "celadon", "ube",
                 "chambray", "seacaller", "heath"
             ]

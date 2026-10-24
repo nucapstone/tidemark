@@ -136,6 +136,11 @@ def resized(**size: object) -> dict[str, object]:
             id = "neutral-series"
         ),
         param(
+            {"seasonal": ["october", "pumpkin"]},
+            "no hue is named pumpkin",
+            id = "unknown-seasonal"
+        ),
+        param(
             {
                 "roles":
                     SHIPPED["roles"] | {"quiet": {"dark": "muted", "light": "slate"}}
@@ -787,14 +792,16 @@ def test_the_dump_carries_each_name_mix_and_meaning_the_site_reads():
 def test_the_groups_set_the_colors_out_in_the_rows_the_page_shows():
     """
     Asserts the series hues lead in the order a chart takes them, the state
-    hues follow as the hues the series leaves out, and the neutrals close
-    from the lightest to the darkest.
+    hues follow as the hues neither the series nor the seasonal hues hold,
+    the seasonal hues follow them, and the neutrals close from the lightest
+    to the darkest.
     """
     palette = Palette.shipped()
 
     assert [(group.label, group.colors) for group in palette.groups] == [
         ("Series hues", palette.series),
         ("State hues", ["apricot", "eureka"]),
+        ("Seasonal hues", palette.seasonal),
         ("Neutrals", ["ground", "muted", "grid", "dark"])
     ]
 

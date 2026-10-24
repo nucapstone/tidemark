@@ -6,9 +6,11 @@ import { FIGURE }        from '../../lib/config/placements.ts'
 import { GLOSSARY_TERM } from '../../lib/glossary/entries.ts'
 import theme             from '../../theme/index.ts'
 import { Layout }        from '../../theme/layout.ts'
+import { useOctober }    from '../../theme/season.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
+vi.mock('../../theme/season.ts', () => ({ useOctober: vi.fn<() => void>() }))
 // VitePress resolves an address against the site's own base only inside a build.
 vi.mock('vitepress', async original => ({
   ...await original<object>(),
@@ -29,6 +31,11 @@ describe('the theme', () => {
   it('extends the default theme with the site’s own layout, rather than replacing it', () => {
     expect(theme.extends).toBe(DefaultTheme)
     expect(theme.Layout).toBe(Layout)
+  })
+
+  it('marks the page’s root through October from its own setup, once for every page', () => {
+    theme.setup!()
+    expect(useOctober).toHaveBeenCalledOnce()
   })
 })
 
