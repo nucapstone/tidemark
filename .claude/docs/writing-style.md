@@ -125,7 +125,7 @@ Every artifact the project carries spells in American English, covering publishe
 
 - A proper noun keeps whatever spelling its owner uses (*the National Oceanography Centre*), and so does a quotation, since changing either misnames the thing being named
 - The SI unit is written meter and liter, matching NOAA's and NASA's own publications, whereas the symbols `m` and `L` are unaffected
-- A library keeps the spelling of its own interface, so a call passes whatever the API declares while the prose around it stays American (*rich names a color `grey50`, and the project writes `gray`*)
+- A library keeps the spelling of its own interface, so a call passes whatever the API declares while the prose around it stays American (*`concurrent.futures` names `Future.cancelled()`, and the project writes canceled*)
 
 ---
 

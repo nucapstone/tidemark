@@ -22,11 +22,12 @@ from polars.testing     import assert_frame_equal
 from pydantic           import ValidationError
 from pytest             import MonkeyPatch, approx, fixture, mark, param, raises
 from requests           import HTTPError
-from threading          import Event, get_ident
+from threading          import Event, current_thread, get_ident, main_thread
 from unittest.mock      import Mock, call
 from xarray             import DataTree, concat, open_dataset, open_datatree
 from xarray.testing     import assert_identical
 
+from tidemark.gauges.schemas    import Fetched
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item
 from tidemark.pipeline.config   import PipelineConfig, Quality, Variant
@@ -1267,6 +1268,36 @@ def test_every_pass_lands_even_when_one_cut_fails(
     assert outcomes[granules[0]] is None
     assert isinstance(outcomes[granules[1]], OSError)
     assert subset.absent(Listing(granules)) == [granules[1]]
+
+
+@mark.usefixtures("archive")
+def test_a_fetch_imports_netcdf4_on_its_own_thread_before_any_download(
+    cores       : ThreadPoolExecutor,
+    granules    : list[Granule],
+    monkeypatch : MonkeyPatch,
+    subset      : Subset
+):
+    """
+    Asserts that a fetch imports `netCDF4` on the thread that runs it before
+    its pool of downloads opens, since a download thread reads each response
+    through `netCDF4` and netCDF-C turns HDF5's error report off only on the
+    thread importing it.
+    """
+    events = []
+    opened = Fetched.pool
+    monkeypatch.setattr(
+        schemas,
+        "import_module",
+        lambda name: events.append((name, current_thread()))
+    )
+    monkeypatch.setattr(
+        Fetched,
+        "pool",
+        staticmethod(lambda requests: events.append("pool") or opened(requests))
+    )
+    dict(subset.fetched(cores, granules, threads=2))
+
+    assert events[:2] == [("netCDF4", main_thread()), "pool"]
 
 
 @mark.parametrize(

@@ -51,7 +51,8 @@ pytest finds a fixture by searching from the test upward through the conftest fi
 - `monkeypatch.setattr` takes the module object and the name of the attribute rather than a dotted string, reaching the module through `from <package> import <module>`, or otherwise through:
 
    - An `as` alias, where the test module declares the module's name at its top level, as `tests/hooks/sweep.py` does for its `sweep` fixture
-   - `importlib.import_module`, where the module sits at the top of the import path, as `task_io` does, or where a function in the test module takes the name as a parameter or a variable, as `tests/frozen.py` does for each module of the package
+   - `importlib.import_module`, where the module sits at the top of the import path, as `task_io` does
+   - `importlib.import_module` as well, where the package binds the name to something else, as `tidemark.cli` binds `run` to the command
 
 ## The CLI Pattern
 

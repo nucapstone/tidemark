@@ -30,7 +30,7 @@ from tidemark.credentials.logins import AvisoLogin
 from tidemark.pipeline.config    import Variant
 from tidemark.storage.releases   import Credit, Pack
 from tidemark.storage.store      import Store
-from tidemark.swot               import aviso
+from tidemark.swot               import schemas
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
 from tidemark.swot.frames        import AvisoSampleSchema
 from tidemark.swot.schedule      import Schedule
@@ -423,7 +423,7 @@ def test_every_part_is_written_on_the_thread_running_the_fetch(
         return Mock(to_netcdf=wrote)
 
     monkeypatch.setattr(AvisoPass, "subset", part)
-    monkeypatch.setattr(aviso, "import_module", imported)
+    monkeypatch.setattr(schemas, "import_module", imported)
     dict(subset.fetched(passes, 3))
 
     assert (loaded, main_thread() in built, written) == (

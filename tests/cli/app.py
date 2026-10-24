@@ -98,15 +98,17 @@ def test_both_consoles_print_in_the_terminals_styles(console: Console, name: str
 def test_the_help_imports_none_of_the_analysis_stack():
     """
     Asserts that `tidemark --help` imports none of the packages a command
-    reads only once it runs, since an interpreter of the environment loads
-    each import a `tidemark` module makes where a line first reads it.
+    reads only once it runs, nor any the command line's own libraries load
+    only once a line reads them, since an interpreter of the environment
+    loads each import those modules and a `tidemark` module make where a
+    line first reads it.
     """
     help = loaded("from tidemark.cli import app; app(['--help'])")
 
     assert "tidemark.cli.fetch" in help
     assert {
-        "earthaccess", "hamilton", "netCDF4", "numpy", "pandas", "pandera",
-        "polars", "pyarrow", "requests", "scipy", "xarray"
+        "asyncio", "dotenv", "earthaccess", "hamilton", "netCDF4", "numpy", "pandas",
+        "pandera", "polars", "pyarrow", "pygments", "requests", "scipy", "xarray"
     }.isdisjoint(help)
 
 

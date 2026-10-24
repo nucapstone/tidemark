@@ -18,7 +18,6 @@ from collections.abc    import Iterable, Iterator, Sequence
 from concurrent.futures import as_completed
 from datetime           import UTC, datetime
 from functools          import cache
-from importlib          import import_module
 from io                 import BytesIO
 from numpy              import asarray, ndarray
 from pathlib            import Path
@@ -441,10 +440,6 @@ class AvisoSubset(Parts):
             Each pass beside `None` once its part sits in the directory, or
             beside the error that stopped it.
         """
-        # netCDF-C turns HDF5's error report off only on the thread that
-        # imports `netCDF4`, so it loads here, on the thread writing each part.
-        import_module("netCDF4")
-
         with self.partial() as scratch:
             workers = Fetched.pool(threads or len(passes))
             pending = {

@@ -16,6 +16,7 @@ from contextlib         import contextmanager, suppress
 from datetime           import datetime
 from earthaccess        import __auth__, download, search_data
 from functools          import cache
+from importlib          import import_module
 from itertools          import repeat
 from more_itertools     import map_reduce
 from netCDF4            import Dataset as File
@@ -1080,10 +1081,17 @@ class Parts(Request):
         """
         Empties the `.partial` directory inside the fetch's own for the
         block it opens, and removes it once the block ends, however it ends.
+        A fetch opens it on the thread that writes its parts, before any
+        thread of its pool starts.
 
         Yields:
             The emptied directory.
         """
+        # netCDF-C turns HDF5's error report off only on the thread that
+        # imports `netCDF4`, so it loads here, ahead of any thread a fetch
+        # opens that reads a file through it.
+        import_module("netCDF4")
+
         scratch = self.directory / ".partial"
         rmtree(scratch, ignore_errors=True)
         scratch.mkdir()

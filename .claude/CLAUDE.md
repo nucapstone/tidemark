@@ -447,7 +447,7 @@ Each worktree is the repository:
 │   │   │                         runs the comparison, every subcommand and every task, and what a
 │   │   │                         change passes before it reaches main
 │   │   ├── identity/             A section holding one page, index.md, every color, face, and mark
-│   │   │                         the site and the charts set
+│   │   │                         the site sets
 │   │   └── figures/              The committed drawings the pages embed, each written by mise
 │   │                             draw and pinned by a snapshot
 │   ├── classroom/                Markdown a 🐟 classroom issue brings in, outside pages/, so
@@ -495,7 +495,7 @@ Each worktree is the repository:
 │                                 tasks/, hooks/ holding one module per hook, and each package's own
 │                                 fixtures/ beside it
 └── .cache/                       Every tool's cache, gitignored: pytest, coverage for both suites,
-                                  prose, pycache, the hooks' advisory ledger, bun,
+                                  prose, pycache, hatch, the hooks' advisory ledger, bun,
                                   vitepress, vitest, and stylelint, the lint baseline the base
                                   commit holds
 ```

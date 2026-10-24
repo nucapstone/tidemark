@@ -896,16 +896,6 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         return {name: color.purpose for name, color in self.declared.items()}
 
     @property
-    def series_hexes(self) -> list[str]:
-        """
-        Looks up the hex of each hue the series names.
-
-        Returns:
-            The series' colors in the order a chart takes them.
-        """
-        return [self.colors[name] for name in self.series]
-
-    @property
     def wearable(self) -> set[str]:
         """
         Gathers every hex a label may wear, meaning each color the palette

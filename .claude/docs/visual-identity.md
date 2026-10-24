@@ -108,7 +108,7 @@ Every label takes its hex from the palette, whether a hue, a neutral, a ramp ste
 
 ### Categorical-Viz Order
 
-`series` on `Palette.shipped()` in `tidemark.identity.schemas` declares the order bar charts, gauge series, and map layers take their colors in, and the chart theme takes each hue in turn through `Palette.series_hexes`. The sequence opens on the primary and the secondary and closes on Heath, the docs label's pink, which gives the seventh section of the site its card, and the state colors (*Eureka, Apricot*) are excluded from it.
+`series` on `Palette.shipped()` in `tidemark.identity.schemas` declares the order bar charts, gauge series, and map layers take their colors in. The sequence opens on the primary and the secondary and closes on Heath, the docs label's pink, which gives the seventh section of the site its card, and the state colors (*Eureka, Apricot*) are excluded from it.
 
 ### The Terminal
 
@@ -123,7 +123,7 @@ On a terminal 60 columns wide or wider, a ledger keeps each name and each count 
 
 ## Declared Values
 
-Beside the palette, `Values.shipped()` in `tidemark.identity.values` declares every other value the site and the charts read, meaning the type sizes, the spacing steps, the radii, the stroke weights, and the leadings, the surfaces a frame and a raised card draw, the glide with every duration and pause, the size KaTeX sets a formula at and each type size that shrinks with its box, and the shape language's dashes and tints, the weight each mark a drawing and a chart share is stroked at, `grown`, how much a reached gauge grows, and `half`, how much of the water a half swath covers. Each step of a scale is named for the value it holds, so a utility reads as the size it sets (*`text-27`, `gap-12`, `stroke-1.75`*), and `docs:render` writes every value as a `--tm-*` custom property beside the theme Tailwind builds its utilities from. A literal a legacy sheet still carries stays under the Stylelint baseline until the widget around it moves onto utilities, whereas `site:lint` refuses a new one in a sheet, a shorthand's parts among them, `site:proof` refuses one in the built stylesheet or a style a page sets, and the site's suite refuses one in a sheet a module writes or a committed drawing.
+Beside the palette, `Values.shipped()` in `tidemark.identity.values` declares every other value the site reads, meaning the type sizes, the spacing steps, the radii, the stroke weights, and the leadings, the surfaces a frame and a raised card draw, the glide with every duration and pause, the size KaTeX sets a formula at and each type size that shrinks with its box, and the shape language's dashes and tints, the weight each mark a drawing draws is stroked at, `grown`, how much a reached gauge grows, and `half`, how much of the water a half swath covers. Each step of a scale is named for the value it holds, so a utility reads as the size it sets (*`text-27`, `gap-12`, `stroke-1.75`*), and `docs:render` writes every value as a `--tm-*` custom property beside the theme Tailwind builds its utilities from. A literal a legacy sheet still carries stays under the Stylelint baseline until the widget around it moves onto utilities, whereas `site:lint` refuses a new one in a sheet, a shorthand's parts among them, `site:proof` refuses one in the built stylesheet or a style a page sets, and the site's suite refuses one in a sheet a module writes or a committed drawing.
 
 ## Tagline and Byline
 
