@@ -14,17 +14,17 @@ list of items a region names.
 
 from abc             import abstractmethod
 from collections.abc import Callable, Iterable
-lazy from difflib    import unified_diff
-lazy from json       import dumps
+from difflib         import unified_diff
+from json            import dumps
 from pathlib         import Path
 from pydantic        import BaseModel
-lazy from subprocess import CalledProcessError, check_output, run
-lazy from sysconfig  import get_path
-lazy from typing     import Self
+from subprocess      import CalledProcessError, check_output, run
+from sysconfig       import get_path
+from typing          import Self
 
-lazy from tidemark.citations.pages import Page
-from tidemark.citations.schemas    import Bibliography
-lazy from tidemark.repo.schemas    import Finding
+from tidemark.citations.pages   import Page
+from tidemark.citations.schemas import Bibliography
+from tidemark.repo.schemas      import Finding
 
 
 class Bullets(BaseModel, extra="forbid", frozen=True):

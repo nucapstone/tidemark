@@ -7,20 +7,20 @@ which the `data:clean` task runs, removes everything under `data/` except
 the stakeholder's files and the record of each run.
 """
 
-lazy from datetime import date
-from enum          import StrEnum, auto
-from functools     import cached_property
-lazy from importlib.metadata import distribution
-lazy from json               import dumps
-from pathlib                 import Path
-from pydantic                import BaseModel, Field, ValidationError
-lazy from pydantic_core      import from_json
-lazy from shutil             import rmtree
-lazy from subprocess         import run
-lazy from sys                import platform
-from typing import ClassVar, Self
+from datetime           import date
+from enum               import StrEnum, auto
+from functools          import cached_property
+from importlib.metadata import distribution
+from json               import dumps
+from pathlib            import Path
+from pydantic           import BaseModel, Field, ValidationError
+from pydantic_core      import from_json
+from shutil             import rmtree
+from subprocess         import run
+from sys                import platform
+from typing             import ClassVar, Self
 
-lazy from tidemark.storage.releases import Seeded
+from tidemark.storage.releases import Seeded
 
 
 class Request(BaseModel, extra="forbid", frozen=True, strict=True):

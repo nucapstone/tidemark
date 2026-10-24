@@ -6,22 +6,22 @@ which is what `tidemark excerpt` and the `data:excerpt` task run, and
 `docs:render` writes what the page's widget draws from it.
 """
 
-lazy from importlib.resources import files
-lazy from numpy               import column_stack, ones
-lazy from numpy.linalg        import lstsq
-lazy from pathlib             import Path
-lazy from polars              import Int64, col, read_parquet
-from pydantic                 import BaseModel
-from typing import ClassVar, Self
+from importlib.resources import files
+from numpy               import column_stack, ones
+from numpy.linalg        import lstsq
+from pathlib             import Path
+from polars              import Int64, col, read_parquet
+from pydantic            import BaseModel
+from typing              import ClassVar, Self
 
-lazy from tidemark.gauges.catalog    import Catalog
-lazy from tidemark.gauges.frames     import KEY
-lazy from tidemark.geodesy.sphere    import Position
-lazy from tidemark.identity.terminal import Item, Sheet
-lazy from tidemark.pipeline.config   import PipelineConfig, Surface, Variant
-from tidemark.swot.frames            import ExampleFrame, ExampleSchema, Half
-lazy from tidemark.swot.schedule     import unmatched
-lazy from tidemark.swot.schemas      import Reach, Subset
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.frames     import KEY
+from tidemark.geodesy.sphere    import Position
+from tidemark.identity.terminal import Item, Sheet
+from tidemark.pipeline.config   import PipelineConfig, Surface, Variant
+from tidemark.swot.frames       import ExampleFrame, ExampleSchema, Half
+from tidemark.swot.schedule     import unmatched
+from tidemark.swot.schemas      import Reach, Subset
 
 
 class Example(BaseModel, extra="forbid"):

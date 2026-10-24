@@ -7,9 +7,9 @@ The help for `--verbose` sits in its annotation, for the reason
 `tidemark.cli.logs` sets out.
 """
 
-lazy from tidemark.cli.logs       import Verbose
-lazy from tidemark.cli.screen     import screen
-lazy from tidemark.pipeline.graph import Graph
+from tidemark.cli.logs       import Verbose
+from tidemark.cli.screen     import screen
+from tidemark.pipeline.graph import Graph
 
 
 def cache(*, verbose: Verbose = False) -> str:

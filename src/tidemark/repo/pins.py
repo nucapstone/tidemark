@@ -5,18 +5,18 @@ other file that names it, and `LockCheck`, which holds each tool mise pins
 to a full entry in `.mise/mise.lock` without reaching the network.
 """
 
-lazy from collections        import defaultdict
-lazy from collections.abc    import Iterator
-lazy from importlib.metadata import version
-lazy from packaging          import requirements
-lazy from pathlib            import Path
-lazy from re                 import fullmatch, search
-lazy from urllib.parse       import urljoin
+from collections        import defaultdict
+from collections.abc    import Iterator
+from importlib.metadata import version
+from packaging          import requirements
+from pathlib            import Path
+from re                 import fullmatch, search
+from urllib.parse       import urljoin
 
-lazy from tidemark.figures.theme    import Theme
-lazy from tidemark.identity.schemas import DIGITS, Palette
-from tidemark.repo.checks           import Check
-lazy from tidemark.repo.schemas     import Citation, Finding, Parity
+from tidemark.identity.schemas import DIGITS, Palette
+from tidemark.identity.values  import Faces
+from tidemark.repo.checks      import Check
+from tidemark.repo.schemas     import Citation, Finding, Parity
 
 
 class LockCheck(Check):
@@ -112,11 +112,9 @@ class ParityCheck(Check):
     declares it, since shields.io takes that color as a hex the README
     spells out.
 
-    The chart theme's plate width is compared with the width `schemas.ts`
-    gives a drawing's plate, because the theme writes that number in Python
-    where the drawings write it in TypeScript. The runner image each job
-    names is compared with the first job's across every workflow, and each
-    third-party action's pin with the pin its first workflow step names.
+    The runner image each job names is compared with the first job's across
+    every workflow, and each third-party action's pin with the pin its first
+    workflow step names.
     """
 
     @property
@@ -171,21 +169,21 @@ class ParityCheck(Check):
     @property
     def faces(self) -> list[Parity]:
         """
-        Pairs the Fontsource package each face the chart theme's `Faces`
-        record declares with the one `docs/package.json` pins under the same
-        name, which the site loads the face from.
+        Pairs the Fontsource package each face the `Faces` record declares
+        with the one `docs/package.json` pins under the same name, which the
+        site loads the face from.
         """
         pinned = self.site
 
         return [
             Parity(
-                label = f"src/tidemark/figures/theme.py Faces {kind} package ↔ "
+                label = f"src/tidemark/identity/values.py Faces {kind} package ↔ "
                 "docs/package.json",
                 left    = face.package,
                 right   = face.package if face.package in pinned else "no such package",
                 subject = f"{kind} face package"
             )
-            for kind, face in Theme().faces
+            for kind, face in Faces()
         ]
 
     @property
@@ -348,27 +346,8 @@ class ParityCheck(Check):
             *self.actions,
             *self.badges,
             *self.faces,
-            self.plate,
             *self.runners
         ]
-
-    @property
-    def plate(self) -> Parity:
-        """
-        Pairs the chart theme's plate width with the width `schemas.ts`
-        gives a drawing's plate.
-        """
-        return Parity(
-            label = "src/tidemark/figures/theme.py plate width ↔ schemas.ts PLATE "
-            "width",
-            left  = f"{Theme().plate[0]:g}",
-            right = self.extract(
-                message = "schemas.ts declares no PLATE width",
-                pattern = r"(?s)PLATE: Plate = \{.*?\n  width\s*: (\d+)",
-                text = self.tree.read("docs/.vitepress/lib/shared/drawing/schemas.ts")
-            ),
-            subject = "plate width"
-        )
 
     @property
     def readme(self) -> str:

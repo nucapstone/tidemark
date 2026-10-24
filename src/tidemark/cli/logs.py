@@ -10,8 +10,8 @@ the name, and the padded name then matches no parameter, so cyclopts prints
 an empty help cell for every entry in the block.
 """
 
-lazy from cyclopts import Parameter
-lazy from typing   import Annotated
+from cyclopts import Parameter
+from typing   import Annotated
 
 type Verbose = Annotated[
     bool,

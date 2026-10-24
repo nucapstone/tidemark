@@ -3,31 +3,31 @@ Holds `Outputs`, every file `docs:render` writes, which the task and the
 audit's `RenderCheck` both read, so the list is declared once.
 """
 
-lazy from collections.abc import Iterator
-lazy from coverage        import Coverage
-lazy from functools       import cache, partial
-from pathlib              import Path
-from pydantic             import RootModel
-lazy from typing          import Self
+from collections.abc import Iterator
+from coverage        import Coverage
+from functools       import cache, partial
+from pathlib         import Path
+from pydantic        import RootModel
+from typing          import Self
 
-lazy from tidemark.citations.schemas import Bibliography
-lazy from tidemark.cli               import app
-lazy from tidemark.docs.commands     import Commands
-lazy from tidemark.docs.holdings     import Holdings
-from tidemark.docs.outputs           import Document, Footnotes, Layout, Noted, Output, Region
-lazy from tidemark.docs.records      import Columns, Identity, Records
-lazy from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
-lazy from tidemark.docs.session      import Session
-lazy from tidemark.gauges.catalog    import Catalog
-lazy from tidemark.identity.marks    import Marks
-lazy from tidemark.identity.schemas  import Report
-lazy from tidemark.identity.values   import Values
-lazy from tidemark.pipeline.graph    import Graph
-lazy from tidemark.repo.schemas      import Citation
-lazy from tidemark.repo.tree         import Tree
-lazy from tidemark.swot.example      import Example
-lazy from tidemark.swot.frames       import ExampleSchema
-lazy from tidemark.swot.schedule     import Schedule
+from tidemark.citations.schemas import Bibliography
+from tidemark.cli               import app
+from tidemark.docs.commands     import Commands
+from tidemark.docs.holdings     import Holdings
+from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Output, Region
+from tidemark.docs.records      import Columns, Identity, Records
+from tidemark.docs.repository   import Doctor, Labels, Pins, Tasks
+from tidemark.docs.session      import Session
+from tidemark.gauges.catalog    import Catalog
+from tidemark.identity.marks    import Marks
+from tidemark.identity.schemas  import Report
+from tidemark.identity.values   import Values
+from tidemark.pipeline.graph    import Graph
+from tidemark.repo.schemas      import Citation
+from tidemark.repo.tree         import Tree
+from tidemark.swot.example      import Example
+from tidemark.swot.frames       import ExampleSchema
+from tidemark.swot.schedule     import Schedule
 
 # The directory holding each file the site reads that `docs:render` writes
 RENDERED = Path("docs/.vitepress/lib/rendered")

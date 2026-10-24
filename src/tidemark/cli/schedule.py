@@ -7,11 +7,11 @@ The help for `--verbose` sits in its annotation rather than in the `Args`
 block below, for the reason `tidemark.cli.logs` sets out.
 """
 
-lazy from tidemark.cli.logs          import Verbose
-lazy from tidemark.cli.screen        import screen
-lazy from tidemark.identity.terminal import Failure, Guide, documented, relative
-lazy from tidemark.storage.store     import Source, Store
-lazy from tidemark.swot.schedule     import Schedule
+from tidemark.cli.logs          import Verbose
+from tidemark.cli.screen        import screen
+from tidemark.identity.terminal import Failure, Guide, documented, relative
+from tidemark.storage.store     import Source, Store
+from tidemark.swot.schedule     import Schedule
 
 
 def schedule(*, check: bool = False, verbose: Verbose = False) -> int:

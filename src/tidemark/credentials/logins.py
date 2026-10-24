@@ -11,32 +11,32 @@ standard error above a bare `NoneType: None`, so the handler attached below
 receives those log lines and discards them.
 """
 
-from abc import ABC, abstractmethod
-lazy from collections.abc  import Iterator
-from contextlib            import contextmanager
-lazy from earthaccess      import Auth, login as authenticate
-lazy from earthaccess.auth import netrc_path
-lazy from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
-from earthaccess.system          import PROD
-from enum                import StrEnum, auto
-lazy from http           import HTTPStatus
-lazy from jwt            import InvalidTokenError
-from logging             import NullHandler, getLogger
-lazy from netrc          import NetrcParseError
-lazy from os             import environ
-lazy from pathlib        import Path
-from pydantic            import BaseModel, InstanceOf
-lazy from requests       import HTTPError, RequestException, head
-lazy from requests.utils import get_netrc_auth
-from rich.console        import Console
-lazy from sys            import stdin
-from typing              import ClassVar
-lazy from unittest.mock  import patch
+from abc              import ABC, abstractmethod
+from collections.abc  import Iterator
+from contextlib       import contextmanager
+from earthaccess      import Auth, login as authenticate
+from earthaccess.auth import netrc_path
+from earthaccess.exceptions import LoginAttemptFailure, LoginStrategyUnavailable
+from earthaccess.system     import PROD
+from enum           import StrEnum, auto
+from http           import HTTPStatus
+from jwt            import InvalidTokenError
+from logging        import NullHandler, getLogger
+from netrc          import NetrcParseError
+from os             import environ
+from pathlib        import Path
+from pydantic       import BaseModel, InstanceOf
+from requests       import HTTPError, RequestException, head
+from requests.utils import get_netrc_auth
+from rich.console   import Console
+from sys            import stdin
+from typing         import ClassVar
+from unittest.mock  import patch
 
-lazy from tidemark.credentials.entries    import NetrcFile
-lazy from tidemark.credentials.exceptions import Refused, Unsaved
-lazy from tidemark.credentials.prompts    import Entered
-lazy from tidemark.credentials.schemas    import Credential, EarthdataAuth, EarthdataExpiry
+from tidemark.credentials.entries    import NetrcFile
+from tidemark.credentials.exceptions import Refused, Unsaved
+from tidemark.credentials.prompts    import Entered
+from tidemark.credentials.schemas    import Credential, EarthdataAuth, EarthdataExpiry
 
 getLogger("earthaccess").addHandler(NullHandler())
 

@@ -9,25 +9,24 @@ heights keeps.
 """
 
 from hamilton.function_modifiers import cache
-lazy from polars                 import DataFrame, Float64, Int64, LazyFrame, all_horizontal, coalesce, col, concat
-lazy from polars                 import int_ranges, lit
+from polars import DataFrame, Float64, Int64, LazyFrame, all_horizontal, coalesce, col, concat, int_ranges, lit
 
-lazy from tidemark.gauges.catalog       import Catalog
-lazy from tidemark.gauges.frames        import Instant, KEY, StationFrame
-lazy from tidemark.geodesy.geoid        import GeoidGrid
-lazy from tidemark.geodesy.motion       import MidasTable
-lazy from tidemark.geodesy.realizations import FrameChange
-lazy from tidemark.geodesy.sphere       import Position
-lazy from tidemark.identity.logs        import pool
-lazy from tidemark.pipeline.config      import Level, PipelineConfig, Reference, Variant
-from tidemark.pipeline.graph            import checked
-lazy from tidemark.swot.aviso           import AvisoSubset
-lazy from tidemark.swot.frames          import CountFrame, CountSchema, CrossingFrame, CrossingSchema, CycleFrame
-lazy from tidemark.swot.frames          import CycleSchema, DistanceFrame, DistanceSchema, GroundTrackFrame
-lazy from tidemark.swot.frames          import GroundTrackSchema, Half, LookFrame, LookSchema, PassHeightFrame
-lazy from tidemark.swot.frames          import PassHeightSchema, PassSchema, SelectionFrame, SelectionSchema, TrackFrame
-lazy from tidemark.swot.heights         import Gathered
-lazy from tidemark.swot.schemas         import Reach, Subset
+from tidemark.gauges.catalog       import Catalog
+from tidemark.gauges.frames        import Instant, KEY, StationFrame
+from tidemark.geodesy.geoid        import GeoidGrid
+from tidemark.geodesy.motion       import MidasTable
+from tidemark.geodesy.realizations import FrameChange
+from tidemark.geodesy.sphere       import Position
+from tidemark.identity.logs        import pool
+from tidemark.pipeline.config      import Level, PipelineConfig, Reference, Variant
+from tidemark.pipeline.graph       import checked
+from tidemark.swot.aviso           import AvisoSubset
+from tidemark.swot.frames          import CountFrame, CountSchema, CrossingFrame, CrossingSchema, CycleFrame
+from tidemark.swot.frames          import CycleSchema, DistanceFrame, DistanceSchema, GroundTrackFrame
+from tidemark.swot.frames          import GroundTrackSchema, Half, LookFrame, LookSchema, PassHeightFrame
+from tidemark.swot.frames          import PassHeightSchema, PassSchema, SelectionFrame, SelectionSchema, TrackFrame
+from tidemark.swot.heights         import Gathered
+from tidemark.swot.schemas         import Reach, Subset
 
 
 @checked

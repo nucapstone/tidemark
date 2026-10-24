@@ -5,18 +5,18 @@ tars a release carries for it, in `data/packs/`. The `data:pack` task runs
 week's draft release.
 """
 
-lazy from shutil import rmtree
+from shutil import rmtree
 
-lazy from tidemark.cli.screen        import screen
-lazy from tidemark.gauges.catalog    import Catalog
-lazy from tidemark.gauges.series     import CoopsSeries, ErddapSeries
-lazy from tidemark.geodesy.geoid     import GeoidGrid
-lazy from tidemark.geodesy.motion    import MidasTable
-lazy from tidemark.identity.terminal import Failure, Guide, Item, Sheet, documented, relative
-lazy from tidemark.storage.releases  import Pack
-lazy from tidemark.storage.store     import Store
-lazy from tidemark.swot.aviso        import AvisoSubset
-lazy from tidemark.swot.schemas      import Subset
+from tidemark.cli.screen        import screen
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries
+from tidemark.geodesy.geoid     import GeoidGrid
+from tidemark.geodesy.motion    import MidasTable
+from tidemark.identity.terminal import Failure, Guide, Item, Sheet, documented, relative
+from tidemark.storage.releases  import Pack
+from tidemark.storage.store     import Store
+from tidemark.swot.aviso        import AvisoSubset
+from tidemark.swot.schemas      import Subset
 
 
 def holders(

@@ -9,17 +9,17 @@ repository printed them, and every other line is as one install printed it
 on a Mac with nothing cached.
 """
 
-lazy from markdown_it import MarkdownIt
-from pathlib          import Path
-from pydantic         import BaseModel
-from rich.color       import ANSI_COLOR_NAMES
-from rich.console     import Console
-lazy from rich.style  import Style
-lazy from rich.text   import Text
-from typing           import ClassVar, Self
+from markdown_it  import MarkdownIt
+from pathlib      import Path
+from pydantic     import BaseModel
+from rich.color   import ANSI_COLOR_NAMES
+from rich.console import Console
+from rich.style   import Style
+from rich.text    import Text
+from typing       import ClassVar, Self
 
-lazy from tidemark.cli             import app
-lazy from tidemark.docs.repository import Pins
+from tidemark.cli             import app
+from tidemark.docs.repository import Pins
 
 
 class Captured(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

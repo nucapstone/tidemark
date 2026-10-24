@@ -7,24 +7,24 @@ a tally counts readings over. `tidemark fetch gauges` writes them through
 `tidemark.gauges.series`.
 """
 
-lazy from collections.abc import Iterable, Sequence
-from datetime             import UTC, datetime, timedelta
-from enum                 import StrEnum
-lazy from itertools       import takewhile
-lazy from more_itertools  import consecutive_groups, minmax
-lazy from operator        import attrgetter
-from pathlib              import Path
-lazy from polars          import DataFrame, Expr, Int64, LazyFrame, all_horizontal, any_horizontal, col, concat
-lazy from polars          import read_parquet, scan_parquet
-lazy from pyarrow.parquet import read_metadata
-from pydantic             import AwareDatetime, BaseModel, model_validator
-from typing               import ClassVar, Self
-lazy from urllib.parse    import quote
+from collections.abc import Iterable, Sequence
+from datetime        import UTC, datetime, timedelta
+from enum            import StrEnum
+from itertools       import takewhile
+from more_itertools  import consecutive_groups, minmax
+from operator        import attrgetter
+from pathlib         import Path
+from polars          import DataFrame, Expr, Int64, LazyFrame, all_horizontal, any_horizontal, col, concat, read_parquet
+from polars          import scan_parquet
+from pyarrow.parquet import read_metadata
+from pydantic        import AwareDatetime, BaseModel, model_validator
+from typing          import ClassVar, Self
+from urllib.parse    import quote
 
-lazy from tidemark.gauges.frames   import Instant, KEY, SeriesSchema
-lazy from tidemark.gauges.series   import ErddapRequest
-lazy from tidemark.pipeline.config import Days
-lazy from tidemark.storage.store   import Request, Store
+from tidemark.gauges.frames   import Instant, KEY, SeriesSchema
+from tidemark.gauges.series   import ErddapRequest
+from tidemark.pipeline.config import Days
+from tidemark.storage.store   import Request, Store
 
 
 class Extent(BaseModel, extra="forbid", frozen=True):

@@ -36,29 +36,33 @@ app = App(
     name              = "tidemark"
 )
 
-fetch = App(
-    help = "Fetches what each source publishes into its directory under `data/`.",
-    name = "fetch"
-)
-fetch.command(gauges)
-fetch.command(geoid)
-fetch.command(gnss)
-fetch.command(swot)
-
-login = App(
-    help = "Logs in to a service a fetch reads from, saving the login to `~/.netrc`.",
-    name = "login"
-)
-login.command(aviso)
-login.command(earthdata)
-
 app.command(cache)
 app.command(catalog)
 app.command(cite)
 app.command(clean)
 app.command(excerpt)
-app.command(fetch)
-app.command(login)
+app.command(
+    App(
+        help = "Fetches what each source publishes into its directory under `data/`.",
+        name = "fetch"
+    )
+)
+app.command(
+    App(
+        help = (
+            "Logs in to a service a fetch reads from, saving the login to "
+            "`~/.netrc`."
+        ),
+        name = "login"
+    )
+)
 app.command(pack)
 app.command(run)
 app.command(schedule)
+
+app["fetch"].command(gauges)
+app["fetch"].command(geoid)
+app["fetch"].command(gnss)
+app["fetch"].command(swot)
+app["login"].command(aviso)
+app["login"].command(earthdata)

@@ -6,28 +6,28 @@ stakeholder provides for the same gauge. `tidemark fetch gauges`, which the
 `load_series` in `tidemark.gauges.catalog` reads it.
 """
 
-lazy from collections.abc    import Iterable, Mapping
-lazy from concurrent.futures import Executor, Future
-from datetime                import date, datetime, timedelta
-from functools               import cached_property
-from pathlib                 import Path
-lazy from polars             import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, col, concat
-lazy from polars             import datetime as instant_from, lit, read_csv, read_parquet
-lazy from pyarrow.parquet    import write_table
-from pydantic                import BaseModel, Field
-lazy from pydantic_core      import to_json
-lazy from requests           import HTTPError
-from typing import ClassVar, Self
+from collections.abc    import Iterable, Mapping
+from concurrent.futures import Executor, Future
+from datetime           import date, datetime, timedelta
+from functools          import cached_property
+from pathlib            import Path
+from polars             import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, col, concat
+from polars             import datetime as instant_from, lit, read_csv, read_parquet
+from pyarrow.parquet    import write_table
+from pydantic           import BaseModel, Field
+from pydantic_core      import to_json
+from requests           import HTTPError
+from typing             import ClassVar, Self
 
-lazy from tidemark.gauges.frames     import Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
-from tidemark.gauges.ranges          import ErddapRanges, Extent, Range, Ranges, Tally
-lazy from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
-from tidemark.geodesy.datums         import Datum
-lazy from tidemark.identity.terminal import Item, Status
-from tidemark.pipeline.config        import Days, Identifier, Names
-lazy from tidemark.pipeline.runs     import Revision
-from tidemark.storage.releases       import Credit, Pack
-from tidemark.storage.store          import Request, Source, Store
+from tidemark.gauges.frames     import Instant, KEY, MeansSchema, SeriesFrame, SeriesSchema
+from tidemark.gauges.ranges     import ErddapRanges, Extent, Range, Ranges, Tally
+from tidemark.gauges.schemas    import CoopsInventory, CoopsLevels, CoopsStretch, ErddapRecord, ErddapVariables
+from tidemark.geodesy.datums    import Datum
+from tidemark.identity.terminal import Item, Status
+from tidemark.pipeline.config   import Days, Identifier, Names
+from tidemark.pipeline.runs     import Revision
+from tidemark.storage.releases  import Credit, Pack
+from tidemark.storage.store     import Request, Source, Store
 
 
 class CoopsRequest(Request):

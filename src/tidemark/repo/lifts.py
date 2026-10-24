@@ -10,37 +10,37 @@ reads `gh` through `tidemark.repo.registries`, so it imports only inside
 a checkout.
 """
 
-from abc import abstractmethod
-lazy from collections.abc    import Callable, Collection, Iterable, Iterator
-lazy from concurrent.futures import ThreadPoolExecutor
-from contextlib              import contextmanager
-from datetime                import UTC, datetime
-lazy from json               import dumps
-lazy from more_itertools     import map_reduce
-lazy from operator           import attrgetter
-lazy from os                 import environ, pathsep
-lazy from packaging.requirements import Requirement
-lazy from packaging.utils        import canonicalize_name
-lazy from packaging.version      import InvalidVersion, Version
-from pathlib            import Path
-from pydantic           import BaseModel
-lazy from pydantic_core import from_json
-lazy from re            import finditer
-lazy from rich.box      import MARKDOWN
-lazy from rich.table    import Table
-lazy from rich.text     import Text
-lazy from shutil        import copy2
-lazy from subprocess    import check_output, run
-lazy from sysconfig     import get_path
-lazy from tempfile      import mkdtemp
-lazy from tomlkit       import TOMLDocument, dumps as written, parse
-from typing             import ClassVar, Self
+from abc                import abstractmethod
+from collections.abc    import Callable, Collection, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib         import contextmanager
+from datetime           import UTC, datetime
+from json               import dumps
+from more_itertools     import map_reduce
+from operator           import attrgetter
+from os                 import environ, pathsep
+from packaging.requirements import Requirement
+from packaging.utils        import canonicalize_name
+from packaging.version      import InvalidVersion, Version
+from pathlib                import Path
+from pydantic               import BaseModel
+from pydantic_core          import from_json
+from re         import finditer
+from rich.box   import MARKDOWN
+from rich.table import Table
+from rich.text  import Text
+from shutil     import copy2
+from subprocess import check_output, run
+from sysconfig  import get_path
+from tempfile   import mkdtemp
+from tomlkit    import TOMLDocument, dumps as written, parse
+from typing     import ClassVar, Self
 
-lazy from hooks.sweep              import Sweep
-lazy from tidemark.repo.checks     import Check
-lazy from tidemark.repo.pins       import ParityCheck
-lazy from tidemark.repo.registries import Advisory, Published, Pylock, Remote, Tags, Vulnerability
-lazy from tidemark.repo.tree       import Tree
+from hooks.sweep              import Sweep
+from tidemark.repo.checks     import Check
+from tidemark.repo.pins       import ParityCheck
+from tidemark.repo.registries import Advisory, Published, Pylock, Remote, Tags, Vulnerability
+from tidemark.repo.tree       import Tree
 
 
 class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

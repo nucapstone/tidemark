@@ -14,32 +14,33 @@ distribution, which the parts this fetch cuts are not, so a release carries
 them, credited as §3.1 asks, and a clone seeds them from it.
 """
 
-lazy from collections.abc    import Iterable, Iterator, Sequence
-lazy from concurrent.futures import as_completed
-lazy from datetime           import UTC, datetime
-from functools               import cache
-lazy from io                 import BytesIO
-lazy from numpy              import asarray, ndarray
-lazy from pathlib            import Path
-lazy from pydap.handlers.dap import unpack_dap2_data
-lazy from pydap.lib          import StreamReader
-lazy from pydap.model        import BaseType, DatasetType
-lazy from pydap.parsers.das  import add_attributes, parse_das
-lazy from pydap.parsers.dds  import dds_to_dataset
-lazy from requests           import Session
-from typing      import ClassVar, Literal, Self
-lazy from xarray import Dataset, Variable
-lazy from xml.etree.ElementTree import fromstring
+from collections.abc    import Iterable, Iterator, Sequence
+from concurrent.futures import as_completed
+from datetime           import UTC, datetime
+from functools          import cache
+from importlib          import import_module
+from io                 import BytesIO
+from numpy              import asarray, ndarray
+from pathlib            import Path
+from pydap.handlers.dap import unpack_dap2_data
+from pydap.lib          import StreamReader
+from pydap.model        import BaseType, DatasetType
+from pydap.parsers.das  import add_attributes, parse_das
+from pydap.parsers.dds  import dds_to_dataset
+from requests           import Session
+from typing             import ClassVar, Literal, Self
+from xarray             import Dataset, Variable
+from xml.etree.ElementTree import fromstring
 
-lazy from tidemark.credentials.logins import AvisoLogin
-lazy from tidemark.gauges.catalog     import Catalog
-from tidemark.gauges.schemas          import Fetched
-from tidemark.pipeline.config         import Identifier, PipelineConfig, Variant
-from tidemark.storage.releases        import Credit, Pack
-lazy from tidemark.storage.store      import Source, Store
-lazy from tidemark.swot.frames        import AvisoSampleSchema, Orbit
-lazy from tidemark.swot.schedule      import Schedule
-from tidemark.swot.schemas            import Parts, Reach, Window
+from tidemark.credentials.logins import AvisoLogin
+from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.schemas     import Fetched
+from tidemark.pipeline.config    import Identifier, PipelineConfig, Variant
+from tidemark.storage.releases   import Credit, Pack
+from tidemark.storage.store      import Source, Store
+from tidemark.swot.frames        import AvisoSampleSchema, Orbit
+from tidemark.swot.schedule      import Schedule
+from tidemark.swot.schemas       import Parts, Reach, Window
 
 THREDDS = "{http://www.unidata.ucar.edu/namespaces/thredds/InvCatalog/v1.0}"
 XLINK   = "{http://www.w3.org/1999/xlink}href"
@@ -440,6 +441,10 @@ class AvisoSubset(Parts):
             Each pass beside `None` once its part sits in the directory, or
             beside the error that stopped it.
         """
+        # netCDF-C turns HDF5's error report off only on the thread that
+        # imports `netCDF4`, so it loads here, on the thread writing each part.
+        import_module("netCDF4")
+
         with self.partial() as scratch:
             workers = Fetched.pool(threads or len(passes))
             pending = {

@@ -3,11 +3,11 @@ Rebuilds the station catalog, or reports how far the live answer has drifted
 from the table the package ships. The `data:catalog` task runs this command.
 """
 
-lazy from functools import partial
+from functools import partial
 
-lazy from tidemark.cli.screen        import screen
-lazy from tidemark.gauges.catalog    import Catalog
-lazy from tidemark.identity.terminal import Guide, Unit
+from tidemark.cli.screen        import screen
+from tidemark.gauges.catalog    import Catalog
+from tidemark.identity.terminal import Guide, Unit
 
 
 def catalog(*, check: bool = False) -> int:

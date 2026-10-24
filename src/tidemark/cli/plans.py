@@ -4,15 +4,15 @@ beside the passes it lacks and what fetching them takes, which the command
 reads to ask before a large fetch and to fetch each file in turn.
 """
 
-from collections.abc         import Callable, Sized
-lazy from concurrent.futures import Executor
-from dataclasses             import dataclass
-lazy from datetime           import timedelta
+from collections.abc    import Callable, Sized
+from concurrent.futures import Executor
+from dataclasses        import dataclass
+from datetime           import timedelta
 
-lazy from tidemark.identity.terminal import Failure, Notice, Screen, Unit, documented
-from tidemark.pipeline.config        import Level
-from tidemark.swot.aviso             import AvisoPass
-from tidemark.swot.schemas           import Granule, Parts, Subset, Tally
+from tidemark.identity.terminal import Failure, Notice, Screen, Unit, documented
+from tidemark.pipeline.config   import Level
+from tidemark.swot.aviso        import AvisoPass
+from tidemark.swot.schemas      import Granule, Parts, Subset, Tally
 
 
 @dataclass(frozen=True, kw_only=True)

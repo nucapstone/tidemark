@@ -30,6 +30,7 @@ from tidemark.credentials.logins import AvisoLogin
 from tidemark.pipeline.config    import Variant
 from tidemark.storage.releases   import Credit, Pack
 from tidemark.storage.store      import Store
+from tidemark.swot               import aviso
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
 from tidemark.swot.frames        import AvisoSampleSchema
 from tidemark.swot.schedule      import Schedule
@@ -387,15 +388,23 @@ def test_every_part_is_written_on_the_thread_running_the_fetch(
     reach       : Reach
 ):
     """
-    Asserts that a fetch writes each part on the thread that runs it, the
-    thread that imported `netCDF4`, whereas the threads of its pool build
-    each part in memory.
+    Asserts that a fetch imports `netCDF4` on the thread that runs it before
+    any part is built and writes each part on that thread, whereas the
+    threads of its pool build each part in memory.
     """
     subset  = AvisoSubset(reach=reach)
     passes  = [AvisoPass.named(path(52, number), "forward") for number in (7, 270, 313)]
     built   = set()
+    loaded  = []
     written = []
     subset.directory.mkdir(parents=True)
+
+    def imported(name: str):
+        """
+        Records the module named, the thread importing it, and how many
+        threads have built a part by then.
+        """
+        loaded.append((name, current_thread(), len(built)))
 
     def wrote(path: Path, *, engine: str):
         """
@@ -414,9 +423,14 @@ def test_every_part_is_written_on_the_thread_running_the_fetch(
         return Mock(to_netcdf=wrote)
 
     monkeypatch.setattr(AvisoPass, "subset", part)
+    monkeypatch.setattr(aviso, "import_module", imported)
     dict(subset.fetched(passes, 3))
 
-    assert (main_thread() in built, written) == (False, [main_thread()] * 3)
+    assert (loaded, main_thread() in built, written) == (
+        [("netCDF4", main_thread(), 0)],
+        False,
+        [main_thread()] * 3
+    )
 
 
 @mark.parametrize("failing", ["subset", "written"])

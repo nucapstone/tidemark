@@ -6,17 +6,17 @@ its `Label` rows, and the `Citation` with its `Author` rows, each validated
 from the file or the listing declaring it.
 """
 
-from more_itertools     import always_iterable
-from pathlib            import Path
-from pydantic           import BaseModel, BeforeValidator, Field, StringConstraints
-lazy from pydantic_core import from_json
-lazy from subprocess    import check_output
-lazy from tomllib       import loads
-from typing             import Annotated, ClassVar, Literal, Self
-lazy from yaml          import safe_load
+from more_itertools import always_iterable
+from pathlib        import Path
+from pydantic       import BaseModel, BeforeValidator, Field, StringConstraints
+from pydantic_core  import from_json
+from subprocess     import check_output
+from tomllib        import loads
+from typing         import Annotated, ClassVar, Literal, Self
+from yaml           import safe_load
 
 from tidemark.identity.schemas import DIGITS
-lazy from tidemark.repo.tree   import Tree
+from tidemark.repo.tree        import Tree
 
 
 class Author(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

@@ -12,19 +12,19 @@ panel reads:
 - `Invocation`, the command line a task's file runs a subcommand with
 """
 
-lazy from collections.abc      import Iterable, Iterator, Mapping, Sequence
-lazy from cyclopts             import App, Argument, ArgumentCollection
-lazy from cyclopts.annotations import resolve_optional
-lazy from cyclopts.docs.base   import iterate_commands
-lazy from cyclopts.help        import create_parameter_help_panel, format_usage
-lazy from cyclopts.help.help   import docstring_parse
-lazy from datetime             import date
-lazy from enum                 import EnumType
-from pydantic import BaseModel, Field, computed_field
-lazy from re  import DOTALL, split, sub
-from typing   import Protocol, Self, runtime_checkable
+from collections.abc      import Iterable, Iterator, Mapping, Sequence
+from cyclopts             import App, Argument, ArgumentCollection
+from cyclopts.annotations import resolve_optional
+from cyclopts.docs.base   import iterate_commands
+from cyclopts.help        import create_parameter_help_panel, format_usage
+from cyclopts.help.help   import docstring_parse
+from datetime             import date
+from enum                 import EnumType
+from pydantic             import BaseModel, Field, computed_field
+from re     import DOTALL, split, sub
+from typing import Protocol, Self, runtime_checkable
 
-lazy from tidemark.docs.outputs import Table
+from tidemark.docs.outputs import Table
 
 
 @runtime_checkable

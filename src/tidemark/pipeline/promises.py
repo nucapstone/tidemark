@@ -7,14 +7,14 @@ and a check, a column, or a flag that would leave a sentence untrue raises
 `Unphrased`.
 """
 
-from collections.abc         import Callable, Iterable, Iterator, Mapping, Sequence
-lazy from decimal            import Decimal
-lazy from pandera.api.checks import Check
-lazy from pandera.polars     import Column, DataFrameModel, DataFrameSchema
-from pydantic                import BaseModel
-from typing import Any, Self, TypeForm, get_args
+from collections.abc    import Callable, Iterable, Iterator, Mapping, Sequence
+from decimal            import Decimal
+from pandera.api.checks import Check
+from pandera.polars     import Column, DataFrameModel, DataFrameSchema
+from pydantic           import BaseModel
+from typing             import Any, Self, TypeForm, get_args
 
-lazy from tidemark.pipeline.exceptions import Unphrased
+from tidemark.pipeline.exceptions import Unphrased
 
 
 class Phrase(BaseModel, extra="forbid", frozen=True):

@@ -8,10 +8,10 @@ kept, which is what `tidemark schedule` and the `data:schedule` task run.
 swaths `Schedule.swaths` outlines among them.
 """
 
-lazy from importlib.resources import files
-lazy from numpy               import ndarray, radians
-lazy from pathlib             import Path
-lazy from polars              import (
+from importlib.resources import files
+from numpy               import ndarray, radians
+from pathlib             import Path
+from polars              import (
     DataFrame,
     Series,
     col,
@@ -22,18 +22,18 @@ lazy from polars              import (
     read_parquet,
     when
 )
-from pydantic    import BaseModel
-lazy from typing import Self, get_args
+from pydantic import BaseModel
+from typing   import Self, get_args
 
-lazy from tidemark.docs.outputs      import Bullets, Table
-lazy from tidemark.gauges.catalog    import Catalog
-lazy from tidemark.gauges.frames     import KEY, StationSchema, TableSchema
-lazy from tidemark.geodesy.sphere    import Position
-lazy from tidemark.identity.terminal import Computing, Item, Sheet, Unit
-lazy from tidemark.pipeline.config   import PipelineConfig
-lazy from tidemark.pipeline.graph    import Graph
-from tidemark.swot.frames            import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
-lazy from tidemark.swot.schemas      import Reach
+from tidemark.docs.outputs      import Bullets, Table
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.frames     import KEY, StationSchema, TableSchema
+from tidemark.geodesy.sphere    import Position
+from tidemark.identity.terminal import Computing, Item, Sheet, Unit
+from tidemark.pipeline.config   import PipelineConfig
+from tidemark.pipeline.graph    import Graph
+from tidemark.swot.frames       import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
+from tidemark.swot.schemas      import Reach
 
 
 class Schedule(BaseModel, extra="forbid"):

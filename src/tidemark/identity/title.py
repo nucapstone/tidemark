@@ -5,16 +5,16 @@ into it, by the rule the title places the monogram's stems by, into the
 of lengths and for the site's drawing of how the title is built.
 """
 
-from functools     import cache, reduce
-lazy from operator import or_
-from pydantic      import BaseModel, InstanceOf, PlainSerializer, computed_field
-lazy from re       import fullmatch
-from typing        import Annotated, Literal, Self
-lazy from xml.etree.ElementTree import Element, fromstring
+from functools import cache, reduce
+from operator  import or_
+from pydantic  import BaseModel, InstanceOf, PlainSerializer, computed_field
+from re        import fullmatch
+from typing    import Annotated, Literal, Self
+from xml.etree.ElementTree import Element, fromstring
 
-lazy from tidemark.identity.marks   import Marks, SVG, Wordmark
-lazy from tidemark.identity.schemas import Palette
-from tidemark.identity.shapes       import Shape
+from tidemark.identity.marks   import Marks, SVG, Wordmark
+from tidemark.identity.schemas import Palette
+from tidemark.identity.shapes  import Shape
 
 # `Units` is a length written to a thousandth of a unit, since curve extents
 # differ past it by CPU.

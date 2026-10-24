@@ -9,29 +9,29 @@ runs, writes the tars `gha:attach` puts on each weekly draft release, and
 `tidemark fetch` seeds from them.
 """
 
-lazy from collections.abc  import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
-lazy from compression.zstd import CompressionParameter, ZstdError, ZstdFile
-from contextlib            import contextmanager
-lazy from datetime         import UTC, datetime
-from enum              import StrEnum, auto
-lazy from hashlib      import file_digest
-from io                import BytesIO, RawIOBase
-lazy from itertools    import count, takewhile
-lazy from pathlib      import Path
-from pydantic          import AwareDatetime, BaseModel, Field
-lazy from re           import escape, fullmatch
-lazy from rich.table   import Table
-lazy from rich.text    import Text
-lazy from subprocess   import run
-lazy from tarfile      import ReadError, TarInfo, open as opened
-lazy from tempfile     import TemporaryDirectory
-from typing            import BinaryIO, ClassVar, Self
-lazy from urllib.parse import urlparse
+from collections.abc  import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from compression.zstd import CompressionParameter, ZstdError, ZstdFile
+from contextlib       import contextmanager
+from datetime         import UTC, datetime
+from enum             import StrEnum, auto
+from hashlib          import file_digest
+from io               import BytesIO, RawIOBase
+from itertools        import count, takewhile
+from pathlib          import Path
+from pydantic         import AwareDatetime, BaseModel, Field
+from re               import escape, fullmatch
+from rich.table       import Table
+from rich.text        import Text
+from subprocess       import run
+from tarfile          import ReadError, TarInfo, open as opened
+from tempfile         import TemporaryDirectory
+from typing           import BinaryIO, ClassVar, Self
+from urllib.parse     import urlparse
 
-lazy from tidemark.gauges.schemas     import Fetched
-lazy from tidemark.identity.terminal  import Status, Unit, indented
-lazy from tidemark.storage.exceptions import Unseeded
-lazy from tidemark.storage.store      import Store
+from tidemark.gauges.schemas     import Fetched
+from tidemark.identity.terminal  import Status, Unit, indented
+from tidemark.storage.exceptions import Unseeded
+from tidemark.storage.store      import Store
 
 
 class Asset(BaseModel, extra="ignore", frozen=True):

@@ -10,20 +10,20 @@ the monogram alone, which the team's disk stamps. `docs:render` writes each
 file.
 """
 
-lazy from collections         import defaultdict
-lazy from collections.abc     import Iterator
-from functools                import cache, cached_property, partial, reduce
-lazy from importlib.resources import read_text
-lazy from math                import ceil, exp
-lazy from operator            import or_
-from pydantic                 import BaseModel, Field, InstanceOf, PositiveFloat, PositiveInt
-from typing         import ClassVar, Self
-lazy from uharfbuzz import Blob, Buffer, Face, Font, shape
-lazy from xml.etree.ElementTree import Element, SubElement, fromstring, tostring
+from collections         import defaultdict
+from collections.abc     import Iterator
+from functools           import cache, cached_property, partial, reduce
+from importlib.resources import read_text
+from math                import ceil, exp
+from operator            import or_
+from pydantic            import BaseModel, Field, InstanceOf, PositiveFloat, PositiveInt
+from typing              import ClassVar, Self
+from uharfbuzz           import Blob, Buffer, Face, Font, shape
+from xml.etree.ElementTree import Element, SubElement, fromstring, tostring
 
-lazy from tidemark.figures.theme import Faces
-from tidemark.identity.schemas   import Palette
-from tidemark.identity.shapes    import REACH, Shape, tenths
+from tidemark.identity.schemas import Palette
+from tidemark.identity.shapes  import REACH, Shape, tenths
+from tidemark.identity.values  import Faces
 
 SVG = "http://www.w3.org/2000/svg"
 

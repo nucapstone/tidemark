@@ -81,12 +81,13 @@ src/tidemark/
 ├── cli/            The cyclopts App and one module per subcommand
 ├── credentials/    The login to each service a fetch reads from and the ~/.netrc entry it saves
 ├── docs/           The kinds of file docs:render writes and the tables it builds from the repository's declarations
-├── figures/        The chart theme and the figure builders
 ├── gauges/         Station catalog, gauge series, NOAA stations
 ├── geodesy/        The datums CO-OPS names and the distances on the sphere
 ├── identity/       The palette, declared once for the figures and the site alike
 ├── pipeline/       The typed config, the Hamilton driver and the Parquet adapters it registers, and the record of each run
 ├── repo/           The checks repo:audit runs and the checkout they read
+├── startup/        The entry point setting how every interpreter of the environment
+│                   loads its imports
 ├── storage/        The data/ directory per source, the manifest each fetch writes, and the
 │                   release a fetch seeds from
 └── swot/           SWOT product search, download, pass geometry, pixel selection
@@ -104,8 +105,8 @@ src/tidemark/
 - A subpackage per subject holds the steps for that subject, where a function two subjects use lives in the one that owns the data it reads and a function used by exactly one stays private to it
 - **A fetch is a task rather than a function's side effect.** The first fetch lands a task under `.mise/tasks/data/` that downloads a granule or a gauge series into `data/`, and a function reads a file that task already produced
 - **Imports go at the top.** The formatter groups and aligns them, with the package's own modules in their own group beneath the external ones, and a module imports a sibling by its package path (*`from tidemark.geodesy import to_navd88`*)
-- **The runner's scripts keep to 3.14.** `cut.py` and `prune.py` under `.mise/tasks/gha/`, and the `task_io.py` they import, run on the `python3` that `ubuntu-26.04` carries, which is 3.14, so they take none of the 3.15 forms this guide sets, meaning a `lazy` import, a `frozendict`, unpacking in a comprehension, and `TypeForm`, per `ci.md`
-- **An import read only inside functions is lazy.** A module marks `lazy` each import whose names it reads only inside its functions (*`lazy from xarray import open_datatree`*), so a command imports only the modules it runs and `tidemark --help` imports none of the analysis stack, whereas an import a module reads as it loads, through a base class, a field's annotation, a decorator, or a default, stays eager. `netCDF4` stays eager in `tidemark.swot.schemas` as well, since netCDF-C turns HDF5's error report off only on the thread that imports it
+- **The runner's scripts keep to 3.14.** `cut.py` and `prune.py` under `.mise/tasks/gha/`, and the `task_io.py` they import, run on the `python3` that `ubuntu-26.04` carries, which is 3.14, so they take none of the 3.15 forms this guide sets, meaning a `frozendict`, unpacking in a comprehension, and `TypeForm`, per `ci.md`
+- **An import loads where a line first reads it.** `start` in `tidemark.startup.imports`, the entry point the wheel installs as `tidemark.start`, sets Python's global mode `all` beside the filter `lazily`, so every import at the top of a module of the package, the hooks, the draft lint, the standard library, or the libraries every command's interface loads binds its name at once and loads the module once a line reads that name. A module therefore marks no import `lazy` and keeps no `if TYPE_CHECKING:` block, a command imports only the modules it runs, and `tidemark --help` imports none of the analysis stack. An import made for what it does as it runs is an explicit call where that effect is needed, since a lazy import whose name no line reads never loads, so a fetch writing AVISO parts calls `import_module("netCDF4")` on the thread writing them, the one thread netCDF-C turns HDF5's error report off on
 - **An import keeps its own name.** An `as` alias earns its place only where the bare name would collide with another import, with a name the module defines, or with a builtin it would shadow (*`from polars import DataFrame as Frame` beside pandera's `DataFrame`, `from tomllib import loads as from_toml` beside `json`'s `loads`*), and a builtin the library would shadow is better left unimported in favor of the library's own method (*`col("seen").len()` rather than polars' `len`*)
 - **Tests live under `tests/`.** One module lands per subpackage as it gains functions, per `testing.md`
 - **No notebook enters the repository.** Prototyping happens in a scratch file under a `mktemp -d` directory, and the answer lands as a function under `src/tidemark/`
@@ -114,7 +115,7 @@ src/tidemark/
 
 ## The Command Line
 
-The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the `App` the entry point in `pyproject.toml` points at. Each subcommand is a plain function in its own module under `cli/`, carrying no decorator, and the `App` registers it by calling the decorator as a function (*`app.command(catalog)`*), so a subcommand module imports nothing from the app and stays importable on its own.
+The command line runs on cyclopts, and `src/tidemark/cli/__init__.py` holds the `App` the entry point in `pyproject.toml` points at. Each subcommand is a plain function in its own module under `cli/`, carrying no decorator, and the `App` registers it by calling the decorator as a function (*`app.command(catalog)`*), so a subcommand module imports nothing from the app and stays importable on its own. A command group is registered as an `App` of its own and reached by its name (*`app["fetch"].command(gauges)`*) rather than bound to a module-level name, since loading the submodule `tidemark.cli.fetch` sets the package's `fetch` attribute to that module
 
 | **Rule** | **Detail** |
 |---|---|
@@ -212,7 +213,7 @@ The choice among the record kinds follows what the data is rather than taste, an
 | A `StrEnum` or `IntEnum` | The values are a closed set, `StrEnum` with `auto()` where the member's lowercase name is the wire value and `IntEnum` where the source publishes numeric codes | A data source directory, a QARTOD flag |
 
 - A Pydantic model expresses a per-field rule as a constraint or a field validator, and a rule reading more than one field as a model validator running after construction, since a field validator cannot see its siblings
-- A field holding a library's own type, such as a rich `Console`, a pandera `DataFrameSchema`, or a matplotlib `Path`, takes `InstanceOf[T]`, which Pydantic checks through `isinstance` and keeps as the very object given, so the model needs no `arbitrary_types_allowed`. `model_json_schema()` raises on such a field, so a record whose schema reaches a page gives the field a `WithJsonSchema` as well
+- A field holding a library's own type, such as a rich `Console`, a pandera `DataFrameSchema`, or a `threading` `Condition`, takes `InstanceOf[T]`, which Pydantic checks through `isinstance` and keeps as the very object given, so the model needs no `arbitrary_types_allowed`. `model_json_schema()` raises on such a field, so a record whose schema reaches a page gives the field a `WithJsonSchema` as well
 - Validation that must report rather than raise runs inside a `try`, through a `TypeAdapter` over the rows alone or through a model's `model_validate` where a model declares the shape the file wraps them in, so a malformed row becomes a finding instead of ending the run
 
 The hook package under `.claude/hooks/` meets the last of those conditions, because Claude Code starts it in a fresh interpreter on every hook event, where importing Pydantic would cost more than the hook's own work. Its records are therefore frozen dataclasses, and the two read at a boundary validate by hand what the hooks rely on, with `Request.parsed` rejecting a payload field of the wrong type and `Advice.parsed` rejecting a key `advice.toml` adds or leaves out.
@@ -316,12 +317,6 @@ sampled = rng.choice(passes, size=n, replace=False)
 ```
 
 The repository-level rules live at `reproducibility.md`, and the test suite's shape at `testing.md`.
-
----
-
-## Plot Style
-
-Every plotting convention, from the choice of seaborn over raw matplotlib to the save path under `docs/pages/figures/`, lives at `plotting.md`.
 
 ---
 

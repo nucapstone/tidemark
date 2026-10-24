@@ -16,7 +16,6 @@ dependencies    = [
     "erddapy",
     "loguru",
     "markdown-it-py",
-    "matplotlib",
     "mdit-py-plugins",
     "more-itertools",
     "netcdf4",
@@ -52,7 +51,7 @@ keywords        = [
     "flooding"
 ]
 license         = "MIT AND OFL-1.1"
-license-files   = ["LICENSE.md", "src/tidemark/figures/fonts/*/OFL.txt"]
+license-files   = ["LICENSE.md", "src/tidemark/identity/fonts/*/OFL.txt"]
 name            = "tidemark"
 readme          = ".github/README.md"
 requires-python = ">=3.15"
@@ -108,7 +107,7 @@ data_file = ".cache/coverage/data"
 source    = [".claude/drafts", ".claude/hooks", "src/tidemark"]
 
 [tool.hatch.build]
-dev-mode-dirs = [".mise/tasks/gha", "src"]
+dev-mode-dirs = [".claude", ".mise/tasks/gha", "src"]
 
 [tool.hatch.build.targets.sdist]
 only-include = [
@@ -125,6 +124,13 @@ only-include = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/tidemark"]
+
+[tool.hatch.build.targets.wheel.force-include]
+".cache/hatch/tidemark.start" = "tidemark.start"
+
+[tool.hatch.build.targets.wheel.hooks.version]
+path     = ".cache/hatch/tidemark.start"
+template = "tidemark.startup.imports:start"
 
 [tool.prose]
 target-version = "3.15"

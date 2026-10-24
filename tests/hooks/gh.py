@@ -4,9 +4,10 @@ and the ones it passes over, each way an option carries its value, and which
 forms set an issue's body around `/file`.
 """
 
-from pathlib import Path
-from pytest  import mark, param
-from shlex   import split
+from common.interpreters import loaded
+from pathlib             import Path
+from pytest              import mark, param
+from shlex               import split
 
 from hooks.gh import Gh
 
@@ -412,3 +413,16 @@ def test_a_graphql_document_is_read_from_the_file_a_call_names(
     (tmp_path / "query.graphql").write_text(text, encoding="utf-8")
 
     assert Gh.from_argv(("gh", "api", "graphql", *args), tmp_path).bypasses is bypasses
+
+
+def test_the_hook_loads_the_draft_lint_only_for_a_filing():
+    """
+    Asserts that importing the `gh` hook in a fresh interpreter of the
+    environment leaves the draft lint and Pydantic unloaded, since the
+    import of `Spec` loads where `denial` first reads it, which a filing or
+    an edit alone reaches.
+    """
+    imported = loaded("import hooks.gh")
+
+    assert "hooks.gh" in imported
+    assert {"drafts.lint", "pydantic"}.isdisjoint(imported)

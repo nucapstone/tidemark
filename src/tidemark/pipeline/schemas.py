@@ -4,14 +4,14 @@ Holds the records the analysis graph reports about its steps, meaning
 one step as the site's drawing of the graph and its card read it.
 """
 
-lazy from collections.abc import Iterable
-lazy from hamilton.driver import Variable
-lazy from hamilton.htypes import custom_subclass_check
-lazy from inspect         import cleandoc
-from pathlib              import Path
-lazy from polars          import DataFrame
-from pydantic             import BaseModel, Field
-lazy from typing          import Literal, Self
+from collections.abc import Iterable
+from hamilton.driver import Variable
+from hamilton.htypes import custom_subclass_check
+from inspect         import cleandoc
+from pathlib         import Path
+from polars          import DataFrame
+from pydantic        import BaseModel, Field
+from typing          import Literal, Self
 
 from tidemark.pipeline.promises import Promises
 

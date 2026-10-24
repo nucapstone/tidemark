@@ -6,13 +6,13 @@ them, and the findings they make over one `Tree`.
 from pydantic import BaseModel, Field
 from typing   import ClassVar
 
-from tidemark.repo.checks       import Check
-from tidemark.repo.emblems      import EmblemCheck
-from tidemark.repo.labels       import LabelCheck
-from tidemark.repo.pins         import LockCheck, ParityCheck
-lazy from tidemark.repo.schemas import Finding
-from tidemark.repo.tasks        import RenderCheck, SyncCheck, TaskCheck
-from tidemark.repo.tree         import Tree
+from tidemark.repo.checks  import Check
+from tidemark.repo.emblems import EmblemCheck
+from tidemark.repo.labels  import LabelCheck
+from tidemark.repo.pins    import LockCheck, ParityCheck
+from tidemark.repo.schemas import Finding
+from tidemark.repo.tasks   import RenderCheck, SyncCheck, TaskCheck
+from tidemark.repo.tree    import Tree
 from tidemark.repo.workflows import (
     GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck,
     TemplateCheck

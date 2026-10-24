@@ -5,13 +5,13 @@ one finding naming every value a check found, and `serial` joins those
 values into an English list.
 """
 
-from abc import abstractmethod
-lazy from collections.abc import Collection, Iterator, Sequence
-lazy from pathlib         import Path
-from pydantic             import BaseModel, Field
+from abc             import abstractmethod
+from collections.abc import Collection, Iterator, Sequence
+from pathlib         import Path
+from pydantic        import BaseModel, Field
 
-lazy from tidemark.repo.schemas import Finding
-from tidemark.repo.tree         import Tree
+from tidemark.repo.schemas import Finding
+from tidemark.repo.tree    import Tree
 
 
 class Check(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

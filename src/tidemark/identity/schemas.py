@@ -3,25 +3,24 @@ Holds the project's palette, which `Palette.shipped()` declares, with the
 `Color` and `Emblem` records it files each color and each mark under, the
 `Roles` every surface reads it through, the `Report` holding what the two
 coverage reports draw beyond those roles, and the `Terminal` styles every
-`tidemark` command prints in. A figure reads the palette directly, and
-`docs:render` writes it out for the site, as the tables of the identity
-page, and as the stylesheet both coverage reports take, so each color and
-the role it plays are declared once.
+`tidemark` command prints in. `docs:render` writes it out for the site, as
+the tables of the identity page, and as the stylesheet both coverage reports
+take, so each color and the role it plays are declared once.
 """
 
-from abc import abstractmethod
-lazy from collections.abc     import Callable, Collection
-lazy from importlib.resources import read_text
-lazy from more_itertools      import duplicates_everseen
-lazy from pathlib             import PurePath
+from abc                 import abstractmethod
+from collections.abc     import Callable, Collection
+from importlib.resources import read_text
+from more_itertools      import duplicates_everseen
+from pathlib             import PurePath
 from pydantic            import (
     BaseModel, Field, PositiveInt, SerializeAsAny, StringConstraints, computed_field, model_validator
 )
-lazy from re           import findall
-lazy from rich.console import Console
-lazy from rich.style   import Style
-lazy from rich.theme   import Theme
-from typing            import Annotated, Any, ClassVar, Literal, Self
+from re           import findall
+from rich.console import Console
+from rich.style   import Style
+from rich.theme   import Theme
+from typing       import Annotated, Any, ClassVar, Literal, Self
 
 # `DIGITS` holds the six lowercase hex digits a color is written in, which a
 # label's color takes bare. `SCHEMES` lists each scheme a role carries a value
@@ -274,8 +273,8 @@ class RampStep(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
     hex: Hex
     """
-    The color of the ramp step, which is what a figure and the site both
-    read, so neither one computes a mix of its own.
+    The color of the ramp step, which the site reads as written rather
+    than computing a mix of its own.
     """
 
     share: Percent
@@ -868,10 +867,10 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def declared(self) -> dict[str, Color]:
         """
-        Gathers every color the site, the charts, and the marks set that
-        the palette declares rather than mixes, meaning each hue and each
-        neutral, under the name it is filed by. A hue only a label wears
-        stays under `labels` alone.
+        Gathers every color the site and the marks set that the palette
+        declares rather than mixes, meaning each hue and each neutral,
+        under the name it is filed by. A hue only a label wears stays under
+        `labels` alone.
         """
         return self.hues | self.neutrals
 

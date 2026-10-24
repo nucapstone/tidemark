@@ -4,15 +4,17 @@ properties carry the step they are named for in its unit, that a scale out
 of order is refused, that a type size shrinking with its box and a mark's
 weight each read a declared step, that the site's stylesheet declares every
 value and takes each duration to a millisecond for a reader who prefers
-reduced motion, and that the theme Tailwind builds from clears every default
-and reads only the properties the stylesheet declares.
+reduced motion, that the theme Tailwind builds from clears every default and
+reads only the properties the stylesheet declares, and that each face names
+the family its package serves and the file it ships.
 """
 
-from pydantic import ValidationError
-from pytest   import fixture, mark, param, raises
-from re       import findall
+from fontTools.ttLib import TTFont
+from pydantic        import ValidationError
+from pytest          import fixture, mark, param, raises
+from re              import findall
 
-from tidemark.identity.values import Durations, Fit, Pauses, Values, ruled
+from tidemark.identity.values import Durations, Faces, Fit, Pauses, Values, ruled
 
 SHIPPED = Values.shipped()
 
@@ -198,6 +200,23 @@ def test_the_dump_carries_every_property_and_leaves_the_palette_out():
     assert "palette" not in dumped
 
 
+def test_the_faces_run_from_the_titles_down_to_the_numerals():
+    """
+    Asserts the faces run in `order` from the title face down to the
+    numerals, naming every kind of face once, and the dump carries that
+    order beside the page Fontsource keeps for each face.
+    """
+    faces  = Faces()
+    dumped = faces.model_dump(mode="json")
+
+    assert [face.family for face in faces.ordered] == [
+        "Young Serif", "Literata", "JetBrains Mono"
+    ]
+    assert sorted(faces.order) == sorted(Faces.model_fields)
+    assert dumped["order"] == faces.order
+    assert dumped["text"]["listing"] == "https://fontsource.org/fonts/literata"
+
+
 def test_the_stylesheet_declares_every_value_on_the_root():
     """
     Asserts the stylesheet declares each custom property `properties` holds
@@ -226,3 +245,30 @@ def test_the_theme_reads_only_values_the_stylesheet_declares(theme: str):
     assert set(findall(r"var\(--tm-([\w\\.-]+)\)", theme)) - {
         name.replace(".", "\\.") for name in SHIPPED.properties
     } == set()
+
+
+@mark.parametrize(
+    "kind, css",
+    [
+        param("text", "Literata Variable", id="variable"),
+        param("title", "Young Serif", id="static")
+    ]
+)
+def test_each_face_takes_the_family_its_package_serves(css: str, kind: str):
+    """
+    Asserts a face its package serves as a variable font takes the family
+    Fontsource names with `Variable` after it, and a static face its own.
+    """
+    assert getattr(Faces(), kind).css == css
+
+
+@mark.parametrize("kind", Faces().order)
+def test_each_face_names_the_file_carrying_its_family(kind: str):
+    """
+    Asserts the file each face names under `fonts/` carries that face's own
+    family in its name table, so the site's preview cards and the title set
+    the face they name.
+    """
+    face = getattr(Faces(), kind)
+
+    assert TTFont(face.file)["name"].getBestFamilyName() == face.family

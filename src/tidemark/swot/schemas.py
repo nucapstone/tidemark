@@ -9,40 +9,39 @@ whereas the pass schedule reads the nadir track of each pass back through
 `Subset` and measures each gauge from it on the sphere `Reach` declares.
 """
 
-from abc             import abstractmethod
-from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence, Sized
-lazy from concurrent.futures import Executor, FIRST_COMPLETED, Future, wait
-from contextlib              import contextmanager, suppress
-from datetime                import datetime
-lazy from earthaccess        import __auth__, download, search_data
-from functools               import cache
-lazy from itertools          import repeat
-lazy from more_itertools     import map_reduce
-from netCDF4                 import Dataset as File
-lazy from numpy              import array, cos, cumsum, degrees, flatnonzero, ndarray, radians, split, zeros
-lazy from operator           import attrgetter
-from pathlib                 import Path
-lazy from polars             import DataFrame, Expr, Int64, LazyFrame, Series, String, col, concat, scan_parquet
-from pydantic                import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
-lazy from requests           import HTTPError, Response, Session
-lazy from shutil             import rmtree
-from threading               import RLock
-from typing      import ClassVar, NamedTuple, Protocol, Self
-lazy from xarray import DataTree, Dataset, concat as combined, decode_cf, open_datatree
-lazy from xml.etree.ElementTree import Element, fromstring
+from abc                import abstractmethod
+from collections.abc    import Callable, Collection, Iterable, Iterator, Mapping, Sequence, Sized
+from concurrent.futures import Executor, FIRST_COMPLETED, Future, wait
+from contextlib         import contextmanager, suppress
+from datetime           import datetime
+from earthaccess        import __auth__, download, search_data
+from functools          import cache
+from itertools          import repeat
+from more_itertools     import map_reduce
+from netCDF4            import Dataset as File
+from numpy              import array, cos, cumsum, degrees, flatnonzero, ndarray, radians, split, zeros
+from operator           import attrgetter
+from pathlib            import Path
+from polars             import DataFrame, Expr, Int64, LazyFrame, Series, String, col, concat, scan_parquet
+from pydantic           import AliasPath, BaseModel, Field, RootModel, computed_field, field_validator
+from requests           import HTTPError, Response, Session
+from shutil             import rmtree
+from threading          import RLock
+from typing             import ClassVar, NamedTuple, Protocol, Self
+from xarray             import DataTree, Dataset, concat as combined, decode_cf, open_datatree
+from xml.etree.ElementTree import Element, fromstring
 
-lazy from tidemark.gauges.catalog    import Catalog
-lazy from tidemark.gauges.frames     import KEY, StationFrame
-from tidemark.gauges.schemas         import Fetched, Retrieved
-lazy from tidemark.geodesy.sphere    import Position
-lazy from tidemark.identity.terminal import Item, Sheet
-from tidemark.pipeline.config        import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality
-from tidemark.pipeline.config        import Variant
-from tidemark.storage.releases       import Credit, Pack, Seeded
-from tidemark.storage.store          import Request, Source, Store
-lazy from tidemark.swot.exceptions   import Unserved
-lazy from tidemark.swot.frames       import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
-lazy from tidemark.swot.frames       import UnsmoothedSampleSchema
+from tidemark.gauges.catalog    import Catalog
+from tidemark.gauges.frames     import KEY, StationFrame
+from tidemark.gauges.schemas    import Fetched, Retrieved
+from tidemark.geodesy.sphere    import Position
+from tidemark.identity.terminal import Item, Sheet
+from tidemark.pipeline.config   import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
+from tidemark.storage.releases  import Credit, Pack, Seeded
+from tidemark.storage.store     import Request, Source, Store
+from tidemark.swot.exceptions   import Unserved
+from tidemark.swot.frames       import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
+from tidemark.swot.frames       import UnsmoothedSampleSchema
 
 type Track = tuple[Orbit, int]
 
@@ -1309,11 +1308,11 @@ class Parts(Request):
     def written(cls, part: Dataset | DataTree, path: Path) -> Path:
         """
         Writes `part` to `path` through `netCDF4`, holding `lock`, on the
-        thread that calls it. A fetch calls it on the thread that loaded
-        this module, which imports `netCDF4` as it loads, because netCDF-C
-        turns HDF5's error report off only on the thread importing it, so
-        a file created on any other thread prints HDF5's report of a failed
-        check that netCDF-C then handles itself.
+        thread that calls it. A fetch calls it on the thread that imported
+        `netCDF4`, because netCDF-C turns HDF5's error report off only
+        on the thread importing it, so a file created on any other thread
+        prints HDF5's report of a failed check that netCDF-C then handles
+        itself.
 
         Returns:
             `path`, once the part is written.

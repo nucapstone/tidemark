@@ -7,7 +7,7 @@ token stops working.
 
 from collections.abc import Mapping
 from datetime        import UTC, date, datetime, timedelta
-lazy from jwt        import InvalidTokenError, decode
+from jwt             import InvalidTokenError, decode
 from pydantic        import BaseModel, Field, SecretStr
 from typing          import ClassVar, Protocol, Self, runtime_checkable
 

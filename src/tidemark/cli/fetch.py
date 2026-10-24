@@ -7,41 +7,41 @@ task runs `tidemark fetch gnss`, and the `data:fetch:swot` task runs
 passes and, for `l3`, AVISO's Level 3 passes.
 """
 
-lazy from collections.abc    import Callable, Iterator
-lazy from concurrent.futures import Future
-lazy from contextlib         import suppress
-lazy from cyclopts           import Parameter
-lazy from datetime           import timedelta
-lazy from functools          import cache, partial
-lazy from math               import ceil
-lazy from more_itertools     import partition
-lazy from pyarrow            import ArrowInvalid
-lazy from requests           import RequestException
-lazy from rich.prompt        import Confirm
-lazy from rich.text          import Text
-lazy from sys                import stdin
-lazy from typing             import Annotated
+from collections.abc    import Callable, Iterator
+from concurrent.futures import Future
+from contextlib         import suppress
+from cyclopts           import Parameter
+from datetime           import timedelta
+from functools          import cache, partial
+from math               import ceil
+from more_itertools     import partition
+from pyarrow            import ArrowInvalid
+from requests           import RequestException
+from rich.prompt        import Confirm
+from rich.text          import Text
+from sys                import stdin
+from typing             import Annotated
 
-lazy from tidemark.cli.login          import logging_in
-lazy from tidemark.cli.plans          import Planned
-lazy from tidemark.cli.screen         import screen
-lazy from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
-lazy from tidemark.gauges.catalog     import Catalog
-lazy from tidemark.gauges.frames      import KEY
-lazy from tidemark.gauges.ranges      import Range
-lazy from tidemark.gauges.schemas     import Fetched
-lazy from tidemark.gauges.series      import CoopsSeries
-lazy from tidemark.geodesy.exceptions import Unverified
-lazy from tidemark.geodesy.geoid      import GeoidGrid
-lazy from tidemark.geodesy.motion     import MidasTable
-lazy from tidemark.identity.logs      import pool
-lazy from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented
-lazy from tidemark.identity.terminal  import indented, relative
-lazy from tidemark.pipeline.config    import Level, Variant
-lazy from tidemark.storage.releases   import Pack, Seeded
-lazy from tidemark.storage.store      import Source, Store
-lazy from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
-lazy from tidemark.swot.schemas       import Listing, Subset
+from tidemark.cli.login          import logging_in
+from tidemark.cli.plans          import Planned
+from tidemark.cli.screen         import screen
+from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
+from tidemark.gauges.catalog     import Catalog
+from tidemark.gauges.frames      import KEY
+from tidemark.gauges.ranges      import Range
+from tidemark.gauges.schemas     import Fetched
+from tidemark.gauges.series      import CoopsSeries
+from tidemark.geodesy.exceptions import Unverified
+from tidemark.geodesy.geoid      import GeoidGrid
+from tidemark.geodesy.motion     import MidasTable
+from tidemark.identity.logs      import pool
+from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented, indented
+from tidemark.identity.terminal  import relative
+from tidemark.pipeline.config    import Level, Variant
+from tidemark.storage.releases   import Pack, Seeded
+from tidemark.storage.store      import Source, Store
+from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
+from tidemark.swot.schemas       import Listing, Subset
 
 ASKED_FROM = 1
 """

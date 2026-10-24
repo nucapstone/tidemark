@@ -6,7 +6,7 @@ Hamilton's polars extension.
 """
 
 from hamilton.plugins.polars_post_1_0_0_extensions import PolarsParquetReader, PolarsParquetWriter
-lazy from typing import Any
+from typing import Any
 
 
 class ParquetReader(PolarsParquetReader):

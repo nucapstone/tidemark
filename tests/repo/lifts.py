@@ -905,9 +905,9 @@ def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
         ),
         param("__MISE_DIFF", "diff", "diff", id="the diff a nested mise takes back"),
         param(
-            "PYTHONPATH",
-            "/checkout/.claude",
-            "/checkout/.claude",
+            "PYTHONPYCACHEPREFIX",
+            "/checkout/.cache/pycache",
+            "/checkout/.cache/pycache",
             id = "a value mise set for the checkout"
         )
     ]

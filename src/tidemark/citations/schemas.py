@@ -7,14 +7,14 @@ through them too, so the form `.github/CONTRIBUTING.md` → Citing a Study
 sets out is written once, here.
 """
 
-lazy from bibtexparser             import parse_file
-lazy from bibtexparser.middlewares import LatexDecodingMiddleware, SeparateCoAuthors, SplitNameParts
-lazy from bibtexparser.model       import Entry
+from bibtexparser             import parse_file
+from bibtexparser.middlewares import LatexDecodingMiddleware, SeparateCoAuthors, SplitNameParts
+from bibtexparser.model       import Entry
 from pathlib  import Path
 from pydantic import BaseModel, Field
 from typing   import ClassVar, Self
 
-lazy from tidemark.storage.store import Store
+from tidemark.storage.store import Store
 
 
 class Study(BaseModel, extra="ignore", frozen=True):

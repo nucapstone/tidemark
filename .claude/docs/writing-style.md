@@ -125,7 +125,7 @@ Every artifact the project carries spells in American English, covering publishe
 
 - A proper noun keeps whatever spelling its owner uses (*the National Oceanography Centre*), and so does a quotation, since changing either misnames the thing being named
 - The SI unit is written meter and liter, matching NOAA's and NASA's own publications, whereas the symbols `m` and `L` are unaffected
-- A library keeps the spelling of its own interface, so a call passes whatever the API declares while the prose around it stays American (*matplotlib accepts `grey`, and the project writes `gray`*)
+- A library keeps the spelling of its own interface, so a call passes whatever the API declares while the prose around it stays American (*rich names a color `grey50`, and the project writes `gray`*)
 
 ---
 
@@ -211,7 +211,7 @@ When prose names a punctuation token as a thing-the-code-uses rather than a thin
 
 Backticks wrap file paths, module and package names, function and method names, type names, variable and identifier names, commands and CLI invocations, and configuration keys, and they are never a substitute for italics or bold.
 
-In text that reaches GitHub, meaning an issue, a pull request, a commit message, and a release's notes, a library or a command-line tool is named by the name it installs or runs under, in backticks (*`zstd`, `pydantic`, `polars`, `pandera`, `matplotlib`, `stylelint`, `mise`, `uv`*), never written out (*Zstandard, Pydantic, Polars*). A framework named as the product a reader knows keeps its written name (*VitePress, Tailwind, Hamilton*), as do a language, a service, a file format, and a standard (*Python, GitHub, Parquet, RFC 5681*).
+In text that reaches GitHub, meaning an issue, a pull request, a commit message, and a release's notes, a library or a command-line tool is named by the name it installs or runs under, in backticks (*`zstd`, `pydantic`, `polars`, `pandera`, `stylelint`, `mise`, `uv`*), never written out (*Zstandard, Pydantic, Polars*). A framework named as the product a reader knows keeps its written name (*VitePress, Tailwind, Hamilton*), as do a language, a service, a file format, and a standard (*Python, GitHub, Parquet, RFC 5681*).
 
 ### Name Styling
 
@@ -369,7 +369,6 @@ A reference to another file takes a Markdown link with the relative path, or an 
 | Python conventions beyond what the formatter settles | `python-style.md` |
 | TypeScript conventions for the site under `docs/` | `typescript-style.md` |
 | The test suite's kinds, layout, and tooling | `testing.md` |
-| matplotlib and seaborn conventions and the palette in a figure | `plotting.md` |
 | What the repository carries, data access, caches, and the six-month rule | `reproducibility.md` |
 | The SWOT variables, corrections, and quality flags, drawn from the DUACS Level 3 handbook | `swot-data.md` |
 | The bare clone, worktrees, branching, pushing, and cleaning up | `git-workflow.md` |

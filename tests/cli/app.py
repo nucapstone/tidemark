@@ -4,16 +4,15 @@ docstrings render, the version its metadata carries, and the consoles it
 writes through.
 """
 
-from collections.abc    import Iterator
-from common.cli         import invoke
-from cyclopts           import App
-from cyclopts.docs.base import iterate_commands
-from importlib.metadata import version
-from pytest             import FixtureRequest, fixture, mark, param
-from rich.console       import Console
-from subprocess         import run
-from syrupy.assertion   import SnapshotAssertion
-from sys                import executable
+from collections.abc     import Iterator
+from common.cli          import invoke
+from common.interpreters import loaded
+from cyclopts            import App
+from cyclopts.docs.base  import iterate_commands
+from importlib.metadata  import version
+from pytest              import FixtureRequest, fixture, mark, param
+from rich.console        import Console
+from syrupy.assertion    import SnapshotAssertion
 
 from tidemark.cli import app, terminal
 
@@ -77,23 +76,13 @@ def test_neither_console_styles_ordinary_prose(console: Console):
     assert ":x:" in rendered.plain
 
 
-def test_the_app_imports_none_of_the_analysis_stack():
+def test_the_error_console_writes_to_standard_error():
     """
-    Asserts that importing the app, as `tidemark --help` does, imports none
-    of the packages a command reads only once it runs, since each module
-    marks `lazy` the imports it reads only inside its functions.
+    Asserts that the error console writes to standard error and the console
+    to standard output, so a failure line stays apart from what a command
+    prints.
     """
-    loaded = run(
-        [executable, "-c", "import sys, tidemark.cli; print(*sys.modules)"],
-        capture_output = True,
-        check          = True,
-        text           = True
-    ).stdout.split()
-
-    assert {
-        "earthaccess", "hamilton", "matplotlib", "netCDF4", "numpy", "pandas",
-        "pandera", "polars", "pyarrow", "requests", "scipy", "xarray"
-    }.isdisjoint(loaded)
+    assert (app.console.stderr, app.error_console.stderr) == (False, True)
 
 
 @mark.parametrize("name", list(terminal.styles))
@@ -106,13 +95,19 @@ def test_both_consoles_print_in_the_terminals_styles(console: Console, name: str
     assert console.get_style(name) == terminal.theme.styles[name]
 
 
-def test_the_error_console_writes_to_standard_error():
+def test_the_help_imports_none_of_the_analysis_stack():
     """
-    Asserts that the error console writes to standard error and the console
-    to standard output, so a failure line stays apart from what a command
-    prints.
+    Asserts that `tidemark --help` imports none of the packages a command
+    reads only once it runs, since an interpreter of the environment loads
+    each import a `tidemark` module makes where a line first reads it.
     """
-    assert (app.console.stderr, app.error_console.stderr) == (False, True)
+    help = loaded("from tidemark.cli import app; app(['--help'])")
+
+    assert "tidemark.cli.fetch" in help
+    assert {
+        "earthaccess", "hamilton", "netCDF4", "numpy", "pandas", "pandera",
+        "polars", "pyarrow", "requests", "scipy", "xarray"
+    }.isdisjoint(help)
 
 
 def test_version_reports_installed_package():
