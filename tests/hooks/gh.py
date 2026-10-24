@@ -422,7 +422,7 @@ def test_the_hook_loads_the_draft_lint_only_for_a_filing():
     import of `Spec` loads where `denial` first reads it, which a filing or
     an edit alone reaches.
     """
-    imported = loaded("import hooks.gh")
+    imported = loaded("import hooks.gh; hooks.gh")
 
     assert "hooks.gh" in imported
     assert {"drafts.lint", "pydantic"}.isdisjoint(imported)

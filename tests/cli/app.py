@@ -100,8 +100,8 @@ def test_the_help_imports_none_of_the_analysis_stack():
     Asserts that `tidemark --help` imports none of the packages a command
     reads only once it runs, nor any the command line's own libraries load
     only once a line reads them, since an interpreter of the environment
-    loads each import those modules and a `tidemark` module make where a
-    line first reads it.
+    loads each import where a line first reads it, unless a module of one of
+    the packages `EAGER` names in `tidemark.startup.imports` makes it.
     """
     help = loaded("from tidemark.cli import app; app(['--help'])")
 

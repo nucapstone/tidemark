@@ -6,32 +6,31 @@ path a `.pth` file names on `sys.path`.
 """
 
 from os  import environ
-from sys import set_lazy_imports, set_lazy_imports_filter, stdlib_module_names
+from sys import set_lazy_imports, set_lazy_imports_filter
 
-# `PACKAGES` names the packages whose imports load lazily, meaning the
-# package, the hooks, and the draft lint, the libraries every command's
-# interface loads, and the standard library.
-PACKAGES = (
-    frozenset(
-        {
-            "cyclopts", "drafts", "hooks", "pydantic",
-            "pydantic_settings", "rich", "tidemark"
-        }
-    )
-    | stdlib_module_names
-)
+# An import that a module of a package in `EAGER` makes loads as it runs, since
+# each package raises once its own imports load lazily.
+# `_pytest` reads names its own modules import while its assertion rewriting finds
+# a module, which raises `ImportCycleError` (pytest-dev/pytest#14632, with a fix in
+# pytest-dev/pytest#14844).
+# `pandas` ships compiled modules that read the `_pandas_datetime_CAPI` capsule
+# its `__init__` sets only as an import runs (pandas-dev/pandas#71173, with a fix
+# in pandas-dev/pandas#71178).
+# `polars` resolves `int_range` to the submodule of the same name once
+# `int_ranges` is read.
+# `pyarrow` builds the functions of `pyarrow.compute` at import from the names
+# `pyarrow._compute` binds, which a lazy import leaves as placeholders.
+# `requests` loads `requests.adapters` lazily, after a test's warning filter has
+# replaced the ignore `requests/__init__.py` sets for urllib3's `DependencyWarning`,
+# so the warning raises under the suite's `error` filter.
+EAGER = frozenset({"_pytest", "pandas", "polars", "pyarrow", "requests"})
 
 
 def lazily(importer: str | None, name: str, fromlist: tuple[str, ...] | None) -> bool:  # prose: ignore[unsorted-positionals]
     """
-    Lets an import that a module of one of `PACKAGES` makes load lazily,
-    binding its name at once and loading the module where a line first reads
-    that name.
-
-    Every other module's imports load as each runs, since `pandas` sets a
-    capsule its compiled modules read only as an import runs, and pytest's
-    assertion rewriting reads names its own modules import while it finds a
-    module, so loading either of them lazily raises.
+    Lets every import load lazily, binding its name at once and loading
+    the module where a line first reads that name, except an import that a
+    module of one of `EAGER` makes, which loads as it runs.
 
     Args:
         importer : The name of the module the import runs in, or `None`
@@ -39,7 +38,7 @@ def lazily(importer: str | None, name: str, fromlist: tuple[str, ...] | None) ->
         name     : The name of the module the import loads.
         fromlist : The names a `from` import binds.
     """
-    return importer is not None and importer.partition(".")[0] in PACKAGES
+    return importer is None or importer.partition(".")[0] not in EAGER
 
 
 def start():

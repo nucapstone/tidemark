@@ -11,10 +11,10 @@ from importlib.metadata  import distribution
 from os      import environ
 from pkgutil import resolve_name
 from pytest  import MonkeyPatch, mark, param
-from sys     import get_lazy_imports, get_lazy_imports_filter, stdlib_module_names
+from sys     import get_lazy_imports, get_lazy_imports_filter
 
 from tidemark.startup         import imports
-from tidemark.startup.imports import PACKAGES, lazily
+from tidemark.startup.imports import EAGER, lazily
 
 
 def test_start_sets_the_mode_the_filter_and_the_autoload_where_it_runs(
@@ -72,26 +72,25 @@ def test_an_interpreter_starts_under_the_mode_the_entry_point_sets(
 @mark.parametrize(
     ("importer", "lazy"),
     [
-        *(
-            param(f"{package}.module", True, id=package)
-            for package in sorted(PACKAGES - stdlib_module_names)
-        ),
+        *(param(f"{package}.module", False, id=package) for package in sorted(EAGER)),
+        param("tidemark.cli.fetch", True, id="the-package"),
+        param("hooks.gh", True, id="the-hooks"),
         param("json.decoder", True, id="the-standard-library"),
-        param("tidemarks", False, id="a-name-the-package-s-prefixes"),
-        param("pandas.core.base", False, id="pandas"),
-        param("_pytest.pathlib", False, id="pytest"),
-        param(None, False, id="outside-a-module")
+        param("xarray.core.dataset", True, id="another-library"),
+        param("pandasx", True, id="a-name-an-entry-prefixes"),
+        param("__main__", True, id="the-main-module"),
+        param(None, True, id="outside-a-module")
     ]
 )
-def test_the_filter_lets_only_the_named_packages_import_lazily(
+def test_the_filter_lets_every_import_but_the_named_packages_load_lazily(
     importer : str | None,
     lazy     : bool
 ):
     """
-    Asserts that an import made in a module of the package, the hooks,
-    the draft lint, the libraries every command's interface loads, or the
-    standard library may load lazily, while an import any other module
-    makes, or one made outside a module, loads as it runs.
+    Asserts that an import a module of one of `EAGER` makes loads as it
+    runs, while one that a module of the package, the hooks, the standard
+    library, or any other library makes, or one made outside a module, may
+    load lazily.
     """
     assert lazily(importer, "polars", None) is lazy
 

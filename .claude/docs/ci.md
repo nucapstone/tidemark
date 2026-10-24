@@ -170,6 +170,27 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 
 A major lift the code cannot meet stays where it stands, so the table keeps listing it and a write names it under `--hold` until the release that blocks it moves.
 
+### Rechecking the Eager Packages
+
+`EAGER` in `tidemark.startup.imports` names each package whose own imports load as each runs, since each raises once they load lazily, and `tidemark.gauges.frames` imports `pandera.backends.base.builtin_checks` by name, since that import alone registers pandera's built-in checks and a lazy one never runs. Either workaround goes once a release carries the fix, so a lift checks both:
+
+- When `mise lift` moves one of the packages `EAGER` names to a new release, run that entry's reproduction below with the entry removed, drop the entry once it passes, and read the state of the upstream issue the entry's comment names
+- Drop the explicit pandera import once `mise x -- uv run --locked python -c "from pandera.polars import Field; Field(isin=[1])"` passes without it rather than raising `KeyError: 'isin'`
+
+A reproduction runs with its entry removed through the command below, which lets that one package's imports load lazily for the run, so it fails while the defect stands, whereas the reproduction alone passes with the entry in place:
+
+```bash
+mise x -- uv run --locked python -c "import sys; f = sys.get_lazy_imports_filter(); sys.set_lazy_imports_filter(lambda i, n, l: (i or '').partition('.')[0] == '<entry>' or f(i, n, l)); <reproduction>"
+```
+
+| **Entry** | **Reproduction** |
+|---|---|
+| `_pytest` | `import pytest; raise SystemExit(pytest.main(['-q', '--co', 'tests/hooks/route.py']))` |
+| `pandas` | `import pandas; pandas.DataFrame({'a': [1]})` |
+| `polars` | `from polars import int_ranges, int_range; int_ranges(0, 3); int_range(3)` |
+| `pyarrow` | `import pyarrow.compute as pc; pc.sum` |
+| `requests` | `import warnings, requests; requests.__version__; warnings.simplefilter('error'); requests.Session()` |
+
 ## The Registries
 
 The things the repository needs on GitHub are written down in the repository and applied from there rather than clicked into place, so the diff is the review:
