@@ -1,0 +1,97 @@
+/* Slide 1, the opening, and the ground and title slide 9 shares with it. */
+
+@utility tk-opening {
+  /* The pass's swath comes in as faint light rather than SWOT's apricot. */
+  & .pass { --tr-accent: var(--tm-toronto-pale); }
+
+  & :is(.tk-tagline, .tk-smallcaps, .tk-credit) {
+    @apply stage-stroke-2;
+    paint-order     : stroke;
+    stroke          : var(--tm-page);
+    stroke-linejoin : round;
+    stroke-opacity  : 0.55;
+  }
+
+  & :is(.tk-smallcaps, .tk-credit) { stroke: none; }
+}
+
+/* The horizon the title stands on, running the width of the frame in the title's own horizon color. */
+@utility tk-horizon { fill: var(--tk-title-h, var(--tm-link)); }
+
+@utility tk-tagline { @apply stage-text-15; }
+
+@utility tk-smallcaps {
+  @apply stage-text-13 text-ink;
+  font-variant-caps : all-small-caps;
+  font-weight       : 500;
+  letter-spacing    : 0.1em;
+}
+
+@utility tk-credit { font-style: italic; }
+
+/* The opening's map at every edge. Each level of height or depth arrives on the slide's first beat,
+   the nearest the shore first, over the site's fill time, and its lines keep their width on screen
+   however the coast scales. */
+@utility tk-terrain {
+  & :is(.tk-step, .tk-contour) { transition: opacity var(--tm-time-miss) var(--tm-glide); }
+
+  & .tk-contour {
+    @apply stroke-0.75;
+    fill            : none;
+    stroke-linejoin : round;
+    vector-effect   : non-scaling-stroke;
+
+    &.tk-index { @apply stroke-1.25; }
+  }
+
+  & .tk-step { stroke: none; }
+
+  & .tr-coast {
+    @apply stroke-1.15;
+    stroke         : var(--tk-shore-line);
+    stroke-opacity : 1;
+  }
+
+  & .tr-land-wash { display: none; }
+}
+
+/* The steps of one blue, lighter as the land climbs and darker as the sea deepens, each step's edge
+   a hairline. */
+@utility tk-terrain-steps {
+  --tk-sea        : light-dark(
+    color-mix(in oklch, var(--tm-toronto-pale) 55%, var(--tm-ground)),
+    color-mix(in oklch, var(--tm-toronto-night) 72%, var(--tm-dark-sink))
+  );
+  --tk-land       : light-dark(
+    color-mix(in oklch, var(--tm-toronto-pale) 14%, var(--tm-ground-lift)),
+    color-mix(in oklch, var(--tm-toronto-night) 60%, var(--tm-toronto-deep))
+  );
+  --tk-shore-line : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
+  --tk-rise       : light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
+  --tk-deep       : light-dark(var(--tm-toronto-deep), var(--tm-dark-sink));
+
+  & .tk-contour { display: none; }
+
+  & .tk-step {
+    @apply stroke-0.75;
+    vector-effect: non-scaling-stroke;
+  }
+
+  & [class*='tk-rise-'] {
+    fill           : var(--tk-rise);
+    fill-opacity   : 0.075;
+    stroke         : var(--tk-rise);
+    stroke-opacity : 0.16;
+  }
+
+  & [class*='tk-deep-'] {
+    fill           : var(--tk-deep);
+    fill-opacity   : 0.1;
+    stroke         : var(--tm-toronto-mid);
+    stroke-opacity : 0.22;
+
+    @variant dark { fill-opacity: 0.2; }
+  }
+}
+
+@utility tk-settle { pointer-events: none; }

@@ -308,6 +308,44 @@
             "task"    : {"forwards": true, "name": "data:pack"}
         },
         {
+            "name": "tidemark present",
+
+            "summary":
+                "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, and D turns the dark scheme off and on.",
+
+            "usage": "tidemark present [OPTIONS] NAME",
+
+            "options": [
+                {
+                    "accepts"    : "Text",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The talk to play, by its folder under `docs/classroom/presentations/`.",
+                    "left"       : "Required",
+                    "name"       : "NAME",
+                    "positional" : true,
+                    "required"   : true,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       : "Build the talk even where its build is current.",
+                    "left"       : "Off",
+                    "name"       : "--rebuild",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+
+            "task": {"forwards": true, "name": "site:present"}
+        },
+        {
             "name": "tidemark run",
 
             "summary":

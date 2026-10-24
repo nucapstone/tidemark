@@ -403,8 +403,8 @@ Each worktree is the repository:
 │                                 GitHub tasks share), lock/ (check · lift · sync), py/ (collect ·
 │                                 cover · format · lint · test), repo/ (audit · bump · tally ·
 │                                 verify), site/ (build · cover · draw · install · linkcheck · lint
-│                                 · proof · scour · serve · test · typecheck · weigh), workspace/
-│                                 (link)
+│                                 · present · proof · scour · serve · test · typecheck · weigh),
+│                                 workspace/ (link)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -451,7 +451,9 @@ Each worktree is the repository:
 │   │   └── figures/              The committed drawings the pages embed, each written by mise
 │   │                             draw and pinned by a snapshot
 │   ├── classroom/                Markdown a 🐟 classroom issue brings in, outside pages/, so
-│   │                             VitePress never builds it
+│   │                             VitePress never builds it, beside presentations/, the package
+│   │                             of talks, one folder per talk beside the modules they share
+│   │                             and the vite.config.ts that tidemark present builds each with
 │   ├── references.bib            The studies the method draws on, each annotated and prioritized
 │   ├── package.json              The site's dependencies, each pinned to an exact version
 │   ├── bun.lock                  Locked resolution of the site's dependencies
@@ -486,8 +488,10 @@ Each worktree is the repository:
 │                                 charts read, which docs:render writes out for the site, and the
 │                                 styles every command prints in the terminal, citations/
 │                                 holds the footnote definition each study in docs/references.bib
-│                                 takes, docs/ holds the kinds of file docs:render writes and the
-│                                 tables it builds from the repository's declarations, repo/ holds
+│                                 takes beside the error each study reports, docs/ holds the
+│                                 kinds of file docs:render writes, the tables it builds from the
+│                                 repository's declarations, and the talks tidemark present
+│                                 builds and serves, repo/ holds
 │                                 the checks repo:audit runs, and figures/ holds the chart theme
 │                                 beside the fonts/ it ships
 ├── tests/                        A mirror of src/tidemark/, so cli/, gauges/, and storage/ each
@@ -497,8 +501,8 @@ Each worktree is the repository:
 │                                 fixtures/ beside it
 └── .cache/                       Every tool's cache, gitignored: pytest, coverage for both suites,
                                   prose, pycache, matplotlib, the hooks' advisory ledger, bun,
-                                  vitepress, vitest, and stylelint, the lint baseline the base
-                                  commit holds
+                                  vitepress, vite and the talks it builds under presentations/,
+                                  vitest, and stylelint, the lint baseline the base commit holds
 ```
 
 ---
@@ -559,12 +563,13 @@ Building tasks is part of development, so an operation run by hand more than onc
 | `mise draw` | `site:draw` | Writes each drawing a page embeds to `docs/pages/figures/` from the module that draws it, which the site's suite pins so a hand edit fails |
 | | `site:install` | `bun install --frozen-lockfile --ignore-scripts` followed by `bun prune`, which removes from `docs/node_modules` a package `docs/bun.lock` no longer names, the pair every other `site` task depends on |
 | `mise linkcheck` | `site:linkcheck` | lychee over the built site with no network, checking every link, asset, and heading fragment against the files the build wrote, which covers what `site:build`'s own check leaves out, and under `--online` every external address as well |
-| | `site:lint` | Oxlint over the site's TypeScript, with its correctness, pedantic, performance, and suspicious categories all denied and the Tailwind classes it sets read through `eslint-plugin-better-tailwindcss`, as annotations on the changed line under GitHub Actions, then Stylelint over the site's stylesheets against the baseline `docs/.vitepress/stylelint-suppressions.json` holds at the commit the branch leaves `main` at, failing on any problem past it, and again against the branch's own copy, which it writes afresh and fails on where it shrank uncommitted, each problem an annotation under GitHub Actions through `@csstools/stylelint-formatter-github` |
+| | `site:lint` | Oxlint over the site's TypeScript and the talks', with its correctness, pedantic, performance, and suspicious categories all denied and the Tailwind classes it sets read through `eslint-plugin-better-tailwindcss`, as annotations on the changed line under GitHub Actions, then Stylelint over the site's stylesheets against the baseline `docs/.vitepress/stylelint-suppressions.json` holds at the commit the branch leaves `main` at, failing on any problem past it, and again against the branch's own copy, which it writes afresh and fails on where it shrank uncommitted, each problem an annotation under GitHub Actions through `@csstools/stylelint-formatter-github` |
 | `mise proof` | `site:proof` | Reads the built site and holds every drawing in it to the sheet the build serves beside it, failing where a mark reaches a page the sheet never paints, and holds every rule of the built sheet outside its legacy layer, every style block a built page carries, and every style it sets on an element to the declared values, failing on a length, a time, a curve, or a color no `--tm-*` value supplies, a length that places or sizes a box in a style left out |
-| `mise scour` | `site:scour` | knip over the site, reporting an unused file, export, or dependency and an import cycle, where `docs/.vitepress/knip.ts` points knip's plugins at the configurations kept under `docs/.vitepress/` and names the face packages only a generated sheet imports |
+| `mise scour` | `site:scour` | knip over the site and the talks, reporting an unused file, export, or dependency and an import cycle, where `docs/.vitepress/knip.ts` names each talk's page as an entry, points knip's plugins at the configurations kept under `docs/.vitepress/`, and names the face packages only a generated sheet imports |
+| `mise present` | `site:present` | `tidemark present`, which builds the talk named after `--` under `docs/classroom/presentations/` with Vite under the package's own configuration into `.cache/presentations/` wherever a file its last build read has changed, then serves the build on 127.0.0.1 and opens the browser on it |
 | `mise serve` | `site:serve` | The VitePress dev server over `docs/`, which reloads a page as it is edited |
 | | `site:test` | The site's Vitest suite, forwarding any further arguments |
-| `mise typecheck` | `site:typecheck` | `tsc` over the site's TypeScript under the strict settings `@vue/tsconfig` sets, refusing a single-file component it cannot read |
+| `mise typecheck` | `site:typecheck` | `tsc` over the site's TypeScript and the talks' under the strict settings `@vue/tsconfig` sets, refusing a single-file component it cannot read |
 | `mise weigh` | `site:weigh` | size-limit over the built site's JavaScript and CSS, brotlied, failing where either grows past the budget `docs/.vitepress/.size-limit.json` sets |
 | | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, a banned word, and a Key Changes bullet that only supports another, and holds a draft opening on frontmatter to the checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes names, declared inline in `.mise/config.toml` beside the hook task |
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, each run by the runner's own `python3`, and the workflow step summary, written through `uv run --exact --locked --script` against `summarize.py.lock` from the templates under `.github/scripts/summaries/` |

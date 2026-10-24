@@ -143,6 +143,12 @@ export function cell(sample: Sample): Point[] {
 }
 
 /**
+ * A length in meters as the uncertainties write it, in centimeters to two
+ * places, and none where a reduction states none.
+ */
+export const centimeters = (meters: number | null): string => meters === null ? 'none' : `${(meters * 100).toFixed(2)} cm`
+
+/**
  * The swath's outer edge as a line, east and north of the gauge in meters,
  * from a line before the pass's first to one after its last.
  */

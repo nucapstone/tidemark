@@ -356,6 +356,82 @@
                 ],
                 [
                     {"text": "│ ", "styles": []},
+                    {"text": "present    ", "styles": ["cyan"]},
+                    {"text": "  ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "Builds a talk with the site's own toolchain, Vite under the     │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "package's configuration with the site's Tailwind sheets, into   │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   : ".cache/presentations/",
+                        "styles" : ["bold", "cyan", "on-black"]
+                    },
+                    {
+                        "text"   : " where no build stands or a file the last  │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "build read has changed since, then serves the build on          │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "127.0.0.1 and opens it in the browser until the command is      │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "stopped. The arrow keys, a click, or the space bar step through │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "each slide's beats, F fills the screen, and D turns the dark    │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "scheme off and on.                                              │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
                     {"text": "run        ", "styles": ["cyan"]},
                     {"text": "  ", "styles": ["cyan"]},
                     {

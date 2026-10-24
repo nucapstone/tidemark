@@ -2,15 +2,21 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { legacyLayer, stylesheets } from '../../lib/config/stylesheets.ts'
-import { lettersCss }               from '../../lib/shared/drawing/letters.ts'
-import { themedCss }                from '../../lib/shared/drawing/sheet.ts'
-import { facesCss }                 from '../../lib/shared/identity/faces.ts'
-import { Sheet }                    from '../common/sheet/sheet.ts'
+import { layered, legacyLayer, stylesheets } from '../../lib/config/stylesheets.ts'
+import { lettersCss }                        from '../../lib/shared/drawing/letters.ts'
+import { themedCss }                         from '../../lib/shared/drawing/sheet.ts'
+import { facesCss }                          from '../../lib/shared/identity/faces.ts'
+import { Sheet }                             from '../common/sheet/sheet.ts'
 
 const THEME               = readFileSync(new URL('../../theme/index.ts', import.meta.url), 'utf8')
 const TOKENS              = readFileSync(new URL('../../theme/styles/tokens.css', import.meta.url), 'utf8')
 const { load, resolveId } = stylesheets()
+
+/**
+ * What the legacy layer for `entry` makes of the sheet `code` at `id`.
+ */
+const laid = (code: string, id: string, entry?: string): unknown =>
+  (legacyLayer(entry).transform as (code: string, id: string) => unknown)(code, id)
 
 describe('stylesheets', () => {
   it.each([
@@ -39,19 +45,15 @@ describe('stylesheets', () => {
 })
 
 describe('legacyLayer', () => {
-  const { transform } = legacyLayer()
-  const layered       = (code: string, id: string): unknown =>
-    (transform as (code: string, id: string) => unknown)(code, id)
-
   it('lays a sheet beneath the utilities, importing what it imports into the same layer', () => {
-    expect(layered("@import 'a.css';\n.b { c: d }", '/x/theme/styles/page.css')).toStrictEqual({
+    expect(laid("@import 'a.css';\n.b { c: d }", '/x/theme/styles/page.css')).toStrictEqual({
       code : "@import 'a.css' layer(legacy);\n@layer legacy {\n\n.b { c: d }\n}\n",
       map  : null
     })
   })
 
   it('lays a component’s own style block beneath the utilities as it lays a sheet', () => {
-    expect(layered('.b { c: d }', '/x/Badge.vue?vue&type=style&index=0&lang.css')).not.toBeNull()
+    expect(laid('.b { c: d }', '/x/Badge.vue?vue&type=style&index=0&lang.css')).not.toBeNull()
   })
 
   it.each([
@@ -61,6 +63,19 @@ describe('legacyLayer', () => {
     { id: '/x/theme/styles/page.css?inline', reading: 'a sheet a module inlines'             },
     { id: '/x/theme/index.ts',               reading: 'a module that is no sheet'            }
   ])('leaves $reading as it stands', ({ id }) => {
-    expect(layered('.b { c: d }', id)).toBeNull()
+    expect(laid('.b { c: d }', id)).toBeNull()
+  })
+})
+
+describe('a talk built on the site', () => {
+  const talk = 'classroom/presentations/stage/stage.css'
+
+  it('leaves the talk’s own sheet out of the legacy layer, as the site leaves its own', () => {
+    expect(laid('.b { c: d }', `/x/${talk}`, talk)).toBeNull()
+    expect(laid('.b { c: d }', '/x/.vitepress/theme/tailwind/site.css', talk)).not.toBeNull()
+  })
+
+  it('builds the utilities through Tailwind ahead of the legacy layer for the sheet it is given', () => {
+    expect(layered(talk).map(plugin => (plugin as { name?: string }).name)).toContain('tidemark-legacy-layer')
   })
 })

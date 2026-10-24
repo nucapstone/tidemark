@@ -1,0 +1,46 @@
+/* Slide 4, What Others Measured: each study's ring in the water's blue, the goal in z's ube. */
+@utility tk-goal-disk {
+  @apply stage-stroke-1.5;
+  fill         : var(--tr-solve);
+  fill-opacity : 0.22;
+  stroke       : var(--tr-solve);
+}
+
+@utility tk-ring-study {
+  @apply stage-stroke-1.5;
+  fill              : none;
+  stroke            : var(--tr-trace);
+  stroke-dasharray  : 1;
+  stroke-dashoffset : 1;
+  transition        : stroke-dashoffset var(--tm-time-miss) var(--tm-glide);
+
+  &.on { stroke-dashoffset: 0; }
+
+  :where(.tk-instant) & { transition: none; }
+}
+
+@utility tk-ring-dot { fill: var(--tr-trace); }
+
+@utility tk-leader {
+  @apply stage-stroke-0.75;
+  fill           : none;
+  stroke         : var(--tm-quiet);
+  stroke-opacity : 0.7;
+}
+
+/* Each study named in Literata over its chips, its value in the mono face. */
+@utility tk-ring-name {
+  @apply stage-text-13;
+  color       : var(--tm-ink);
+  font-weight : 500;
+  line-height : 1;
+}
+
+@utility tk-ring-value {
+  @apply stage-text-11;
+  color                : var(--tr-trace);
+  font-family          : var(--vp-font-family-mono);
+  font-variant-numeric : tabular-nums;
+  font-weight          : 500;
+
+}

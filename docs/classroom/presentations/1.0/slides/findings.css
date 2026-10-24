@@ -1,0 +1,81 @@
+/* Slide 7, What the Data Told Us: the findings' small drawings, each wiping in on its beat. */
+@utility tk-mini-crossed {
+  @apply stroke-3;
+  fill             : none;
+  stroke           : var(--tr-stand);
+  stroke-dasharray : 3 6;
+  stroke-opacity   : 0.45;
+}
+
+@utility tk-mini-faded { opacity: 0.45; }
+
+@utility tk-mini-level {
+  @apply stroke-3;
+  fill            : none;
+  stroke          : var(--tr-trace);
+  stroke-linejoin : round;
+}
+
+@utility tk-mini-axis {
+  @apply stroke-1.5;
+  stroke: var(--tm-quiet);
+}
+
+@utility tk-mini-stop {
+  @apply tk-mini-axis;
+  stroke-dasharray: 3 4;
+}
+
+@utility tk-mini-swath {
+  fill         : var(--tr-accent);
+  fill-opacity : 0.22;
+}
+
+@utility tk-mini-gap {
+  @apply stroke-1.5;
+  fill             : var(--tk-gold);
+  fill-opacity     : 0.1;
+  stroke           : var(--tk-gold);
+  stroke-dasharray : 4 5;
+  stroke-opacity   : 0.6;
+}
+
+@utility tk-mini-aside { opacity: 0.6; }
+
+@utility tk-mini-cross {
+  @apply stroke-3;
+  stroke         : var(--tk-gold);
+  stroke-linecap : round;
+}
+
+@utility tk-mini-mllw {
+  @apply stroke-2.4;
+  stroke: var(--tr-trace);
+}
+
+@utility tk-mini-tie {
+  @apply stroke-2;
+  stroke           : var(--tk-gold);
+  stroke-dasharray : 3 5;
+}
+
+@utility tk-mini-jump {
+  @apply stroke-2;
+  stroke           : var(--tr-accent);
+  stroke-dasharray : 3 4;
+}
+
+@utility tk-mini-stuck {
+  @apply stroke-4;
+  stroke         : var(--tk-gold);
+  stroke-linecap : round;
+}
+
+@utility tk-wipe {
+  clip-path  : inset(0 100% 0 0);
+  transition : clip-path var(--tm-time-travel) var(--tm-glide) calc(var(--tm-time-settle) / 2);
+
+  &.on { clip-path: inset(0 -10% 0 0); }
+
+  :where(.tk-instant) & { transition: none; }
+}

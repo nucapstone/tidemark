@@ -186,8 +186,10 @@ def test_the_authors_document_names_each_author_beside_their_profile(
         param("palette", "palette.json", id="palette"),
         param("positions", "stations.json", id="positions"),
         param("properties", "values.css", id="properties"),
+        param("reported", "reported.json", id="reported"),
         param("studies", "studies.json", id="studies"),
         param("subcommands", "commands.json", id="subcommands"),
+        param("talks", "talks.json", id="talks"),
         param("theme", "theme.css", id="theme"),
         param("values", "values.json", id="values")
     ]
