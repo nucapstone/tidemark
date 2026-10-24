@@ -19,9 +19,9 @@ class Talk(BaseModel, extra="forbid", frozen=True):
     """
     One talk of the package by the name of its folder, built under
     `.cache/presentations/` into a folder of the same name, which holds
-    `read.json`, every file the build read by its path from the repository's
-    root, as the package's Vite configuration lists them, and `read.sha256`,
-    the digest of those files once the build finished.
+    `read.json`, every file the build read or can inline by its path from
+    the repository's root, as the package's Vite configuration lists them,
+    and `read.sha256`, the digest of those files once the build finished.
     """
 
     name: str

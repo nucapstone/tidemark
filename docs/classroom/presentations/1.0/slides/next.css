@@ -54,10 +54,3 @@
   fill-opacity : 0.94;
   stroke       : var(--tm-rule);
 }
-
-@utility tk-next {
-  & .tk-tag-words {
-    font-size      : 18px;
-    letter-spacing : 0.08em;
-  }
-}

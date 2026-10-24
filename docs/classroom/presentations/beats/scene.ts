@@ -112,8 +112,7 @@ export class Scene implements loop.Framed {
   }
 
   /**
-   * Seconds the scene has stood, held at zero for a viewer who has asked for
-   * reduced motion.
+   * Seconds the scene has stood, held at zero while the site's drawings hold.
    */
   clock(): number {
     return loop.paused() ? 0 : (this.now - this.#born) / 1000

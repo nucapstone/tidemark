@@ -12,7 +12,7 @@ import { cubicInOut }        from '../../../../.vitepress/lib/shared/timing.ts'
 import type { Scene, Slide } from '../../beats/scene.ts'
 import { BOX, H }            from '../../stage/schemas.ts'
 import { craft }             from '../../stage/site.ts'
-import { heading }           from '../../stage/type.ts'
+import { heading, tag }      from '../../stage/type.ts'
 import { type Gauge, SHORE, TIDE, tideGauge, tideShare } from './gauge.ts'
 import * as lines            from './lines.ts'
 
@@ -264,6 +264,7 @@ export const READINGS: Slide = {
 
   draw(sc) {
     heading(sc, 'Problem statement', 'One number, read two ways')
+    tag(sc, BOX.left + 780, 140, 'Schematic')
     const gauge = tideGauge(sc, 1090, 770, 360, 930)
     swotOver(sc, gauge, [1226, 196], [930, SHORE])
     sumBars(sc, gauge, BOX.left, 720, 452)

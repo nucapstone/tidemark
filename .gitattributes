@@ -1,7 +1,7 @@
-*                                                      text=auto eol=lf
-uv.lock                                                linguist-generated=true
-.mise/mise.lock                                        linguist-generated=true
-.mise/tasks/gha/summarize.py.lock                      linguist-generated=true
-docs/bun.lock                                          linguist-generated=true
-docs/.vitepress/stylelint-suppressions.json            linguist-generated=true
-docs/classroom/presentations/1.0/rendered/terrain.json linguist-generated=true
+*                                                  text=auto eol=lf
+uv.lock                                            linguist-generated=true
+.mise/mise.lock                                    linguist-generated=true
+.mise/tasks/gha/summarize.py.lock                  linguist-generated=true
+docs/bun.lock                                      linguist-generated=true
+docs/.vitepress/stylelint-suppressions.json        linguist-generated=true
+docs/classroom/presentations/1.0/data/terrain.json linguist-generated=true

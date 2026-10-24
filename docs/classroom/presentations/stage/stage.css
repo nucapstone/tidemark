@@ -240,7 +240,9 @@
 
 @utility tk-tag-words {
   @apply tk-label;
-  fill: var(--tm-dark);
+  fill           : var(--tm-dark);
+  font-size      : 18px;
+  letter-spacing : 0.08em;
 }
 
 /* The chips: the button pill, the menu chip's tint and ring, and the speaker's stamp, each on the same

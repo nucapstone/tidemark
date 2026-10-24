@@ -4,7 +4,8 @@
  * the site writes from its declarations, and beside the build the list of
  * every file it read, which `tidemark present` holds the build to.
  */
-import path from 'node:path'
+import { globSync } from 'node:fs'
+import path         from 'node:path'
 
 import { type Plugin, defineConfig } from 'vite'
 
@@ -20,21 +21,30 @@ const ENTRY = 'classroom/presentations/stage/stage.css'
  * The list of every file a build read, beside the build.
  */
 const READ = 'read.json'
+/**
+ * Every sheet a build can inline through `@import`, by its path from the
+ * repository's root: the package's own and those of the site's theme and
+ * library, which Tailwind reads without listing them among the build's
+ * modules.
+ */
+const SHEETS = 'docs/{classroom/presentations,.vitepress/theme,.vitepress/lib}/**/*.css'
 
 /**
- * Writes `READ` beside the build, each file the build read from the
- * repository by its path from the repository's root, this configuration among
- * them, so a build is out of date once any of them changes.
+ * Writes `READ` beside the build, each module the build read from the
+ * repository and each sheet `SHEETS` names, by its path from the repository's
+ * root, this configuration among them, so a build is out of date once any of
+ * them changes.
  */
 function listed(root: string): Plugin {
   return {
     name: 'tidemark-talk-read',
 
     generateBundle() {
-      const files = [...this.getModuleIds(), import.meta.filename]
+      const modules = [...this.getModuleIds(), import.meta.filename]
         .map(id => id.split('?', 1)[0]!)
         .filter(id => path.isAbsolute(id) && id.startsWith(root))
         .map(id => path.relative(root, id))
+      const files = [...modules, ...globSync(SHEETS, { cwd: root })]
       this.emitFile({ fileName: READ, source: JSON.stringify([...new Set(files)].toSorted()), type: 'asset' })
     }
   }

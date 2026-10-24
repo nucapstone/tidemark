@@ -254,6 +254,6 @@ export function tag(sc: Scene, x: number, y: number, words: string, parent: Elem
   const group = sc.g({}, parent)
   const width = 30 + monoWidth(words, 18, 0.08)
   sc.el('rect', { class: 'tk-tag-pill', height: 36, rx: 18, width, x, y: y - 22 }, group)
-  sc.text(x + 15, y + 2, words, 'tk-label tk-tag-words', {}, group)
+  sc.text(x + 15, y + 2, words, 'tk-tag-words', {}, group)
   return group
 }

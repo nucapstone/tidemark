@@ -38,13 +38,13 @@ export function drop(scene: Framed): void {
 }
 
 /**
- * Whether the viewer has asked for reduced motion, which holds every motion
- * at its end.
+ * Whether the site's drawings hold, by the viewer's own choice where the
+ * browser keeps one and by their reduced-motion setting otherwise, which holds
+ * every motion at its end.
  */
 export const paused = (): boolean => MOTION.paused.value
 
 /**
- * Seconds since the page loaded, held at zero for a viewer who has asked for
- * reduced motion.
+ * Seconds since the page loaded, held at zero while the site's drawings hold.
  */
 export const seconds = (): number => paused() ? 0 : (performance.now() - BORN) / 1000

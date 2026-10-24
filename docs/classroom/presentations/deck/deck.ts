@@ -132,8 +132,8 @@ export class Deck {
   }
 
   /**
-   * Opens the page's sound and the viewer's microphone inside a press, the
-   * only moment a browser allows either to start.
+   * Opens the page's sound and the viewer's microphone inside a press, since a
+   * browser lets sound start only from a viewer's own press.
    */
   async #listen(): Promise<void> {
     const ctx = sound.ready()

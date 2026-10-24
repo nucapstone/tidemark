@@ -118,7 +118,7 @@ class Reports(BaseModel, extra="forbid", frozen=True):
                     scope       = "Severn estuary",
                     statistic   = "RMS"
                 ),
-                # The 98 measurements at six tide gauges within 3 km, page 5.
+                # The 98 matchups within 3 km, page 5, and their STD, page 6.
                 Reported(
                     centimeters = 13,
                     key         = "rong2026",
