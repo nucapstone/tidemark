@@ -21,6 +21,7 @@ from pytest           import MonkeyPatch, fixture, mark, param, raises
 from tarfile          import OutsideDestinationError, TarInfo, open as opened
 from unittest.mock    import Mock
 
+from tidemark.citations.schemas  import Bibliography
 from tidemark.identity.schemas   import Terminal
 from tidemark.identity.terminal  import Status
 from tidemark.storage            import releases
@@ -640,27 +641,25 @@ def test_a_tar_past_the_largest_file_github_attaches_is_written_in_pieces(
 
 
 @mark.parametrize(
-    "citation, cited",
-    [
-        param(None, [], id="no citation"),
-        param("Producer. 2025. A product. <https://doi.org/x>", [1], id="a citation")
-    ]
+    "cited",
+    [param((), id="no entry"), param(("aviso2024", "swot2025"), id="two entries")]
 )
 def test_the_credits_name_the_source_above_the_cut_the_producer_and_the_terms(
-    cited    : list[int],
-    citation : str | None
+    cited      : tuple[str, ...],
+    references : Bibliography
 ):
     """
-    Asserts that the credits file opens on a heading naming its source, then
-    how the fetch cut the files, who produced them, the citation where the
-    source publishes one, and the terms' address above each passage quoted
-    from them, a paragraph apiece, closing on one newline.
+    Asserts that the credits file opens on a heading naming its source,
+    then how the fetch cut the files, who produced them, the citation of
+    each entry it cites as the entry's definition gives it, and the terms'
+    address above each passage quoted from them, a paragraph apiece, closing
+    on one newline.
     """
-    assert CREDIT.model_copy(update={"citation": citation}).text == "\n\n".join(
+    assert CREDIT.model_copy(update={"cited": cited}).text == "\n\n".join(
         [
             "# Credits for a test", "This tar holds what a test packed.",
             "The data are a test's own.",
-            *[citation for _ in cited],
+            *(references.entries[key].reference for key in cited),
             "The terms at <https://example.org/terms> read, in part:",
             "> Use them freely."
         ]

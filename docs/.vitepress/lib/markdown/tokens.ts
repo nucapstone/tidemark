@@ -12,6 +12,13 @@ export type Core = Parameters<Parameters<MarkdownRenderer['core']['ruler']['afte
 export type Piece = Core['tokens'][number]
 
 /**
+ * The comment opening a region `docs:render` writes whose name opens on
+ * `name`, or the one closing it where `closing` is set, through the end of the
+ * name, as `Region.marker` in `tidemark.docs.outputs` writes it.
+ */
+export const marker = (name: string, closing = false): string => `<!-- ${closing ? '/' : ''}tidemark-${name}`
+
+/**
  * A character that makes a phrase part of a longer word, such as the hyphen of
  * a compound.
  */

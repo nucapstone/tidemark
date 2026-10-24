@@ -1,4 +1,5 @@
-import rendered from '../rendered/holdings.json' with { type: 'json' }
+import rendered       from '../rendered/holdings.json' with { type: 'json' }
+import { addressOf } from './site/routes.ts'
 
 /**
  * One code a QARTOD column holds, meaning its number, the word the NERACOOS
@@ -75,6 +76,24 @@ export interface Publisher {
 }
 
 /**
+ * One table the Data pages and the pass schedule set out, meaning the heading
+ * its section opens on and that section's anchor, whether the heading names
+ * the file the table is kept in, how many columns it holds, which columns the
+ * tables join on it holds, the page setting it out, what one of its rows is,
+ * and the schema it is checked against.
+ */
+export interface Table {
+  anchor  : string
+  code    : boolean
+  columns : number
+  keys    : readonly string[]
+  page    : string
+  row     : string
+  schema  : string
+  title   : string
+}
+
+/**
  * Every kind of data the project keeps, the gauge's side first, as
  * `Holdings.shipped` in `tidemark.docs.holdings` declares them.
  */
@@ -83,6 +102,11 @@ export const HOLDINGS: readonly Holding[] = rendered.holdings
  * Every service a kind of data is built from.
  */
 export const PUBLISHERS: readonly Publisher[] = rendered.publishers
+/**
+ * Every table the Data pages and the pass schedule set out, in the order of
+ * the kinds of data and, within one, of the page setting them out.
+ */
+export const TABLES: readonly Table[] = rendered.tables
 /**
  * What each column the tables join on holds where it joins one table to
  * another, under its name, the gauge's key first, as its schema declares it.
@@ -111,3 +135,15 @@ export const holdingOf = (key: string): Holding => HOLDINGS.find(one => one.key 
  */
 export const servicesOf = (holding: Holding): Publisher[] =>
   PUBLISHERS.filter(({ key }) => holding.built.includes(key))
+/**
+ * Every table holding the column `key`, which joins each to the others.
+ */
+export const holdersOf = (key: string): Table[] => TABLES.filter(table => table.keys.includes(key))
+/**
+ * Every table the page at `page` sets out, in the order it sets them out.
+ */
+export const tablesOn = (page: string): Table[] => TABLES.filter(table => table.page === page)
+/**
+ * The address of the section setting out `table`, beneath the site's base.
+ */
+export const routeOf = (table: Table): string => `/${addressOf(table.page)}#${table.anchor}`

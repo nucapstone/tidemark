@@ -6,6 +6,19 @@ This is our first look at the data behind the goal in [`proposal.md`](proposal.m
 
 ![Every gauge the catalog carries on the Maine coast, beneath the half swaths of each pass that covers one](../pages/figures/network_map.svg)
 
+<!-- tidemark-caption-network_map -->
+
+Data from
+
+- [^statcan2021] Statistics Canada
+- [^census2024] U.S. Census Bureau
+- [^gmri2026] GMRI, NERACOOS
+- [^usgs1994] USGS
+- [^coops2026] NOAA CO-OPS
+- [^swot2025] SWOT, PO.DAAC
+
+<!-- /tidemark-caption-network_map -->
+
 The map shows every gauge in the station catalog under the strips of water that each SWOT pass measures, the two halves of its swath. It is the view the ring map under **[The Coverage Map](https://tidemark.fyi/methods/schedule#the-coverage-map)** opens on, where pointing at a gauge gives its passes per cycle. SWOT's 21-day orbit repeats the same tracks every cycle, so the pass numbers that cover a gauge set how often we can compare at it. We found every gauge outside the Kennebec covered 0.9 to 3.8 times per cycle. The passes fetched so far already cross each covered gauge 51 to 216 times, before quality flags and gaps in a gauge's own record thin them out.
 
 | **Pass Numbers** | **Passes per Cycle** | **Passes So Far** | **Gauges** |
@@ -80,3 +93,15 @@ That writes `docs/pages/figures/network_map.svg` beside the site's other drawing
 2. Save a free [NASA Earthdata](https://urs.earthdata.nasa.gov/) login with `mise run data:login:earthdata`.
 3. Fetch the passes near each gauge with `mise run data:fetch:swot`.
 4. Rebuild the schedule with `mise run data:schedule`, then run `mise render` and `mise draw` again.
+
+[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>. Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.
+
+[^census2024]: U.S. Census Bureau 2024. "2024 Cartographic Boundary File (SHP), State and Equivalent Entities for United States, 1:500,000." <https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip>.
+
+[^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>. These research findings were informed in part by data provided by the Northeastern Regional Association of Coastal Ocean Observing Systems (NERACOOS) and accessed through NERACOOS's ERDDAP. NERACOOS is a component of the U.S. Integrated Ocean Observing System.
+
+[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>. Credit: U.S. Geological Survey
+
+[^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API." <https://api.tidesandcurrents.noaa.gov/api/prod/>.
+
+[^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.

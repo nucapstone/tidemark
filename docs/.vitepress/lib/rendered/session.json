@@ -150,31 +150,35 @@
                     {"text": "  ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "Prints the footnote definition citing each study named by its   │",
+                            "Prints the footnote definition citing each study or data        │",
                         "styles" : []
                     }
                 ],
                 [
                     {"text": "│ ", "styles": []},
                     {"text": "             ", "styles": ["cyan"]},
-                    {"text": "key in ", "styles": []},
+                    {"text": "product named by its key in ", "styles": []},
                     {
                         "text"   : "docs/references.bib",
                         "styles" : ["bold", "cyan", "on-black"]
                     },
-                    {"text": ", in the form ", "styles": []},
+                    {"text": ", in the form    │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   : ".github/CONTRIBUTING.md",
                         "styles" : ["bold", "cyan", "on-black"]
                     },
-                    {"text": " │", "styles": []}
+                    {"text": " → Citing a Study sets out for its kind. │", "styles": []}
                 ],
                 [
                     {"text": "│ ", "styles": []},
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "→ Citing a Study sets out. Each definition sits on one line     │",
+                            "Each definition sits on one line with a blank line between two  │",
                         "styles" : []
                     }
                 ],
@@ -183,16 +187,7 @@
                     {"text": "             ", "styles": ["cyan"]},
                     {
                         "text"   :
-                            "with a blank line between two of them, ready to paste beneath   │",
-                        "styles" : []
-                    }
-                ],
-                [
-                    {"text": "│ ", "styles": []},
-                    {"text": "             ", "styles": ["cyan"]},
-                    {
-                        "text"   :
-                            "the text that cites it.                                         │",
+                            "of them, ready to paste beneath the text that cites it.         │",
                         "styles" : []
                     }
                 ],

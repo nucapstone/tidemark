@@ -431,6 +431,7 @@ class Unit(Enum):
     the singular naming a count of one.
     """
 
+    ENTRY   = ("entry", "entries")
     GAUGE   = ("gauge", "gauges")
     GRID    = ("grid", "grids")
     MONTH   = ("month", "months")

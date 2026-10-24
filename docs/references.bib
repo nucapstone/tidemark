@@ -1,7 +1,21 @@
-% The studies Tidemark's method draws on. Each annote explains what the study
-% did, how similar it is to this project, and how much it can guide our method.
-% Each priority marks how strongly the study should shape the method, using
-% JabRef's values, prio1 for high, prio2 for medium, and prio3 for low.
+% The studies Tidemark's method draws on and the data products its site shows.
+% Each annote on a study explains what the study did, how similar it is to this
+% project, and how much it can guide our method, and each annote on a data
+% product says what the project reads from it. Each priority marks how strongly
+% a study should shape the method, using JabRef's values, prio1 for high, prio2
+% for medium, and prio3 for low.
+
+@dataset{aviso2024,
+    author    = {{AVISO/DUACS}},
+    title     = {SWOT Level-3 SSH Unsmoothed},
+    version   = {3},
+    publisher = {CNES},
+    year      = {2024},
+    doi       = {10.24400/527896/A01-2024.003},
+    shorthand = {AVISO/DUACS, CNES},
+    addendum  = {"The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project." CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>, and Tidemark modified it, keeping only the lines and the pixels of each pass within reach of a gauge and the variables its tables read.},
+    annote    = {Tidemark reads the Unsmoothed file of AVISO's Level 3 product, the sea surface height anomaly on the 250 m grid of the KaRIn swath beside the mean sea surface, the corrections, and the quality flag the product carries as separate layers, through AVISO's DAP2 service. The fetch cuts each pass to the lines and the pixels within reach of a gauge and keeps the variables the tables read, and the samples table sets the terms that add back to the anomaly beside it.}
+}
 
 @article{bae2019,
     author   = {Bae, Inhyeok and Ji, Un},
@@ -53,6 +67,15 @@
     annote   = {Blewitt and colleagues built MIDAS, the estimator behind the GNSS station velocities the Nevada Geodetic Laboratory publishes every week, to compute a station's rate automatically from a record that may hold steps from equipment changes, outliers, and a yearly cycle. It takes the median of the slopes between readings a year apart, drops the slopes more than two standard deviations from that median, and takes the median again, so a signal repeating every year leaves the rate unbiased, although one that does not repeat exactly from year to year can still bias it. Across 150 synthetic records with known rates, 50 of them vertical, its vertical rates missed the truth by a root mean square of 1.07 mm a year, close to the uncertainties it reported, and it matched or beat least squares paired with 20 automatic step detectors. A step at least a year from any other can bias the rate without bound until the record spans 3 years, after which it tolerates one such step, and its robustness is not guaranteed for a record with gaps, although its uncertainty is built to grow where the estimate fails. Tidemark reads each gauge's land motion from these rates, so the study sets the 3 years a station's record must span and supports choosing the station by the uncertainty MIDAS reports. Its vertical error of about 1 mm a year also sets the scale of the land step's error, since over the 13 to 16 years between 2010 and a pass that error moves a height by about 1.3 to 1.6 cm.}
 }
 
+@dataset{census2024,
+    author    = {{U.S. Census Bureau}},
+    title     = {2024 Cartographic Boundary File (SHP), State and Equivalent Entities for United States, 1:500,000},
+    year      = {2024},
+    url       = {https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip},
+    shorthand = {U.S. Census Bureau},
+    annote    = {The coastline every map on the site draws takes Maine, New Hampshire, and Massachusetts from this file, the states' boundaries the Census Bureau simplifies for display at 1:500,000 and clips to the shoreline. The states were merged with Statistics Canada's provinces, cut to a box around the Gulf of Maine from 71.8 to 65.9 degrees west and 42.3 to 45.9 degrees north, and simplified by dropping each point within 60 m of the line between its neighbors, with every ring under 5,000 square meters left out.}
+}
+
 @article{chen2026,
     author   = {Chen, Albert and Chen, Curtis and Wu, Xiaoqing and De Bleser, Jan-Willem and Fore, Alexander and Williams, Brent and Corben, Alexander and Stiles, Bryan and Desai, Shailen},
     title    = {Static Calibration of the KaRIn Radar for the SWOT Mission},
@@ -63,6 +86,15 @@
     doi      = {10.1109/TGRS.2026.3698772},
     priority = {prio2},
     annote   = {Chen and colleagues at JPL describe the fixed calibration of KaRIn, SWOT's radar interferometer, meaning the antenna pointing, the radar's clock, the delays and phase between its channels, the length of its baseline, and the phase screen, which together leave less than 1 cm of systematic height error beside the slowly varying error the crossover correction removes. The same parameters serve both the daily calibration orbit and the 21-day orbit, from the end of commissioning on 30 March 2023 onward. They track SWOT's instrument errors over more than a year. The tilt across the swath that the crossover correction removes follows the Sun's angle to the orbit, at up to a couple of meters at the swath's edge for some angles, yet it averages near zero with no apparent trend over a year or longer. The radar's clock drifts by -0.007 parts per million a year, which they find negligible for the heights, and the residual phase screen stays stable on monthly and yearly time scales, varying by less than 1 mm across the Sun's angles to the orbit. The crossover correction also sets KaRIn's overall height bias to agree with SWOT's nadir altimeter in every product version, so the absolute level of the heights follows that altimeter and the orbit, which this study does not check against an independent reference over the years. Corner reflectors in Oklahoma and Texas, surveyed by GNSS to about 2 cm, indicated that the 22 cm bias in one swath most likely came from the phase rather than a channel delay, and Version D moved that correction accordingly. The study finds no apparent trend in KaRIn's calibration over a year or more, the kind of drift a fixed offset at a gauge would otherwise absorb, but does not test for a drift of SWOT's heights as a whole.}
+}
+
+@dataset{coops2026,
+    author    = {{NOAA CO-OPS}},
+    title     = {CO-OPS Data Retrieval API},
+    year      = {2026},
+    url       = {https://api.tidesandcurrents.noaa.gov/api/prod/},
+    shorthand = {NOAA CO-OPS},
+    annote    = {Tidemark reads each NOAA station's six-minute water levels from this service a month at a time on the station datum, beside the verified monthly means, and the station catalog reads each station's position and datums from the CO-OPS Metadata API. NOAA's stations are anchors, since an agency has already established their vertical reference.}
 }
 
 @article{dibarboure2022,
@@ -91,6 +123,17 @@
     annote   = {Fan and colleagues compared SWOT's Level 2 Expert product (version D), the heights the SWOT project itself publishes, with 12 NOAA tide gauges from Rhode Island down the US East Coast and around to Florida's Gulf coast. For each gauge they used the nearest SWOT measurement that passed the product's quality checks, anywhere from about 1 to 50 km away, after correcting the SWOT heights with the crossover calibration the product documentation describes. The gauge readings they used were heights against a land survey datum (NAVD 88), whereas SWOT reports heights above the ellipsoid, the smooth mathematical shape of the Earth that satellite heights are measured from. To bring the gauges onto SWOT's reference, they converted each gauge's readings with NOAA's standard tools, VDatum, the GEOID18 model of the geoid (the shape sea level would take under gravity alone), and HTDP, and then corrected them for the land's rise or sinking with GNSS rates from the Nevada Geodetic Laboratory. It uses the same kind of NOAA reference gauge Tidemark uses and the conversions any comparison between a NAVD 88 gauge and SWOT has to make. Even after the conversion, each station still showed an average difference of its own, gauge minus SWOT, from -37 cm at Mayport to +25 cm at Lake Worth Pier, although five of the 12 fell within 10 cm, and that per-station offset is exactly the quantity this project estimates. When they averaged the SWOT measurements over wider areas around each gauge instead of taking the nearest one, the differences grew mostly through larger offsets, so each offset depends on which measurements are compared. The study gives strong direction on the datum conversions and shows that differences of tens of centimeters can remain at a single station. The authors put those down to some mix of land and complex coastal conditions in the radar's view, the datum conversion itself, and SWOT measurements that see different water from the gauge, as at Mayport, where the nearest one lay only 1 km away in the river's estuary.}
 }
 
+@dataset{gmri2026,
+    author    = {{Gulf of Maine Research Institute} and {Brown University}},
+    title     = {NERACOOS ERDDAP},
+    publisher = {Northeastern Regional Association of Coastal Ocean Observing Systems},
+    year      = {2026},
+    url       = {https://data.neracoos.org/erddap/},
+    shorthand = {GMRI, NERACOOS},
+    addendum  = {These research findings were informed in part by data provided by the Northeastern Regional Association of Coastal Ocean Observing Systems (NERACOOS) and accessed through NERACOOS's ERDDAP. NERACOOS is a component of the U.S. Integrated Ocean Observing System.},
+    annote    = {Tidemark reads the water levels of the low-cost gauges the Gulf of Maine Research Institute runs along the Maine coast, and of Brown University's gauges at Rockland, as each dataset on the NERACOOS ERDDAP publishes them, above NAVD 88 beside the QARTOD flags where a gauge publishes them, and the station catalog reads each gauge's name, operator, and position from the same server. The same server serves the USGS gauges, whose data are the USGS's own.}
+}
+
 @article{gomezenri2026,
     author   = {Gómez-Enri, J. and Arribas-Rodríguez, B. and Tejedor, B. and Álvarez, O. and González, C. J. and Vignudelli, S.},
     title    = {Validation of the Surface Water and Ocean Topography (SWOT) KaRIn Sea Level Data},
@@ -114,6 +157,15 @@
     doi      = {10.1029/2025EA004326},
     priority = {prio2},
     annote   = {Hay and colleagues checked SWOT against nine GNSS buoys in Bass Strait, Australia, at the site where Watson and colleagues checked earlier satellites, from 31 March to 9 July 2023, while SWOT was in the orbit that passed over it every day. A GNSS buoy observes the height of the sea surface directly, in the same reference frame as the satellite's measurements, so the two could be compared as absolute heights. They applied the product's crossover correction to the SWOT heights, and to make the buoy heights directly comparable with the satellite's, they put the permanent tide, the constant part of the pull of the Sun and Moon, back into them, a change of -16.3 mm at that latitude. They took the SWOT height at each buoy by interpolating the 2 km grid, and after dropping 3 percent of the comparisons as outliers, the difference had a standard deviation of 33 mm across single passes. That spread includes the buoys' own error, which the authors gauge from the 12 to 17 mm standard deviation between the buoys and moored instruments, and they attribute most of the spread to errors that vary slowly and over long distances. The average difference, SWOT minus buoy, was -10.3 mm, which they judged unlikely to be statistically different from zero, given the likely systematic errors in the absolute datum of their estimates that do not average away. The reprocessed version C of the Level 2 product made a large difference, since the earlier version B gave an average difference of about -10 cm and a standard deviation of 59 mm, which they traced to its correction for errors that tilt the measured surface across the swath. Because their site is near the coast, where the radiometer's readings are less reliable, they used ssh_karin_2, the product's height that takes both its water vapor correction and its correction for the effect of waves on the radar from models. Even so, their own test found the radiometer's water vapor correction slightly better, by about 1.3 mm, for buoys 60 to 80 km apart. The buoys sit in open water rather than beside a gauge in an estuary, so the setting is less like Tidemark's than the Severn Estuary that Lichtman and colleagues and Rong and colleagues studied, but with no datum conversion between the two records, the comparison measures SWOT's own absolute error more directly than a comparison with a gauge can. It gives direction on which product version and height to use and on the permanent tide. Its 33 mm spread for a single pass is the starting point for working out how many passes an estimate needs, although the authors note that the spread depends on the correction for tilt across the swath and so will vary with place and orbit.}
+}
+
+@dataset{hohonu2026,
+    author    = {{Hohonu}},
+    title     = {Hohonu Dashboard},
+    year      = {2026},
+    url       = {https://dashboard.hohonu.io/},
+    shorthand = {Hohonu},
+    annote    = {The station catalog reads whether each Hohonu gauge measures the water by ultrasound or by radar from the gauge's page on the dashboard, the one public source naming it, and compares the position that page gives with the one the NERACOOS ERDDAP gives. Wherever the dashboard's installation history gives the sensor elevation the network subtracts each distance from, each pair of flood thresholds the dashboard gives, one above NAVD 88 and one as a distance to the water, adds up to that elevation within 0.01 ft, so a pair's sum less the published water surface elevation gives the distance d. Machias is the exception, since the pair at each of its sensors adds up to 0.16 ft (4.9 cm) more.}
 }
 
 @article{lichtman2025,
@@ -207,6 +259,27 @@
     annote   = {Rong and colleagues compared SWOT with six tide gauges and two seafloor pressure sensors in the Bristol Channel and Severn Estuary, the estuary Lichtman and colleagues studied, and they also compared it with airborne LiDAR surveys of the water surface. To match what a gauge records, they rebuilt the total water level, the full height of the water surface with the tide and the weather included. They started from the sea surface height anomaly in AVISO's Level 3 Unsmoothed product at 250 m (version 2.0.1), which has those parts taken out, and added back the tide, the mean sea surface, and the correction for the effect of air pressure and wind. They then converted the gauge heights from Ordnance Datum Newlyn, the datum the gauge readings were given in, to heights above the EGM2008 geoid with the Python library PyProj and the Ordnance Survey's transformation grids. Following Lichtman and colleagues, they compared the median of the SWOT heights around each gauge with the gauge reading interpolated to the time of the pass, choosing a radius of 3 km themselves to stay close to the gauge. They applied no quality flags, because fill values near the coast ruled them out. The 98 comparisons at the tide gauges came from the 90 days of daily passes in 2023, which the authors equate to about three years of passes in SWOT's regular orbit. Across them, the difference came to 13 cm (the root mean square), and the average difference stayed small across tidal ranges from 4 to 12 m. The authors attribute that figure entirely to SWOT by treating the gauge data as error free, although they put the gauges' leveling accuracy at better than 10 cm. These are the steps Tidemark's method needs, from placing a gauge's heights on the reference SWOT's heights use, which the authors did by converting them to the EGM2008 geoid, to pairing each pass with a gauge reading, so the study gives strong direction on both. The authors also note that version C, the version of the pixel cloud and raster products they compared with the LiDAR, carries an error in how the geoid was interpolated, which shifts heights by typically less than 5 cm across their study area, a size that matters beside the 5 cm mark Tidemark works toward. They do not say whether the Level 3 heights behind the gauge comparison carry it.}
 }
 
+@dataset{statcan2021,
+    author    = {{Statistics Canada}},
+    title     = {Provinces/Territories, Cartographic Boundary File, 2021 Census},
+    year      = {2021},
+    url       = {https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip},
+    shorthand = {Statistics Canada},
+    addendum  = {Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.},
+    annote    = {The coastline every map on the site draws takes New Brunswick, Quebec, and Nova Scotia from this file, the provinces' boundaries as of the census's geographic reference date, clipped to the shoreline. The provinces were merged with the Census Bureau's states, cut to a box around the Gulf of Maine from 71.8 to 65.9 degrees west and 42.3 to 45.9 degrees north, and simplified by dropping each point within 60 m of the line between its neighbors, with every ring under 5,000 square meters left out, which makes the coastline a value-added product under Statistics Canada's Open Licence.}
+}
+
+@dataset{swot2025,
+    author    = {{SWOT}},
+    title     = {SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product},
+    version   = {D},
+    publisher = {NASA Physical Oceanography Distributed Active Archive Center},
+    year      = {2025},
+    doi       = {10.5067/SWOT-SSH-D},
+    shorthand = {SWOT, PO.DAAC},
+    annote    = {Tidemark reads the Expert and Unsmoothed files of PO.DAAC's Level 2 Low Rate product, the sea surface height above the WGS 84 ellipsoid on each pass's KaRIn swath beside the corrections and the quality flags, through PO.DAAC's OPeNDAP service, or from the whole pass its archive serves where the service holds none, keeping the pixels within reach of a gauge on every line crossing the box for an Expert file and on the lines within reach for an Unsmoothed one. The pass schedule's tables and every swath the maps draw are computed from the passes a fetch keeps.}
+}
+
 @article{theodoro2023,
     author   = {Theodoro, Fagner Lopes and Sanches, Arthur Carniato and Cruz, Thiago Alberto Cabral da and Santos, Rodrigo Couto and Flumignan, Danilton Luiz and Jesus, Fernanda Lamede Ferreira de},
     title    = {Low-Cost Ultrasonic Sensors for In-Field Experimentation Data Collection},
@@ -230,6 +303,16 @@
     doi      = {10.3390/rs16193558},
     priority = {prio2},
     annote   = {Ubelmann and colleagues, from the same team as Dibarboure and colleagues, measured SWOT's systematic errors in flight over the first six months of its 21-day orbit, from September 2023 to February 2024, and checked how well the planned corrections remove them. By comparing the heights at different distances across the swath with each other and with the nadir altimeter's, they split the errors into six shapes across the swath, an offset, a difference in offset between the two halves, a tilt, a difference in tilt between the halves, a curve, and a difference in curve. They found that anything beyond the curve was almost absent or only millimeters. Before correction, the tilt dominates, at about 60 cm in its slow changes over the 120-day cycle of the Sun's angle to the orbit and about 15 cm at the period of one orbit, where it swings between 10 and 30 cm over that cycle. The authors name the offset as the other main contributor, and every remaining shape stays at 6 cm or less. These errors mattered only for patterns along the track longer than about 1000 km, and they rivaled the real ocean signal only beyond about 5000 km. Their comparison with the nadir altimeter cannot detect errors the two instruments share, such as those from the satellite's orbit. After correction, the heights varied about as much as those from conventional altimeters, with no unusual patterns next to coasts, and the research correction behind the Level 3 products left less variability than the routine Level 2 correction in every case, without the growth toward the edges of the swath. Against gauges on 141 lakes in Switzerland and the United States, SWOT's lake product differed by a median of about 0.3 cm, with a median absolute deviation of 9.9 cm. The study compares no gauge on a coast, but it gives the shape and rough size of the error that every gauge on a pass shares in a model of the kind Tidemark could fit. Because the authors found that these errors matter only for patterns longer than about 1000 km along the track, we expect the error over a region the size of the Gulf of Maine to behave as one smooth shape across the swath for each pass, although the paper tests no region that small. The study also favors the Level 3 correction.}
+}
+
+@dataset{usgs1994,
+    author    = {{United States Geological Survey}},
+    title     = {USGS Water Data for the Nation},
+    year      = {1994},
+    doi       = {10.5066/F7P55KJN},
+    shorthand = {USGS},
+    addendum  = {Credit: U.S. Geological Survey},
+    annote    = {Tidemark reads the water levels of the four USGS gauges, up the Kennebec at Augusta, Gardiner, and Hallowell and on the Saco at Camp Ellis, as the NERACOOS ERDDAP copies them from USGS, and the station catalog reads each gauge's position from the same copy. The USGS gauges are anchors, since an agency has already established their vertical reference.}
 }
 
 @article{vegagimenez2025,

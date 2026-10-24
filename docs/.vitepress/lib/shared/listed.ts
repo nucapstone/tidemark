@@ -23,3 +23,12 @@ export const inWords = (count: number): string => COUNTS[count] ?? String(count)
  */
 export const listed = (words: readonly string[], type: keyof typeof LISTS = 'conjunction'): string =>
   LISTS[type].format(words)
+
+/**
+ * Joins `items` the way `listed` joins words, keeping each item as given and
+ * writing the commas and the `and` or `or` between them, so items set in
+ * markup of their own read as a sentence lists them.
+ */
+export const joined = <T>(items: readonly T[], type: keyof typeof LISTS = 'conjunction'): (string | T)[] =>
+  LISTS[type].formatToParts(items.map((_, index) => String(index)))
+    .map(part => part.type === 'element' ? items[Number(part.value)]! : part.value)

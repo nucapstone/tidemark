@@ -1,6 +1,8 @@
 import type { MarkdownRenderer } from 'vitepress'
 
+import { JOINS }                            from '../shared/holdings.ts'
 import { PALETTE, type PaletteName, swatch } from '../shared/palette.ts'
+import { JOINED }                           from '../shared/tables/drawings.ts'
 import * as tokens                           from './tokens.ts'
 
 /**
@@ -33,5 +35,37 @@ export function swatchMark(md: MarkdownRenderer): void {
       child.attrSet('style', `${SWATCH_COLOR}: ${swatch(name)}`)
     }
     return children
+  })
+}
+
+/**
+ * The opening of the comment heading each region `docs:render` writes a
+ * table's columns into, and of the one closing it.
+ */
+const [OPENS, CLOSES] = [tokens.marker('tables-'), tokens.marker('tables-', true)]
+
+/**
+ * Sets the mark of a column the tables join on before that column's name, on
+ * its row of every table of columns a page writes, the tables `docs:render`
+ * writes into its regions named for each kind of data, so a reader meets a
+ * shared key's mark wherever a table holds it. A row names its column in a
+ * code span opening its first cell, and a code span elsewhere keeps no mark.
+ *
+ * Args:
+ *   md: The renderer VitePress builds for the site.
+ */
+export function joinMark(md: MarkdownRenderer): void {
+  md.core.ruler.push('tidemark-joins', state => {
+    let within = false
+    for (const [index, token] of state.tokens.entries()) {
+      if (token.type === 'html_block') within = token.content.startsWith(OPENS) || (within && !token.content.startsWith(CLOSES))
+      const named = token.type === 'td_open' && state.tokens[index - 1]?.type === 'tr_open' ? state.tokens[index + 1]?.children : undefined
+      const code  = named?.[0]
+      if (!within || code?.type !== 'code_inline' || !JOINS.includes(code.content)) continue
+      named!.unshift(Object.assign(new state.Token('html_inline', '', 0), {
+        content: `<span class="tm-joined-mark" aria-hidden="true">${JOINED[code.content]}</span>`
+      }))
+    }
+    return true
   })
 }

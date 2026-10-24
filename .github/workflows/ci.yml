@@ -10,6 +10,7 @@ on:
       - '!docs/.vitepress/**'
       - '!docs/pages/**'
       - docs/.vitepress/lib/rendered/**
+      - docs/pages/figures/**
       - docs/pages/identity/index.md
 
   workflow_dispatch:
