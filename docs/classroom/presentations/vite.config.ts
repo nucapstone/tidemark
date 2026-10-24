@@ -16,7 +16,7 @@ import * as paths               from '../../.vitepress/lib/shared/site/paths.ts'
 /**
  * The sheet a talk's utilities are built from, which builds on the site's.
  */
-const ENTRY = 'classroom/presentations/stage/stage.css'
+const ENTRY = 'classroom/presentations/styles/stage/stage.css'
 /**
  * The list of every file a build read, beside the build.
  */

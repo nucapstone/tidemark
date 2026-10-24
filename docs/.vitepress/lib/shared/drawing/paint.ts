@@ -32,7 +32,7 @@ export const GRADIENTS = { beam: 'tr-beam', cone: 'tr-cone', depth: 'tr-depth' }
 export const LENGTHS = { d: 'stand', h: 'accent', z: 'solve' } as const satisfies Record<string, Slot>
 /**
  * Every mark a drawing sets, each painted by the utility of its own name in
- * `paint.css`, from which the drawings' sheet is built.
+ * `theme/tailwind/paint.css`, from which the drawings' sheet is built.
  */
 export const MARKS = [
   'anchor', 'arrow', 'arrow-unknown', 'band', 'bead', 'beam-stop', 'bench', 'bench-line', 'built',

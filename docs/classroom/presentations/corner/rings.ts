@@ -68,29 +68,32 @@ export class Printing {
   readonly #tone     = new Uint8Array(RINGS.pool)
 
   /**
-   * Draws every ring still traveling out at `t`, printing the rings the voice
-   * is still speaking, sized `shown.size` and at `shown.alpha` with the body.
+   * Draws every ring still traveling out at the frame's time `now`, in
+   * milliseconds, printing the rings the voice is still speaking, sized
+   * `shown.size` and at `shown.alpha` with the body.
    */
   draw(
     canvas : HTMLCanvasElement,
-    t      : number,
+    now    : number,
     voice  : Voice | null,
     shown  : { alpha: number, size: number }
   ): void {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
+    const t = now / 1000
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     if (voice && !loop.paused()) this.#listen(t, voice)
+    const left = (SPOT.cx - CANVAS.left) * this.#scale
+    const top  = (SPOT.cy - CANVAS.top) * this.#scale
     for (let ring = 0; ring < RINGS.pool; ring++) {
       const age   = t - this.#born[ring]!
       const share = age / RINGS.life
       if (age < 0 || share >= 1) continue
       const alpha = this.#alpha[ring]! * clamp(age / 0.1) * (1 - share) ** 1.3 * shown.alpha
       if (alpha <= 0.002) continue
-      const size     = this.#scale * UNITS * shown.size * (1 + share * RINGS.grow)
-      const [cx, cy] = [(SPOT.cx - CANVAS.left) * this.#scale, (SPOT.cy - CANVAS.top) * this.#scale]
-      ctx.setTransform(size, 0, 0, size, cx, cy)
+      const size = this.#scale * UNITS * shown.size * (1 + share * RINGS.grow)
+      ctx.setTransform(size, 0, 0, size, left, top)
       ctx.globalAlpha = alpha
       ctx.fillStyle   = this.#inks[this.#tone[ring]!]!
       this.#band(ctx, ring)

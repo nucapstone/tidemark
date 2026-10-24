@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 
 import { defineConfig } from 'vitest/config'
 
+import talk             from '../classroom/presentations/vite.config.ts'
 import { stylesheets }  from './lib/config/stylesheets.ts'
 import { projectFacts } from './lib/shared/site/manifest.ts'
 import { cacheDir }     from './lib/shared/site/paths.ts'
@@ -10,6 +11,7 @@ const { gate, sheet } = projectFacts(import.meta.url)
 
 export default defineConfig({
   cacheDir : cacheDir(import.meta.url, 'vitest'),
+  define   : talk.define,
   plugins  : [stylesheets()],
   test     : {
     expect              : { requireAssertions: true },
@@ -25,7 +27,7 @@ export default defineConfig({
     unstubGlobals       : true,
 
     coverage: {
-      include          : ['.vitepress/lib/**', '.vitepress/theme/**'],
+      include          : ['.vitepress/lib/**', '.vitepress/theme/**', 'classroom/presentations/**/*.ts'],
       provider         : 'v8',
       reportOnFailure  : true,
       reportsDirectory : cacheDir(import.meta.url, 'coverage/site'),

@@ -1,4 +1,5 @@
-import { type Pausable, useRafFn } from '@vueuse/core'
+import { type Pausable, defaultWindow }                from '@vueuse/core'
+import { onScopeDispose, shallowReadonly, shallowRef } from 'vue'
 
 import * as schemas             from '../drawing/schemas.ts'
 import * as stripSchemas        from './strip/schemas.ts'
@@ -27,20 +28,46 @@ export function driving(
 
 /**
  * Runs `step` on each of the browser's frames with the seconds since the frame
- * before, or on at most `fps` frames a second where a rate is given. A stall,
- * such as a tab left in the background, counts as `stall` at most, so nothing a
- * drawing moves jumps when the tab returns. It says whether it is running, and
- * the first frame after a start counts no time, so a drawing stopped and
- * started again plays on from where it stood.
+ * before and the frame's own time, or on at most `fps` frames a second where a
+ * rate is given. A stall, such as a tab left in the background, counts as
+ * `stall` at most, so nothing a drawing moves jumps when the tab returns. It
+ * says whether it is running, and the first frame after a start counts no
+ * time, so a drawing stopped and started again plays on from where it stood.
+ * The one callback it hands the browser is made once, so a frame allocates
+ * nothing of its own.
  */
 export function ticking(
-  step      : (seconds: number) => void,
-  view?     : Window,
+  step      : (seconds: number, now: number) => void,
+  view      : Window | undefined = defaultWindow,
   { stall } : stripSchemas.Timing = stripSchemas.TIMING,
   fps?      : number
 ): { active: Pausable['isActive'], start: () => void, stop: () => void } {
-  const frame = useRafFn(({ delta }) => {
-    step(Math.min(stall, delta / 1000))
-  }, { fpsLimit: fps, immediate: false, window: view })
-  return { active: frame.isActive, start: frame.resume, stop: frame.pause }
+  const active  = shallowRef(false)
+  const spacing = fps ? 1000 / fps : 0
+  let handle    = 0
+  let last      = 0
+  const frame   = (now: number): void => {
+    if (!active.value) return
+    handle = view!.requestAnimationFrame(frame)
+    last ||= now
+    const since = now - last
+    if (since < spacing) return
+    last = now
+    step(Math.min(stall, since / 1000), now)
+  }
+  const stop = (): void => {
+    active.value = false
+    view?.cancelAnimationFrame(handle)
+  }
+  onScopeDispose(stop, true)
+  return {
+    active : shallowReadonly(active),
+    stop   : stop,
+    start  : () => {
+      if (active.value || !view) return
+      active.value = true
+      last         = 0
+      handle       = view.requestAnimationFrame(frame)
+    }
+  }
 }

@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
+import { dirname, join }           from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
@@ -6,6 +7,7 @@ import { layered, legacyLayer, stylesheets } from '../../lib/config/stylesheets.
 import { lettersCss }                        from '../../lib/shared/drawing/letters.ts'
 import { themedCss }                         from '../../lib/shared/drawing/sheet.ts'
 import { facesCss }                          from '../../lib/shared/identity/faces.ts'
+import { docsDir }                           from '../../lib/shared/site/paths.ts'
 import { Sheet }                             from '../common/sheet/sheet.ts'
 
 const THEME               = readFileSync(new URL('../../theme/index.ts', import.meta.url), 'utf8')
@@ -68,7 +70,7 @@ describe('legacyLayer', () => {
 })
 
 describe('a talk built on the site', () => {
-  const talk = 'classroom/presentations/stage/stage.css'
+  const talk = 'classroom/presentations/styles/stage/stage.css'
 
   it('leaves the talk’s own sheet out of the legacy layer, as the site leaves its own', () => {
     expect(laid('.b { c: d }', `/x/${talk}`, talk)).toBeNull()
@@ -77,5 +79,15 @@ describe('a talk built on the site', () => {
 
   it('builds the utilities through Tailwind ahead of the legacy layer for the sheet it is given', () => {
     expect(layered(talk).map(plugin => (plugin as { name?: string }).name)).toContain('tidemark-legacy-layer')
+  })
+})
+
+describe('where the stylesheets sit', () => {
+  it('keeps every sheet the site and the talks build from in a folder holding no module', () => {
+    const docs   = docsDir(import.meta.url)
+    const sheets = globSync('{.vitepress/lib,.vitepress/theme,classroom/presentations}/**/*.css', { cwd: docs })
+    const mixed  = [...new Set(sheets.map(sheet => dirname(sheet)))]
+      .filter(folder => globSync('*.{ts,vue}', { cwd: join(docs, folder) }).length > 0)
+    expect([sheets.length > 20, mixed]).toStrictEqual([true, []])
   })
 })

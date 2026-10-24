@@ -8,15 +8,24 @@ import { useMotion } from '../../theme/motion.ts'
 import { OCTOBER }   from '../../theme/season.ts'
 
 /**
- * An empty page at the site's root address on a stopped clock, in a window of
- * the default size, whose frames never fire, whose root carries no season, and
- * whose reader welcomes motion and has made no choice about the site's
- * drawings, which every component test starts from, so an address one test
- * opens reaches no other. Every component the test mounts is taken off the
- * page once it ends.
+ * Which frames a page fires: none, so a test hands each to the page through
+ * `frames`, or the stopped clock's own, sixty a second as `after` moves it on,
+ * with `performance.now()` moving in step, which a test of a drawing on
+ * animation frames sets by extending `test` with `frame: 'clocked'`.
  */
-export const test = base.extend<{ page: void }>({
-  page: [async ({ onTestFinished }, use) => {
+type Frame = 'clocked' | 'never'
+
+/**
+ * An empty page at the site's root address on a stopped clock, in a window of
+ * the default size, whose frames never fire unless `frame` says otherwise,
+ * whose root carries no season, and whose reader welcomes motion and has made
+ * no choice about the site's drawings, which every component test starts
+ * from, so an address one test opens reaches no other. Every component the
+ * test mounts is taken off the page once it ends.
+ */
+export const test = base.extend<{ frame: Frame, page: void }>({
+  frame : 'never',
+  page  : [async ({ frame, onTestFinished }, use) => {
     document.body.replaceChildren()
     document.documentElement.removeAttribute(OCTOBER)
     window.history.replaceState(null, '', '/')
@@ -24,7 +33,7 @@ export const test = base.extend<{ page: void }>({
     await asking('no-preference')
     useMotion().choice.value = null
     vi.useFakeTimers()
-    vi.stubGlobal('requestAnimationFrame', vi.fn())
+    if (frame === 'never') vi.stubGlobal('requestAnimationFrame', vi.fn())
     onTestFinished(() => {
       disableAutoUnmount()
       vi.useRealTimers()

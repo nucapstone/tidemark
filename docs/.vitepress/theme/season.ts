@@ -7,7 +7,7 @@ import { onMounted } from 'vue'
 const MONTH = 9
 /**
  * The attribute the page's root carries through October, which the `october`
- * variant in `lib/shared/shapes.css` reads, so the season's marks show.
+ * variant in `theme/tailwind/shapes.css` reads, so the season's marks show.
  */
 export const OCTOBER = 'data-october'
 

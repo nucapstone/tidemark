@@ -4,21 +4,22 @@
  * one column h and d share.
  */
 import * as svg       from '../../../../.vitepress/lib/shared/svg.ts'
-import { seconds }    from '../../beats/loop.ts'
 import type { Scene } from '../../beats/scene.ts'
 import { H }          from '../../stage/schemas.ts'
 import { pointed }    from '../../stage/svg.ts'
 
 /**
  * The gauge as slide 3 draws it: where its column stands, the datum and the
- * sensor's face, the height between them, the water at the column a moment
- * `ago`, the swell along the sea, and the group it is drawn in with the one
- * its marks stand on.
+ * sensor's face, the height between them, the share of it the water stands
+ * above NAVD 88 and the water at the column a moment `ago`, each on the page's
+ * one clock, the swell along the sea, and the group it is drawn in with the
+ * one its marks stand on.
  */
 export interface Gauge {
   datumY  : number
   group   : SVGGElement
   sensorY : number
+  share   : (ago?: number) => number
   swell   : (x: number) => number
   top     : SVGGElement
   water   : (ago?: number) => number
@@ -41,21 +42,19 @@ export const SHORE = 1296
 export const TIDE = { gap: 40, mean: 0.43, period: 11, swing: 0.17 } as const
 
 /**
- * The sea's little swell at `px` across, rolling slowly along it.
- */
-const swellAt = (px: number): number => 4 * Math.sin(px / 70 + seconds() * 1.1)
-
-/**
  * A gauge as slide 3 draws it: NAVD 88 from `from` to `SHORE`, the sea from
  * `sea` running on the tide with a little swell, a piling standing in it with
  * an arm holding the sensor, its face at `sensorY` over `x`, and under the face
  * the one column h and d share, h from the datum up to the water and d from
  * the face down to it, meeting wherever the water stands. The sea's points are
- * moved in place each frame.
+ * moved in place each frame, its swell rolling slowly along it.
  */
 export function tideGauge(sc: Scene, x: number, datumY: number, sensorY: number, from: number): Gauge {
   const z     = datumY - sensorY
-  const water = (ago = 0): number => datumY - tideShare(ago) * z
+  const swell = (px: number): number => 4 * Math.sin(px / 70 + sc.seconds() * 1.1)
+  const share = (ago = 0): number =>
+    TIDE.mean + TIDE.swing * Math.sin(svg.TAU * (sc.seconds() - ago) / TIDE.period)
+  const water = (ago = 0): number => datumY - share(ago) * z
   const group = sc.g()
   const steps = Math.floor((SHORE - from) / 10) + 1
   const body  = pointed(sc.el('polyline', { class: 'tk-sea' }, group), steps + 2)
@@ -86,16 +85,9 @@ export function tideGauge(sc: Scene, x: number, datumY: number, sensorY: number,
     for (let k = 0; k < steps; k++) {
       const px   = from + 10 * k
       line[k]!.x = body[k]!.x = px
-      line[k]!.y = body[k]!.y = y + swellAt(px)
+      line[k]!.y = body[k]!.y = y + swell(px)
     }
-    h.y2.baseVal.value = d.y2.baseVal.value = y + swellAt(x)
+    h.y2.baseVal.value = d.y2.baseVal.value = y + swell(x)
   })
-  return { datumY, group, sensorY, swell: swellAt, top: sc.g({}), water, x, z }
+  return { datumY, group, sensorY, share, swell, top: sc.g({}), water, x, z }
 }
-
-/**
- * The share of z the water stands above NAVD 88 `ago` seconds back on the
- * page's one clock.
- */
-export const tideShare = (ago = 0): number =>
-  TIDE.mean + TIDE.swing * Math.sin(svg.TAU * (seconds() - ago) / TIDE.period)

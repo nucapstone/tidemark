@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { effectScope }                         from 'vue'
 
 import { driving, ticking } from '../../../lib/shared/front/frames.ts'
 import { SEA, TIMING }      from '../../../lib/shared/front/strip/schemas.ts'
@@ -109,5 +110,35 @@ describe('ticking', () => {
     clock.start()
     for (const now of nows) tick(now)
     expect([stepped, clock.active.value]).toStrictEqual([seconds, true])
+  })
+})
+
+describe('ticking’s own frames', () => {
+  it('hands each step the frame’s own time, asking for every frame through one callback', () => {
+    const tick           = stepping()
+    const nows: number[] = []
+    const clock          = ticking((_, now) => { nows.push(now) }, window)
+    clock.start()
+    clock.start()
+    for (const now of [16, 32, 48]) tick(now)
+    const { calls } = vi.mocked(window.requestAnimationFrame).mock
+    expect([nows, calls.length, new Set(calls.map(([run]) => run)).size]).toStrictEqual([[16, 32, 48], 4, 1])
+  })
+
+  it('stops with the scope it was made in, giving its frame back', () => {
+    stepping()
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame')
+    const scope  = effectScope()
+    const clock  = scope.run(() => ticking(() => {}, window))!
+    clock.start()
+    scope.stop()
+    expect([clock.active.value, cancel.mock.calls.length]).toStrictEqual([false, 1])
+  })
+
+  it('starts nothing where the page has no window, as when the site is built', () => {
+    const clock = ticking(() => {}, null as unknown as Window)
+    clock.start()
+    clock.stop()
+    expect(clock.active.value).toBe(false)
   })
 })

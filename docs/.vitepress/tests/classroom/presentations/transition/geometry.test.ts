@@ -17,8 +17,8 @@ describe('where a slide’s parts stand', () => {
   })
 
   it('reads every corner of a plain outline, absolute or relative', () => {
-    expect(geometry.cornersIn('M0 0H10V5h-10Zm2 2l3 3'))
-      .toStrictEqual([[0, 0], [10, 0], [10, 5], [0, 5], [2, 7], [5, 10]])
+    expect(geometry.cornersIn('M0 0H10V5h-10Zm2 2l3 3v4'))
+      .toStrictEqual([[0, 0], [10, 0], [10, 5], [0, 5], [2, 7], [5, 10], [5, 14]])
     expect(geometry.numbers('M1.5 -2e-1L.25 3')).toStrictEqual([1.5, -0.2, 0.25, 3])
   })
 
@@ -31,6 +31,15 @@ describe('where a slide’s parts stand', () => {
     const points = [[0, 0], [10, 5], [20, 0], [30, 5]] as const
     const curve  = geometry.spline(points, 7)
     expect([curve[0], curve[2], curve[4], curve.at(-1)]).toStrictEqual([[0, 0], [10, 5], [20, 0], [30, 5]])
+  })
+
+  it.each([
+    { n: 7, outline: 'a long box, taking one from a long edge', points: [[0, 0], [10, 0], [10, 1], [0, 1]] },
+    { n: 5, outline: 'a square, adding one to an edge', points: [[0, 0], [1, 0], [1, 1], [0, 1]] }
+  ] as const)('spaces $n points along $outline, every corner kept', ({ n, points }) => {
+    const spaced  = geometry.around(points, n).map(String)
+    const corners = points.map(String)
+    expect([spaced.length, corners.filter(corner => spaced.includes(corner))]).toStrictEqual([n, corners])
   })
 
   it('cuts a card out of the whole frame, its corners at the cards’ radius', () => {

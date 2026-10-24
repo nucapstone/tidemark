@@ -153,7 +153,7 @@ export class Corner implements loop.Framed {
     this.clock = now / 1000
     if (this.#entry) this.#entering(this.clock)
     this.voice?.read()
-    this.#rings.draw(this.#canvas, this.clock, this.voice, this.#shown)
+    this.#rings.draw(this.#canvas, now, this.voice, this.#shown)
   }
 
   /**

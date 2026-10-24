@@ -80,8 +80,8 @@ async function sheetOf(classes: readonly string[], reading: Reading): Promise<st
     `@import '../../rendered/theme.css';`,
     reading.theme,
     `@theme inline { --color-*: initial; ${themed.join(' ')} }`,
-    `@import '../shapes.css';`,
-    `@import './paint.css';`,
+    `@import '../../../theme/tailwind/shapes.css';`,
+    `@import '../../../theme/tailwind/paint.css';`,
     `@utility tr { ${slots('light')} @variant ${reading.dark} { ${slots('dark')} } }`,
     '@tailwind utilities;'
   ]

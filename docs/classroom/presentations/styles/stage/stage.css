@@ -2,11 +2,11 @@
    utilities it takes whole, beside the stage's. The stage is the site at the one magnification
    `--tk-zoom` sets, so every size on it is a declared step times that zoom, and every color is a
    palette color, a role, or the paint slot the drawings' sheet sets on `tr`. */
-@import '../../../.vitepress/theme/tailwind/site.css';
+@import '../../../../.vitepress/theme/tailwind/site.css';
 @import '../corner/corner.css';
 @import '../1.0/talk.css';
 
-@source '../';
+@source '../../';
 
 @layer base {
   :root {

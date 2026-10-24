@@ -18,7 +18,7 @@ describe('the list of what a build read', () => {
       'docs/.vitepress/theme/components/identity/faces.ts',
       'docs/.vitepress/theme/tailwind/site.css',
       'docs/classroom/presentations/1.0/index.ts',
-      'docs/classroom/presentations/1.0/slides/closing.css'
+      'docs/classroom/presentations/styles/1.0/slides/closing.css'
     ]))
   })
 })

@@ -35,6 +35,15 @@ export interface Slide {
 }
 
 /**
+ * A tick a scene runs, and whether it read nothing still moving when it last
+ * ran.
+ */
+interface Tick {
+  settled : boolean
+  step    : (sc: Scene) => void
+}
+
+/**
  * The class each way of coming in on a beat takes, written out whole so the
  * sheet builds each one.
  */
@@ -64,8 +73,9 @@ export class Scene implements loop.Framed {
   readonly #born    = this.now
   #defs             : SVGDefsElement | null = null
   readonly #hooks   : ((beat: number, instant: boolean) => void)[] = []
+  #moving           = false
   readonly #started : (number | null)[]
-  readonly #ticks   : ((sc: Scene) => void)[] = []
+  readonly #ticks   : Tick[] = []
   readonly #timed   : SVGElement[]
 
   constructor(host: Element, slide: Slide, { folio = null }: Framing = {}) {
@@ -83,7 +93,7 @@ export class Scene implements loop.Framed {
       this.text(right, head, String(folio).padStart(2, '0'), 'tk-label tk-end tk-halo')
     }
     this.#timed = [...this.svg.querySelectorAll<SVGElement>('[data-at],[data-until],[data-dim]')]
-    for (const tick of this.#ticks) tick(this)
+    this.frame(this.now)
     loop.add(this)
   }
 
@@ -112,9 +122,11 @@ export class Scene implements loop.Framed {
   }
 
   /**
-   * Seconds the scene has stood, held at zero while the site's drawings hold.
+   * Seconds the scene has stood, held at zero while the site's drawings hold,
+   * which keeps the tick reading it running on every frame.
    */
   clock(): number {
+    this.#moving = true
     return loop.paused() ? 0 : (this.now - this.#born) / 1000
   }
 
@@ -136,9 +148,20 @@ export class Scene implements loop.Framed {
     return node(tag, attributes, parent)
   }
 
+  /**
+   * Draws the frame at `now`, running each tick by its place in the list, so
+   * a frame makes no iterator, and passing over each tick that read nothing
+   * still moving when it last ran, so a scene at rest draws nothing.
+   */
   frame(now: number): void {
     this.now = now
-    for (const tick of this.#ticks) tick(this)
+    for (let index = 0; index < this.#ticks.length; index++) {
+      const tick = this.#ticks[index]!
+      if (tick.settled) continue
+      this.#moving = false
+      tick.step(this)
+      tick.settled = !this.#moving
+    }
   }
 
   g(attributes: Live = {}, parent: Element = this.svg): SVGGElement {
@@ -169,7 +192,8 @@ export class Scene implements loop.Framed {
     }
     for (const hook of this.#hooks) hook(to, instant)
     this.beat = to
-    for (const tick of this.#ticks) tick(this)
+    for (const tick of this.#ticks) tick.settled = false
+    this.frame(this.now)
   }
 
   /**
@@ -205,21 +229,26 @@ export class Scene implements loop.Framed {
 
   /**
    * How far a beat's motion has come, `duration` seconds long after `delay`,
-   * along `curve`.
+   * along `curve`, none before the beat begins and all of it for a beat passed
+   * over, which keeps the tick reading it running until the motion ends.
    */
   p(beat: number, duration = 1, delay = 0, curve: (share: number) => number = cubicOut): number {
-    const since = this.since(beat)
-    if (since < 0) return 0
-    return loop.paused() ? 1 : curve((since - delay) / duration)
+    const started = this.#started[beat] ?? null
+    if (started === null) return 0
+    if (loop.paused()) return 1
+    const share = ((this.now - started) / 1000 - delay) / duration
+    if (share < 1) this.#moving = true
+    return curve(share)
   }
 
   /**
-   * Seconds since `beat` began, below zero before it, and long since for a beat
-   * passed over.
+   * Seconds on the page's one clock at the frame's time, held at zero while
+   * the site's drawings hold, which keeps the tick reading it running on every
+   * frame.
    */
-  since(beat: number): number {
-    const started = this.#started[beat] ?? null
-    return started === null ? -1 : (this.now - started) / 1000
+  seconds(): number {
+    this.#moving = true
+    return loop.seconds(this.now)
   }
 
   text(
@@ -234,10 +263,12 @@ export class Scene implements loop.Framed {
   }
 
   /**
-   * Runs `tick` on every frame and every beat.
+   * Runs `tick` on every beat, and on every frame while what it reads still
+   * moves: a beat's motion through `p` until it ends, or a clock through
+   * `clock` or `seconds` for as long as the scene stands.
    */
   tick(tick: (sc: Scene) => void): void {
-    this.#ticks.push(tick)
+    this.#ticks.push({ settled: false, step: tick })
   }
 
   /**

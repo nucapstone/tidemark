@@ -194,8 +194,9 @@ function surveyed(sc: Scene, low: readonly Point[], layer: SVGGElement): void {
       r     : 14,
       style : `transition-delay: ${k * 30}ms`
     }, halos))
-  sc.on(beat => { for (const ring of rings) ring.classList.toggle('on', beat >= 3) })
+  sc.on(beat => { for (const ring of rings) ring.classList.toggle('on', beat >= sc.last) })
   sc.tick(s => {
+    if (s.beat < s.last) return
     const r = 14 + 2.5 * Math.sin(s.clock() * 2.4)
     for (const ring of rings) ring.r.baseVal.value = r
   })

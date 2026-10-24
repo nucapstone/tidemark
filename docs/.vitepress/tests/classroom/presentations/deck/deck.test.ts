@@ -3,9 +3,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Slide }      from '../../../../../classroom/presentations/beats/scene.ts'
 import { Deck, type Talk } from '../../../../../classroom/presentations/deck/deck.ts'
-import type { Take }       from '../../../../../classroom/presentations/transition/transition.ts'
+import * as sound          from '../../../../../classroom/presentations/sound/sound.ts'
+import { run, type Take }  from '../../../../../classroom/presentations/transition/transition.ts'
+import { test }            from '../../../common/audio.ts'
+import { holding }         from '../../../common/mounting.ts'
 
-const seen = vi.hoisted(() => ({ closing: 0, entered: [] as string[], opening: 0 }))
+const unseen = vi.hoisted(() => () => ({
+  closing  : 0,
+  entered  : [] as string[],
+  opening  : 0,
+  restyled : 0,
+  voice    : null as unknown
+}))
+const seen   = vi.hoisted(() => unseen())
 
 vi.mock('../../../../../classroom/presentations/corner/corner.ts', async original => ({
   ...await original<typeof import('../../../../../classroom/presentations/corner/corner.ts')>(),
@@ -13,21 +23,30 @@ vi.mock('../../../../../classroom/presentations/corner/corner.ts', async origina
     clock   = 0
     person  : string | null = null
     showing = false
-    voice   = null
     dispose(): void {}
     enter(person: string): void {
       seen.entered.push(person)
       this.person  = person
       this.showing = true
     }
-    restyle(): void {}
+    restyle(): void {
+      seen.restyled += 1
+    }
     set(person: string): void {
       this.person = person
     }
     settle(): void {}
+    get voice(): unknown {
+      return seen.voice
+    }
+    set voice(heard: unknown) {
+      seen.voice = heard
+    }
   }
 }))
-vi.mock('../../../../../classroom/presentations/transition/transition.ts', () => ({ run: async () => {} }))
+vi.mock('../../../../../classroom/presentations/transition/transition.ts', () => ({
+  run: vi.fn<typeof run>(async () => {})
+}))
 
 /**
  * A slide named `name` holding `count` beats, which draws nothing.
@@ -77,12 +96,18 @@ async function started(hash = ''): Promise<HTMLElement> {
   await new Promise<void>(resolve => {
     setTimeout(resolve)
   })
-  Object.assign(seen, { closing: 0, entered: [], opening: 0 })
+  Object.assign(seen, unseen())
   const host    = document.createElement('div')
   document.body.append(host)
   deck = new Deck(host, TALK)
   return host
 }
+
+/**
+ * Presses `key` with the modifiers `held`.
+ */
+const press = (key: string, held: KeyboardEventInit = {}): boolean =>
+  document.dispatchEvent(new KeyboardEvent('keydown', { ...held, key }))
 
 /**
  * Presses `key` with the modifiers `held`, then the name of the slide on the
@@ -93,8 +118,8 @@ async function pressed(
   key  : string,
   held : KeyboardEventInit = {}
 ): Promise<string | null | undefined> {
-  document.dispatchEvent(new KeyboardEvent('keydown', { ...held, key }))
-  await vi.waitFor(() => expect(host.querySelectorAll('.tk-layer')).toHaveLength(1))
+  press(key, held)
+  await expect.poll(() => host.querySelectorAll('.tk-layer').length).toBe(1)
   return onStage(host)
 }
 
@@ -141,7 +166,7 @@ describe('the step-through', () => {
   it('steps on with a click on the stage', async () => {
     const host = await started('#1.2')
     host.click()
-    await vi.waitFor(() => expect(onStage(host)).toBe('two'))
+    await expect.poll(() => onStage(host)).toBe('two')
   })
 
   it('brings in no speaker the address set in the corner', async () => {
@@ -149,5 +174,69 @@ describe('the step-through', () => {
     await pressed(host, 'ArrowRight')
     await pressed(host, 'ArrowRight')
     expect(seen.entered).toStrictEqual(['emma'])
+  })
+})
+
+describe('the step-through’s page', () => {
+  it('takes D for the scheme and F for the screen, and leaves a key it has no step for alone', async () => {
+    const host  = await started('#1.2')
+    const steps = [await pressed(host, 'd'), await pressed(host, 'f'), await pressed(host, 'x')]
+    const dark  = document.documentElement.classList.contains('dark')
+    document.documentElement.classList.remove('dark')
+    expect([steps, dark, seen.restyled]).toStrictEqual([['one', 'one', 'one'], true, 1])
+  })
+
+  it('follows the address as it changes, and closes as the page goes', async () => {
+    const host = await started('#1.1')
+    location.hash = '#3.1'
+    await expect.poll(() => onStage(host)).toBe('three')
+    window.dispatchEvent(new Event('pagehide'))
+    expect(host.children).toHaveLength(0)
+    deck = null
+  })
+})
+
+describe('the step-through’s motion and sound', () => {
+  it('opens with no lead while the site’s drawings hold, the first speaker in at once', async () => {
+    await holding()
+    const host = await started()
+    await pressed(host, 'ArrowRight')
+    await holding(false)
+    expect(seen.entered).toStrictEqual(['kaylee'])
+  })
+
+  it('holds a press forward while a transition runs, and takes it once the next slide stands', async () => {
+    const { promise, resolve: carried } = Promise.withResolvers<void>()
+    vi.mocked(run).mockImplementationOnce(() => promise)
+    const host = await started('#1.2')
+    press('ArrowRight')
+    press('ArrowRight')
+    press('ArrowLeft')
+    carried()
+    await expect.poll(() => onStage(host)).toBe('three')
+  })
+
+  it('takes down the slide a transition brings in once the talk closes while it runs', async () => {
+    const { promise, resolve: carried } = Promise.withResolvers<void>()
+    vi.mocked(run).mockImplementationOnce(() => promise)
+    const host = await started('#1.2')
+    press('ArrowRight')
+    const incoming = host.querySelectorAll('.tk-layer svg')[1]!
+    deck!.close()
+    deck = null
+    carried()
+    await expect.poll(() => incoming.parentNode).toBeNull()
+    expect(host.children).toHaveLength(0)
+  })
+
+  test('opens the page’s sound and the viewer’s microphone inside the first press, the corner reading its voice', async () => {
+    const host = await started('#1.1')
+    host.click()
+    await expect.poll(() => seen.voice).not.toBeNull()
+    host.click()
+    deck?.close()
+    deck = null
+    await sound.close()
+    expect(seen.voice).toHaveProperty('heard', false)
   })
 })
