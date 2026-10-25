@@ -3,9 +3,9 @@ Pins the pass schedule's steps, covering where a gauge sits across the swath
 of a pass and which half swath holds it, the passes each gauge counts and
 the gauges one pass number alone covers, when each cycle began, the ground
 track of each pass near a gauge, every look due at a gauge, the nadir tracks
-the schedule reads out of the passes a fetch kept, the samples near each
-gauge, the level and the height each pass gives there, and the report of
-what the selection keeps.
+the schedule reads out of the passes a fetch kept, the snapshot of each
+directory the steps read, the samples near each gauge, the level and the
+height each pass gives there, and the report of what the selection keeps.
 """
 
 from common.geodesy  import converting, ground
@@ -20,11 +20,13 @@ from unittest.mock   import MagicMock
 
 from tidemark.gauges.catalog       import Catalog
 from tidemark.gauges.frames        import KEY
+from tidemark.geodesy.motion       import MidasTable
 from tidemark.geodesy.realizations import FrameChange, decimal_year
 from tidemark.geodesy.sphere       import Position
 from tidemark.identity.logs        import pool
 from tidemark.pipeline.config      import Level, PipelineConfig, Reference
-from tidemark.storage.store        import Store
+from tidemark.pipeline.graph       import Graph
+from tidemark.storage.store        import Snapshot, Store
 from tidemark.swot                 import steps
 from tidemark.swot.frames          import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema
 from tidemark.swot.frames          import PassHeightSchema
@@ -153,9 +155,11 @@ def gauges(*offsets: float, latitude: float = LATITUDE) -> DataFrame:
 def near(config: PipelineConfig) -> LazyFrame:
     """
     Gathers the samples the test kept within the search radius of a gauge
-    under `config`.
+    under `config`, from each file the snapshot `taken` takes lists.
     """
-    return steps.nearby(config, Samples.over(config=config), Catalog.shipped().stations)
+    snapshot = taken(config)
+
+    return snapshot.record.nearby(config, Catalog.shipped().stations, snapshot.paths)
 
 
 def opened(*cycles: int) -> DataFrame:
@@ -181,9 +185,19 @@ def reduced(**settings: object) -> DataFrame:
     return steps.heights(
         config,
         gathered(crossing(29, 214, GAUGE)),
-        near(config),
+        steps.geoid(),
+        steps.gnss(),
+        taken(config),
         Catalog.shipped().stations
     )
+
+
+def taken(config: PipelineConfig) -> Snapshot[Samples]:
+    """
+    Takes a snapshot of the samples files the test kept, under `config`,
+    without bringing the folder up to date with any fetch.
+    """
+    return Snapshot.of(Samples.over(config=config))
 
 
 def test_a_crossing_in_the_gap_counts_toward_no_gauge():
@@ -506,14 +520,55 @@ def test_a_pass_of_the_1_day_orbit_counts_toward_no_gauge():
     assert counts.select("passes", "passes_per_cycle").rows() == [(0, 0.0), (2, 1.0)]
 
 
-@mark.parametrize("step", built(steps.__name__).declared)
-def test_every_pass_step_is_read_again_on_every_run(step: str):
+@mark.usefixtures("converted")
+def test_each_conversion_snapshot_lists_the_file_its_fetch_keeps():
     """
-    Asserts that no step the module declares opts in to reading a kept
-    result back, since the tracks come from files the graph did not write
-    and every step calls code outside its own source.
+    Asserts that the snapshot of the geoid grid and that of NGL's table each
+    list the one file the fetch keeps in its directory.
     """
-    assert step not in built(steps.__name__).reused
+    assert steps.geoid().paths == [steps.GeoidGrid().path]
+    assert steps.gnss().paths == [MidasTable().path]
+
+
+@mark.usefixtures("data")
+def test_a_snapshot_of_a_directory_no_fetch_filled_lists_no_file():
+    """
+    Asserts that the snapshot of each fetched directory a clone that fetched
+    nothing lacks lists no file and records no manifest, rather than failing
+    on the missing directory.
+    """
+    snapshots = [
+        steps.geoid(),
+        steps.gnss(),
+        steps.parts(Catalog.shipped(), PipelineConfig())
+    ]
+
+    assert [snapshot.paths for snapshot in snapshots] == [[], [], []]
+    assert [snapshot.fingerprint.manifest for snapshot in snapshots] == [None] * 3
+
+
+@mark.usefixtures("data")
+def test_a_setting_the_fetch_s_request_leaves_out_keeps_the_tracks_read_back():
+    """
+    Asserts that the tracks are read back once a setting the fetch's request
+    leaves out moves, and computed again once a setting it records moves,
+    since `tracks` reads the snapshot of the parts in place of the settings.
+    """
+    def tracked(**settings: object) -> bool:
+        """
+        Computes the tracks under `settings` through a graph of its own.
+
+        Returns:
+            Whether the run computed the tracks rather than reading them back.
+        """
+        graph = Graph.over(PipelineConfig(**settings))
+        graph.compute("tracks")
+
+        return "tracks" in graph.executed
+
+    assert tracked()
+    assert not tracked(min_samples=7)
+    assert tracked(reach_m=40_000)
 
 
 def test_a_record_of_no_pass_dates_no_cycle_and_lists_no_look():
@@ -565,6 +620,17 @@ def test_every_cycle_from_the_first_to_the_last_starts_one_period_after_another(
     ]
 
 
+def test_only_the_snapshots_of_what_the_steps_read_are_computed_on_every_run():
+    """
+    Asserts that every step the module declares is read back on a later run
+    but the four taking a snapshot of a directory under `data/`, so each
+    reading step is keyed on what its files held.
+    """
+    graph = built(steps.__name__)
+
+    assert set(graph.declared) - graph.reused == {"geoid", "gnss", "parts", "samples"}
+
+
 @mark.usefixtures("data")
 def test_the_tracks_step_reads_every_part_the_fetch_kept(monkeypatch: MonkeyPatch):
     """
@@ -580,7 +646,7 @@ def test_the_tracks_step_reads_every_part_the_fetch_kept(monkeypatch: MonkeyPatc
     for number in (214, 242):
         whole(subset.directory / f"pass-{number}.nc", pass_number=number)
 
-    tracked = steps.tracks(Catalog.shipped(), PipelineConfig())
+    tracked = steps.tracks(steps.parts(Catalog.shipped(), PipelineConfig()))
 
     opened.assert_called_once_with()
     assert tracked.height == 8
@@ -607,14 +673,15 @@ def test_the_samples_step_stages_every_fetched_part_on_one_pool(
     for granule in granules:
         whole(subset.directory / granule.name, pass_number=granule.pass_number)
 
-    table = steps.samples(Catalog.shipped(), PipelineConfig())
+    snapshot = steps.samples(Catalog.shipped(), PipelineConfig())
 
     opened.assert_called_once_with()
-    assert [path.name for path in table.tables] == [
+    assert [path.name for path in snapshot.paths] == [
         granule.name.replace(".nc", ".parquet") for granule in granules
     ]
-    assert not table.level3.directory.exists()
-    assert not table.unsmoothed.directory.exists()
+    assert snapshot.fingerprint.manifest == snapshot.record.sampling.manifest
+    assert not snapshot.record.level3.directory.exists()
+    assert not snapshot.record.unsmoothed.directory.exists()
 
 
 def test_the_crossing_carries_the_time_of_the_line_across_the_gauge():
@@ -632,15 +699,18 @@ def test_the_crossing_carries_the_time_of_the_line_across_the_gauge():
 
 def test_the_module_declares_the_schedule_and_the_heights_at_each_gauge():
     """
-    Asserts that the module declares the nadir tracks, the crossings read
-    from them, a step for each table the pass schedule holds, the samples
-    table brought up to date, and the samples near each gauge beside the
-    heights and the selection read from them.
+    Asserts that the module declares the snapshot of the parts, the nadir
+    tracks read from them, the crossings read from those, a step for each
+    table the pass schedule holds, the samples table brought up to date, and
+    the snapshots of the geoid grid and the GNSS table beside the heights
+    and the selection read from them.
     """
     assert set(built(steps.__name__).declared) == {
         "crossings",
+        "geoid",
+        "gnss",
         "heights",
-        "nearby",
+        "parts",
         "samples",
         "selection",
         "tracks",
@@ -713,13 +783,14 @@ def test_a_pass_draws_the_same_bootstrap_whatever_other_passes_a_run_reduces():
 
 
 @mark.usefixtures("converted")
-def test_a_pass_draws_the_same_bootstrap_whatever_order_its_samples_arrive_in():
+def test_a_pass_draws_the_same_bootstrap_whatever_order_its_samples_arrive_in(
+    monkeypatch: MonkeyPatch
+):
     """
     Asserts that a pass's bootstrap uncertainty is the same whichever order
-    `nearby` gathers the samples of one line in, since they share the line's
-    instant and reduce in the order of their positions.
+    `Samples.nearby` gathers the samples of one line in, since they share
+    the line's instant and reduce in the order of their positions.
     """
-    config = PipelineConfig()
     kept(
         Level.L3,
         [
@@ -727,18 +798,17 @@ def test_a_pass_draws_the_same_bootstrap_whatever_order_its_samples_arrive_in():
             for k in range(8)
         ]
     )
-    gathered_near = near(config).collect()
-    first, second = (
-        steps.heights(
-            config,
-            gathered(crossing(29, 214, GAUGE)),
-            arrived.lazy(),
-            Catalog.shipped().stations
-        )["uncertainty_bootstrap"].item()
-        for arrived in (gathered_near, gathered_near.reverse())
-    )
+    gathered_near = near(PipelineConfig()).collect()
 
-    assert second == first
+    def arriving(arrived: DataFrame) -> float:
+        """
+        Reduces the pass from the samples `arrived` gathers, in its order.
+        """
+        monkeypatch.setattr(Samples, "nearby", lambda *_: arrived.lazy())
+
+        return reduced()["uncertainty_bootstrap"].item()
+
+    assert arriving(gathered_near.reverse()) == arriving(gathered_near)
 
 
 @mark.usefixtures("data")
@@ -803,7 +873,12 @@ def test_no_samples_file_gives_no_height_and_no_selection():
     heights = reduced()
 
     assert heights.is_empty()
-    assert steps.selection(config, heights, near(config)).is_empty()
+    assert steps.selection(
+        config,
+        heights,
+        taken(config),
+        Catalog.shipped().stations
+    ).is_empty()
 
 
 @mark.usefixtures("data")
@@ -860,7 +935,12 @@ def test_the_selection_reports_the_share_each_condition_removes_at_each_level():
     )
     config = PipelineConfig()
 
-    level2, level3 = steps.selection(config, reduced(), near(config)).to_dicts()
+    level2, level3 = steps.selection(
+        config,
+        reduced(),
+        taken(config),
+        Catalog.shipped().stations
+    ).to_dicts()
 
     assert level2 | {"surface_removed": approx(0.25)} == {
         "chosen_passes"   : 1,

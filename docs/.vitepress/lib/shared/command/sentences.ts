@@ -139,8 +139,15 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
   'tidemark cite': [{ lead: 'Print the footnote' }, ' citing ', { blank: 'KEYS' }, '.'],
 
   'tidemark cache': [
-    { lead: 'List the file holding each step’s kept result' },
-    ', and the steps the most recent run computed.'
+    { flag: '--check', off: 'Name the file holding', on: 'Check', turns: true }, ' ',
+    { lead: 'each step’s kept result' },
+    {
+      flag  : '--check',
+      off   : ', beside whether the most recent run computed it',
+      on    : ' against a run computing it again, writing nothing',
+      turns : false
+    },
+    '.'
   ],
   'tidemark catalog': [
     { flag: '--check', off: 'Rebuild', on: 'Check', turns: true }, ' ', { lead: 'the station catalog' },
