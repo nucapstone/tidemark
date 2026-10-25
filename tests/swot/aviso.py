@@ -1,9 +1,9 @@
 """
 Pins the records a fetch of AVISO's SWOT Level 3 Unsmoothed product reads
-and keeps, covering which passes the THREDDS catalog listing keeps, the
-run of lines a pass keeps, what a part holds as the product stores it, the
-samples a part holds, the seed of each pass a release carries, and what
-`tidemark fetch swot l3` prints.
+and keeps, covering which passes the THREDDS catalog listing keeps, the run
+of lines a pass keeps, each answer cut short being sent again, what a part
+holds as the product stores it, the samples a part holds, the seed of each
+pass a release carries, and what `tidemark fetch swot l3` prints.
 """
 
 from collections.abc      import Iterator, Sequence
@@ -11,8 +11,9 @@ from common.cli           import invoke
 from common.granules      import aviso_path, fetched, kin, ledger, listed, whole
 from common.releases      import Releasing, tarred
 from common.samples       import traced
-from common.services      import Answered
+from common.services      import Answered, Answering
 from concurrent.futures   import ThreadPoolExecutor
+from contextlib           import AbstractContextManager, nullcontext
 from datetime             import UTC, datetime
 from numpy                import arange, array, asarray, full, int32, repeat, tile, uint8
 from pathlib              import Path
@@ -20,12 +21,14 @@ from polars               import read_parquet
 from pydap.model          import BaseType, DatasetType
 from pydap.responses.dds  import DDSResponse
 from pydap.responses.dods import DODSResponse
-from pytest               import MonkeyPatch, approx, fixture, mark, param
+from pytest               import MonkeyPatch, approx, fixture, mark, param, raises
 from pytest_subprocess    import FakeProcess
 from re            import findall
 from requests      import ConnectionError as Unreachable
+from tenacity      import wait
 from threading     import Barrier, Event, current_thread, main_thread
 from time_machine  import TimeMachineFixture
+from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, call
 from xarray        import Dataset, open_dataset
 
@@ -35,6 +38,7 @@ from tidemark.storage.releases   import Credit, Pack
 from tidemark.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Store
 from tidemark.swot               import schemas
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
+from tidemark.swot.exceptions    import Truncated
 from tidemark.swot.frames        import SampleSchema
 from tidemark.swot.samples       import Footer, Samples, Sampling
 from tidemark.swot.schedule      import Schedule
@@ -183,14 +187,16 @@ def reach() -> Reach:
 def served(monkeypatch: MonkeyPatch) -> Iterator[dict[str, DatasetType]]:
     """
     Answers every request to the DAP2 service for the passes a test places
-    under their `dodsC` address, describing each pass in its `.dds` and
-    `.das` answers and answering each `.dods` request with the slices its
-    constraint names, each encoded as the server's DAP2 service encodes it,
-    and yields that mapping.
+    under their `dodsC` address, through the session each thread's requests
+    go through, so `AvisoPass.answered` sends each request and reads each
+    answer as it does against the server, describing each pass in its `.dds`
+    and `.das` answers and answering each `.dods` request with the slices
+    its constraint names, each encoded as the server's DAP2 service encodes
+    it, and yields that mapping.
     """
     passes: dict[str, DatasetType] = {}
 
-    def answered(cls: type[AvisoPass], url: str, **params: str) -> Answered:
+    def get(url: str, *, params: dict[str, str], timeout: int) -> Answered:
         """
         Answers a `.dds` or a `.das` request with the pass's description,
         and a `.dods` request for the pass under its address with each
@@ -224,7 +230,11 @@ def served(monkeypatch: MonkeyPatch) -> Iterator[dict[str, DatasetType]]:
 
         return Answered(content=b"".join(DODSResponse(answer)))
 
-    monkeypatch.setattr(AvisoPass, "answered", classmethod(answered))
+    monkeypatch.setattr(
+        AvisoPass,
+        "connection",
+        classmethod(lambda cls: SimpleNamespace(get=get))
+    )
 
     yield passes
 
@@ -381,6 +391,91 @@ def test_a_pass_far_from_every_gauge_keeps_no_box(
     served[found.address] = remote([10.0, 11.0, 12.0])
 
     assert found.boxed(reach, served[found.address]) == Window(range(0), {"": range(0)})
+
+
+@mark.parametrize(
+    "answers, outcome, waits",
+    [
+        param(["whole"], nullcontext(), [], id="whole on its first attempt"),
+        param(
+            ["one byte short", "whole"],
+            nullcontext(),
+            [1],
+            id = "one byte short and then whole"
+        ),
+        param(
+            ["empty", "inside its DDS", "at its data line", "one byte short", "whole"],
+            nullcontext(),
+            [1, 2, 4, 8],
+            id = "every cut before whole"
+        ),
+        param(
+            ["one byte short"] * 10,
+            raises(Truncated, match="ending before the data its DDS names"),
+            [1, 2, 4, 8, 16, 32, 64, 120, 120],
+            id = "still one byte short when patience stops"
+        ),
+        param(
+            ["undecodable"],
+            raises(Exception, check=lambda error: not isinstance(error, Truncated)),
+            [],
+            id = "a whole answer no parser reads raises at once"
+        )
+    ]
+)
+def test_a_dods_answer_cut_short_is_sent_again_until_it_decodes_whole(
+    answering   : Answering,
+    answers     : list[str],
+    monkeypatch : MonkeyPatch,
+    outcome     : AbstractContextManager[object],
+    waited      : list[float],
+    waits       : list[float]
+):
+    """
+    Asserts that a `.dods` answer AVISO cuts short, empty, inside its
+    DDS, at its `Data:` line, or partway through its data, is sent again
+    as a refused request is and read from the first answer holding every
+    byte, each variable as the pass stores it beside the attributes its
+    description gives it, and that one still cut short on the tenth attempt
+    raises `Truncated` with no eleventh request sent, the host closing after
+    each for a wait drawn from a window that starts at 1 s and doubles with
+    each refusal up to 2 minutes, whereas a whole answer no parser reads
+    raises pydap's own error on its first attempt.
+    """
+    monkeypatch.setattr(wait.random, "uniform", lambda low, high: high)
+    stored = remote([43.65, 43.66])
+    names  = list(stored.keys())
+    found  = AvisoPass.named(aviso_path(52, 270))
+    body   = b"".join(DODSResponse(stored))
+    marker = body.index(b"\nData:\n")
+    bodies = {
+        "at its data line" : body[:marker],
+        "empty"            : b"",
+        "inside its DDS"   : body[: marker // 2],
+        "one byte short"   : body[:-1],
+        "undecodable"      : b"Datum" + body.removeprefix(b"Dataset"),
+        "whole"            : body
+    }
+    session = answering(
+        AvisoPass,
+        *(Answered(content=bodies[answer]) for answer in answers)
+    )
+
+    with outcome:
+        answer = found.requested(names, stored)
+
+        assert {
+            name: (asarray(answer[name].data).tolist(), dict(answer[name].attributes))
+            for name in answer.keys()
+        } == {
+            name: (asarray(stored[name].data).tolist(), dict(stored[name].attributes))
+            for name in names
+        }
+
+    assert [sent["url"] for sent in session.calls] == [
+        f"{found.address}.dods?{','.join(names)}"
+    ] * len(answers)
+    assert waited == approx(waits)
 
 
 @mark.parametrize(

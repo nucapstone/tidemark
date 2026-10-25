@@ -16,6 +16,7 @@ them, credited as §3.1 asks, and a clone seeds them from it.
 
 from collections.abc    import Iterable, Mapping, Sequence
 from concurrent.futures import Executor, Future
+from contextlib         import suppress
 from datetime           import UTC, datetime
 from functools          import cache, partial
 from io                 import BytesIO
@@ -27,7 +28,7 @@ from pydap.lib          import StreamReader
 from pydap.model        import BaseType, DatasetType
 from pydap.parsers.das  import add_attributes, parse_das
 from pydap.parsers.dds  import dds_to_dataset
-from requests           import Session
+from requests           import Response, Session
 from typing             import ClassVar, Self
 from xarray             import Dataset, Variable
 from xml.etree.ElementTree import fromstring
@@ -38,6 +39,7 @@ from tidemark.gauges.schemas     import Fetched
 from tidemark.pipeline.config    import Identifier, Level, PipelineConfig, Variant
 from tidemark.storage.releases   import Credit, Pack
 from tidemark.storage.store      import Evidence
+from tidemark.swot.exceptions    import Truncated
 from tidemark.swot.frames        import Held, Orbit, SampleSchema, Temporality
 from tidemark.swot.schedule      import Schedule
 from tidemark.swot.schemas       import Parts, Reach, Window, bracketed
@@ -56,11 +58,13 @@ class AvisoPass(Fetched):
     Every request carries the `tds-odatis.aviso.altimetry.fr` entry in
     `~/.netrc`, which `tidemark login aviso` saves, as `AvisoLogin.saved`
     reads it, and goes through the calling thread's session over HTTPS
-    alone, with pydap decoding each answer. `pydap.client.open_url` is never
-    called, because pydap sends a request through a session of its own,
-    which takes only a bearer token from the one it is given and retries a
-    failed connection over plain HTTP, where `requests` would send the login
-    unencrypted.
+    alone, with pydap decoding each answer, where `unpacked` decodes a
+    `.dods` answer in the attempt that sends it, so one the server cuts
+    short is sent again as a refused request is. `pydap.client.open_url`
+    is never called, because pydap sends a request through a session of
+    its own, which takes only a bearer token from the one it is given and
+    retries a failed connection over plain HTTP, where `requests` would send
+    the login unencrypted.
     """
 
     folder: ClassVar[str] = (
@@ -304,12 +308,21 @@ class AvisoPass(Fetched):
 
         return self.decoded(answer["latitude"]), self.decoded(answer["longitude"])
 
+    @classmethod
+    def refused(cls, error: BaseException) -> bool:
+        """
+        Reads whether `error` is a refusal a later attempt may pass, as
+        every record does, or a `.dods` answer `unpacked` finds cut short.
+        """
+        return super().refused(error) or isinstance(error, Truncated)
+
     def requested(self, clauses: Iterable[str], remote: DatasetType) -> DatasetType:
         """
         Reads the variables `clauses` name, each beside the slice it takes,
         in one request to the server's DAP2 service, decoding the `.dods`
-        answer through pydap and giving each variable the attributes
-        `remote` describes it with.
+        answer through `unpacked` in the attempt `Fetched.answered` sends
+        it in, and giving each variable the attributes `remote` describes
+        it with.
 
         The `.dods` answer is requested through the calling thread's session
         rather than through `pydap.client.open_dods_url`, which reads a
@@ -317,12 +330,15 @@ class AvisoPass(Fetched):
 
         Returns:
             The variables, holding the data the slices name.
+
+        Raises:
+            Truncated: When the answer still ends short of its data once
+                       `Fetched.patience` stops sending the request again.
         """
-        description, data = self.answered(
-            f"{self.address}.dods?{','.join(clauses)}"
-        ).content.split(b"\nData:\n", 1)
-        answer      = dds_to_dataset(description.decode("ascii"))
-        answer.data = unpack_dap2_data(StreamReader(BytesIO(data)), answer)
+        answer = self.answered(
+            f"{self.address}.dods?{','.join(clauses)}",
+            read = self.unpacked
+        )
 
         for name in answer.keys():
             answer[name].attributes = dict(remote[name].attributes)
@@ -388,6 +404,37 @@ class AvisoPass(Fetched):
                 "temporality"     : str(remote.attributes["temporality"])
             }
         ).isel(num_lines=slice(None if found.lines else 0))
+
+    @staticmethod
+    def unpacked(response: Response) -> DatasetType:
+        """
+        Decodes the `.dods` answer `response` carries through pydap, reading
+        the DDS that opens it, which names each variable, and then the data
+        the DAP2 service writes after its `Data:` line.
+
+        Returns:
+            The variables, holding the data the answer carries.
+
+        Raises:
+            Truncated: When the answer ends before the data its DDS names,
+                       whether ahead of its `Data:` line or partway through
+                       the data, where the `StreamReader` pydap reads it
+                       through raises `StopIteration` once the bytes run
+                       out.
+        """
+        description, marker, data = response.content.partition(b"\nData:\n")
+
+        with suppress(StopIteration):
+            if marker:
+                answer      = dds_to_dataset(description.decode("ascii"))
+                answer.data = unpack_dap2_data(StreamReader(BytesIO(data)), answer)
+
+                return answer
+
+        raise Truncated(
+            f"{response.url} answered {len(response.content)} bytes, ending "
+            "before the data its DDS names"
+        )
 
 
 class AvisoSubset(Parts):
