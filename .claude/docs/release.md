@@ -160,7 +160,7 @@ A published release keeps what it shipped with, so a revision its source makes a
 | **Source** | **Replaced Once** | **Evidence** |
 |---|---|---|
 | A NOAA station | *NOAA has verified a month since, or a month's verified monthly mean has changed, as `CoopsSeries.months` reads them* | `VERIFIED`, `MEAN` |
-| An ERDDAP gauge | *A run of days before the newest reading's day tallies otherwise on the ERDDAP, as `ErddapSeries.caught` reads it* | `TALLY` |
+| An ERDDAP gauge | *A run of days before the newest reading's day tallies otherwise on the ERDDAP, as `ErddapRanges.changed` and `ErddapSeries.replaced` read it* | `TALLY` |
 | A Level 2 file | *The listing names a pass's file under another CRID or product counter, as `Granule.revises` reads it* | `CRID`, `COUNTER` |
 | The Level 3 file | *The catalog lists a pass under `reproc` whose part reads `forward`, as `AvisoPass.revises` reads it* | `REPROC` |
 

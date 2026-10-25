@@ -197,27 +197,47 @@ def tallied(held: DataFrame) -> list[Answered]:
     ]
 
 
+@mark.parametrize(
+    "refresh",
+    [param(False, id="a rerun"), param(True, id="a refresh")]
+)
+@mark.usefixtures("frozen")
 def test_a_dataset_the_erddap_holds_no_reading_for_keeps_the_gauges_readings(
     answering : Answering,
     bath      : ErddapSeries,
-    stocked   : Range
+    refresh   : bool
 ):
     """
-    Asserts that a gauge whose dataset the ERDDAP now answers every tally
-    and query of with no reading reads each of its own days as differing,
-    asks for them, and keeps every reading it holds, since an empty answer
-    would read as their removal.
+    Asserts that a gauge holding a reading on each of the first three days
+    of June, whose dataset the ERDDAP now answers every tally and query of
+    with no reading, reads each of its days as differing and asks for them,
+    on a rerun or under `refresh` alike, keeps every reading it holds, since
+    an empty answer would read as their removal, and records none of those
+    days as revised, since the answer replaced nothing.
     """
-    session = answering(
-        ErddapRecord,
+    covered = Range.whole(utc(2025, 6, 5))
+    saved(
+        covered  = covered,
+        series   = bath,
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
+    )
+    answers = [
+        *([erddap_info()] if refresh else []),
         erddap_nothing(),
         erddap_nothing(),
         erddap_nothing()
-    )
+    ]
+    session = answering(ErddapRecord, *answers)
+    fetched = bath.fetch(refresh=refresh)
 
-    assert bath.fetch().added == 0
-    assert len(session.calls) == 3
-    assert bath.ranges.held == [stocked]
+    assert (fetched.added, fetched.new, fetched.revised, fetched.extent.days) == (
+        0, 0, 0,
+        ("2025-06-01", "2025-06-03")
+    )
+    assert len(session.calls) == len(answers)
+    assert sum("orderByCount" in call["url"] for call in session.calls) == 2
+    assert bath.ranges.held == [covered]
+    assert Replacements.read(bath.directory).root == []
 
 
 def test_a_fetch_counts_the_days_before_the_newest_ones_reaching_past_it_as_revised(
@@ -1679,89 +1699,99 @@ def test_a_range_the_erddap_holds_nothing_for_is_saved_as_an_empty_series(
 
 
 @mark.parametrize(
-    ("levels", "revised"),
+    ("levels", "new", "revised"),
     [
         param(
-            [0.25, 0.3, 0.5, 0.7],
+            {
+                0 : 0.25,
+                1 : 0.3,
+                2 : 0.5,
+                3 : 0.7
+            },
+            1,
             [Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1))],
             id = "a day revised"
         ),
         param(
-            [0.2, 0.35, 0.55, 0.7],
+            {0: 0.25, 1: 0.3, 2: 0.5},
+            0,
+            [Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1))],
+            id = "a day revised with nothing new"
+        ),
+        param(
+            {
+                0 : 0.2,
+                1 : 0.35,
+                2 : 0.55,
+                3 : 0.7
+            },
+            1,
             [Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2))],
             id = "days revised up to the newest"
         ),
-        param([0.2, 0.3, 0.5, 0.7], [], id="every day held")
+        param(
+            {0: 0.2, 2: 0.5, 3: 0.7},
+            1,
+            [Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2))],
+            id = "a day the ERDDAP no longer answers"
+        ),
+        param(
+            {
+                0 : 0.2,
+                1 : 0.3,
+                2 : 0.5,
+                3 : 0.7
+            },
+            1,
+            [],
+            id = "every day held"
+        )
     ]
 )
 def test_a_refresh_records_each_day_before_the_newest_whose_tally_changed(
     answering : Answering,
     bath      : ErddapSeries,
     frozen    : datetime,
-    levels    : list[float],
+    levels    : dict[int, float],
+    new       : int,
     revised   : list[Range]
 ):
     """
     Asserts that a refresh of a gauge holding a reading on each of the first
-    three days of June compares the ERDDAP's tallies with its own and then
-    asks for the whole series, removes each range it held once the answer is
-    saved, and records as revised each day before the newest reading's day
-    whose tally changed, as any other fetch does, whereas a day whose tally
-    held, the newest reading's own day, and the day the ERDDAP added after
-    it stay out.
+    three days of June, the ERDDAP answering with the reading of each day
+    `levels` names, compares the ERDDAP's tallies with its own and then
+    asks for the whole series, removes each range it held once the answer
+    is saved, and records as revised each day before the newest reading's
+    day whose tally changed, a day the ERDDAP no longer answers among them
+    since the whole answer removes its reading, whereas a day whose tally
+    held, the newest reading's own day, and a day the ERDDAP added after it
+    stay out.
     """
-    minutes = [0, 60 * 24, 60 * 48, 60 * 72]
     saved(
         series   = bath,
         covered  = Range(end=utc(2025, 6, 5), start=utc(2025, 6, 1)),
-        readings = erddap_readings([0.2, 0.3, 0.5], minutes[:3])
+        readings = erddap_readings([0.2, 0.3, 0.5], [0, 60 * 24, 60 * 48])
     )
+    minutes = [60 * 24 * day for day in levels]
     session = answering(
         ErddapRecord,
         erddap_info(),
-        *tallied(erddap_readings(levels, minutes)),
-        erddap_series(levels, minutes)
+        *tallied(erddap_readings([*levels.values()], minutes)),
+        erddap_series([*levels.values()], minutes)
     )
 
     fetched = bath.fetch(refresh=True)
 
     assert session.calls[-1]["url"].endswith("&time>=0.0")
     assert bath.ranges.held == [Range.whole(frozen)]
-    assert (fetched.added, fetched.new, fetched.revised) == (4, 1, len(revised))
+    assert (fetched.added, fetched.new, fetched.revised) == (
+        len(levels),
+        new,
+        len(revised)
+    )
     assert Replacements.read(bath.directory).root == [
         each.revised(Evidence.TALLY, frozen) for each in revised
     ]
-
-
-@mark.usefixtures("frozen")
-def test_a_refresh_the_erddap_answers_with_no_reading_keeps_the_gauges_readings(
-    answering : Answering,
-    bath      : ErddapSeries
-):
-    """
-    Asserts that a fetch under `refresh` the ERDDAP answers every tally and
-    query of with no reading, of a gauge holding readings on two days, keeps
-    every range the gauge holds and says so, adding no reading, counting
-    no range new, and recording neither day as revised, since the answer
-    replaced nothing.
-    """
-    covered = Range.whole(utc(2025, 6, 5))
-    saved(bath, covered=covered, readings=erddap_readings([0.2, 0.5], [0, 60 * 48]))
-    answering(
-        ErddapRecord,
-        erddap_info(),
-        erddap_nothing(),
-        erddap_nothing(),
-        erddap_nothing()
-    )
-    fetched = bath.fetch(refresh=True)
-
-    assert (fetched.added, fetched.new, fetched.revised, fetched.extent.days) == (
-        0, 0, 0,
-        ("2025-06-01", "2025-06-03")
-    )
-    assert bath.ranges.held == [covered]
-    assert Replacements.read(bath.directory).root == []
 
 
 @mark.parametrize(
