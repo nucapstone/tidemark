@@ -144,7 +144,7 @@ export const SENTENCES: Readonly<Record<string, readonly Piece[]>> = {
     {
       flag  : '--check',
       off   : ', beside whether the most recent run computed it',
-      on    : ' against a run computing it again, writing nothing',
+      on    : ' against a run computing it again, leaving the cache as it stands',
       turns : false
     },
     '.'

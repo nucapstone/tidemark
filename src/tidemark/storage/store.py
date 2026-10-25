@@ -325,7 +325,7 @@ class Snapshot[R: BaseModel](
     def paths(self) -> list[Path]:
         """
         Locates each file `record` names that the fingerprint holds a digest
-        of, in the order `record` names them, so a file written since the
+        of, in the order `record` names them, so a file added since the
         snapshot was taken is left out.
         """
         digests = self.fingerprint.digests

@@ -655,6 +655,21 @@ def test_the_tracks_step_reads_every_part_the_fetch_kept(monkeypatch: MonkeyPatc
 
 
 @mark.usefixtures("data")
+def test_the_tracks_read_only_the_parts_their_snapshot_lists():
+    """
+    Asserts that the tracks read each part the snapshot of the fetch lists
+    and leave out a part the fetch kept after the snapshot was taken.
+    """
+    subset = Subset.over()
+    subset.directory.mkdir(parents=True)
+    whole(subset.directory / "pass-214.nc", pass_number=214)
+    snapshot = steps.parts(Catalog.shipped(), PipelineConfig())
+    whole(subset.directory / "pass-242.nc", pass_number=242)
+
+    assert steps.tracks(snapshot)["pass_number"].unique().to_list() == [214]
+
+
+@mark.usefixtures("data")
 def test_the_samples_step_stages_every_fetched_part_on_one_pool(
     monkeypatch: MonkeyPatch
 ):
@@ -879,6 +894,37 @@ def test_no_samples_file_gives_no_height_and_no_selection():
         taken(config),
         Catalog.shipped().stations
     ).is_empty()
+
+
+@mark.usefixtures("converted")
+def test_the_heights_and_the_selection_read_only_the_samples_their_snapshot_lists():
+    """
+    Asserts that the heights and the selection read each samples file the
+    snapshot of the samples folder lists and leave out the Level 3 samples
+    written into the folder after the snapshot was taken, which would give
+    the pass its height where a step read them.
+    """
+    surrounding(9, Level.L2)
+    config   = PipelineConfig()
+    snapshot = taken(config)
+    stations = Catalog.shipped().stations
+    surrounding(6, Level.L3)
+    heights = steps.heights(
+        config,
+        gathered(crossing(29, 214, GAUGE)),
+        steps.geoid(),
+        steps.gnss(),
+        snapshot,
+        stations
+    )
+
+    assert heights["product"].to_list() == [Level.L2]
+    assert steps.selection(
+        config,
+        heights,
+        snapshot,
+        stations
+    )["product"].to_list() == [Level.L2]
 
 
 @mark.usefixtures("data")

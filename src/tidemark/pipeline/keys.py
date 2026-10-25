@@ -112,7 +112,6 @@ class StepCache(HamiltonCacheAdapter):
             yield cls(
                 modules,
                 metadata_store = InMemoryMetadataStore(),
-                recompute      = True,
                 result_store   = FileResultStore(folder)
             )
 
