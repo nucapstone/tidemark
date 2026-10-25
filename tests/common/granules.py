@@ -6,20 +6,23 @@ in two cycles, and `Archive`, `Search`, and `Service`, which stand in
 for `earthaccess.download`, `earthaccess.search_data`, and a session on
 PO.DAAC's OPeNDAP service, so a test exercises the real listing, requesting,
 cutting, and reading paths offline. It also writes `ledger`, the rows of the
-ledger a fetch closes each file on.
+ledger a fetch closes each file on, keeps a pass through `parted` as a fetch
+does, and writes a part again under its name holding other bytes through
+`rewritten`.
 """
 from collections.abc import Iterable
 from common.services import Answered
 from datetime        import datetime, timedelta
 from functools       import cache
+from netCDF4         import Dataset as File
 from numpy           import arange, array, nan
 from pathlib         import Path
 from re              import findall
 from xarray          import DataArray, DataTree, Dataset, open_datatree
 
 from tidemark.geodesy.sphere  import Position
-from tidemark.pipeline.config import Variant
-from tidemark.swot.frames     import Held, SampleSchema, TrackSchema, UnsmoothedSampleSchema
+from tidemark.pipeline.config import Level, Variant
+from tidemark.swot.frames     import Held, SampleSchema, TrackSchema
 from tidemark.swot.schemas    import Granule, Parts, Reach, Subset
 
 BAR_HARBOR = Position(44.392193, -68.20428)
@@ -263,18 +266,16 @@ def described(tree: DataTree) -> bytes:
     ).encode()
 
 
-def encoding(variant: Variant) -> dict[str, dict[str, object]]:
+def encoding() -> dict[str, dict[str, object]]:
     """
-    Packs each variable of a pass of the file `variant` names the way the
-    product packs it, each quality mask as an unsigned integer and each
-    position and one height as a scaled whole number.
+    Packs each variable of a pass the way the product packs it, each quality
+    mask a band is read from as an unsigned integer and each position and
+    one height as a scaled whole number.
     """
-    schema = UnsmoothedSampleSchema if variant is Variant.UNSMOOTHED else SampleSchema
-
     return {
         "ssh_karin_2": PACKED | {"scale_factor": 0.0001},
         **dict.fromkeys(
-            schema.bands().values(),
+            SampleSchema.bands().values(),
             {"_FillValue": 2**32 - 1, "dtype": "uint32"}
         ),
         **dict.fromkeys(
@@ -319,7 +320,7 @@ def ledger(
             f"kept {kept} pass from an earlier fetch",
             f"empty {empty} pass no sample in reach",
             *([f"failed {failed} pass"] if failed else []),
-            f"samples.parquet {samples} sample"
+            f"samples {samples} sample"
         ]
     )
 
@@ -372,13 +373,11 @@ def packed(
     variant      : Variant = Variant.EXPERT
 ) -> bytes:
     """
-    Builds a whole pass of the file `variant` names as the bytes of a
-    NetCDF file, once per process for each cycle, pass, placement, start,
-    and file, holding every variable `SampleSchema` and `TrackSchema` read
-    beside one neither does, at the root, or for the Unsmoothed file every
-    variable `UnsmoothedSampleSchema` reads beside one it does not, in the
-    groups `left` and `right`, with every line moved 14 degrees south where
-    `remote` is set.
+    Builds a whole pass of the file `variant` names as the bytes of a NetCDF
+    file, once per process for each cycle, pass, placement, start, and file,
+    holding every variable a fetch of the file requests beside one it does
+    not, at the root, or for the Unsmoothed file in the groups `left` and
+    `right`, with every line moved 14 degrees south where `remote` is set.
 
     Each group is four lines by five pixels over the Bar Harbor gauge. On
     the second and third lines the first three pixels sit within 50 km of
@@ -455,16 +454,27 @@ def packed(
         "time_coverage_start"       : started.strftime("%Y-%m-%dT%H:%M:%S.%f")
     }
 
+    names = {
+        *SampleSchema.stored(
+            Level.L2,
+            *(Held.EXPERT,) if variant is Variant.EXPERT else ()
+        ),
+        *Subset.unread.get(variant, ())
+    } - {*SampleSchema.held(Held.COORDINATE, Level.L2)}
+
     if variant is Variant.UNSMOOTHED:
-        names = UnsmoothedSampleSchema.held(Held.VARIABLE)
-        tree  = {
+        tree = {
             "/"      : Dataset(attrs=attributes),
             "/left"  : side("sig0_karin_2", names),
             "/right" : side("sig0_karin_2", names, shift=20)
         }
     else:
-        names = {*SampleSchema.held(Held.VARIABLE), *TrackSchema.held(Held.VARIABLE)}
-        tree  = {"/": side("sig0_karin", names).assign_attrs(attributes)}
+        tree = {
+            "/": side(
+                "sig0_karin",
+                {*names, *TrackSchema.held(Held.VARIABLE, Level.L2)}
+            ).assign_attrs(attributes)
+        }
 
     with Parts.lock:
         return bytes(
@@ -472,7 +482,7 @@ def packed(
                 encoding = {
                     path: {
                         name: given
-                        for name, given in encoding(variant).items()
+                        for name, given in encoding().items()
                         if name in group.variables
                     }
                     for path, group in tree.items()
@@ -481,6 +491,21 @@ def packed(
                 engine = "netcdf4"
             )
         )
+
+
+def parted(granule: Granule, subset: Subset) -> Path:
+    """
+    Downloads, cuts, and keeps one pass in turn, as `Subset.fetched` does
+    for each pass across its pools, downloading into a `.partial` directory
+    inside the fetch's own.
+
+    Returns:
+        The part, once it sits in the fetch's directory.
+    """
+    scratch = subset.directory / ".partial"
+    scratch.mkdir(exist_ok=True)
+
+    return subset.keep(granule, subset.cut(granule, subset.whole(granule, scratch)))
 
 
 def requested(constraint: str, *, clipped: bool) -> tuple[
@@ -615,23 +640,6 @@ def result(
     }
 
 
-def revisit():
-    """
-    Keeps the pass over the Bar Harbor gauge in two cycles a repeat period
-    apart, in the directory a fetch on the default settings fills under
-    whichever data root the store points at.
-    """
-    subset = Subset.over()
-    subset.directory.mkdir(parents=True)
-
-    for cycle_number, started in ((29, STARTED), (30, STARTED + timedelta(days=21))):
-        whole(
-            cycle_number = cycle_number,
-            path         = subset.directory / f"cycle-{cycle_number}.nc",
-            started      = started
-        )
-
-
 @cache
 def served(
     constraint : str,
@@ -682,6 +690,33 @@ def served(
         answer.attrs = stored.attrs
 
         return bytes(answer.to_netcdf(engine="netcdf4"))
+
+
+def revisit():
+    """
+    Keeps the pass over the Bar Harbor gauge in two cycles a repeat period
+    apart, in the directory a fetch on the default settings fills under
+    whichever data root the store points at.
+    """
+    subset = Subset.over()
+    subset.directory.mkdir(parents=True)
+
+    for cycle_number, started in ((29, STARTED), (30, STARTED + timedelta(days=21))):
+        whole(
+            cycle_number = cycle_number,
+            path         = subset.directory / f"cycle-{cycle_number}.nc",
+            started      = started
+        )
+
+
+def rewritten(part: Path, subset: Subset):
+    """
+    Writes the part at `part` again under its own name holding other bytes,
+    a global attribute added beside every value it held, as a part fetched
+    again from a file the archive replaced under the same name would.
+    """
+    with subset.lock, File(part, "a") as held:
+        held.setncattr("rewritten", "yes")
 
 
 def whole(

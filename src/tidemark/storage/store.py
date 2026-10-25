@@ -1,15 +1,19 @@
 """
 Resolves each source's directory under the repository's `data/` from any
-working directory, and records in each fetched directory the `Request` that
-filled it. A fetch whose request differs from the recorded one, the two
-compared as parsed JSON, empties the directory first. `tidemark clean`,
-which the `data:clean` task runs, removes everything under `data/` except
-the stakeholder's files and the record of each run.
+working directory, records in each fetched directory the `Request` that
+filled it, and reads the `Fingerprint` of what a fetch keeps there. A fetch
+whose request differs from the recorded one, the two compared as parsed
+JSON, empties the directory first. `tidemark clean`, which the `data:clean`
+task runs, removes everything under `data/` except the stakeholder's files
+and the record of each run.
 """
 
+from collections.abc    import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from datetime           import date
 from enum               import StrEnum, auto
 from functools          import cached_property
+from hashlib            import file_digest
 from importlib.metadata import distribution
 from json               import dumps
 from pathlib            import Path
@@ -120,6 +124,13 @@ class Download(Request):
         return list(filter(Path.is_file, [Store.manifest(self.directory), self.path]))
 
     @property
+    def fingerprint(self) -> Fingerprint:
+        """
+        Reads the fingerprint of `files`, as `Fingerprint.read` reads it.
+        """
+        return Fingerprint.read(self.directory, self.files)
+
+    @property
     def kept(self) -> bool:
         """
         Reads whether the directory holds the file under a request `takes`
@@ -217,6 +228,70 @@ class Download(Request):
         partial = self.path.with_suffix(".part")
         partial.write_bytes(content)
         partial.replace(self.path)
+
+
+class Fingerprint(
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    What one fetched directory holds, read from the files the record that
+    fetched it names, which any two reads compare equal for exactly where
+    the directory's `manifest.json` reads the same and every other file
+    holds the same bytes.
+    """
+
+    digests: frozendict[str, str]
+    """
+    The SHA-256 digest of each file the record names beside its
+    `manifest.json`, in hexadecimal, under the file's name.
+    """
+
+    manifest: str | None
+    """
+    The text of the directory's `manifest.json`, or none where no fetch has
+    written one.
+    """
+
+    @staticmethod
+    def digest(path: Path) -> str:
+        """
+        Hashes the file at `path` through SHA-256, the digest GitHub lists
+        for each file a release carries.
+
+        Returns:
+            The digest, in hexadecimal.
+        """
+        with path.open("rb") as read:
+            return file_digest(read, "sha256").hexdigest()
+
+    @classmethod
+    def read(cls, directory: Path, files: Iterable[Path]) -> Self:
+        """
+        Reads the fingerprint of `files`, each sitting in `directory`,
+        hashing every one but the directory's `manifest.json` on a pool of
+        threads, which `hashlib` releases the GIL to while it hashes.
+
+        Returns:
+            The fingerprint, holding no digest where `files` names only the
+            manifest or nothing at all.
+        """
+        written = Store.manifest(directory)
+        hashed  = [path for path in files if path != written]
+
+        with ThreadPoolExecutor() as threads:
+            digests = threads.map(cls.digest, hashed)
+
+        return cls(
+            digests = frozendict(
+                zip((path.name for path in hashed), digests, strict=True)
+            ),
+            manifest = written.read_text(
+                encoding = "utf-8"
+            ) if written.is_file() else None
+        )
 
 
 class Store(BaseModel, extra="forbid"):

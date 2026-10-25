@@ -1,21 +1,25 @@
 """
-Builds the samples tables a fetch of either Unsmoothed level writes, as
-small synthetic tables of samples placed around a gauge, so the steps that
-reduce each pass read the real files offline. Every value is made up, so no
-value of AVISO's Level 3 product enters the repository.
+Builds the samples the samples table keeps of either Unsmoothed level,
+as small synthetic files of samples placed around a gauge in the samples
+folder, so the steps that reduce each pass read the real files offline.
+Every value is made up, so no value of AVISO's Level 3 product enters the
+repository.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from common.granules import BAR_HARBOR, STARTED
 from datetime        import UTC, timedelta
 from math            import radians
 from pathlib         import Path
-from polars          import DataFrame, concat
+from polars          import DataFrame, lit
+from sys             import setprofile
+from types           import FrameType
 
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Level, Variant
-from tidemark.swot.aviso      import AvisoSubset
-from tidemark.swot.schemas    import Reach, Subset
+from tidemark.swot.frames     import SampleSchema
+from tidemark.swot.samples    import Samples
+from tidemark.swot.schemas    import Reach
 
 SHARED = ("cycle_number", "latitude", "longitude", "pass_number", "time")
 """
@@ -24,30 +28,31 @@ tide comes from.
 """
 
 
-def kept(level: Level, samples: Iterable[dict[str, object]]) -> Path:
+def kept(level: Level, samples: Iterable[dict[str, object]]) -> list[Path]:
     """
-    Writes `samples` as the samples table a fetch of `level` keeps on the
-    default settings, under whichever data root the store points at, every
-    column the level's schema declares and a sample leaves out held empty.
-    Level 3 samples also write the Level 2 Expert samples their load tide
-    comes from, one at each Level 3 sample carrying its `load_tide_fes`.
+    Writes `samples` of `level`, Level 2 ones as the Unsmoothed file's, into
+    the samples folder under whichever data root the store points at, every
+    column the table declares and a sample leaves out held empty. Level
+    3 samples also write the Level 2 Expert samples their load tide comes
+    from, one at each Level 3 sample carrying its `load_tide_fes`.
 
     Returns:
-        The table's path.
+        The path of each file it wrote, the Expert samples first.
     """
-    parts = AvisoSubset.over() if level is Level.L3 else Subset.over(
-        variant = Variant.UNSMOOTHED
-    )
     posed = DataFrame(list(samples))
 
-    if level is Level.L3:
-        written(
-            parts   = Subset.over(variant=Variant.EXPERT),
-            samples = posed.select(*SHARED, "load_tide_fes")
-        )
-        posed = posed.drop("load_tide_fes")
+    if level is Level.L2:
+        return [written(posed)]
 
-    return written(parts, posed)
+    return [
+        written(
+            samples = posed.select(*SHARED, "load_tide_fes").with_columns(
+                file  = lit(Variant.EXPERT),
+                level = lit(Level.L2)
+            )
+        ),
+        written(posed.drop("load_tide_fes"))
+    ]
 
 
 def sample(
@@ -67,9 +72,10 @@ def sample(
     surface      : str      = "open_ocean"
 ) -> dict[str, object]:
     """
-    Poses one sample of `level` measured `seconds` after the start of the
-    pass and `meters` from `gauge` toward `azimuth` degrees, whose height
-    above the ellipsoid comes to `height` once its level rebuilds it.
+    Poses one Unsmoothed sample of `level` measured `seconds` after the
+    start of the pass and `meters` from `gauge` toward `azimuth` degrees,
+    whose height above the ellipsoid comes to `height` once its level
+    rebuilds it.
 
     A Level 3 sample carries `height` as its mean sea surface beside no
     anomaly and no correction, and takes `quality` as its `quality_flag`.
@@ -82,7 +88,9 @@ def sample(
     placed = gauge.toward(meters / Reach.RADIUS, radians(azimuth))
     shared = {
         "cycle_number"  : cycle_number,
+        "file"          : Variant.UNSMOOTHED,
         "latitude"      : float(placed.latitude),
+        "level"         : level,
         "load_tide_fes" : load,
         "longitude"     : float(placed.longitude),
         "pass_number"   : pass_number,
@@ -143,17 +151,48 @@ def surrounding(
     )
 
 
-def written(parts: AvisoSubset | Subset, samples: DataFrame) -> Path:
+def traced(read: Callable[[], object]) -> set[str]:
     """
-    Writes `samples` as the table of `parts`, every column its schema
-    declares and `samples` leaves out held empty.
+    Runs `read` under a profile hook on the calling thread, which names the
+    module of every function the read calls.
 
     Returns:
-        The table's path.
+        The names of the `tidemark` modules among them.
     """
-    parts.directory.mkdir(exist_ok=True, parents=True)
-    concat([parts.schema.empty(), samples], how="diagonal_relaxed").write_parquet(
-        parts.table
-    )
+    called = set()
 
-    return parts.table
+    def profiled(frame: FrameType, event: str, *_: object):  # prose: ignore[unsorted-positionals]
+        """
+        Records the module of each function the hook is told was called.
+        """
+        if event == "call":
+            called.add(frame.f_globals.get("__name__", ""))
+
+    setprofile(profiled)
+
+    try:
+        read()
+    finally:
+        setprofile(None)
+
+    return {name for name in called if name.startswith("tidemark.")}
+
+
+def written(samples: DataFrame) -> Path:
+    """
+    Writes `samples`, all of one level and one file, as one file of the
+    samples folder named for them, every column the table declares and
+    `samples` leaves out held empty.
+
+    Returns:
+        The file's path.
+    """
+    level, file = samples.select("level", "file").row(0)
+    table       = Samples.folder() / f"{level}-{file}.parquet"
+    table.parent.mkdir(exist_ok=True, parents=True)
+    samples.match_to_schema(
+        SampleSchema.empty().schema,
+        missing_columns = "insert"
+    ).write_parquet(table)
+
+    return table

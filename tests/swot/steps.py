@@ -9,7 +9,7 @@ what the selection keeps.
 """
 
 from common.geodesy  import converting, ground
-from common.granules import BAR_HARBOR, STARTED, whole
+from common.granules import BAR_HARBOR, STARTED, listed, whole
 from common.graphs   import built
 from common.samples  import kept, sample, surrounding
 from datetime        import UTC, datetime, timedelta
@@ -23,11 +23,12 @@ from tidemark.gauges.frames        import KEY
 from tidemark.geodesy.realizations import FrameChange, decimal_year
 from tidemark.geodesy.sphere       import Position
 from tidemark.identity.logs        import pool
-from tidemark.pipeline.config      import Level, PipelineConfig, Reference, Variant
+from tidemark.pipeline.config      import Level, PipelineConfig, Reference
 from tidemark.storage.store        import Store
 from tidemark.swot                 import steps
 from tidemark.swot.frames          import CrossingSchema, CycleSchema, GroundTrackSchema, Half, LookSchema
 from tidemark.swot.frames          import PassHeightSchema
+from tidemark.swot.samples         import Samples
 from tidemark.swot.schedule        import Schedule
 from tidemark.swot.schemas         import Reach, Subset
 
@@ -154,9 +155,7 @@ def near(config: PipelineConfig) -> LazyFrame:
     Gathers the samples the test kept within the search radius of a gauge
     under `config`.
     """
-    catalog = Catalog.shipped()
-
-    return steps.nearby(catalog, config, catalog.stations)
+    return steps.nearby(config, Samples.over(config=config), Catalog.shipped().stations)
 
 
 def opened(*cycles: int) -> DataFrame:
@@ -173,9 +172,9 @@ def opened(*cycles: int) -> DataFrame:
 
 def reduced(**settings: object) -> DataFrame:
     """
-    Reduces the samples tables the test kept around Bar Harbor to the
-    heights the default settings with `settings` set give, beside crossings
-    that place the gauge 30 km right of every pass's track.
+    Reduces the samples the test kept around Bar Harbor to the heights the
+    default settings with `settings` set give, beside crossings that place
+    the gauge 30 km right of every pass's track.
     """
     config = PipelineConfig(**settings)
 
@@ -589,6 +588,35 @@ def test_the_tracks_step_reads_every_part_the_fetch_kept(monkeypatch: MonkeyPatc
     assert tracked["longitude_nadir"].unique().to_list() == approx([-68.5])
 
 
+@mark.usefixtures("data")
+def test_the_samples_step_stages_every_fetched_part_on_one_pool(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that the step brings the samples table up to date on the one
+    pool of worker processes `pool` opens, staging every part the Expert
+    fetch kept, and leaves uncreated the directory of each file no fetch
+    has kept.
+    """
+    opened   = MagicMock(wraps=pool)
+    subset   = Subset.over()
+    granules = listed(214, 242)
+    subset.directory.mkdir(parents=True)
+    monkeypatch.setattr(steps, "pool", opened)
+
+    for granule in granules:
+        whole(subset.directory / granule.name, pass_number=granule.pass_number)
+
+    table = steps.samples(Catalog.shipped(), PipelineConfig())
+
+    opened.assert_called_once_with()
+    assert [path.name for path in table.tables] == [
+        granule.name.replace(".nc", ".parquet") for granule in granules
+    ]
+    assert not table.level3.directory.exists()
+    assert not table.unsmoothed.directory.exists()
+
+
 def test_the_crossing_carries_the_time_of_the_line_across_the_gauge():
     """
     Asserts that the crossing takes the instant of the line nearest the
@@ -605,14 +633,15 @@ def test_the_crossing_carries_the_time_of_the_line_across_the_gauge():
 def test_the_module_declares_the_schedule_and_the_heights_at_each_gauge():
     """
     Asserts that the module declares the nadir tracks, the crossings read
-    from them, a step for each table the pass schedule holds, and the
-    samples near each gauge beside the heights and the selection read from
-    them.
+    from them, a step for each table the pass schedule holds, the samples
+    table brought up to date, and the samples near each gauge beside the
+    heights and the selection read from them.
     """
     assert set(built(steps.__name__).declared) == {
         "crossings",
         "heights",
         "nearby",
+        "samples",
         "selection",
         "tracks",
         *Schedule.model_fields
@@ -683,6 +712,35 @@ def test_a_pass_draws_the_same_bootstrap_whatever_other_passes_a_run_reduces():
     assert second["uncertainty_bootstrap"] == first["uncertainty_bootstrap"]
 
 
+@mark.usefixtures("converted")
+def test_a_pass_draws_the_same_bootstrap_whatever_order_its_samples_arrive_in():
+    """
+    Asserts that a pass's bootstrap uncertainty is the same whichever order
+    `nearby` gathers the samples of one line in, since they share the line's
+    instant and reduce in the order of their positions.
+    """
+    config = PipelineConfig()
+    kept(
+        Level.L3,
+        [
+            sample(-27.0 + k / 100, Level.L3, azimuth=40.0 * k, meters=500.0 * (k + 1))
+            for k in range(8)
+        ]
+    )
+    gathered_near = near(config).collect()
+    first, second = (
+        steps.heights(
+            config,
+            gathered(crossing(29, 214, GAUGE)),
+            arrived.lazy(),
+            Catalog.shipped().stations
+        )["uncertainty_bootstrap"].item()
+        for arrived in (gathered_near, gathered_near.reverse())
+    )
+
+    assert second == first
+
+
 @mark.usefixtures("data")
 def test_nearby_reaches_as_far_east_and_west_as_north():
     """
@@ -736,9 +794,9 @@ def test_a_pass_whose_levels_both_fall_short_gives_no_height():
 
 
 @mark.usefixtures("data")
-def test_no_samples_table_gives_no_height_and_no_selection():
+def test_no_samples_file_gives_no_height_and_no_selection():
     """
-    Asserts that a run before any fetch kept a samples table reduces no pass
+    Asserts that a run before any fetch kept a samples file reduces no pass
     and reports nothing selected, rather than failing on the missing files.
     """
     config  = PipelineConfig()
@@ -898,8 +956,8 @@ def test_a_level_3_sample_whose_pass_holds_no_expert_sample_has_no_height():
     Asserts that a Level 3 sample of a pass the Level 2 Expert fetch never
     kept reads no load tide, so it has no height and is never usable.
     """
-    kept(Level.L3, [sample(-27.0, Level.L3)])
-    Subset.over(variant=Variant.EXPERT).table.unlink()
+    expert, _ = kept(Level.L3, [sample(-27.0, Level.L3)])
+    expert.unlink()
     nearby = near(PipelineConfig()).collect()
 
     assert nearby["height_ellipsoid"].to_list() == [None]

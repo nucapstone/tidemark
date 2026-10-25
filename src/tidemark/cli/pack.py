@@ -53,7 +53,7 @@ def pack() -> int:
       file of PO.DAAC's Level 2 product the SWOT fetch keeps, and
       `swot-l3-unsmoothed.tar.zst` for AVISO's Level 3 Unsmoothed file,
       each holding that file's manifest and every pass's part, from which
-      a fetch writes the table of their samples again
+      a fetch reads their samples again
 
     Each tar opens on `CREDITS.md`, the credit its source's terms ask a copy
     shared onward to carry, which no seed moves into `data/`. A tar reaching

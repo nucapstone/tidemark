@@ -178,8 +178,16 @@
         "name"     : "nearby",
         "promises" : null,
         "says"     :
-            "Gathers every sample of the Level 3 and the Level 2 Unsmoothed tables within `radius_m` of a gauge, as the `selected` of each table's schema reads it, marking each sample that meets every condition as usable",
-        "reads"    : ["catalog", "stations"]
+            "Gathers every Level 3 and Level 2 Unsmoothed sample of the samples table within `radius_m` of a gauge, as `SampleSchema.selected` reads each level, marking each sample that meets every condition as usable",
+        "reads"    : ["samples", "stations"]
+    },
+    {
+        "kind"     : "object",
+        "name"     : "samples",
+        "promises" : null,
+        "says"     :
+            "Brings the samples table up to date with the parts each fetch kept, as `Samples.update` sets out, reading on every processor core at once each part of the Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 file whose samples file is missing or out of date, and starting no process where none is",
+        "reads"    : ["catalog"]
     },
     {
         "kind" : "table",

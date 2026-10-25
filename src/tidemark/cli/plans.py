@@ -12,6 +12,7 @@ from datetime           import timedelta
 from tidemark.identity.terminal import Failure, Notice, Screen, Unit, documented
 from tidemark.pipeline.config   import Level
 from tidemark.swot.aviso        import AvisoPass
+from tidemark.swot.samples      import Samples
 from tidemark.swot.schemas      import Granule, Parts, Subset, Tally
 
 
@@ -97,14 +98,15 @@ class Planned:
         """
         return min(self.threads or len(self.absent), len(self.absent)) or 1
 
-    def fetched(self, cores: Executor, shown: Screen) -> Failure | None:
+    def fetched(self, cores: Executor, shown: Screen, table: Samples) -> Failure | None:
         """
         Fetches every pass the file lacks into its directory under a bar
         on `shown`, settling each Level 2 part on the worker processes
         `cores` holds, where `Parts.prepare` first empties a directory whose
-        manifest records another fetch. It then writes the file's samples
-        table from every part the directory holds on those processes and
-        closes on the file's ledger.
+        manifest records another fetch. It then brings the samples `table`
+        up to date with the parts every fetch's directory holds on those
+        processes, as `Samples.update` sets out, and closes on the file's
+        ledger.
 
         Returns:
             The failure naming how many passes failed to fetch, or `None`
@@ -135,12 +137,13 @@ class Planned:
         if not subset.passes:
             return self.unfetched(len(self.absent))
 
-        with shown.waiting("Writing"):
+        with shown.waiting("Staging"):
             tally = Tally.counted(
                 absent  = self.absent,
                 failed  = failed,
+                folder  = table.folder(),
                 listing = self.listing,
-                samples = subset.write(cores),
+                rows    = table.update(cores),
                 subset  = subset
             )
 

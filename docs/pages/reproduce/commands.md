@@ -115,7 +115,7 @@ mise run data:clean
 
 ### `tidemark excerpt`
 
-Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of the samples `tidemark fetch swot` kept, into the package.
+Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of the samples table into the package, once it has brought the table up to date with the passes `tidemark fetch swot` kept, on every processor core at once.
 
 A copy closes on the folder it wrote beside the time the command took, over a ledger naming the file and how many samples it holds. Where the fetch kept no sample of that pass, it prints a failure line saying so and exits 1 without writing anything.
 
@@ -229,7 +229,7 @@ mise run data:fetch:gnss -- --refresh
 
 ### `tidemark fetch swot`
 
-Fetches every SWOT pass within reach of a gauge in the station catalog at each level named, keeping the part of each pass within reach and writing one table of each file's samples beside its passes.
+Fetches every SWOT pass within reach of a gauge in the station catalog at each level named, keeping the part of each pass within reach, and brings the samples table up to date with every part each file holds.
 
 For `l2`, it lists every pass of the collection the settings name through NASA Earthdata, from the first the collection holds to the newest, requests each pass `data/swot/` does not hold yet from PO.DAAC's OPeNDAP service, asking for the lines and the pixels within reach of a gauge of each variable its table reads, and downloads whole from PO.DAAC's archive and cuts each pass the service does not serve. It fetches the file the settings name first, the Expert file by default, within `reach_m` of a gauge, and then the Unsmoothed file within `unsmoothed_reach_m`, whose samples take the terms of each correction from the Expert sample nearest them, or the one file `--variant` names alone. Every request goes through the login `tidemark login earthdata` saved, or through that command's prompt where none is saved.
 
@@ -239,14 +239,14 @@ For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on a track w
 
 It lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it prints a notice naming each file's passes, their size, and the time they take, then asks at the terminal whether to fetch them, which `--yes` answers ahead of time, and empties no directory before the answer. A fetch of every file from nothing downloads about 9 GB, most of it the Level 3 passes. It refuses outright where a file provider such as iCloud Drive syncs `data/`, which would upload every pass.
 
-Closes each file it fetched on the folder it fetched into beside the time the command has taken, over a ledger counting the passes it listed, fetched, kept, and found empty, and the samples it wrote. The fetch then closes on the page that explains the passes and, for `l2`, the task that rebuilds the pass schedule from them, and prints a failure line and exits 1 when:
+Closes each file it fetched on the folder it fetched into beside the time the command has taken, over a ledger counting the passes it listed, fetched, kept, and found empty, and the samples the table holds of the file. The fetch then closes on the page that explains the passes and, for `l2`, the task that rebuilds the pass schedule from them, and prints a failure line and exits 1 when:
 
 - A file provider syncs `data/`
 - Earthdata lists no Level 2 pass on the box around every gauge's reach, or AVISO's catalog no Level 3 pass on a covering track, or AVISO's catalog does not answer
 - The fetch comes to a gigabyte or more, `--yes` is not set, and no terminal is attached to ask at or nothing answers the prompt
 - A Level 2 pass has to be fetched, no login is saved, and no terminal is attached to type one at, or Earthdata rejects the login
 - A Level 3 pass has to be fetched and no AVISO+ login is saved
-- A pass fails to fetch, after its file's table is written from the rest
+- A pass fails to fetch, after the table takes the samples of the rest
 
 An answer of no at the prompt fetches nothing and exits 0.
 
@@ -261,7 +261,7 @@ tidemark fetch swot [OPTIONS] [ARGS...]
 | `--variant` | One of `basic`, `expert`, `unsmoothed`, `windwave` | Optional | *The one Level 2 file to fetch, or none for the file the settings name and then the Unsmoothed file, whose samples take their corrections from the Expert parts beside them* |
 | `--yes` | No value | Off | *Fetch without asking first, however large the fetch, which a fetch run without a terminal needs once it comes to a gigabyte* |
 
-Fetch every Level 2 pass within reach of a gauge, beside the table of their samples:
+Fetch every Level 2 pass within reach of a gauge and keep their samples:
 
 ```bash
 mise run data:fetch:swot
@@ -377,7 +377,7 @@ Packs the files each source's fetch keeps under `data/` into the Zstandard tars 
 - `erddap.tar.zst`, every other gauge's manifest and ranges
 - `geoid.tar.zst`, the GEOID18 grid beside its manifest
 - `gnss.tar.zst`, NGL's table of MIDAS velocities beside its manifest
-- `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each file of PO.DAAC's Level 2 product the SWOT fetch keeps, and `swot-l3-unsmoothed.tar.zst` for AVISO's Level 3 Unsmoothed file, each holding that file's manifest and every pass's part, from which a fetch writes the table of their samples again
+- `swot-expert.tar.zst` and `swot-unsmoothed.tar.zst`, one for each file of PO.DAAC's Level 2 product the SWOT fetch keeps, and `swot-l3-unsmoothed.tar.zst` for AVISO's Level 3 Unsmoothed file, each holding that file's manifest and every pass's part, from which a fetch reads their samples again
 
 Each tar opens on `CREDITS.md`, the credit its source's terms ask a copy shared onward to carry, which no seed moves into `data/`. A tar reaching the 2 GiB GitHub allows a release file is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
 

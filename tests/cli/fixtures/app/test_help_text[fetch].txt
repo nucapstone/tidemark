@@ -15,6 +15,6 @@ Fetches what each source publishes into its directory under data/.
 │         station a gauge reads its land motion from.                          │
 │ swot    Fetches every SWOT pass within reach of a gauge in the station       │
 │         catalog at each level named, keeping the part of each pass within    │
-│         reach and writing one table of each file's samples beside its        │
-│         passes.                                                              │
+│         reach, and brings the samples table up to date with every part each  │
+│         file holds.                                                          │
 ╰──────────────────────────────────────────────────────────────────────────────╯

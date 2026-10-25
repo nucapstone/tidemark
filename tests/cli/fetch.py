@@ -261,7 +261,7 @@ def closing(variant: Variant, **counts: int) -> str:
     ledger's rows, which `ledger` writes from `counts`.
     """
     return (
-        rf"Fetched data/swot/SWOT_L2_LR_SSH_D/{variant}/ \d+:\d\d:\d\d count each note "
+        rf"Fetched data/swot/l2/{variant.lower()}/ \d+:\d\d:\d\d count each note "
         rf"─+ {escape(ledger(**counts))}"
     )
 
@@ -725,10 +725,11 @@ def test_fetching_counts_passes_in_its_progress_bar(
 ):
     """
     Asserts that a fetch waits under `Listing` and then under `Seeding` for
-    each file and under `Writing` for each table with no count, and that the
-    bar of each file counts toward the passes it requests rather than their
-    bytes, so a rerun counts toward only the passes still missing, here the
-    Expert pass that failed, and draws no bar for a file missing none.
+    each file and under `Staging` once each file is fetched, with no count,
+    and that the bar of each file counts toward the passes it requests
+    rather than their bytes, so a rerun counts toward only the passes still
+    missing, here the Expert pass that failed, and draws no bar for a file
+    missing none.
     """
     archive.failing = {granules[1].name}
     invoke("fetch", "swot")
@@ -738,13 +739,13 @@ def test_fetching_counts_passes_in_its_progress_bar(
     assert opened == [
         *[("Listing", None, None), ("Seeding", None, None)] * 2,
         ("Fetching", 2, Unit.PASS),
-        ("Writing", None, None),
+        ("Staging", None, None),
         ("Fetching", 2, Unit.PASS),
-        ("Writing", None, None),
+        ("Staging", None, None),
         *[("Listing", None, None), ("Seeding", None, None)] * 2,
         ("Fetching", 1, Unit.PASS),
-        ("Writing", None, None),
-        ("Writing", None, None)
+        ("Staging", None, None),
+        ("Staging", None, None)
     ]
 
 
@@ -762,22 +763,34 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     Unsmoothed sample carries the corrections of the Expert sample nearest
     it, once the seed of each file names why it seeded no pass.
     """
-    result   = invoke("fetch", "swot")
-    swot     = data.root / "swot" / "SWOT_L2_LR_SSH_D"
-    expert   = read_parquet(swot / "Expert" / "samples.parquet")
-    smoothed = read_parquet(swot / "Unsmoothed" / "samples.parquet")
+    result  = invoke("fetch", "swot")
+    swot    = data.root / "swot"
+    written = read_parquet(swot / "samples" / "*.parquet")
+    names   = {
+        variant: sorted(kin(granule, variant).name for granule in granules)
+        for variant in (Variant.EXPERT, Variant.UNSMOOTHED)
+    }
 
     threaded.assert_called_once_with()
     assert result.code == 0
     assert search(fetches(), result.unwrapped)
-
-    for variant in (Variant.EXPERT, Variant.UNSMOOTHED):
-        assert sorted(path.name for path in (swot / variant).iterdir()) == [
-            *sorted(kin(granule, variant).name for granule in granules),
-            "manifest.json", "samples.parquet"
+    assert all(
+        sorted(path.name for path in (swot / "l2" / variant.lower()).iterdir())
+        == [*held, "manifest.json"]
+        for variant, held in names.items()
+    )
+    assert sorted(path.name for path in (swot / "samples").iterdir()) == sorted(
+        [
+            *(name.replace(
+                ".nc",
+                ".parquet"
+            ) for held in names.values() for name in held),
+            "manifest.json"
         ]
-
-    assert smoothed["dac"].is_in(expert["dac"].implode()).all()
+    )
+    assert written.filter(file=Variant.UNSMOOTHED)["dac"].is_in(
+        written.filter(file=Variant.EXPERT)["dac"].implode()
+    ).all()
 
 
 @mark.parametrize("variant", [Variant.EXPERT, Variant.UNSMOOTHED])
@@ -788,11 +801,11 @@ def test_fetching_one_variant_fetches_that_file_alone(data: Store, variant: Vari
     names alone, leaving no directory for the other.
     """
     result = invoke("fetch", "swot", "--variant", variant.lower())
-    swot   = data.root / "swot" / "SWOT_L2_LR_SSH_D"
+    swot   = data.root / "swot" / "l2"
 
     assert (result.code, result.unwrapped.count(" Fetched data/swot/")) == (0, 1)
     assert result.unwrapped.startswith(unseeded(variant))
-    assert sorted(path.name for path in swot.iterdir()) == [variant]
+    assert sorted(path.name for path in swot.iterdir()) == [variant.lower()]
 
 
 @mark.usefixtures("listing")
@@ -835,7 +848,7 @@ def test_fetching_refuses_when_every_download_fails(
         "l2 Failed ▌ Level 2 Unsmoothed 2 passes failed to fetch · mise run "
         "data:fetch:swot l2"
     )
-    assert not list(data.root.rglob("samples.parquet"))
+    assert not list(data.root.rglob("samples"))
 
 
 @mark.parametrize("terminal", [False], ids=["detached"], indirect=True)
@@ -1111,7 +1124,7 @@ def test_a_large_fetch_declined_leaves_what_another_fetch_kept(data: Store):
     records another fetch, which the fetch would have emptied had it gone
     on, and that the notice counts every listed pass as missing from it.
     """
-    kept = data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
+    kept = data.root / "swot" / "l2" / "expert"
     kept.mkdir(parents=True)
     (kept / "manifest.json").write_text('{"reach": "another"}')
     (kept / "part.nc").write_bytes(b"a part another fetch kept")

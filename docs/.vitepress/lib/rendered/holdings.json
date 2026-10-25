@@ -340,387 +340,149 @@
                 "mise run data:login:aviso", "mise run data:fetch:swot l3"
             ],
 
-            "tables": [
-                {
-                    "schema"  : "SampleSchema",
-                    "codes"   : [],
-                    "columns" : [
-                        {
-                            "holds" :
-                                "Which repeat of SWOT's ground track a row comes from",
-                            "name"  : "cycle_number"
-                        },
-                        {
-                            "holds" :
-                                "Which pass a row comes from, a number it keeps every cycle",
-                            "name"  : "pass_number"
-                        },
-                        {
-                            "holds" :
-                                "The surface type a map built from MODIS and GlobCover gives the sample",
-                            "name"  : "ancillary_surface_classification_flag"
-                        },
-                        {
-                            "holds" :
-                                "The composite release identifier naming the processing software and inputs that produced the pass",
-                            "name"  : "crid"
-                        },
-                        {
-                            "holds" :
-                                "The distance in meters from the satellite's nadir track, negative on its left side",
-                            "name"  : "cross_track_distance"
-                        },
-                        {
-                            "holds" :
-                                "The flattening of the ellipsoid every height is measured above",
-                            "name"  : "ellipsoid_flattening"
-                        },
-                        {
-                            "holds" :
-                                "The equatorial radius in meters of the ellipsoid every height is measured above",
-                            "name"  : "ellipsoid_semi_major_axis"
-                        },
-                        {
-                            "holds" :
-                                "The crossover correction in meters, which the product computes and adds to no height",
-                            "name"  : "height_cor_xover"
-                        },
-                        {
-                            "holds" : "The quality of the crossover correction",
-                            "name"  : "height_cor_xover_qual"
-                        },
-                        {
-                            "holds" : "Where the sample sits in degrees north",
-                            "name"  : "latitude"
-                        },
-                        {
-                            "holds" :
-                                "Where the sample sits in degrees east, from -180 to 180",
-                            "name"  : "longitude"
-                        },
-                        {
-                            "holds" :
-                                "The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by the radiometer and for the sea state bias by the product's first correction",
-                            "name"  : "ssh_karin"
-                        },
-                        {
-                            "holds" :
-                                "The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by a weather model and for the sea state bias by the product's second correction",
-                            "name"  : "ssh_karin_2"
-                        },
-                        {
-                            "holds" :
-                                "The bit mask naming what lowered the quality of `ssh_karin_2`",
-                            "name"  : "ssh_karin_2_qual"
-                        },
-                        {
-                            "holds" : "The quality band `ssh_karin_2_qual` falls in",
-                            "name"  : "ssh_karin_2_quality"
-                        },
-                        {
-                            "holds" :
-                                "The bit mask naming what lowered the quality of `ssh_karin`",
-                            "name"  : "ssh_karin_qual"
-                        },
-                        {
-                            "holds" : "The quality band `ssh_karin_qual` falls in",
-                            "name"  : "ssh_karin_quality"
-                        },
-                        {
-                            "holds" :
-                                "The one-sigma random error in meters of either sea surface height",
-                            "name"  : "ssh_karin_uncert"
-                        },
-                        {
-                            "holds" : "The instant the sample was measured at, in UTC",
-                            "name"  : "time"
-                        },
-                        {
-                            "holds" :
-                                "The dynamic atmospheric correction in meters, the sea surface's response to air pressure and wind",
-                            "name"  : "dac"
-                        },
-                        {
-                            "holds" :
-                                "The distance in meters along the surface to the nearest coast",
-                            "name"  : "distance_to_coast"
-                        },
-                        {
-                            "holds" : "Whether ice is likely at the sample",
-                            "name"  : "dynamic_ice_flag"
-                        },
-                        {
-                            "holds" : "The coherent internal tide in meters",
-                            "name"  : "internal_tide_hret"
-                        },
-                        {
-                            "holds" :
-                                "The load tide in meters, whose short-period part `ocean_tide_fes` already includes",
-                            "name"  : "load_tide_fes"
-                        },
-                        {
-                            "holds" :
-                                "The mean sea surface in meters above the ellipsoid",
-                            "name"  : "mean_sea_surface_cnescls"
-                        },
-                        {
-                            "holds" :
-                                "The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide",
-                            "name"  : "ocean_tide_fes"
-                        },
-                        {
-                            "holds" :
-                                "The long-period tide in meters that the equilibrium tide leaves out",
-                            "name"  : "ocean_tide_non_eq"
-                        },
-                        {"holds": "The pole tide in meters", "name": "pole_tide"},
-                        {
-                            "holds" : "Whether rain is likely at the sample",
-                            "name"  : "rain_flag"
-                        },
-                        {
-                            "holds" : "The solid Earth tide in meters",
-                            "name"  : "solid_earth_tide"
-                        },
-                        {
-                            "holds" : "The significant wave height in meters",
-                            "name"  : "swh_karin"
-                        },
-                        {
-                            "holds" :
-                                "The bit mask naming what lowered the quality of `swh_karin`",
-                            "name"  : "swh_karin_qual"
-                        },
-                        {
-                            "holds" : "The quality band `swh_karin_qual` falls in",
-                            "name"  : "swh_karin_quality"
-                        }
-                    ]
-                },
-                {
-                    "schema"  : "UnsmoothedSampleSchema",
-                    "codes"   : [],
-                    "columns" : [
-                        {
-                            "holds" :
-                                "Which repeat of SWOT's ground track a row comes from",
-                            "name"  : "cycle_number"
-                        },
-                        {
-                            "holds" :
-                                "Which pass a row comes from, a number it keeps every cycle",
-                            "name"  : "pass_number"
-                        },
-                        {
-                            "holds" :
-                                "The surface type a map built from MODIS and GlobCover gives the sample",
-                            "name"  : "ancillary_surface_classification_flag"
-                        },
-                        {
-                            "holds" :
-                                "The composite release identifier naming the processing software and inputs that produced the pass",
-                            "name"  : "crid"
-                        },
-                        {
-                            "holds" :
-                                "The distance in meters from the satellite's nadir track, negative on its left side",
-                            "name"  : "cross_track_distance"
-                        },
-                        {
-                            "holds" :
-                                "The flattening of the ellipsoid every height is measured above",
-                            "name"  : "ellipsoid_flattening"
-                        },
-                        {
-                            "holds" :
-                                "The equatorial radius in meters of the ellipsoid every height is measured above",
-                            "name"  : "ellipsoid_semi_major_axis"
-                        },
-                        {
-                            "holds" :
-                                "The crossover correction in meters, which the product computes and adds to no height",
-                            "name"  : "height_cor_xover"
-                        },
-                        {
-                            "holds" : "The quality of the crossover correction",
-                            "name"  : "height_cor_xover_qual"
-                        },
-                        {
-                            "holds" : "Where the sample sits in degrees north",
-                            "name"  : "latitude"
-                        },
-                        {
-                            "holds" :
-                                "Where the sample sits in degrees east, from -180 to 180",
-                            "name"  : "longitude"
-                        },
-                        {
-                            "holds" :
-                                "The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by the radiometer and for the sea state bias by the product's first correction",
-                            "name"  : "ssh_karin"
-                        },
-                        {
-                            "holds" :
-                                "The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by a weather model and for the sea state bias by the product's second correction",
-                            "name"  : "ssh_karin_2"
-                        },
-                        {
-                            "holds" :
-                                "The bit mask naming what lowered the quality of `ssh_karin_2`",
-                            "name"  : "ssh_karin_2_qual"
-                        },
-                        {
-                            "holds" : "The quality band `ssh_karin_2_qual` falls in",
-                            "name"  : "ssh_karin_2_quality"
-                        },
-                        {
-                            "holds" :
-                                "The bit mask naming what lowered the quality of `ssh_karin`",
-                            "name"  : "ssh_karin_qual"
-                        },
-                        {
-                            "holds" : "The quality band `ssh_karin_qual` falls in",
-                            "name"  : "ssh_karin_quality"
-                        },
-                        {
-                            "holds" :
-                                "The one-sigma random error in meters of either sea surface height",
-                            "name"  : "ssh_karin_uncert"
-                        },
-                        {
-                            "holds" : "The instant the sample was measured at, in UTC",
-                            "name"  : "time"
-                        },
-                        {
-                            "holds" :
-                                "The dynamic atmospheric correction in meters, the sea surface's response to air pressure and wind",
-                            "name"  : "dac"
-                        },
-                        {
-                            "holds" :
-                                "The distance in meters along the surface to the nearest coast",
-                            "name"  : "distance_to_coast"
-                        },
-                        {
-                            "holds" : "The coherent internal tide in meters",
-                            "name"  : "internal_tide_hret"
-                        },
-                        {
-                            "holds" :
-                                "The load tide in meters, whose short-period part `ocean_tide_fes` already includes",
-                            "name"  : "load_tide_fes"
-                        },
-                        {
-                            "holds" :
-                                "The mean sea surface in meters above the ellipsoid",
-                            "name"  : "mean_sea_surface_cnescls"
-                        },
-                        {
-                            "holds" :
-                                "The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide",
-                            "name"  : "ocean_tide_fes"
-                        },
-                        {
-                            "holds" :
-                                "The long-period tide in meters that the equilibrium tide leaves out",
-                            "name"  : "ocean_tide_non_eq"
-                        },
-                        {"holds": "The pole tide in meters", "name": "pole_tide"},
-                        {
-                            "holds" : "The solid Earth tide in meters",
-                            "name"  : "solid_earth_tide"
-                        },
-                        {
-                            "holds" :
-                                "The sea surface height anomaly in meters, `ssh_karin_2` less the mean sea surface and every correction the product applies",
-                            "name"  : "ssha_karin_2"
-                        },
-                        {
-                            "holds" :
-                                "The bit mask naming what lowered the quality of `ssha_karin_2`",
-                            "name"  : "ssha_karin_2_qual"
-                        },
-                        {
-                            "holds" : "The quality band `ssha_karin_2_qual` falls in",
-                            "name"  : "ssha_karin_2_quality"
-                        }
-                    ]
-                },
-                {
-                    "schema"  : "AvisoSampleSchema",
-                    "codes"   : [],
-                    "columns" : [
-                        {
-                            "holds" :
-                                "Which repeat of SWOT's ground track a row comes from",
-                            "name"  : "cycle_number"
-                        },
-                        {
-                            "holds" :
-                                "Which pass a row comes from, a number it keeps every cycle",
-                            "name"  : "pass_number"
-                        },
-                        {
-                            "holds" :
-                                "The calibration in meters against the nadir altimeters, already applied to `ssha_unfiltered`, which `ssha_unfiltered - calibration` undoes",
-                            "name"  : "calibration"
-                        },
-                        {
-                            "holds" :
-                                "The distance in kilometers from the satellite's nadir track, negative on its left side",
-                            "name"  : "cross_track_distance"
-                        },
-                        {
-                            "holds" :
-                                "The dynamic atmospheric correction in meters, already removed from `ssha_unfiltered`",
-                            "name"  : "dac"
-                        },
-                        {
-                            "holds" :
-                                "The coherent internal tide in meters, already removed",
-                            "name"  : "internal_tide"
-                        },
-                        {
-                            "holds" : "Where the sample sits in degrees north",
-                            "name"  : "latitude"
-                        },
-                        {
-                            "holds" :
-                                "Where the sample sits in degrees east, from -180 to 180",
-                            "name"  : "longitude"
-                        },
-                        {
-                            "holds" :
-                                "The mean sea surface in meters above the ellipsoid",
-                            "name"  : "mss"
-                        },
-                        {
-                            "holds" :
-                                "The geocentric ocean tide in meters, the ocean tide and its load tide summed, already removed",
-                            "name"  : "ocean_tide"
-                        },
-                        {
-                            "holds" :
-                                "The version of the Level 3 product the pass was read from",
-                            "name"  : "product_version"
-                        },
-                        {
-                            "holds" :
-                                "The name the product gives the sample's quality value",
-                            "name"  : "quality_flag"
-                        },
-                        {
-                            "holds" :
-                                "The sea surface height anomaly in meters, calibrated and edited and with every correction applied",
-                            "name"  : "ssha_unfiltered"
-                        },
-                        {
-                            "holds" : "The instant the sample was measured at, in UTC",
-                            "name"  : "time"
-                        }
-                    ]
-                }
-            ]
+            "tables": [{
+                "schema"  : "SampleSchema",
+                "codes"   : [],
+                "columns" : [
+                    {
+                        "holds": "Which repeat of SWOT's ground track a row comes from",
+                        "name": "cycle_number"
+                    },
+                    {
+                        "holds" :
+                            "Which pass a row comes from, a number it keeps every cycle",
+                        "name"  : "pass_number"
+                    },
+                    {
+                        "holds" :
+                            "The surface type a map built from MODIS and GlobCover gives the sample",
+                        "name"  : "ancillary_surface_classification_flag"
+                    },
+                    {
+                        "holds" :
+                            "The calibration in meters against the nadir altimeters, already applied to `ssha_unfiltered`, which `ssha_unfiltered - calibration` undoes",
+                        "name"  : "calibration"
+                    },
+                    {
+                        "holds" :
+                            "The composite release identifier naming the processing software and inputs that produced the pass",
+                        "name"  : "crid"
+                    },
+                    {
+                        "holds" :
+                            "The distance in meters from the satellite's nadir track, negative on its left side",
+                        "name"  : "cross_track_distance"
+                    },
+                    {
+                        "holds" :
+                            "The dynamic atmospheric correction in meters, the sea surface's response to air pressure and wind, already removed from `ssha_unfiltered`",
+                        "name"  : "dac"
+                    },
+                    {
+                        "holds" :
+                            "The distance in meters along the surface to the nearest coast",
+                        "name"  : "distance_to_coast"
+                    },
+                    {
+                        "holds" :
+                            "The file of its level the sample was read from, spelled as the file's own name spells it",
+                        "name"  : "file"
+                    },
+                    {
+                        "holds" :
+                            "The crossover correction in meters, which the product computes and adds to no height",
+                        "name"  : "height_cor_xover"
+                    },
+                    {
+                        "holds" :
+                            "The coherent internal tide in meters, already removed from `ssha_unfiltered`",
+                        "name"  : "internal_tide"
+                    },
+                    {
+                        "holds" : "Where the sample sits in degrees north",
+                        "name"  : "latitude"
+                    },
+                    {
+                        "holds" : "The level of SWOT product the sample was read from",
+                        "name"  : "level"
+                    },
+                    {
+                        "holds" :
+                            "The load tide in meters, whose short-period part `ocean_tide_fes` already includes",
+                        "name"  : "load_tide_fes"
+                    },
+                    {
+                        "holds" :
+                            "Where the sample sits in degrees east, from -180 to 180",
+                        "name"  : "longitude"
+                    },
+                    {
+                        "holds" : "The mean sea surface in meters above the ellipsoid",
+                        "name"  : "mean_sea_surface_cnescls"
+                    },
+                    {
+                        "holds" : "The mean sea surface in meters above the ellipsoid",
+                        "name"  : "mss"
+                    },
+                    {
+                        "holds" :
+                            "The geocentric ocean tide in meters, the ocean tide and its load tide summed, already removed from `ssha_unfiltered`",
+                        "name"  : "ocean_tide"
+                    },
+                    {
+                        "holds" :
+                            "The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide",
+                        "name"  : "ocean_tide_fes"
+                    },
+                    {"holds": "The pole tide in meters", "name": "pole_tide"},
+                    {
+                        "holds" :
+                            "The version of the Level 3 product the pass was read from",
+                        "name"  : "product_version"
+                    },
+                    {
+                        "holds" :
+                            "The name the product gives the sample's quality value",
+                        "name"  : "quality_flag"
+                    },
+                    {
+                        "holds" : "The solid Earth tide in meters",
+                        "name"  : "solid_earth_tide"
+                    },
+                    {
+                        "holds" :
+                            "The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by the radiometer and for the sea state bias by the product's first correction",
+                        "name"  : "ssh_karin"
+                    },
+                    {
+                        "holds" :
+                            "The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by a weather model and for the sea state bias by the product's second correction",
+                        "name"  : "ssh_karin_2"
+                    },
+                    {
+                        "holds" : "The quality band `ssh_karin_2_qual` falls in",
+                        "name"  : "ssh_karin_2_quality"
+                    },
+                    {
+                        "holds" : "The quality band `ssh_karin_qual` falls in",
+                        "name"  : "ssh_karin_quality"
+                    },
+                    {
+                        "holds" :
+                            "The one-sigma random error in meters of either sea surface height",
+                        "name"  : "ssh_karin_uncert"
+                    },
+                    {
+                        "holds" :
+                            "The sea surface height anomaly in meters, calibrated and edited and with every correction applied",
+                        "name"  : "ssha_unfiltered"
+                    },
+                    {
+                        "holds" : "The instant the sample was measured at, in UTC",
+                        "name"  : "time"
+                    }
+                ]
+            }]
         },
         {
             "held":

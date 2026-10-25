@@ -41,6 +41,7 @@ from tidemark.pipeline.config    import Level, Variant
 from tidemark.storage.releases   import Pack, Seeded
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
+from tidemark.swot.samples       import Samples
 from tidemark.swot.schemas       import Listing, Subset
 
 ASKED_FROM = 1
@@ -635,8 +636,8 @@ def swot(
 ) -> int:
     """
     Fetches every SWOT pass within reach of a gauge in the station catalog
-    at each level named, keeping the part of each pass within reach and
-    writing one table of each file's samples beside its passes.
+    at each level named, keeping the part of each pass within reach, and
+    brings the samples table up to date with every part each file holds.
 
     For `l2`, it lists every pass of the collection the settings name
     through NASA Earthdata, from the first the collection holds to the
@@ -682,10 +683,10 @@ def swot(
 
     Closes each file it fetched on the folder it fetched into beside the
     time the command has taken, over a ledger counting the passes it listed,
-    fetched, kept, and found empty, and the samples it wrote. The fetch
-    then closes on the page that explains the passes and, for `l2`, the task
-    that rebuilds the pass schedule from them, and prints a failure line and
-    exits 1 when:
+    fetched, kept, and found empty, and the samples the table holds of the
+    file. The fetch then closes on the page that explains the passes and,
+    for `l2`, the task that rebuilds the pass schedule from them, and prints
+    a failure line and exits 1 when:
 
     - A file provider syncs `data/`
     - Earthdata lists no Level 2 pass on the box around every gauge's
@@ -696,14 +697,13 @@ def swot(
     - A Level 2 pass has to be fetched, no login is saved, and no terminal
       is attached to type one at, or Earthdata rejects the login
     - A Level 3 pass has to be fetched and no AVISO+ login is saved
-    - A pass fails to fetch, after its file's table is written from the
-      rest
+    - A pass fails to fetch, after the table takes the samples of the rest
 
     An answer of no at the prompt fetches nothing and exits 0.
 
     Examples:
-        Fetch every Level 2 pass within reach of a gauge, beside the table
-        of their samples:
+        Fetch every Level 2 pass within reach of a gauge and keep their
+        samples:
 
         ```bash
         mise run data:fetch:swot
@@ -767,9 +767,13 @@ def swot(
     if (code := declined(planned, shown, yes)) is not None:
         return code
 
+    table = Samples.over()
+
     with pool() as cores:
         failed = [
-            failure for plan in planned if (failure := plan.fetched(cores, shown))
+            failure
+            for plan in planned
+            if (failure := plan.fetched(cores, shown, table))
         ]
 
     if any(plan.subset.passes for plan in planned):
