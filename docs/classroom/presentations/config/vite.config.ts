@@ -71,7 +71,7 @@ function listed(root: string): Plugin {
 const { host, repository } = projectFacts(import.meta.url)
 
 export default defineConfig({
-  base     : '../',
+  base     : './',
   build    : { emptyOutDir: true, reportCompressedSize: false },
   cacheDir : paths.cacheDir(import.meta.url, 'vite'),
   plugins  : [...layered(ENTRY), stylesheets(), listed(paths.repoRoot(import.meta.url))],

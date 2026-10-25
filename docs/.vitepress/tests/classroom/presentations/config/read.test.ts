@@ -1,7 +1,7 @@
 import path from 'node:path'
 
-import type { Plugin }              from 'vite'
-import { describe, expect, it, vi } from 'vitest'
+import { type Plugin, resolveConfig } from 'vite'
+import { describe, expect, it, vi }   from 'vitest'
 
 import config from '../../../../../classroom/presentations/config/vite.config.ts'
 
@@ -21,5 +21,12 @@ describe('the list of what a build read', () => {
       'docs/classroom/presentations/config/vite.config.ts',
       'docs/classroom/presentations/styles/1.0/slides/closing.css'
     ]))
+  })
+})
+
+describe('the page a build writes', () => {
+  it('links every file the build writes from the page’s own folder', async () => {
+    const { base } = await resolveConfig({ base: config.base, configFile: false, logLevel: 'silent' }, 'build')
+    expect(base).toBe('./')
   })
 })
