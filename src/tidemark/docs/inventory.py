@@ -13,6 +13,7 @@ from typing          import Self
 from tidemark.citations.reports import Reports
 from tidemark.citations.schemas import Bibliography
 from tidemark.cli               import app
+from tidemark.docs.captions     import Caption
 from tidemark.docs.commands     import Commands
 from tidemark.docs.holdings     import Holdings
 from tidemark.docs.outputs      import Document, Footnotes, Layout, Noted, Output, Region
@@ -54,26 +55,28 @@ class Outputs(RootModel[list[Output]]):
         marks first, then every JSON file written by hand, ending on the
         footnotes of every Markdown file git tracks. The footnotes come
         last because they read each page after its regions are written, so
-        a region that cites a study gets its definition in the same run. The
-        command page and the file the site's panel reads share one reading
-        of the command, taken by the first output that needs it.
+        a region that cites an entry, as a caption does, gets its definition
+        in the same run. The command page and the file the site's panel
+        reads share one reading of the command, taken by the first output
+        that needs it.
 
         Args:
             tree: The checkout the task page reads its listing through and
                   the pins are read from, where the caller already holds
                   one.
         """
-        holdings = Holdings.shipped()
-        identity = Identity()
-        marks    = Marks()
-        pins     = Pins.read(tree)
-        records  = Records.documented()
-        tasks    = Tasks(tree=tree)
-        values   = Values.shipped()
-        catalog  = cache(Catalog.shipped)
-        commands = cache(lambda: Commands.read(app, tasks.invocations(app)))
-        schedule = cache(Schedule.shipped)
-        rendered = [
+        bibliography = Bibliography.shipped()
+        holdings     = Holdings.shipped()
+        identity     = Identity()
+        marks        = Marks()
+        pins         = Pins.read(tree)
+        records      = Records.documented()
+        tasks        = Tasks(tree=tree)
+        values       = Values.shipped()
+        catalog      = cache(Catalog.shipped)
+        commands     = cache(lambda: Commands.read(app, tasks.invocations(app)))
+        schedule     = cache(Schedule.shipped)
+        rendered     = [
             *(
                 Document(
                     name     = Path(path).stem,
@@ -165,7 +168,7 @@ class Outputs(RootModel[list[Output]]):
             Document.json(
                 name  = "studies",
                 page  = RENDERED / "studies.json",
-                value = lambda: Bibliography.shipped().listed
+                value = lambda: bibliography.listed
             ),
             Document.json(
                 name  = "subcommands",
@@ -236,12 +239,13 @@ class Outputs(RootModel[list[Output]]):
                 page     = Path("docs/pages/data/stations.md"),
                 rendered = lambda: catalog().vendors
             ),
-            *tasks.regions()
+            *tasks.regions(),
+            *(*caption.regions(bibliography) for caption in Caption.committed())
         ]
         return cls(
             [
                 *rendered,
                 *Layout.tracked(rendered),
-                *Footnotes.tracked(Bibliography.shipped())
+                *Footnotes.tracked(bibliography)
             ]
         )

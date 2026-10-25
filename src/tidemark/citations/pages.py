@@ -1,10 +1,11 @@
 """
-Holds `Page`, one Markdown file parsed the way the site parses a page. It
-finds each study the file cites and each footnote definition it carries,
-and rebuilds the file's text with the definition of every cited study taken
-from `docs/references.bib`. The task behind `docs:render` runs it over every
-tracked Markdown file, so a contributor types only the footnote marker, such
-as `[^lichtman2025]`, and the task writes its definition.
+Holds `Page`, one Markdown file parsed the way the site parses a page.
+It finds each entry the file cites, a study or a data product, and each
+footnote definition it carries, and rebuilds the file's text with the
+definition of every cited entry taken from `docs/references.bib`. The
+task behind `docs:render` runs it over every tracked Markdown file, so a
+contributor types only the footnote marker, such as `[^lichtman2025]`, and
+the task writes its definition.
 """
 
 from difflib           import SequenceMatcher
@@ -16,14 +17,14 @@ from more_itertools           import unique_everseen
 from pydantic                 import BaseModel
 from re import fullmatch
 
-from tidemark.citations.schemas import Bibliography, Study
+from tidemark.citations.schemas import Bibliography, Cited
 
 
 class Mismatch(BaseModel, extra="forbid", frozen=True):
     """
     One line, counted from one, where a page differs from the form
-    `Page.cited` writes it in. It names the study whose definition differs
-    there, or no study where only the blank lines around the definitions
+    `Page.cited` writes it in. It names the entry whose definition differs
+    there, or no entry where only the blank lines around the definitions
     differ.
     """
 
@@ -48,7 +49,7 @@ class Mismatch(BaseModel, extra="forbid", frozen=True):
 class Page(BaseModel, extra="forbid", frozen=True):
     """
     One Markdown file's text, where a footnote whose label takes the form
-    of a study's key cites that study, and a footnote under any other label
+    of an entry's key cites that entry, and a footnote under any other label
     stays as the file writes it.
     """
 
@@ -57,7 +58,8 @@ class Page(BaseModel, extra="forbid", frozen=True):
     @cached_property
     def citations(self) -> list[tuple[int, str]]:
         """
-        Finds every marker citing a study, in the order a reader meets them.
+        Finds every marker citing an entry, in the order a reader meets
+        them.
 
         Returns:
             Each marker's key beside the first line, counted from one, of the
@@ -73,7 +75,7 @@ class Page(BaseModel, extra="forbid", frozen=True):
     @cached_property
     def definitions(self) -> dict[int, str]:
         """
-        Finds every line a definition of a study spans, including the blank
+        Finds every line a definition of an entry spans, including the blank
         lines the parser reads as part of it.
 
         Returns:
@@ -119,10 +121,10 @@ class Page(BaseModel, extra="forbid", frozen=True):
 
     def cited(self, bibliography: Bibliography) -> str:
         """
-        Rebuilds the page's text with every definition of a study removed,
-        then sets the definition of each study it cites at its end, in the
+        Rebuilds the page's text with every definition of an entry removed,
+        then sets the definition of each entry it cites at its end, in the
         order the page first cites each one, as `Bibliography.cite` writes
-        them. A page that cites no study and defines none is returned as
+        them. A page that cites no entry and defines none is returned as
         it stands.
 
         Raises:
@@ -132,7 +134,7 @@ class Page(BaseModel, extra="forbid", frozen=True):
         if unknown := [
             f"line {line}: {key} names no entry in {bibliography.file}"
             for line, key in self.citations
-            if key not in bibliography.studies
+            if key not in bibliography.entries
         ]:
             raise ValueError("\n".join(unknown))
 
@@ -151,12 +153,12 @@ class Page(BaseModel, extra="forbid", frozen=True):
         Compares the page with the form `cited` writes it in, line by line.
 
         Returns:
-            One mismatch per study whose definition differs, is missing, or
+            One mismatch per entry whose definition differs, is missing, or
             is out of place. A definition the page holds is reported at its
             own line, and one the page lacks at the line it would be written
             ahead of, or at the page's last line where it belongs past the
             end. A change to the blank lines around the definitions alone
-            yields one mismatch naming no study, since a blank line never
+            yields one mismatch naming no entry, since a blank line never
             names the definition it follows.
         """
         written  = Page(text=self.cited(bibliography))
@@ -195,7 +197,7 @@ class Page(BaseModel, extra="forbid", frozen=True):
     @staticmethod
     def keyed(token: Token) -> bool:
         """
-        Tells whether a footnote token's label takes the form of a study's
+        Tells whether a footnote token's label takes the form of an entry's
         key.
         """
-        return fullmatch(Study.form, token.meta.get("label", "")) is not None
+        return fullmatch(Cited.form, token.meta.get("label", "")) is not None

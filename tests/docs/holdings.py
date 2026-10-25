@@ -6,7 +6,9 @@ the document the site's drawings read, and the anchor each section's heading
 takes.
 """
 
-from pytest import fixture, mark, param
+from pathlib import Path
+from pytest  import fixture, mark, param
+from re      import MULTILINE, escape, search
 
 from tidemark.docs.holdings    import Holding, Holdings, Kept, anchored
 from tidemark.docs.outputs     import Region, Table
@@ -114,23 +116,25 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
             "Ships with the clone in `src/tidemark/gauges/`, rebuilt by "
             f"[`mise run data:catalog`]({TASKS}), and "
             f"[`mise run data:catalog -- --check`]({TASKS}) compares it with the "
-            "NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard",
+            "NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], and the Hohonu "
+            "dashboard[^hohonu2026]",
             "Ships with the clone in `src/tidemark/gauges/`, and its check compares it "
             "with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard",
             id = "shipped"
         ),
         param(
             "series",
-            "Fetched into `data/gauges/` from the NERACOOS ERDDAP and NOAA CO-OPS by "
-            f"[`mise run data:fetch:gauges`]({TASKS})",
+            "Fetched into `data/gauges/` from the NERACOOS ERDDAP[^gmri2026] and NOAA "
+            f"CO-OPS[^coops2026] by [`mise run data:fetch:gauges`]({TASKS})",
             "Fetched into `data/gauges/` from the NERACOOS ERDDAP and NOAA CO-OPS",
             id = "fetched"
         ),
         param(
             "passes",
-            f"Fetched into `data/swot/` from PO.DAAC by [`mise run data:fetch:swot`]"
-            f"({TASKS}), with a free NASA Earthdata login, which "
-            f"[`mise run data:login:earthdata`]({TASKS}) saves, and from AVISO by "
+            "Fetched into `data/swot/` from PO.DAAC[^swot2025] by "
+            f"[`mise run data:fetch:swot`]({TASKS}), with a free NASA Earthdata login, "
+            f"which [`mise run data:login:earthdata`]({TASKS}) saves, and from "
+            "AVISO[^aviso2024] by "
             f"[`mise run data:fetch:swot l3`]({TASKS}), with a free AVISO+ login, "
             f"which [`mise run data:login:aviso`]({TASKS}) saves",
             "Fetched into `data/swot/` from PO.DAAC, with a free NASA Earthdata login, "
@@ -158,8 +162,9 @@ def test_each_kind_of_data_says_how_a_clone_holds_it(held: str, key: str, said: 
     a rebuild where it is computed from another kind, and a kind a fetch
     writes names its directory, then each service beside the fetch that
     reads it and any login that fetch needs, each command linked to the
-    group of the tasks page listing it, and each sentence set above those
-    commands leaving them out.
+    group of the tasks page listing it and each service beside the marker
+    citing its entry, and each sentence set above those commands leaving the
+    commands and the markers out.
     """
     assert (
         SHIPPED.held(holding(key)),
@@ -482,6 +487,62 @@ def test_the_document_sets_out_the_codes_only_a_table_with_flag_columns_holds(
         }
         for flag in (sorted(QartodFlag) if model is SeriesSchema else [])
     ]
+
+
+@mark.parametrize(
+    "table",
+    [
+        param(table, id=table["anchor"])
+        for one in SHIPPED.holdings
+        for table in one.indexed([join["name"] for join in SHIPPED.joins])
+    ]
+)
+def test_the_index_names_each_table_by_a_heading_its_page_carries(table: dict):
+    """
+    Asserts that each table the index of the tables sets out is named as a
+    heading on the page setting it out writes it, in code where it names a
+    file, under the anchor the site gives that heading.
+    """
+    written = f"`{table['title']}`" if table["code"] else table["title"]
+    page    = (Path("docs/pages") / table["page"]).read_text(encoding="utf-8")
+
+    assert (
+        search(rf"^#{{2,4}} {escape(written)}$", page, MULTILINE) is not None,
+        table["anchor"]
+    ) == (True, anchored(table["title"]))
+
+
+@mark.parametrize(
+    ("anchor", "columns", "keys"),
+    [
+        param(
+            "looks-parquet",
+            5,
+            ["station", "cycle_number", "pass_number"],
+            id = "looks"
+        ),
+        param("the-station-table", 23, ["station"], id="station-table"),
+        param("means-parquet", 2, [], id="means")
+    ]
+)
+def test_the_index_counts_each_tables_columns_and_names_the_shared_keys_it_holds(
+    anchor  : str,
+    columns : int,
+    keys    : list[str]
+):
+    """
+    Asserts that the index of the tables gives a table the count of its
+    columns and each column the tables join on that it holds, in the order
+    of the joins, and none where it holds no such column.
+    """
+    [table] = [
+        table
+        for one in SHIPPED.holdings
+        for table in one.indexed([join["name"] for join in SHIPPED.joins])
+        if table["anchor"] == anchor
+    ]
+
+    assert (table["columns"], table["keys"]) == (columns, keys)
 
 
 @mark.parametrize("held", KINDS)

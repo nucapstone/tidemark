@@ -11,11 +11,13 @@ import { Team }         from '../front/team/team.ts'
 import * as ways        from '../network/ways.ts'
 
 /**
- * Where a drawing is drawn, meaning the page it closes and the words of the
- * section it wraps, each absent where it has none.
+ * Where a drawing is drawn, meaning the page it closes, what it is of where
+ * one drawing stands in several sections, and the words of the section it
+ * wraps, each absent where it has none.
  */
 export interface Placed {
   at?    : string
+  of?    : string
   words? : () => VNode[]
 }
 
@@ -60,6 +62,15 @@ const FetchLanes = defineAsyncComponent(async () => (await import('../gauges/lan
  * overview, the one page that sets it.
  */
 const DataKey = defineAsyncComponent(async () => (await import('../tables/keyed.ts')).DataKey)
+/**
+ * The plate opening the section that sets out one table, loaded only on the
+ * pages that set out the tables.
+ */
+const TablePlate = defineAsyncComponent(async () => (await import('../tables/plate.ts')).TablePlate)
+/**
+ * The rail of the pass schedule's tables, loaded only on the schedule page.
+ */
+const TableRail = defineAsyncComponent(async () => (await import('../tables/rail.ts')).TableRail)
 /**
  * The scale of the codes a QARTOD column holds, loaded only on the gauge
  * series page, since it carries the manual's definition of every code.
@@ -127,7 +138,9 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   lanes           : ({ words }) => h(FetchLanes, null, { default: words }),
   palette         : ({ words }) => h(Palette, null, { default: words }),
   pass            : () => h(PassHeights),
+  plate           : ({ of }) => h(TablePlate, { of: of! }),
   promises        : () => h(TablePromises),
+  rail            : ({ words }) => h(TableRail, null, { default: words }),
   'first-soundings' : () => h(loaded.FirstSoundings),
   ring            : ({ words }) => h(RingMap, null, { default: words }),
   roles           : ({ words }) => h(Roles, null, { default: words }),

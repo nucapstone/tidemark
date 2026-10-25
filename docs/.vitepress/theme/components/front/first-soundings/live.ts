@@ -85,7 +85,7 @@ export const LIVE: Readonly<Record<SoundedSlug, Live>> = {
     },
     view : (opener, _, hold) => captioned('tm-soundings-catalog', h(CompactCatalog, {
       onHeld: ({ gauge, place }: compact.HeldGauge) => {
-        hold(leading(opener, `?gauge=${gauge}#the-columns`, `with ${place} held`))
+        hold(leading(opener, `?gauge=${gauge}#the-station-table`, `with ${place} held`))
       }
     }), 'Each dot is a tide gauge, in the hue of what the column holds there.')
   },

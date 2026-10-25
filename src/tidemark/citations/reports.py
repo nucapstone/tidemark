@@ -84,7 +84,7 @@ class Reports(BaseModel, extra="forbid", frozen=True):
             study = studies[figure.key]
             return figure.model_dump() | {
                 "authors" : study.authors,
-                "surname" : study.surnames[0],
+                "surname" : study.names[0],
                 "year"    : study.year
             }
 

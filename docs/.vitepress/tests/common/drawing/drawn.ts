@@ -16,9 +16,9 @@ interface Committed {
  * every suite that reads one.
  */
 export const COMMITTED: Readonly<Record<string, Committed>> = Object.fromEntries(await Promise.all(
-  Object.entries(FIGURES).map(async ([name, draw]) => {
+  Object.entries(FIGURES).map(async ([name, { cites, draw }]) => {
     const drawing = draw()
-    return [name, { drawing, file: await standalone(drawing) }] as const
+    return [name, { drawing, file: await standalone(drawing, cites) }] as const
   })
 ))
 /**

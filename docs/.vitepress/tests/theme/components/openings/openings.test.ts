@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick }                 from 'vue'
 
 const site = vi.hoisted((): Site => ({ frontmatter: {}, sidebar: {} }))
+/**
+ * The tables the Data pages set out, read where the mocked page and a plate
+ * need one.
+ */
+const { TABLES } = await import('../../../../lib/shared/data/holdings.ts')
 
 /**
  * VitePress resolves this against the site's own base only inside a build, and
@@ -13,6 +18,7 @@ vi.mock('vitepress', async original => ({
   ...await original<object>(),
   useData  : () => ({
     frontmatter : { value: site.frontmatter },
+    page        : { value: { relativePath: TABLES.at(-1)!.page } },
     theme       : { value: { sidebar: site.sidebar } }
   }),
   withBase : (path: string) => `/under${path}`
@@ -30,7 +36,7 @@ Object.assign(site, await built())
 // The figure of a fresh clone reads the overview's own frontmatter, which the front page's lacks.
 Object.assign(site.frontmatter, overview)
 
-const drawn = (named: string): VueWrapper => mount({ render: () => opening(named) })
+const drawn = (named: string): VueWrapper => mount({ render: () => opening(named, { of: TABLES[0]!.anchor }) })
 
 describe('a page that opens on a drawing', () => {
   // The graph loads its own chunk, so the page it opens is drawn once that import settles.

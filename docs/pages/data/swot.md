@@ -4,7 +4,7 @@ Each time the Surface Water and Ocean Topography (*SWOT*) satellite passes over 
 
 ## The Passes Kept
 
-The passes come from PO.DAAC's [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://doi.org/10.5067/SWOT-SSH-D) product, Version D, and the fetch reads two of the four files the archive publishes for each pass. The Expert file, on a 2 km grid, carries every variable of the Basic and WindWave files beside the terms of each correction, whereas the Unsmoothed file, on a grid of about 250 meters, keeps the heights KaRIn measures before they are smoothed onto the coarser grid. Beside them, the fetch reads AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product, which AVISO [builds from the same Level 2 heights](#level-3-s-differences).
+The passes come from PO.DAAC's [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://doi.org/10.5067/SWOT-SSH-D) product, Version D[^swot2025], and the fetch reads two of the four files the archive publishes for each pass. The Expert file, on a 2 km grid, carries every variable of the Basic and WindWave files beside the terms of each correction, whereas the Unsmoothed file, on a grid of about 250 meters, keeps the heights KaRIn measures before they are smoothed onto the coarser grid. Beside them, the fetch reads AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product, which AVISO [builds from the same Level 2 heights](#level-3-s-differences).
 
 The Expert file takes every pass, from the first the archive holds to the newest, whose footprint crosses a box drawn around the 50 km reach of every gauge in the [station catalog](stations.md), a retired gauge included, so a retirement never changes which passes are kept. That reach is the [setting](../methods/graph.md#every-setting-declared-once) `reach-m`, and the two products on the 250 meter grid keep their samples within the same 50 km under `unsmoothed-reach-m`, both chosen from the radii [The Moving Water](../studies/water.md#its-measured-size) reports. That grid holds 64 times as many samples as the 2 km one over the same water, so a 50 km reach keeps about 211,000 Unsmoothed samples of a pass on cycle 52 and a table of more than 100 million rows over the mission, which the fetch [writes one pass at a time](#fetching-the-passes). The search radius `radius-m` can be no wider than either reach.
 
@@ -31,8 +31,9 @@ A pass is half an orbit, running from the far south of the satellite's track to 
 
 ### Finding the Window
 
-- The lines crossing the box and the pixels within reach are found once per track, meaning one pass number on one orbit, from the latitude and longitude of every pixel on every line of one pass along it, since a swath crosses the box's edges at a slant. Every pass along a track crosses the box on the same lines, because the product samples each pass on a geographically fixed grid bounded by the reference orbit's track, as the handbook describes.
-- The Unsmoothed file's grid is not fixed, since JPL D-56407 ties it to KaRIn's timing and the spacecraft's ephemeris, which vary from pass to pass, and leaves out the gaps at a granule's ends, so the line crossing one place shifts from cycle to cycle, by a few lines on most tracks and by 247 lines, about 62 km, between cycles 52 and 53 of pass 285. Its window is therefore found for each pass, from the latitude and longitude of every eighth pixel on every eighth line, 2 km apart as on the coarser grid, reaching one stride of eight before the first line and pixel within 52 km of a gauge and one past the last, so no sample within reach falls between two positions read.
+- The lines crossing the box and the pixels within reach are found once per track, meaning one pass number on one orbit, from one pass along it, first from the latitude and longitude of the middle pixel of every line and then from those of every pixel on the run of lines the middle pixel finds, since a swath crosses the box's edges at a slant. Every pass along a track crosses the box on the same lines, because the product samples each pass on a geographically fixed grid bounded by the reference orbit's track, as the handbook describes.
+- The Unsmoothed file's grid is not fixed, since JPL D-56407 ties it to KaRIn's timing and the spacecraft's ephemeris, which vary from pass to pass, and leaves out the gaps at a granule's ends, so the line crossing one place shifts from cycle to cycle, by a few lines on most tracks and by 247 lines, about 62 km, between cycles 52 and 53 of pass 285. Its window is therefore found for each pass, from the latitude and longitude of the middle pixel of each half swath on every eighth line, and then of every eighth pixel on the run of lines that pixel finds, 2 km apart as on the coarser grid, reaching one stride of eight before the first line and pixel within 52 km of a gauge and one past the last, so no sample within reach falls between two positions read.
+- A line joins that run wherever its middle pixel lies within the reach widened by those 2 km and by 75 km, the widest `cross_track_distance` JPL D-56407 declares valid, which reaches past the 70 km either side of the reference track the 2 km grid spans and the roughly 64 km from nadir each Unsmoothed half swath reaches, so the run holds every line the positions across the whole pass would find. The positions read to find an Unsmoothed window then come to about 0.2 MB a pass, against about 2.3 MB across the whole pass.
 - An Unsmoothed window holds only the lines with a sample within reach, whereas an Expert part keeps every line crossing the box, since the pass schedule reads the nadir track across the whole box from the Expert file. The Unsmoothed file holds each half swath in its own group, `left` and `right`, and a request slices each group's lines and pixels before naming any variable, the one order the service accepts.
 
 ### The Parts on Disk
@@ -45,7 +46,7 @@ A pass is half an orbit, running from the far south of the satellite's track to 
 
 ## Fetching the Passes
 
-[`mise run data:fetch:swot`](../reproduce/tasks.md#data) lists the Expert and then the Unsmoothed passes through [NASA Earthdata](https://search.earthdata.nasa.gov/), requests each pass the directory lacks from the OPeNDAP service, every pass at once, checks or cuts each on its own processor core as it lands, and then writes each file's samples table beside its passes. It reads each pass into its own file under `.partial` and streams those files in the order of their names into `samples.parquet`, so no process holds more than one pass's samples in memory, which held the 111 million Unsmoothed samples within 50 km of the parts of a 10 km fetch to 2 GB of memory. `mise run data:fetch:swot l3` fetches the [Level 3 passes](#fetching-level-3-passes) alone, and `mise run data:fetch:swot l2 l3` fetches all three in that order.
+[`mise run data:fetch:swot`](../reproduce/tasks.md#data) lists the Expert and the Unsmoothed passes through [NASA Earthdata](https://search.earthdata.nasa.gov/), requests each pass either directory lacks from the OPeNDAP service, every pass of both files at once, checks or cuts each on its own processor core as it lands, and then writes each file's samples table beside its passes, the Expert table first, since each Unsmoothed sample takes its corrections from the Expert parts. It reads each pass into its own file under `.partial` and streams those files in the order of their names into `samples.parquet`, so no process holds more than one pass's samples in memory, which held the 111 million Unsmoothed samples within 50 km of the parts of a 10 km fetch to 2 GB of memory. `mise run data:fetch:swot l3` fetches the [Level 3 passes](#fetching-level-3-passes) alone, and `mise run data:fetch:swot l2 l3` fetches all three at once, under one bar counting every pass, and writes the Level 3 table last.
 
 The fetch logs in from any of the three places [Save the Earthdata Login](../reproduce/clone.md#save-the-earthdata-login) names. Each request goes through its thread's session, which sends the login's token as a bearer token and keeps the cookies the service sets once it has checked the token, and the OPeNDAP service accepts that token without a redirect, as OPeNDAP's guide to [authenticating with an Earthdata Login token](https://opendap.github.io/documentation/tutorials/ClientAuthenticationWithEDLTokens.html) sets out.
 
@@ -63,7 +64,7 @@ Each weekly release carries one tar of each file's directory, the two Level 2 fi
 
 ### Fetching Level 3 Passes
 
-AVISO serves the Level 3 product from its [THREDDS server](https://tds-odatis.aviso.altimetry.fr/thredds/catalog/dataset-l3-swot-karin-nadir-validated/l3_lr_ssh/v3_0/catalog.html), whose catalog lists every file without a login, and `mise run data:fetch:swot l3` lists from it every pass of the 21-day orbit on a track whose swath covers a gauge in [The Pass Schedule](../methods/schedule.md). Where the catalog holds a pass under `forward` as well as `reproc`, the fetch takes the `reproc` file, since the handbook calibrates the reprocessed file from the delayed-time nadir products. It reads each pass's description from the server's DAP2 service, then, in one request, the position of every eighth pixel on every eighth line, the [2 km stride](#finding-the-window) a Level 2 Unsmoothed window reads, and in a second every variable the table reads on the lines and pixels within reach of a gauge, reaching one stride past the positions within reach widened by 2 km, so no sample within reach is left out.
+AVISO serves the Level 3 product from its [THREDDS server](https://tds-odatis.aviso.altimetry.fr/thredds/catalog/dataset-l3-swot-karin-nadir-validated/l3_lr_ssh/v3_0/catalog.html), whose catalog lists every file without a login, and `mise run data:fetch:swot l3` lists from it every pass of the 21-day orbit on a track whose swath covers a gauge in [The Pass Schedule](../methods/schedule.md), reading the catalog of every cycle at once. Where the catalog holds a pass under `forward` as well as `reproc`, the fetch takes the `reproc` file, since the handbook calibrates the reprocessed file from the delayed-time nadir products. It reads each pass's description from the server's DAP2 service, then the position of the middle pixel on every eighth line, and of every eighth pixel on the run of lines that pixel finds, the [2 km stride](#finding-the-window) a Level 2 Unsmoothed window reads, and in a last request every variable the table reads on the lines and pixels within reach of a gauge, reaching one stride past the positions within reach widened by 2 km, so no sample within reach is left out.
 
 - The server delivers in proportion to the requests in flight, from 0.23 MB a second for one to 7.7 MB for 64, so the fetch requests every pass at once unless an option of [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) caps the count, under the login [`mise run data:login:aviso`](../reproduce/clone.md#save-the-aviso-login) saves.
 - Every request goes through a session the fetch holds over HTTPS alone, with pydap reading each answer, since pydap's own client retries a failed connection over plain HTTP, which would send the login unencrypted.
@@ -76,7 +77,7 @@ The [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/Lice
 
 - Each part holds only the lines and the pixels of a pass within reach of a gauge and the variables the table reads, which the project reads as a Value-Added Product, modified from the product while keeping its data structure (*§1c*).
 - [`mise run gha:roll`](../reproduce/tasks.md#github-actions) therefore packs the parts into each weekly release, never a file as AVISO serves it, beneath a `CREDITS.md` naming AVISO as the producer and CNES as the licensor, the product's citation and DOI, the license, and a statement that the data were modified (*§3.1*), beside §3.2 itself.
-- A figure or a statistic computed from the Level 3 parts is published credited the same way, implying no endorsement by either (*§2.6*).
+- A figure or a statistic computed from the Level 3 parts is published credited the same way, through the product's entry in `docs/references.bib`[^aviso2024], implying no endorsement by either (*§2.6*).
 
 ### The Local Machine
 
@@ -109,7 +110,7 @@ Each height's quality flag is a set of bits naming what lowered the quality rath
 
 ### `SWOT_L2_LR_SSH_D/Expert/samples.parquet`
 
-The samples table of the Expert file, on its 2 km grid, holding where and when each sample was measured, its two heights, and their quality beside the terms of each correction the product applies to an anomaly, the flags of rain and ice, and the significant wave height.
+The samples table of the Expert file, one row per sample on its 2 km grid, holding where and when each sample was measured, its two heights, and their quality beside the terms of each correction the product applies to an anomaly, the flags of rain and ice, and the significant wave height.
 
 | **Column** | **Holds** |
 |---|---|
@@ -149,7 +150,7 @@ The samples table of the Expert file, on its 2 km grid, holding where and when e
 
 ### `SWOT_L2_LR_SSH_D/Unsmoothed/samples.parquet`
 
-The samples table of the Unsmoothed file, on its grid of 250 meters, holding where and when each sample was measured, its two heights, and their quality across both half swaths, beside the anomaly the file computes from `ssh_karin_2` and its flag.
+The samples table of the Unsmoothed file, one row per sample on its grid of 250 meters, holding where and when each sample was measured, its two heights, and their quality across both half swaths, beside the anomaly the file computes from `ssh_karin_2` and its flag.
 
 | **Column** | **Holds** |
 |---|---|
@@ -187,7 +188,7 @@ The samples table of the Unsmoothed file, on its grid of 250 meters, holding whe
 
 ### `SWOT_L3_LR_SSH/Unsmoothed/samples.parquet`
 
-The Level 3 samples table, one row per sample of AVISO's SWOT Level 3 Unsmoothed product within reach of a gauge across every pass a fetch kept, each column named as the DUACS Level 3 handbook names the variable it holds.
+The Level 3 samples table, one row per sample of AVISO's Unsmoothed product within reach of a gauge, across every pass a fetch kept, each column named as the DUACS Level 3 handbook names the variable it holds.
 
 | **Column** | **Holds** |
 |---|---|
@@ -239,3 +240,7 @@ Every Expert pass also carries, for each line across its swaths, the point direc
 | `velocity_heading` | *The direction the satellite flew over the ground, in degrees clockwise from true north* |
 
 <!-- /tidemark-tables-tracks -->
+
+[^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.
+
+[^aviso2024]: AVISO/DUACS 2024. "SWOT Level-3 SSH Unsmoothed." Version 3. *CNES*. <https://doi.org/10.24400/527896/A01-2024.003>. "The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project." CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>, and Tidemark modified it, keeping only the lines and the pixels of each pass within reach of a gauge and the variables its tables read.

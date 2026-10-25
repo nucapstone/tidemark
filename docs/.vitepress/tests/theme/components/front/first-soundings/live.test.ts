@@ -56,7 +56,7 @@ describe('where a reader’s use of each feature leads', () => {
     live.findComponent({ name: 'CompactCatalog' }).vm.$emit('held', { gauge: 'NWLON_8418150', place: 'Portland' })
     expect(held).toStrictEqual([{
       holding : 'with Portland held',
-      href    : `${OPENER.link}?gauge=NWLON_8418150#the-columns`
+      href    : `${OPENER.link}?gauge=NWLON_8418150#the-station-table`
     }])
   })
 
@@ -92,7 +92,7 @@ describe('the sections each feature leads to', () => {
   test.each([
     { heading: 'Distance and Survey',   page: 'background/network.md' },
     { heading: 'The Height From Orbit', page: 'background/network.md' },
-    { heading: 'The Columns',           page: 'data/stations.md'      },
+    { heading: 'The Station Table',     page: 'data/stations.md'      },
     { heading: 'Declaring a Step',      page: 'methods/graph.md'      },
     { heading: 'Clone and Install',     page: 'reproduce/clone.md'    }
   ])('opens $page at $heading, a section it still has', ({ heading, page }) => {

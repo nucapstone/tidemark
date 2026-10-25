@@ -36,6 +36,32 @@ def readings(**columns: list[object]) -> DataFrame:
     )
 
 
+@mark.parametrize(
+    ("described", "row"),
+    [
+        param(
+            "The cycles table, one row for each cycle of the orbit, from the first.",
+            "cycle of the orbit",
+            id = "for-each"
+        ),
+        param("The table, one row per gauge, keyed by its station.", "gauge", id="per"),
+        param(
+            "The samples, one row per sample on its\n    2 km grid, holding it.",
+            "sample on its 2 km grid",
+            id = "wrapped"
+        ),
+        param("The means, one row per month.", "month", id="closed-by-a-period")
+    ]
+)
+def test_a_table_reads_what_one_row_is_from_its_docstring(described: str, row: str):
+    """
+    Asserts that a schema reads what one row of its table is as the words
+    after `one row per` or `one row for each` up to the next comma or
+    period, across the lines the docstring wraps.
+    """
+    assert type("Described", (TableSchema,), {"__doc__": described}).row() == row
+
+
 def test_a_column_of_qartod_codes_filters_by_member():
     """
     Asserts that a column holding the codes a gauge series carries compares

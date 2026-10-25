@@ -414,10 +414,11 @@ class HeightSchema(PartSchema):
 
 class SampleSchema(HeightSchema):
     """
-    The samples table of the Expert file, on its 2 km grid, holding where
-    and when each sample was measured, its two heights, and their quality
-    beside the terms of each correction the product applies to an anomaly,
-    the flags of rain and ice, and the significant wave height.
+    The samples table of the Expert file, one row per sample on its 2 km
+    grid, holding where and when each sample was measured, its two heights,
+    and their quality beside the terms of each correction the product
+    applies to an anomaly, the flags of rain and ice, and the significant
+    wave height.
     """
 
     dac: float = measured(
@@ -488,10 +489,10 @@ def carried(name: str) -> Any:
 
 class UnsmoothedSampleSchema(HeightSchema):
     """
-    The samples table of the Unsmoothed file, on its grid of 250 meters,
-    holding where and when each sample was measured, its two heights, and
-    their quality across both half swaths, beside the anomaly the file
-    computes from `ssh_karin_2` and its flag.
+    The samples table of the Unsmoothed file, one row per sample on its grid
+    of 250 meters, holding where and when each sample was measured, its two
+    heights, and their quality across both half swaths, beside the anomaly
+    the file computes from `ssh_karin_2` and its flag.
 
     JPL D-56407 gives the Unsmoothed file none of the terms of the
     corrections it applies to the anomaly, so each column `carried` declares
@@ -520,10 +521,9 @@ class UnsmoothedSampleSchema(HeightSchema):
 
 class AvisoSampleSchema(PartSchema):
     """
-    The Level 3 samples table, one row per sample of AVISO's SWOT Level 3
-    Unsmoothed product within reach of a gauge across every pass a fetch
-    kept, each column named as the DUACS Level 3 handbook names the variable
-    it holds.
+    The Level 3 samples table, one row per sample of AVISO's Unsmoothed
+    product within reach of a gauge, across every pass a fetch kept, each
+    column named as the DUACS Level 3 handbook names the variable it holds.
 
     `ssha_unfiltered` already has every correction applied, so a column here
     such as `ocean_tide` is the term a reader adds back, as the handbook's
@@ -721,7 +721,7 @@ class CrossingSchema(PassSchema):
 
 class CycleSchema(TableSchema):
     """
-    The cycles table, one row for each cycle of the 21-day orbit from the
+    The cycles table, one row for each cycle of the 21-day orbit, from the
     first the fetch kept a pass from to the last, naming the instant the
     cycle began.
     """
