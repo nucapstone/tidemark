@@ -87,7 +87,7 @@ def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
         return None
 
     shown.noted(plan.notice for plan in planned if plan.absent)
-    duration = timedelta(seconds=round(sum(plan.seconds for plan in planned)))
+    duration = timedelta(seconds=round(max(plan.seconds for plan in planned)))
 
     if stdin.isatty():
         with suppress(EOFError):
@@ -607,9 +607,9 @@ def swot(
         int | None,
         Parameter(
             help = (
-                "The most requests to PO.DAAC's OPeNDAP service or AVISO's DAP2 "
-                "service in flight at once, which is one for each pass a file "
-                "lacks where none is given."
+                "The most requests of each file to PO.DAAC's OPeNDAP service or "
+                "AVISO's DAP2 service in flight at once, which is one for each pass "
+                "the file lacks where none is given."
             )
         )
     ] = None,
@@ -618,7 +618,7 @@ def swot(
         Parameter(
             help = (
                 "The one Level 2 file to fetch, or none for the file the settings "
-                "name and then the Unsmoothed file, whose samples take their "
+                "name beside the Unsmoothed file, whose samples take their "
                 "corrections from the Expert parts beside them."
             )
         )
@@ -639,17 +639,18 @@ def swot(
     writing one table of each file's samples beside its passes.
 
     For `l2`, it lists every pass of the collection the settings name
-    through NASA Earthdata, from the first the collection holds to the
-    newest, requests each pass `data/swot/` does not hold yet from PO.DAAC's
-    OPeNDAP service, asking for the lines and the pixels within reach of
-    a gauge of each variable its table reads, and downloads whole from
-    PO.DAAC's archive and cuts each pass the service does not serve. It
-    fetches the file the settings name first, the Expert file by default,
-    within `reach_m` of a gauge, and then the Unsmoothed file within
-    `unsmoothed_reach_m`, whose samples take the terms of each correction
-    from the Expert sample nearest them, or the one file `--variant` names
-    alone. Every request goes through the login `tidemark login earthdata`
-    saved, or through that command's prompt where none is saved.
+    through NASA Earthdata, from the first the collection holds to
+    the newest, requests each pass `data/swot/` does not hold yet from
+    PO.DAAC's OPeNDAP service, asking for the lines and the pixels within
+    reach of a gauge of each variable its table reads, and downloads
+    whole from PO.DAAC's archive and cuts each pass the service does
+    not serve. It fetches the file the settings name, the Expert file
+    by default, within `reach_m` of a gauge, beside the Unsmoothed file
+    within `unsmoothed_reach_m`, or the one file `--variant` names alone,
+    and writes the Expert table first, since each Unsmoothed sample takes
+    the terms of each correction from the Expert sample nearest it. Every
+    request goes through the login `tidemark login earthdata` saved, or
+    through that command's prompt where none is saved.
 
     Where the directory of a Level 2 file lacks a pass that began before
     the newest release the repository has published that carries the tar of
@@ -675,10 +676,12 @@ def swot(
     still missing come to a gigabyte or more, it prints a notice naming
     each file's passes, their size, and the time they take, then asks at
     the terminal whether to fetch them, which `--yes` answers ahead of time,
-    and empties no directory before the answer. A fetch of every file from
-    nothing downloads about 9 GB, most of it the Level 3 passes. It refuses
-    outright where a file provider such as iCloud Drive syncs `data/`, which
-    would upload every pass.
+    and empties no directory before the answer. It then requests the passes
+    every file lacks at once, under one bar counting them all, and writes
+    each file's table in turn. A fetch of every file from nothing downloads
+    about 9 GB, most of it the Level 3 passes. It refuses outright where
+    a file provider such as iCloud Drive syncs `data/`, which would upload
+    every pass.
 
     Closes each file it fetched on the folder it fetched into beside the
     time the command has taken, over a ledger counting the passes it listed,
@@ -768,9 +771,7 @@ def swot(
         return code
 
     with pool() as cores:
-        failed = [
-            failure for plan in planned if (failure := plan.fetched(cores, shown))
-        ]
+        failed = Planned.fetched(cores, planned, shown)
 
     if any(plan.subset.passes for plan in planned):
         shown.console.print(
