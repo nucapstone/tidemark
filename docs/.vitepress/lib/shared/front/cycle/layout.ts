@@ -1,4 +1,4 @@
-import * as svg                 from '../../svg.ts'
+import * as svg                 from '../../drawing/svg.ts'
 import type { Plate }           from './plate.ts'
 import type { Ruler }           from './ruler.ts'
 import { type Marks, SETTLING } from './schemas.ts'

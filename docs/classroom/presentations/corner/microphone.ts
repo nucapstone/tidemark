@@ -6,7 +6,7 @@
  */
 import { useUserMedia } from '@vueuse/core'
 
-import { clamp } from '../../../.vitepress/lib/shared/svg.ts'
+import { clamp } from '../../../.vitepress/lib/shared/drawing/svg.ts'
 
 /**
  * How the voice is read: the span of levels in decibels below full scale the

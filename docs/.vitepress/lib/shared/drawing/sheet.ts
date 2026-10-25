@@ -3,9 +3,9 @@ import { compile, optimize } from '@tailwindcss/node'
 import values from '../../rendered/values.json' with { type: 'json' }
 
 import { FONTS, MATH } from '../identity/faces.ts'
-import { PALETTE, type PaletteName, type Scheme, declared, property, swatch } from '../palette.ts'
-import * as svg        from '../svg.ts'
+import { PALETTE, type PaletteName, type Scheme, declared, property, swatch } from '../identity/palette.ts'
 import * as paint      from './paint.ts'
+import * as svg        from './svg.ts'
 
 /**
  * Where a drawing's sheet is read: on a page of the site, where the default
@@ -80,8 +80,8 @@ async function sheetOf(classes: readonly string[], reading: Reading): Promise<st
     `@import '../../rendered/theme.css';`,
     reading.theme,
     `@theme inline { --color-*: initial; ${themed.join(' ')} }`,
-    `@import '../shapes.css';`,
-    `@import './paint.css';`,
+    `@import '../../../theme/tailwind/shapes.css';`,
+    `@import '../../../theme/tailwind/paint.css';`,
     `@utility tr { ${slots('light')} @variant ${reading.dark} { ${slots('dark')} } }`,
     '@tailwind utilities;'
   ]

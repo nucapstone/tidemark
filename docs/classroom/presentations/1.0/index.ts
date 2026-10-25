@@ -7,11 +7,11 @@ import 'katex/dist/katex.min.css'
 import 'virtual:tidemark-faces.css'
 import 'virtual:tidemark-recorder.css'
 import 'virtual:tidemark-letters.css'
-import '../stage/stage.css'
+import '../styles/stage/stage.css'
 
 import { Deck }   from '../deck/deck.ts'
 import { define } from '../stage/defs.ts'
-import { TALK }   from './talk.ts'
+import { TALK }   from './talk/talk.ts'
 
 define(document.body)
 

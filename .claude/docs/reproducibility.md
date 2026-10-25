@@ -35,7 +35,7 @@ tidemark/
 └── tests/              The suite, its conftest files and common/ helpers, and its fixtures/
 ```
 
-The repository root holds only the files a tool requires there, meaning the manifest and its lockfile, git's `.gitattributes` and `.gitignore`, the citation, and the license, because every other file at the root is one a reader passes before reaching the code. The README and the templates sit under `.github/`, the version pins in `.mise/config.toml`, and each tool's configuration in the folder holding the code it governs, split per folder where that code spans several, so the site's `tsconfig.json`, `vitest.config.ts`, `knip.ts`, and `.oxlintrc.json` sit under `docs/.vitepress/` and the Python tools read their `[tool.*]` tables in the manifest.
+The repository root holds only the files a tool requires there, meaning the manifest and its lockfile, git's `.gitattributes` and `.gitignore`, the citation, and the license, because every other file at the root is one a reader passes before reaching the code. The README and the templates sit under `.github/`, the version pins in `.mise/config.toml`, and each tool's configuration beside the code it governs, in a `config/` folder where the tool's own setting reaches it, split per folder where that code spans several, so the site's `vitest.config.ts`, `knip.ts`, and `.oxlintrc.json` sit under `docs/.vitepress/config/`, beside `tsconfig.json`, which stays for the reason `typescript-style.md` → One Folder per Feature gives, and the Python tools read their `[tool.*]` tables in the manifest.
 
 The package layout beneath `src/tidemark/` lives at `python-style.md` → Package Layout, and the suite's shape at `testing.md`.
 
@@ -101,14 +101,14 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The advisory ledger | `.cache/ledger/` | `HOOKS_STATE_DIR` in the mise `[env]` block |
 | Bun's packages | `.cache/bun/` | `[install.cache].dir` in `docs/bunfig.toml` |
 | VitePress | `.cache/vitepress/` | `cacheDir` in `docs/.vitepress/config.ts` |
-| Vite, building a talk | `.cache/vite/` | `cacheDir` in `docs/classroom/presentations/vite.config.ts` |
+| Vite, building a talk | `.cache/vite/` | `cacheDir` in `docs/classroom/presentations/config/vite.config.ts` |
 | Each talk's build | `.cache/presentations/` | `Talk.built` in `tidemark.docs.talks` |
-| Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/vitest.config.ts` |
+| Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/config/vitest.config.ts` |
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
 | The Stylelint baseline of the base commit | `.cache/stylelint/` | `held` in `.mise/tasks/site/lint` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
 | The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
-| The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/vitest.config.ts` |
+| The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/config/vitest.config.ts` |
 
 The settings below hold a machine to the pinned toolchain, where the `[tool.uv]` table in `pyproject.toml` applies with or without mise and the rest apply only under it:
 
@@ -131,7 +131,7 @@ Every analysis step after the fetch is an [Apache Hamilton](https://hamilton.apa
 | The station catalog | A Parquet table the package ships, rebuilt by `mise run data:catalog` and checked for drift by the same task under `-- --check` | *One format across every table the project writes, with each column carrying its own type so a station id keeps its leading digits* |
 | The pass schedule | A Parquet table the package ships for each table the pass schedule computes, rebuilt from the fetched passes by `mise run data:schedule` and checked for drift by the same task under `-- --check` | *The site draws the schedule from a clone that has fetched no pass, so the tables it reads travel with the package as the station catalog does* |
 | The example pass | A Parquet table the package ships of the one Level 2 pass the heights page draws, copied from the fetched samples by `mise run data:excerpt` and checked for drift by the same task under `-- --check` | *The site draws the pass from a clone that has fetched none, as it draws the schedule* |
-| Fetched SWOT passes | One NetCDF per pass, holding the variables the samples table and the pass schedule read on the lines and the pixels within reach of a gauge as [PO.DAAC](https://podaac.jpl.nasa.gov/)'s OPeNDAP service writes them, or cut from the whole pass PO.DAAC's archive serves where the service does not serve the pass, beside the Parquet table of their samples within reach of a gauge that the fetch writes | *The values exactly as NASA stored them, with every attribute and flag meaning intact* |
+| Fetched SWOT passes | One NetCDF per pass, holding the variables the samples table and the pass schedule read on the lines and the pixels within reach of a gauge as [PO.DAAC](https://podaac.jpl.nasa.gov/)'s OPeNDAP service writes them, or cut from the whole pass PO.DAAC's archive serves where the service does not serve the pass, beside the samples table, one Parquet file per part in `data/swot/samples/` holding its samples within reach of a gauge | *The values exactly as NASA stored them, with every attribute and flag meaning intact* |
 | Fetched gauge series | Parquet per station, one file per range of its series | *The services stream CSV and JSON, so Parquet is the first binary form* |
 | Every derived table | Held as a polars frame each later step reads, with a copy written into the run's own directory under `data/runs/` as Parquet by every recorded run, every column but one of floats or of integers no wider than 64 bits as text | *Every later step filters a frame by station rather than slicing a grid, and Hamilton's viewer reads each copy holding a row* |
 

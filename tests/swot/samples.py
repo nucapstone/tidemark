@@ -1,0 +1,392 @@
+"""
+Pins the samples table, meaning the file the folder holds for each part of
+each fetch and the columns it reads them into, which part an update stages
+again and which file it removes, what the folder's manifest records, what a
+file's footer reads, and the one scan the table is read through.
+"""
+
+from collections.abc    import Callable
+from common.granules    import listed, parted, rewritten
+from concurrent.futures import Executor, Future, ThreadPoolExecutor
+from importlib.metadata import version
+from importlib.util     import find_spec
+from json               import dumps
+from pathlib            import Path
+from polars             import DataFrame, read_parquet, scan_parquet
+from pydantic_core      import from_json
+from pytest             import MonkeyPatch, fixture, mark, param
+from unittest.mock      import MagicMock
+
+from tidemark.gauges.catalog  import Catalog
+from tidemark.pipeline.config import Level, Quality, Variant
+from tidemark.storage.store   import Fingerprint, Source, Store
+from tidemark.swot            import samples
+from tidemark.swot.aviso      import AvisoSubset
+from tidemark.swot.frames     import SampleSchema
+from tidemark.swot.samples    import Footer, Samples, Sampling
+from tidemark.swot.schemas    import Granule, Subset
+
+
+class Refusing(Executor):
+    """
+    Stands in for a pool that must start no worker, failing on any call it
+    is sent.
+    """
+
+    def submit(self, fn: Callable, /, *args: object, **kwargs: object) -> Future:
+        """
+        Fails, naming the call the pool was sent.
+        """
+        raise AssertionError(
+            f"{fn.__name__} was sent to a pool that must start no worker"
+        )
+
+
+@fixture
+def table(smoothed: Subset, subset: Subset) -> Samples:
+    """
+    Builds the samples table read from the Expert and the Unsmoothed fetches
+    kept around the Bar Harbor gauge and a Level 3 fetch within the same
+    reach, which holds no part.
+    """
+    return Samples(
+        expert     = subset,
+        level3     = AvisoSubset(reach=subset.reach),
+        unsmoothed = smoothed
+    )
+
+
+@mark.usefixtures("archive")
+def test_the_folder_holds_a_file_for_every_part_each_fetch_holds(
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    smoothed : Subset,
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that the folder holds one file named for each part of every
+    fetch, which read together give each part's samples in the columns
+    `SampleSchema` declares, each row naming its level and its file, beside
+    how many samples each part holds, and that the folder records what they
+    were read with.
+    """
+    experts = [parted(granule, subset) for granule in reversed(granules[:2])]
+    part    = parted(listed(214, variant=Variant.UNSMOOTHED)[0], smoothed)
+    counts  = table.update(cores)
+    written = read_parquet(table.tables)
+
+    assert [path.stem for path in table.tables] == sorted(
+        path.stem for path in [*experts, part]
+    )
+    assert counts == {path: read_parquet(table.table(path)).height for path in counts}
+    assert counts.keys() == {*experts, part}
+    assert [counts[path] for path in experts] == [6, 6]
+    assert written.columns == SampleSchema.columns()
+    assert (
+        written.group_by("level", "file")
+               .len()
+               .sort("file")
+               .rows()
+    ) == [
+        (Level.L2, Variant.EXPERT, 12),
+        (Level.L2, Variant.UNSMOOTHED, counts[part])
+    ]
+    assert written.filter(
+        file                = Variant.EXPERT,
+        ssh_karin_2_quality = Quality.BAD
+    ).height == 2
+    assert Store.matches(Samples.folder(), table.sampling)
+
+
+@mark.parametrize(
+    "changed",
+    [
+        param(rewritten, id="part rewritten under its name"),
+        param(
+            lambda part, _: (
+                Samples.folder()
+                       .joinpath(f"{part.stem}.parquet")
+                       .unlink()
+            ),
+            id = "file removed"
+        ),
+        param(
+            lambda part, _: Samples.folder().joinpath(
+                f"{part.stem}.parquet"
+            ).write_bytes(
+                b"PAR1"
+            ),
+            id = "file cut short"
+        )
+    ]
+)
+@mark.usefixtures("archive")
+def test_an_update_stages_again_only_the_part_whose_file_is_out_of_date(
+    changed  : Callable[[Path, Subset], object],
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that an update stages again the part whose file is missing, does
+    not read, or records another digest of the part, recording the part's
+    digest as it now reads, and leaves every other file as it was.
+    """
+    first, second = (parted(granule, subset) for granule in granules[:2])
+    table.update(cores)
+    kept = table.table(second).stat().st_mtime_ns
+    changed(first, subset)
+
+    assert table.update(cores) == {first: 6, second: 6}
+    assert Footer.read(table.table(first)).records({"part": Fingerprint.digest(first)})
+    assert table.table(second).stat().st_mtime_ns == kept
+
+
+@mark.usefixtures("archive")
+def test_an_update_staging_no_part_sends_none_to_its_pool(
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that an update finding every file up to date reads each count
+    off its file's footer and sends nothing to its pool, so a pool of
+    processes starts no worker.
+    """
+    parts = [parted(granule, subset) for granule in granules[:2]]
+    table.update(cores)
+
+    assert table.update(Refusing()) == dict.fromkeys(parts, 6)
+
+
+@mark.usefixtures("archive")
+def test_an_update_removes_the_file_of_each_part_gone(
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that an update removes the file of a part no fetch's directory
+    holds any longer, so no pass is read from a part that is gone.
+    """
+    first, second = (parted(granule, subset) for granule in granules[:2])
+    table.update(cores)
+    first.unlink()
+
+    assert table.update(cores) == {second: 6}
+    assert table.tables == [table.table(second)]
+
+
+@mark.parametrize(
+    ("field", "recorded"),
+    [
+        param("gauges", [[44.0, -68.0]], id="gauge positions"),
+        param("manifests", [{"variant": "Basic"}], id="fetch manifests"),
+        param("sources", {"tidemark.swot.schemas": "0" * 64}, id="module source"),
+        param("versions", {"polars": "0.0.0"}, id="library version")
+    ]
+)
+@mark.usefixtures("archive")
+def test_an_update_stages_every_part_again_once_what_they_are_read_with_changes(
+    cores    : ThreadPoolExecutor,
+    field    : str,
+    granules : list[Granule],
+    recorded : object,
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that a folder whose `manifest.json` records another fetch's
+    manifest, other gauge positions, another module's source, or another
+    library's version is emptied, so every part is staged again and the
+    folder records what they are now read with.
+    """
+    parts = [parted(granule, subset) for granule in granules[:2]]
+    table.update(cores)
+    written  = {part: table.table(part).stat().st_mtime_ns for part in parts}
+    manifest = Store.manifest(Samples.folder())
+    manifest.write_text(
+        dumps(from_json(manifest.read_bytes()) | {field: recorded}),
+        encoding = "utf-8"
+    )
+
+    assert table.update(cores) == dict.fromkeys(parts, 6)
+    assert all(
+        table.table(part).stat().st_mtime_ns != at for part, at in written.items()
+    )
+    assert Store.matches(Samples.folder(), table.sampling)
+
+
+@mark.usefixtures("archive")
+def test_an_unsmoothed_part_is_staged_again_once_its_expert_part_changes(
+    cores    : ThreadPoolExecutor,
+    smoothed : Subset,
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that the file of an Unsmoothed part records the digest of the
+    Expert part its corrections come from beside its own, so rewriting that
+    Expert part stages the Unsmoothed part again.
+    """
+    expert = parted(listed(214)[0], subset)
+    part   = parted(listed(214, variant=Variant.UNSMOOTHED)[0], smoothed)
+    joined = {"expert": Fingerprint.digest(expert), "part": Fingerprint.digest(part)}
+    table.update(cores)
+
+    assert Footer.read(table.table(part)).records(joined)
+
+    rewritten(expert, subset)
+    table.update(cores)
+
+    assert Fingerprint.digest(expert) != joined["expert"]
+    assert Footer.read(table.table(part)).records(
+        joined | {"expert": Fingerprint.digest(expert)}
+    )
+
+
+@mark.usefixtures("archive")
+def test_an_unsmoothed_part_staged_before_its_expert_part_is_staged_again_once_it_lands(
+    cores    : ThreadPoolExecutor,
+    smoothed : Subset,
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that an Unsmoothed part staged while no Expert part of its pass
+    is kept records no Expert digest and holds no correction, and is staged
+    again with its corrections once the Expert part lands.
+    """
+    part = parted(listed(214, variant=Variant.UNSMOOTHED)[0], smoothed)
+    table.update(cores)
+    alone = read_parquet(table.table(part))
+
+    assert Footer.read(table.table(part)).records({"expert": ""})
+    assert alone["dac"].null_count() == alone.height
+
+    expert = parted(listed(214)[0], subset)
+
+    assert table.update(cores).keys() == {expert, part}
+    assert Footer.read(table.table(part)).records(
+        {"expert": Fingerprint.digest(expert)}
+    )
+    assert read_parquet(table.table(part))["dac"].null_count() == 0
+
+
+@mark.usefixtures("data")
+def test_an_update_where_no_fetch_kept_a_part_creates_no_fetch_directory(
+    cores: ThreadPoolExecutor
+):
+    """
+    Asserts that an update where no fetch has kept a part reads none and
+    leaves every fetch's directory uncreated, so a later fetch still seeds
+    each from a release.
+    """
+    table = Samples.over()
+
+    assert table.update(cores) == {}
+    assert not any(fetch.directory.exists() for fetch in table.fetches)
+
+
+@mark.usefixtures("data")
+def test_the_folder_sits_apart_from_every_directory_a_tar_packs():
+    """
+    Asserts that the folder sits beside every fetch's directory rather than
+    inside one, so no release's tar carries it.
+    """
+    table = Samples.over()
+
+    assert Samples.folder().parent == Store().directory(Source.SWOT)
+    assert not any(
+        Samples.folder().is_relative_to(fetch.directory) for fetch in table.fetches
+    )
+
+
+@mark.usefixtures("data")
+def test_the_samples_manifest_records_what_every_part_is_read_with():
+    """
+    Asserts that the manifest of the folder records each fetch's own
+    manifest, the position of every gauge, the digest of each module the
+    read runs or takes a record from, and the version of each library it
+    reads with.
+    """
+    table    = Samples.over()
+    sampling = table.sampling
+
+    assert list(sampling.gauges) == Catalog.shipped().written.select(
+        "latitude",
+        "longitude"
+    ).rows()
+    assert list(sampling.manifests) == [
+        from_json(fetch.manifest) for fetch in table.fetches
+    ]
+    assert sampling.sources == {
+        name: Fingerprint.digest(Path(find_spec(name).origin))
+        for name in Sampling.modules
+    }
+    assert sampling.versions == {
+        name: version(name) for name in (
+            "netCDF4", "numpy", "pandera", "polars", "xarray"
+        )
+    }
+
+
+@mark.usefixtures("archive")
+def test_the_table_is_read_through_one_scan_of_every_file(
+    cores       : ThreadPoolExecutor,
+    granules    : list[Granule],
+    monkeypatch : MonkeyPatch,
+    subset      : Subset,
+    table       : Samples
+):
+    """
+    Asserts that reading the samples near the gauges scans every file of the
+    folder at once.
+    """
+    for granule in granules[:2]:
+        parted(granule, subset)
+
+    table.update(cores)
+    scanned = MagicMock(wraps=scan_parquet)
+    monkeypatch.setattr(samples, "scan_parquet", scanned)
+    near = table.near(50_000, Catalog.shipped().stations).collect()
+
+    scanned.assert_called_once_with(
+        Samples.folder() / "*.parquet",
+        schema = SampleSchema.empty().schema
+    )
+    assert near["level"].unique().to_list() == [Level.L2]
+
+
+def test_a_footer_reads_the_rows_and_the_digests_a_file_records(tmp_path: Path):
+    """
+    Asserts that a footer reads how many rows its file holds and records
+    exactly the digests its file was written with, each under its key.
+    """
+    path = tmp_path / "a.parquet"
+    DataFrame({"x": [1, 2, 3]}).write_parquet(path, metadata={"part": "1a"})
+    footer = Footer.read(path)
+
+    assert footer.rows == 3
+    assert footer.records({"part": "1a"})
+    assert not footer.records({"part": "1b"})
+    assert not footer.records({"expert": "", "part": "1a"})
+
+
+@mark.parametrize("held", [b"", b"PAR1"], ids=["empty", "cut short"])
+def test_a_file_that_does_not_read_as_parquet_has_no_footer(
+    held     : bytes,
+    tmp_path : Path
+):
+    """
+    Asserts that a file a write stopped partway left reads no footer, so an
+    update stages its part again.
+    """
+    path = tmp_path / "a.parquet"
+    path.write_bytes(held)
+
+    assert Footer.read(path) is None

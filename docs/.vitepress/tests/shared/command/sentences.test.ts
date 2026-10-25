@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import * as blanks    from '../../../lib/shared/command/blanks.ts'
 import * as commands  from '../../../lib/shared/command/commands.ts'
-import { PALETTE }    from '../../../lib/shared/palette.ts'
+import { PALETTE }    from '../../../lib/shared/identity/palette.ts'
 import * as readings  from '../../../lib/shared/command/readings.ts'
 import * as sentences from '../../../lib/shared/command/sentences.ts'
 

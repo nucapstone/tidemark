@@ -4,8 +4,8 @@
  * and the fade it falls back to where a slide has changed past reading.
  * Nothing it draws moves through the speaker's corner.
  */
-import { node }              from '../../../.vitepress/lib/shared/svg.ts'
-import { cubicInOut }        from '../../../.vitepress/lib/shared/timing.ts'
+import { node }              from '../../../.vitepress/lib/shared/drawing/svg.ts'
+import { cubicInOut }        from '../../../.vitepress/lib/shared/drawing/timing.ts'
 import * as schemas          from '../stage/schemas.ts'
 import { opacityOf, uid }    from '../stage/svg.ts'
 import type { Moment, Take } from './transition.ts'

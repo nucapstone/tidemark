@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 
 import { pagesDir, repoRoot } from '../../../lib/shared/site/paths.ts'
 import { SECTIONS }           from '../../../lib/shared/site/registries.ts'
-import { markdownOf }         from '../../common/pages.ts'
+import { markdownOf }         from '../../common/site/pages.ts'
 
 it('registers every directory of pages, so none sits outside the navigation', () => {
   const sections = fs.globSync('*/index.md', { cwd: pagesDir(import.meta.url) }).map(file => path.dirname(file))

@@ -3,12 +3,18 @@ Pins the `tidemark excerpt` command, covering what it writes, what it
 reports under `--check`, and the status each mode exits with.
 """
 
-from common.cli import invoke
-from pathlib    import Path
-from pytest     import MonkeyPatch, mark
+from common.cli         import invoke
+from common.granules    import kin, listed, whole
+from concurrent.futures import ThreadPoolExecutor
+from importlib          import import_module
+from pathlib            import Path
+from pytest             import MonkeyPatch, mark
+from unittest.mock      import MagicMock
 
 from tidemark.identity.terminal import relative
+from tidemark.pipeline.config   import Variant
 from tidemark.swot.example      import Example
+from tidemark.swot.samples      import Samples
 
 
 def copying(live: Example, monkeypatch: MonkeyPatch):
@@ -24,7 +30,7 @@ def copying(live: Example, monkeypatch: MonkeyPatch):
 
 
 @mark.parametrize("dropped", [0, 1], ids=["matching", "drifted"])
-@mark.usefixtures("excerpted")
+@mark.usefixtures("data", "excerpted")
 def test_the_excerpt_command_exits_on_whether_the_copy_matches(
     dropped     : int,
     monkeypatch : MonkeyPatch
@@ -58,6 +64,7 @@ def test_the_excerpt_command_refuses_a_fetch_that_kept_no_sample(excerpted: Path
     assert (excerpted / "example.parquet").read_bytes() == before
 
 
+@mark.usefixtures("data")
 def test_the_excerpt_command_closes_on_the_folder_it_wrote(
     excerpted   : Path,
     monkeypatch : MonkeyPatch
@@ -74,6 +81,30 @@ def test_the_excerpt_command_closes_on_the_folder_it_wrote(
     assert result.unwrapped.endswith("Read tidemark.fyi/methods/heights")
 
 
+@mark.usefixtures("data", "excerpted")
+def test_the_excerpt_command_stages_each_part_before_it_copies(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that the command brings the samples table up to date on one pool
+    before copying, staging the Unsmoothed part a fetch kept.
+    """
+    table  = Samples.over()
+    opened = MagicMock(wraps=ThreadPoolExecutor)
+    table.unsmoothed.directory.mkdir(parents=True)
+    part = whole(
+        table.unsmoothed.directory
+        / kin(listed(Example.PASS)[0], Variant.UNSMOOTHED).name,
+        variant = Variant.UNSMOOTHED
+    )
+    monkeypatch.setattr(import_module("tidemark.cli.excerpt"), "pool", opened)
+    invoke("excerpt", "--check")
+
+    opened.assert_called_once_with()
+    assert table.tables == [table.table(part)]
+
+
+@mark.usefixtures("data")
 def test_the_excerpt_command_writes_only_when_it_is_not_checking(
     excerpted   : Path,
     monkeypatch : MonkeyPatch

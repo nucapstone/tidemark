@@ -5,10 +5,10 @@ import { nextTick }               from 'vue'
 
 import * as catalog    from '../../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }     from '../../../../lib/shared/catalog/schemas.ts'
-import { SITE_OF }     from '../../../../lib/shared/gauges/stations.ts'
+import { SITE_OF }     from '../../../../lib/shared/gauges/map/stations.ts'
 import { ColumnChart } from '../../../../theme/components/catalog/chart.ts'
-import { MACHIAS }     from '../../../common/catalog.ts'
-import { test }        from '../../../common/mounting.ts'
+import { MACHIAS }     from '../../../common/catalog/catalog.ts'
+import { test }        from '../../../common/harness/mounting.ts'
 
 /**
  * A gauge the chart names no town beside.

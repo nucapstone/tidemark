@@ -4,7 +4,7 @@ import path from 'node:path'
 import { describe, expect } from 'vitest'
 
 import Themed   from '../../lib/config/coverage.ts'
-import { test } from '../common/checkout.ts'
+import { test } from '../common/harness/checkout.ts'
 
 describe('Themed', () => {
   test('titles every page and appends the sheet to the one every page links', ({ checkout }) => {

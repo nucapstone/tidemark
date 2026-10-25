@@ -1,12 +1,12 @@
 import { type VNode, h } from 'vue'
 
-import * as coast             from '../../../lib/shared/gauges/coast.ts'
+import * as coast             from '../../../lib/shared/gauges/map/coast.ts'
 import { measurementChain }   from '../../../lib/shared/drawing/drawings.ts'
 import * as marks             from '../../../lib/shared/drawing/marks.ts'
 import { ANCHORED, SURVEYED } from '../../../lib/shared/network/schemas.ts'
 import { embedded }           from '../../../lib/shared/drawing/paint.ts'
 import type { Chain }         from '../../../lib/shared/drawing/schemas.ts'
-import { scoped }             from '../../../lib/shared/svg.ts'
+import { scoped }             from '../../../lib/shared/drawing/svg.ts'
 import * as stripKey          from '../front/strip/key.ts'
 
 /**

@@ -3,10 +3,10 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 import { nextTick }               from 'vue'
 
+import { DURATIONS }                   from '../../../../lib/shared/drawing/timing.ts'
 import * as replay                     from '../../../../lib/shared/install/replay.ts'
-import { DURATIONS }                   from '../../../../lib/shared/timing.ts'
 import { InstallTerminal }             from '../../../../theme/components/install/terminal.ts'
-import { after, asking, seeing, test } from '../../../common/mounting.ts'
+import { after, asking, seeing, test } from '../../../common/harness/mounting.ts'
 
 /**
  * The terminal mounted, replaying `from` the command it names, and what tells

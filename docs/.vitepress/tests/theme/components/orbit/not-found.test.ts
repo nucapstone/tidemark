@@ -8,8 +8,8 @@ import { SECTIONS }                  from '../../../../lib/shared/site/registrie
 import * as routes                   from '../../../../lib/shared/site/routes.ts'
 import { NotFound }                  from '../../../../theme/components/orbit/not-found.ts'
 import { OrbitPlate }                from '../../../../theme/components/orbit/orbit.ts'
-import { asking, frames, test }      from '../../../common/mounting.ts'
-import { PAGES }                     from '../../../common/pages.ts'
+import { asking, frames, test }      from '../../../common/harness/mounting.ts'
+import { PAGES }                     from '../../../common/site/pages.ts'
 
 /**
  * A section the registry might gain later, which no page answers to.

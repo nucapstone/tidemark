@@ -4,7 +4,7 @@
  */
 import { formatRgb, interpolate, parse } from 'culori'
 
-import { clamp, node } from '../../../.vitepress/lib/shared/svg.ts'
+import { clamp, node } from '../../../.vitepress/lib/shared/drawing/svg.ts'
 import { matrixOf }    from './geometry.ts'
 
 /**

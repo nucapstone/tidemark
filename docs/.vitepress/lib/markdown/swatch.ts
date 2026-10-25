@@ -1,7 +1,7 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { JOINS }                            from '../shared/holdings.ts'
-import { PALETTE, type PaletteName, swatch } from '../shared/palette.ts'
+import { JOINS }                            from '../shared/data/holdings.ts'
+import { PALETTE, type PaletteName, swatch } from '../shared/identity/palette.ts'
 import { JOINED }                           from '../shared/tables/drawings.ts'
 import * as tokens                           from './tokens.ts'
 

@@ -7,8 +7,8 @@ import { FOCUSES }                          from '../../lib/shared/drawing/paint
 import { CLONE_KEY, FRONT_KEY, type Front } from '../../lib/shared/site/content-schemas.ts'
 import { pagesDir }                         from '../../lib/shared/site/paths.ts'
 import { SECTIONS }                         from '../../lib/shared/site/registries.ts'
-import { cloned, plates }                   from '../common/front.ts'
-import { SIDEBAR }                          from '../common/sidebar.ts'
+import { cloned, plates }                   from '../common/front/front.ts'
+import { SIDEBAR }                          from '../common/site/sidebar.ts'
 
 /**
  * The opening paragraph of every page a section lists, under the file each is

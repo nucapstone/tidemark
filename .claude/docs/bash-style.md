@@ -32,7 +32,7 @@ A line runs to **88 columns**, the formatter's default code budget. A command th
 
 ```bash
 docs/node_modules/.bin/oxlint \
-  --config docs/.vitepress/.oxlintrc.json \
+  --config docs/.vitepress/config/.oxlintrc.json \
   --format "$format" \
   "$@" \
   docs/.vitepress

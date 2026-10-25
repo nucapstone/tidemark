@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { HOLDINGS }       from '../../../lib/shared/holdings.ts'
+import { HOLDINGS }       from '../../../lib/shared/data/holdings.ts'
 import { CHAINS }         from '../../../lib/shared/data/clone.ts'
 import { INSIDE, SCENES } from '../../../lib/shared/data/drawings.ts'
 

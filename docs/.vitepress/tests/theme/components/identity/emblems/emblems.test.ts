@@ -3,12 +3,12 @@ import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }                   from 'vitest'
 import { nextTick }                               from 'vue'
 
+import { DURATIONS }   from '../../../../../lib/shared/drawing/timing.ts'
 import * as emblems    from '../../../../../lib/shared/identity/emblems.ts'
+import * as palette    from '../../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }     from '../../../../../lib/shared/identity/schemas.ts'
-import * as palette    from '../../../../../lib/shared/palette.ts'
-import { DURATIONS }   from '../../../../../lib/shared/timing.ts'
 import { Emblems }     from '../../../../../theme/components/identity/emblems/emblems.ts'
-import { after, test } from '../../../../common/mounting.ts'
+import { after, test } from '../../../../common/harness/mounting.ts'
 
 const LOGO  = palette.EMBLEMS['docs/assets/logo.svg'].size
 const TITLE = palette.EMBLEMS['docs/assets/title.svg'].size

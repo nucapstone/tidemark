@@ -3,9 +3,9 @@ import { type PropType, type Ref, type VNode, computed, defineComponent, h, ref 
 
 import * as catalog        from '../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }         from '../../../lib/shared/catalog/schemas.ts'
-import { sites }           from '../../../lib/shared/gauges/stations.ts'
+import { sites }           from '../../../lib/shared/gauges/map/stations.ts'
 import { Stack }           from '../../controls/stack.ts'
-import { iconed }          from '../gauges/glyph.ts'
+import { iconed }          from '../gauges/lanes/glyph.ts'
 import { ColumnChart }     from './chart.ts'
 import type { Inspection } from './inspection.ts'
 

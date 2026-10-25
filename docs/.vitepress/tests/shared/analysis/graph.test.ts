@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { GRAPH }     from '../../../lib/shared/analysis/schemas.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
 import { SLOTS }     from '../../../lib/shared/drawing/paint.ts'
-import * as graphs   from '../../common/graphs.ts'
+import * as graphs   from '../../common/analysis/graphs.ts'
 
 const kinded = (kind: string): analysis.Step[] => analysis.STEPS.filter(step => step.kind === kind)
 

@@ -53,7 +53,7 @@ def pack() -> int:
       file of PO.DAAC's Level 2 product the SWOT fetch keeps, and
       `swot-l3-unsmoothed.tar.zst` for AVISO's Level 3 Unsmoothed file,
       each holding that file's manifest and every pass's part, from which
-      a fetch writes the table of their samples again
+      a fetch reads their samples again
 
     The directory of each gauge and of each SWOT file travels with the
     `revisions.json` its fetches wrote, wherever they replaced a range or a

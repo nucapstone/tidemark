@@ -3,7 +3,7 @@
  * and its noise seeded from the cue's seed: the warp behind wet glass, the
  * letters' drip, the water's sheen, and its foam.
  */
-import { node }   from '../../../../.vitepress/lib/shared/svg.ts'
+import { node }   from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import { H, W }   from '../../stage/schemas.ts'
 import { staged } from '../../stage/svg.ts'
 

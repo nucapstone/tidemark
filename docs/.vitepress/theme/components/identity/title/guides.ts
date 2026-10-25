@@ -4,8 +4,8 @@ import { useElementSize }                                  from '@vueuse/core'
 import { type VNode, defineComponent, h, mergeProps, ref } from 'vue'
 
 import { WIDGETS }      from '../../../../lib/shared/identity/schemas.ts'
-import { INKS, swatch } from '../../../../lib/shared/palette.ts'
-import * as svg         from '../../../../lib/shared/svg.ts'
+import { INKS, swatch } from '../../../../lib/shared/identity/palette.ts'
+import * as svg         from '../../../../lib/shared/drawing/svg.ts'
 import title            from '../../../../lib/rendered/title.json' with { type: 'json' }
 
 /**

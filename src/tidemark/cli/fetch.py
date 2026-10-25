@@ -41,6 +41,7 @@ from tidemark.pipeline.config    import Level, Variant
 from tidemark.storage.releases   import Pack, Seeded
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
+from tidemark.swot.samples       import Samples
 from tidemark.swot.schemas       import Listing, Subset
 
 ASKED_FROM = 1
@@ -87,7 +88,7 @@ def declined(planned: list[Planned], shown: Screen, yes: bool) -> int | None:
         return None
 
     shown.noted(plan.notice for plan in planned if plan.absent)
-    duration = timedelta(seconds=round(sum(plan.seconds for plan in planned)))
+    duration = timedelta(seconds=round(max(plan.seconds for plan in planned)))
 
     if stdin.isatty():
         with suppress(EOFError):
@@ -548,7 +549,6 @@ def level2(
 
         yield Planned(
             absent  = subset.absent(listing, refresh=refresh),
-            level   = Level.L2,
             listing = listing,
             login   = login,
             subset  = subset,
@@ -616,7 +616,6 @@ def level3(
 
     yield Planned(
         absent  = absent,
-        level   = Level.L3,
         listing = listing,
         login   = None,
         subset  = subset,
@@ -660,9 +659,9 @@ def swot(
         int | None,
         Parameter(
             help = (
-                "The most requests to PO.DAAC's OPeNDAP service or AVISO's DAP2 "
-                "service in flight at once, which is one for each pass a file "
-                "lacks where none is given."
+                "The most requests of each file to PO.DAAC's OPeNDAP service or "
+                "AVISO's DAP2 service in flight at once, which is one for each pass "
+                "the file lacks where none is given."
             )
         )
     ] = None,
@@ -671,7 +670,7 @@ def swot(
         Parameter(
             help = (
                 "The one Level 2 file to fetch, or none for the file the settings "
-                "name and then the Unsmoothed file, whose samples take their "
+                "name beside the Unsmoothed file, whose samples take their "
                 "corrections from the Expert parts beside them."
             )
         )
@@ -688,17 +687,17 @@ def swot(
 ) -> int:
     """
     Fetches every SWOT pass within reach of a gauge in the station catalog
-    at each level named, keeping the part of each pass within reach and
-    writing one table of each file's samples beside its passes.
+    at each level named, keeping the part of each pass within reach, and
+    brings the samples table up to date with every part each file holds.
 
     For `l2`, it lists every pass of the collection the settings name
     through NASA Earthdata, from the first the collection holds to the
     newest, requests each pass `data/swot/` does not hold yet from PO.DAAC's
     OPeNDAP service, asking for the lines and the pixels within reach of
     a gauge of each variable its table reads, and downloads whole from
-    PO.DAAC's archive and cuts each pass the service does not serve. It
-    fetches the file the settings name first, the Expert file by default,
-    within `reach_m` of a gauge, and then the Unsmoothed file within
+    PO.DAAC's archive and cuts each pass the service does not serve.
+    It fetches the file the settings name, the Expert file by default,
+    within `reach_m` of a gauge, beside the Unsmoothed file within
     `unsmoothed_reach_m`, whose samples take the terms of each correction
     from the Expert sample nearest them, or the one file `--variant` names
     alone. Every request goes through the login `tidemark login earthdata`
@@ -737,7 +736,9 @@ def swot(
     still missing come to a gigabyte or more, it prints a notice naming
     each file's passes, their size, and the time they take, then asks at
     the terminal whether to fetch them, which `--yes` answers ahead of time,
-    and empties no directory before the answer. A fetch of every file from
+    and empties no directory before the answer. It then requests the passes
+    every file lacks at once, under one bar counting them all, and brings
+    the samples table up to date once they land. A fetch of every file from
     nothing downloads about 9 GB, most of it the Level 3 passes. It refuses
     outright where a file provider such as iCloud Drive syncs `data/`, which
     would upload every pass.
@@ -745,9 +746,10 @@ def swot(
     Closes each file it fetched on the folder it fetched into beside the
     time the command has taken, over a ledger counting the passes it listed,
     fetched new, replaced as revised, fetched again where any were, kept,
-    and found empty, and the samples it wrote. The fetch then closes on the
-    page that explains the passes and, for `l2`, the task that rebuilds the
-    pass schedule from them, and prints a failure line and exits 1 when:
+    and found empty, and the samples the table holds of the file. The fetch
+    then closes on the page that explains the passes and, for `l2`, the task
+    that rebuilds the pass schedule from them, and prints a failure line and
+    exits 1 when:
 
     - A file provider syncs `data/`
     - Earthdata lists no Level 2 pass on the box around every gauge's
@@ -758,14 +760,13 @@ def swot(
     - A Level 2 pass has to be fetched, no login is saved, and no terminal
       is attached to type one at, or Earthdata rejects the login
     - A Level 3 pass has to be fetched and no AVISO+ login is saved
-    - A pass fails to fetch, after its file's table is written from the
-      rest
+    - A pass fails to fetch, after the table takes the samples of the rest
 
     An answer of no at the prompt fetches nothing and exits 0.
 
     Examples:
-        Fetch every Level 2 pass within reach of a gauge, beside the table
-        of their samples:
+        Fetch every Level 2 pass within reach of a gauge and keep their
+        samples:
 
         ```bash
         mise run data:fetch:swot
@@ -839,10 +840,10 @@ def swot(
     if (code := declined(planned, shown, yes)) is not None:
         return code
 
+    table = Samples.over()
+
     with pool() as cores:
-        failed = [
-            failure for plan in planned if (failure := plan.fetched(cores, shown))
-        ]
+        failed = Planned.fetched(cores, planned, shown, table)
 
     if any(plan.subset.passes for plan in planned):
         shown.console.print(

@@ -4,7 +4,7 @@ import { stringify }        from 'smol-toml'
 import { describe, expect } from 'vitest'
 
 import { projectFacts } from '../../../lib/shared/site/manifest.ts'
-import { test }         from '../../common/checkout.ts'
+import { test }         from '../../common/harness/checkout.ts'
 
 const COVERAGE    = { html: { extra_css: 'lib/coverage.css' }, report: { fail_under: 95 } }
 const DESCRIPTION = 'Compares satellite altimetry against tide gauges.'

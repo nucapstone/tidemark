@@ -1,6 +1,6 @@
 import { MATH }         from '../identity/faces.ts'
 import * as paint       from './paint.ts'
-import { TEXT, swatch } from '../palette.ts'
+import { TEXT, swatch } from '../identity/palette.ts'
 
 const LETTER = 'tm-length'
 /**

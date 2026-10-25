@@ -2,10 +2,10 @@
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
-import { TABLES, type Table, holdersOf } from '../../../../lib/shared/holdings.ts'
-import { listed }                        from '../../../../lib/shared/listed.ts'
+import { TABLES, type Table, holdersOf } from '../../../../lib/shared/data/holdings.ts'
+import { listed }                        from '../../../../lib/shared/common/listed.ts'
 import { TablePlate }                    from '../../../../theme/components/tables/plate.ts'
-import { pointing, test }                from '../../../common/mounting.ts'
+import { pointing, test }                from '../../../common/harness/mounting.ts'
 
 /**
  * The plate of `table`, on the page itself, where a press anywhere reaches the

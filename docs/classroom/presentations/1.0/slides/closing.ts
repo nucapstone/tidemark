@@ -9,8 +9,7 @@
 import authors  from '../../../../.vitepress/lib/rendered/authors.json' with { type: 'json' }
 import measured from '../../../../.vitepress/lib/rendered/title.json' with { type: 'json' }
 
-import * as svg                        from '../../../../.vitepress/lib/shared/svg.ts'
-import { seconds }                     from '../../beats/loop.ts'
+import * as svg                        from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import type { Scene, Slide }           from '../../beats/scene.ts'
 import { H, W }                        from '../../stage/schemas.ts'
 import type { Plated }                 from '../../stage/site.ts'
@@ -87,8 +86,8 @@ function underwater(sc: Scene, { world }: Plated, level: number, scale: number):
   const filter      = staged(defs, 'water', { height: 3 * H, width: below.width, x: below.x, y: -H })
   const sway        = wavering(filter, below)
   lines.setAttribute('filter', `url(#${filter.id})`)
-  sc.tick(() => {
-    const now       = seconds()
+  sc.tick(s => {
+    const now       = s.seconds()
     sway.dx.baseVal = 70 * Math.sin(svg.TAU * now / 19)
     sway.dy.baseVal = 16 * Math.sin(svg.TAU * now / 7.3)
   })

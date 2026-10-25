@@ -54,10 +54,10 @@ from tidemark.pipeline.config   import Level, Quality
 from tidemark.pipeline.promises import Promises
 from tidemark.pipeline.schemas  import DeclaredStep
 from tidemark.storage.store     import Source, Store
-from tidemark.swot.aviso        import AvisoPass, AvisoSubset
-from tidemark.swot.frames       import PartSchema, PassSchema, TrackSchema
+from tidemark.swot.aviso        import AvisoPass
+from tidemark.swot.frames       import PartSchema, PassSchema, SampleSchema, TrackSchema
 from tidemark.swot.schedule     import Schedule
-from tidemark.swot.schemas      import Granule, OpendapPass, Subset
+from tidemark.swot.schemas      import Granule, OpendapPass
 
 type Side = Literal["gauge", "satellite"]
 
@@ -889,11 +889,6 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
             Kept(file=Schedule.destination(table).name, model=schema)
             for table, schema in Schedule.schemas().items()
         ]
-        swot    = Store().directory(Source.SWOT)
-        sampled = [
-            Kept(file=subset.table.relative_to(swot).as_posix(), model=subset.schema)
-            for subset in [*Subset.kept(), AvisoSubset.over()]
-        ]
         publishers = [
             Publisher(
                 cited      = "gmri2026",
@@ -1014,10 +1009,10 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     key     = "passes",
                     name    = "The SWOT passes",
                     page    = Path("docs/pages/data/swot.md"),
-                    place   = swot,
+                    place   = Store().directory(Source.SWOT),
                     derived = {"tracks": Kept(model=TrackSchema)},
                     side    = "satellite",
-                    tables  = sampled,
+                    tables  = [Kept(model=SampleSchema)],
                     task    = "data:fetch:swot"
                 ),
                 Holding(

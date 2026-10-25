@@ -6,8 +6,8 @@
  */
 import { mean } from 'd3-array'
 
-import * as svg                     from '../../../../.vitepress/lib/shared/svg.ts'
-import { cubicInOut }               from '../../../../.vitepress/lib/shared/timing.ts'
+import * as svg                     from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import { cubicInOut }               from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import { H }                        from '../../stage/schemas.ts'
 import { down, opacityOf, pointed } from '../../stage/svg.ts'
 import * as geometry                from '../../transition/geometry.ts'

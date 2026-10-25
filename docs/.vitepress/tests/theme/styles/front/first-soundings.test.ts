@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Declared } from '../../../common/sheet/declared.ts'
-import { Sheet }         from '../../../common/sheet/sheet.ts'
-import { WRITTEN }       from '../../../common/sheet/written.ts'
+import { sheetAt }       from '../../../common/sheet/written.ts'
 
 /**
  * First Soundings' own sheet, as the build reads it.
  */
-const SHEET = Sheet.read(WRITTEN.find(sheet => sheet.name === 'front/first-soundings.css')!.css)
+const SHEET = sheetAt('front/first-soundings.css')
 
 /**
  * How the rule naming exactly `classes` sets `property`.

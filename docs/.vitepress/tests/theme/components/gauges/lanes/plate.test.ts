@@ -5,8 +5,8 @@ import { nextTick }         from 'vue'
 
 import { PLAN }            from '../../../../../lib/shared/gauges/lanes/plan.ts'
 import { LanesPlate }      from '../../../../../theme/components/gauges/lanes/plate.ts'
-import { newReading }      from '../../../../common/lanes.ts'
-import { measuring, test } from '../../../../common/mounting.ts'
+import { newReading }      from '../../../../common/gauges/lanes.ts'
+import { measuring, test } from '../../../../common/harness/mounting.ts'
 
 /**
  * The lanes drawn on the page, beside the reading they show and a way to reach

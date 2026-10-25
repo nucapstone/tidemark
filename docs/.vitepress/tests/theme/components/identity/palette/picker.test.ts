@@ -3,9 +3,9 @@ import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 import { h, ref }           from 'vue'
 
-import * as palette from '../../../../../lib/shared/palette.ts'
+import * as palette from '../../../../../lib/shared/identity/palette.ts'
 import { Picker }   from '../../../../../theme/components/identity/palette/picker.ts'
-import { test }     from '../../../../common/mounting.ts'
+import { test }     from '../../../../common/harness/mounting.ts'
 
 const COLORS = palette.GROUPS.flatMap(group => group.colors)
 

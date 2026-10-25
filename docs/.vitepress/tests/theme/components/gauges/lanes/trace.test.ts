@@ -5,8 +5,8 @@ import { h, nextTick }      from 'vue'
 import { renderToString }   from 'vue/server-renderer'
 
 import { LanesTrace }              from '../../../../../theme/components/gauges/lanes/trace.ts'
-import { newReading }              from '../../../../common/lanes.ts'
-import { frames, measuring, test } from '../../../../common/mounting.ts'
+import { newReading }              from '../../../../common/gauges/lanes.ts'
+import { frames, measuring, test } from '../../../../common/harness/mounting.ts'
 
 /**
  * The route traced on a plate of its own, beside the reading it traces.

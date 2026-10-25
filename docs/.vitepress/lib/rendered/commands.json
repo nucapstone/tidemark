@@ -98,7 +98,7 @@
             "name": "tidemark excerpt",
 
             "summary":
-                "Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of the samples `tidemark fetch swot` kept, into the package.",
+                "Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of the samples table into the package, once it has brought the table up to date with the passes `tidemark fetch swot` kept, on every processor core at once.",
 
             "usage": "tidemark excerpt [OPTIONS]",
 
@@ -222,7 +222,7 @@
             "name": "tidemark fetch swot",
 
             "summary":
-                "Fetches every SWOT pass within reach of a gauge in the station catalog at each level named, keeping the part of each pass within reach and writing one table of each file's samples beside its passes.",
+                "Fetches every SWOT pass within reach of a gauge in the station catalog at each level named, keeping the part of each pass within reach, and brings the samples table up to date with every part each file holds.",
 
             "usage": "tidemark fetch swot [OPTIONS] [ARGS...]",
 
@@ -258,7 +258,7 @@
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "The most requests to PO.DAAC's OPeNDAP service or AVISO's DAP2 service in flight at once, which is one for each pass a file lacks where none is given.",
+                        "The most requests of each file to PO.DAAC's OPeNDAP service or AVISO's DAP2 service in flight at once, which is one for each pass the file lacks where none is given.",
                     "left"       : "Optional",
                     "name"       : "--threads",
                     "positional" : false,
@@ -271,7 +271,7 @@
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "The one Level 2 file to fetch, or none for the file the settings name and then the Unsmoothed file, whose samples take their corrections from the Expert parts beside them.",
+                        "The one Level 2 file to fetch, or none for the file the settings name beside the Unsmoothed file, whose samples take their corrections from the Expert parts beside them.",
                     "left"       : "Optional",
                     "name"       : "--variant",
                     "positional" : false,

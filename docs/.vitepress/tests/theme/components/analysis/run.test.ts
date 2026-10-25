@@ -5,9 +5,9 @@ import { defineComponent }  from 'vue'
 
 import * as plate            from '../../../../lib/shared/analysis/plate.ts'
 import * as analysis         from '../../../../lib/shared/analysis/graph.ts'
-import { DURATIONS, PAUSES } from '../../../../lib/shared/timing.ts'
+import { DURATIONS, PAUSES } from '../../../../lib/shared/drawing/timing.ts'
 import { Run }               from '../../../../theme/components/analysis/run.ts'
-import { after, test }       from '../../../common/mounting.ts'
+import { after, test }       from '../../../common/harness/mounting.ts'
 
 const PLAN  = analysis.laid()
 

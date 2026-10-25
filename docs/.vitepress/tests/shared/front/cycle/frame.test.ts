@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
+import { fixed, xy }  from '../../../../lib/shared/drawing/svg.ts'
+import { smoothstep } from '../../../../lib/shared/drawing/timing.ts'
 import { Cycle }      from '../../../../lib/shared/front/cycle/cycle.ts'
 import { Frame }      from '../../../../lib/shared/front/cycle/frame.ts'
 import { Layout }     from '../../../../lib/shared/front/cycle/layout.ts'
 import { Network }    from '../../../../lib/shared/front/cycle/network.ts'
 import { Ruler }      from '../../../../lib/shared/front/cycle/ruler.ts'
 import { SETTLING }   from '../../../../lib/shared/front/cycle/schemas.ts'
-import { fixed, xy }  from '../../../../lib/shared/svg.ts'
-import { smoothstep } from '../../../../lib/shared/timing.ts'
-import * as markup    from '../../../common/markup.ts'
+import * as markup    from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
 const LAYOUT  = new Layout(NETWORK.plate)

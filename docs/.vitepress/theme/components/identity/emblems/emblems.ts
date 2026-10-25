@@ -4,7 +4,7 @@ import { computed, defineComponent, h, mergeProps, reactive, ref, shallowRef, to
 
 import * as emblems         from '../../../../lib/shared/identity/emblems.ts'
 import { WIDGETS }          from '../../../../lib/shared/identity/schemas.ts'
-import { DURATIONS }        from '../../../../lib/shared/timing.ts'
+import { DURATIONS }        from '../../../../lib/shared/drawing/timing.ts'
 import { BrowserWindow }    from './browser.ts'
 import { Choice }           from '../../../controls/choice.ts'
 import { Grip, type Start } from '../../../controls/grip.ts'

@@ -1,11 +1,11 @@
 import { type VNode, defineComponent, h, ref } from 'vue'
 
-import { driving }                              from '../../../../lib/shared/front/frames.ts'
+import { driving }                              from '../../../../lib/shared/drawing/frames.ts'
+import { fixed, fmt }                           from '../../../../lib/shared/drawing/svg.ts'
 import { heroStrip }                            from '../../../../lib/shared/front/strip/hero.ts'
 import { ENTRIES, type Frame, type Hook, hook } from '../../../../lib/shared/front/strip/strip.ts'
-import { fixed, fmt }                           from '../../../../lib/shared/svg.ts'
-import { Lighting }                             from '../../../lighting.ts'
-import { useDriven }                            from '../../../motion.ts'
+import { Lighting }                             from '../../../controls/lighting.ts'
+import { useDriven }                            from '../../../controls/motion.ts'
 import { StripKey }                             from './key.ts'
 
 type Bead = Pin['beads'][number]

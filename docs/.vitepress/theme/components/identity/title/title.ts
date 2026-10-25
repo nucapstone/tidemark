@@ -3,7 +3,7 @@ import { computed, defineComponent, h, ref } from 'vue'
 import title          from '../../../../lib/rendered/title.json' with { type: 'json' }
 import { Choice }     from '../../../controls/choice.ts'
 import { Guides }     from './guides.ts'
-import { useSettled } from '../../../motion.ts'
+import { useSettled } from '../../../controls/motion.ts'
 import { pager }      from '../../../controls/pager.ts'
 import { Stack }      from '../../../controls/stack.ts'
 

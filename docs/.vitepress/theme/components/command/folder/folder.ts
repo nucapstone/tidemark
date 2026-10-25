@@ -4,7 +4,7 @@ import * as blanks         from '../../../../lib/shared/command/blanks.ts'
 import * as commands       from '../../../../lib/shared/command/commands.ts'
 import * as readings       from '../../../../lib/shared/command/readings.ts'
 import * as sentences      from '../../../../lib/shared/command/sentences.ts'
-import { ERRANDS, NAMED, type Panel } from '../panel.ts'
+import { ERRANDS, NAMED, type Panel } from '../line/panel.ts'
 import { CommandPicker }   from './picker.ts'
 
 type Blank = Extract<sentences.Piece, { blank: string }>

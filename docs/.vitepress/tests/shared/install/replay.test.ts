@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import session from '../../../lib/rendered/session.json' with { type: 'json' }
 
+import { clamp }     from '../../../lib/shared/drawing/svg.ts'
+import { DURATIONS } from '../../../lib/shared/drawing/timing.ts'
 import * as replay   from '../../../lib/shared/install/replay.ts'
-import { clamp }     from '../../../lib/shared/svg.ts'
-import { DURATIONS } from '../../../lib/shared/timing.ts'
 
 const NOTE = 'A new terminal opens next.'
 

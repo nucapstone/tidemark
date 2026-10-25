@@ -3,8 +3,8 @@
  * that pass measured across its half swaths with the gap at nadir between
  * them.
  */
+import { distance, trail } from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import { SPAN, placeOf }    from '../../../../.vitepress/lib/shared/schedule/schedule.ts'
-import { distance, trail } from '../../../../.vitepress/lib/shared/svg.ts'
 import type { Scene }      from '../../beats/scene.ts'
 import * as gauges         from '../../stage/gauges.ts'
 import * as site           from '../../stage/site.ts'

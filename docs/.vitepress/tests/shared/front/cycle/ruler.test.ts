@@ -4,7 +4,7 @@ import { Cycle }    from '../../../../lib/shared/front/cycle/cycle.ts'
 import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
 import { Ruler }    from '../../../../lib/shared/front/cycle/ruler.ts'
 import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
-import * as markup  from '../../../common/markup.ts'
+import * as markup  from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
 const RULER   = new Ruler(NETWORK, 640)

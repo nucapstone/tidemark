@@ -1,12 +1,12 @@
 import { useResizeObserver, useTimeoutFn }                             from '@vueuse/core'
 import { type ComputedRef, type Ref, computed, onMounted, shallowRef } from 'vue'
 
-import { ticking }   from '../../../../lib/shared/front/frames.ts'
-import { RISE }      from '../../../../lib/shared/front/schemas.ts'
-import * as tide     from '../../../../lib/shared/front/tide.ts'
-import { fmt }       from '../../../../lib/shared/svg.ts'
-import { PAUSES }    from '../../../../lib/shared/timing.ts'
-import { useDriven } from '../../../motion.ts'
+import { ticking }   from '../../../../lib/shared/drawing/frames.ts'
+import { fmt }       from '../../../../lib/shared/drawing/svg.ts'
+import { PAUSES }    from '../../../../lib/shared/drawing/timing.ts'
+import { RISE }      from '../../../../lib/shared/front/plate/schemas.ts'
+import * as tide     from '../../../../lib/shared/front/plate/tide.ts'
+import { useDriven } from '../../../controls/motion.ts'
 
 /**
  * What the staff hands its rungs, meaning its ruling and each section's

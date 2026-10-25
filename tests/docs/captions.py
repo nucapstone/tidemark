@@ -35,7 +35,7 @@ def test_a_caption_lists_each_product_by_its_marker_ahead_of_its_short_name(
     [
         param(
             "network_map",
-            ["docs/classroom/eda.md", "docs/pages/methods/schedule.md"],
+            ["docs/classroom/documents/eda.md", "docs/pages/methods/schedule.md"],
             id = "map"
         ),
         param("network_cycle", ["docs/pages/index.md"], id="cycle"),

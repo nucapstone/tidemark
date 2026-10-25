@@ -4,7 +4,7 @@ import { describe, expect, vi } from 'vitest'
 import { Cycle }        from '../../../../../lib/shared/front/cycle/cycle.ts'
 import { Network }      from '../../../../../lib/shared/front/cycle/network.ts'
 import { Playing }      from '../../../../../theme/components/front/cycle/playing.ts'
-import { frames, test } from '../../../../common/mounting.ts'
+import { frames, test } from '../../../../common/harness/mounting.ts'
 
 const NETWORK = new Network()
 const PLACE   = NETWORK.most[0]!

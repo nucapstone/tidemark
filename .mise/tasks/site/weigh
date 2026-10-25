@@ -4,4 +4,4 @@
 #MISE description = "Weigh the built site's JavaScript and CSS against the budget they are held to"
 #MISE dir         = "docs"
 
-node_modules/.bin/size-limit --config .vitepress/.size-limit.json "$@"
+node_modules/.bin/size-limit --config .vitepress/config/.size-limit.json "$@"

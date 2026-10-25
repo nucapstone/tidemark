@@ -2,13 +2,13 @@ import { withBase }                  from 'vitepress'
 import { type VNode, capitalize, h } from 'vue'
 
 import { GLOSSARY }             from '../../../lib/glossary/entries.ts'
-import { HOLDINGS, type Holding, PUBLISHERS, type Publisher } from '../../../lib/shared/holdings.ts'
+import { HOLDINGS, type Holding, PUBLISHERS, type Publisher } from '../../../lib/shared/data/holdings.ts'
 import { CLONE, feeds, sideOf } from '../../../lib/shared/data/clone.ts'
 import { INSIDE }               from '../../../lib/shared/data/drawings.ts'
 import { OFFSITE }              from '../../../lib/shared/site/constants.ts'
 import { addressOf }            from '../../../lib/shared/site/routes.ts'
 import { Stack }                from '../../controls/stack.ts'
-import { inline }               from '../../inline.ts'
+import { inline }               from '../../controls/inline.ts'
 
 /**
  * A card's head: the name of what it describes, its stamp, and a link.

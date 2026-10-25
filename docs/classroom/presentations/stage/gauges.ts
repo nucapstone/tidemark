@@ -5,10 +5,10 @@
  */
 import schedule from '../../../.vitepress/lib/rendered/schedule.json' with { type: 'json' }
 
+import * as svg       from '../../../.vitepress/lib/shared/drawing/svg.ts'
 import { dot, gapAt } from '../../../.vitepress/lib/shared/front/cycle/marks.ts'
 import { SETTLING }   from '../../../.vitepress/lib/shared/front/cycle/schemas.ts'
-import * as stations  from '../../../.vitepress/lib/shared/gauges/stations.ts'
-import * as svg       from '../../../.vitepress/lib/shared/svg.ts'
+import * as stations  from '../../../.vitepress/lib/shared/gauges/map/stations.ts'
 
 /**
  * One gauge as the stage draws it: the catalog's station beside the network it

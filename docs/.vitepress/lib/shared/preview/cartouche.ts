@@ -1,6 +1,6 @@
 import type { CSSProperties, JSXElement } from 'satori/jsx'
 
-import * as svg                 from '../svg.ts'
+import * as svg                 from '../drawing/svg.ts'
 import { at, box, mono, ruled } from './elements.ts'
 import type { Kit }             from './kit.ts'
 import { type Chart, TONES }    from './schemas.ts'

@@ -5,8 +5,8 @@ import { defineComponent }      from 'vue'
 
 import { SOUNDED, type SectionPage, type SoundedSlug } from '../../../../../lib/shared/front/plate/schemas.ts'
 import { type Held, LIVE }                             from '../../../../../theme/components/front/first-soundings/live.ts'
-import { test }                                        from '../../../../common/mounting.ts'
-import { markdownOf }                                  from '../../../../common/pages.ts'
+import { test }                                        from '../../../../common/harness/mounting.ts'
+import { markdownOf }                                  from '../../../../common/site/pages.ts'
 
 const OPENER: SectionPage = { link: '/section/page', minutes: 3, title: 'The Page' }
 

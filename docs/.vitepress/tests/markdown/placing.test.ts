@@ -7,8 +7,8 @@ import type { Piece }               from '../../lib/markdown/tokens.ts'
 import { OPENINGS, type Opening }   from '../../lib/shared/site/content-schemas.ts'
 import { FRONT_PAGE }               from '../../lib/shared/site/constants.ts'
 import { sectionPage }              from '../../lib/shared/site/routes.ts'
-import { PAGES, markdownOf }        from '../common/pages.ts'
-import { renderer }                 from '../common/renderer.ts'
+import { PAGES, markdownOf }        from '../common/site/pages.ts'
+import { renderer }                 from '../common/site/renderer.ts'
 
 // A region the page at `region.md` carries, which the rule places a drawing over beside the site's own pages.
 const REGION     = 'identity-palette'

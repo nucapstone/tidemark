@@ -1,14 +1,14 @@
 import { withBase }            from 'vitepress'
 import { type VNode, type VNodeArrayChildren, defineComponent, h } from 'vue'
 
-import { HOLDINGS, JOINS, TOLD, type Table, holdersOf, routeOf, tablesOn } from '../../../lib/shared/holdings.ts'
-import { listed }              from '../../../lib/shared/listed.ts'
-import { swatch }              from '../../../lib/shared/palette.ts'
+import { HOLDINGS, JOINS, TOLD, type Table, holdersOf, routeOf, tablesOn } from '../../../lib/shared/data/holdings.ts'
+import { listed }              from '../../../lib/shared/common/listed.ts'
+import { swatch }              from '../../../lib/shared/identity/palette.ts'
 import { JOINED, ROWS }        from '../../../lib/shared/tables/drawings.ts'
 import { keyTiles }            from '../../controls/key.ts'
+import { Lighting }            from '../../controls/lighting.ts'
 import { Stack }               from '../../controls/stack.ts'
 import { WORDS, everyValue }   from '../../controls/values.ts'
-import { Lighting }            from '../../lighting.ts'
 
 /**
  * A file's name with a place to break the line after each slash, underscore,

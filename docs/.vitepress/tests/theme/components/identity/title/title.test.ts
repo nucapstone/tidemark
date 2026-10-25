@@ -4,7 +4,7 @@ import { describe, expect }       from 'vitest'
 
 import title            from '../../../../../lib/rendered/title.json' with { type: 'json' }
 import { Title }        from '../../../../../theme/components/identity/title/title.ts'
-import { asking, test } from '../../../../common/mounting.ts'
+import { asking, test } from '../../../../common/harness/mounting.ts'
 
 /**
  * The widget, on the page so the focus can move among its dots, beside what

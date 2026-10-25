@@ -18,10 +18,11 @@ from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import KEY
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
-from tidemark.pipeline.config   import PipelineConfig, Surface, Variant
-from tidemark.swot.frames       import ExampleFrame, ExampleSchema, Half
+from tidemark.pipeline.config   import Level, PipelineConfig, Surface
+from tidemark.swot.frames       import ExampleFrame, ExampleSchema, Half, SampleSchema
+from tidemark.swot.samples      import Samples
 from tidemark.swot.schedule     import unmatched
-from tidemark.swot.schemas      import Reach, Subset
+from tidemark.swot.schemas      import Reach
 
 
 class Example(BaseModel, extra="forbid"):
@@ -62,8 +63,8 @@ class Example(BaseModel, extra="forbid"):
     @classmethod
     def computed(cls, catalog: Catalog | None = None) -> Self:
         """
-        Copies the pass out of the Level 2 Unsmoothed samples table the
-        fetch kept around the gauges `catalog` holds, or the catalog the
+        Copies the pass out of the Level 2 Unsmoothed samples of the samples
+        table, kept around the gauges `catalog` holds, or the catalog the
         package ships, reading each height and its quality band as the
         default settings read them.
 
@@ -73,17 +74,18 @@ class Example(BaseModel, extra="forbid"):
         """
         catalog  = catalog or Catalog.shipped()
         config   = PipelineConfig()
-        part     = Subset.over(catalog, config, Variant.UNSMOOTHED)
+        table    = Samples.over(catalog, config)
         selected = {
             expression.meta.output_name(): expression
-            for expression in part.schema.selected(config)
+            for expression in SampleSchema.selected(config, Level.L2)
         }
 
         return cls(
-            samples = part.near(
+            samples = table.near(
                 cls.RADIUS,
                 catalog.stations.filter(col(KEY) == cls.STATION)
             ).filter(
+                table.unsmoothed.rows,
                 cycle_number = cls.CYCLE,
                 pass_number  = cls.PASS
             ).with_columns(

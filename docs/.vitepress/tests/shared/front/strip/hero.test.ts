@@ -6,9 +6,9 @@ import * as recorder  from '../../../../lib/shared/drawing/recorder.ts'
 import { lanternsAt } from '../../../../lib/shared/front/strip/lanterns.ts'
 import { SEA, STRIP } from '../../../../lib/shared/front/strip/schemas.ts'
 import * as strip     from '../../../../lib/shared/front/strip/strip.ts'
-import { fmt, range } from '../../../../lib/shared/svg.ts'
-import * as markup    from '../../../common/markup.ts'
-import { spread }     from '../../../common/measure.ts'
+import { fmt, range } from '../../../../lib/shared/drawing/svg.ts'
+import * as markup    from '../../../common/harness/markup.ts'
+import { spread }     from '../../../common/harness/measure.ts'
 
 const DRAWN  = markup.elementsIn(heroStrip())
 const TIMES  = range(1 / 60, SEA.sweep * 2, 1 / 60)

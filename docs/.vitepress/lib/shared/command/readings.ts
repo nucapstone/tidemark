@@ -1,7 +1,7 @@
 import { STEPS }                      from '../analysis/graph.ts'
 import { type Option, SUBCOMMANDS }   from './commands.ts'
 import * as sentences                 from './sentences.ts'
-import * as gauges                    from '../gauges/stations.ts'
+import * as gauges                    from '../gauges/map/stations.ts'
 import studies                        from '../../rendered/studies.json' with { type: 'json' }
 import talks                          from '../../rendered/talks.json' with { type: 'json' }
 

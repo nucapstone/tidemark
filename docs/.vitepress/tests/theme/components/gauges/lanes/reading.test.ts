@@ -4,8 +4,8 @@ import { describe, expect } from 'vitest'
 import { Course }       from '../../../../../lib/shared/gauges/lanes/course.ts'
 import { LANES }        from '../../../../../lib/shared/gauges/lanes/schemas.ts'
 import type { Reading } from '../../../../../theme/components/gauges/lanes/reading.ts'
-import { newReading }   from '../../../../common/lanes.ts'
-import { frames, test } from '../../../../common/mounting.ts'
+import { newReading }   from '../../../../common/gauges/lanes.ts'
+import { frames, test } from '../../../../common/harness/mounting.ts'
 
 /**
  * The course the route listed alone lays, a step of the lanes' own length for

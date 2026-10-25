@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 
 import * as drawings               from '../../../lib/shared/drawing/drawings.ts'
 import * as paint                  from '../../../lib/shared/drawing/paint.ts'
-import * as palette                from '../../../lib/shared/palette.ts'
-import { attributeOf, elementsIn } from '../../common/markup.ts'
-import { leastOnSheer }            from '../../common/sheer.ts'
+import * as palette                from '../../../lib/shared/identity/palette.ts'
+import { leastOnSheer }            from '../../common/front/sheer.ts'
+import { attributeOf, elementsIn } from '../../common/harness/markup.ts'
 
 const SEEN       = ['accent', 'deep', 'faint', 'ink', 'pulse', 'sand', 'solve', 'stand', 'trace'] as const
 const SEEN_UNDER = palette.SCHEMES.flatMap(scheme => SEEN.map(slot => ({ scheme, slot })))

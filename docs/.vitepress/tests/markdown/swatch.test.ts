@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { SWATCH_MARK, joinMark, swatchMark } from '../../lib/markdown/swatch.ts'
-import { JOINS }                             from '../../lib/shared/holdings.ts'
-import { PALETTE }                           from '../../lib/shared/palette.ts'
+import { JOINS }                             from '../../lib/shared/data/holdings.ts'
+import { PALETTE }                           from '../../lib/shared/identity/palette.ts'
 import { JOINED }                            from '../../lib/shared/tables/drawings.ts'
-import * as markup                 from '../common/markup.ts'
-import { renderer }                from '../common/renderer.ts'
+import * as markup                           from '../common/harness/markup.ts'
+import { renderer }                          from '../common/site/renderer.ts'
 
 const md     = await renderer(swatchMark)
 const joined = await renderer(joinMark)

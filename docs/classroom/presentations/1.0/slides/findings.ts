@@ -6,8 +6,8 @@
  * date a card states is read from the station catalog and the pass schedule
  * where they carry it.
  */
+import * as svg              from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import { dot }               from '../../../../.vitepress/lib/shared/front/cycle/marks.ts'
-import * as svg              from '../../../../.vitepress/lib/shared/svg.ts'
 import type { Scene, Slide } from '../../beats/scene.ts'
 import * as gauges           from '../../stage/gauges.ts'
 import * as schemas          from '../../stage/schemas.ts'

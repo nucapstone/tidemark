@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { CAPTION, CITED_AFTER, captionMark, citeMark } from '../../lib/markdown/citing.ts'
 import { marker }                                       from '../../lib/markdown/tokens.ts'
-import { renderer }                                     from '../common/renderer.ts'
+import { renderer }                                     from '../common/site/renderer.ts'
 
 const md = await renderer(citeMark, captionMark)
 

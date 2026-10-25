@@ -76,8 +76,8 @@ class Copy(BaseModel, extra="forbid", frozen=True):
     files: ClassVar[tuple[str, ...]] = (
         ".github", ".mise/bin", ".mise/config.toml",
         ".mise/mise.lock", ".mise/tasks", "CITATION.cff",
-        "LICENSE.md", "docs/.vitepress/lib/shared/drawing/paint.css",
-        "docs/.vitepress/lib/shared/drawing/schemas.ts", "docs/assets",
+        "LICENSE.md", "docs/.vitepress/lib/shared/drawing/schemas.ts",
+        "docs/.vitepress/theme/tailwind/paint.css", "docs/assets",
         "docs/package.json", "docs/public/favicon.svg",
         "docs/references.bib", "pyproject.toml"
     )

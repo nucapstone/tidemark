@@ -1,4 +1,4 @@
-import { TABLES, tablesOn }        from '../shared/holdings.ts'
+import { TABLES, tablesOn }        from '../shared/data/holdings.ts'
 import type { Opening, Placement } from '../shared/site/content-schemas.ts'
 import { FRONT_PAGE }              from '../shared/site/constants.ts'
 import { sectionPage }             from '../shared/site/routes.ts'

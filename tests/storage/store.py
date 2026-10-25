@@ -6,6 +6,7 @@ empties a fetched directory, which request values it refuses, and what
 """
 
 from datetime      import UTC, date, datetime
+from hashlib       import sha256
 from pathlib       import Path
 from pydantic      import ValidationError
 from pydantic_core import from_json
@@ -14,7 +15,7 @@ from types         import SimpleNamespace
 
 from tidemark.pipeline.config import Box, Span
 from tidemark.storage         import store
-from tidemark.storage.store   import Evidence, Replacement, Replacements, Request, Source, Store
+from tidemark.storage.store   import Evidence, Fingerprint, Replacement, Replacements, Request, Source, Store
 
 # `MEAN_MAY` and `TALLY_JUNE` hold two replacements fetched a month apart, the later
 # one revising an earlier range of the series.
@@ -103,6 +104,32 @@ def test_directories_resolve_under_the_repository_data_root(
     for itself.
     """
     assert Store().directory(source) == pytestconfig.rootpath / "data" / source
+
+
+@mark.parametrize("written", [True, False], ids=["manifest written", "no manifest"])
+def test_a_fingerprint_hashes_every_file_but_the_manifest_it_reads_as_text(
+    tmp_path : Path,
+    written  : bool
+):
+    """
+    Asserts that a fingerprint holds the SHA-256 of every file it is given
+    but the directory's `manifest.json`, under the file's name, beside the
+    text of that manifest, or none where no fetch has written one.
+    """
+    files = [tmp_path / name for name in ("a.nc", "b.nc")]
+
+    if written:
+        Store.prepare(tmp_path, Gauge(station="8418150"))
+    for path in files:
+        path.write_bytes(path.name.encode())
+
+    assert Fingerprint.read(
+        tmp_path,
+        [*Store.records(tmp_path), *files]
+    ) == Fingerprint(
+        digests = {path.name: sha256(path.name.encode()).hexdigest() for path in files},
+        manifest = Gauge(station="8418150").manifest if written else None
+    )
 
 
 def test_a_request_reads_back_the_manifest_prepare_wrote(tmp_path: Path):
@@ -417,7 +444,7 @@ def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
     the request's fields as JSON, a tuple as a list and a date or a datetime
     as its `str`.
     """
-    directory = tmp_path / "swot" / "SWOT_L2_LR_SSH_EXPERT_D"
+    directory = tmp_path / "swot" / "l2" / "expert"
     Store.prepare(
         directory,
         Swath(

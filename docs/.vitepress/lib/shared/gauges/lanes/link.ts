@@ -1,7 +1,7 @@
 import { joined, toneOf }    from './route.ts'
 import { LANES, type Lanes } from './schemas.ts'
 import type { Seat }         from './seat.ts'
-import * as svg              from '../../svg.ts'
+import * as svg              from '../../drawing/svg.ts'
 
 /**
  * How a link leaves its seat and enters the next. `out` and `into` shift an
