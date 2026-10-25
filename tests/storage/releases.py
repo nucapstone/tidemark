@@ -79,9 +79,9 @@ def test_a_comparison_names_each_file_differing_once():
     """
     assert Compared(
         kept    = ("coops.tar.zst.1",),
-        lacking = ("coops.tar.zst.2",),
-        stale   = ("coops.tar.zst.2", "coops.tar.zst.3")
-    ).differing == ["coops.tar.zst.2", "coops.tar.zst.3"]
+        lacking = ("coops.tar.zst.2", "coops.tar.zst.3"),
+        stale   = ("coops.tar.zst.2", "coops.tar.zst.4")
+    ).differing == ["coops.tar.zst.2", "coops.tar.zst.4", "coops.tar.zst.3"]
 
 
 @mark.parametrize(

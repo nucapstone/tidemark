@@ -202,39 +202,21 @@ def test_a_second_pack_keeps_every_tar_as_it_stands(
     )
 
 
-def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
-    filled      : Store,
-    monkeypatch : MonkeyPatch
+def test_a_pack_keeping_every_tar_clears_a_piece_an_earlier_pack_left_beside_them(
+    filled: Store
 ):
     """
-    Asserts that a pack stopped while it writes a tar leaves no record of
-    what that tar was packed from, since the record is written once the tar
-    is whole, so the next pack writes that tar again and keeps every other.
+    Asserts that a pack keeping every tar as it stands still removes a file
+    beside them that no record keeps, such as a piece past a tar's count.
     """
     invoke("pack")
-    MidasTable().write(b"revised")
-    writing = Pack.write
+    (filled.packs / "coops.tar.zst.9").write_bytes(b"stale")
+    result = invoke("pack")
 
-    def failing(pack: Pack, *arguments: object, **options: object) -> list[Path]:
-        """
-        Writes the tar of `pack` as `Pack.write` does, except NGL's table,
-        whose write fails as a full disk fails it.
-        """
-        if pack is Pack.GNSS:
-            raise OSError("No space left on device")
-
-        return writing(pack, *arguments, **options)
-
-    monkeypatch.setattr(Pack, "write", failing)
-
-    with raises(OSError):
-        invoke("pack")
-
-    assert not (filled.packs / Pack.GNSS.packed).exists()
-
-    monkeypatch.setattr(Pack, "write", writing)
-
-    assert noted(invoke("pack")) == {pack.asset for pack in Pack} - {Pack.GNSS.asset}
+    assert (noted(result), sorted(path.name for path in filled.packs.iterdir())) == (
+        {pack.asset for pack in Pack},
+        sorted([*PACKED, *(pack.packed for pack in Pack)])
+    )
 
 
 @mark.parametrize("pack", Pack)
@@ -286,6 +268,41 @@ def test_each_tar_cites_the_entry_of_each_product_it_holds(
     (credit,) = {holder.credit for holder in holders(catalog)[pack]}
 
     assert credit.cited == cited
+
+
+def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a pack stopped while it writes a tar leaves no record of
+    what that tar was packed from, since the record is written once the tar
+    is whole, so the next pack writes that tar again and keeps every other.
+    """
+    invoke("pack")
+    MidasTable().write(b"revised")
+    writing = Pack.write
+
+    def failing(pack: Pack, *arguments: object, **options: object) -> list[Path]:
+        """
+        Writes the tar of `pack` as `Pack.write` does, except NGL's table,
+        whose write fails as a full disk fails it.
+        """
+        if pack is Pack.GNSS:
+            raise OSError("No space left on device")
+
+        return writing(pack, *arguments, **options)
+
+    monkeypatch.setattr(Pack, "write", failing)
+
+    with raises(OSError):
+        invoke("pack")
+
+    assert not (filled.packs / Pack.GNSS.packed).exists()
+
+    monkeypatch.setattr(Pack, "write", writing)
+
+    assert noted(invoke("pack")) == {pack.asset for pack in Pack} - {Pack.GNSS.asset}
 
 
 def test_each_tar_is_recorded_beside_what_it_was_packed_from(filled: Store):

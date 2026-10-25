@@ -49,10 +49,11 @@ def answered(
         A function that registers those answers beside what `git status`
         prints, the commit `HEAD` and `origin/main` name, whether each
         release carrying `0.4.0` is a draft as the task reads it before the
-        fetches and again after the pack, the files the draft carries by
-        then, each uploaded with the digest of the file of its name in
-        `data/packs/` or with the digest and the state a case gives it, as
-        `uploaded` writes them, and the fetch or the pack that fails, if any.
+        fetches and again after the pack, carrying no file at the first read
+        and at the second each file `attached` names, uploaded with the
+        digest of the file of its name in `data/packs/` or with the digest
+        and the state a case gives it, as `uploaded` writes them, and the
+        fetch or the pack that fails, if any.
     """
     packed(data, *PIECED, Pack.COOPS.packed)
 
@@ -72,9 +73,9 @@ def answered(
         fp.register(["git", "status", "--porcelain"], stdout=changed)
         fp.register(["git", "rev-parse", "HEAD"], stdout=f"{at}\n")
         headed(HEAD)
-        for drafts in (releases, reread or releases):
+        for drafts, carried in ((releases, {}), (reread or releases, attached)):
             drafted(
-                assets = [uploaded(name, **asset) for name, asset in attached.items()],
+                assets = [uploaded(name, **asset) for name, asset in carried.items()],
                 drafts     = drafts,
                 milestones = [RELEASED]
             )
