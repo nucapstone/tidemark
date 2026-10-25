@@ -16,11 +16,12 @@ export const BLANK: Slide = { beats: ['one'], cls: 'tk-blank', draw: () => {}, n
  */
 export const BLUE = '#7c91c4'
 /**
- * The time a test reading every state of slide 6 takes, since each state
- * bootstraps its uncertainties, which runs past the default five seconds
- * under coverage.
+ * The time a test takes to play a slide's beats or a cue through to its end,
+ * which runs past the default five seconds under coverage on a CI runner,
+ * slide 6's states bootstrapping their uncertainties and the closing cue
+ * flooding the last slide taking the longest.
  */
-export const BOOTSTRAPPED = { timeout: 30_000 }
+export const PLAYED_THROUGH = { timeout: 30_000 }
 /**
  * The attributes a shape's own box is read from, by its tag: a circle's
  * middle and radius, a box's corner and size, a line's two ends, and the

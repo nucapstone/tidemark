@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, expect } from 'vitest'
 
-import { type State, states } from '../../../../../classroom/presentations/1.0/slides/reductions.ts'
-import { SLIDES }             from '../../../../../classroom/presentations/1.0/slides/slides.ts'
-import { COUNT }              from '../../../../../classroom/presentations/stage/type.ts'
-import { after }              from '../../../common/harness/mounting.ts'
-import { BOOTSTRAPPED, staged, staging, test } from '../../../common/presentations/stage.ts'
+import { type State, states }                    from '../../../../../classroom/presentations/1.0/slides/reductions.ts'
+import { SLIDES }                                from '../../../../../classroom/presentations/1.0/slides/slides.ts'
+import { COUNT }                                 from '../../../../../classroom/presentations/stage/type.ts'
+import { after }                                 from '../../../common/harness/mounting.ts'
+import { PLAYED_THROUGH, staged, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
  * The count the readout ends `beat` on for `state`, the samples within reach
@@ -17,7 +17,7 @@ const counted = (state: State, beat: number): string =>
 describe('slide 6’s readout', () => {
   test(
     'stands on the count each of the first three beats keeps once every sample the beat takes away has gone',
-    BOOTSTRAPPED,
+    PLAYED_THROUGH,
     async () => {
       staging()
       const { slide } = SLIDES.find(entry => entry.slide.name === 'From a Pass to One Height')!
