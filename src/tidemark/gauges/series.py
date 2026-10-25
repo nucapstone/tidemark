@@ -1048,50 +1048,35 @@ class ErddapSeries(Series):
         held ends, which covers every run after it and leaves no instant
         before `now` outside every range.
 
-        Each run patched with a reading, and the days of the run reaching
-        past `last` that fall before the day holding `last`, are added to
-        the `Replacements` of the gauge's directory as fetched at `now` on
-        `Evidence.TALLY`, whereas the day holding `last` stays out.
+        Each run patched with a reading, and the run reaching past `last`
+        where its answer is kept, is recorded as `replaced` sets out.
 
         Returns:
             What the fetch added, nothing where no run of days differs or
             the ERDDAP answered every run with no reading, the range of its
             own counted new where it holds a reading past `last`, and each
-            run of days added to the replacements counted revised.
+            run of days `replaced` records counted revised.
         """
         fetched = new = 0
-        revised: list[Range] = []
+        kept: list[Range] = []
 
         for run in runs:
             if run.end > last:
-                answer = self.ranges.save(
+                if answer := self.ranges.save(
                     Range(end=now, start=min(run.start, self.ranges.held[-1].end)),
                     request
-                )
-
-                if answer:
+                ):
                     fetched += answer.rows
                     new      = answer.past(last)
-
-                    if run.start < (day := datetime.combine(
-                        last.date(),
-                        time(),
-                        last.tzinfo
-                    )):
-                        revised.append(Range(end=day, start=run.start))
+                    kept.append(run)
 
                 break
 
             if patched := self.ranges.patch(request, run):
                 fetched += patched
-                revised.append(run)
+                kept.append(run)
 
-        Replacements.record(
-            self.directory,
-            [each.revised(Evidence.TALLY, now) for each in revised]
-        )
-
-        return self.counted(fetched, new=new, revised=len(revised))
+        return self.counted(fetched, new=new, revised=self.replaced(last, now, kept))
 
     def distinct(self, readings: DataFrame) -> DataFrame:
         """
@@ -1107,14 +1092,15 @@ class ErddapSeries(Series):
         Fetches the readings the gauge lacks from the NERACOOS ERDDAP into
         its directory, saving the answer as a file of its own.
 
-        A gauge holding no reading or no readable `manifest.json`, and
-        any gauge under `refresh`, is fetched whole, with the columns the
-        dataset's information table names. Any other gauge first has the
-        range `ErddapRanges.due` names joined on disk, and then asks only
-        for the days `ErddapRanges.changed` finds differing, with the
-        columns `manifest.json` records. The first run of days reaching past
-        the newest reading held is asked for up to now, from no later than
-        the newest range held ends, and saved as a range of its own, whereas
+        A gauge holding no reading or no readable `manifest.json` is fetched
+        whole, with the columns the dataset's information table names,
+        and so is any other gauge under `refresh`, once it compares its
+        tallies as `refreshed` sets out. Any other gauge first has the range
+        `ErddapRanges.due` names joined on disk, and then asks only for
+        the days `ErddapRanges.changed` finds differing, with the columns
+        `manifest.json` records. The first run of days reaching past the
+        newest reading held is asked for up to now, from no later than the
+        newest range held ends, and saved as a range of its own, whereas
         an earlier one is written into the files already holding it. A join
         or a refused query asks the information table, once for each series
         as `published` reads it, which columns the dataset publishes, and
@@ -1141,8 +1127,11 @@ class ErddapSeries(Series):
         recorded = ErddapRequest.recorded(self.directory)
         last     = self.ranges.extent.last
 
-        if refresh or recorded is None or last is None:
+        if recorded is None or last is None:
             return self.answered(last, now)
+
+        if refresh:
+            return self.refreshed(last, now, recorded)
 
         if (due := self.ranges.due) is not None:
             if recorded != self.published:
@@ -1158,3 +1147,57 @@ class ErddapSeries(Series):
                 raise
 
             return self.answered(last, now)
+
+    def refreshed(
+        self,
+        last     : datetime,
+        now      : datetime,
+        recorded : ErddapRequest
+    ) -> Fetch:
+        """
+        Compares the ERDDAP's tallies with the ones the gauge's readings
+        make through `ErddapRanges.changed`, as any other fetch does,
+        wherever `recorded`, the request `manifest.json` records, names the
+        columns `published` names, and then fetches the whole series again,
+        as `answered` does. Where the answer holds a reading, which replaces
+        every range held, each run of days that differed is recorded as
+        `replaced` sets out.
+
+        Returns:
+            What the fetch added, each run of days `replaced` records
+            counted revised.
+
+        Raises:
+            HTTPError: When the server refuses a tally, as
+                       `ErddapRequest.tally` sets out.
+        """
+        runs = self.ranges.changed(now, recorded) if recorded == self.published else []
+        fetched = self.answered(last, now)
+
+        if not fetched.added:
+            return fetched
+
+        return fetched.model_copy(update={"revised": self.replaced(last, now, runs)})
+
+    def replaced(self, last: datetime, now: datetime, runs: Iterable[Range]) -> int:
+        """
+        Adds to the `Replacements` of the gauge's directory, as fetched
+        at `now` on `Evidence.TALLY`, the days of each of `runs` that fall
+        before the day holding `last`, the newest reading held, leaving out
+        that day and every day after it.
+
+        Returns:
+            How many runs of days it recorded.
+        """
+        day     = datetime.combine(last.date(), time(), last.tzinfo)
+        revised = [
+            Range(end=min(run.end, day), start=run.start)
+            for run in runs
+            if run.start < day
+        ]
+        Replacements.record(
+            self.directory,
+            [each.revised(Evidence.TALLY, now) for each in revised]
+        )
+
+        return len(revised)

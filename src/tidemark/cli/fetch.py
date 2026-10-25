@@ -211,7 +211,8 @@ def gauges(
     tally of each month, and then of each day from the first month that
     differs on, with the readings it holds, fetches only the days that
     differ, and joins the files those fetches leave into one once they span
-    30 days or number 30.
+    30 days or number 30. Under `--refresh`, it compares the same tallies
+    and then fetches the whole series again.
 
     Except under `--refresh`, it first reads through `gh`, with whichever
     login `gh` holds, the newest release the repository has published that

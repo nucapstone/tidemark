@@ -151,7 +151,7 @@ mise run data:excerpt -- --check
 
 Fetches each gauge's water level series into `data/gauges/`, from its first reading to now, every NOAA station's from NOAA's CO-OPS Data API and every other gauge's from the NERACOOS ERDDAP, every gauge at once.
 
-For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day from the first month that differs on, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30.
+For a gauge already holding part of its series, it compares the ERDDAP's tally of each month, and then of each day from the first month that differs on, with the readings it holds, fetches only the days that differ, and joins the files those fetches leave into one once they span 30 days or number 30. Under `--refresh`, it compares the same tallies and then fetches the whole series again.
 
 Except under `--refresh`, it first reads through `gh`, with whichever login `gh` holds, the newest release the repository has published that carries the tar of the NOAA stations, and where a NOAA station holds no month, records another request, or is one NOAA still operates whose newest reading falls before the release was published, downloads that tar, checks it against the SHA-256 digest GitHub lists for it, and moves each month a station lacks into place. It prints a line naming how many months it seeded and the release they came from, beside how long ago it was published, or a notice naming why it seeded none, as where `gh` holds no login reading the private repository or the release carries no such tar, and goes on to fetch.
 

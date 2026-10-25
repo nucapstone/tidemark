@@ -40,8 +40,9 @@ Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`dat
 
 | **Fetch** | **Asks the ERDDAP For** |
 |---|---|
-| The first, and each under `--refresh` | *The whole series, from 1970-01-01, the instant ERDDAP counts time from* |
+| The first | *The whole series, from 1970-01-01, the instant ERDDAP counts time from* |
 | Every other | *A tally of each month, then of each day from the first month whose tally differs from the gauge's, and the readings of the days that differ* |
+| Each under `--refresh` | *The tallies every other fetch asks for, then the whole series* |
 
 The short ranges reruns leave are joined on disk into one range once they span 30 days together or number 30. A gauge therefore holds one file for its series up to its first fetch, about one for each month after, and at most 30 for the month since, however often it is fetched.
 

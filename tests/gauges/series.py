@@ -698,27 +698,35 @@ def test_a_join_under_the_name_a_range_already_takes_keeps_that_file(
     assert bath.frame(june)["navd88_meters"].to_list() == levels
 
 
+@mark.parametrize(
+    "refresh",
+    [param(False, id="a join"), param(True, id="a refresh")]
+)
 @mark.usefixtures("scattered")
-def test_a_join_of_a_dataset_publishing_other_columns_fetches_the_whole_series(
+def test_a_dataset_publishing_other_columns_is_fetched_whole_on_a_join_or_refresh(
     answering : Answering,
     bath      : ErddapSeries,
-    frozen    : datetime
+    frozen    : datetime,
+    refresh   : bool
 ):
     """
-    Asserts that a fetch due to join its ranges, of a dataset that now
-    publishes a flag column `manifest.json` does not record, empties the
-    directory and asks for the whole series with the new column, rather than
-    keeping ranges that carry other columns than the newest.
+    Asserts that a fetch due to join its ranges, or one under `refresh`,
+    of a dataset that now publishes a flag column `manifest.json` does not
+    record, empties the directory and asks for the whole series with the
+    new column, asking for no tally and recording nothing as revised, rather
+    than keeping ranges that carry other columns than the newest.
     """
     session = answering(
         ErddapRecord,
         erddap_info(flagged=True),
         erddap_series([0.2], [0], qartod_qc_rollup=[3])
     )
-    bath.fetch()
+    fetched = bath.fetch(refresh=refresh)
 
+    assert len(session.calls) == 2
     assert session.calls[1]["url"].endswith("&time>=0.0")
     assert bath.ranges.held == [Range.whole(frozen)]
+    assert (fetched.revised, Replacements.read(bath.directory).root) == (0, [])
     assert from_json((bath.directory / "manifest.json").read_text())["variables"] == [
         "navd88_meters", "qartod_qc_rollup", "time"
     ]
@@ -1670,45 +1678,90 @@ def test_a_range_the_erddap_holds_nothing_for_is_saved_as_an_empty_series(
     assert loaded.columns == SeriesSchema.columns()
 
 
-def test_a_refresh_fetches_the_whole_series_and_removes_every_range_it_held(
+@mark.parametrize(
+    ("levels", "revised"),
+    [
+        param(
+            [0.25, 0.3, 0.5, 0.7],
+            [Range(end=utc(2025, 6, 2), start=utc(2025, 6, 1))],
+            id = "a day revised"
+        ),
+        param(
+            [0.2, 0.35, 0.55, 0.7],
+            [Range(end=utc(2025, 6, 3), start=utc(2025, 6, 2))],
+            id = "days revised up to the newest"
+        ),
+        param([0.2, 0.3, 0.5, 0.7], [], id="every day held")
+    ]
+)
+def test_a_refresh_records_each_day_before_the_newest_whose_tally_changed(
     answering : Answering,
     bath      : ErddapSeries,
-    frozen    : datetime
+    frozen    : datetime,
+    levels    : list[float],
+    revised   : list[Range]
 ):
     """
-    Asserts that a refresh asks for the whole series whatever the gauge
-    holds, and removes each range it held once the answer is saved.
+    Asserts that a refresh of a gauge holding a reading on each of the first
+    three days of June compares the ERDDAP's tallies with its own and then
+    asks for the whole series, removes each range it held once the answer is
+    saved, and records as revised each day before the newest reading's day
+    whose tally changed, as any other fetch does, whereas a day whose tally
+    held, the newest reading's own day, and the day the ERDDAP added after
+    it stay out.
     """
+    minutes = [0, 60 * 24, 60 * 48, 60 * 72]
     saved(
         series   = bath,
-        covered  = Range(end=utc(2025, 6, 3), start=utc(2025, 6, 1)),
-        readings = erddap_readings([0.2], [0])
+        covered  = Range(end=utc(2025, 6, 5), start=utc(2025, 6, 1)),
+        readings = erddap_readings([0.2, 0.3, 0.5], minutes[:3])
     )
-    session = answering(ErddapRecord, erddap_info(), erddap_series())
-    bath.fetch(refresh=True)
+    session = answering(
+        ErddapRecord,
+        erddap_info(),
+        *tallied(erddap_readings(levels, minutes)),
+        erddap_series(levels, minutes)
+    )
 
-    assert session.calls[1]["url"].endswith("&time>=0.0")
-    assert bath.ranges.held == [Range.whole(frozen)]
-
-
-def test_a_refresh_the_erddap_answers_with_no_reading_keeps_the_gauges_readings(
-    answering : Answering,
-    bath      : ErddapSeries,
-    stocked   : Range
-):
-    """
-    Asserts that a fetch under `refresh` the ERDDAP answers with no reading,
-    of a gauge holding readings, keeps every range the gauge holds and says
-    so, adding no reading and counting no range new.
-    """
-    answering(ErddapRecord, erddap_info(), erddap_nothing())
     fetched = bath.fetch(refresh=True)
 
-    assert (fetched.added, fetched.new, fetched.extent.days) == (
-        0, 0,
-        ("2025-06-01", "2025-06-01")
+    assert session.calls[-1]["url"].endswith("&time>=0.0")
+    assert bath.ranges.held == [Range.whole(frozen)]
+    assert (fetched.added, fetched.new, fetched.revised) == (4, 1, len(revised))
+    assert Replacements.read(bath.directory).root == [
+        each.revised(Evidence.TALLY, frozen) for each in revised
+    ]
+
+
+@mark.usefixtures("frozen")
+def test_a_refresh_the_erddap_answers_with_no_reading_keeps_the_gauges_readings(
+    answering : Answering,
+    bath      : ErddapSeries
+):
+    """
+    Asserts that a fetch under `refresh` the ERDDAP answers every tally and
+    query of with no reading, of a gauge holding readings on two days, keeps
+    every range the gauge holds and says so, adding no reading, counting
+    no range new, and recording neither day as revised, since the answer
+    replaced nothing.
+    """
+    covered = Range.whole(utc(2025, 6, 5))
+    saved(bath, covered=covered, readings=erddap_readings([0.2, 0.5], [0, 60 * 48]))
+    answering(
+        ErddapRecord,
+        erddap_info(),
+        erddap_nothing(),
+        erddap_nothing(),
+        erddap_nothing()
     )
-    assert bath.ranges.held == [stocked]
+    fetched = bath.fetch(refresh=True)
+
+    assert (fetched.added, fetched.new, fetched.revised, fetched.extent.days) == (
+        0, 0, 0,
+        ("2025-06-01", "2025-06-03")
+    )
+    assert bath.ranges.held == [covered]
+    assert Replacements.read(bath.directory).root == []
 
 
 @mark.parametrize(
