@@ -48,7 +48,7 @@ The `docs:` group rewrites every region a page takes from a declaration the repo
 
 ### GitHub Actions
 
-The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on [a pull request](gates.md#one-gate-per-change) and in [`mise verify`](#repository) alike, whereas `gha:attach`, `gha:place`, `gha:roll`, `gha:sync:labels`, and `gha:sync:rulesets` change the repository on GitHub, so each runs by hand once a maintainer has approved the change. On release day `gha:roll` runs `gha:attach` itself, which puts [the week's data](../data/index.md#the-weekly-release) on the draft before it is published.
+The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on [a pull request](gates.md#one-gate-per-change) and in [`mise verify`](#repository) alike, whereas `gha:attach`, `gha:place`, `gha:roll`, `gha:sync:labels`, and `gha:sync:rulesets` change the repository on GitHub, so each runs by hand once a maintainer has approved the change. On release day `gha:roll` runs `gha:attach` itself, which puts [the week's data](../data/index.md#the-weekly-release) on the draft before it is published. Under `-- --refresh`, either task runs each fetch under `--refresh` before the pack, so a revision the fetches' own checks miss reaches the release.
 
 <!-- tidemark-tasks-gha -->
 

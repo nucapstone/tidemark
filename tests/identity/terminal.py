@@ -360,7 +360,8 @@ def test_a_fixed_sheet_prints_a_name_too_long_for_its_first_column_above_its_row
     of every NOAA station's readings beside its months, the name on its
     row where the first column holds it and on a line of its own above the
     row where the terminal leaves that column too narrow, with every fixed
-    column whole and each row lined up under the names.
+    column whole, each row lined up under the names, and each count set
+    flush with the right edge of its column's name.
     """
     names = catalog.stations[KEY].to_list()
     sheet = Sheet.fetches(names)
@@ -384,6 +385,9 @@ def test_a_fixed_sheet_prints_a_name_too_long_for_its_first_column_above_its_row
     assert {*names, "11,300,000"} <= set(" ".join(lines).split())
     assert {line.index("2026-10-11") for line in lines if "2026-10-11" in line} == {
         lines[0].index("to")
+    }
+    assert {line.rindex("1,561") + 5 for line in lines if "1,561" in line} == {
+        lines[0].index("revised") + len("revised")
     }
 
 

@@ -880,29 +880,42 @@ def test_the_fetch_replaces_a_forward_part_once_the_catalog_lists_it_under_repro
     assert read_parquet(subset.table)["temporality"].unique().to_list() == ["reproc"]
 
 
+@mark.parametrize(
+    ("held", "fetched", "refreshed"),
+    [
+        param(True, 0, 1, id="holding-every-pass"),
+        param(False, 1, 0, id="holding-no-pass")
+    ]
+)
 @mark.usefixtures("data", "saved", "threaded", "unstrided")
-def test_a_refresh_requests_every_held_pass_again_and_reads_no_release(
+def test_a_refresh_requests_every_pass_and_reads_no_release(
     catalogued : MagicMock,
+    fetched    : int,
+    held       : bool,
+    refreshed  : int,
     release    : FakeProcess,
     served     : dict[str, DatasetType]
 ):
     """
-    Asserts that `tidemark fetch swot l3 --refresh` holding every listed
-    pass reads no release and requests each pass again, counting it as
-    fetched again rather than new or replaced.
+    Asserts that `tidemark fetch swot l3 --refresh` reads no release,
+    whether the directory holds every listed pass or none, where a fetch
+    holding none seeds from one otherwise, and requests each pass, counting
+    it as fetched again where it was held and new where it was not.
     """
     found                 = AvisoPass.named(path(52, 270), "forward")
     served[found.address] = remote([43.6, 43.65, 43.7])
     catalogued.return_value = [found]
-    invoke("fetch", "swot", "l3")
-    release.calls.clear()
+
+    if held:
+        invoke("fetch", "swot", "l3")
+        release.calls.clear()
 
     result = invoke("fetch", "swot", "l3", "--refresh")
 
     assert (result.code, list(release.calls)) == (0, [])
     assert ledger(
-        fetched   = 0,
+        fetched   = fetched,
         listed    = 1,
-        refreshed = 1,
+        refreshed = refreshed,
         samples   = 9
     ) in result.unwrapped

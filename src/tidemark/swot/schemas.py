@@ -260,10 +260,11 @@ class Granule(Retrieved):
     def revises(self, part: Path) -> Evidence | None:
         """
         Reads what shows this file revises the part a fetch kept of the
-        same pass at `part`, `Evidence.CRID` where the part's file carries
-        another CRID and `Evidence.COUNTER` where it carries the same CRID
-        beside another product counter, each read off the end of the part's
-        name, where §5.4 of JPL D-109532 places them.
+        same pass at `part`, from the CRID the part's name carries in the
+        field before its last, where §5.4 of JPL D-109532 places it, which
+        is `Evidence.CRID` where that CRID differs from this file's and
+        `Evidence.COUNTER` where the name differs under the same CRID, as a
+        newer product counter makes it.
 
         Returns:
             That evidence, or `None` where the part was made of this file.

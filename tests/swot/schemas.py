@@ -1186,7 +1186,7 @@ def test_a_tally_lists_what_a_fetch_did_as_its_ledger(
     ]
 
 
-def test_a_subset_packs_its_manifest_and_its_parts_alone(subset: Subset):
+def test_a_subset_packs_its_records_and_its_parts_alone(subset: Subset):
     """
     Asserts that a SWOT fetch packs its `manifest.json`, its
     `revisions.json`, and the part of each pass, leaving out the table of
@@ -1567,7 +1567,7 @@ def test_loading_the_module_registers_the_engine_a_cut_opens_a_file_through():
     """
     Asserts that a fresh interpreter of the environment, whose imports load
     lazily, lists xarray's `netcdf4` engine once it loads this module, as
-    each worker process a fetch settles parts on does before `Parts.cut`
+    each worker process a fetch settles parts on does before `Subset.cut`
     opens a whole pass through that engine.
     """
     printed = started(

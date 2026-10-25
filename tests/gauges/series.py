@@ -848,9 +848,10 @@ def test_a_noaa_fetch_records_each_revised_month_it_kept(
     portland  : CoopsSeries
 ):
     """
-    Asserts that a fetch keeping a month NOAA verified since and a month the
-    station lacked counts one new and one revised, and records the revised
-    month among the station's replacements at the instant of the fetch.
+    Asserts that a fetch keeping a month NOAA verified since and two months
+    the station lacked counts two new and one revised, and records the
+    revised month among the station's replacements at the instant of the
+    fetch.
     """
     saved_levels(
         answering,
@@ -862,6 +863,7 @@ def test_a_noaa_fetch_records_each_revised_month_it_kept(
         CoopsLevels,
         coops_levels(("2025-04-01 00:00", 0.2, "v")),
         coops_levels(("2025-05-01 00:00", 0.3, "p")),
+        coops_levels(("2025-06-01 00:00", 0.4, "p")),
         coops_means()
     )
 
@@ -873,13 +875,13 @@ def test_a_noaa_fetch_records_each_revised_month_it_kept(
                     evidence = Evidence.VERIFIED,
                     held     = True
                 ),
-                *fresh(whole_month(2025, 5))
+                *fresh(whole_month(2025, 5), whole_month(2025, 6))
             ],
             in_turn
         )
     )
 
-    assert (fetched.new, fetched.revised) == (1, 1)
+    assert (fetched.new, fetched.revised) == (2, 1)
     assert Replacements.read(portland.directory).root == [
         whole_month(2025, 4).revised(Evidence.VERIFIED, frozen)
     ]
@@ -2646,7 +2648,7 @@ def test_an_answer_that_is_not_parquet_raises_and_leaves_no_range(
     assert bath.ranges.held == []
 
 
-def test_an_erddap_gauge_keeps_its_manifest_and_its_ranges(
+def test_an_erddap_gauge_keeps_its_records_and_its_ranges(
     bath    : ErddapSeries,
     stocked : Range
 ):

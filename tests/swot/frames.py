@@ -175,6 +175,18 @@ def test_a_half_swath_spans_10_to_60_km_on_the_side_its_sign_names(
     assert half.edges == edges
 
 
+def test_a_level_3_sample_naming_another_directory_fails_its_schema():
+    """
+    Asserts that a Level 3 sample whose `temporality` names a directory
+    other than `forward` and `reproc`, the ones AVISO's catalog lists, fails
+    the check the schema sets on that column.
+    """
+    with raises(SchemaError, match="temporality"):
+        AvisoSampleSchema.to_schema().columns["temporality"].validate(
+            DataFrame({"temporality": ["other"]})
+        )
+
+
 def test_a_table_missing_a_declared_column_fails_its_schema():
     """
     Asserts that a table missing a column its schema declares fails the

@@ -16,7 +16,8 @@ from tidemark.pipeline.config import Box, Span
 from tidemark.storage         import store
 from tidemark.storage.store   import Evidence, Replacement, Replacements, Request, Source, Store
 
-# `MEAN_MAY` and `TALLY_JUNE` hold two replacements fetched a month apart.
+# `MEAN_MAY` and `TALLY_JUNE` hold two replacements fetched a month apart, the later
+# one revising an earlier range of the series.
 MEAN_MAY = Replacement(
     evidence = Evidence.MEAN,
     fetched  = datetime(2025, 5, 2, tzinfo=UTC),
@@ -25,7 +26,7 @@ MEAN_MAY = Replacement(
 TALLY_JUNE = Replacement(
     evidence = Evidence.TALLY,
     fetched  = datetime(2025, 6, 2, tzinfo=UTC),
-    revised  = "20250530T000000Z--20250601T000000Z"
+    revised  = "20250301T000000Z--20250302T000000Z"
 )
 
 

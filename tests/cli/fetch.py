@@ -1024,22 +1024,31 @@ def test_a_gnss_refresh_reads_no_release(released: Releasing):
     assert (invoke("fetch", "gnss", "--refresh").code, list(process.calls)) == (0, [])
 
 
+@mark.parametrize(
+    "held",
+    [param(True, id="holding-the-grid"), param(False, id="lacking-the-grid")]
+)
 @mark.usefixtures("data")
-def test_a_geoid_refresh_downloads_the_grid_it_holds_again_and_reads_no_release(
+def test_a_geoid_refresh_downloads_the_grid_and_reads_no_release(
     answering   : Answering,
+    held        : bool,
     monkeypatch : MonkeyPatch,
     release     : FakeProcess
 ):
     """
-    Asserts that `tidemark fetch geoid --refresh` downloads the grid again
-    from PROJ's CDN where the directory already holds it, checking its
-    digest, and closes on `Fetched` without reading any release, where the
-    stand-in for PROJ's CDN holds one answer alone.
+    Asserts that `tidemark fetch geoid --refresh` downloads the grid from
+    PROJ's CDN, again where the directory holds it and without the seed a
+    fetch lacking it takes otherwise, checking its digest, and closes on
+    `Fetched` without reading any release, where the stand-in for PROJ's CDN
+    holds one answer alone.
     """
     grid = GeoidGrid(digest=sha256(b"grid").hexdigest())
     monkeypatch.setattr(fetch, "GeoidGrid", lambda: grid)
-    Store.prepare(grid.directory, grid)
-    grid.write(b"grid")
+
+    if held:
+        Store.prepare(grid.directory, grid)
+        grid.write(b"grid")
+
     answering(Fetched, Answered(content=b"grid"))
 
     result = invoke("fetch", "geoid", "--refresh")
@@ -1050,20 +1059,33 @@ def test_a_geoid_refresh_downloads_the_grid_it_holds_again_and_reads_no_release(
     )
 
 
+@mark.parametrize(
+    ("held", "fetched", "refreshed"),
+    [
+        param(True, 0, 2, id="holding-every-pass"),
+        param(False, 2, 0, id="holding-no-pass")
+    ]
+)
 @mark.usefixtures("archive", "listing", "threaded")
-def test_a_swot_refresh_requests_every_pass_again_and_reads_no_release(
-    archive  : Archive,
-    granules : list[Granule],
-    release  : FakeProcess
+def test_a_swot_refresh_requests_every_pass_and_reads_no_release(
+    archive   : Archive,
+    fetched   : int,
+    granules  : list[Granule],
+    held      : bool,
+    refreshed : int,
+    release   : FakeProcess
 ):
     """
-    Asserts that `tidemark fetch swot --refresh` holding every listed pass
-    reads no release and downloads every pass of both files again, counting
-    each as fetched again rather than new or replaced.
+    Asserts that `tidemark fetch swot --refresh` reads no release, whether
+    the directories hold every listed pass or none, where a fetch holding
+    none seeds from one otherwise, and downloads every pass of both files,
+    counting each as fetched again where it was held and new where it was
+    not.
     """
-    invoke("fetch", "swot")
-    archive.asked.clear()
-    release.calls.clear()
+    if held:
+        invoke("fetch", "swot")
+        archive.asked.clear()
+        release.calls.clear()
 
     result = invoke("fetch", "swot", "--refresh")
 
@@ -1072,15 +1094,15 @@ def test_a_swot_refresh_requests_every_pass_again_and_reads_no_release(
     assert search(
         fetches(
             expert = closing(
-                fetched   = 0,
-                refreshed = 2,
+                fetched   = fetched,
+                refreshed = refreshed,
                 samples   = 12,
                 variant   = Variant.EXPERT
             ),
             seeded     = (),
             unsmoothed = closing(
-                fetched   = 0,
-                refreshed = 2,
+                fetched   = fetched,
+                refreshed = refreshed,
                 samples   = 24,
                 variant   = Variant.UNSMOOTHED
             )
@@ -1123,6 +1145,29 @@ def test_a_pass_the_archive_made_a_newer_file_of_is_replaced_and_recorded(
         (each.evidence, each.revised, each.replaced)
         for each in Replacements.read(subset.directory).root
     ] == [(Evidence.COUNTER, newer.name, older.name)]
+
+
+@mark.usefixtures("data", "release", "threaded")
+def test_a_newer_file_that_fails_to_download_records_no_replacement(
+    archive : Archive,
+    listing : Searching
+):
+    """
+    Asserts that once the archive lists a newer file of a pass a fetch
+    kept and that file fails to download, the fetch exits 1 and records no
+    replacement, since no part takes the older one's place.
+    """
+    (older,) = listed(214)
+    newer    = Granule.model_validate(result(counter=2, pass_number=214))
+    listing([older])
+    invoke("fetch", "swot", "--variant", "expert")
+    listing([newer])
+    archive.failing = {newer.name}
+
+    assert (
+        invoke("fetch", "swot", "--variant", "expert").code,
+        Replacements.read(Subset.over(variant=Variant.EXPERT).directory).root
+    ) == (1, [])
 
 
 @mark.usefixtures("data")
