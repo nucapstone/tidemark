@@ -2,10 +2,11 @@
 Declares the pass schedule and the heights at each gauge as steps of the
 analysis graph, which `tidemark run` computes over the passes `tidemark
 fetch swot` kept. The steps read the nadir track of every pass, find where
-each gauge sits across every pass that runs near it, count the passes whose
-swath covers each gauge, list every look due at each gauge, reduce each
-pass at each gauge to one height, and report what the selection behind those
-heights keeps.
+each gauge sits across every pass that runs near it, count the passes
+whose swath covers each gauge, list every look due at each gauge, bring the
+samples table up to date with the parts each fetch kept, reduce each pass at
+each gauge to one height, and report what the selection behind those heights
+keeps.
 """
 
 from hamilton.function_modifiers import cache
@@ -18,14 +19,15 @@ from tidemark.geodesy.motion       import MidasTable
 from tidemark.geodesy.realizations import FrameChange
 from tidemark.geodesy.sphere       import Position
 from tidemark.identity.logs        import pool
-from tidemark.pipeline.config      import Level, PipelineConfig, Reference, Variant
+from tidemark.pipeline.config      import Level, PipelineConfig, Reference
 from tidemark.pipeline.graph       import checked
-from tidemark.swot.aviso           import AvisoSubset
 from tidemark.swot.frames          import CountFrame, CountSchema, CrossingFrame, CrossingSchema, CycleFrame
 from tidemark.swot.frames          import CycleSchema, DistanceFrame, DistanceSchema, GroundTrackFrame
 from tidemark.swot.frames          import GroundTrackSchema, Half, LookFrame, LookSchema, PassHeightFrame
-from tidemark.swot.frames          import PassHeightSchema, PassSchema, SelectionFrame, SelectionSchema, TrackFrame
+from tidemark.swot.frames          import PassHeightSchema, PassSchema, SampleSchema, SelectionFrame, SelectionSchema
+from tidemark.swot.frames          import TrackFrame
 from tidemark.swot.heights         import Gathered
+from tidemark.swot.samples         import Samples
 from tidemark.swot.schemas         import Reach, Subset
 
 
@@ -322,9 +324,11 @@ def heights(
     height to `GeoidGrid.EPOCH` by the land's motion beneath its gauge. On
     the ellipsoid, every column those steps add stays empty.
 
-    Each pass's samples reduce through `Gathered.reduced`, and the bootstrap
-    of each draws from the generator that `PipelineConfig.drawn` starts for
-    that pass at that gauge.
+    Each pass's samples reduce through `Gathered.reduced` in the order
+    of their instants and, among the samples of one line, which share its
+    instant, of their positions, and the bootstrap of each draws from the
+    generator that `PipelineConfig.drawn` starts for that pass at that
+    gauge.
 
     Args:
         config    : The settings naming the reference, the fewest samples,
@@ -353,7 +357,7 @@ def heights(
     )
     samples = (
         usable.join(chosen, on=[*keys, "product"])
-              .sort(*keys, "time")
+              .sort(*keys, "time", "latitude", "longitude")
               .collect(engine="streaming")
     )
     if samples.is_empty():
@@ -409,62 +413,59 @@ def heights(
 
 @cache(behavior="disable")
 def nearby(
-    catalog  : Catalog,
     config   : PipelineConfig,
+    samples  : Samples,
     stations : StationFrame
 ) -> LazyFrame:
     """
-    Gathers every sample of the Level 3 and the Level 2 Unsmoothed tables
-    within `radius_m` of a gauge, as the `selected` of each table's schema
-    reads it, marking each sample that meets every condition as usable.
+    Gathers every Level 3 and Level 2 Unsmoothed sample of the samples table
+    within `radius_m` of a gauge, as `SampleSchema.selected` reads each
+    level, marking each sample that meets every condition as usable.
 
     A condition a level carries nothing for, such as the distance to the
     coast on Level 3, leaves its column empty and keeps the sample, whereas
     a sample with no height or no quality is never usable. Each Level 3
     sample takes as `load_tide_fes` the median load tide of the Level 2
     Expert samples of its pass within `radius_m` of its gauge, so a Level 3
-    sample whose pass the Expert fetch never kept has no height. The samples
-    stay lazy, so each step reading them scans the tables itself, and
-    Hamilton's cache keeps nothing of the step, since a lazy frame measuring
-    distances through numpy cannot be stored.
+    sample whose pass the Expert fetch never kept has no height. The table
+    is read through the one scan `Samples.near` makes and stays lazy, so
+    each step reading the samples scans the folder itself, and Hamilton's
+    cache keeps nothing of the step, since a lazy frame measuring distances
+    through numpy cannot be stored.
 
     Args:
-        catalog  : The station catalog the package ships, whose gauges each
-                   fetch kept its passes around.
         config   : The settings naming the radius and every condition.
+        samples  : The samples table, up to date with the parts each fetch
+                   kept.
         stations : Every gauge the catalog holds.
     """
-    keys   = [KEY, "cycle_number", "pass_number"]
-    aviso  = AvisoSubset.over(catalog, config)
-    level2 = Subset.over(catalog, config, Variant.UNSMOOTHED)
-    loads  = (
-        Subset.over(catalog, config, Variant.EXPERT)
-              .near(config.radius_m, stations)
-              .group_by(keys)
-              .agg(col("load_tide_fes").median())
+    keys  = [KEY, "cycle_number", "pass_number"]
+    near  = samples.near(config.radius_m, stations)
+    loads = (
+        near.filter(samples.expert.rows)
+            .group_by(keys)
+            .agg(col("load_tide_fes").median())
     )
-    gathered = (
-        (
-            aviso.schema,
-            (
-                aviso.near(config.radius_m, stations)
-                     .join(loads, how="left", on=keys)
-            )
+    gathered = {
+        Level.L3: (
+            near.filter(samples.level3.rows)
+                .drop("load_tide_fes")
+                .join(loads, how="left", on=keys)
         ),
-        (level2.schema, level2.near(config.radius_m, stations))
-    )
+        Level.L2: near.filter(samples.unsmoothed.rows)
+    }
 
     return concat(
         [
-            near.select(
+            rows.select(
                 *keys,
                 "time",
                 "latitude",
                 "longitude",
                 "distance",
-                *schema.selected(config)
+                *SampleSchema.selected(config, level)
             )
-            for schema, near in gathered
+            for level, rows in gathered.items()
         ]
     ).with_columns(col("quality").fill_null(False)).with_columns(
         usable = all_horizontal(
@@ -473,6 +474,31 @@ def nearby(
             col("coast", "surface").fill_null(True)
         )
     )
+
+
+@cache(behavior="disable")
+def samples(catalog: Catalog, config: PipelineConfig) -> Samples:
+    """
+    Brings the samples table up to date with the parts each fetch kept, as
+    `Samples.update` sets out, reading on every processor core at once each
+    part of the Level 2 Expert, the Level 2 Unsmoothed, and the Level 3 file
+    whose samples file is missing or out of date, and starting no process
+    where none is.
+
+    Hamilton's cache keeps nothing of the step, so it reads every part's
+    digest again on every run.
+
+    Args:
+        catalog : The station catalog the package ships, whose gauges each
+                  fetch kept its passes around.
+        config  : The settings naming the collection and each file's reach.
+    """
+    table = Samples.over(catalog, config)
+
+    with pool() as cores:
+        table.update(cores)
+
+    return table
 
 
 @checked

@@ -18,7 +18,7 @@ from tidemark.gauges.frames    import MeansSchema, QartodFlag, SeriesSchema, Sta
 from tidemark.gauges.series    import CoopsSeries
 from tidemark.pipeline.config  import Quality
 from tidemark.pipeline.schemas import DeclaredStep
-from tidemark.swot.frames      import AvisoSampleSchema, SampleSchema, TrackSchema, UnsmoothedSampleSchema
+from tidemark.swot.frames      import SampleSchema, TrackSchema
 from tidemark.swot.schedule    import Schedule
 
 # `SHIPPED` holds every kind of data `Holdings.shipped` declares, and `KINDS` holds
@@ -284,7 +284,7 @@ def test_every_documented_record_belongs_to_one_service():
 def test_the_bands_open_the_samples_table_ahead_of_its_columns():
     """
     Asserts the satellite passes' page sets out the quality bands under the
-    section on the samples table, ahead of each samples table's columns.
+    section on the samples table, ahead of the table's columns.
     """
     at = placed(
         "passes",
@@ -335,8 +335,8 @@ def test_the_codes_open_the_series_page_ahead_of_its_columns():
 def test_only_the_passes_set_out_the_quality_bands(held: Holding):
     """
     Asserts the satellite passes are the one kind of data whose page sets
-    out the quality bands, since only their Level 2 samples tables carry a
-    column holding a band.
+    out the quality bands, since only their samples table carries a column
+    holding a band.
     """
     assert (Holding.banded in [
         region.name for region in held.regions(SHIPPED.joined(held.page))
@@ -590,29 +590,18 @@ def test_a_table_describes_each_column_it_joins_on_as_the_document_does(
     }
 
 
-def test_the_passes_set_each_samples_table_under_the_file_holding_it():
+def test_the_passes_set_out_the_one_samples_table_without_a_heading():
     """
-    Asserts the satellite passes' columns give each samples table a fetch
-    keeps a section headed by its file under `data/swot/`, the Level 2
-    Expert and Unsmoothed files ahead of the Level 3 product, each opening
-    on the sentence its schema opens on above its columns.
+    Asserts the satellite passes' columns set out the one samples table
+    every fetch keeps, under no heading of its own, since the passes keep no
+    other table.
     """
     joined = SHIPPED.joined(holding("passes").page)
 
-    assert holding("passes").sections(joined) == "\n\n".join(
-        (
-            *(
-                f"{'#' * 3} `{file}`",
-                DeclaredStep.summarized(model.__doc__) + ".",
-                Columns(joined=joined, model=model).table
-            )
-            for file, model in [
-                ("SWOT_L2_LR_SSH_D/Expert/samples.parquet", SampleSchema),
-                ("SWOT_L2_LR_SSH_D/Unsmoothed/samples.parquet", UnsmoothedSampleSchema),
-                ("SWOT_L3_LR_SSH/Unsmoothed/samples.parquet", AvisoSampleSchema)
-            ]
-        )
-    )
+    assert holding("passes").sections(joined) == Columns(
+        joined = joined,
+        model  = SampleSchema
+    ).table
 
 
 def test_the_series_columns_set_the_means_under_their_own_file():

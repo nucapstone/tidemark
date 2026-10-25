@@ -14,7 +14,6 @@ from compression.zstd import CompressionParameter, ZstdError, ZstdFile
 from contextlib       import contextmanager
 from datetime         import UTC, datetime
 from enum             import StrEnum, auto
-from hashlib          import file_digest
 from io               import BytesIO, RawIOBase
 from itertools        import count, takewhile
 from pathlib          import Path
@@ -32,7 +31,7 @@ from tidemark.citations.schemas  import Bibliography
 from tidemark.gauges.schemas     import Fetched
 from tidemark.identity.terminal  import Status, Unit, indented
 from tidemark.storage.exceptions import Unseeded
-from tidemark.storage.store      import Store
+from tidemark.storage.store      import Fingerprint, Store
 
 
 class Asset(BaseModel, extra="ignore", frozen=True):
@@ -53,10 +52,7 @@ class Asset(BaseModel, extra="ignore", frozen=True):
         Raises:
             Unseeded: When the two differ or GitHub lists none.
         """
-        with path.open("rb") as downloaded:
-            read = f"sha256:{file_digest(downloaded, 'sha256').hexdigest()}"
-
-        if read != self.digest:
+        if (read := f"sha256:{Fingerprint.digest(path)}") != self.digest:
             raise Unseeded(
                 f"{self.name} reads as {read}, where GitHub lists "
                 f"{self.digest or 'no digest'}"
@@ -146,7 +142,7 @@ class Pack(StrEnum):
     directory where one service fills it, and for the SWOT passes, one
     for each file of PO.DAAC's Level 2 product the fetch keeps and one for
     AVISO's Level 3 Unsmoothed file, each holding the file's manifest and
-    its parts, since a fetch writes each samples table again from the parts.
+    its parts, since a fetch reads each part's samples again from the part.
 
     A Level 3 part holds only the lines and the pixels of a pass within
     reach of a gauge and the variables the tables read, which the project

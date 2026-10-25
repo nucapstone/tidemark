@@ -45,6 +45,7 @@ from tidemark.identity.terminal import (
     linked,
     relative
 )
+from tidemark.swot.samples  import Samples
 from tidemark.swot.schedule import Schedule
 from tidemark.swot.schemas  import Subset, Tally
 
@@ -397,11 +398,11 @@ def test_a_fixed_sheet_prints_a_name_too_long_for_its_first_column_above_its_row
                 empty   = 178,
                 failed  = 0,
                 fetched = 891,
+                folder  = Samples.folder(),
                 kept    = 0,
                 listed  = 891,
                 reach   = Subset.over().reach,
-                samples = 2_207_635,
-                table   = Subset.over().table
+                samples = 2_207_635
             ).ledger,
             id = "fetch swot"
         ),

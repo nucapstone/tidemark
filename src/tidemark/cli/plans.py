@@ -15,6 +15,7 @@ from operator           import itemgetter
 from tidemark.identity.terminal import Failure, Notice, Screen, Unit, documented
 from tidemark.pipeline.config   import Level
 from tidemark.swot.aviso        import AvisoPass
+from tidemark.swot.samples      import Samples
 from tidemark.swot.schemas      import Granule, Named, Parts, Tally
 
 
@@ -29,11 +30,6 @@ class Planned:
     absent: list[Granule] | list[AvisoPass]
     """
     The listed passes the file's directory holds no part of yet.
-    """
-
-    level: Level
-    """
-    The level the file belongs to, which a fetch names to request it again.
     """
 
     listing: Sized
@@ -64,6 +60,14 @@ class Planned:
         size per request `pace` gives.
         """
         return len(self.absent) * self.subset.pace[0] / 1000
+
+    @property
+    def level(self) -> Level:
+        """
+        Names the level the file belongs to, which a fetch names to request
+        it again, as `Parts.level` declares it for the file's fetch.
+        """
+        return self.subset.level
 
     @property
     def notice(self) -> Notice:
@@ -106,13 +110,14 @@ class Planned:
         cls,
         cores   : Executor,
         planned : Sequence[Planned],
-        shown   : Screen
+        shown   : Screen,
+        table   : Samples
     ) -> list[Failure]:
         """
         Fetches every pass each of `planned` lacks at once, as `landed`
         fetches them, under one bar on `shown`, once each plan is `readied`,
-        then writes each file's samples table in turn, as `tallied` writes
-        it.
+        then brings the samples `table` up to date for each file in turn, as
+        `tallied` sets out.
 
         Returns:
             The failure of each file naming how many of its passes failed to
@@ -139,7 +144,7 @@ class Planned:
         return [
             failure
             for plan in planned
-            if (failure := plan.tallied(cores, failed.get(plan, []), shown))
+            if (failure := plan.tallied(cores, failed.get(plan, []), shown, table))
         ]
 
     @staticmethod
@@ -215,13 +220,15 @@ class Planned:
         self,
         cores  : Executor,
         failed : Sized,
-        shown  : Screen
+        shown  : Screen,
+        table  : Samples
     ) -> Failure | None:
         """
-        Removes each part the listing no longer names, then writes the
-        file's samples table from every part the directory holds on the
-        worker processes `cores` holds, under a bar on `shown`, and closes
-        on the file's ledger, counting the passes that `failed` to fetch.
+        Removes each part the listing no longer names, then brings the
+        samples `table` up to date with the parts every fetch's directory
+        holds on the worker processes `cores` holds, as `Samples.update`
+        sets out, under a bar on `shown`, and closes on the file's ledger,
+        counting the passes that `failed` to fetch.
 
         Returns:
             The failure naming how many passes failed to fetch, or `None`
@@ -233,12 +240,13 @@ class Planned:
         if not subset.passes:
             return self.unfetched(len(self.absent))
 
-        with shown.waiting("Writing"):
+        with shown.waiting("Staging"):
             tally = Tally.counted(
                 absent  = self.absent,
                 failed  = failed,
+                folder  = table.folder(),
                 listing = self.listing,
-                samples = subset.write(cores),
+                rows    = table.update(cores),
                 subset  = subset
             )
 

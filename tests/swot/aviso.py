@@ -8,8 +8,9 @@ samples a part holds, the seed of each pass a release carries, and what
 
 from collections.abc      import Iterator, Sequence
 from common.cli           import invoke
-from common.granules      import aviso_path, fetched, ledger
+from common.granules      import aviso_path, fetched, kin, ledger, listed, whole
 from common.releases      import Releasing, tarred
+from common.samples       import traced
 from common.services      import Answered
 from concurrent.futures   import ThreadPoolExecutor
 from datetime             import UTC, datetime
@@ -28,14 +29,15 @@ from unittest.mock import MagicMock, Mock, call
 from xarray        import Dataset, open_dataset
 
 from tidemark.credentials.logins import AvisoLogin
-from tidemark.pipeline.config    import Variant
+from tidemark.pipeline.config    import Level, Variant
 from tidemark.storage.releases   import Credit, Pack
-from tidemark.storage.store      import Store
+from tidemark.storage.store      import Fingerprint, Store
 from tidemark.swot               import schemas
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
-from tidemark.swot.frames        import AvisoSampleSchema
+from tidemark.swot.frames        import SampleSchema
+from tidemark.swot.samples       import Footer, Samples, Sampling
 from tidemark.swot.schedule      import Schedule
-from tidemark.swot.schemas       import Reach, Window
+from tidemark.swot.schemas       import Reach, Subset, Window
 
 GAUGE = (43.65, -70.25)
 
@@ -261,7 +263,7 @@ def test_a_part_keeps_the_values_as_the_product_stores_them(
 
     with open_dataset(
         AvisoSubset.written(
-            found.subset(AvisoSampleSchema.stored(), reach),
+            found.subset(SampleSchema.stored(Level.L3), reach),
             tmp_path / found.name
         ),
         decode_times   = False,
@@ -384,9 +386,10 @@ def test_a_part_reads_back_as_samples_within_reach(
     """
     Asserts that the samples read out of a part sit within reach, carry
     the name its `flag_meanings` gives each quality value, whether the
-    part carries the flag's values as text, as pydap hands them back, or
-    as integers, read longitude from -180 to 180, decode each packed height
-    into meters, and pass the schema.
+    part carries the flag's values as text, as pydap hands them back,
+    or as integers, read longitude from -180 to 180, decode each packed
+    height into meters, read each cross-track distance the product gives in
+    kilometers in meters, name the level and the file, and pass the schema.
     """
     found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote(
@@ -396,16 +399,130 @@ def test_a_part_reads_back_as_samples_within_reach(
 
     samples = AvisoSubset(reach=reach).read(
         AvisoSubset.written(
-            found.subset(AvisoSampleSchema.stored(), reach),
+            found.subset(SampleSchema.stored(Level.L3), reach),
             tmp_path / found.name
         )
     )
 
-    assert AvisoSampleSchema.validate(samples).height == 9
+    assert SampleSchema.validate(samples).height == 9
     assert set(samples["quality_flag"]) == {"eclipse", "good", "not_on_sea"}
+    assert (
+        samples.select("level", "file")
+               .unique()
+               .rows()
+    ) == [(Level.L3, Variant.UNSMOOTHED)]
+    assert (
+        samples["cross_track_distance"]
+        .unique()
+        .sort()
+        .to_list()
+    ) == [
+        -30_000.0, -29_750.0, -29_500.0
+    ]
     assert samples["longitude"].max() < 0
     assert samples["ssha_unfiltered"].unique().to_list() == [approx(0.1234)]
     assert samples["time"].dtype.time_zone == "UTC"
+
+
+@mark.usefixtures("data", "unstrided")
+def test_a_part_rewritten_under_its_name_with_other_bytes_is_staged_again(
+    reach  : Reach,
+    served : dict[str, DatasetType]
+):
+    """
+    Asserts that a Level 3 part replaced under its own name by a file
+    holding other bytes, as the `reproc` file of a pass carries the name its
+    `forward` file does, is read into its samples file again from the new
+    bytes, since each file records the SHA-256 of the part it was read from
+    rather than the part's name or the time it was written.
+    """
+    forward = AvisoPass.named(aviso_path(32, 120))
+    reproc  = AvisoPass.named(aviso_path(32, 120, "reproc"))
+    served[forward.address] = remote([43.63, 43.65, 43.67])
+    served[reproc.address]  = remote([43.63, 43.65, 43.67], longitude=-70.24)
+    table = Samples(
+        expert     = Subset.over(variant=Variant.EXPERT),
+        level3     = AvisoSubset(reach=reach),
+        unsmoothed = Subset.over(variant=Variant.UNSMOOTHED)
+    )
+    table.level3.prepare()
+    part = table.level3.directory / forward.name
+    read = []
+
+    with ThreadPoolExecutor(1) as cores:
+        for found in (forward, reproc):
+            AvisoSubset.written(
+                found.subset(SampleSchema.stored(Level.L3), reach),
+                part
+            )
+            table.update(cores)
+            read.append(read_parquet(table.tables)["longitude"].min())
+
+    assert reproc.name == forward.name
+    assert read == approx([-70.25, -70.24])
+    assert Footer.read(table.table(part)).records({"part": Fingerprint.digest(part)})
+
+
+@mark.usefixtures("data", "unstrided")
+def test_the_samples_manifest_names_every_module_a_read_of_any_level_runs(
+    reach  : Reach,
+    served : dict[str, DatasetType]
+):
+    """
+    Asserts that `Sampling.modules` names exactly the `tidemark` modules
+    whose code staging a part of each file runs, a Level 2 Expert part, a
+    Level 2 Unsmoothed part joining the Expert part of its pass, and a Level
+    3 part, beside each module declaring a class the samples schema or a
+    fetch record inherits, so an edit to any of them stages every part again
+    and an edit to any other module stages none.
+    """
+    found                 = AvisoPass.named(aviso_path(52, 270))
+    served[found.address] = remote([43.63, 43.65, 43.67])
+    level3                = AvisoSubset(reach=reach)
+    expert                = Subset.over(variant=Variant.EXPERT)
+    smoothed              = Subset.over(variant=Variant.UNSMOOTHED)
+    granule, *_           = listed(214)
+
+    folder = Samples.folder()
+
+    for parts in (expert, level3, smoothed):
+        parts.directory.mkdir(parents=True)
+
+    folder.mkdir()
+
+    staged = [
+        (
+            level3,
+            AvisoSubset.written(
+                found.subset(SampleSchema.stored(Level.L3), reach),
+                level3.directory / found.name
+            )
+        ),
+        *(
+            (
+                parts,
+                whole(parts.directory / kin(granule, variant).name, variant=variant)
+            )
+            for parts, variant in (
+                (expert, Variant.EXPERT),
+                (smoothed, Variant.UNSMOOTHED)
+            )
+        )
+    ]
+
+    declared = {
+        record.__module__
+        for record in (*SampleSchema.__mro__, *AvisoSubset.__mro__)
+        if record.__module__.startswith("tidemark.")
+    }
+
+    assert set().union(
+        declared,
+        *(
+            traced(lambda: parts.staged(part, {}, folder / f"{part.stem}.parquet"))
+            for parts, part in staged
+        )
+    ) == set(Sampling.modules)
 
 
 @mark.usefixtures("saved")
@@ -593,7 +710,7 @@ def test_a_fetch_seeds_each_absent_pass_the_newest_release_holds_without_a_login
         "Fetched "
     )
     assert (subset.directory / found.name).read_bytes() == part
-    assert read_parquet(subset.table).height == 9
+    assert read_parquet(Samples.over().tables).height == 9
     assert not list(data.root.rglob(Credit.path))
 
 
@@ -624,14 +741,14 @@ def test_a_fetch_holding_every_pass_reads_no_release_and_needs_no_login(
 
 
 @mark.usefixtures("data", "release", "saved", "threaded", "unstrided")
-def test_the_fetch_writes_the_table_and_closes_on_its_ledger(
+def test_the_fetch_keeps_the_samples_and_closes_on_its_ledger(
     catalogued : MagicMock,
     served     : dict[str, DatasetType]
 ):
     """
-    Asserts that `tidemark fetch swot l3` fetches each listed pass, writes
-    the samples table beside the parts within 50 km of the Portland gauge,
-    and closes on the file's ledger and the page that explains the passes,
+    Asserts that `tidemark fetch swot l3` fetches each listed pass, keeps
+    the samples beside the parts within 50 km of the Portland gauge, and
+    closes on the file's ledger and the page that explains the passes,
     naming no task to run next, beneath the notice naming why the seed
     seeded no pass.
     """
@@ -649,7 +766,7 @@ def test_the_fetch_writes_the_table_and_closes_on_its_ledger(
     assert result.unwrapped.endswith(
         f"{ledger(fetched=1, listed=1, samples=9)} Read tidemark.fyi/data/swot"
     )
-    assert read_parquet(AvisoSubset.over().table).height == 9
+    assert read_parquet(Samples.over().tables).height == 9
 
 
 def test_the_listing_keeps_covered_tracks_on_the_nominal_orbit(

@@ -160,29 +160,28 @@ const SAMPLE = row([
  * and one cycle's look at a gauge, each but the distance ringed.
  */
 export const ROWS: Readonly<Record<string, string>> = {
-  AvisoSampleSchema      : SAMPLE,
-  CountSchema            : row([...shore(), ...[25, 18, 11].map(r => svg.circle([80, 54], r, { class: paint.of('edge') })), ...pin([80, 54])]),
-  CycleSchema            : row([
+  CountSchema       : row([...shore(), ...[25, 18, 11].map(r => svg.circle([80, 54], r, { class: paint.of('edge') })), ...pin([80, 54])]),
+  CycleSchema       : row([
     svg.el('path', { class: paint.of('rail'), d: svg.level(50, 8, W - 8) }),
     ...[12, 57, 102, 147].map(x => svg.el('path', { class: paint.of('tick-top'), d: svg.plumb(x, 38, 62) })),
     svg.el('path', { class: paint.of('known'), d: svg.level(50, 60, 99) }),
     one([57, 50], 7)
   ]),
-  DistanceSchema         : row([
+  DistanceSchema    : row([
     ...pass([40, 2], [56, H - 2], 26),
     svg.el('line', { class: paint.of('known'), x1: 56, x2: 112, y1: 50, y2: 50 }),
     svg.el('path', { class: paint.of('arrow'), d: 'M50 50 L57 46.5 L57 53.5 Z' }),
     svg.el('path', { class: paint.of('arrow'), d: 'M118 50 L111 46.5 L111 53.5 Z' }),
     ...pin([126, 50])
   ]),
-  GroundTrackSchema      : NADIR,
-  LookSchema             : row([
+  GroundTrackSchema : NADIR,
+  LookSchema        : row([
     ...pin([22, 48]),
     svg.el('path', { class: paint.of('rail'), d: svg.level(48, 42, W - 8) }),
     ...[56, 82, 108, 134].map((x, index) => svg.circle([x, 48], 4.4, { class: paint.of(index === 2 ? 'target' : 'half') })),
     one([82, 48])
   ]),
-  MeansSchema            : row([
+  MeansSchema       : row([
     ...tide(),
     ...MONTHS.map(x => svg.el('path', { class: paint.of('tick-top'), d: svg.plumb(x, 34, 46) })),
     ...pairs(MONTHS).map(([from, to], index) => svg.el('path', {
@@ -191,9 +190,8 @@ export const ROWS: Readonly<Record<string, string>> = {
     })),
     one([66, monthly(54, 78)], 7)
   ]),
-  SampleSchema           : SAMPLE,
-  SeriesSchema           : row([...tide(), ...[14, 34, 54, 74, 94, 114, 134, 154].map(x => svg.circle([x, level(x)], 2.8, { class: paint.of('bead') })), one([94, level(94)])]),
-  StationSchema          : row([...shore(), ...pin([30, 46], true), ...pin([82, 50]), ...pin([136, 42]), one([82, 50], 11)]),
-  TrackSchema            : NADIR,
-  UnsmoothedSampleSchema : SAMPLE
+  SampleSchema      : SAMPLE,
+  SeriesSchema      : row([...tide(), ...[14, 34, 54, 74, 94, 114, 134, 154].map(x => svg.circle([x, level(x)], 2.8, { class: paint.of('bead') })), one([94, level(94)])]),
+  StationSchema     : row([...shore(), ...pin([30, 46], true), ...pin([82, 50]), ...pin([136, 42]), one([82, 50], 11)]),
+  TrackSchema       : NADIR
 }

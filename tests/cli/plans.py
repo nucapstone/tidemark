@@ -14,6 +14,7 @@ from threading          import Barrier
 from tidemark.cli.plans         import Planned
 from tidemark.identity.terminal import Screen
 from tidemark.swot.aviso        import AvisoPass, AvisoSubset
+from tidemark.swot.samples      import Samples
 from tidemark.swot.schemas      import Named, Subset, Window
 
 
@@ -61,12 +62,12 @@ def test_every_file_is_fetched_at_once(monkeypatch: MonkeyPatch):
     monkeypatch.setattr(
         Planned,
         "tallied",
-        lambda self, cores, failed, shown: failed or None
+        lambda self, cores, failed, shown, table: failed or None
     )
     shown = Screen(console=Console(file=StringIO()), errors=Console(file=StringIO()))
 
     with ThreadPoolExecutor(2) as cores:
-        assert Planned.fetched(cores, plans, shown) == []
+        assert Planned.fetched(cores, plans, shown, Samples.over()) == []
     assert [plan.subset.passes for plan in plans] == [
         [subset.directory / granule.name],
         [aviso.directory / found.name]

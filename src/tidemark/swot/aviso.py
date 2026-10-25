@@ -4,7 +4,7 @@ Level 3 Unsmoothed product reads and keeps. `tidemark fetch swot l3`, which
 `mise run data:fetch:swot l3` runs, lists every pass on a track whose swath
 covers a gauge from AVISO's THREDDS catalog, requests the lines of each that
 cross the box around every gauge's reach through the server's DAP2 service,
-and writes the table of their samples beside them.
+and keeps the part of each that `Parts.read` reads into the samples table.
 
 The DUACS Level 3 handbook (SALP-MU-P-EA-23629-CLS, Issue 3.2) names the
 product's variables, its quality flag, and the `forward` and `reproc`
@@ -34,10 +34,9 @@ from xml.etree.ElementTree import fromstring
 from tidemark.credentials.logins import AvisoLogin
 from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.schemas     import Fetched
-from tidemark.pipeline.config    import Identifier, PipelineConfig, Variant
+from tidemark.pipeline.config    import Identifier, Level, PipelineConfig, Variant
 from tidemark.storage.releases   import Credit, Pack
-from tidemark.storage.store      import Source, Store
-from tidemark.swot.frames        import AvisoSampleSchema, Orbit
+from tidemark.swot.frames        import Orbit
 from tidemark.swot.schedule      import Schedule
 from tidemark.swot.schemas       import Parts, Reach, Window, bracketed
 
@@ -255,7 +254,7 @@ class AvisoPass(Fetched):
         it gives the file, `<stream>/cycle_<CCC>/<file>`.
         """
         _, stream, _, name = path.rsplit("/", 3)
-        cycle, number      = name.split("_")[5:7]
+        cycle, number      = Parts.numbered(Path(name))
 
         return cls(
             cycle_number = int(cycle),
@@ -376,8 +375,7 @@ class AvisoSubset(Parts):
     """
     What a fetch of the Level 3 Unsmoothed product keeps, written as the
     `manifest.json` of the directory it fills beside one part per pass,
-    which a release carries in the tar of `pack`, and the table of their
-    samples.
+    which a release carries in the tar of `pack`.
     """
 
     credit: ClassVar[Credit] = Credit(
@@ -415,6 +413,8 @@ class AvisoSubset(Parts):
 
     kind: ClassVar[str] = "Level 3 Unsmoothed"
 
+    level: ClassVar[Level] = Level.L3
+
     pace: ClassVar[tuple[float, float]] = (13, 115)
     """
     The megabytes one pass's request downloads beside the seconds it spends
@@ -424,26 +424,13 @@ class AvisoSubset(Parts):
 
     pack: ClassVar[Pack] = Pack.SWOT_L3_UNSMOOTHED
 
+    variant: ClassVar[Variant] = Variant.UNSMOOTHED
+
     version: Identifier = "3.0"
     """
     The version of the product the catalog serves, which the handbook
     describes in Issue 3.2.
     """
-
-    @property
-    def directory(self) -> Path:
-        """
-        Places the fetch under the SWOT directory in `data/`, beneath a
-        directory named for the product and one for its file.
-        """
-        return Store().directory(Source.SWOT) / "SWOT_L3_LR_SSH" / "Unsmoothed"
-
-    @property
-    def schema(self) -> type[AvisoSampleSchema]:
-        """
-        Names the schema the samples are read into, `AvisoSampleSchema`.
-        """
-        return AvisoSampleSchema
 
     def downloaded(self, found: AvisoPass, scratch: Path) -> tuple[Dataset, Path]:
         """

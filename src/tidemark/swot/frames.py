@@ -1,14 +1,14 @@
 """
 Declares the tables a SWOT fetch writes and the pass schedule computes,
-meaning `SampleSchema`, `UnsmoothedSampleSchema`, and `AvisoSampleSchema`
-for the samples `tidemark fetch swot` keeps within reach of a gauge in each
-file, and `TrackSchema` for the nadir track of every pass it kept, beside
-the tables `tidemark run` computes from them, from where each gauge sits
-across every pass near it to every look due there, which `tidemark schedule`
-writes into the package, and `PassHeightSchema` and `SelectionSchema`
-for the height each pass gives at each gauge and the report of what the
-selection behind those heights keeps, and `ExampleSchema` for the one pass
-the methods page draws, which `tidemark excerpt` writes into the package.
+meaning `SampleSchema` for the samples `tidemark fetch swot` keeps
+within reach of a gauge in every file, and `TrackSchema` for the nadir
+track of every pass it kept, beside the tables `tidemark run` computes
+from them, from where each gauge sits across every pass near it to every
+look due there, which `tidemark schedule` writes into the package, and
+`PassHeightSchema` and `SelectionSchema` for the height each pass gives at
+each gauge and the report of what the selection behind those heights keeps,
+and `ExampleSchema` for the one pass the methods page draws, which `tidemark
+excerpt` writes into the package.
 
 A column read out of a Level 2 pass keeps the name JPL's `SWOT Level 2
 KaRIn Low Rate Sea Surface Height Product Description`, JPL D-56407, gives
@@ -26,7 +26,7 @@ from polars                import Boolean, Expr, Float64, Int64, List, col, lit,
 from typing                import Any, Self
 
 from tidemark.gauges.frames   import Instant, KEY, TableSchema, catalog_key
-from tidemark.pipeline.config import Level, PipelineConfig, Quality, Surface
+from tidemark.pipeline.config import Level, PipelineConfig, Quality, Surface, Variant
 
 
 class Half(StrEnum):
@@ -73,12 +73,15 @@ class Half(StrEnum):
 
 class Held(StrEnum):
     """
-    Where a granule holds the value each column of a table read out of a
-    pass takes, `EXPERT` naming a column of the Unsmoothed samples taken
-    from the Expert file of the same pass.
+    Where a granule of one level holds the value each column of a table read
+    out of a pass takes, `BAND` naming a quality band read from a bit mask
+    the granule holds as a variable, and `EXPERT` naming a variable of the
+    Expert file of the same pass, which a sample of any other file of that
+    level takes from the Expert sample nearest it.
     """
 
     ATTRIBUTE  = auto()
+    BAND       = auto()
     COORDINATE = auto()
     EXPERT     = auto()
     VARIABLE   = auto()
@@ -110,25 +113,37 @@ class Orbit(StrEnum):
 
 def banded(flag: str) -> Any:
     """
-    Declares a column holding the quality band the integer in `flag` falls
-    in.
+    Declares a column holding the quality band the integer in `flag`, a bit
+    mask a Level 2 granule holds as a variable, falls in.
     """
     return Field(
         description = f"The quality band `{flag}` falls in",
         isin        = list(Quality),
-        metadata    = {"band": flag},
+        metadata    = {"band": flag, "held": {Level.L2: Held.BAND}},
         nullable    = True
     )
+
+
+def carried(**given: Any) -> Any:
+    """
+    Declares a column holding a term of a correction the Level 2 Expert file
+    holds as a variable, which an Unsmoothed sample takes from the Expert
+    sample nearest it, as `Subset.carried` finds it, and which stays empty
+    wherever the fetch kept no Expert part of the pass, with `given` naming
+    the rest of what the column declares.
+    """
+    return sourced(Held.EXPERT, Level.L2, nullable=True, **given)
 
 
 def cycled() -> Any:
     """
     Declares the column naming the cycle a row belongs to, which a granule
-    holds as a global attribute.
+    of either level holds as a global attribute.
     """
     return sourced(
-        description = "Which repeat of SWOT's ground track a row comes from",
-        kind        = Held.ATTRIBUTE
+        Held.ATTRIBUTE,
+        *Level,
+        description = "Which repeat of SWOT's ground track a row comes from"
     )
 
 
@@ -147,42 +162,34 @@ def halved() -> Any:
     )
 
 
-def masked(height: str) -> Any:
+def measured(*levels: Level, **given: Any) -> Any:
     """
-    Declares a column holding the quality flag of `height`, a bit mask read
-    from the product variable of that name with `_qual` added.
+    Declares a column a granule of each of `levels` holds as a variable,
+    which stays empty wherever the product wrote its fill value and on a
+    row of any other level unless `given` declares it required, with `given`
+    naming the rest of what the column declares.
     """
-    return measured(
-        description = f"The bit mask naming what lowered the quality of `{height}`"
-    )
-
-
-def measured(**given: Any) -> Any:
-    """
-    Declares a column read from a product variable, which stays empty
-    wherever the product wrote its fill value unless `given` declares it
-    required, with `given` naming the rest of what the column declares.
-    """
-    return sourced(Held.VARIABLE, **{"nullable": True} | given)
+    return sourced(Held.VARIABLE, *levels, **{"nullable": True} | given)
 
 
 def numbered() -> Any:
     """
-    Declares the column naming a pass within its cycle, which a granule
-    holds as a global attribute.
+    Declares the column naming a pass within its cycle, which a granule of
+    either level holds as a global attribute.
     """
     return sourced(
-        description = "Which pass a row comes from, a number it keeps every cycle",
-        kind        = Held.ATTRIBUTE
+        Held.ATTRIBUTE,
+        *Level,
+        description = "Which pass a row comes from, a number it keeps every cycle"
     )
 
 
-def sourced(kind: Held, **given: Any) -> Any:
+def sourced(kind: Held, *levels: Level, **given: Any) -> Any:
     """
-    Declares a column whose value a granule holds as `kind`, with `given`
-    naming the rest of what the column declares.
+    Declares a column whose value a granule of each of `levels` holds as
+    `kind`, with `given` naming the rest of what the column declares.
     """
-    return Field(metadata={"held": kind}, **given)
+    return Field(metadata={"held": dict.fromkeys(levels, kind)}, **given)
 
 
 class PassSchema(TableSchema):
@@ -220,38 +227,44 @@ class PassSchema(TableSchema):
 class PartSchema(PassSchema):
     """
     The lookups every table read out of the passes a fetch kept shares, each
-    field's metadata naming where a granule holds its value.
+    field's metadata naming, under each level whose granules hold its value,
+    where they hold it.
     """
 
     @classmethod
-    def attributed(cls, attributes: Mapping[str, object]) -> list[Expr]:
+    def attributed(cls, attributes: Mapping[str, object], level: Level) -> list[Expr]:
         """
         Builds a column for each global attribute the table reads from a
-        pass, holding on every row the value `attributes` gives it.
+        pass of `level`, holding on every row the value `attributes` gives
+        it.
         """
-        return [lit(attributes[name]).alias(name) for name in cls.held(Held.ATTRIBUTE)]
+        return [
+            lit(attributes[name]).alias(name)
+            for name in cls.held(Held.ATTRIBUTE, level)
+        ]
 
     @classmethod
-    def bands(cls) -> dict[str, str]:
+    def bands(cls, level: Level | None = None) -> dict[str, str]:
         """
-        Pairs each column holding a quality band with the flag it is read
-        from.
+        Pairs each column holding a quality band a granule of `level` gives,
+        or a granule of either level where none is named, with the flag it
+        is read from.
 
         Returns:
             The flag each band column names, under that column's name, and
-            none where the table holds no band.
+            none where the table holds no such band.
         """
         return {
             name: column.metadata["band"]
             for name, column in cls.to_schema().columns.items()
-            if "band" in column.metadata
+            if "band" in (column.metadata or {})
+            and (level is None or level in column.metadata["held"])
         }
 
     @classmethod
-    def held(cls, kind: Held) -> list[str]:
+    def held(cls, kind: Held, level: Level) -> list[str]:
         """
-        Separates out the columns a granule holds as `kind`, which is a
-        variable, a coordinate, or an attribute.
+        Separates out the columns a granule of `level` holds as `kind`.
 
         Returns:
             Those columns in sorted order, which is the order a fetch's
@@ -260,320 +273,158 @@ class PartSchema(PassSchema):
         return sorted(
             name
             for name, column in cls.to_schema().columns.items()
-            if column.metadata.get("held") == kind
+            if (column.metadata or {}).get("held", {}).get(level) == kind
         )
 
     @classmethod
-    def stored(cls) -> list[str]:
+    def stored(cls, level: Level, *kinds: Held) -> list[str]:
         """
-        Lists the coordinates and then the variables a part holds of the
-        table's columns, which is what a fetch requests and a read decodes.
-        """
-        return [*cls.held(Held.COORDINATE), *cls.held(Held.VARIABLE)]
-
-
-class HeightSchema(PartSchema):
-    """
-    The columns every samples table of the Level 2 product holds, read out
-    of the file of each pass, one row per SWOT sample within reach of a
-    gauge across every pass a fetch kept, each row naming its pass and the
-    instant it was measured at.
-
-    A field carrying `band` in its metadata holds the quality band of the
-    flag it names. A flag is held as the name its `flag_meanings` gives its
-    value, whereas a quality flag, a bit mask naming the causes behind a
-    quality, is held as its integer beside its band.
-    """
-
-    ancillary_surface_classification_flag: str = measured(
-        description =
-            "The surface type a map built from MODIS and GlobCover gives the sample",
-        isin = list(Surface)
-    )
-    crid: str = sourced(
-        description = (
-            "The composite release identifier naming the processing software and "
-            "inputs that produced the pass"
-        ),
-        kind = Held.ATTRIBUTE
-    )
-    cross_track_distance: float = measured(
-        description = (
-            "The distance in meters from the satellite's nadir track, negative on "
-            "its left side"
-        )
-    )
-    ellipsoid_flattening: float = sourced(
-        description = "The flattening of the ellipsoid every height is measured above",
-        kind        = Held.ATTRIBUTE
-    )
-    ellipsoid_semi_major_axis: float = sourced(
-        description = (
-            "The equatorial radius in meters of the ellipsoid every height is "
-            "measured above"
-        ),
-        kind = Held.ATTRIBUTE
-    )
-    height_cor_xover: float = measured(
-        description = (
-            "The crossover correction in meters, which the product computes and "
-            "adds to no height"
-        )
-    )
-    height_cor_xover_qual: str = measured(
-        description = "The quality of the crossover correction",
-        isin        = ["bad", "good", "suspect"]
-    )
-    latitude: float = sourced(
-        description = "Where the sample sits in degrees north",
-        kind        = Held.COORDINATE
-    )
-    longitude: float = sourced(
-        description = "Where the sample sits in degrees east, from -180 to 180",
-        in_range    = (-180, 180),
-        kind        = Held.COORDINATE
-    )
-    ssh_karin: float = measured(
-        description = (
-            "The sea surface height in meters above the ellipsoid, corrected for "
-            "the wet troposphere by the radiometer and for the sea state bias by "
-            "the product's first correction"
-        )
-    )
-    ssh_karin_2: float = measured(
-        description = (
-            "The sea surface height in meters above the ellipsoid, corrected for "
-            "the wet troposphere by a weather model and for the sea state bias by "
-            "the product's second correction"
-        )
-    )
-    ssh_karin_2_qual    : int   = masked("ssh_karin_2")
-    ssh_karin_2_quality : str   = banded("ssh_karin_2_qual")
-    ssh_karin_qual      : int   = masked("ssh_karin")
-    ssh_karin_quality   : str   = banded("ssh_karin_qual")
-    ssh_karin_uncert    : float = measured(
-        description =
-            "The one-sigma random error in meters of either sea surface height"
-    )
-    time: Instant = measured(
-        description = "The instant the sample was measured at, in UTC",
-        nullable    = False
-    )
-
-    @classmethod
-    def selected(cls, config: PipelineConfig) -> list[Expr]:
-        """
-        Reads each sample of a Level 2 table as a selection reads it, naming
-        the level, the height, the sample's random error, and whether it
-        meets the quality, coast, and surface conditions `config` sets, each
-        in the column the heights table reads it from.
-
-        The height is the one `config` names, with the crossover correction
-        added and the solid Earth tide, the pole tide, and the load tide
-        taken out. JPL D-56407 computes the crossover correction without
-        applying it to any height, and leaves the three tides in `ssh_karin`
-        and `ssh_karin_2`, taking them out only from the anomaly, and over
-        land keeping only the load tide in `ocean_tide_fes` (§4.1.3). Each
-        tide moves the ground a gauge stands on, so the gauge records none
-        of them. No Level 3 file carries the solid Earth tide or the pole
-        tide to add back, so the height holds the terms the Level 3 height
-        holds. Both tables holding Level 2 heights carry the tides and the
-        distance to the coast this reads.
-
-        The file signs `distance_to_coast`, negative on the land side of
-        the coast, where river and estuary water sits, and positive at sea,
-        whereas JPL D-56407 describes it as zero over land (§4.1.5). A coast
-        distance of zero therefore keeps every sample, and one above zero
-        keeps the samples at least that far out to sea.
+        Lists what a part of `level` holds of the table's columns, the
+        coordinates and then, in sorted order, each variable, the bit mask
+        each quality band is read from, and each column `kinds` names, which
+        is what a fetch requests and a read decodes.
         """
         return [
-            lit(Level.L2).alias("product"),
-            (
-                col(config.height)
-                + col("height_cor_xover")
-                - col("solid_earth_tide")
-                - col("pole_tide")
-                - col("load_tide_fes")
-            ).alias("height_ellipsoid"),
-            col("ssh_karin_uncert").alias("sample_uncertainty"),
-            col(config.height.band).is_in(config.quality_flag.admitted).alias(
-                "quality"
-            ),
-            (
-                col("distance_to_coast") >= config.min_coast_distance_m
-                if config.min_coast_distance_m
-                else lit(True)
-            ).alias("coast"),
-            (
-                col("ancillary_surface_classification_flag")
-                .is_in(config.surfaces)
-                .alias("surface")
+            *cls.held(Held.COORDINATE, level),
+            *sorted(
+                {
+                    *cls.held(Held.VARIABLE, level),
+                    *cls.bands(level).values(),
+                    *(name for kind in kinds for name in cls.held(kind, level))
+                }
             )
         ]
 
 
-class SampleSchema(HeightSchema):
+class SampleSchema(PartSchema):
     """
-    The samples table of the Expert file, one row per sample on its 2 km
-    grid, holding where and when each sample was measured, its two heights,
-    and their quality beside the terms of each correction the product
-    applies to an anomaly, the flags of rain and ice, and the significant
-    wave height.
+    The samples table, one row per SWOT sample within reach of a gauge,
+    across every pass a fetch kept of the Level 2 Expert file, the Level 2
+    Unsmoothed file, and the Level 3 Unsmoothed file, each row naming its
+    level, its file, its pass, and the instant it was measured at.
+
+    A column stays empty on a row of a level whose granules hold nothing for
+    it. A Level 2 row holds both heights above the ellipsoid and the quality
+    band of each beside the terms of each correction the product applies
+    to an anomaly, which an Unsmoothed row takes from the Expert sample
+    nearest it. A Level 3 row holds `ssha_unfiltered`, which already has
+    every correction applied, beside each term a reader adds back, as the
+    handbook's Expert and Unsmoothed `comment` attributes set out (§6.1). A
+    flag is held as the name its `flag_meanings` gives its value.
     """
 
-    dac: float = measured(
-        description = (
-            "The dynamic atmospheric correction in meters, the sea surface's "
-            "response to air pressure and wind"
-        )
-    )
-    distance_to_coast: float = measured(
-        description = "The distance in meters along the surface to the nearest coast"
-    )
-    dynamic_ice_flag: str = measured(
-        description = "Whether ice is likely at the sample",
-        isin        = ["ice", "no_data", "no_ice", "probable_ice"]
-    )
-    internal_tide_hret: float = measured(
-        description = "The coherent internal tide in meters"
-    )
-    load_tide_fes: float = measured(
-        description = (
-            "The load tide in meters, whose short-period part `ocean_tide_fes` "
-            "already includes"
-        )
-    )
-    mean_sea_surface_cnescls: float = measured(
-        description = "The mean sea surface in meters above the ellipsoid"
-    )
-    ocean_tide_fes: float = measured(
-        description = (
-            "The ocean tide in meters, including the short-period load tide and the "
-            "long-period equilibrium tide"
-        )
-    )
-    ocean_tide_non_eq: float = measured(
+    ancillary_surface_classification_flag: str = measured(
+        Level.L2,
         description =
-            "The long-period tide in meters that the equilibrium tide leaves out"
+            "The surface type a map built from MODIS and GlobCover gives the sample",
+        isin = list(Surface)
     )
-    pole_tide: float = measured(
-        description = "The pole tide in meters"
-    )
-    rain_flag: str = measured(
-        description = "Whether rain is likely at the sample",
-        isin        = ["no_data", "no_rain", "probable_rain", "rain"]
-    )
-    solid_earth_tide: float = measured(
-        description = "The solid Earth tide in meters"
-    )
-    swh_karin: float = measured(
-        description = "The significant wave height in meters"
-    )
-    swh_karin_qual    : int = masked("swh_karin")
-    swh_karin_quality : str = banded("swh_karin_qual")
-
-
-def carried(name: str) -> Any:
-    """
-    Declares a column holding the value the Expert file gives the column
-    `name` of `SampleSchema` at the Expert sample nearest each Unsmoothed
-    one, described as `SampleSchema` describes it, which stays empty
-    wherever the fetch kept no Expert part of the pass.
-    """
-    return sourced(
-        kind        = Held.EXPERT,
-        description = SampleSchema.to_schema().columns[name].description,
-        nullable    = True
-    )
-
-
-class UnsmoothedSampleSchema(HeightSchema):
-    """
-    The samples table of the Unsmoothed file, one row per sample on its grid
-    of 250 meters, holding where and when each sample was measured, its two
-    heights, and their quality across both half swaths, beside the anomaly
-    the file computes from `ssh_karin_2` and its flag.
-
-    JPL D-56407 gives the Unsmoothed file none of the terms of the
-    corrections it applies to the anomaly, so each column `carried` declares
-    takes the term the Expert file gives the 2 km pixel holding the sample,
-    as `Subset.carried` finds it.
-    """
-
-    dac                : float       = carried("dac")
-    distance_to_coast  : float       = carried("distance_to_coast")
-    internal_tide_hret : float       = carried("internal_tide_hret")
-    load_tide_fes      : float       = carried("load_tide_fes")
-    mean_sea_surface_cnescls : float = carried("mean_sea_surface_cnescls")
-    ocean_tide_fes           : float = carried("ocean_tide_fes")
-    ocean_tide_non_eq        : float = carried("ocean_tide_non_eq")
-    pole_tide                : float = carried("pole_tide")
-    solid_earth_tide         : float = carried("solid_earth_tide")
-    ssha_karin_2             : float = measured(
-        description = (
-            "The sea surface height anomaly in meters, `ssh_karin_2` less the mean "
-            "sea surface and every correction the product applies"
-        )
-    )
-    ssha_karin_2_qual    : int = masked("ssha_karin_2")
-    ssha_karin_2_quality : str = banded("ssha_karin_2_qual")
-
-
-class AvisoSampleSchema(PartSchema):
-    """
-    The Level 3 samples table, one row per sample of AVISO's Unsmoothed
-    product within reach of a gauge, across every pass a fetch kept, each
-    column named as the DUACS Level 3 handbook names the variable it holds.
-
-    `ssha_unfiltered` already has every correction applied, so a column here
-    such as `ocean_tide` is the term a reader adds back, as the handbook's
-    Expert and Unsmoothed `comment` attributes set out (§6.1).
-    """
-
     calibration: float = measured(
+        Level.L3,
         description = (
             "The calibration in meters against the nadir altimeters, already "
             "applied to `ssha_unfiltered`, which `ssha_unfiltered - calibration` undoes"
         )
     )
-    cross_track_distance: float = measured(
+    crid: str = sourced(
+        Held.ATTRIBUTE,
+        Level.L2,
         description = (
-            "The distance in kilometers from the satellite's nadir track, negative on "
+            "The composite release identifier naming the processing software and "
+            "inputs that produced the pass"
+        ),
+        nullable = True
+    )
+    cross_track_distance: float = measured(
+        *Level,
+        description = (
+            "The distance in meters from the satellite's nadir track, negative on "
             "its left side"
         )
     )
-    dac: float = measured(
+    dac: float = Field(
         description = (
-            "The dynamic atmospheric correction in meters, already removed from "
+            "The dynamic atmospheric correction in meters, the sea surface's "
+            "response to air pressure and wind, already removed from "
             "`ssha_unfiltered`"
+        ),
+        metadata = {"held": {Level.L2: Held.EXPERT, Level.L3: Held.VARIABLE}},
+        nullable = True
+    )
+    distance_to_coast: float = carried(
+        description = "The distance in meters along the surface to the nearest coast"
+    )
+    file: str = Field(
+        description = (
+            "The file of its level the sample was read from, spelled as the "
+            "file's own name spells it"
+        ),
+        isin = list(Variant)
+    )
+    height_cor_xover: float = measured(
+        Level.L2,
+        description = (
+            "The crossover correction in meters, which the product computes and "
+            "adds to no height"
         )
     )
     internal_tide: float = measured(
-        description = "The coherent internal tide in meters, already removed"
+        Level.L3,
+        description = (
+            "The coherent internal tide in meters, already removed from "
+            "`ssha_unfiltered`"
+        )
     )
     latitude: float = sourced(
-        description = "Where the sample sits in degrees north",
-        kind        = Held.COORDINATE
+        Held.COORDINATE,
+        *Level,
+        description = "Where the sample sits in degrees north"
+    )
+    level: str = Field(
+        description = "The level of SWOT product the sample was read from",
+        isin        = list(Level)
+    )
+    load_tide_fes: float = carried(
+        description = (
+            "The load tide in meters, whose short-period part `ocean_tide_fes` "
+            "already includes"
+        )
     )
     longitude: float = sourced(
+        Held.COORDINATE,
+        *Level,
         description = "Where the sample sits in degrees east, from -180 to 180",
-        in_range    = (-180, 180),
-        kind        = Held.COORDINATE
+        in_range    = (-180, 180)
+    )
+    mean_sea_surface_cnescls: float = carried(
+        description = "The mean sea surface in meters above the ellipsoid"
     )
     mss: float = measured(
+        Level.L3,
         description = "The mean sea surface in meters above the ellipsoid"
     )
     ocean_tide: float = measured(
+        Level.L3,
         description = (
             "The geocentric ocean tide in meters, the ocean tide and its load tide "
-            "summed, already removed"
+            "summed, already removed from `ssha_unfiltered`"
         )
     )
-    product_version: str = sourced(
+    ocean_tide_fes: float = carried(
+        description = (
+            "The ocean tide in meters, including the short-period load tide and the "
+            "long-period equilibrium tide"
+        )
+    )
+    pole_tide       : float = carried(description="The pole tide in meters")
+    product_version : str   = sourced(
+        Held.ATTRIBUTE,
+        Level.L3,
         description = "The version of the Level 3 product the pass was read from",
-        kind        = Held.ATTRIBUTE
+        nullable    = True
     )
     quality_flag: str = measured(
+        Level.L3,
         description = "The name the product gives the sample's quality value",
         isin        = [
             "bad_quality_coast", "bad_swath_extremities", "eclipse", "extremes", "good",
@@ -581,58 +432,129 @@ class AvisoSampleSchema(PartSchema):
             "not_on_sea", "ocean_unsure", "rain", "soft_outliers"
         ]
     )
+    solid_earth_tide : float = carried(description="The solid Earth tide in meters")
+    ssh_karin        : float = measured(
+        Level.L2,
+        description = (
+            "The sea surface height in meters above the ellipsoid, corrected for "
+            "the wet troposphere by the radiometer and for the sea state bias by "
+            "the product's first correction"
+        )
+    )
+    ssh_karin_2: float = measured(
+        Level.L2,
+        description = (
+            "The sea surface height in meters above the ellipsoid, corrected for "
+            "the wet troposphere by a weather model and for the sea state bias by "
+            "the product's second correction"
+        )
+    )
+    ssh_karin_2_quality : str   = banded("ssh_karin_2_qual")
+    ssh_karin_quality   : str   = banded("ssh_karin_qual")
+    ssh_karin_uncert    : float = measured(
+        Level.L2,
+        description =
+            "The one-sigma random error in meters of either sea surface height"
+    )
     ssha_unfiltered: float = measured(
+        Level.L3,
         description = (
             "The sea surface height anomaly in meters, calibrated and edited and "
             "with every correction applied"
         )
     )
     time: Instant = measured(
+        *Level,
         description = "The instant the sample was measured at, in UTC",
         nullable    = False
     )
 
     @classmethod
-    def selected(cls, config: PipelineConfig) -> list[Expr]:
+    def selected(cls, config: PipelineConfig, level: Level) -> list[Expr]:
         """
-        Reads each sample of the Level 3 table as a selection reads it, in
-        the columns `HeightSchema.selected` names.
+        Reads each sample of `level` as a selection reads it, naming the
+        level, the height, the sample's random error, and whether it meets
+        the quality, coast, and surface conditions `config` sets, each in
+        the column the heights table reads it from.
 
-        The height adds back to `ssha_unfiltered` the mean sea surface, the
-        ocean tide, the dynamic atmospheric correction, and the internal
-        tide, the terms the handbook's `comment` attributes name as removed
-        (§6.1). Rong and colleagues rebuilt the total water level from this
-        product by adding back the first three, and the internal tide joins
-        them since a gauge records the water's rise and fall with it. The
-        load tide then comes out, as the Level 2 height takes it out, since
-        `ocean_tide` holds the ocean tide and its load tide summed (Table 5)
-        and only AVISO's Technical file separates the load tide (Table 6).
-        `nearby` gives each sample the load tide as `load_tide_fes`, which
-        the Level 2 Expert file of the same pass computes from the same
-        FES2022 model. The file names no ellipsoid for the sum, whereas it
-        names its mean sea surface as CNES_CLS_2025, which AVISO publishes
-        above WGS 84. A sample counts as good at a `quality_flag` of `good`
-        or `eclipse`, the values 0 and 3 the handbook recommends keeping
-        (§2.5), whatever band `config` names. The product carries no random
-        error, distance to the coast, or surface type, so those columns stay
-        empty, and the editing that set `quality_flag` already read the last
-        two (§2.5).
+        On Level 2, the height is the one `config` names, with the
+        crossover correction added and the solid Earth tide, the pole tide,
+        and the load tide taken out. JPL D-56407 computes the crossover
+        correction without applying it to any height, and leaves the
+        three tides in `ssh_karin` and `ssh_karin_2`, taking them out
+        only from the anomaly, and over land keeping only the load tide
+        in `ocean_tide_fes` (§4.1.3). Each tide moves the ground a gauge
+        stands on, so the gauge records none of them. No Level 3 file
+        carries the solid Earth tide or the pole tide to add back, so the
+        height holds the terms the Level 3 height holds. The file signs
+        `distance_to_coast`, negative on the land side of the coast, where
+        river and estuary water sits, and positive at sea, whereas JPL
+        D-56407 describes it as zero over land (§4.1.5). A coast distance
+        of zero therefore keeps every sample, and one above zero keeps the
+        samples at least that far out to sea.
+
+        On Level 3, the height adds back to `ssha_unfiltered` the mean sea
+        surface, the ocean tide, the dynamic atmospheric correction, and
+        the internal tide, the terms the handbook's `comment` attributes
+        name as removed (§6.1). Rong and colleagues rebuilt the total water
+        level from this product by adding back the first three, and the
+        internal tide joins them since a gauge records the water's rise and
+        fall with it. The load tide then comes out, as the Level 2 height
+        takes it out, since `ocean_tide` holds the ocean tide and its load
+        tide summed (Table 5) and only AVISO's Technical file separates
+        the load tide (Table 6). `nearby` gives each sample the load tide
+        as `load_tide_fes`, which the Level 2 Expert file of the same pass
+        computes from the same FES2022 model. The file names no ellipsoid
+        for the sum, whereas it names its mean sea surface as CNES_CLS_2025,
+        which AVISO publishes above WGS 84. A sample counts as good at
+        a `quality_flag` of `good` or `eclipse`, the values 0 and 3 the
+        handbook recommends keeping (§2.5), whatever band `config` names.
+        The product carries no random error, distance to the coast, or
+        surface type, so those columns stay empty, and the editing that set
+        `quality_flag` already read the last two (§2.5).
         """
-        return [
-            lit(Level.L3).alias("product"),
-            (
-                col("ssha_unfiltered")
-                + col("mss")
-                + col("ocean_tide")
-                + col("dac")
-                + col("internal_tide")
-                - col("load_tide_fes")
-            ).alias("height_ellipsoid"),
-            lit(None, Float64).alias("sample_uncertainty"),
-            col("quality_flag").is_in(["good", "eclipse"]).alias("quality"),
-            lit(None, Boolean).alias("coast"),
-            lit(None, Boolean).alias("surface")
-        ]
+        match level:
+            case Level.L2:
+                measures = [
+                    (
+                        col(config.height)
+                        + col("height_cor_xover")
+                        - col("solid_earth_tide")
+                        - col("pole_tide")
+                        - col("load_tide_fes")
+                    ).alias("height_ellipsoid"),
+                    col("ssh_karin_uncert").alias("sample_uncertainty"),
+                    col(config.height.band).is_in(config.quality_flag.admitted).alias(
+                        "quality"
+                    ),
+                    (
+                        col("distance_to_coast") >= config.min_coast_distance_m
+                        if config.min_coast_distance_m
+                        else lit(True)
+                    ).alias("coast"),
+                    (
+                        col("ancillary_surface_classification_flag")
+                        .is_in(config.surfaces)
+                        .alias("surface")
+                    )
+                ]
+            case Level.L3:
+                measures = [
+                    (
+                        col("ssha_unfiltered")
+                        + col("mss")
+                        + col("ocean_tide")
+                        + col("dac")
+                        + col("internal_tide")
+                        - col("load_tide_fes")
+                    ).alias("height_ellipsoid"),
+                    lit(None, Float64).alias("sample_uncertainty"),
+                    col("quality_flag").is_in(["good", "eclipse"]).alias("quality"),
+                    lit(None, Boolean).alias("coast"),
+                    lit(None, Boolean).alias("surface")
+                ]
+
+        return [lit(level).alias("product"), *measures]
 
 
 class TrackSchema(PartSchema):
@@ -643,9 +565,11 @@ class TrackSchema(PartSchema):
     """
 
     latitude_nadir: float = measured(
+        Level.L2,
         description = "Where the point beneath the satellite sat in degrees north"
     )
     longitude_nadir: float = measured(
+        Level.L2,
         description = (
             "Where the point beneath the satellite sat in degrees east, from -180 "
             "to 180"
@@ -653,17 +577,20 @@ class TrackSchema(PartSchema):
         in_range = (-180, 180)
     )
     time: Instant = measured(
+        Level.L2,
         description = "The instant the line was measured at, in UTC",
         nullable    = False
     )
     time_coverage_start: Instant = sourced(
+        Held.ATTRIBUTE,
+        Level.L2,
         description = (
             "The instant the pass's granule begins, in UTC, which is the instant the "
             "pass began wherever the granule holds the whole pass"
-        ),
-        kind = Held.ATTRIBUTE
+        )
     )
     velocity_heading: float = measured(
+        Level.L2,
         description = (
             "The direction the satellite flew over the ground, in degrees clockwise "
             "from true north"
@@ -1124,16 +1051,13 @@ class SelectionSchema(TableSchema):
         unique = [KEY, "product"]
 
 
-AvisoSampleFrame      = DataFrame[AvisoSampleSchema]
-CountFrame            = DataFrame[CountSchema]
-CrossingFrame         = DataFrame[CrossingSchema]
-CycleFrame            = DataFrame[CycleSchema]
-DistanceFrame         = DataFrame[DistanceSchema]
-ExampleFrame          = DataFrame[ExampleSchema]
-GroundTrackFrame      = DataFrame[GroundTrackSchema]
-LookFrame             = DataFrame[LookSchema]
-PassHeightFrame       = DataFrame[PassHeightSchema]
-SampleFrame           = DataFrame[SampleSchema]
-SelectionFrame        = DataFrame[SelectionSchema]
-TrackFrame            = DataFrame[TrackSchema]
-UnsmoothedSampleFrame = DataFrame[UnsmoothedSampleSchema]
+CountFrame       = DataFrame[CountSchema]
+CrossingFrame    = DataFrame[CrossingSchema]
+CycleFrame       = DataFrame[CycleSchema]
+DistanceFrame    = DataFrame[DistanceSchema]
+ExampleFrame     = DataFrame[ExampleSchema]
+GroundTrackFrame = DataFrame[GroundTrackSchema]
+LookFrame        = DataFrame[LookSchema]
+PassHeightFrame  = DataFrame[PassHeightSchema]
+SelectionFrame   = DataFrame[SelectionSchema]
+TrackFrame       = DataFrame[TrackSchema]

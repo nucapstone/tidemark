@@ -9,16 +9,20 @@ block below, for the reason `tidemark.cli.logs` sets out.
 
 from tidemark.cli.logs          import Verbose
 from tidemark.cli.screen        import screen
+from tidemark.identity.logs     import pool
 from tidemark.identity.terminal import Failure, Guide, documented, relative
 from tidemark.storage.store     import Source, Store
 from tidemark.swot.example      import Example
+from tidemark.swot.samples      import Samples
 
 
 def excerpt(*, check: bool = False, verbose: Verbose = False) -> int:
     """
     Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of
-    cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of the
-    samples `tidemark fetch swot` kept, into the package.
+    cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of
+    the samples table into the package, once it has brought the table up to
+    date with the passes `tidemark fetch swot` kept, on every processor core
+    at once.
 
     A copy closes on the folder it wrote beside the time the command took,
     over a ledger naming the file and how many samples it holds. Where the
@@ -46,7 +50,11 @@ def excerpt(*, check: bool = False, verbose: Verbose = False) -> int:
         ```
     """
     shown = screen(verbose)
-    live  = Example.computed()
+
+    with shown.waiting("Staging"), pool() as cores:
+        Samples.over().update(cores)
+
+    live = Example.computed()
 
     if live.samples.is_empty():
         shown.errors.print(

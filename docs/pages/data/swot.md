@@ -1,12 +1,12 @@
 # The Satellite Passes
 
-Each time the Surface Water and Ocean Topography (*SWOT*) satellite passes over the Gulf of Maine, it measures the height of the sea across two wide swaths either side of its track, and wherever a swath reaches a gauge, the pass is a second reading of the water that gauge records. Where [The Gauge Series](series.md) follows the gauge's side of the comparison, this page follows the satellite's, from the archives publishing each pass, through the fetch and the files a clone keeps, to each product's table of the samples near the gauges.
+Each time the Surface Water and Ocean Topography (*SWOT*) satellite passes over the Gulf of Maine, it measures the height of the sea across two wide swaths either side of its track, and wherever a swath reaches a gauge, the pass is a second reading of the water that gauge records. Where [The Gauge Series](series.md) follows the gauge's side of the comparison, this page follows the satellite's, from the archives publishing each pass, through the fetch and the files a clone keeps, to the one table of the samples near the gauges.
 
 ## The Passes Kept
 
 The passes come from PO.DAAC's [SWOT Level 2 KaRIn Low Rate Sea Surface Height](https://doi.org/10.5067/SWOT-SSH-D) product, Version D[^swot2025], and the fetch reads two of the four files the archive publishes for each pass. The Expert file, on a 2 km grid, carries every variable of the Basic and WindWave files beside the terms of each correction, whereas the Unsmoothed file, on a grid of about 250 meters, keeps the heights KaRIn measures before they are smoothed onto the coarser grid. Beside them, the fetch reads AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product, which AVISO [builds from the same Level 2 heights](#level-3-s-differences).
 
-The Expert file takes every pass, from the first the archive holds to the newest, whose footprint crosses a box drawn around the 50 km reach of every gauge in the [station catalog](stations.md), a retired gauge included, so a retirement never changes which passes are kept. That reach is the [setting](../methods/graph.md#every-setting-declared-once) `reach-m`, and the two products on the 250 meter grid keep their samples within the same 50 km under `unsmoothed-reach-m`, both chosen from the radii [The Moving Water](../studies/water.md#its-measured-size) reports. That grid holds 64 times as many samples as the 2 km one over the same water, so a 50 km reach keeps about 211,000 Unsmoothed samples of a pass on cycle 52 and a table of more than 100 million rows over the mission, which the fetch [writes one pass at a time](#fetching-the-passes). The search radius `radius-m` can be no wider than either reach.
+The Expert file takes every pass, from the first the archive holds to the newest, whose footprint crosses a box drawn around the 50 km reach of every gauge in the [station catalog](stations.md), a retired gauge included, so a retirement never changes which passes are kept. That reach is the [setting](../methods/graph.md#every-setting-declared-once) `reach-m`, and the two products on the 250 meter grid keep their samples within the same 50 km under `unsmoothed-reach-m`, both chosen from the radii [The Moving Water](../studies/water.md#its-measured-size) reports. That grid holds 64 times as many samples as the 2 km one over the same water, so a 50 km reach keeps about 211,000 Unsmoothed samples of a pass on cycle 52 and a table of more than 100 million rows over the mission, which the fetch [keeps in one file per pass](#the-samples-table). The search radius `radius-m` can be no wider than either reach.
 
 | **Product** | **Served By** | **Grid** | **Reach** | **A Part** |
 |---|---|---|---|---|
@@ -27,7 +27,7 @@ The archive can list several files for one pass, since it leaves the earlier fil
 
 ## The Part Kept
 
-A pass is half an orbit, running from the far south of the satellite's track to the far north or back, so only a sliver of it lies near Maine. The fetch asks PO.DAAC's [OPeNDAP](https://podaac.jpl.nasa.gov/OPeNDAP-in-the-Cloud) service for that sliver alone, meaning the variables the samples table and [The Pass Schedule](../methods/schedule.md) read, on the run of lines crossing the box and the run of pixels of each swath within reach of a gauge, with each value exactly as the product stores it, so the part reads back to the same numbers as the whole pass. An Expert part runs to about 0.2 MB, against about 34 MB for the whole pass.
+A pass is half an orbit, running from the far south of the satellite's track to the far north or back, so only a sliver of it lies near Maine. The fetch asks PO.DAAC's [OPeNDAP](https://podaac.jpl.nasa.gov/OPeNDAP-in-the-Cloud) service for that sliver alone, meaning the variables the samples table and [The Pass Schedule](../methods/schedule.md) read and a few the table leaves out, on the run of lines crossing the box and the run of pixels of each swath within reach of a gauge, with each value exactly as the product stores it, so the part reads back to the same numbers as the whole pass. An Expert part runs to about 0.2 MB, against about 34 MB for the whole pass.
 
 ### Finding the Window
 
@@ -38,28 +38,29 @@ A pass is half an orbit, running from the far south of the satellite's track to 
 
 ### The Parts on Disk
 
-- Each part is the NetCDF-4 file the service writes for the window, holding each variable the tables read that the pass's [DAP4](https://opendap.github.io/dap4-specification/DAP4.html) metadata response names and every global attribute of the whole pass, beside a `history` the service extends with a line naming the request and a few attributes it adds, such as `history_json`, each variable compressed by deflate. The service answers one run of lines and one of pixels per group in a request, so a part holds each run from its first line or pixel to its last.
-- A pass whose record names no address on the service, or that the service answers with a 404, downloads whole from PO.DAAC's archive instead and is cut to the same window and variables, so a directory holding parts of both kinds writes the same samples table. With any of the three logins, the fetch reads the pass from `archive.swot.podaac.earthdata.nasa.gov` through one redirect, which the `Authorization` header does not survive and need not, since only the first request authorizes.
+- Each part is the NetCDF-4 file the service writes for the window, holding each variable the fetch requests that the pass's [DAP4](https://opendap.github.io/dap4-specification/DAP4.html) metadata response names and every global attribute of the whole pass, beside a `history` the service extends with a line naming the request and a few attributes it adds, such as `history_json`, each variable compressed by deflate. The service answers one run of lines and one of pixels per group in a request, so a part holds each run from its first line or pixel to its last.
+- A pass whose record names no address on the service, or that the service answers with a 404, downloads whole from PO.DAAC's archive instead and is cut to the same window and variables, so a part of either kind reads to the same samples. With any of the three logins, the fetch reads the pass from `archive.swot.podaac.earthdata.nasa.gov` through one redirect, which the `Authorization` header does not survive and need not, since only the first request authorizes.
 - A pass listed over the box on a track with no line crossing it is kept as a file holding no line, cut from the pass's first line, so the next fetch skips it.
-- The passes land beside their file's samples table, whose path under `data/swot/` heads it in [The Samples Table](#the-samples-table), one file per pass under the archive's name for it, with a `manifest.json` recording the collection, the file, the reach, the box, and the variables each part keeps. A gauge the catalog gains inside the box leaves that manifest as it was, so the next fetch requests nothing and writes the table again with the new gauge's samples. A gauge outside the box widens it, which empties the directory once the fetch starts, as a change of reach or a table reading another variable does, so the next fetch requests every pass again.
+- The passes land in a directory under `data/swot/` named for their level and their file, `l2/expert`, `l2/unsmoothed`, or `l3/unsmoothed`, one file per pass under the archive's name for it, with a `manifest.json` recording the version, the reach, the box, and the variables each part keeps, beside the collection and the file for a Level 2 directory. Those variables include a few the samples table leaves out, such as the flags of rain and ice, so every part a release carries still matches the manifest. A gauge the catalog gains inside the box leaves that manifest as it was, so the next fetch requests nothing and reads every pass's samples again with the new gauge's. A gauge outside the box widens it, which empties the directory once the fetch starts, as a change of reach or a table reading another variable does, so the next fetch requests every pass again.
 - A pass with a newer file in the archive loses the part kept from its older one, so no pass is read twice.
 
 ## Fetching the Passes
 
-[`mise run data:fetch:swot`](../reproduce/tasks.md#data) lists the Expert and the Unsmoothed passes through [NASA Earthdata](https://search.earthdata.nasa.gov/), requests each pass either directory lacks from the OPeNDAP service, every pass of both files at once, checks or cuts each on its own processor core as it lands, and then writes each file's samples table beside its passes, the Expert table first, since each Unsmoothed sample takes its corrections from the Expert parts. It reads each pass into its own file under `.partial` and streams those files in the order of their names into `samples.parquet`, so no process holds more than one pass's samples in memory, which held the 111 million Unsmoothed samples within 50 km of the parts of a 10 km fetch to 2 GB of memory. `mise run data:fetch:swot l3` fetches the [Level 3 passes](#fetching-level-3-passes) alone, and `mise run data:fetch:swot l2 l3` fetches all three at once, under one bar counting every pass, and writes the Level 3 table last.
+[`mise run data:fetch:swot`](../reproduce/tasks.md#data) lists the Expert and the Unsmoothed passes through [NASA Earthdata](https://search.earthdata.nasa.gov/), requests each pass either directory lacks from the OPeNDAP service, every pass of both files at once, checks or cuts each on its own processor core as it lands, and then brings [the samples table](#the-samples-table) up to date, reading on its own processor core each pass whose samples file is missing or out of date, so no process holds more than one pass's samples in memory and a fetch that finds nothing new reads no pass. `mise run data:fetch:swot l3` fetches the [Level 3 passes](#fetching-level-3-passes) alone, and `mise run data:fetch:swot l2 l3` fetches all three at once, under one bar counting every pass.
 
 The fetch logs in from any of the three places [Save the Earthdata Login](../reproduce/clone.md#save-the-earthdata-login) names. Each request goes through its thread's session, which sends the login's token as a bearer token and keeps the cookies the service sets once it has checked the token, and the OPeNDAP service accepts that token without a redirect, as OPeNDAP's guide to [authenticating with an Earthdata Login token](https://opendap.github.io/documentation/tutorials/ClientAuthenticationWithEDLTokens.html) sets out.
 
-- A rerun requests only the passes published since and any whose request failed, then writes the table again from every pass the directory holds.
+- A rerun requests only the passes published since and any whose request failed, then reads the samples of those passes and of any other pass whose samples file is out of date.
 - A pass that fails leaves the others in place, and a response still cut short once the service is asked again, or holding another number of lines than the request named, fails its pass and leaves no part behind.
 - A request either service never answers, or answers with a 429, 502, 503, or 504, is sent again once that service reopens, at the pace its refusals set, as [The CO-OPS Throttle](series.md#the-co-ops-throttle) sets out for every source, whereas the 500 PO.DAAC's service answers a refused login with fails its pass at once. A pass downloaded whole from PO.DAAC's archive goes through `earthaccess`, which tries each file up to three times itself.
 
 ### Seeding From a Release
 
-Each weekly release carries one tar of each file's directory, the two Level 2 files and the Level 3 file, holding its passes and its `manifest.json` but not its samples table, which every fetch writes again from the passes, as [The Weekly Release](index.md#the-weekly-release) sets out. The three come to about 3.5 GB, most of it the Unsmoothed tar, which takes two pieces.
+Each weekly release carries one tar of each file's directory, the two Level 2 files and the Level 3 file, holding its passes and its `manifest.json`, whereas no tar carries the samples table, which every fetch fills again from the passes, as [The Weekly Release](index.md#the-weekly-release) sets out. The three come to about 3.5 GB, most of it the Unsmoothed tar, which takes two pieces.
 
 - Where a file's directory holds nothing yet or records the same fetch and lacks a pass that began before the newest release carrying that file's tar was published, the fetch first moves in the part that file's tar holds of it, so a fresh clone requests only the passes the release lacks.
 - The seed downloads the tar, or each of its pieces once the one before is read, checks each against the SHA-256 digest GitHub lists for it, and names how many passes it seeded from which release.
+- The seed reads the parts from whichever directory of the tar holds its `manifest.json`, so a tar whose directory carries the collection's name, such as `SWOT_L2_LR_SSH_D/Expert`, seeds `l2/expert` all the same.
 - The Level 3 seed reads the release alone and needs no AVISO+ login, so a clone holding none still takes every Level 3 pass the release carries, whereas a pass the release lacks takes the login [Fetching Level 3 Passes](#fetching-level-3-passes) names.
 
 ### Fetching Level 3 Passes
@@ -68,7 +69,7 @@ AVISO serves the Level 3 product from its [THREDDS server](https://tds-odatis.av
 
 - The server delivers in proportion to the requests in flight, from 0.23 MB a second for one to 7.7 MB for 64, so the fetch requests every pass at once unless an option of [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) caps the count, under the login [`mise run data:login:aviso`](../reproduce/clone.md#save-the-aviso-login) saves.
 - Every request goes through a session the fetch holds over HTTPS alone, with pydap reading each answer, since pydap's own client retries a failed connection over plain HTTP, which would send the login unencrypted.
-- Each part keeps the variables the samples table reads as the product stores them, compressed with deflate as the product's own files are, and is written under `.partial` before it lands beside the Level 3 samples table, whose path heads it in [The Samples Table](#the-samples-table), so a fetch stopped partway leaves nothing behind.
+- Each part keeps the variables the samples table reads as the product stores them, compressed with deflate as the product's own files are, and is written under `.partial` before it lands in `l3/unsmoothed`, so a fetch stopped partway leaves nothing behind.
 - A part whose file the catalog no longer lists is removed, as a Level 2 part is once the archive makes a newer file of its pass.
 
 ### The AVISO License
@@ -81,17 +82,23 @@ The [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/Lice
 
 ### The Local Machine
 
-- The fetch lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it names each file's passes, their size, and the time they take before asking whether to go on, which an option of [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) answers ahead of time for a fetch with no terminal to ask at. Apart from the passes the seed moves in, nothing under `data/` changes before the answer, so an answer of no leaves in place a directory a change of reach would empty. A fetch of all three from nothing downloads about 9.4 GB, about 0.2 GB of Expert passes, 2.9 GB of Unsmoothed ones, and 6.3 GB of Level 3 ones, estimated from every Expert pass's window and the bytes a sample of each response takes, and holds about 10 GB under `data/` once the tables are written.
+- The fetch lists every file before it requests any pass, and where the passes still missing come to a gigabyte or more, it names each file's passes, their size, and the time they take before asking whether to go on, which an option of [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) answers ahead of time for a fetch with no terminal to ask at. Apart from the passes the seed moves in, nothing under `data/` changes before the answer, so an answer of no leaves in place a directory a change of reach would empty. A fetch of all three from nothing downloads about 9.4 GB, about 0.2 GB of Expert passes, 2.9 GB of Unsmoothed ones, and 6.3 GB of Level 3 ones, estimated from every Expert pass's window and the bytes a sample of each response takes, and holds about 9 GB under `data/` once the samples table is filled.
 - The fetch refuses to write into a folder a file provider such as iCloud Drive syncs, as `~/Documents` and `~/Desktop` are on a Mac that syncs them, since the sync would upload every pass. macOS marks such a folder with the attribute `com.apple.file-provider-domain-id`, and the fetch writes once a folder between it and `data/` carries `com.apple.fileprovider.ignore#P`, the attribute leaving a folder out of the sync, which `xattr -w com.apple.fileprovider.ignore#P 1 <clone>/data` sets on the data folder.
 - Each request, to PO.DAAC's service or AVISO's, holds a connection and the file it writes, beside the fewer than 128 files the rest of the fetch holds, so the fetch raises its own limit on open files to fit every request it sends, past the 256 a stock macOS lets a process hold open, as far as the system's hard limit allows. An option of [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) caps the requests in flight instead, such as to measure a service at one count.
 
 ## The Samples Table
 
-Each file's `samples.parquet` holds one row per sample within reach of a gauge across every pass, each column of a Level 2 table named as JPL's [product description](https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/web-misc/swot_mission_docs/pdd/D-56407_SWOT_Product_Description_L2_LR_SSH_20250224a_RevC_clean_sig.pdf) (*JPL D-56407*) names its variable. A Level 2 table keeps both heights of the sea surface the product gives above the WGS 84 ellipsoid, which differ in how each corrects for the water vapor between the satellite and the sea and for the effect of waves on the radar, and each correction a comparison removes from a height or adds back takes its own column. A line the product filled with nothing carries neither an instant nor a height, so its samples are left out.
+The samples table holds one row per sample within reach of a gauge across every pass of the three files, kept in `data/swot/samples/` as one Parquet file per part, named for the part, and [`tidemark run`](../reproduce/commands.md#tidemark-run) reads every file of the folder as one table through a single scan. Each row names its level and its file, `l2` or `l3` beside `Expert` or `Unsmoothed`, and the analysis reads the Level 3 and the Level 2 Unsmoothed rows for their heights and the Expert rows for the load tide each Level 3 sample takes. The folder is brought up to date before anything reads it, by [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) once it has fetched each file, by `tidemark run` in the step ahead of the one gathering the samples near each gauge, and by [`tidemark excerpt`](../reproduce/commands.md#tidemark-excerpt), each reading on its own processor core every part whose file is missing or out of date and starting no process where none is.
 
-JPL D-56407 gives the Unsmoothed file none of the correction terms, so each Unsmoothed sample takes the ocean, load, pole, solid Earth, and internal tides, `dac`, the mean sea surface, and `distance_to_coast` from the Expert sample of the same pass whose 2 km pixel holds it, meaning the one on the Expert line measured nearest in time and, along that line, nearest across the track. On cycle 52, pass 7, the terms taken this way add up over open ocean to the file's own `ssh_karin_2` less `ssha_karin_2` with a median difference of 0.2 cm and an interquartile range of 2.4 cm. Over land and continental water the two differ by about 30 cm, because JPL D-56407 computes the anomaly there against the geoid rather than the mean sea surface, with only the load parts of the ocean and pole tides and neither the internal tide nor `dac`, whereas the Expert columns hold each term as computed for the ocean.
+- The folder's `manifest.json` records what every file is read with, meaning each fetch's manifest, the position of every gauge, the SHA-256 digest of the source of each `tidemark` module the read runs or takes a record from, and the versions of `polars`, `xarray`, `netCDF4`, `numpy`, and `pandera`, so a change to any of them empties the folder and every part is read again.
+- Each file records in its Parquet metadata the SHA-256 digest of the part it was read from and, for an Unsmoothed part, that of the Expert part its corrections come from, so a part holding other bytes under the same name, such as a Level 3 file AVISO has processed again, or whose Expert part changed, is read again. The time a file was written plays no part, since a part seeded from a release carries the tar's fixed time.
+- A file whose part is gone is removed, as the part is once the archive makes a newer file of its pass, and the samples and the empty passes a fetch counts are read from each file's count of rows.
 
-Each height's quality flag is a set of bits naming what lowered the quality rather than the quality itself, so the table keeps its integer, such as `ssh_karin_qual`, beside the band it falls in, such as `ssh_karin_quality`, whereas the rain, ice, and surface-type flags keep the name the product gives each code. [`mise run docs:render`](../reproduce/tasks.md#docs) writes each band's flag values below from `Quality`, where the package declares them as JPL D-56407 reads them.
+A column takes the name its product gives the variable it holds, as JPL's [product description](https://archive.podaac.earthdata.nasa.gov/podaac-ops-cumulus-docs/web-misc/swot_mission_docs/pdd/D-56407_SWOT_Product_Description_L2_LR_SSH_20250224a_RevC_clean_sig.pdf) (*JPL D-56407*) names each Level 2 variable and the DUACS Level 3 handbook each Level 3 one, and stays empty on a row whose level holds nothing for it. A Level 2 row keeps both heights of the sea surface the product gives above the WGS 84 ellipsoid, which differ in how each corrects for the water vapor between the satellite and the sea and for the effect of waves on the radar, and each correction a comparison removes from a height or adds back takes its own column. A Level 3 row keeps `ssha_unfiltered` beside each term a reader adds back to it, and its `cross_track_distance`, which the product's files give in kilometers, in meters as every other distance the table holds. A line the product filled with nothing carries neither an instant nor a height, so its samples are left out.
+
+JPL D-56407 gives the Unsmoothed file none of the correction terms, so each Unsmoothed sample takes the ocean, load, pole, and solid Earth tides, `dac`, the mean sea surface, and `distance_to_coast` from the Expert sample of the same pass whose 2 km pixel holds it, meaning the one on the Expert line measured nearest in time and, along that line, nearest across the track. On cycle 52, pass 7, the terms the Unsmoothed anomaly removes, each taken this way from the Expert file, add up over open ocean to the file's own `ssh_karin_2` less `ssha_karin_2` with a median difference of 0.2 cm and an interquartile range of 2.4 cm. Over land and continental water the two differ by about 30 cm, because JPL D-56407 computes the anomaly there against the geoid rather than the mean sea surface, with only the load parts of the ocean and pole tides and neither the internal tide nor `dac`, whereas the Expert columns hold each term as computed for the ocean.
+
+Each Level 2 height's quality flag is a set of bits naming what lowered the quality rather than the quality itself, so the table keeps the band each flag falls in, such as `ssh_karin_quality` for `ssh_karin_qual`, whereas the surface-type flag and Level 3's `quality_flag` keep the name the product gives each code. [`mise run docs:render`](../reproduce/tasks.md#docs) writes each band's flag values below from `Quality`, where the package declares them as JPL D-56407 reads them.
 
 <!-- tidemark-bands -->
 
@@ -104,106 +111,40 @@ Each height's quality flag is a set of bits naming what lowered the quality rath
 
 <!-- /tidemark-bands -->
 
-[Workarounds in the Studies](../studies/satellite.md#workarounds-in-the-studies) names which of the two heights and which quality flags the coastal studies kept, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes each table's columns below, under the file holding it, from the schema it is checked against.
+[Workarounds in the Studies](../studies/satellite.md#workarounds-in-the-studies) names which of the two heights and which quality flags the coastal studies kept, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes the table's columns below from the schema it is checked against.
 
 <!-- tidemark-tables-passes -->
 
-### `SWOT_L2_LR_SSH_D/Expert/samples.parquet`
-
-The samples table of the Expert file, one row per sample on its 2 km grid, holding where and when each sample was measured, its two heights, and their quality beside the terms of each correction the product applies to an anomaly, the flags of rain and ice, and the significant wave height.
-
 | **Column** | **Holds** |
 |---|---|
 | `cycle_number` | *A [shared key](index.md#the-shared-key) the tables join on* |
 | `pass_number` | *A [shared key](index.md#the-shared-key) the tables join on* |
 | `ancillary_surface_classification_flag` | *The surface type a map built from MODIS and GlobCover gives the sample* |
-| `crid` | *The composite release identifier naming the processing software and inputs that produced the pass* |
-| `cross_track_distance` | *The distance in meters from the satellite's nadir track, negative on its left side* |
-| `ellipsoid_flattening` | *The flattening of the ellipsoid every height is measured above* |
-| `ellipsoid_semi_major_axis` | *The equatorial radius in meters of the ellipsoid every height is measured above* |
-| `height_cor_xover` | *The crossover correction in meters, which the product computes and adds to no height* |
-| `height_cor_xover_qual` | *The quality of the crossover correction* |
-| `latitude` | *Where the sample sits in degrees north* |
-| `longitude` | *Where the sample sits in degrees east, from -180 to 180* |
-| `ssh_karin` | *The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by the radiometer and for the sea state bias by the product's first correction* |
-| `ssh_karin_2` | *The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by a weather model and for the sea state bias by the product's second correction* |
-| `ssh_karin_2_qual` | *The bit mask naming what lowered the quality of `ssh_karin_2`* |
-| `ssh_karin_2_quality` | *The quality band `ssh_karin_2_qual` falls in* |
-| `ssh_karin_qual` | *The bit mask naming what lowered the quality of `ssh_karin`* |
-| `ssh_karin_quality` | *The quality band `ssh_karin_qual` falls in* |
-| `ssh_karin_uncert` | *The one-sigma random error in meters of either sea surface height* |
-| `time` | *The instant the sample was measured at, in UTC* |
-| `dac` | *The dynamic atmospheric correction in meters, the sea surface's response to air pressure and wind* |
-| `distance_to_coast` | *The distance in meters along the surface to the nearest coast* |
-| `dynamic_ice_flag` | *Whether ice is likely at the sample* |
-| `internal_tide_hret` | *The coherent internal tide in meters* |
-| `load_tide_fes` | *The load tide in meters, whose short-period part `ocean_tide_fes` already includes* |
-| `mean_sea_surface_cnescls` | *The mean sea surface in meters above the ellipsoid* |
-| `ocean_tide_fes` | *The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide* |
-| `ocean_tide_non_eq` | *The long-period tide in meters that the equilibrium tide leaves out* |
-| `pole_tide` | *The pole tide in meters* |
-| `rain_flag` | *Whether rain is likely at the sample* |
-| `solid_earth_tide` | *The solid Earth tide in meters* |
-| `swh_karin` | *The significant wave height in meters* |
-| `swh_karin_qual` | *The bit mask naming what lowered the quality of `swh_karin`* |
-| `swh_karin_quality` | *The quality band `swh_karin_qual` falls in* |
-
-### `SWOT_L2_LR_SSH_D/Unsmoothed/samples.parquet`
-
-The samples table of the Unsmoothed file, one row per sample on its grid of 250 meters, holding where and when each sample was measured, its two heights, and their quality across both half swaths, beside the anomaly the file computes from `ssh_karin_2` and its flag.
-
-| **Column** | **Holds** |
-|---|---|
-| `cycle_number` | *A [shared key](index.md#the-shared-key) the tables join on* |
-| `pass_number` | *A [shared key](index.md#the-shared-key) the tables join on* |
-| `ancillary_surface_classification_flag` | *The surface type a map built from MODIS and GlobCover gives the sample* |
-| `crid` | *The composite release identifier naming the processing software and inputs that produced the pass* |
-| `cross_track_distance` | *The distance in meters from the satellite's nadir track, negative on its left side* |
-| `ellipsoid_flattening` | *The flattening of the ellipsoid every height is measured above* |
-| `ellipsoid_semi_major_axis` | *The equatorial radius in meters of the ellipsoid every height is measured above* |
-| `height_cor_xover` | *The crossover correction in meters, which the product computes and adds to no height* |
-| `height_cor_xover_qual` | *The quality of the crossover correction* |
-| `latitude` | *Where the sample sits in degrees north* |
-| `longitude` | *Where the sample sits in degrees east, from -180 to 180* |
-| `ssh_karin` | *The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by the radiometer and for the sea state bias by the product's first correction* |
-| `ssh_karin_2` | *The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by a weather model and for the sea state bias by the product's second correction* |
-| `ssh_karin_2_qual` | *The bit mask naming what lowered the quality of `ssh_karin_2`* |
-| `ssh_karin_2_quality` | *The quality band `ssh_karin_2_qual` falls in* |
-| `ssh_karin_qual` | *The bit mask naming what lowered the quality of `ssh_karin`* |
-| `ssh_karin_quality` | *The quality band `ssh_karin_qual` falls in* |
-| `ssh_karin_uncert` | *The one-sigma random error in meters of either sea surface height* |
-| `time` | *The instant the sample was measured at, in UTC* |
-| `dac` | *The dynamic atmospheric correction in meters, the sea surface's response to air pressure and wind* |
-| `distance_to_coast` | *The distance in meters along the surface to the nearest coast* |
-| `internal_tide_hret` | *The coherent internal tide in meters* |
-| `load_tide_fes` | *The load tide in meters, whose short-period part `ocean_tide_fes` already includes* |
-| `mean_sea_surface_cnescls` | *The mean sea surface in meters above the ellipsoid* |
-| `ocean_tide_fes` | *The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide* |
-| `ocean_tide_non_eq` | *The long-period tide in meters that the equilibrium tide leaves out* |
-| `pole_tide` | *The pole tide in meters* |
-| `solid_earth_tide` | *The solid Earth tide in meters* |
-| `ssha_karin_2` | *The sea surface height anomaly in meters, `ssh_karin_2` less the mean sea surface and every correction the product applies* |
-| `ssha_karin_2_qual` | *The bit mask naming what lowered the quality of `ssha_karin_2`* |
-| `ssha_karin_2_quality` | *The quality band `ssha_karin_2_qual` falls in* |
-
-### `SWOT_L3_LR_SSH/Unsmoothed/samples.parquet`
-
-The Level 3 samples table, one row per sample of AVISO's Unsmoothed product within reach of a gauge, across every pass a fetch kept, each column named as the DUACS Level 3 handbook names the variable it holds.
-
-| **Column** | **Holds** |
-|---|---|
-| `cycle_number` | *A [shared key](index.md#the-shared-key) the tables join on* |
-| `pass_number` | *A [shared key](index.md#the-shared-key) the tables join on* |
 | `calibration` | *The calibration in meters against the nadir altimeters, already applied to `ssha_unfiltered`, which `ssha_unfiltered - calibration` undoes* |
-| `cross_track_distance` | *The distance in kilometers from the satellite's nadir track, negative on its left side* |
-| `dac` | *The dynamic atmospheric correction in meters, already removed from `ssha_unfiltered`* |
-| `internal_tide` | *The coherent internal tide in meters, already removed* |
+| `crid` | *The composite release identifier naming the processing software and inputs that produced the pass* |
+| `cross_track_distance` | *The distance in meters from the satellite's nadir track, negative on its left side* |
+| `dac` | *The dynamic atmospheric correction in meters, the sea surface's response to air pressure and wind, already removed from `ssha_unfiltered`* |
+| `distance_to_coast` | *The distance in meters along the surface to the nearest coast* |
+| `file` | *The file of its level the sample was read from, spelled as the file's own name spells it* |
+| `height_cor_xover` | *The crossover correction in meters, which the product computes and adds to no height* |
+| `internal_tide` | *The coherent internal tide in meters, already removed from `ssha_unfiltered`* |
 | `latitude` | *Where the sample sits in degrees north* |
+| `level` | *The level of SWOT product the sample was read from* |
+| `load_tide_fes` | *The load tide in meters, whose short-period part `ocean_tide_fes` already includes* |
 | `longitude` | *Where the sample sits in degrees east, from -180 to 180* |
+| `mean_sea_surface_cnescls` | *The mean sea surface in meters above the ellipsoid* |
 | `mss` | *The mean sea surface in meters above the ellipsoid* |
-| `ocean_tide` | *The geocentric ocean tide in meters, the ocean tide and its load tide summed, already removed* |
+| `ocean_tide` | *The geocentric ocean tide in meters, the ocean tide and its load tide summed, already removed from `ssha_unfiltered`* |
+| `ocean_tide_fes` | *The ocean tide in meters, including the short-period load tide and the long-period equilibrium tide* |
+| `pole_tide` | *The pole tide in meters* |
 | `product_version` | *The version of the Level 3 product the pass was read from* |
 | `quality_flag` | *The name the product gives the sample's quality value* |
+| `solid_earth_tide` | *The solid Earth tide in meters* |
+| `ssh_karin` | *The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by the radiometer and for the sea state bias by the product's first correction* |
+| `ssh_karin_2` | *The sea surface height in meters above the ellipsoid, corrected for the wet troposphere by a weather model and for the sea state bias by the product's second correction* |
+| `ssh_karin_2_quality` | *The quality band `ssh_karin_2_qual` falls in* |
+| `ssh_karin_quality` | *The quality band `ssh_karin_qual` falls in* |
+| `ssh_karin_uncert` | *The one-sigma random error in meters of either sea surface height* |
 | `ssha_unfiltered` | *The sea surface height anomaly in meters, calibrated and edited and with every correction applied* |
 | `time` | *The instant the sample was measured at, in UTC* |
 
@@ -211,16 +152,16 @@ The Level 3 samples table, one row per sample of AVISO's Unsmoothed product with
 
 ## Level 3's Differences
 
-AVISO builds its Level 3 product from the same Level 2 low rate product, applying the corrections to one sea surface height anomaly, calibrating each pass against the nadir altimeters, and reducing each pixel's flags to a single value, so a row of the Level 3 table differs from a row of the Level 2 samples in the ways below. Each difference comes from the [DUACS Level 3 handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) for version 3.0 of the product, which also lists the product's known limitations near a coast.
+AVISO builds its Level 3 product from the same Level 2 low rate product, applying the corrections to one sea surface height anomaly, calibrating each pass against the nadir altimeters, and reducing each pixel's flags to a single value, so a Level 3 row of the samples table differs from a Level 2 row in the ways below. Each difference comes from the [DUACS Level 3 handbook](https://www.aviso.altimetry.fr/fileadmin/documents/data/tools/handbook_duacs_SWOT_L3.pdf) for version 3.0 of the product, which also lists the product's known limitations near a coast.
 
-| **Difference** | **In the Level 2 Samples** | **In the Level 3 Files** |
+| **Difference** | **In the Level 2 Rows** | **In the Level 3 Files** |
 |---|---|---|
 | The corrections | *Each a column of its own beside the two heights above the ellipsoid* | *Applied to `ssha_unfiltered`, with the ocean tide, `dac`, and the internal tide each kept as a variable a reader adds back* |
-| The ocean tide | *`ocean_tide_fes`, which already includes the short-period load tide and the long-period equilibrium tide, beside `ocean_tide_non_eq` and `load_tide_fes`* | *`ocean_tide`, the geocentric sum of the ocean tide and its load tide, with the equilibrium and non-equilibrium long-period tides included* |
+| The ocean tide | *`ocean_tide_fes`, which already includes the short-period load tide and the long-period equilibrium tide, beside `load_tide_fes`* | *`ocean_tide`, the geocentric sum of the ocean tide and its load tide, with the equilibrium and non-equilibrium long-period tides included* |
 | The water vapor | *The radiometer's in `ssh_karin`, a weather model's in `ssh_karin_2`* | *A weather model's, the only one applied* |
 | The mean sea surface | *`mean_sea_surface_cnescls`* | *`mss`, a beta of the CNES_CLS_2025 surface, which the handbook states is not optimized for coastal areas* |
 | The systematic error | *`height_cor_xover`, added to no height* | *`calibration`, the phase screen and the cross-calibration against the nadir altimeters, already applied to the anomaly* |
-| The quality | *Each height's bits, such as `ssh_karin_2_qual`* | *`quality_flag`, one value per pixel that is 0 where the pixel is valid, 3 on an eclipse transition the edited anomaly keeps, and otherwise names why it was rejected, where the handbook recommends keeping 0 through 3* |
+| The quality | *The band each height's bits fall in, such as `ssh_karin_2_quality`* | *`quality_flag`, one value per pixel that is 0 where the pixel is valid, 3 on an eclipse transition the edited anomaly keeps, and otherwise names why it was rejected, where the handbook recommends keeping 0 through 3* |
 | The Level 2 processing | *Version D for every pass* | *Version C up to cycle 32, pass 223, and Version D after it* |
 
 ## The Nadir Tracks

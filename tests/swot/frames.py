@@ -1,8 +1,8 @@
 """
 Pins what the SWOT tables declare about their own columns, meaning where a
 granule holds each one, which flag each quality band is read from, the half
-swath each cross-track distance falls in, and how each level's samples table
-rebuilds a height and reads the conditions a selection sets.
+swath each cross-track distance falls in, and how the samples table rebuilds
+each level's height and reads the conditions a selection sets.
 """
 
 from common.samples import sample
@@ -11,21 +11,41 @@ from polars         import DataFrame, lit
 from pytest         import approx, mark, param, raises
 
 from tidemark.pipeline.config import Height, Level, PipelineConfig, Quality, Surface
-from tidemark.swot.frames     import AvisoSampleSchema, CrossingSchema, CycleSchema, Half, Held, Orbit, PartSchema
-from tidemark.swot.frames     import PassSchema, SampleSchema, TrackSchema, UnsmoothedSampleSchema
+from tidemark.swot.frames     import CrossingSchema, CycleSchema, Half, Held, Orbit, PartSchema, PassSchema
+from tidemark.swot.frames     import SampleSchema, TrackSchema
 
 
 @mark.parametrize(("band", "flag"), SampleSchema.bands().items())
-def test_each_band_reads_a_quality_flag_the_table_keeps_as_its_integer(
+def test_each_band_reads_a_bit_mask_a_part_holds_and_the_table_leaves_out(
     band : str,
     flag : str
 ):
     """
-    Asserts that the band names a `_qual` variable the table also keeps, and
-    takes that flag's name with `_qual` spelled out as `_quality`.
+    Asserts that the band names a `_qual` variable a Level 2 part holds and
+    the table leaves out, and takes that flag's name with `_qual` spelled
+    out as `_quality`.
     """
-    assert flag in SampleSchema.held(Held.VARIABLE)
+    assert flag in SampleSchema.stored(Level.L2)
+    assert flag not in SampleSchema.columns()
     assert band == flag.replace("_qual", "_quality")
+
+
+@mark.parametrize(
+    "name",
+    [
+        "dynamic_ice_flag", "ellipsoid_flattening", "ellipsoid_semi_major_axis",
+        "height_cor_xover_qual", "internal_tide_hret", "ocean_tide_non_eq",
+        "rain_flag", "ssh_karin_2_qual", "ssh_karin_qual",
+        "ssha_karin_2", "ssha_karin_2_qual", "ssha_karin_2_quality",
+        "swh_karin", "swh_karin_qual", "swh_karin_quality"
+    ]
+)
+def test_the_samples_table_leaves_out_what_no_step_reads(name: str):
+    """
+    Asserts that the samples table holds none of the columns no step reads
+    and no open issue names, nor the bit mask behind each band it keeps.
+    """
+    assert name not in SampleSchema.columns()
 
 
 @mark.parametrize(
@@ -112,49 +132,56 @@ def test_a_distance_falls_in_the_half_swath_from_10_to_60_km_on_its_side(
 
 
 @mark.parametrize("schema", [SampleSchema, TrackSchema])
+@mark.parametrize("level", list(Level))
 @mark.parametrize("kind", list(Held))
 def test_the_columns_of_each_kind_come_back_sorted(
     kind   : Held,
+    level  : Level,
     schema : type[PartSchema]
 ):
     """
     Asserts that each kind's columns come back in sorted order, so a read
     selects the variables of a part in the same order on every run.
     """
-    held = schema.held(kind)
+    held = schema.held(kind, level)
 
     assert held == sorted(held)
 
 
 def selected(frame: DataFrame, **settings: object) -> dict[str, object]:
     """
-    Reads the one sample `frame` holds as the selection reads it under the
-    default settings with `settings` set.
+    Reads the one sample `frame` holds as the selection reads it for the
+    sample's level under the default settings with `settings` set.
     """
-    schema = AvisoSampleSchema if "mss" in frame.columns else UnsmoothedSampleSchema
-    (row,) = frame.select(schema.selected(PipelineConfig(**settings))).to_dicts()
+    (row,) = frame.select(
+        SampleSchema.selected(PipelineConfig(**settings), Level(frame["level"].item()))
+    ).to_dicts()
 
     return row
 
 
 @mark.parametrize(
-    ("schema", "bands"),
+    ("schema", "named"),
     [
-        param(SampleSchema, SampleSchema.bands(), id=SampleSchema.__name__),
-        param(TrackSchema, {}, id=TrackSchema.__name__)
+        param(SampleSchema, ["file", "level"], id=SampleSchema.__name__),
+        param(TrackSchema, [], id=TrackSchema.__name__)
     ]
 )
-def test_every_column_names_where_a_granule_holds_it(
-    bands  : dict[str, str],
+def test_every_column_names_where_a_granule_of_each_level_holds_it(
+    named  : list[str],
     schema : type[PartSchema]
 ):
     """
-    Asserts that each column is read from a variable, a coordinate, or an
-    attribute, or holds the band of a flag, and never more than one.
+    Asserts that a granule of each level holds a column as one kind at most,
+    and that every column a read takes from no granule is one `named` lists,
+    such as the level and the file a read names on every row.
     """
-    sources = [*(*schema.held(kind) for kind in Held), *bands]
+    held = {level: [*(*schema.held(kind, level) for kind in Held)] for level in Level}
 
-    assert sorted(sources) == sorted(schema.columns())
+    assert all(len(columns) == len(set(columns)) for columns in held.values())
+    assert sorted({*(*columns for columns in held.values()), *named}) == sorted(
+        schema.columns()
+    )
 
 
 @mark.parametrize(

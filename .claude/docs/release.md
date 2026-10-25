@@ -112,7 +112,7 @@ Each weekly release carries one Zstandard tar for each source the analysis or a 
 
 | **Left Out** | **Because** |
 |---|---|
-| *Each SWOT file's `samples.parquet`* | Every SWOT fetch writes the table again from every part its directory holds, even where it fetches no pass, so a seeded clone rebuilds it, and the tables are the larger part of what the SWOT files hold |
+| *The SWOT samples table in `data/swot/samples/`* | Every SWOT fetch and every run reads a part's samples into the folder wherever its file is missing or records another digest of the part, so a seeded clone fills it, and the samples are the larger part of what `data/swot/` holds |
 | *`data/provided/`* | It holds the stakeholder's files, which reach a clone by hand rather than through a fetch and are not the project's to share onward |
 | *`data/runs/`* | It holds the record of each run, which `tidemark run` computes again from the inputs the tars carry |
 | *`data/packs/`* | It holds the tars themselves |

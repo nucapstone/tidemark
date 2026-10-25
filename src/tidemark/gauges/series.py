@@ -27,7 +27,7 @@ from tidemark.identity.terminal import Item, Status
 from tidemark.pipeline.config   import Days, Identifier, Names
 from tidemark.pipeline.runs     import Revision
 from tidemark.storage.releases  import Credit, Pack
-from tidemark.storage.store     import Request, Source, Store
+from tidemark.storage.store     import Fingerprint, Request, Source, Store
 
 
 class CoopsRequest(Request):
@@ -453,6 +453,13 @@ class Series(BaseModel, extra="forbid", frozen=True):
             *filter(Path.is_file, [Store.manifest(self.directory)]),
             *self.ranges.files
         ]
+
+    @property
+    def fingerprint(self) -> Fingerprint:
+        """
+        Reads the fingerprint of `files`, as `Fingerprint.read` reads it.
+        """
+        return Fingerprint.read(self.directory, self.files)
 
     @cached_property
     def provided(self) -> Provided:

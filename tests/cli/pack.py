@@ -9,6 +9,7 @@ holding no file that it refuses before writing any tar.
 from common.cli      import invoke
 from common.series   import saved, saved_levels, whole_month
 from common.services import Answering, erddap_readings
+from hashlib         import sha256
 from importlib       import import_module
 from pathlib         import Path
 from polars          import col
@@ -23,8 +24,9 @@ from tidemark.gauges.frames    import KEY
 from tidemark.geodesy.geoid    import GeoidGrid
 from tidemark.geodesy.motion   import MidasTable
 from tidemark.storage.releases import Credit, Pack, Release
-from tidemark.storage.store    import Store
+from tidemark.storage.store    import Fingerprint, Store
 from tidemark.swot.aviso       import AvisoSubset
+from tidemark.swot.samples     import Samples
 from tidemark.swot.schemas     import Subset
 
 # `PACKED` names the files each tar holds below `data/` once `filled` fills the
@@ -44,18 +46,15 @@ PACKED = {
     "gnss.tar.zst"  : ["gnss/manifest.json", "gnss/midas.IGS.txt"],
 
     "swot-expert.tar.zst": [
-        "swot/SWOT_L2_LR_SSH_D/Expert/manifest.json",
-        "swot/SWOT_L2_LR_SSH_D/Expert/pass.nc"
+        "swot/l2/expert/manifest.json", "swot/l2/expert/pass.nc"
     ],
 
     "swot-l3-unsmoothed.tar.zst": [
-        "swot/SWOT_L3_LR_SSH/Unsmoothed/manifest.json",
-        "swot/SWOT_L3_LR_SSH/Unsmoothed/pass.nc"
+        "swot/l3/unsmoothed/manifest.json", "swot/l3/unsmoothed/pass.nc"
     ],
 
     "swot-unsmoothed.tar.zst": [
-        "swot/SWOT_L2_LR_SSH_D/Unsmoothed/manifest.json",
-        "swot/SWOT_L2_LR_SSH_D/Unsmoothed/pass.nc"
+        "swot/l2/unsmoothed/manifest.json", "swot/l2/unsmoothed/pass.nc"
     ]
 }
 
@@ -71,10 +70,10 @@ def filled(
     """
     Fills the data root with one month of the NOAA station at Portland, one
     range of the Hohonu gauge at Bath, the GEOID18 grid, NGL's table, and
-    the manifest, one part, and the samples table of the fetch of each Level
-    2 file and of the Level 3 file, the files each source's tar packs, with
-    the station catalog narrowed to those two gauges and the command run
-    from the folder holding it.
+    the manifest and one part of the fetch of each Level 2 file and of the
+    Level 3 file, the files each source's tar packs, beside one file of the
+    samples table, which no tar packs, with the station catalog narrowed to
+    those two gauges and the command run from the folder holding it.
 
     Returns:
         The store holding them.
@@ -93,7 +92,9 @@ def filled(
     for subset in [*Subset.packed(catalog), AvisoSubset.over(catalog)]:
         subset.prepare()
         (subset.directory / "pass.nc").write_bytes(b"part")
-        subset.table.write_bytes(b"samples")
+
+    Samples.folder().mkdir()
+    (Samples.folder() / "pass.parquet").write_bytes(b"samples")
 
     narrowed = Catalog(
         stations = catalog.stations.filter(
@@ -116,6 +117,26 @@ def members(tar: Path) -> list[str]:
     """
     with opened(tar, "r:zst") as packed:
         return packed.getnames()
+
+
+@mark.parametrize("each", list(Pack))
+def test_each_holder_fingerprints_every_file_its_tar_packs(each: Pack, filled: Store):
+    """
+    Asserts that the fingerprint of the record holding each tar's files
+    reads the text of its `manifest.json` beside the SHA-256 of every other
+    file the tar packs, under the file's name, so the samples folder, a
+    pack, and a run compare the same record.
+    """
+    (holder,) = [holder for holder in holders(Catalog.shipped()) if holder.pack is each]
+
+    assert holder.fingerprint == Fingerprint(
+        digests = {
+            path.name: sha256(path.read_bytes()).hexdigest()
+            for path in (filled.root / name for name in PACKED[each.asset])
+            if path.name != "manifest.json"
+        },
+        manifest = Store.manifest(holder.directory).read_text(encoding="utf-8")
+    )
 
 
 def test_pack_clears_every_tar_and_piece_an_earlier_pack_left(filled: Store):
@@ -264,7 +285,7 @@ def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store
     """
     Asserts that every source takes one tar in `data/packs/`, holding
     `CREDITS.md` and then each file its fetch keeps under its path below
-    `data/`, never a SWOT samples table, and that the command closes on
+    `data/`, never a SWOT samples file, and that the command closes on
     `data/packs/` over a ledger row for each tar naming how many files of
     its source it holds and its size in bytes, above the page section that
     explains the weekly release.
