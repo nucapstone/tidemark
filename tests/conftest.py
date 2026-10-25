@@ -242,14 +242,18 @@ def clone(data: Store, pytestconfig: Config) -> Store:
 
 
 @fixture
-def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
+def data(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Store:
     """
-    Roots a `Store` at `tmp_path`, so a test fills a data root of its own.
+    Roots a `Store` at `tmp_path`, so a test fills a data root of its own,
+    beside a link to the repository's `docs/references.bib`, which a tar's
+    credits read their citations from.
 
     Returns:
         That store, with `Store.repository` pointed at the same place.
     """
     (tmp_path / "data").mkdir()
+    (tmp_path / Bibliography.file).parent.mkdir()
+    (tmp_path / Bibliography.file).symlink_to(pytestconfig.rootpath / Bibliography.file)
     monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
 
     return Store()

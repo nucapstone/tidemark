@@ -239,7 +239,7 @@
             "hex"     : "#8a80cb",
             "name"    : null,
             "purpose" :
-                "The violet below the lead, a chart series, the sensor's height in every drawing, and a cited study on every page"
+                "The violet below the lead, a chart series, the sensor's height in every drawing, and a citation on every page"
         }
     },
 
@@ -316,8 +316,7 @@
         {
             "color" : null,
             "role"  : "cited",
-            "says"  :
-                "The color a study's citation mark takes while the pointer rests on it."
+            "says"  : "The color a citation mark takes while the pointer rests on it."
         },
         {
             "color" : null,

@@ -142,7 +142,7 @@ The rules that bind both audiences are the anthropomorphism ban, the made-up-ver
 
 ### Citing a Study
 
-Every claim resting on published research cites the study with a Markdown footnote named for its key in the repository's `docs/references.bib`, the definition rendering the full citation and its DOI. The rule covers the pages under the repository's `docs/`, the README, issue specs, PR bodies, and comments. That file holds only the studies read in full that can guide the method, and `.github/CONTRIBUTING.md` → Citing a Study sets out the citation's form and the fields an entry carries, whereas `.claude/docs/docs-site.md` → Citing a Study holds the rules an agent adds.
+Every claim resting on published research cites the study with a Markdown footnote named for its key in the repository's `docs/references.bib`, the definition rendering the full citation and its DOI. The rule covers the pages under the repository's `docs/`, the README, issue specs, PR bodies, and comments. That file holds only the studies read in full that can guide the method, beside an `@dataset` entry for each data product the site shows, which a table, a drawing, or a chart cites the same way. `.github/CONTRIBUTING.md` → Citing a Study sets out each citation's form and the fields each kind of entry carries, whereas `.claude/docs/docs-site.md` → Citing a Study holds the rules an agent adds.
 
 ---
 
@@ -397,8 +397,8 @@ Each worktree is the repository:
 │   ├── mise.lock                 The download URL and checksum of each tool per platform
 │   └── tasks/                    data/ (browse · catalog · clean · excerpt · fetch/ (gauges ·
 │                                 geoid · gnss · swot) · login/ (aviso · earthdata) · pack ·
-│                                 schedule), docs/ (render), gha/ (attach · cut · lint · place ·
-│                                 prune · reuse · roll · summarize · sync/ (labels ·
+│                                 schedule), docs/ (cite · render), gha/ (attach · cut · lint ·
+│                                 place · prune · reuse · roll · summarize · sync/ (labels ·
 │                                 rulesets), beside task_io.py, holding the input and output the
 │                                 GitHub tasks share), lock/ (check · lift · sync), py/ (collect ·
 │                                 cover · format · lint · test), repo/ (audit · bump · tally ·
@@ -454,7 +454,8 @@ Each worktree is the repository:
 │   │                             VitePress never builds it, beside presentations/, the package
 │   │                             of talks, one folder per talk beside the modules they share
 │   │                             and the vite.config.ts that tidemark present builds each with
-│   ├── references.bib            The studies the method draws on, each annotated and prioritized
+│   ├── references.bib            The studies the method draws on, each annotated and prioritized,
+│   │                             beside the data products the site shows, each annotated
 │   ├── package.json              The site's dependencies, each pinned to an exact version
 │   ├── bun.lock                  Locked resolution of the site's dependencies
 │   ├── bunfig.toml               Pins bun to exact installs that run no install script, and routes
@@ -487,12 +488,12 @@ Each worktree is the repository:
 │                                 each scheme, beside every other design value the site reads and
 │                                 the faces it ships under fonts/, which docs:render writes out for
 │                                 the site, and the styles every command prints in the terminal,
-│                                 citations/ holds the footnote definition each study in
-│                                 docs/references.bib takes beside the error each study reports,
-│                                 docs/ holds the kinds of file docs:render writes, the tables it
-│                                 builds from the repository's declarations, and the talks tidemark
-│                                 present builds and serves, and repo/ holds the checks repo:audit
-│                                 runs
+│                                 citations/ holds the footnote definition each study and each data
+│                                 product in docs/references.bib takes beside the error each study
+│                                 reports, docs/ holds the kinds of file docs:render writes, the
+│                                 tables it builds from the repository's declarations, and the talks
+│                                 tidemark present builds and serves, and repo/ holds the checks
+│                                 repo:audit runs
 ├── tests/                        A mirror of src/tidemark/, so cli/, gauges/, and storage/ each
 │                                 hold one module per module under test, with conftest.py, the
 │                                 shared helpers under common/, isolation.py, the task tests under
@@ -556,7 +557,8 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:login:earthdata` | `tidemark login earthdata`, the one-time NASA Earthdata login, which saves the username and password typed at its prompt to `~/.netrc` |
 | | `data:pack` | `tidemark pack`, which packs what each source's fetch keeps under `data/` into the Zstandard tar a release carries for it, one tar each for the NOAA stations, the gauges the NERACOOS ERDDAP serves, the GEOID18 grid, NGL's table, and each SWOT file, Level 2 and Level 3, holding each file's manifest and parts but never its samples table, each opening on the `CREDITS.md` its source declares, in `data/packs/`, which it clears first, writing a tar of 2 GiB or more across numbered pieces each under that size, and refusing before clearing or writing any tar where a gauge, the grid, the table, or a SWOT file holds no file beyond its `manifest.json`, per `.claude/docs/release.md` → The Release's Data |
 | | `data:schedule` | `tidemark schedule`, which rebuilds the pass schedule under `src/tidemark/swot/`, one Parquet file for each table the schedule's steps compute from the passes `data/swot/` holds, and under `-- --check` reports each table a rebuild would read differently without writing |
-| `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the data the project keeps and the columns of each of its tables, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also rewrites the footnote definitions of every tracked Markdown file that cites a study in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike, leaving out one `.gitattributes` marks generated, which a tool writes whole. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
+| `mise cite` | `docs:cite` | `tidemark cite`, which prints the footnote definition of each study or data product named after `--` from its entry in `docs/references.bib`, for an issue, a pull request, or a comment, and under `-- --check` asks the DOI resolver for the citation of each entry carrying a DOI, every one or those named, printing each field an entry reads differently and exiting 1 where any does |
+| `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the data the project keeps and the columns of each of its tables, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also writes the caption beneath each page's embedding of a drawing `FIGURES` names data products for, and rewrites the footnote definitions of every tracked Markdown file that cites a study or a data product in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike, leaving out one `.gitattributes` marks generated, which a tool writes whole. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
 | `mise build` | `site:build` | `vitepress build`, which builds `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
 | | `site:cover` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, and writing the HTML report and the JSON summary under `.cache/coverage/site` whether or not a test failed |
 | `mise draw` | `site:draw` | Writes each drawing a page embeds to `docs/pages/figures/` from the module that draws it, which the site's suite pins so a hand edit fails |

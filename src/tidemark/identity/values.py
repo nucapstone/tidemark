@@ -55,8 +55,9 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
 
     fade: PositiveInt = 200
     """
-    How long a panel, a step of the analysis graph, a card's edge, or a
-    mark or a tile the splash strip's key dims takes to fade.
+    How long a panel, a step of the analysis graph, a card's edge, a mark or
+    a tile the splash strip's key dims, or the wash on the source a reader
+    jumps to in a page's list of sources takes to fade.
     """
 
     fill: PositiveInt = 700

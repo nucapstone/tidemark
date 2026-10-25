@@ -1455,12 +1455,8 @@ class Subset(Parts):
     """
 
     credit: ClassVar[Credit] = Credit(
-        citation = (
-            "Surface Water Ocean Topography (SWOT). 2025. SWOT Level 2 KaRIn Low Rate "
-            "Sea Surface Height Data Product, Version D. Ver. D. JPL NASA. "
-            "<https://doi.org/10.5067/SWOT-SSH-D>"
-        ),
-        cut = (
+        cited = ("swot2025",),
+        cut   = (
             "This tar holds the part Tidemark's fetch kept of each pass of one file "
             "of the product, the lines and the pixels within reach of a gauge of the "
             "variables Tidemark's tables read, as `tidemark fetch swot` requested "
@@ -1483,8 +1479,8 @@ class Subset(Parts):
         terms  = "https://www.earthdata.nasa.gov/earth-observation-data/data-use-policy"
     )
     """
-    NASA's data use policy and the product's citation, as Earthdata's record
-    of the collection gives it.
+    NASA's data use policy beside the product's entry in
+    `docs/references.bib`.
     """
 
     packs: ClassVar[dict[Variant, Pack]] = {
