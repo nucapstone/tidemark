@@ -153,12 +153,15 @@ def surrounding(
 
 def traced(read: Callable[[], object]) -> set[str]:
     """
-    Runs `read` under a profile hook on the calling thread, which names the
-    module of every function the read calls.
+    Runs `read` once, which loads each module it imports lazily, and then
+    again under a profile hook on the calling thread, which names the module
+    of every function the second read calls.
 
     Returns:
         The names of the `tidemark` modules among them.
     """
+    read()
+
     called = set()
 
     def profiled(frame: FrameType, event: str, *_: object):  # prose: ignore[unsorted-positionals]

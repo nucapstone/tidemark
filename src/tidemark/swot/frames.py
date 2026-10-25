@@ -298,7 +298,7 @@ class PartSchema(PassSchema):
 
 class SampleSchema(PartSchema):
     """
-    The samples table, one row per SWOT sample within reach of a gauge
+    The samples table, one row per SWOT sample within reach of a gauge,
     across every pass a fetch kept of the Level 2 Expert file, the Level 2
     Unsmoothed file, and the Level 3 Unsmoothed file, each row naming its
     level, its file, its pass, and the instant it was measured at.

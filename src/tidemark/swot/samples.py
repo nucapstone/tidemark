@@ -88,15 +88,19 @@ class Sampling(Request):
         "netCDF4", "numpy", "pandera", "polars", "xarray"
     )
     """
-    The distributions whose code a read of a part runs.
+    The distributions whose version the folder's `manifest.json` records,
+    each one a read of a part runs.
     """
 
     modules: ClassVar[tuple[str, ...]] = (
-        "tidemark.geodesy.sphere", "tidemark.pipeline.config", "tidemark.storage.store",
+        "tidemark.gauges.frames", "tidemark.geodesy.sphere", "tidemark.pipeline.config",
+        "tidemark.storage.store", "tidemark.swot.aviso",
         "tidemark.swot.frames", "tidemark.swot.schemas"
     )
     """
-    The `tidemark` modules whose code a read of a part of any file runs.
+    The `tidemark` modules whose code a read of a part of any file runs,
+    beside each module declaring a record the read takes the table's checks
+    or a row's level and file from.
     """
 
     gauges: tuple[tuple[Latitude, Longitude], ...]

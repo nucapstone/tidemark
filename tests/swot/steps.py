@@ -964,6 +964,22 @@ def test_a_level_3_sample_whose_pass_holds_no_expert_sample_has_no_height():
     assert nearby["usable"].to_list() == [False]
 
 
+@mark.usefixtures("data")
+def test_a_level_3_sample_takes_the_load_tide_of_the_expert_samples_alone():
+    """
+    Asserts that a Level 3 sample takes the load tide of the Level 2 Expert
+    samples of its pass, never that of the Unsmoothed samples the table
+    holds of the same pass.
+    """
+    surrounding(6, Level.L3, load=0.03)
+    surrounding(7, Level.L2, load=0.5)
+
+    (row,) = reduced(reference=Reference.ELLIPSOID).to_dicts()
+
+    assert row["product"] == Level.L3
+    assert row["height_ellipsoid"] == approx(-26.975)
+
+
 @mark.parametrize("withheld", ["geoid", "gnss"])
 @mark.usefixtures("converted")
 def test_a_pass_on_navd88_missing_a_conversion_file_names_the_task_that_fetches_it(

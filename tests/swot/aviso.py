@@ -437,8 +437,9 @@ def test_the_samples_manifest_names_every_module_a_read_of_any_level_runs(
     Asserts that `Sampling.modules` names exactly the `tidemark` modules
     whose code staging a part of each file runs, a Level 2 Expert part, a
     Level 2 Unsmoothed part joining the Expert part of its pass, and a Level
-    3 part, so an edit to any of them stages every part again and an edit to
-    any other module stages none.
+    3 part, beside each module declaring a class the samples schema or a
+    fetch record inherits, so an edit to any of them stages every part again
+    and an edit to any other module stages none.
     """
     found                 = AvisoPass.named(path(52, 270), "forward")
     served[found.address] = remote([43.63, 43.65, 43.67])
@@ -474,7 +475,14 @@ def test_the_samples_manifest_names_every_module_a_read_of_any_level_runs(
         )
     ]
 
+    declared = {
+        record.__module__
+        for record in (*SampleSchema.__mro__, *AvisoSubset.__mro__, *Subset.__mro__)
+        if record.__module__.startswith("tidemark.")
+    }
+
     assert set().union(
+        declared,
         *(
             traced(lambda: parts.staged(part, {}, folder / f"{part.stem}.parquet"))
             for parts, part in staged
