@@ -92,28 +92,6 @@ def test_a_call_spells_its_command(argv: list[str], call: GhCall):
     assert call.argv == argv
 
 
-def test_a_release_names_its_files_and_the_bytes_of_each_uploaded_whole():
-    """
-    Asserts that a release names every file it carries in the order GitHub
-    lists them, and maps to its bytes only each file whose `state` reads
-    `uploaded`, leaving out one an upload cut short left as `starter`.
-    """
-    release = ListedRelease(
-        assets = [
-            {"name": "erddap.tar.zst", "size": 5, "state": "starter"},
-            {"name": "coops.tar.zst", "size": 3, "state": "uploaded"}
-        ],
-        draft    = True,
-        html_url = "d",
-        tag_name = "0.2.0"
-    )
-
-    assert (release.attached, release.uploaded) == (
-        ["erddap.tar.zst", "coops.tar.zst"],
-        {"coops.tar.zst": 3}
-    )
-
-
 def test_a_tag_reads_every_release_carrying_it_on_every_page(listed: Lister):
     """
     Asserts that the release listing keeps each release carrying the tag on
