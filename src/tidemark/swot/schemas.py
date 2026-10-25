@@ -44,6 +44,9 @@ from tidemark.swot.exceptions   import Unserved
 from tidemark.swot.frames       import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
 from tidemark.swot.frames       import UnsmoothedSampleSchema
 
+# Only this import registers xarray's `netcdf4` engine, which a lazy import never runs.
+import_module("xarray.backends.netCDF4_")
+
 type Track = tuple[Orbit, int]
 
 
