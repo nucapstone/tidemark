@@ -311,7 +311,8 @@ def test_the_samples_manifest_records_what_every_part_is_read_with():
     """
     Asserts that the manifest of the folder records each fetch's own
     manifest, the position of every gauge, the digest of each module the
-    read runs, and the version of each library it reads with.
+    read runs or takes a record from, and the version of each library it
+    reads with.
     """
     table    = Samples.over()
     sampling = table.sampling

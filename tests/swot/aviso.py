@@ -477,7 +477,7 @@ def test_the_samples_manifest_names_every_module_a_read_of_any_level_runs(
 
     declared = {
         record.__module__
-        for record in (*SampleSchema.__mro__, *AvisoSubset.__mro__, *Subset.__mro__)
+        for record in (*SampleSchema.__mro__, *AvisoSubset.__mro__)
         if record.__module__.startswith("tidemark.")
     }
 

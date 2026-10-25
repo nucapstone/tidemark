@@ -98,9 +98,9 @@ class Sampling(Request):
         "tidemark.swot.frames", "tidemark.swot.schemas"
     )
     """
-    The `tidemark` modules whose code a read of a part of any file runs,
-    beside each module declaring a record the read takes the table's checks
-    or a row's level and file from.
+    The `tidemark` modules whose code a read of a part of any file runs
+    once each module it imports has loaded, beside each module declaring a
+    record the read takes the table's checks or a row's level and file from.
     """
 
     gauges: tuple[tuple[Latitude, Longitude], ...]
