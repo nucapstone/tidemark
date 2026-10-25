@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { backed, chip, heading, step } from '../../../../../classroom/presentations/stage/type.ts'
-import { node }                        from '../../../../lib/shared/svg.ts'
-import { BLANK, staged, staging }      from '../../../common/stage.ts'
+import { node }                        from '../../../../lib/shared/drawing/svg.ts'
+import { BLANK, staged, staging }      from '../../../common/presentations/stage.ts'
 
 describe('the stage’s type and chips', () => {
   it('sets a mark before a chip’s words where it carries one, its width making room for the mark', () => {

@@ -2,8 +2,8 @@
  * A slide on the stage in beats: its drawing, the parts that wait for a beat,
  * and the frames that move it between them.
  */
-import { type Live, clamp, node } from '../../../.vitepress/lib/shared/svg.ts'
-import { cubicOut }               from '../../../.vitepress/lib/shared/timing.ts'
+import { type Live, clamp, node } from '../../../.vitepress/lib/shared/drawing/svg.ts'
+import { cubicOut }               from '../../../.vitepress/lib/shared/drawing/timing.ts'
 import * as schemas               from '../stage/schemas.ts'
 import { uid }                    from '../stage/svg.ts'
 import * as loop                  from './loop.ts'

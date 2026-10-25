@@ -3,10 +3,10 @@ import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }                        from 'vitest'
 import { type VNode, h }                           from 'vue'
 
-import { CODES }       from '../../../../lib/shared/holdings.ts'
-import { PAUSES }      from '../../../../lib/shared/timing.ts'
+import { CODES }       from '../../../../lib/shared/data/holdings.ts'
+import { PAUSES }      from '../../../../lib/shared/drawing/timing.ts'
 import { FlagScale }   from '../../../../theme/components/tables/flags.ts'
-import { after, test } from '../../../common/mounting.ts'
+import { after, test } from '../../../common/harness/mounting.ts'
 
 /**
  * The region's own words, the line naming the columns that hold the codes, the

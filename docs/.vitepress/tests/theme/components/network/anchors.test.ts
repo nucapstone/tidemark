@@ -5,8 +5,8 @@ import { describe, expect } from 'vitest'
 import { LENGTH_ORDER, lettered }  from '../../../../lib/shared/drawing/letters.ts'
 import * as paint                  from '../../../../lib/shared/drawing/paint.ts'
 import { anchors }                 from '../../../../theme/components/network/anchors.ts'
-import { attributeOf, elementsIn } from '../../../common/markup.ts'
-import { test }                    from '../../../common/mounting.ts'
+import { attributeOf, elementsIn } from '../../../common/harness/markup.ts'
+import { test }                    from '../../../common/harness/mounting.ts'
 
 describe('the anchors', () => {
   const panels = mount({ render: anchors }).findAll('.tm-anchors-panel')

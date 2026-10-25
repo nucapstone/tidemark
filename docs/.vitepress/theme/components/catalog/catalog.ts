@@ -1,6 +1,6 @@
 import { defineComponent, h, onMounted } from 'vue'
 
-import { STATIONS }          from '../../../lib/shared/gauges/stations.ts'
+import { STATIONS }          from '../../../lib/shared/gauges/map/stations.ts'
 import { WORDS, everyValue } from '../../controls/values.ts'
 import { RingCard }          from './card.ts'
 import { Inspection }        from './inspection.ts'

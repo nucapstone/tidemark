@@ -19,13 +19,14 @@ vi.mock('vitepress', async original => ({
 /**
  * Each section's feature, stood in by a button holding the section's slug.
  */
-vi.mock('../../../../../theme/components/front/first-soundings/live.ts', () => import('../../../../common/live.ts'))
+vi.mock('../../../../../theme/components/front/first-soundings/live.ts', () =>
+  import('../../../../common/front/live.ts'))
 
 import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-schemas.ts'
 import { SOUNDINGS }             from '../../../../../lib/shared/front/plate/schemas.ts'
-import { type Site, built }      from '../../../../common/front.ts'
-import { test }                  from '../../../../common/mounting.ts'
-import { staffed }               from '../../../../common/staff.ts'
+import { type Site, built }      from '../../../../common/front/front.ts'
+import { test }                  from '../../../../common/harness/mounting.ts'
+import { staffed }               from '../../../../common/front/staff.ts'
 
 Object.assign(site, built())
 

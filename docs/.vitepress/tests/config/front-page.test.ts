@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { frontPage, withFrontPage } from '../../lib/config/front-page.ts'
 import { FRONT_KEY, type Front }    from '../../lib/shared/site/content-schemas.ts'
 import { projectFacts }             from '../../lib/shared/site/manifest.ts'
-import { plates as read }           from '../common/front.ts'
+import { plates as read }           from '../common/front/front.ts'
 
 interface Linked { link: string }
 

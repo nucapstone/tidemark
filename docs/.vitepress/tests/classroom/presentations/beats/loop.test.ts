@@ -2,8 +2,8 @@
 import { describe, expect, vi } from 'vitest'
 
 import * as loop          from '../../../../../classroom/presentations/beats/loop.ts'
-import { after, holding } from '../../../common/mounting.ts'
-import { test }           from '../../../common/stage.ts'
+import { after, holding } from '../../../common/harness/mounting.ts'
+import { test }           from '../../../common/presentations/stage.ts'
 
 /**
  * A scene that keeps the time of each frame it is handed, dropping itself

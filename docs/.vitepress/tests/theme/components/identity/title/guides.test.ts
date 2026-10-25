@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 
 import title      from '../../../../../lib/rendered/title.json' with { type: 'json' }
 import { Guides } from '../../../../../theme/components/identity/title/guides.ts'
-import { test }   from '../../../../common/mounting.ts'
+import { test }   from '../../../../common/harness/mounting.ts'
 
 /**
  * The class the file gives each part of the title, the monogram's halves

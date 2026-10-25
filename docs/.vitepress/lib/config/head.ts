@@ -1,7 +1,7 @@
 import type { HeadConfig, TransformContext } from 'vitepress'
 
 import { preloaded }         from '../shared/identity/faces.ts'
-import { PALETTE }           from '../shared/palette.ts'
+import { PALETTE }           from '../shared/identity/palette.ts'
 import { Cards, TOUCH_ICON } from '../shared/preview/cards.ts'
 import { type Named, named } from '../shared/preview/naming.ts'
 import { PREVIEW }           from '../shared/preview/schemas.ts'

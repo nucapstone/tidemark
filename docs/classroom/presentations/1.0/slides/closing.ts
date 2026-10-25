@@ -9,7 +9,7 @@
 import authors  from '../../../../.vitepress/lib/rendered/authors.json' with { type: 'json' }
 import measured from '../../../../.vitepress/lib/rendered/title.json' with { type: 'json' }
 
-import * as svg                        from '../../../../.vitepress/lib/shared/svg.ts'
+import * as svg                        from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import type { Scene, Slide }           from '../../beats/scene.ts'
 import { H, W }                        from '../../stage/schemas.ts'
 import type { Plated }                 from '../../stage/site.ts'

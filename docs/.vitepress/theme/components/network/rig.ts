@@ -1,10 +1,10 @@
 import { usePreferredReducedMotion }                                     from '@vueuse/core'
 import { type PropType, type VNode, defineComponent, h, onMounted, ref } from 'vue'
 
+import { ticking }           from '../../../lib/shared/drawing/frames.ts'
 import { CROWN }             from '../../../lib/shared/drawing/marks.ts'
 import { type Length, tone } from '../../../lib/shared/drawing/paint.ts'
 import { ARROW, footOf }     from '../../../lib/shared/drawing/schemas.ts'
-import { ticking }           from '../../../lib/shared/front/frames.ts'
 import { ORBITED, WATER }    from '../../../lib/shared/network/schemas.ts'
 import * as water            from '../../../lib/shared/network/water.ts'
 

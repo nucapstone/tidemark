@@ -3,11 +3,11 @@ import { describe, expect } from 'vitest'
 
 import { OPENING_CUE }      from '../../../../../classroom/presentations/1.0/cues/opening.ts'
 import { OPENING }          from '../../../../../classroom/presentations/1.0/slides/opening.ts'
-import { SOUNDS }           from '../../../../../classroom/presentations/1.0/sounds.ts'
+import { SOUNDS }           from '../../../../../classroom/presentations/1.0/talk/sounds.ts'
 import type { Corner }      from '../../../../../classroom/presentations/corner/corner.ts'
-import { hearing, tonesOf } from '../../../common/audio.ts'
-import { after, test }      from '../../../common/mounting.ts'
-import { staged, staging }  from '../../../common/stage.ts'
+import { after, test }      from '../../../common/harness/mounting.ts'
+import { hearing, tonesOf } from '../../../common/presentations/audio.ts'
+import { staged, staging }  from '../../../common/presentations/stage.ts'
 
 /**
  * How each part the cue brings in stands: hidden by its opacity, or by its

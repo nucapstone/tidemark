@@ -1,7 +1,7 @@
 import { capitalize } from 'vue'
 
-import { HOLDINGS, type Holding, PUBLISHERS, type Publisher } from '../holdings.ts'
-import { listed } from '../listed.ts'
+import { listed } from '../common/listed.ts'
+import { HOLDINGS, type Holding, PUBLISHERS, type Publisher } from './holdings.ts'
 
 /**
  * One side of the comparison, as the instrument that measures it, the kinds of

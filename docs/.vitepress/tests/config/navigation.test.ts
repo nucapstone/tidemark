@@ -6,7 +6,7 @@ import { ALL_SOURCES }            from '../../lib/config/sources.ts'
 import { FOCUSES }                from '../../lib/shared/drawing/paint.ts'
 import { pagesDir }               from '../../lib/shared/site/paths.ts'
 import { SECTIONS }               from '../../lib/shared/site/registries.ts'
-import { test }                   from '../common/checkout.ts'
+import { test }                   from '../common/harness/checkout.ts'
 
 const pages = pagesDir(import.meta.url)
 

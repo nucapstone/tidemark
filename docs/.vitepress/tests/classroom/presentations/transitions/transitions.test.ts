@@ -2,12 +2,12 @@
 import { describe, expect } from 'vitest'
 
 import { SLIDES }           from '../../../../../classroom/presentations/1.0/slides/slides.ts'
-import { SOUNDS }           from '../../../../../classroom/presentations/1.0/sounds.ts'
+import { SOUNDS }           from '../../../../../classroom/presentations/1.0/talk/sounds.ts'
 import { GAPS }             from '../../../../../classroom/presentations/1.0/transitions/transitions.ts'
 import { run }              from '../../../../../classroom/presentations/transition/transition.ts'
-import { hearing, tonesOf } from '../../../common/audio.ts'
-import { after, holding }   from '../../../common/mounting.ts'
-import { broken, framed, staged, staging, test } from '../../../common/stage.ts'
+import { after, holding }   from '../../../common/harness/mounting.ts'
+import { hearing, tonesOf } from '../../../common/presentations/audio.ts'
+import { broken, framed, staged, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
  * A layer on `frame` holding slide `index` drawn at its first or last beat,

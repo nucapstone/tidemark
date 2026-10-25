@@ -4,12 +4,12 @@ import { describe, expect, onTestFinished, vi } from 'vitest'
 import { CLOSING_CUE }                   from '../../../../../classroom/presentations/1.0/cues/closing.ts'
 import { CUE }                           from '../../../../../classroom/presentations/1.0/cues/tide.ts'
 import { CLOSING }                       from '../../../../../classroom/presentations/1.0/slides/closing.ts'
-import { SOUNDS }                        from '../../../../../classroom/presentations/1.0/sounds.ts'
+import { SOUNDS }                        from '../../../../../classroom/presentations/1.0/talk/sounds.ts'
 import type { Scene }                    from '../../../../../classroom/presentations/beats/scene.ts'
 import { Corner }                        from '../../../../../classroom/presentations/corner/corner.ts'
-import { hearing, tonesOf }              from '../../../common/audio.ts'
-import { after, holding }                from '../../../common/mounting.ts'
-import { framed, staged, staging, test } from '../../../common/stage.ts'
+import { after, holding }                from '../../../common/harness/mounting.ts'
+import { hearing, tonesOf }              from '../../../common/presentations/audio.ts'
+import { framed, staged, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
  * The browser's own animations as a stand-in keeps them, as a CSS animation

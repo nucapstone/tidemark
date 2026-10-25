@@ -5,7 +5,7 @@
  */
 import { converter, formatCss, parse } from 'culori'
 
-import { TAU, clamp } from '../../../.vitepress/lib/shared/svg.ts'
+import { TAU, clamp } from '../../../.vitepress/lib/shared/drawing/svg.ts'
 import * as loop      from '../beats/loop.ts'
 import { SPOT }       from '../stage/schemas.ts'
 

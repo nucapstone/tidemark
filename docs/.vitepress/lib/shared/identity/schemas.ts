@@ -1,4 +1,4 @@
-import type { PaletteName, RoleName, Side } from '../palette.ts'
+import type { PaletteName, RoleName, Side } from './palette.ts'
 
 /**
  * The contrast curve the palette widget draws for the picked color's ramp

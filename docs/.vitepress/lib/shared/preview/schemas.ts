@@ -1,5 +1,5 @@
-import { PALETTE }         from '../palette.ts'
-import type { Box, Point } from '../svg.ts'
+import type { Box, Point } from '../drawing/svg.ts'
+import { PALETTE }         from '../identity/palette.ts'
 import type { Fitting }    from './type.ts'
 
 /**

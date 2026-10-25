@@ -5,7 +5,7 @@ import { nextTick }         from 'vue'
 import { COLUMNS, GROUPS, filledBy } from '../../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }                   from '../../../../lib/shared/catalog/schemas.ts'
 import { Inspection }                from '../../../../theme/components/catalog/inspection.ts'
-import { test }                      from '../../../common/mounting.ts'
+import { test }                      from '../../../common/harness/mounting.ts'
 
 /**
  * The names of the columns the place `filled` fills.

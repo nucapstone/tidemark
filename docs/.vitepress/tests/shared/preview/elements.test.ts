@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
+import * as svg                                  from '../../../lib/shared/drawing/svg.ts'
 import { FACES }                                 from '../../../lib/shared/identity/faces.ts'
-import { PALETTE }                               from '../../../lib/shared/palette.ts'
+import { PALETTE }                               from '../../../lib/shared/identity/palette.ts'
 import * as elements                             from '../../../lib/shared/preview/elements.ts'
 import { PREVIEW }                               from '../../../lib/shared/preview/schemas.ts'
-import * as svg                                  from '../../../lib/shared/svg.ts'
-import { KIT, type Laid, decoded, laid, worded } from '../../common/preview.ts'
+import { KIT, type Laid, decoded, laid, worded } from '../../common/preview/preview.ts'
 
 const LOGO = KIT.marks['docs/assets/logo.svg']
 

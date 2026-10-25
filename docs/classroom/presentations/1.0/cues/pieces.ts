@@ -3,7 +3,7 @@
  * words split into its letters, each GitHub mark, the horizon, and the
  * wordmark's letters, each with the rate and the lag it melts at.
  */
-import { node }     from '../../../../.vitepress/lib/shared/svg.ts'
+import { node }     from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import { matrixOf } from '../../transition/geometry.ts'
 
 /**

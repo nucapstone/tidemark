@@ -3,8 +3,8 @@ import { describe, expect } from 'vitest'
 
 import { SLIDES }                        from '../../../../../classroom/presentations/1.0/slides/slides.ts'
 import type { Scene }                    from '../../../../../classroom/presentations/beats/scene.ts'
-import { after }                         from '../../../common/mounting.ts'
-import { broken, staged, staging, test } from '../../../common/stage.ts'
+import { after }                         from '../../../common/harness/mounting.ts'
+import { broken, staged, staging, test } from '../../../common/presentations/stage.ts'
 
 /**
  * The beats of each slide on which its drawing moves on its own once the

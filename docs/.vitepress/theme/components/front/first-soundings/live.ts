@@ -3,7 +3,7 @@ import { type VNode, defineAsyncComponent, h } from 'vue'
 import type { SectionPage, SoundedSlug } from '../../../../lib/shared/front/plate/schemas.ts'
 import type { WayName }                  from '../../../../lib/shared/network/water.ts'
 import type * as compact                 from '../../catalog/compact.ts'
-import * as loaded                       from '../../loaded.ts'
+import * as loaded                       from '../../openings/loaded.ts'
 
 /**
  * Where a reader's use of a section's feature leads, as the address it opens

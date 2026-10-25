@@ -2,7 +2,7 @@ import * as mock                from 'standardized-audio-context-mock'
 import { describe, expect, vi } from 'vitest'
 
 import * as voices from '../../../../../classroom/presentations/sound/voices.ts'
-import { test }    from '../../../common/audio.ts'
+import { test }    from '../../../common/presentations/audio.ts'
 
 /**
  * Each value `param` stands at on `ctx`'s clock at every one of `times`, to

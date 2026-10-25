@@ -1,8 +1,8 @@
 import { randomLcg }       from 'd3-random'
 import type { JSXElement } from 'satori/jsx'
 
-import { PALETTE }                   from '../palette.ts'
-import * as svg                      from '../svg.ts'
+import * as svg                      from '../drawing/svg.ts'
+import { PALETTE }                   from '../identity/palette.ts'
 import { at, box, faded, mix, mono } from './elements.ts'
 import { type Halo, PREVIEW, TONES } from './schemas.ts'
 import type { Typeface }             from './type.ts'

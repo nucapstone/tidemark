@@ -5,7 +5,7 @@ import { ref }              from 'vue'
 
 import { Choice } from '../../../theme/controls/choice.ts'
 import { pager }  from '../../../theme/controls/pager.ts'
-import { test }   from '../../common/mounting.ts'
+import { test }   from '../../common/harness/mounting.ts'
 
 const HUES = ['toronto', 'cashmere', 'celadon'] as const
 

@@ -4,8 +4,8 @@
  * the sheet's edge as it drains, and the bubbles, beads, and rivulets, each
  * drawing its numbers from the cue's seed in the order written.
  */
-import * as svg             from '../../../../.vitepress/lib/shared/svg.ts'
-import { smoothstep }       from '../../../../.vitepress/lib/shared/timing.ts'
+import * as svg             from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import { smoothstep }       from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import { H, W }             from '../../stage/schemas.ts'
 import { pointed }          from '../../stage/svg.ts'
 import type { Bead, Water } from './water.ts'

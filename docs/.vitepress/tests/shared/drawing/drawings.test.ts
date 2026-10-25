@@ -5,7 +5,7 @@ import { LENGTH_ORDER }       from '../../../lib/shared/drawing/letters.ts'
 import { ANCHORED, SURVEYED } from '../../../lib/shared/network/schemas.ts'
 import * as paint             from '../../../lib/shared/drawing/paint.ts'
 import * as schemas           from '../../../lib/shared/drawing/schemas.ts'
-import * as markup            from '../../common/markup.ts'
+import * as markup            from '../../common/harness/markup.ts'
 
 const { CHAIN } = schemas
 

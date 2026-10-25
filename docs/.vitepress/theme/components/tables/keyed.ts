@@ -1,11 +1,11 @@
 import { defineComponent, h } from 'vue'
 
-import { JOINS, TOLD }       from '../../../lib/shared/holdings.ts'
-import { swatch }            from '../../../lib/shared/palette.ts'
+import { JOINS, TOLD }       from '../../../lib/shared/data/holdings.ts'
+import { swatch }            from '../../../lib/shared/identity/palette.ts'
 import { JOINED }            from '../../../lib/shared/tables/drawings.ts'
 import { keyTiles }          from '../../controls/key.ts'
+import { Lighting }          from '../../controls/lighting.ts'
 import { WORDS, everyValue } from '../../controls/values.ts'
-import { Lighting }          from '../../lighting.ts'
 
 /**
  * The Data overview's key of the columns the tables join on, which is the

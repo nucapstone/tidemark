@@ -3,7 +3,7 @@
  * sea on the tide with its swell, the piling, the arm, and the sensor, and the
  * one column h and d share.
  */
-import * as svg       from '../../../../.vitepress/lib/shared/svg.ts'
+import * as svg       from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import type { Scene } from '../../beats/scene.ts'
 import { H }          from '../../stage/schemas.ts'
 import { pointed }    from '../../stage/svg.ts'

@@ -5,8 +5,8 @@
  */
 import { type UseResizeObserverReturn, useResizeObserver } from '@vueuse/core'
 
-import { clamp, node }             from '../../../.vitepress/lib/shared/svg.ts'
-import { cubicInOut, cubicOut }    from '../../../.vitepress/lib/shared/timing.ts'
+import { clamp, node }             from '../../../.vitepress/lib/shared/drawing/svg.ts'
+import { cubicInOut, cubicOut }    from '../../../.vitepress/lib/shared/drawing/timing.ts'
 import * as loop                   from '../beats/loop.ts'
 import * as schemas                from '../stage/schemas.ts'
 import { setHundredths, uid }      from '../stage/svg.ts'

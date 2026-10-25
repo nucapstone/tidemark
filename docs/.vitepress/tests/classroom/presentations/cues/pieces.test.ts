@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { split }  from '../../../../../classroom/presentations/1.0/cues/pieces.ts'
 import { seeded } from '../../../../../classroom/presentations/stage/random.ts'
-import { node }   from '../../../../lib/shared/svg.ts'
-import { laying } from '../../../common/stage.ts'
+import { node }   from '../../../../lib/shared/drawing/svg.ts'
+import { laying } from '../../../common/presentations/stage.ts'
 
 describe('the pieces the closing cue melts', () => {
   it('splits only the words and marks that show, each letter that stands where its line set it', () => {

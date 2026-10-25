@@ -1,9 +1,9 @@
 import { type ShallowRef, shallowRef } from 'vue'
 
+import { ticking }      from '../../../../lib/shared/drawing/frames.ts'
 import { Cycle }        from '../../../../lib/shared/front/cycle/cycle.ts'
 import type { Moment }  from '../../../../lib/shared/front/cycle/frame.ts'
 import type { Network } from '../../../../lib/shared/front/cycle/network.ts'
-import { ticking }      from '../../../../lib/shared/front/frames.ts'
 import type { Place }   from '../../../../lib/shared/schedule/schedule.ts'
 
 /**

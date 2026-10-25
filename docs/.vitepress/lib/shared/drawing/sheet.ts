@@ -3,9 +3,9 @@ import { compile, optimize } from '@tailwindcss/node'
 import values from '../../rendered/values.json' with { type: 'json' }
 
 import { FONTS, MATH } from '../identity/faces.ts'
-import { PALETTE, type PaletteName, type Scheme, declared, property, swatch } from '../palette.ts'
-import * as svg        from '../svg.ts'
+import { PALETTE, type PaletteName, type Scheme, declared, property, swatch } from '../identity/palette.ts'
 import * as paint      from './paint.ts'
+import * as svg        from './svg.ts'
 
 /**
  * Where a drawing's sheet is read: on a page of the site, where the default

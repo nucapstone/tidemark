@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { WHOLE_MARK, wholeMark } from '../../lib/markdown/whole.ts'
-import { renderer }              from '../common/renderer.ts'
+import { renderer }              from '../common/site/renderer.ts'
 
 const md = await renderer(wholeMark)
 

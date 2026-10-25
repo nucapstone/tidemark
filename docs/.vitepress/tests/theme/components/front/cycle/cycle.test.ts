@@ -8,7 +8,7 @@ import { SETTLING }            from '../../../../../lib/shared/front/cycle/schem
 import * as schedule           from '../../../../../lib/shared/schedule/schedule.ts'
 import { SCHEDULE }            from '../../../../../lib/shared/schedule/schemas.ts'
 import { NetworkCycle }        from '../../../../../theme/components/front/cycle/cycle.ts'
-import { asking, clicked, focusing, holding, resizing, test } from '../../../../common/mounting.ts'
+import { asking, clicked, focusing, holding, resizing, test } from '../../../../common/harness/mounting.ts'
 
 const NETWORK = new Network()
 const BAR     = schedule.placeOf('NWLON_8413320')

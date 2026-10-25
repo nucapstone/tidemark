@@ -4,10 +4,10 @@ import { type VNode, defineComponent, h, ref }   from 'vue'
 
 import { type Step, stepsOf }     from '../../../lib/shared/data/clone.ts'
 import { CLONE_KEY, type Cloned } from '../../../lib/shared/site/content-schemas.ts'
+import { inline }                 from '../../controls/inline.ts'
+import { Reach }                  from '../../controls/reaching.ts'
 import { Stack }                  from '../../controls/stack.ts'
 import { everyValue }             from '../../controls/values.ts'
-import { inline }                 from '../../inline.ts'
-import { Reach }                  from '../../reaching.ts'
 import { Shelf }                  from './shelf.ts'
 
 /**

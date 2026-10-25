@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { CODES }   from '../../../../lib/shared/holdings.ts'
-import { Sheet }   from '../../../common/sheet/sheet.ts'
-import { WRITTEN } from '../../../common/sheet/written.ts'
+import { CODES }   from '../../../../lib/shared/data/holdings.ts'
+import { sheetAt } from '../../../common/sheet/written.ts'
 
 /**
  * The sheet the scale of the codes a QARTOD column holds is styled by.
  */
-const SHEET = Sheet.read(WRITTEN.find(sheet => sheet.name === 'tables/flags.css')!.css)
+const SHEET = sheetAt('tables/flags.css')
 
 describe('the scale of the codes a QARTOD column holds', () => {
   it('takes a color for every code the column holds and for no other', () => {

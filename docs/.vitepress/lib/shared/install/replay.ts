@@ -1,7 +1,7 @@
 import session from '../../rendered/session.json' with { type: 'json' }
 
-import { clamp }     from '../svg.ts'
-import { DURATIONS } from '../timing.ts'
+import { clamp }     from '../drawing/svg.ts'
+import { DURATIONS } from '../drawing/timing.ts'
 
 /**
  * Every moment of the replay, laid out once, meaning the lines each window

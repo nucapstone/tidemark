@@ -8,7 +8,7 @@
 import measured from '../../../../.vitepress/lib/rendered/title.json' with { type: 'json' }
 import terrain  from '../data/terrain.json' with { type: 'json' }
 
-import * as svg       from '../../../../.vitepress/lib/shared/svg.ts'
+import * as svg       from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import type { Scene } from '../../beats/scene.ts'
 import { TITLE }      from '../../stage/defs.ts'
 import * as gauges    from '../../stage/gauges.ts'

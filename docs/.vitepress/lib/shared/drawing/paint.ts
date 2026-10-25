@@ -1,5 +1,5 @@
-import { type Pair, type PaletteName, ROLES, SHOWN, type Scheme } from '../palette.ts'
-import * as svg from '../svg.ts'
+import { type Pair, type PaletteName, ROLES, SHOWN, type Scheme } from '../identity/palette.ts'
+import * as svg from './svg.ts'
 
 /**
  * A drawing before its root is written, which a page and a committed file each
@@ -72,7 +72,7 @@ export const PAINTED = {
 export const PAINTS = schemes(PAINTED)
 /**
  * The class a drawing carries where a page embeds it, which
- * `theme/styles/page.css` sizes to the width of the page's text column.
+ * `theme/styles/layout/page.css` sizes to the width of the page's text column.
  */
 export const PLATE_MARK = 'tr-plate'
 export const SLOTS      = [

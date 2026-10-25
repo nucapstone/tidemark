@@ -3,7 +3,7 @@ import { type PropType, type VNode, computed, defineComponent, h, mergeProps } f
 import * as catalog        from '../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }         from '../../../lib/shared/catalog/schemas.ts'
 import { Choice, landing } from '../../controls/choice.ts'
-import { iconed }          from '../gauges/glyph.ts'
+import { iconed }          from '../gauges/lanes/glyph.ts'
 import type { Inspection } from './inspection.ts'
 
 /**

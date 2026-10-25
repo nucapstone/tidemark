@@ -1,4 +1,4 @@
-import { KEPT, holdingOf, servicesOf } from '../../../lib/shared/holdings.ts'
+import { KEPT, holdingOf, servicesOf } from '../../../lib/shared/data/holdings.ts'
 import type { Chain }                  from '../../../lib/shared/data/clone.ts'
 
 /**

@@ -1,6 +1,6 @@
+import * as svg                       from '../../drawing/svg.ts'
+import { easeOut, smoothstep }        from '../../drawing/timing.ts'
 import type { Place }                 from '../../schedule/schedule.ts'
-import * as svg                       from '../../svg.ts'
-import { easeOut, smoothstep }        from '../../timing.ts'
 import { Cycle, type Ring }           from './cycle.ts'
 import type { Layout }                from './layout.ts'
 import { dot, gapAt, ringAt, seated } from './marks.ts'

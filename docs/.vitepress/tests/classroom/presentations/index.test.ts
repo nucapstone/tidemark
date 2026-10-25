@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi } from 'vitest'
 
-import { TALK } from '../../../../classroom/presentations/1.0/talk.ts'
+import { TALK } from '../../../../classroom/presentations/1.0/talk/talk.ts'
 import { Deck } from '../../../../classroom/presentations/deck/deck.ts'
 
 vi.mock('../../../../classroom/presentations/deck/deck.ts', () => ({ Deck: vi.fn<typeof Deck>() }))

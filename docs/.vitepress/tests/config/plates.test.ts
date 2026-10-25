@@ -4,7 +4,7 @@ import { buildPlates }                 from '../../lib/config/plates.ts'
 import { READING, SOUNDED, SOUNDINGS } from '../../lib/shared/front/plate/schemas.ts'
 import { pagesDir }                    from '../../lib/shared/site/paths.ts'
 import * as routes                     from '../../lib/shared/site/routes.ts'
-import { plates as BUILT, sidebar }    from '../common/front.ts'
+import { plates as BUILT, sidebar }    from '../common/front/front.ts'
 
 const PAGES = pagesDir(import.meta.url)
 

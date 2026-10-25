@@ -11,7 +11,7 @@ import '../styles/stage/stage.css'
 
 import { Deck }   from '../deck/deck.ts'
 import { define } from '../stage/defs.ts'
-import { TALK }   from './talk.ts'
+import { TALK }   from './talk/talk.ts'
 
 define(document.body)
 

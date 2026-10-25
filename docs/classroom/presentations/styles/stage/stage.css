@@ -4,7 +4,7 @@
    palette color, a role, or the paint slot the drawings' sheet sets on `tr`. */
 @import '../../../../.vitepress/theme/tailwind/site.css';
 @import '../corner/corner.css';
-@import '../1.0/talk.css';
+@import '../1.0/talk/talk.css';
 
 @source '../../';
 

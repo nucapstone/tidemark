@@ -25,7 +25,7 @@ def test_a_build_runs_vite_over_the_talk_into_its_build(fp: FakeProcess, talk: T
         "build",
         str(talk.folder),
         "--config",
-        str(talk.root / Talk.package / "vite.config.ts"),
+        str(talk.root / Talk.package / "config" / "vite.config.ts"),
         "--outDir",
         str(talk.root / ".cache" / "presentations" / "1.0")
     ]

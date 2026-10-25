@@ -2,9 +2,9 @@
 import { describe, expect, vi } from 'vitest'
 
 import { CANVAS, Printing } from '../../../../../classroom/presentations/corner/rings.ts'
-import { voiced }           from '../../../common/audio.ts'
-import { holding, test }    from '../../../common/mounting.ts'
-import { BLUE, canvases }   from '../../../common/stage.ts'
+import { holding, test }    from '../../../common/harness/mounting.ts'
+import { voiced }           from '../../../common/presentations/audio.ts'
+import { BLUE, canvases }   from '../../../common/presentations/stage.ts'
 
 /**
  * A canvas the rings are drawn on, standing `width` wide on the page.

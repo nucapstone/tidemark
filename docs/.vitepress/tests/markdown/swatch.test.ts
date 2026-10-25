@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { SWATCH_MARK, swatchMark } from '../../lib/markdown/swatch.ts'
-import { PALETTE }                 from '../../lib/shared/palette.ts'
-import * as markup                 from '../common/markup.ts'
-import { renderer }                from '../common/renderer.ts'
+import { PALETTE }                 from '../../lib/shared/identity/palette.ts'
+import * as markup                 from '../common/harness/markup.ts'
+import { renderer }                from '../common/site/renderer.ts'
 
 const md = await renderer(swatchMark)
 

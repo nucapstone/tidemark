@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { HOLDINGS, PUBLISHERS } from '../../../lib/shared/holdings.ts'
+import { HOLDINGS, PUBLISHERS } from '../../../lib/shared/data/holdings.ts'
 import * as clone               from '../../../lib/shared/data/clone.ts'
 
 /**

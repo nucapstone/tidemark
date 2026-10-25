@@ -4,8 +4,8 @@ import { describe, expect } from 'vitest'
 
 import { contentPages } from '../../../lib/shared/site/content-page.ts'
 import { pagesDir }     from '../../../lib/shared/site/paths.ts'
-import { test }         from '../../common/checkout.ts'
-import { renderer }     from '../../common/renderer.ts'
+import { test }         from '../../common/harness/checkout.ts'
+import { renderer }     from '../../common/site/renderer.ts'
 
 const HEADING = '# Where the Data Comes From\n'
 const md      = await renderer()

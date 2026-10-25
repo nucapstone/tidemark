@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { away, take } from '../../../../../classroom/presentations/transition/take.ts'
-import { node }       from '../../../../lib/shared/svg.ts'
-import { cubicInOut } from '../../../../lib/shared/timing.ts'
+import { node }       from '../../../../lib/shared/drawing/svg.ts'
+import { cubicInOut } from '../../../../lib/shared/drawing/timing.ts'
 
 /**
  * A layer holding a slide's drawing, as a transition reads it.

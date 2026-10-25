@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { JOINS }   from '../../../lib/shared/holdings.ts'
+import { JOINS }   from '../../../lib/shared/data/holdings.ts'
 import { JOINED }  from '../../../lib/shared/tables/drawings.ts'
-import * as markup from '../../common/markup.ts'
+import * as markup from '../../common/harness/markup.ts'
 
 describe('the mark of each join', () => {
   it('draws one mark for every column the tables join on, and none besides', () => {

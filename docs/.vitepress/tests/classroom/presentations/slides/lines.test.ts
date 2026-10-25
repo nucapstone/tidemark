@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import * as lines        from '../../../../../classroom/presentations/1.0/slides/lines.ts'
-import { BLANK, staged } from '../../../common/stage.ts'
+import { BLANK, staged } from '../../../common/presentations/stage.ts'
 
 describe('slide 3’s lines and words', () => {
   it('draws a bracket on its four points, and leaves one short of four alone', () => {

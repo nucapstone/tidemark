@@ -7,7 +7,7 @@
  * low-cost gauge waits on. The transitions read its marks in the order it
  * draws them.
  */
-import { type Point, node }  from '../../../../.vitepress/lib/shared/svg.ts'
+import { type Point, node }  from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import type { Scene, Slide } from '../../beats/scene.ts'
 import * as gauges           from '../../stage/gauges.ts'
 import * as schemas          from '../../stage/schemas.ts'

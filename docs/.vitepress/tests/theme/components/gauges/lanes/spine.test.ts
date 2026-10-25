@@ -5,8 +5,8 @@ import { nextTick }         from 'vue'
 
 import { Course }     from '../../../../../lib/shared/gauges/lanes/course.ts'
 import { RouteSpine } from '../../../../../theme/components/gauges/lanes/spine.ts'
-import { newReading } from '../../../../common/lanes.ts'
-import { test }       from '../../../../common/mounting.ts'
+import { newReading } from '../../../../common/gauges/lanes.ts'
+import { test }       from '../../../../common/harness/mounting.ts'
 
 /**
  * The route listed alone, beside the reading it lists.

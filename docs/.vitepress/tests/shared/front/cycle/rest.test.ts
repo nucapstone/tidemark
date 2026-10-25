@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { CYCLE_SAID, Network } from '../../../../lib/shared/front/cycle/network.ts'
 import { networkCycle }        from '../../../../lib/shared/front/cycle/rest.ts'
-import * as markup             from '../../../common/markup.ts'
+import * as markup             from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
 const DRAWING = networkCycle(NETWORK)

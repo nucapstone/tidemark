@@ -1,5 +1,5 @@
-import { keyMark } from '../gauges/coast.ts'
-import * as svg    from '../svg.ts'
+import * as svg    from '../drawing/svg.ts'
+import { keyMark } from '../gauges/map/coast.ts'
 
 /**
  * An icon of one join, drawn in a box twenty units across.

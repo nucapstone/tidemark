@@ -1,10 +1,11 @@
-import { readFileSync }  from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { readFileSync }          from 'node:fs'
+import { matchesGlob, relative } from 'node:path'
+import { fileURLToPath }         from 'node:url'
 
 import { compile, optimize } from '@tailwindcss/node'
 import { expect, it }        from 'vitest'
 
-import lint from '../../../.oxlintrc.json' with { type: 'json' }
+import lint from '../../../config/.oxlintrc.json' with { type: 'json' }
 
 const SHEET = new URL('../../../theme/tailwind/site.css', import.meta.url)
 const SITE  = readFileSync(SHEET, 'utf8')
@@ -24,12 +25,14 @@ it('leaves the page’s base styles to VitePress, taking no preflight of Tailwin
 })
 
 it('holds every module Tailwind reads, and no other, to the classes Tailwind knows', () => {
-  const read   = [...SITE.matchAll(/^@source '([^']+)'/gmu)].map(([, module]) => new URL(module!, SHEET).href)
+  const folder = fileURLToPath(new URL('../../../', import.meta.url))
+  const read   = [...SITE.matchAll(/^@source '([^']+)'/gmu)]
+    .map(([, module]) => relative(folder, fileURLToPath(new URL(module!, SHEET))))
   const linted = lint.overrides
     .filter(({ rules }) => rules['better-tailwindcss/no-unknown-classes'][0] === 'error')
     .flatMap(override => override.files)
-    .map(module => new URL(module, new URL('../../../', import.meta.url)).href)
-  expect(linted).toStrictEqual(read)
+  expect(linted.map(pattern => read.filter(module => matchesGlob(module, pattern))))
+    .toStrictEqual(read.map(module => [module]))
 })
 
 it('builds the bat’s October rule, so the bat shows while the page’s root carries the season', async () => {

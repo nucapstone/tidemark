@@ -5,8 +5,8 @@ import * as recorder           from '../../drawing/recorder.ts'
 import * as schemas            from '../../drawing/schemas.ts'
 import { floatsAt }            from './lanterns.ts'
 import * as stripSchemas       from './schemas.ts'
-import * as svg                from '../../svg.ts'
-import { easeOut, smoothstep } from '../../timing.ts'
+import * as svg                from '../../drawing/svg.ts'
+import { easeOut, smoothstep } from '../../drawing/timing.ts'
 
 interface Bead {
   cx    : number

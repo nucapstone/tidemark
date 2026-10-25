@@ -1,6 +1,6 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { PALETTE, type PaletteName, swatch } from '../shared/palette.ts'
+import { PALETTE, type PaletteName, swatch } from '../shared/identity/palette.ts'
 import * as tokens                           from './tokens.ts'
 
 /**

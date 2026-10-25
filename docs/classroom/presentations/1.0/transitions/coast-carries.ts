@@ -4,8 +4,8 @@
  * slide 2 filling in outward from the coast, and then slide 2's NOAA marks
  * dropping onto its map one after another.
  */
-import * as svg                                        from '../../../../.vitepress/lib/shared/svg.ts'
-import { cubicInOut, sineInOut }                       from '../../../../.vitepress/lib/shared/timing.ts'
+import * as svg                                        from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import { cubicInOut, sineInOut } from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import { ACTIVE }                                      from '../../stage/gauges.ts'
 import { H, W }                                        from '../../stage/schemas.ts'
 import { opacityOf, uid }                              from '../../stage/svg.ts'

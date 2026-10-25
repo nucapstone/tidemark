@@ -3,12 +3,12 @@ import { notFoundPageData }                    from 'vitepress/dist/client/share
 import { describe, expect, it, vi }            from 'vitest'
 
 import { Previews, fontPreloads, siteHead } from '../../lib/config/head.ts'
-import { PALETTE }                          from '../../lib/shared/palette.ts'
+import { PALETTE }                          from '../../lib/shared/identity/palette.ts'
 import { Cards, TOUCH_ICON }                from '../../lib/shared/preview/cards.ts'
 import { PREVIEW }                          from '../../lib/shared/preview/schemas.ts'
 import { SITE_TITLE }                       from '../../lib/shared/site/constants.ts'
 import { SECTIONS }                         from '../../lib/shared/site/registries.ts'
-import { KIT }                              from '../common/preview.ts'
+import { KIT }                              from '../common/preview/preview.ts'
 
 const { description, homepage } = KIT.facts
 const OPENING                   = 'The catalog’s opening words.'

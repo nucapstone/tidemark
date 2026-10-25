@@ -266,8 +266,7 @@ def talk(data: Store) -> Talk:
 
     for path in (
         talk.folder / "index.html",
-        talk.root / Talk.package / "vite.config.ts",
-        talk.vite
+        talk.configuration, talk.vite
     ):
         path.parent.mkdir(exist_ok=True, parents=True)
         path.write_text(f"{path.name}\n", encoding="utf-8")

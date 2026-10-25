@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { lengthMark } from '../../lib/markdown/length.ts'
 import { lettered }   from '../../lib/shared/drawing/letters.ts'
 import * as paint     from '../../lib/shared/drawing/paint.ts'
-import * as markup    from '../common/markup.ts'
-import { renderer }   from '../common/renderer.ts'
+import * as markup    from '../common/harness/markup.ts'
+import { renderer }   from '../common/site/renderer.ts'
 
 const md = await renderer(lengthMark)
 

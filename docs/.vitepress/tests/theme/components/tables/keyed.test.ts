@@ -3,10 +3,10 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 import { h }                      from 'vue'
 
-import { JOINS, TOLD }    from '../../../../lib/shared/holdings.ts'
+import { JOINS, TOLD }    from '../../../../lib/shared/data/holdings.ts'
 import { JOINED }         from '../../../../lib/shared/tables/drawings.ts'
 import { DataKey }        from '../../../../theme/components/tables/keyed.ts'
-import { pointing, test } from '../../../common/mounting.ts'
+import { pointing, test } from '../../../common/harness/mounting.ts'
 
 /**
  * The key on the page itself, where a press anywhere reaches the window,

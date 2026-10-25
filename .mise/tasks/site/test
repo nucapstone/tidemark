@@ -3,4 +3,4 @@
 #MISE description = "Run the site suite with `vitest`, forwarding any further arguments"
 #MISE dir         = "docs"
 
-node_modules/.bin/vitest run --config .vitepress/vitest.config.ts "$@"
+node_modules/.bin/vitest run --config .vitepress/config/vitest.config.ts "$@"

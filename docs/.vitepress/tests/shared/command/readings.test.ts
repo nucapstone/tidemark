@@ -4,7 +4,7 @@ import { STEPS }         from '../../../lib/shared/analysis/graph.ts'
 import * as commands     from '../../../lib/shared/command/commands.ts'
 import * as readings     from '../../../lib/shared/command/readings.ts'
 import { ANYTIME }       from '../../../lib/shared/command/sentences.ts'
-import * as gauges       from '../../../lib/shared/gauges/stations.ts'
+import * as gauges       from '../../../lib/shared/gauges/map/stations.ts'
 
 const OPTIONS = commands.SUBCOMMANDS.flatMap(subcommand => subcommand.options)
 

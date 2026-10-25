@@ -2,7 +2,7 @@
 import { describe, expect, vi } from 'vitest'
 
 import { Microphone } from '../../../../../classroom/presentations/corner/microphone.ts'
-import { test }       from '../../../common/audio.ts'
+import { test }       from '../../../common/presentations/audio.ts'
 
 /**
  * A microphone the viewer has allowed, read once a frame for each of `frames`.

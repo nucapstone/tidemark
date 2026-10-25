@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import * as sound from '../../../../../classroom/presentations/sound/sound.ts'
-import { test }   from '../../../common/audio.ts'
+import { test }   from '../../../common/presentations/audio.ts'
 
 describe('the page’s sound', () => {
   it('plays nothing where the page can make no sound', async () => {

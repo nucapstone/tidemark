@@ -3,11 +3,11 @@ import path from 'node:path'
 
 import type { Font as Loaded } from 'satori'
 
+import * as svg                            from '../drawing/svg.ts'
 import { FACES, type Kind }                from '../identity/faces.ts'
-import { EMBLEMS, type EmblemPath }        from '../palette.ts'
+import { EMBLEMS, type EmblemPath }        from '../identity/palette.ts'
 import { type ProjectFacts, projectFacts } from '../site/manifest.ts'
 import { fontsDir, repoRoot }              from '../site/paths.ts'
-import * as svg                            from '../svg.ts'
 import { Typeface }                        from './type.ts'
 
 /**

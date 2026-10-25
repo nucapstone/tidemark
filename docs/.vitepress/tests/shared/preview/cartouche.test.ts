@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { cartouche }            from '../../../lib/shared/preview/cartouche.ts'
 import { PREVIEW }              from '../../../lib/shared/preview/schemas.ts'
-import * as markup              from '../../common/markup.ts'
-import { KIT, setting, worded } from '../../common/preview.ts'
+import * as markup              from '../../common/harness/markup.ts'
+import { KIT, setting, worded } from '../../common/preview/preview.ts'
 
 const SPEC = PREVIEW.chart
 

@@ -1,9 +1,9 @@
 import { type VNode, defineComponent, h, shallowRef } from 'vue'
 
-import { CODES, type Code }               from '../../../lib/shared/holdings.ts'
+import { CODES, type Code }               from '../../../lib/shared/data/holdings.ts'
+import { Reach }                          from '../../controls/reaching.ts'
 import { Stack }                          from '../../controls/stack.ts'
 import { WORDS, aroundTable, everyValue } from '../../controls/values.ts'
-import { Reach }                          from '../../reaching.ts'
 
 /**
  * Every code gathered by what it says of a reading, the groups in the order of

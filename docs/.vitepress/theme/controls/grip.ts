@@ -1,6 +1,6 @@
 import { type Ref, ref } from 'vue'
 
-import { clamp } from '../../lib/shared/svg.ts'
+import { clamp } from '../../lib/shared/drawing/svg.ts'
 
 /**
  * What a grip reads its value from and holds it to. `fromPointer` reads the

@@ -5,8 +5,8 @@ import { h, nextTick }      from 'vue'
 
 import * as catalog       from '../../../../lib/shared/catalog/catalog.ts'
 import { StationCatalog } from '../../../../theme/components/catalog/catalog.ts'
-import { placed }         from '../../../common/catalog.ts'
-import { test }           from '../../../common/mounting.ts'
+import { placed }         from '../../../common/catalog/catalog.ts'
+import { test }           from '../../../common/harness/mounting.ts'
 
 const GAUGE = catalog.ALONG[3]!
 

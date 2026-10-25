@@ -4,9 +4,9 @@
  */
 import { bisectRight } from 'd3-array'
 
+import { clamp, lerp }          from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import { cubicOut, smoothstep } from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import * as pass                from '../../../../.vitepress/lib/shared/heights/pass.ts'
-import { clamp, lerp }          from '../../../../.vitepress/lib/shared/svg.ts'
-import { cubicOut, smoothstep } from '../../../../.vitepress/lib/shared/timing.ts'
 import type { Scene }           from '../../beats/scene.ts'
 import { opacityTo }            from '../../stage/svg.ts'
 import { COUNT }                from '../../stage/type.ts'

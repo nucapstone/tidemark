@@ -4,9 +4,9 @@ import { markdownRules }                  from '../../lib/markdown/rules.ts'
 import { SWATCH_MARK }                    from '../../lib/markdown/swatch.ts'
 import { LENGTH_ORDER, lettered, tinted } from '../../lib/shared/drawing/letters.ts'
 import { PLATE_MARK }                     from '../../lib/shared/drawing/paint.ts'
-import * as markup                        from '../common/markup.ts'
-import { markdownOf }                     from '../common/pages.ts'
-import { renderer }                       from '../common/renderer.ts'
+import * as markup                        from '../common/harness/markup.ts'
+import { markdownOf }                     from '../common/site/pages.ts'
+import { renderer }                       from '../common/site/renderer.ts'
 
 const site = await renderer(markdownRules)
 

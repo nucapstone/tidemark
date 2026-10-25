@@ -5,8 +5,8 @@ import type { Slide }      from '../../../../../classroom/presentations/beats/sc
 import { Deck, type Talk } from '../../../../../classroom/presentations/deck/deck.ts'
 import * as sound          from '../../../../../classroom/presentations/sound/sound.ts'
 import { run, type Take }  from '../../../../../classroom/presentations/transition/transition.ts'
-import { test }            from '../../../common/audio.ts'
-import { holding }         from '../../../common/mounting.ts'
+import { holding }         from '../../../common/harness/mounting.ts'
+import { test }            from '../../../common/presentations/audio.ts'
 
 const unseen = vi.hoisted(() => () => ({
   closing  : 0,

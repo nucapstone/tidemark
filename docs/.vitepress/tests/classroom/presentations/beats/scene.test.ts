@@ -2,8 +2,8 @@
 import { describe, expect } from 'vitest'
 
 import { Scene, type Slide } from '../../../../../classroom/presentations/beats/scene.ts'
-import { after, holding }    from '../../../common/mounting.ts'
-import { test }              from '../../../common/stage.ts'
+import { after, holding }    from '../../../common/harness/mounting.ts'
+import { test }              from '../../../common/presentations/stage.ts'
 
 /**
  * How many times each of a scene's ticks has run, by what it reads.

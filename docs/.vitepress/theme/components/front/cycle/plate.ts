@@ -7,7 +7,7 @@ import type { Named }          from '../../../../lib/shared/front/cycle/plate.ts
 import { type Place, placeOf } from '../../../../lib/shared/schedule/schedule.ts'
 import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
 import { drawn, markKey }      from '../../../controls/key.ts'
-import { reaching, touching }  from '../../../reaching.ts'
+import { reaching, touching }  from '../../../controls/reaching.ts'
 
 /**
  * What tells the widget of a place a reader points at or holds with the
