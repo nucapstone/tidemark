@@ -1,6 +1,6 @@
-import { readFileSync }          from 'node:fs'
-import { matchesGlob, relative } from 'node:path'
-import { fileURLToPath }         from 'node:url'
+import { globSync, readFileSync } from 'node:fs'
+import { matchesGlob, relative }  from 'node:path'
+import { fileURLToPath }          from 'node:url'
 
 import { compile, optimize } from '@tailwindcss/node'
 import { expect, it }        from 'vitest'
@@ -25,13 +25,14 @@ it('leaves the page’s base styles to VitePress, taking no preflight of Tailwin
 })
 
 it('holds every module Tailwind reads, and no other, to the classes Tailwind knows', () => {
-  const folder = fileURLToPath(new URL('../../../', import.meta.url))
-  const read   = [...SITE.matchAll(/^@source '([^']+)'/gmu)]
+  const folder  = fileURLToPath(new URL('../../../', import.meta.url))
+  const modules = globSync('**/*.{ts,vue}', { cwd: folder })
+  const read    = [...SITE.matchAll(/^@source '([^']+)'/gmu)]
     .map(([, module]) => relative(folder, fileURLToPath(new URL(module!, SHEET))))
-  const linted = lint.overrides
+  const linted  = lint.overrides
     .filter(({ rules }) => rules['better-tailwindcss/no-unknown-classes'][0] === 'error')
     .flatMap(override => override.files)
-  expect(linted.map(pattern => read.filter(module => matchesGlob(module, pattern))))
+  expect(linted.map(pattern => modules.filter(module => matchesGlob(module, pattern))))
     .toStrictEqual(read.map(module => [module]))
 })
 

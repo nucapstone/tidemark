@@ -52,6 +52,15 @@ const TRACKED = execFileSync(
 const above = (folder: string): string[] => folder === '.' ? [] : [dirname(folder), ...above(dirname(folder))]
 
 /**
+ * Each of `files` sitting in a folder that also holds a folder with a file
+ * anywhere beneath it.
+ */
+const beside = (files: string[]): string[] => {
+  const holding = new Set(files.flatMap(file => above(dirname(file))))
+  return files.filter(file => holding.has(dirname(file)))
+}
+
+/**
  * What the legacy layer for `entry` makes of the sheet `code` at `id`.
  */
 const laid = (code: string, id: string, entry?: string): unknown =>
@@ -127,9 +136,12 @@ describe('where the files sit', () => {
     expect([sheets.length > 20, mixed]).toStrictEqual([true, []])
   })
 
+  it('finds a file beside a folder whose files all sit folders deeper', () => {
+    expect(beside(['.vitepress/a/b/c/d.ts', '.vitepress/a/e.ts'])).toStrictEqual(['.vitepress/a/e.ts'])
+  })
+
   it('keeps every file in the folder of its feature but those the tree declares beside a folder', () => {
-    const holding  = new Set(TRACKED.flatMap(file => above(dirname(file))))
-    const loose    = TRACKED.filter(file => holding.has(dirname(file)))
+    const loose    = beside(TRACKED)
     const declared = Object.keys(LOOSE)
     const strays   = loose.filter(file => !declared.some(pattern => matchesGlob(file, pattern)))
     const stale    = declared.filter(pattern => !loose.some(file => matchesGlob(file, pattern)))

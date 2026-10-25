@@ -10,6 +10,14 @@ from pytest_subprocess import FakeProcess
 from tidemark.docs.talks import Talk
 
 
+def test_a_build_hands_vite_the_configuration_the_package_holds():
+    """
+    Asserts that the Vite configuration a build names is a file the
+    repository holds.
+    """
+    assert Talk(name="1.0").configuration.is_file()
+
+
 def test_a_build_runs_vite_over_the_talk_into_its_build(fp: FakeProcess, talk: Talk):
     """
     Asserts that a build runs Vite from `docs/` over the talk's folder
