@@ -637,7 +637,7 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     cited: Text
     """
-    The color a study's citation mark takes while the pointer rests on it.
+    The color a citation mark takes while the pointer rests on it.
     """
 
     deep: Text
@@ -1301,7 +1301,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 "ube": Color(
                     hex     = "#8a80cb",
                     purpose = "The violet below the lead, a chart series, the sensor's "
-                    "height in every drawing, and a cited study on every page"
+                    "height in every drawing, and a citation on every page"
                 )
             },
             labels = {

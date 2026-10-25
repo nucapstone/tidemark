@@ -2,7 +2,7 @@
  * A transition between two slides on the stage: the veil it draws on, and the
  * run that plays it with its sound.
  */
-import { clamp, node } from '../../../.vitepress/lib/shared/svg.ts'
+import { clamp, node } from '../../../.vitepress/lib/shared/drawing/svg.ts'
 import * as loop       from '../beats/loop.ts'
 import * as sound      from '../sound/sound.ts'
 import { VIEW_BOX }    from '../stage/schemas.ts'

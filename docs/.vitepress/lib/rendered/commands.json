@@ -51,23 +51,40 @@
             "name": "tidemark cite",
 
             "summary":
-                "Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.",
+                "Prints the footnote definition citing each study or data product named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out for its kind. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.",
 
-            "task"  : null,
-            "usage" : "tidemark cite KEYS...",
+            "usage": "tidemark cite [OPTIONS] [ARGS...]",
 
-            "options": [{
-                "accepts"    : "Text, any number of times",
-                "default"    : null,
-                "flag"       : false,
-                "help"       : "The key of each study to cite, such as `lichtman2025`.",
-                "left"       : "Required",
-                "name"       : "KEYS",
-                "positional" : true,
-                "required"   : true,
-                "choices"    : [],
-                "readings"   : {}
-            }]
+            "options": [
+                {
+                    "accepts"    : "Text, any number of times",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The key of each entry to cite, such as `lichtman2025`, or to check under `--check`.",
+                    "left"       : "Optional",
+                    "name"       : "KEYS",
+                    "positional" : true,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Asks the DOI resolver for the citation of each entry carrying a DOI, every one or those named, prints each field an entry reads differently and each DOI the resolver refuses, and exits 1 where anything differs.",
+                    "left"       : "Off",
+                    "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+
+            "task": {"forwards": true, "name": "docs:cite"}
         },
         {
             "name"    : "tidemark clean",
@@ -213,7 +230,7 @@
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "The most requests to PO.DAAC's OPeNDAP service or AVISO's DAP2 service in flight at once, which is one for each pass a file lacks where none is given.",
+                        "The most requests of each file to PO.DAAC's OPeNDAP service or AVISO's DAP2 service in flight at once, which is one for each pass the file lacks where none is given.",
                     "left"       : "Optional",
                     "name"       : "--threads",
                     "positional" : false,
@@ -226,7 +243,7 @@
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "The one Level 2 file to fetch, or none for the file the settings name and then the Unsmoothed file, whose samples take their corrections from the Expert parts beside them.",
+                        "The one Level 2 file to fetch, or none for the file the settings name beside the Unsmoothed file, whose samples take their corrections from the Expert parts beside them.",
                     "left"       : "Optional",
                     "name"       : "--variant",
                     "positional" : false,

@@ -1,7 +1,7 @@
 import { of }            from './paint.ts'
 import * as schemas      from './schemas.ts'
 import { SEA, type Sea } from '../front/strip/schemas.ts'
-import * as svg          from '../svg.ts'
+import * as svg          from './svg.ts'
 
 const bend = (...controls: readonly svg.Point[]): svg.Point[] =>
   svg.range(0, 1, 0.1).map(t => {

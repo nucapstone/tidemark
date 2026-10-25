@@ -5,25 +5,30 @@ NetCDF the way PO.DAAC's archive serves one, `revisit`, one pass kept
 in two cycles, and `Archive`, `Search`, and `Service`, which stand in
 for `earthaccess.download`, `earthaccess.search_data`, and a session on
 PO.DAAC's OPeNDAP service, so a test exercises the real listing, requesting,
-cutting, and reading paths offline. It also writes `ledger`, the rows of the
-ledger a fetch closes each file on, keeps a pass through `parted` as a fetch
-does, and writes a part again under its name holding other bytes through
-`rewritten`.
+cutting, and reading paths offline. It also writes `ledger`, the rows of
+the ledger a fetch closes each file on, and `aviso_path`, the path AVISO's
+catalog gives a Level 3 pass's file, fetches the passes one file lacks
+through `fetched` as `tidemark fetch swot` fetches every file's from the
+plan `plan_of` builds, keeps a pass through `parted` as a fetch does, and
+writes a part again under its name holding other bytes through `rewritten`.
 """
-from collections.abc import Iterable
-from common.services import Answered
-from datetime        import datetime, timedelta
-from functools       import cache
-from netCDF4         import Dataset as File
-from numpy           import arange, array, nan
-from pathlib         import Path
-from re              import findall
-from xarray          import DataArray, DataTree, Dataset, open_datatree
+from collections.abc    import Iterable, Iterator, Sequence
+from common.services    import Answered
+from concurrent.futures import Executor
+from datetime           import datetime, timedelta
+from functools          import cache
+from netCDF4            import Dataset as File
+from numpy              import arange, array, nan
+from pathlib            import Path
+from re                 import findall
+from xarray             import DataArray, DataTree, Dataset, open_datatree
 
+from tidemark.cli.plans       import Planned
 from tidemark.geodesy.sphere  import Position
 from tidemark.pipeline.config import Level, Variant
+from tidemark.swot.aviso      import AvisoPass
 from tidemark.swot.frames     import Held, SampleSchema, TrackSchema
-from tidemark.swot.schemas    import Granule, Parts, Reach, Subset
+from tidemark.swot.schemas    import Granule, Named, Parts, Reach, Subset
 
 BAR_HARBOR = Position(44.392193, -68.20428)
 FLAGS      = {
@@ -219,6 +224,16 @@ def around() -> Subset:
     )
 
 
+def aviso_path(cycle: int, number: int, stream: str = "forward") -> str:
+    """
+    Spells the path the catalog gives a pass's file.
+    """
+    return (
+        f"{AvisoPass.folder}/{stream}/cycle_{cycle:03d}/SWOT_L3_LR_SSH_Unsmoothed_"
+        f"{cycle:03d}_{number:03d}_20260628T223205_20260628T232250_v3.0.nc"
+    )
+
+
 def described(tree: DataTree) -> bytes:
     """
     Writes the DMR PO.DAAC's OPeNDAP service answers for the pass `tree`
@@ -285,6 +300,31 @@ def encoding() -> dict[str, dict[str, object]]:
     }
 
 
+def fetched(
+    cores   : Executor,
+    parts   : Parts,
+    passes  : Sequence[Named],
+    *,
+    threads : int | None = None
+) -> Iterator[tuple[Named, BaseException | None]]:
+    """
+    Fetches `passes` into the directory of `parts` through `Planned.landed`,
+    as `tidemark fetch swot` fetches the passes each file lacks, `threads`
+    requests at once or one for each pass, settling each part on `cores`.
+
+    Yields:
+        Each pass beside `None` once its part sits in the directory, or
+        beside the error that stopped it.
+    """
+    return (
+        (found, error)
+        for _, found, error in Planned.landed(
+            cores,
+            [plan_of(parts, passes, threads=threads)]
+        )
+    )
+
+
 def kin(granule: Granule, variant: Variant) -> Granule:
     """
     Reads the granule of the same pass as `granule` in the file `variant`
@@ -323,44 +363,6 @@ def ledger(
             f"samples {samples} sample"
         ]
     )
-
-
-def listed(
-    *passes      : int,
-    cycle_number : int     = 29,
-    served       : bool    = False,
-    variant      : Variant = Variant.EXPERT
-) -> list[Granule]:
-    """
-    Reads one granule per pass number in `passes` of the file `variant`
-    names as the listing returns it, each naming an address on the OPeNDAP
-    service where `served` is set.
-    """
-    return [
-        Granule.model_validate(
-            result(
-                cycle_number = cycle_number,
-                pass_number  = number,
-                served       = served,
-                variant      = variant
-            )
-        )
-        for number in passes
-    ]
-
-
-def numbered(stem: str) -> dict[str, object]:
-    """
-    Reads the file, the cycle, and the pass out of a SWOT file's stem, which
-    names them after the product, as the keywords `whole` takes them.
-    """
-    _, _, _, _, variant, cycle, number, *_ = stem.split("_")
-
-    return {
-        "cycle_number" : int(cycle),
-        "pass_number"  : int(number),
-        "variant"      : Variant(variant)
-    }
 
 
 @cache
@@ -493,9 +495,47 @@ def packed(
         )
 
 
+def listed(
+    *passes      : int,
+    cycle_number : int     = 29,
+    served       : bool    = False,
+    variant      : Variant = Variant.EXPERT
+) -> list[Granule]:
+    """
+    Reads one granule per pass number in `passes` of the file `variant`
+    names as the listing returns it, each naming an address on the OPeNDAP
+    service where `served` is set.
+    """
+    return [
+        Granule.model_validate(
+            result(
+                cycle_number = cycle_number,
+                pass_number  = number,
+                served       = served,
+                variant      = variant
+            )
+        )
+        for number in passes
+    ]
+
+
+def numbered(stem: str) -> dict[str, object]:
+    """
+    Reads the file, the cycle, and the pass out of a SWOT file's stem, which
+    names them after the product, as the keywords `whole` takes them.
+    """
+    _, _, _, _, variant, cycle, number, *_ = stem.split("_")
+
+    return {
+        "cycle_number" : int(cycle),
+        "pass_number"  : int(number),
+        "variant"      : Variant(variant)
+    }
+
+
 def parted(granule: Granule, subset: Subset) -> Path:
     """
-    Downloads, cuts, and keeps one pass in turn, as `Subset.fetched` does
+    Downloads, cuts, and keeps one pass in turn, as `Planned.landed` does
     for each pass across its pools, downloading into a `.partial` directory
     inside the fetch's own.
 
@@ -506,6 +546,78 @@ def parted(granule: Granule, subset: Subset) -> Path:
     scratch.mkdir(exist_ok=True)
 
     return subset.keep(granule, subset.cut(granule, subset.whole(granule, scratch)))
+
+
+def plan_of(
+    parts   : Parts,
+    passes  : Sequence[Named],
+    *,
+    threads : int | None = None
+) -> Planned:
+    """
+    Builds the plan of a fetch of the file `parts` keeps lacking `passes`,
+    every one of them listed, needing no login of its own, and requested
+    `threads` at once, or one for each pass.
+    """
+    return Planned(
+        absent  = list(passes),
+        listing = passes,
+        login   = None,
+        subset  = parts,
+        threads = threads
+    )
+
+
+@cache
+def served(
+    constraint : str,
+    stem       : str,
+    suffix     : str,
+    *,
+    clipped    : bool,
+    remote     : bool,
+    short      : bool
+) -> bytes:
+    """
+    Reads the whole pass `packed` builds for `stem` and answers its DMR, or
+    what `constraint` names as `requested` reads it, where `suffix` is `dmr`
+    or `dap.nc4`, once per process for each request, and the answer carries
+    the pass's global attributes at its root, as the service's does. The
+    pass is written far from every gauge where `remote` is set, its answer
+    is bytes no NetCDF reader opens where `short` is set, and it answers one
+    line fewer than the constraint names where `clipped` is set.
+
+    Returns:
+        The body the service would answer with.
+    """
+    with (
+        Parts.lock,
+        open_datatree(
+            packed(**numbered(stem), remote=remote, started=STARTED),
+            decode_times   = False,
+            engine         = "netcdf4",
+            mask_and_scale = False
+        ) as stored
+    ):
+        if suffix == "dmr":
+            return described(stored)
+        if short:
+            return b"not a NetCDF file"
+
+        shared, names, cells = requested(constraint, clipped=clipped)
+
+        answer = DataTree.from_dict(
+            {
+                group or "/": stored[group or "/"].dataset[chosen].isel(
+                    cells.get(group, shared.get(group, {})),
+                    missing_dims = "ignore"
+                ).load()
+                for group, chosen in names.items()
+            }
+        )
+        answer.attrs = stored.attrs
+
+        return bytes(answer.to_netcdf(engine="netcdf4"))
 
 
 def requested(constraint: str, *, clipped: bool) -> tuple[
@@ -638,58 +750,6 @@ def result(
             }
         }
     }
-
-
-@cache
-def served(
-    constraint : str,
-    stem       : str,
-    suffix     : str,
-    *,
-    clipped    : bool,
-    remote     : bool,
-    short      : bool
-) -> bytes:
-    """
-    Reads the whole pass `packed` builds for `stem` and answers its DMR, or
-    what `constraint` names as `requested` reads it, where `suffix` is `dmr`
-    or `dap.nc4`, once per process for each request, and the answer carries
-    the pass's global attributes at its root, as the service's does. The
-    pass is written far from every gauge where `remote` is set, its answer
-    is bytes no NetCDF reader opens where `short` is set, and it answers one
-    line fewer than the constraint names where `clipped` is set.
-
-    Returns:
-        The body the service would answer with.
-    """
-    with (
-        Parts.lock,
-        open_datatree(
-            packed(**numbered(stem), remote=remote, started=STARTED),
-            decode_times   = False,
-            engine         = "netcdf4",
-            mask_and_scale = False
-        ) as stored
-    ):
-        if suffix == "dmr":
-            return described(stored)
-        if short:
-            return b"not a NetCDF file"
-
-        shared, names, cells = requested(constraint, clipped=clipped)
-
-        answer = DataTree.from_dict(
-            {
-                group or "/": stored[group or "/"].dataset[chosen].isel(
-                    cells.get(group, shared.get(group, {})),
-                    missing_dims = "ignore"
-                ).load()
-                for group, chosen in names.items()
-            }
-        )
-        answer.attrs = stored.attrs
-
-        return bytes(answer.to_netcdf(engine="netcdf4"))
 
 
 def revisit():

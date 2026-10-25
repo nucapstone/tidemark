@@ -8,7 +8,7 @@ if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
   format=github
   reporter=--custom-formatter=docs/node_modules/@csstools/stylelint-formatter-github/index.mjs
 fi
-baseline=docs/.vitepress/stylelint-suppressions.json
+baseline=docs/.vitepress/config/stylelint-suppressions.json
 held=.cache/stylelint/base-suppressions.json
 sheets='docs/.vitepress/{lib,theme}/**/*.css'
 
@@ -21,7 +21,7 @@ fi
 export NODE_OPTIONS="--disable-warning=ExperimentalWarning"
 
 docs/node_modules/.bin/oxlint \
-  --config docs/.vitepress/.oxlintrc.json \
+  --config docs/.vitepress/config/.oxlintrc.json \
   --format "$format" \
   "$@" \
   docs/.vitepress \
@@ -30,12 +30,12 @@ docs/node_modules/.bin/oxlint \
 mkdir -p "${held%/*}"
 git show "$base:$baseline" > "$held" 2> /dev/null || cp "$baseline" "$held"
 docs/node_modules/.bin/stylelint \
-  --config docs/.vitepress/.stylelintrc.json \
+  --config docs/.vitepress/config/.stylelintrc.json \
   "$reporter" \
   --suppress-location "$held" \
   "$sheets"
 docs/node_modules/.bin/stylelint \
-  --config docs/.vitepress/.stylelintrc.json \
+  --config docs/.vitepress/config/.stylelintrc.json \
   "$reporter" \
   --suppress \
   --suppress-location "$baseline" \

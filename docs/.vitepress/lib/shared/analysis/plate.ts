@@ -2,7 +2,7 @@ import { type Route, routed } from './routes.ts'
 import type { Graph }         from './schemas.ts'
 import * as analysis          from './graph.ts'
 import * as recorder          from '../drawing/recorder.ts'
-import * as svg               from '../svg.ts'
+import * as svg               from '../drawing/svg.ts'
 
 export const OVER = 'tm-dag-over'
 export const WASH = 'tm-dag-wash'

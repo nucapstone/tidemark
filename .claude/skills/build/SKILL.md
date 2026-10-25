@@ -289,7 +289,7 @@ After a round applies its findings, the build checks only what the round touched
    - A file a test reads as data (*`advice.toml`, `.mise/config.toml`, a page `docs:render` writes, the label registry*) runs each module `grep -rl <path> tests` names
    - A touch to `tests/conftest.py` or `tests/common/` runs the whole suite
    - A touch to a folder's own `tests/<folder>/conftest.py` runs every module in that folder
-   - A file under `docs/.vitepress/` runs the test file sharing its name under `docs/.vitepress/tests/` through `mise run site:test -- <name>`, which Vitest takes as a filter on the path, so `lib/shared/palette.ts` runs `tests/shared/palette.test.ts` alone
+   - A file under `docs/.vitepress/` runs the test file sharing its name under `docs/.vitepress/tests/` through `mise run site:test -- <name>`, which Vitest takes as a filter on the path, so `lib/shared/identity/palette.ts` runs `tests/shared/identity/palette.test.ts` alone
 
 4. Compare the collected names with `mise collect | comm -23 .cache/build/$issue.tests -`, where each line printed is a test the round removed, and restore any the round did not mean to remove before it reports, since `prose format` can move an undecorated test to an earlier position in its file, and an edit that cuts out a span of the file around that position removes the test with it while every check stays green
 

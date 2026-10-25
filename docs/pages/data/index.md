@@ -10,9 +10,9 @@ The table below names each kind of data the project keeps, the side of the compa
 
 | **Data** | **Side** | **How a Clone Holds It** |
 |---|---|---|
-| [The station catalog](stations.md) | Gauge | *Ships with the clone in `src/tidemark/gauges/`, rebuilt by [`mise run data:catalog`](../reproduce/tasks.md#data), and [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) compares it with the NERACOOS ERDDAP, NOAA CO-OPS, and the Hohonu dashboard* |
-| [Each gauge's series](series.md) | Gauge | *Fetched into `data/gauges/` from the NERACOOS ERDDAP and NOAA CO-OPS by [`mise run data:fetch:gauges`](../reproduce/tasks.md#data)* |
-| [The SWOT passes](swot.md) | Satellite | *Fetched into `data/swot/` from PO.DAAC by [`mise run data:fetch:swot`](../reproduce/tasks.md#data), with a free NASA Earthdata login, which [`mise run data:login:earthdata`](../reproduce/tasks.md#data) saves, and from AVISO by [`mise run data:fetch:swot l3`](../reproduce/tasks.md#data), with a free AVISO+ login, which [`mise run data:login:aviso`](../reproduce/tasks.md#data) saves* |
+| [The station catalog](stations.md) | Gauge | *Ships with the clone in `src/tidemark/gauges/`, rebuilt by [`mise run data:catalog`](../reproduce/tasks.md#data), and [`mise run data:catalog -- --check`](../reproduce/tasks.md#data) compares it with the NERACOOS ERDDAP[^gmri2026], NOAA CO-OPS[^coops2026], and the Hohonu dashboard[^hohonu2026]* |
+| [Each gauge's series](series.md) | Gauge | *Fetched into `data/gauges/` from the NERACOOS ERDDAP[^gmri2026] and NOAA CO-OPS[^coops2026] by [`mise run data:fetch:gauges`](../reproduce/tasks.md#data)* |
+| [The SWOT passes](swot.md) | Satellite | *Fetched into `data/swot/` from PO.DAAC[^swot2025] by [`mise run data:fetch:swot`](../reproduce/tasks.md#data), with a free NASA Earthdata login, which [`mise run data:login:earthdata`](../reproduce/tasks.md#data) saves, and from AVISO[^aviso2024] by [`mise run data:fetch:swot l3`](../reproduce/tasks.md#data), with a free AVISO+ login, which [`mise run data:login:aviso`](../reproduce/tasks.md#data) saves* |
 | [The pass schedule](../methods/schedule.md) | Satellite | *Ships with the clone in `src/tidemark/swot/` as tables computed from the SWOT passes a fetch keeps, rebuilt by [`mise run data:schedule`](../reproduce/tasks.md#data), and [`mise run data:schedule -- --check`](../reproduce/tasks.md#data) compares them with a rebuild* |
 
 <!-- /tidemark-holdings -->
@@ -54,3 +54,13 @@ A fetch reads the newest release carrying its tar through `gh` and seeds what `d
 [The Service Records](records.md) closes the section on the record each service answers in, for a reader adding a source.
 
 Each kind of data brings an error of its own into the comparison, and [Studies](../studies/index.md) sets out how other teams have measured and worked around each place one can enter.
+
+[^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>. These research findings were informed in part by data provided by the Northeastern Regional Association of Coastal Ocean Observing Systems (NERACOOS) and accessed through NERACOOS's ERDDAP. NERACOOS is a component of the U.S. Integrated Ocean Observing System.
+
+[^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API." <https://api.tidesandcurrents.noaa.gov/api/prod/>.
+
+[^hohonu2026]: Hohonu 2026. "Hohonu Dashboard." <https://dashboard.hohonu.io/>.
+
+[^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.
+
+[^aviso2024]: AVISO/DUACS 2024. "SWOT Level-3 SSH Unsmoothed." Version 3. *CNES*. <https://doi.org/10.24400/527896/A01-2024.003>. "The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project." CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>, and Tidemark modified it, keeping only the lines and the pixels of each pass within reach of a gauge and the variables its tables read.

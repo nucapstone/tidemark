@@ -1,4 +1,4 @@
-import type { PaletteName } from '../palette.ts'
+import type { PaletteName } from '../identity/palette.ts'
 
 /**
  * A subcommand a reader reaches for at any time rather than at one of the

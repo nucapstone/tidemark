@@ -1,0 +1,372 @@
+/* The sheet a talk's utilities are built from: the site's own, whose layers, theme, shapes, and
+   utilities it takes whole, beside the stage's. The stage is the site at the one magnification
+   `--tk-zoom` sets, so every size on it is a declared step times that zoom, and every color is a
+   palette color, a role, or the paint slot the drawings' sheet sets on `tr`. */
+@import '../../../../.vitepress/theme/tailwind/site.css';
+@import '../corner/corner.css';
+@import '../1.0/talk/talk.css';
+
+@source '../../';
+
+@layer base {
+  :root {
+    color-scheme : light;
+
+    @variant dark { color-scheme: dark; }
+  }
+
+  body {
+    margin     : 0;
+    background : var(--tm-page);
+    color      : var(--tm-ink);
+  }
+
+  /* Every word on a slide is filled in its color, which a utility or a length's letter sets. */
+  .tk-slide text { fill: currentColor; }
+}
+
+/* A declared type size, stroke, or space at the stage's zoom. */
+@utility stage-text-* { font-size: calc(--value(--text-*) * var(--tk-zoom)); }
+
+@utility stage-stroke-* { stroke-width: calc(--value(--stroke-width-*) * var(--tk-zoom)); }
+
+/* The window the talk plays in: the stage on the page's ground, as large as the window holds it at
+   sixteen by nine. */
+@utility tk-deck {
+  display     : grid;
+  place-items : center;
+  width       : 100vw;
+  height      : 100vh;
+  overflow    : hidden;
+  background  : var(--tm-page);
+  cursor      : pointer;
+  user-select : none;
+}
+
+@utility tk-frame {
+  position     : relative;
+  width        : min(100vw, 100vh * 16 / 9);
+  aspect-ratio : 16 / 9;
+  overflow     : hidden;
+  isolation    : isolate;
+  background   : var(--tm-page);
+
+  & > svg.tk-slide,
+  & .tk-layer > svg.tk-slide {
+    position : absolute;
+    inset    : 0;
+    display  : block;
+    width    : 100%;
+    height   : 100%;
+  }
+}
+
+@utility tk-layer {
+  position   : absolute;
+  inset      : 0;
+  background : var(--tm-page);
+}
+
+/* What a transition draws on, over the whole stage. */
+@utility tk-veil {
+  position       : absolute;
+  inset          : 0;
+  z-index        : 5;
+  width          : 100%;
+  height         : 100%;
+  pointer-events : none;
+}
+
+/* A slide: its words in Literata, set in its ink, the color every word's fill follows, and the
+   site's marks a size up for a stage seen across a room. */
+@utility tk-slide {
+  overflow    : hidden;
+  color       : var(--tm-ink);
+  font-family : var(--vp-font-family-base);
+
+  & .tr-coast { @apply stroke-1.15; }
+
+  & .tr-pass-ring { @apply stroke-1.75; }
+
+  & .tr-gap {
+    @apply stroke-1.6;
+    stroke-dasharray: 3 3.5;
+  }
+
+  & .tr-track {
+    @apply stroke-1.5;
+    stroke-dasharray : 3 9;
+    stroke-opacity   : 0.45;
+  }
+}
+
+/* The type every slide sets at the site's declared steps: labels in the mono face's capitals,
+   tracked as the site tracks its caps, small words and the lede in Literata, titles and numbers in
+   Young Serif, and a length's letter in the site's math face, its operators upright. */
+@utility tk-label {
+  @apply stage-text-11 text-quiet;
+  font-family    : var(--vp-font-family-mono);
+  font-weight    : 500;
+  letter-spacing : 0.1em;
+  line-height    : 1;
+  text-transform : uppercase;
+}
+
+@utility tk-label-ink { @apply tk-label text-ink; }
+
+@utility tk-small {
+  @apply stage-text-12 text-quiet;
+  font-weight : 400;
+  line-height : 1;
+}
+
+@utility tk-mono {
+  @apply stage-text-12;
+  font-family          : var(--vp-font-family-mono);
+  font-variant-numeric : tabular-nums;
+  font-weight          : 500;
+  line-height          : 1;
+}
+
+@utility tk-lede {
+  @apply stage-text-14 text-quiet;
+  font-style  : italic;
+  font-weight : 400;
+  line-height : 1;
+}
+
+@utility tk-display-face {
+  font-family          : var(--tm-font-display);
+  font-variant-numeric : lining-nums tabular-nums;
+  font-weight          : 400;
+  line-height          : 1;
+}
+
+@utility tk-title-s { @apply stage-text-20 tk-display-face; }
+
+@utility tk-title { @apply stage-text-27 tk-display-face; }
+
+@utility tk-math-face {
+  font-family : var(--tm-font-math), var(--vp-font-family-base);
+  font-style  : italic;
+  font-weight : 400;
+  line-height : 1;
+}
+
+@utility tk-math { @apply stage-text-20 tk-math-face; }
+
+@utility tk-math-l { @apply stage-text-24 tk-math-face; }
+
+@utility tk-op {
+  font-family : var(--vp-font-family-base);
+  font-style  : normal;
+}
+
+@utility tk-mid { text-anchor: middle; }
+
+@utility tk-end { text-anchor: end; }
+
+/* Words over a drawing keep a rim of what lies under them, the sea on a chart and the ground
+   elsewhere. */
+@utility tk-halo {
+  @apply stage-stroke-3;
+  paint-order     : stroke;
+  stroke          : var(--tm-page);
+  stroke-linejoin : round;
+}
+
+@utility tk-on-chart {
+  @apply tk-halo;
+  stroke: var(--tk-sea);
+}
+
+/* Words in the color of a slot or of a ground the stage sets: the water's blue, z's ube, and the gold
+   a gap and a doubt are named in. */
+@utility tk-is-water { color: var(--tr-trace); }
+
+@utility tk-is-z { color: var(--tr-solve); }
+
+@utility tk-is-gold { color: var(--tk-gold); }
+
+/* The stage's own grounds, each a palette color, a role, or a mix of two palette colors: the sea a
+   map lays its coast on, the land, the shore's line, the gold, and the title's colors. */
+@utility tk-stage {
+  --tk-sea   : light-dark(
+    color-mix(in oklab, var(--tm-ground-lift) 81%, var(--tm-toronto-pale)),
+    color-mix(in srgb, var(--tm-dark) 80%, var(--tm-toronto))
+  );
+  --tk-land  : var(--tm-page);
+  --tk-shore : light-dark(
+    var(--tm-cashmere-ink),
+    color-mix(in oklab, var(--tm-cashmere-ink) 90%, var(--tm-ground-lift))
+  );
+  --tk-gold  : light-dark(color-mix(in srgb, var(--tm-dark-sink) 54%, var(--tm-eureka)), var(--tm-eureka));
+
+  /* The title the site draws, its letters in the scheme's ink and its monogram, horizon, and dashes
+     in Toronto Pale under the dark scheme, as the favicon's monogram takes it there, and in the
+     file's own colors under the light one. */
+  --tk-title-g : light-dark(var(--tm-toronto-pale), var(--tm-ink));
+  --tk-title-h : light-dark(var(--tm-toronto), var(--tm-toronto-pale));
+  --tk-title-m : light-dark(var(--tm-toronto), var(--tm-toronto-pale));
+  --tk-title-r : light-dark(var(--tm-toronto), var(--tm-toronto-pale));
+  --tk-title-w : light-dark(var(--tm-toronto-haze), var(--tm-ink));
+}
+
+/* The coast on the site's plate: the toned sea and the land on the ground. */
+@utility tk-sea { fill: var(--tk-sea); }
+
+@utility tk-land { fill: var(--tk-land); }
+
+/* A card, on the raised ground with a hairline edge. */
+@utility tk-card {
+  @apply stage-stroke-0.75;
+  fill   : var(--tm-raised);
+  stroke : var(--tm-rule);
+}
+
+/* The alpha ramp a fade into the ground runs through, its color the ground's, only its opacity
+   counting. */
+@utility tk-fade-stop { stop-color: var(--tm-page); }
+
+/* A mask's ramp in white, since a mask reads only how bright each stop is, never its color. */
+@utility tk-white-stop { stop-color: #fff; }
+
+/* The plate behind words over a busy map: the ground at a little under half, so the map still
+   shows through. */
+@utility tk-backing {
+  fill         : var(--tm-page);
+  fill-opacity : 0.42;
+}
+
+/* The gold chip that marks a drawing schematic, its words dark on the gold. */
+@utility tk-tag-pill { fill: var(--tm-eureka); }
+
+@utility tk-tag-words {
+  @apply tk-label;
+  fill           : var(--tm-dark);
+  font-size      : 18px;
+  letter-spacing : 0.08em;
+}
+
+/* The chips: the button pill, the menu chip's tint and ring, and the speaker's stamp, each on the same
+   pill. */
+@utility tk-chip-words { @apply tk-label; }
+
+@utility tk-lower { text-transform: none; }
+
+@utility tk-chip-button {
+  & rect {
+    @apply stage-stroke-1;
+    fill   : var(--tm-raised);
+    stroke : var(--tm-rule);
+  }
+
+  & .tk-chip-words { fill: var(--tm-link); }
+
+  & .tk-chip-icon { fill: var(--tm-ink); }
+}
+
+/* The speaker's stamp on an opaque ground a ring passes under, its words a little wider tracked. */
+@utility tk-chip-stamp {
+  & rect {
+    @apply stage-stroke-1.5;
+    fill   : var(--tm-page);
+    stroke : var(--tm-cashmere-text);
+  }
+
+  & .tk-chip-words {
+    fill           : var(--tm-cashmere-text);
+    letter-spacing : 0.14em;
+  }
+}
+
+@utility tk-chip-tint {
+  & rect {
+    @apply stage-stroke-1;
+    fill   : color-mix(in srgb, var(--hue) 14%, var(--tm-raised));
+    stroke : color-mix(in srgb, var(--hue) 45%, transparent);
+  }
+
+  & .tk-chip-words {
+    fill: light-dark(color-mix(in oklch, var(--hue) 62%, var(--tm-dark-sink)), var(--hue));
+  }
+
+  & .tk-chip-icon { fill: var(--hue); }
+}
+
+/* Beats: a part waits hidden until its beat, fading, rising, or growing in, drawing along its
+   length, or dimming once a later beat sets it back, each on the site's fill and travel durations
+   along its glide, and at once where a slide is set at a beat rather than stepped to it. */
+@utility tk-bt {
+  transition :
+    opacity var(--tm-time-fill) var(--tm-glide),
+    transform var(--tm-time-travel) var(--tm-glide);
+
+  :where(.tk-instant) & { transition: none; }
+}
+
+@utility tk-bt-fade { &:not(.on) { opacity: 0; } }
+
+@utility tk-bt-rise {
+  transform-box: fill-box;
+
+  &:not(.on) {
+    opacity   : 0;
+    transform : translateY(calc(var(--tm-space-12) * var(--tk-zoom)));
+  }
+}
+
+@utility tk-bt-grow {
+  transform-box    : fill-box;
+  transform-origin : center;
+
+  &:not(.on) {
+    opacity   : 0;
+    transform : scale(0.4);
+  }
+}
+
+/* A part drawn along its length takes its own transition over `tk-bt`'s, which the sheet writes
+   later at the same specificity. */
+@utility tk-bt-draw {
+  stroke-dasharray  : 1;
+  stroke-dashoffset : 1;
+
+  &.tk-bt { transition: stroke-dashoffset var(--tm-time-miss) var(--tm-glide); }
+
+  &.on { stroke-dashoffset: 0; }
+
+  :where(.tk-instant) &.tk-bt { transition: none; }
+}
+
+@utility tk-bt-dim { &.on { opacity: 0.2; } }
+
+/* A card waiting under the first and sliding out from beneath it, by `--tk-under-x` and
+   `--tk-under-y`. */
+@utility tk-bt-unstack {
+  &:not(.on) {
+    opacity   : 0;
+    transform : translate(var(--tk-under-x), var(--tk-under-y));
+  }
+}
+
+/* A ring blooming as the craft crosses its gauge. */
+@utility tk-bloom {
+  opacity          : 0;
+  transform        : scale(0.5);
+  transform-box    : fill-box;
+  transform-origin : center;
+  transition       :
+    opacity var(--tm-time-settle) var(--tm-glide),
+    transform var(--tm-time-travel) var(--tm-glide);
+
+  &.on {
+    opacity   : 1;
+    transform : none;
+  }
+
+  :where(.tk-instant) & { transition: none; }
+}
+
+/* The drawing that holds what every slide draws from, out of the page's flow. */
+@utility tk-defs { position: absolute; }

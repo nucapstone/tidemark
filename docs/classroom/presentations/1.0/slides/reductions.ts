@@ -3,8 +3,8 @@
  * helpers, and the moment each sample a beat takes away goes, with the pace
  * every motion of the slide keeps.
  */
+import { clamp } from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import * as pass from '../../../../.vitepress/lib/shared/heights/pass.ts'
-import { clamp } from '../../../../.vitepress/lib/shared/svg.ts'
 
 /**
  * One beat's reduction of the pass: its settings, the samples within reach,

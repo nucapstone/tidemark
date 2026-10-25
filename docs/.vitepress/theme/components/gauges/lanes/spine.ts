@@ -4,8 +4,8 @@ import { LANED }         from '../../../../lib/shared/gauges/lanes/icons.ts'
 import type { Stop }     from '../../../../lib/shared/gauges/lanes/route.ts'
 import { askable }       from '../../../../lib/shared/gauges/lanes/situation.ts'
 import * as steps        from '../../../../lib/shared/gauges/lanes/steps.ts'
-import { inline }        from '../../../inline.ts'
-import { glyph, iconed } from '../glyph.ts'
+import { inline }        from '../../../controls/inline.ts'
+import { glyph, iconed } from './glyph.ts'
 import type { Reading }  from './reading.ts'
 
 /**

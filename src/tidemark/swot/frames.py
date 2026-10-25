@@ -648,7 +648,7 @@ class CrossingSchema(PassSchema):
 
 class CycleSchema(TableSchema):
     """
-    The cycles table, one row for each cycle of the 21-day orbit from the
+    The cycles table, one row for each cycle of the 21-day orbit, from the
     first the fetch kept a pass from to the last, naming the instant the
     cycle began.
     """

@@ -3,12 +3,12 @@ import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
 import { describe, expect }                      from 'vitest'
 import { h }                                     from 'vue'
 
+import { DURATIONS }              from '../../../../../lib/shared/drawing/timing.ts'
 import { contrast }               from '../../../../../lib/shared/identity/color.ts'
+import * as palette               from '../../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }                from '../../../../../lib/shared/identity/schemas.ts'
-import * as palette               from '../../../../../lib/shared/palette.ts'
-import { DURATIONS }              from '../../../../../lib/shared/timing.ts'
 import { Palette }                from '../../../../../theme/components/identity/palette/palette.ts'
-import { asking, resizing, test } from '../../../../common/mounting.ts'
+import { asking, resizing, test } from '../../../../common/harness/mounting.ts'
 
 /**
  * How wide the page lays the bar out.

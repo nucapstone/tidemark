@@ -567,7 +567,8 @@ class CoopsSeries(Series):
     """
 
     credit: ClassVar[Credit] = Credit(
-        cut = (
+        cited = ("coops2026",),
+        cut   = (
             "This tar holds the water levels Tidemark's fetch kept for each NOAA "
             "station, a month to a file on the station datum, beside the verified "
             "monthly means the station records, as `tidemark fetch gauges` requested "
@@ -903,7 +904,8 @@ class ErddapSeries(Series):
     """
 
     credit: ClassVar[Credit] = Credit(
-        cut = (
+        cited = ("gmri2026", "usgs1994"),
+        cut   = (
             "This tar holds the water levels Tidemark's fetch kept for each gauge "
             "the NERACOOS ERDDAP serves, in the ranges `tidemark fetch gauges` "
             "requested from it."

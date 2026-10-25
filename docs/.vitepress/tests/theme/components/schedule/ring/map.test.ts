@@ -6,8 +6,8 @@ import { NETWORK }       from '../../../../../lib/shared/schedule/network.ts'
 import { PLATE }         from '../../../../../lib/shared/schedule/ring.ts'
 import * as schedule     from '../../../../../lib/shared/schedule/schedule.ts'
 import { Menu }          from '../../../../../theme/controls/menu.ts'
-import { clicked, test } from '../../../../common/mounting.ts'
-import { START, ringed } from '../../../../common/ring.ts'
+import { clicked, test } from '../../../../common/harness/mounting.ts'
+import { START, ringed } from '../../../../common/schedule/ring.ts'
 
 const GAPPED   = schedule.PLACES.find(place => place.sides.some(side => !schedule.covering(side)))!
 const PORTLAND = schedule.placeOf('NWLON_8418150')

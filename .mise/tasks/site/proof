@@ -13,7 +13,7 @@ import { declaredIn }                 from "./.vitepress/tests/common/sheet/decl
 import { Sheet }                      from "./.vitepress/tests/common/sheet/sheet.ts"
 import {
   HIGHLIGHTED, elementsIn, figured, marksIn, nested, styledIn, stylesIn
-} from "./.vitepress/tests/common/markup.ts"
+} from "./.vitepress/tests/common/harness/markup.ts"
 
 const under = (suffix) => globSync(`**/*${suffix}`, { absolute: true, cwd: ".vitepress/dist" })
   .map((file) => readFileSync(file, "utf8"))

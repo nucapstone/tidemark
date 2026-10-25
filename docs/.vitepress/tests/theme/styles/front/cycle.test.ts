@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { Sheet }   from '../../../common/sheet/sheet.ts'
-import { WRITTEN } from '../../../common/sheet/written.ts'
+import { Sheet }            from '../../../common/sheet/sheet.ts'
+import { WRITTEN, sheetAt } from '../../../common/sheet/written.ts'
 
-const CYCLE  = Sheet.read(WRITTEN.find(sheet => sheet.name === 'front/cycle.css')!.css)
+const CYCLE  = sheetAt('front/cycle.css')
 const LINES  = '--tm-cycle-lines'
 const SHEETS = Sheet.read(WRITTEN.map(sheet => sheet.css).join('\n'))
 /**

@@ -124,14 +124,14 @@ Each SWOT file keeps every pass within 50 km of a gauge, the default `reach_m` a
 
 ### The Credits
 
-Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, naming the source, how the fetch cut its files, who produced them, the citation where the source publishes one, and each passage of the source's terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
+Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, naming the source, how the fetch cut its files, who produced them, the citation of each entry in `docs/references.bib` citing what it holds, and each passage of the source's terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
 
 | **Tar** | **Terms Read At** | **Credited As** |
 |---|---|---|
 | `coops.tar.zst` | *The NOAA CO-OPS disclaimers page* | NOS's request for attribution, beside CO-OPS's caution on preliminary readings |
 | `erddap.tar.zst` | *The license each NERACOOS gauge dataset declares* | Free use and redistribution, not for legal use |
 | `geoid.tar.zst` | *PROJ's README for the grids it converted from NOAA's* | Public domain, produced by NGS |
-| `gnss.tar.zst` | *NGL's home page* | The citation NGL requests for its data products |
+| `gnss.tar.zst` | *NGL's home page* | The citation NGL requests for its data products, quoted from its terms |
 | `swot-expert.tar.zst`, `swot-unsmoothed.tar.zst` | *NASA's data use policy* | CC0 with the product's citation and DOI |
 | `swot-l3-unsmoothed.tar.zst` | *The AVISO License* | The four items §3.1 requires, beside §3.2 quoted unmodified |
 

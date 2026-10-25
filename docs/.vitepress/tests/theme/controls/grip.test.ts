@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 import { h, ref }           from 'vue'
 
 import { Grip, type Start } from '../../../theme/controls/grip.ts'
-import { test }             from '../../common/mounting.ts'
+import { test }             from '../../common/harness/mounting.ts'
 
 /**
  * A grip holding `from` between 0 and 100 in steps of 5, its slider inside

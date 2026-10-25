@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import { CITED_AFTER, citeMark } from '../../lib/markdown/citing.ts'
-import { renderer }              from '../common/renderer.ts'
+import { CAPTION, CITED_AFTER, captionMark, citeMark } from '../../lib/markdown/citing.ts'
+import { marker }                                       from '../../lib/markdown/tokens.ts'
+import { renderer }                                     from '../common/site/renderer.ts'
 
-const md = await renderer(citeMark)
+const md = await renderer(citeMark, captionMark)
+
+/**
+ * A caption as `docs:render` writes it beneath the drawing `drawing`, listing
+ * each source `keys` names under the short name `Source <key>`.
+ */
+const captioned = (drawing: string, ...keys: string[]): string =>
+  `${marker(`${CAPTION}${drawing}`)} -->\n\nData from\n\n${keys.map(key => `- [^${key}] Source ${key}\n`).join('')}`
+  + `\n${marker(`${CAPTION}${drawing}`, true)} -->\n\n`
 
 const cited = (source: string): string[] => {
   const refs = md.parse(source, {})
@@ -68,5 +77,36 @@ describe('naming the anchor a note takes', () => {
 
   it('escapes a label that would otherwise end the attribute it names', () => {
     expect(md.render('One[^a"b].\n\n[^a"b]: A.\n')).toContain('<li id="footnote-a&quot;b" class="footnote-item">')
+  })
+})
+
+describe('the line of sources beneath a drawing', () => {
+  const page = `${captioned('map', 'a', 'b')}A claim[^a].\n\n[^a]: A.\n[^b]: B.\n`
+
+  it('sets the label over the list, each source its number ahead of its name', () => {
+    expect(md.render(page)).toContain([
+      '<div class="tm-caption">\n<p class="tm-caps tm-caption-label">Data from</p>\n<ul class="tm-caps tm-caption-list">\n',
+      '<li class="tm-caption-source"><sup class="footnote-ref"><a aria-label="Source 1" href="#footnote-a">1</a>',
+      '<a class="footnote-anchor" id="footnote-ref-a"></a></sup><span class="tm-caption-name">Source a</span></li>\n'
+    ].join(''))
+  })
+
+  it('closes the line before the closing marker, so the line moves with its drawing whole', () => {
+    expect(md.render(page)).toContain(`</ul>\n</div>\n${marker(`${CAPTION}map`, true)} -->`)
+  })
+
+  it('writes a listed source bare and the same entry cited in the prose in brackets, under one number', () => {
+    const html = md.render(page)
+    expect(html).toContain('<a aria-label="Source 2" href="#footnote-b">2</a>')
+    expect(html).toContain('<a href="#footnote-a">[1]</a>')
+  })
+
+  it('sets every caption a page carries', () => {
+    expect(md.render(`${captioned('map', 'a')}${captioned('cycle', 'b')}[^a]: A.\n[^b]: B.\n`).match(/<div class="tm-caption">/gu))
+      .toHaveLength(2)
+  })
+
+  it('leaves a list outside a caption as the page wrote it', () => {
+    expect(md.render('- [^a] A\n\n[^a]: A.\n')).toContain('<li><sup class="footnote-ref"><a href="#footnote-a">[1]</a>')
   })
 })

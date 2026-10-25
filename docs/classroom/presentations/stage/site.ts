@@ -4,13 +4,13 @@
  * the module that draws it on the site.
  */
 import { craft as swot }                     from '../../../.vitepress/lib/shared/drawing/marks.ts'
+import { distance, inserted, node, polygon } from '../../../.vitepress/lib/shared/drawing/svg.ts'
+import type { Box, Point }                   from '../../../.vitepress/lib/shared/drawing/svg.ts'
 import { ringAt }                            from '../../../.vitepress/lib/shared/front/cycle/marks.ts'
 import { Plate }                             from '../../../.vitepress/lib/shared/front/cycle/plate.ts'
 import { type Fitting, SETTLING }            from '../../../.vitepress/lib/shared/front/cycle/schemas.ts'
 import { FILTER }                            from '../../../.vitepress/lib/shared/schedule/network.ts'
 import * as schedule                         from '../../../.vitepress/lib/shared/schedule/schedule.ts'
-import { distance, inserted, node, polygon } from '../../../.vitepress/lib/shared/svg.ts'
-import type { Box, Point }                   from '../../../.vitepress/lib/shared/svg.ts'
 import { GAUGES, type Located }              from './gauges.ts'
 import { bearing, pointed, share }           from './svg.ts'
 

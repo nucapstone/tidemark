@@ -3,8 +3,8 @@
  * gather into six blocks that fly to slide 7's grid and open into its cards,
  * and the other five then slide in under the first, the one slide 7 opens on.
  */
-import * as svg                                  from '../../../../.vitepress/lib/shared/svg.ts'
-import { cubicInOut }                            from '../../../../.vitepress/lib/shared/timing.ts'
+import * as svg                                  from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import { cubicInOut }                            from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import * as schemas                              from '../../stage/schemas.ts'
 import { opacityOf, uid }                        from '../../stage/svg.ts'
 import { cutOut, lengthsOf }                     from '../../transition/geometry.ts'

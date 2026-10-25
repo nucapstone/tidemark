@@ -5,8 +5,8 @@ import { h, nextTick }      from 'vue'
 
 import * as catalog       from '../../../../lib/shared/catalog/catalog.ts'
 import { StationCatalog } from '../../../../theme/components/catalog/catalog.ts'
-import { placed }         from '../../../common/catalog.ts'
-import { test }           from '../../../common/mounting.ts'
+import { placed }         from '../../../common/catalog/catalog.ts'
+import { test }           from '../../../common/harness/mounting.ts'
 
 const GAUGE = catalog.ALONG[3]!
 
@@ -16,7 +16,7 @@ describe('a page opened at a gauge', () => {
     { said: '',                               search: '?gauge=no-gauge'  },
     { said: '',                               search: ''                 }
   ])('reads out “$said” for an address reading $search', async ({ said, search }) => {
-    window.history.replaceState(null, '', `/data/stations${search}#the-columns`)
+    window.history.replaceState(null, '', `/data/stations${search}#the-station-table`)
     const figure = placed()
     await nextTick()
     expect(figure.findAll('.tm-catalog-card .visually-hidden').map(line => line.text())).toStrictEqual([said])

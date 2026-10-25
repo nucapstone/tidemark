@@ -27,7 +27,7 @@ from requests.exceptions   import ChunkedEncodingError
 from resource              import RLIMIT_NOFILE, getrlimit, setrlimit
 from tenacity              import Retrying, retry, retry_if_exception, retry_if_exception_type, stop_after_attempt
 from tenacity              import stop_any, wait_fixed
-from threading             import get_ident
+from threading             import active_count, get_ident
 from typing                import Annotated, ClassVar, Literal, Self
 from urllib.parse          import urlsplit
 from xml.etree.ElementTree import ParseError, fromstring
@@ -280,19 +280,21 @@ class Fetched(Retrieved):
         """
         Opens a pool of one thread for each of `requests` requests, so all
         of them are in flight at once, once the process's soft limit on open
-        files fits two for each request and 128 more, raised as far as the
-        hard limit allows where it falls short.
+        files fits two for each request and for each thread already running,
+        and 128 more, raised as far as the hard limit allows where it falls
+        short.
 
-        A request in flight holds a socket and the file it writes, and the
-        rest of a fetch holds fewer than 128, whereas macOS allows a process
-        256 by default.
+        A request in flight holds a socket and the file it writes, a thread
+        already running holds at most one such request of another pool
+        open beside this one, and the rest of a fetch holds fewer than 128,
+        whereas macOS allows a process 256 by default.
 
         Returns:
             The pool, holding one thread at least.
         """
         soft, hard = getrlimit(RLIMIT_NOFILE)
 
-        if soft < (wanted := 2 * requests + 128):
+        if soft < (wanted := 2 * (requests + active_count()) + 128):
             setrlimit(RLIMIT_NOFILE, (min(wanted, hard), hard))
 
         return ThreadPoolExecutor(max(requests, 1))

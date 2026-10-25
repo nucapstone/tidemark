@@ -1,0 +1,324 @@
+.vp-doc :is(h1, h2, h3, h4, h5, h6) {
+  font-family : var(--tm-font-display);
+  font-weight : 400;
+}
+
+/* One card, which the glossary and the map lay alike: a face on the elevated ground under a
+   hairline ring and a lift, a band washed in the card's own hue, and a well its foot sinks into. */
+.tm-card {
+  border-radius : 6px;
+  overflow      : hidden;
+  background    : var(--vp-c-bg-elv);
+  box-shadow    : 0 0 0 1px var(--vp-c-divider), var(--tm-lift);
+}
+
+.tm-card-band { background: color-mix(in srgb, var(--tm-card-hue) 16%, var(--vp-c-bg-elv)); }
+
+.tm-card-well {
+  background : var(--vp-c-bg);
+  box-shadow : inset 0 2px 5px -3px rgb(0 0 0 / 0.5), inset 0 1px 0 0 var(--vp-c-divider);
+}
+
+/* A card seated beside its mark stands in the window over everything else the page lays. */
+.tm-card-seated {
+  position : fixed;
+  z-index  : 100;
+}
+
+/* A card eases in beside its mark and out again rather than appearing whole, rising from the
+   side its mark is on. It moves rather than scales, since its seat is worked out from its size. */
+.tm-card-enter-active,
+.tm-card-leave-active {
+  transition : opacity var(--tm-time-move) var(--tm-glide), translate var(--tm-time-move) var(--tm-glide);
+}
+
+.tm-card-enter-from,
+.tm-card-leave-to {
+  opacity   : 0;
+  translate : 0 -4px;
+
+  &[data-above] { translate: 0 4px; }
+}
+
+/* The bubble every widget over the front page's water stands on, which the cards under The Data, the
+   strip's key, First Soundings, and the team lay alike, meaning the sheer surface under a rounded
+   corner with its content set in from the edge. */
+.tm-bubble {
+  box-sizing    : border-box;
+  padding       : 24px;
+  border-radius : 12px;
+  background    : var(--tm-sheer, var(--vp-c-bg-soft));
+}
+
+/* The small capitals every caption, label, and key name is set in, which the default
+   theme's code label, its copied notice, and the list of sources take as well. */
+.tm-caps,
+.vp-doc [class*='language-'] > span.lang,
+.vp-doc [class*='language-'] > button.copy.copied::before,
+.vp-doc [class*='language-'] > button.copy:hover.copied::before,
+.vp-doc .footnotes::before {
+  font-family    : var(--vp-font-family-mono);
+  font-size      : 0.7rem;
+  letter-spacing : 0.1em;
+  text-transform : uppercase;
+}
+
+/* A stamp, a word in small capitals framed in its own ink, which the front page's inputs, the
+   Station Catalog's held gauge, and the clone's cards each set. */
+.tm-stamp {
+  font           : 500 10.5px/1 var(--vp-font-family-mono);
+  letter-spacing : 0.14em;
+  text-transform : uppercase;
+  color          : var(--tm-cashmere-text);
+  border         : 1.5px solid currentColor;
+  border-radius  : 3px;
+  padding        : 5px 7px 4px;
+}
+
+/* The name keeps the project's own blue in both schemes rather than the lifted one a dark
+   ground would take, wherever a page writes it out in its own prose. */
+.tm-name {
+  font-weight : 600;
+  color       : var(--tm-toronto);
+}
+
+/* A run that reads as one word, such as a measurement and its unit, never breaks across lines. */
+.tm-whole { white-space: nowrap; }
+
+/* A citation, which takes the one hue the site keeps for published research, so a reader
+   can tell a study from a link to another page and from a word the glossary explains. */
+:root {
+  --tm-cite: var(--tm-ube-text);
+
+  /* The faint wash of the citation's hue a source's name sits on beneath a drawing, and the
+     entry a reader jumps to in the list of sources, mixed into the page's ground the way the
+     Station Catalog tints a picked chip. */
+  --tm-cite-wash: color-mix(in oklch, var(--tm-cite) var(--tm-tint-card), var(--tm-page));
+}
+
+.vp-doc {
+  :is(p, li, td) { text-wrap: pretty; }
+
+  /* A table spans the measure rather than shrinking to its longest cell, since the default
+     theme leaves it a block whose columns still size to their content, so two tables on a
+     page line up with each other and with the prose around them. The narrow width puts the
+     default's own block and horizontal scroll back, because a table wider than the screen
+     scrolls inside itself there rather than carrying the whole page sideways. */
+  table {
+    display : table;
+    width   : 100%;
+
+    @media (width < 40rem) {
+      display    : block;
+      overflow-x : auto;
+
+      :is(th, td) { padding-inline: 0.6rem; }
+    }
+  }
+
+  /* A record's table follows its name and the sentence under it, and every one of them sets its
+     first two columns at one width, so the tables line up with each other down the page. */
+  h3:has(> code) + p + table :is(th, td) {
+    @media (width >= 40rem) {
+      &:nth-child(1) { width: 9rem; }
+      &:nth-child(2) { width: 9.5rem; }
+    }
+  }
+
+  /* A hex the palette holds opens on a swatch of its color, ringed in the rule's gray so that
+     a swatch of either ground still stands apart from the ground it sits on, and the swatch
+     stays on the line its digits sit on however narrow the column. */
+  code.tm-swatch { white-space: nowrap; }
+
+  code.tm-swatch::before {
+    content        : '';
+    display        : inline-block;
+    width          : 0.75em;
+    height         : 0.75em;
+    margin-right   : 0.4em;
+    border         : 1px solid var(--tm-rule);
+    border-radius  : 2px;
+    background     : var(--tm-swatch);
+    vertical-align : -0.05em;
+  }
+
+  /* The default theme sets the label beneath the copy button it fades out for, so it moves to
+     the far corner, where it reads as a caption. */
+  [class*='language-'] > span.lang {
+    top    : auto;
+    bottom : 0.5rem;
+    right  : 0.75rem;
+  }
+
+  .footnote-ref a {
+    font-family     : var(--vp-font-family-mono);
+    font-size       : 0.68rem;
+    font-weight     : 500;
+    color           : var(--tm-cite);
+    text-decoration : none;
+    transition      : color var(--tm-time-hover) var(--tm-glide);
+
+    &:hover,
+    &:focus-visible { color: var(--tm-cited); }
+  }
+
+  /* Two studies a page cites one straight after the other take a hair of room between the marks. */
+  .tm-cite-after { margin-left: 0.18em; }
+
+  /* The short rule the list of sources at the foot of a page opens on, which the line of sources
+     beneath a drawing opens on as well. */
+  .footnotes-sep,
+  .tm-caption::before {
+    width      : 4rem;
+    border     : 0;
+    border-top : var(--tm-stroke-2) solid color-mix(in srgb, var(--tm-cite) 55%, transparent);
+  }
+
+  .footnotes-sep { margin: 3rem 0 0; }
+
+  /* The line beneath a drawing built from outside data, naming each source in small capitals on
+     the citation's wash, cornered as a code span is, after the number of its entry in the list
+     at the foot of the page, which a pointer or the focus on it deepens to the wash a band takes.
+     No source wraps between its number and its name. */
+  .tm-caption {
+    margin: var(--tm-space-16) 0 var(--tm-space-24);
+
+    &::before {
+      content : '';
+      display : block;
+    }
+  }
+
+  .tm-caption-label {
+    margin      : var(--tm-space-8) 0 var(--tm-space-2);
+    line-height : var(--tm-leading-1\.55);
+    color       : var(--tm-cite);
+  }
+
+  .tm-caption-list {
+    display     : flex;
+    flex-wrap   : wrap;
+    gap         : var(--tm-space-6) var(--tm-space-16);
+    margin      : var(--tm-space-6) 0 0;
+    padding     : 0;
+    list-style  : none;
+    line-height : var(--tm-leading-1\.55);
+    color       : var(--tm-ink);
+
+    > li { margin: 0; }
+  }
+
+  .tm-caption-source {
+    display     : inline-flex;
+    align-items : baseline;
+    white-space : nowrap;
+
+    .footnote-ref {
+      position       : static;
+      vertical-align : baseline;
+      font-size      : inherit;
+      line-height    : inherit;
+    }
+
+    .footnote-ref a {
+      margin-right         : var(--tm-space-6);
+      font-size            : inherit;
+      font-variant-numeric : tabular-nums;
+
+      &:focus-visible {
+        border-radius  : var(--tm-radius-2);
+        outline        : var(--tm-stroke-2) solid var(--tm-link);
+        outline-offset : var(--tm-space-2);
+      }
+    }
+
+    &:has(.footnote-ref a:is(:hover, :focus-visible)) .tm-caption-name {
+      background: color-mix(in oklch, var(--tm-cite) var(--tm-tint-band), var(--tm-page));
+    }
+  }
+
+  /* A source's name beneath a drawing and each entry in the list of sources share the room the
+     citation's wash takes and the corner a code span has. */
+  .tm-caption-name,
+  .footnote-item {
+    padding       : var(--tm-space-3) var(--tm-space-6);
+    border-radius : var(--tm-radius-4);
+  }
+
+  .tm-caption-name {
+    background : var(--tm-cite-wash);
+    transition : background-color var(--tm-time-hover) var(--tm-glide);
+  }
+
+  .footnotes {
+    font-size : 0.82rem;
+    color     : var(--vp-c-text-2);
+
+    &::before {
+      content : 'Sources cited';
+      display : block;
+      color   : var(--tm-cite);
+      margin  : 0.9rem 0 0.4rem;
+    }
+  }
+
+  .footnotes-list { padding-left: 1.4rem; }
+
+  /* The entry a reader jumps to wears the citation's wash in place of the ring the focus the router
+     moves onto it would draw, and every entry stands on the room the wash takes, set out into the
+     margin, so the jump moves no word. */
+  .footnote-item {
+    margin     : var(--tm-space-1) calc(-1 * var(--tm-space-6));
+    transition : background-color var(--tm-time-fade) var(--tm-glide);
+
+    &:target {
+      outline    : none;
+      background : var(--tm-cite-wash);
+    }
+
+    &::marker {
+      font-family : var(--vp-font-family-mono);
+      font-size   : 0.72rem;
+      color       : var(--tm-cite);
+    }
+
+    p {
+      margin      : 0;
+      line-height : 1.55;
+    }
+
+    :is(cite, em) { font-style: italic; }
+  }
+
+  .footnote-backref {
+    color           : var(--tm-cite);
+    text-decoration : none;
+    margin-left     : 0.25rem;
+  }
+
+  /* The frame is drawn by the page at one width and one radius whatever the crop, so the
+     paper the drawing carries loses its own stroke and its clip loses its corners. */
+  .tr-plate {
+    display       : block;
+    box-sizing    : border-box;
+    margin        : 1.5rem auto;
+    width         : 100%;
+    border        : 1px solid var(--tr-faint);
+    border-radius : 6px;
+    background    : var(--tr-ground);
+    overflow      : hidden;
+
+    > .tr-paper { stroke: none; }
+
+    > clipPath > rect { rx: 0; }
+  }
+
+  /* A number grows about its own center on a phone, where the plate shrinks it past reading. */
+  .tm-pip-face {
+    transform-box    : fill-box;
+    transform-origin : center;
+
+    @media (width < 40rem) { scale: 1.8; }
+  }
+}
+

@@ -1,3 +1,4 @@
+import { TABLES, tablesOn }        from '../shared/data/holdings.ts'
 import type { Opening, Placement } from '../shared/site/content-schemas.ts'
 import { FRONT_PAGE }              from '../shared/site/constants.ts'
 import { sectionPage }             from '../shared/site/routes.ts'
@@ -14,9 +15,10 @@ export const IDENTITY = [
  * Which drawings sit inside which sections of which page, matched on the
  * heading's own words, or over which region, matched on the name its markers
  * carry, so renaming a section or a region moves its drawing or fails the
- * suite. Two drawings in one section follow each other in the order listed.
+ * suite. Two drawings in one section follow each other in the order listed,
+ * and each page setting out a table ends on the plates opening their sections.
  */
-export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
+const DRAWN: Readonly<Record<string, readonly Placement[]>> = {
   [sectionPage('identity', 'index')]     : IDENTITY.map(name => ({ draw: name, region: `identity-${name}` })),
   [sectionPage('methods', 'heights')]    : [{ after: 'Reducing a Pass', draw: 'pass' }],
   [sectionPage('reproduce', 'clone')]    : [{ after: 'Clone and Install', draw: 'install', fence: 'git clone' }],
@@ -51,7 +53,8 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
 
   [sectionPage('methods', 'schedule')]: [
     { draw: 'calendar', region: 'schedule-looks'                       },
-    { draw: 'ring',     region: 'schedule-sides', rests: 'network_map' }
+    { draw: 'ring',     region: 'schedule-sides', rests: 'network_map' },
+    { draw: 'rail',     region: 'tables-schedule'                      }
   ],
 
   [FRONT_PAGE]: [
@@ -61,3 +64,20 @@ export const PLACED: Readonly<Record<string, readonly Placement[]>> = {
     { after: 'The Team',        draw: 'team',            wraps: true            }
   ]
 }
+
+/**
+ * Every page's drawings, each page setting out a table ending on the plate
+ * opening each table's section, matched on the heading the section opens on
+ * as the page writes it, a file's name in code.
+ */
+export const PLACED: Readonly<Record<string, readonly Placement[]>> = Object.fromEntries(
+  [...new Set([...Object.keys(DRAWN), ...TABLES.map(table => table.page)])].map(page => [page, [
+    ...DRAWN[page] ?? [],
+    ...tablesOn(page).map(table => ({
+      after : table.code ? `\`${table.title}\`` : table.title,
+      draw  : 'plate',
+      of    : table.anchor,
+      opens : true
+    }) as const)
+  ]])
+)

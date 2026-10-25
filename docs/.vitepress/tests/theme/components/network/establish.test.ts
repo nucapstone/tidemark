@@ -6,7 +6,7 @@ import { nextTick }               from 'vue'
 import { faceOf }               from '../../../../lib/shared/drawing/schemas.ts'
 import * as network             from '../../../../lib/shared/network/schemas.ts'
 import { EstablishZ }           from '../../../../theme/components/network/establish.ts'
-import { asking, frames, test } from '../../../common/mounting.ts'
+import { asking, frames, test } from '../../../common/harness/mounting.ts'
 
 const CHAIN = network.ORBITED
 const FACE  = faceOf(CHAIN.deck)

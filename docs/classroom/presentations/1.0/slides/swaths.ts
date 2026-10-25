@@ -8,7 +8,7 @@
  * lights up, measured across its half swaths with the gap under its track, and
  * the day and the totals stand in a column at the left.
  */
-import * as svg                             from '../../../../.vitepress/lib/shared/svg.ts'
+import * as svg                             from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import type { Scene, Slide }                from '../../beats/scene.ts'
 import * as gauges                          from '../../stage/gauges.ts'
 import * as schemas                         from '../../stage/schemas.ts'

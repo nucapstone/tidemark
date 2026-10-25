@@ -1,4 +1,4 @@
-import { DAY }                    from '../dates.ts'
+import { DAY }                    from '../common/dates.ts'
 import { type Calendar, SCHEDULE } from './schemas.ts'
 import * as schedule              from './schedule.ts'
 

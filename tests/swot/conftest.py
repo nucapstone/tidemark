@@ -16,10 +16,11 @@ from tidemark.swot.schemas    import Granule, Subset
 @fixture
 def cores() -> Iterator[ThreadPoolExecutor]:
     """
-    Runs the cuts and the reads a case sends on two threads, which serve the
-    same calls a pool of processes does without starting any.
+    Runs the cuts, the writes, and the reads a case sends on two threads,
+    which serve the same calls a pool of processes does without starting
+    any.
     """
-    with ThreadPoolExecutor(2) as pool:
+    with ThreadPoolExecutor(2, thread_name_prefix="cores") as pool:
         yield pool
 
 
@@ -53,5 +54,3 @@ def smoothed(subset: Subset) -> Subset:
     manifest.prepare()
 
     return manifest
-
-

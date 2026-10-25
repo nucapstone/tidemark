@@ -49,21 +49,20 @@ def test_a_figure_cited_to_no_study_is_refused():
         reports.listed
 
 
-def test_each_figure_is_listed_beside_its_citation():
+def test_each_figure_is_listed_beside_its_citation(references: Bibliography):
     """
     Asserts that the goal and every reported figure are listed beside the
     authors, the first surname, and the year the bibliography cites each by.
     """
-    studies = Bibliography.shipped().studies
-    listed  = Reports.shipped().listed
+    listed = Reports.shipped().listed
 
     for figure in [listed["goal"], *listed["reported"]]:
-        study = studies[figure["key"]]
+        study = references.studies[figure["key"]]
         assert (
             figure["authors"],
             figure["surname"],
             figure["year"]
-        ) == (study.authors, study.surnames[0], study.year)
+        ) == (study.authors, study.names[0], study.year)
 
 
 def test_the_goal_is_the_survey_protocol_the_stakeholder_follows():

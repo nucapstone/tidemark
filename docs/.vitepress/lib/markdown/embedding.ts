@@ -26,7 +26,7 @@ export function embedDrawings(md: MarkdownRenderer): void {
   md.renderer.rules.image = (...args) => {
     const [tokens, index] = args
     const token           = tokens[index]!
-    const draw            = FIGURES[drawingOf(token)]
-    return draw ? embedded(draw(), token.content) : asImage(...args)
+    const figure          = FIGURES[drawingOf(token)]
+    return figure ? embedded(figure.draw(), token.content) : asImage(...args)
   }
 }

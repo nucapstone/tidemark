@@ -3,7 +3,7 @@ import * as marks       from './marks.ts'
 import * as paint       from './paint.ts'
 import * as recorder    from './recorder.ts'
 import * as schemas     from './schemas.ts'
-import * as svg         from '../svg.ts'
+import * as svg         from './svg.ts'
 
 type Crop = svg.Box
 

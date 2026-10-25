@@ -4,16 +4,16 @@
  * draws spans that slide's map, slide 6 taking the same dive in from its
  * middle, and slide 5 showing nothing it did not show as the dive began.
  */
+import * as svg                                  from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import { cubicInOut }                            from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import { PASS }                                  from '../../../../.vitepress/lib/shared/heights/pass.ts'
-import * as svg                                  from '../../../../.vitepress/lib/shared/svg.ts'
-import { cubicInOut }                            from '../../../../.vitepress/lib/shared/timing.ts'
 import { BY_STATION, GAUGES }                    from '../../stage/gauges.ts'
 import { across, down, opacityOf }               from '../../stage/svg.ts'
 import * as geometry                             from '../../transition/geometry.ts'
 import { type Mask, type Reading, maskOf, take } from '../../transition/take.ts'
 import type { Moment }                           from '../../transition/transition.ts'
 import { kilometerAt }                           from '../slides/swaths.ts'
-import { DIVE }                                  from '../sounds.ts'
+import { DIVE }                                  from '../talk/sounds.ts'
 
 /**
  * What the transition reads of both slides and draws in the veil: where the

@@ -1,5 +1,5 @@
 import { LANES, type Lanes } from './schemas.ts'
-import { clamp }             from '../../svg.ts'
+import { clamp }             from '../../drawing/svg.ts'
 
 /**
  * The dot's move from one place along the course to another, easing into the

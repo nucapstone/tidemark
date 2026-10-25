@@ -4,7 +4,7 @@ import { describe, expect }        from 'vitest'
 import { type VNode, h, nextTick } from 'vue'
 
 import { FetchLanes }                        from '../../../../../theme/components/gauges/lanes/lanes.ts'
-import { measuring, resizing, seeing, test } from '../../../../common/mounting.ts'
+import { measuring, resizing, seeing, test } from '../../../../common/harness/mounting.ts'
 
 /**
  * The section's own words, a line before its table, the table, and a line

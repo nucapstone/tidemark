@@ -1,6 +1,6 @@
 import type { Directive } from 'vue'
 
-import { coded } from '../../lib/shared/coded.ts'
+import { coded } from '../../lib/shared/common/coded.ts'
 
 /**
  * What an element sets into itself, where `readings` run from the longest form

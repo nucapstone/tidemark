@@ -4,14 +4,24 @@
  */
 import { bisectRight } from 'd3-array'
 
+import { clamp, lerp }          from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import { cubicOut, smoothstep } from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import * as pass                from '../../../../.vitepress/lib/shared/heights/pass.ts'
-import { lerp }                 from '../../../../.vitepress/lib/shared/svg.ts'
-import { cubicOut, smoothstep } from '../../../../.vitepress/lib/shared/timing.ts'
-import * as loop                from '../../beats/loop.ts'
 import type { Scene }           from '../../beats/scene.ts'
 import { opacityTo }            from '../../stage/svg.ts'
 import { COUNT }                from '../../stage/type.ts'
 import { PACE, type State }     from './reductions.ts'
+
+/**
+ * How long a change of words on the readout takes, the old going out and then
+ * the new coming in, in seconds.
+ */
+const SWAP = { in: 0.32, out: 0.16 } as const
+/**
+ * How long after its beat begins the readout stops moving, in seconds: the
+ * latest a sample leaves, a change of words ends, or the height has counted.
+ */
+const SETTLED = Math.max(PACE.clip, PACE.front, PACE.ring, SWAP.in + SWAP.out)
 
 /**
  * The words under the figure on the clipping's beats, naming how many samples
@@ -43,8 +53,8 @@ const metersText = (meters: number): string => `${meters < 0 ? '−' : ''}${Math
 
 /**
  * Writes through `write` a change of words from `then` to `now`, `since`
- * seconds into the beat: the old going out over a sixth of a second and the
- * new coming in over the third after it.
+ * seconds into the beat: the old going out and then the new coming in, as
+ * `SWAP` times them.
  */
 function swap(
   write : (text: string, strength: number) => void,
@@ -52,9 +62,9 @@ function swap(
   then  : string,
   since : number
 ): void {
-  if (since >= 0.48 || now === then) write(now, 1)
-  else if (since < 0.16) write(then, 1 - cubicOut(since / 0.16))
-  else write(now, cubicOut((since - 0.16) / 0.32))
+  if (since >= SWAP.out + SWAP.in || now === then) write(now, 1)
+  else if (since < SWAP.out) write(then, 1 - cubicOut(since / SWAP.out))
+  else write(now, cubicOut((since - SWAP.out) / SWAP.in))
 }
 
 /**
@@ -127,9 +137,9 @@ export function readout(sc: Scene, reductions: readonly State[], x: number, y: n
     : words[beat]!
   sc.tick(s => {
     const beat  = Math.max(0, s.beat)
-    const since = loop.paused() ? 1e6 : s.since(beat)
+    const since = s.p(beat, SETTLED, 0, clamp) * SETTLED
     const said  = figureAt(beat, since)
-    swap(writeFigure, said, beat === 3 ? figureAt(2, 1e6) : said, since)
-    swap(writeLabel, labelAt(beat, since), labelAt(Math.max(0, beat - 1), 1e6), since)
+    swap(writeFigure, said, beat === 3 ? figureAt(2, SETTLED) : said, since)
+    swap(writeLabel, labelAt(beat, since), labelAt(Math.max(0, beat - 1), SETTLED), since)
   })
 }

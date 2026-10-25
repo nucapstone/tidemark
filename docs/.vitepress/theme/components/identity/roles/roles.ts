@@ -1,8 +1,8 @@
 import { type VNode, computed, defineComponent, h, mergeProps, ref } from 'vue'
 
 import { contrast }            from '../../../../lib/shared/identity/color.ts'
+import * as palette            from '../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }             from '../../../../lib/shared/identity/schemas.ts'
-import * as palette            from '../../../../lib/shared/palette.ts'
 import { Choice }              from '../../../controls/choice.ts'
 import { Grip }                from '../../../controls/grip.ts'
 import { written }             from '../../../controls/meter.ts'

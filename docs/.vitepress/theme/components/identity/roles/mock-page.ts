@@ -1,11 +1,11 @@
 import { type VNode, h } from 'vue'
 
-import { contoursAt, inkAt } from '../../../../lib/shared/front/contours.ts'
-import { DEPTHS }            from '../../../../lib/shared/front/schemas.ts'
+import { contoursAt, inkAt } from '../../../../lib/shared/front/contours/contours.ts'
+import { DEPTHS }            from '../../../../lib/shared/front/contours/schemas.ts'
+import * as palette          from '../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }           from '../../../../lib/shared/identity/schemas.ts'
-import * as palette          from '../../../../lib/shared/palette.ts'
 import { SECTIONS }          from '../../../../lib/shared/site/registries.ts'
-import { MARKS }             from '../../../marks.ts'
+import { MARKS }             from '../../layout/marks.ts'
 
 /**
  * How the marker lays itself on a part of the page, behind its words, across

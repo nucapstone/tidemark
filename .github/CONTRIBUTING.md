@@ -167,13 +167,13 @@ When GitHub generates the release notes, it reads a pull request's labels in the
 | `🤿 Suite` | `mise cover` | The test suite passes under coverage, and the project total stays at or above the **95%** that `fail_under` sets in `pyproject.toml`, with the HTML report attached to the run as `python-coverage` |
 | `🗝️ Workflows` | `mise run gha:lint` | zizmor reports no finding in a workflow or in the composite action under `.github/`, each one an annotation on the pull request |
 | `🪚 Build` | `mise build` | VitePress builds every page under `docs/`, failing on a link between pages that leads nowhere |
-| `🧽 Lint` | `mise run site:lint` | Oxlint reports no finding in the site's TypeScript or in the Tailwind classes it sets, and Stylelint reports no problem in the site's stylesheets beyond the baseline `docs/.vitepress/stylelint-suppressions.json` holds where the branch leaves `main`, which shrinks as the sheets do and never grows |
+| `🧽 Lint` | `mise run site:lint` | Oxlint reports no finding in the site's TypeScript or in the Tailwind classes it sets, and Stylelint reports no problem in the site's stylesheets beyond the baseline `docs/.vitepress/config/stylelint-suppressions.json` holds where the branch leaves `main`, which shrinks as the sheets do and never grows |
 | `🚩 Types` | `mise typecheck` | `tsc` reports no type error in the site's TypeScript |
 | `🥽 Vitest` | `mise run site:cover` | The site's suite passes under coverage, which stays at or above **95%** on statements, branches, functions, and lines, with the HTML report attached to the run as `site-coverage` |
 | `🪣 Cruft` | `mise scour` | knip reports no unused file, export, or dependency in the site, and no import cycle |
 | `⛓️ Links` | `mise linkcheck` | Every link, asset, and heading fragment in the built site names a file or a heading the build wrote |
 | `🪟 Served` | `mise proof` | Every mark a page in the built site carries has a rule in the sheet served beside it, that sheet sets the drawings' colors again under the dark class, no query on the reader's color scheme paints a drawing's mark, no page reaches a drawing through an image, a page carries a drawing inside the prose container the sheet sizes it in, and the built utilities and every style a page sets read each length, time, curve, and color from a declared value, a length placing or sizing a box in a style aside |
-| `🪨 Ballast` | `mise weigh` | The built site's JavaScript and CSS stay within the budget `docs/.vitepress/.size-limit.json` sets |
+| `🪨 Ballast` | `mise weigh` | The built site's JavaScript and CSS stay within the budget `docs/.vitepress/config/.size-limit.json` sets |
 | `⚓ All Clear` | | The gate both `🌊 CI` and `🌊 Site` end on, writing that workflow run's summary and failing when any of its rows failed |
 
 After editing `pyproject.toml`, `.mise/config.toml`, or `docs/package.json`, run `mise relock` so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the pull request otherwise. A dependency lands in `pyproject.toml` as a bare name in its alphabetical position, since `uv.lock` carries the resolved version, whereas one lands in `docs/package.json` at an exact version, which `docs/bunfig.toml` sets as Bun's default.
@@ -279,7 +279,7 @@ Against the water level gauges around the Severn Estuary, SWOT's water levels sh
 [^lichtman2025]: Lichtman et al. 2025. "Evaluating Water Levels From the Surface Water and Ocean Topography (SWOT) Mission in a Hyper-Tidal Coastal and Estuarine Environment." *Earth and Space Science* 12(7): e2024EA004104. <https://doi.org/10.1029/2024EA004104>
 ```
 
-A tracked Markdown file carries the marker alone, because `mise run docs:render` writes the definition of every study the file cites from that study's entry. The task writes the definitions at the end of the file in the order the claims first cite each study, which keeps the source reading the way the page does, and the `🦈 Audit` row fails a pull request where a definition has drifted from its entry. A label in the form of a key (*lowercase letters and four digits, with an optional letter after them, such as `lichtman2025`*) must name an entry in `docs/references.bib`, or the task fails, whereas any other label (*`[^note]`*) stays as it is written. An issue, a pull request, or a comment takes the definitions `tidemark cite <key>...` prints, one per key, because GitHub shows a marker with no definition as its bare label.
+A tracked Markdown file carries the marker alone, because `mise run docs:render` writes the definition of every study the file cites from that study's entry. The task writes the definitions at the end of the file in the order the claims first cite each study, which keeps the source reading the way the page does, and the `🦈 Audit` row fails a pull request where a definition has drifted from its entry. A label in the form of a key (*lowercase letters and four digits, with an optional letter after them, such as `lichtman2025`*) must name an entry in `docs/references.bib`, or the task fails, whereas any other label (*`[^note]`*) stays as it is written. An issue, a pull request, or a comment takes the definitions `mise run docs:cite -- <key>...` prints, one per key, because GitHub shows a marker with no definition as its bare label, and `mise run docs:cite -- --check` holds every entry carrying a DOI to the citation the [DOI resolver](https://support.datacite.org/docs/datacite-content-resolver) answers as CSL-JSON, printing each field that differs. It compares a study's title, journal, year, volume, issue, first author, and count of authors, leaving out the pages for the reason step 5 below gives.
 
 The citation takes each part from the study's BibTeX entry:
 
@@ -300,6 +300,39 @@ A study is added to `docs/references.bib` only after someone on the team has rea
 5. Take the page range or article number from the paper itself, since Crossref leaves `pages` out for some journals and gives the article's page count instead of its number for others.
 6. Add an `annote` explaining what the study did, how similar it is to *Tidemark*, and how much it can guide our method.
 7. Add a `priority` marking how strongly the study should shape the method, using the three values the JabRef reference manager defines for that field, `prio1` for high, `prio2` for medium, and `prio3` for low.
+
+### Citing a Data Product
+
+A table, a drawing, or a chart showing data a product supplies cites that product the same way, through a footnote named for its `@dataset` entry in `docs/references.bib`, which `mise run docs:render` defines and `mise run docs:cite` prints as it does a study's. The command panel's list of studies leaves the data products out.
+
+```markdown
+The map below sets every gauge the catalog keeps on a coast cut from the provinces' boundary file Statistics Canada publishes[^statcan2021].
+
+[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>. Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.
+```
+
+The citation takes each part from the product's entry:
+
+| **Part** | **Form** |
+|---|---|
+| Producers | Each organization written whole, joined as a study's authors are |
+| Year | The year, followed by a period |
+| Title | Inside double quotes, followed by a period, as a study's |
+| Version | `Version 3.` where the entry holds a `version` |
+| Publisher | Italics, followed by a period, where the entry holds a `publisher`, the one who publishes a product someone else produces |
+| Link | The DOI, or else the `url`, inside angle brackets as a study's DOI and followed by a period |
+| Notice | The `addendum`, closing the citation, where the entry holds one |
+
+A product is added once a page shows its data:
+
+1. Read the citation of a product carrying a DOI from the resolver as CSL-JSON with `curl -sL -H "Accept: application/vnd.citationstyles.csl+json" https://doi.org/<doi>`, since its BibTeX comes back as `@misc` and drops the version, and take each other product's from the publisher's own page.
+2. Save the entry in its alphabetical place under the key `<name><year>`, built from the first producer's short name (*`statcan2021`, `aviso2024`*).
+3. Keep only the `author`, `title`, `version`, `publisher`, and `year` fields, beside the `doi`, or else the `url` the project reads the product from. Write each producer in a second pair of braces, so its name reads whole (*`{{U.S. Census Bureau}}`*).
+4. Add an `addendum` holding the notice the publisher's license requires, word for word and naming any change the project makes to the data, and none where the terms word no notice, since the citation then carries what the publisher's template sets out.
+5. Add a `shorthand`, the producer and the publisher as a caption shows them (*`AVISO/DUACS, CNES`*).
+6. Add an `annote` saying what the project reads from the product.
+
+A drawing in `FIGURES` names the key of each product it draws as its `cites`, which `mise draw` writes onto the committed file and `mise run docs:render` reads to write the caption beneath each page embedding it, each marker ahead of its `shorthand`. `mise run docs:cite -- --check` compares a product's title, year, and producers, beside its version and publisher wherever the entry and the resolver both hold one, and the `🦈 Audit` row fails a pull request where the station catalog's `operator` column names an operator no product's entry holds among its producers or as its `shorthand`.
 
 ---
 

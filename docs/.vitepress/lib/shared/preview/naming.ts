@@ -1,6 +1,6 @@
 import type { PageData } from 'vitepress'
 
-import { PALETTE, SERIES } from '../palette.ts'
+import { PALETTE, SERIES } from '../identity/palette.ts'
 import { FRONT_PAGE }      from '../site/constants.ts'
 import { SECTIONS }        from '../site/registries.ts'
 import { requireString }   from '../site/require-string.ts'

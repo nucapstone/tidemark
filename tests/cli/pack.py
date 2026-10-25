@@ -13,7 +13,7 @@ from hashlib         import sha256
 from importlib       import import_module
 from pathlib         import Path
 from polars          import col
-from pytest          import MonkeyPatch, fixture, mark
+from pytest          import MonkeyPatch, fixture, mark, param
 from re              import escape, search
 from shutil          import rmtree
 from tarfile         import open as opened
@@ -251,6 +251,34 @@ def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
                .read()
                .decode()
         ) == credit.text
+
+
+@mark.parametrize(
+    ("pack", "cited"),
+    [
+        param(Pack.COOPS, ("coops2026",), id="coops"),
+        param(Pack.ERDDAP, ("gmri2026", "usgs1994"), id="erddap"),
+        param(Pack.GEOID, (), id="geoid"),
+        param(Pack.GNSS, (), id="gnss"),
+        param(Pack.SWOT_EXPERT, ("swot2025",), id="swot-expert"),
+        param(Pack.SWOT_L3_UNSMOOTHED, ("aviso2024",), id="swot-l3-unsmoothed"),
+        param(Pack.SWOT_UNSMOOTHED, ("swot2025",), id="swot-unsmoothed")
+    ]
+)
+def test_each_tar_cites_the_entry_of_each_product_it_holds(
+    catalog : Catalog,
+    cited   : tuple[str, ...],
+    pack    : Pack
+):
+    """
+    Asserts that the credit every record holding a tar's files declares
+    cites the entry in `docs/references.bib` of each product the tar holds,
+    and none for the GEOID18 grid or NGL's table, which the bibliography
+    holds no entry for.
+    """
+    (credit,) = {holder.credit for holder in holders(catalog) if holder.pack is pack}
+
+    assert credit.cited == cited
 
 
 def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store):

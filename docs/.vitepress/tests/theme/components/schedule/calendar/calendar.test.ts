@@ -4,12 +4,12 @@ import { describe, expect, vi } from 'vitest'
 import { h, nextTick }          from 'vue'
 
 import * as calendar           from '../../../../../lib/shared/schedule/calendar.ts'
-import * as dates              from '../../../../../lib/shared/dates.ts'
+import * as dates              from '../../../../../lib/shared/common/dates.ts'
 import * as schedule           from '../../../../../lib/shared/schedule/schedule.ts'
 import { Calendar }            from '../../../../../theme/components/schedule/calendar/calendar.ts'
 import { SpanStrip }         from '../../../../../theme/components/schedule/calendar/strip.ts'
 import { Menu }                from '../../../../../theme/controls/menu.ts'
-import { after, asking, frames, test } from '../../../../common/mounting.ts'
+import { after, asking, frames, test } from '../../../../common/harness/mounting.ts'
 
 const STONINGTON = schedule.PLACES.find(place => place.name.startsWith('Stonington'))!
 

@@ -2,14 +2,14 @@
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
-import * as coast     from '../../../../../lib/shared/gauges/coast.ts'
-import * as gauges    from '../../../../../lib/shared/gauges/stations.ts'
+import * as coast     from '../../../../../lib/shared/gauges/map/coast.ts'
+import * as gauges    from '../../../../../lib/shared/gauges/map/stations.ts'
 import * as network   from '../../../../../lib/shared/schedule/network.ts'
 import * as schedule  from '../../../../../lib/shared/schedule/schedule.ts'
 import { RingChart }  from '../../../../../theme/components/schedule/ring/chart.ts'
 import { networkKey } from '../../../../../theme/components/schedule/ring/network.ts'
-import { test }       from '../../../../common/mounting.ts'
-import { markdownOf } from '../../../../common/pages.ts'
+import { test }       from '../../../../common/harness/mounting.ts'
+import { markdownOf } from '../../../../common/site/pages.ts'
 
 /**
  * Each covered gauge's passes per cycle as the schedule page's table gives

@@ -3,8 +3,8 @@
  * draws in from both ends like a tape running home and swells round into
  * slide 4's goal disk.
  */
-import { type Point, lerp, node }   from '../../../../.vitepress/lib/shared/svg.ts'
-import { cubicInOut }               from '../../../../.vitepress/lib/shared/timing.ts'
+import { type Point, lerp, node }   from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import { cubicInOut }               from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import { opacityOf }                from '../../stage/svg.ts'
 import { lengthsOf, widthOf }       from '../../transition/geometry.ts'
 import { blend, colorOf, copyOf }   from '../../transition/look.ts'

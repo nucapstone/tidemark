@@ -2,10 +2,10 @@ import { type Ref, type VNode, defineComponent, h, onMounted, ref, watch, withKe
 
 import * as plate    from '../../../lib/shared/analysis/plate.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
-import { PAUSES }    from '../../../lib/shared/timing.ts'
-import { Card }      from '../../card.ts'
+import { PAUSES }    from '../../../lib/shared/drawing/timing.ts'
+import { Card }      from '../../controls/card.ts'
 import { markKey }   from '../../controls/key.ts'
-import { reaching }  from '../../reaching.ts'
+import { reaching }  from '../../controls/reaching.ts'
 import { stepCard }  from './card.ts'
 import { Command }   from './command.ts'
 import { Run }       from './run.ts'

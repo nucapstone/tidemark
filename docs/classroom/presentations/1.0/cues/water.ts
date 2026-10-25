@@ -4,7 +4,7 @@
  * it breaks, the bubbles rising in it, and the beads and rivulets it leaves as
  * it drains. Every frame moves what it draws in place.
  */
-import { lerp, node }                      from '../../../../.vitepress/lib/shared/svg.ts'
+import { lerp, node }                      from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import { H, W }                            from '../../stage/schemas.ts'
 import { type Faded, opacityOf, ramp, uid } from '../../stage/svg.ts'
 import { veilIn }                          from '../../transition/transition.ts'

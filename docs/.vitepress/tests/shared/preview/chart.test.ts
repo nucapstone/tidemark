@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { PALETTE }                             from '../../../lib/shared/palette.ts'
+import { PALETTE }                             from '../../../lib/shared/identity/palette.ts'
 import { baseCard }                            from '../../../lib/shared/preview/chart.ts'
 import { fillsIn }                             from '../../../lib/shared/preview/elements.ts'
 import { Plot }                                from '../../../lib/shared/preview/plot.ts'
 import { PREVIEW, TONES }                      from '../../../lib/shared/preview/schemas.ts'
 import title                                   from '../../../lib/rendered/title.json' with { type: 'json' }
 import { TAGLINE }                             from '../../../lib/shared/site/constants.ts'
-import { KIT, decoded, laid, setting, worded } from '../../common/preview.ts'
+import { KIT, decoded, laid, setting, worded } from '../../common/preview/preview.ts'
 
 const SPEC  = PREVIEW.chart
 const CARD  = baseCard(KIT)

@@ -1,14 +1,14 @@
 import type { ElementNode }     from '@vue/compiler-dom'
 import { describe, expect, it } from 'vitest'
 
-import { COASTLINE, kindOf } from '../../../lib/shared/gauges/coast.ts'
-import { sites }             from '../../../lib/shared/gauges/stations.ts'
-import { PALETTE }           from '../../../lib/shared/palette.ts'
+import * as svg              from '../../../lib/shared/drawing/svg.ts'
+import { COASTLINE, kindOf } from '../../../lib/shared/gauges/map/coast.ts'
+import { sites }             from '../../../lib/shared/gauges/map/stations.ts'
+import { PALETTE }           from '../../../lib/shared/identity/palette.ts'
 import { Plot }              from '../../../lib/shared/preview/plot.ts'
 import { PREVIEW }           from '../../../lib/shared/preview/schemas.ts'
-import * as svg              from '../../../lib/shared/svg.ts'
-import * as markup           from '../../common/markup.ts'
-import { type Laid, worded } from '../../common/preview.ts'
+import * as markup           from '../../common/harness/markup.ts'
+import { type Laid, worded } from '../../common/preview/preview.ts'
 
 const SPEC   = PREVIEW.chart
 const PLOT   = new Plot()

@@ -5,11 +5,11 @@ import { describe, expect } from 'vitest'
 import { PLATE }                from '../../../../../lib/shared/schedule/ring.ts'
 import { SCHEDULE }             from '../../../../../lib/shared/schedule/schemas.ts'
 import * as schedule            from '../../../../../lib/shared/schedule/schedule.ts'
-import { DURATIONS }            from '../../../../../lib/shared/timing.ts'
+import { DURATIONS }            from '../../../../../lib/shared/drawing/timing.ts'
 import { RingMap }              from '../../../../../theme/components/schedule/ring/map.ts'
 import { Menu }                 from '../../../../../theme/controls/menu.ts'
-import { after, asking, test }  from '../../../../common/mounting.ts'
-import { glided, ringed, seen } from '../../../../common/ring.ts'
+import { after, asking, test }  from '../../../../common/harness/mounting.ts'
+import { glided, ringed, seen } from '../../../../common/schedule/ring.ts'
 
 const PORTLAND = schedule.placeOf('NWLON_8418150')
 

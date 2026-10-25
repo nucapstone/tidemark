@@ -1,7 +1,7 @@
 import { measurementChain } from '../drawing/drawings.ts'
 import { embedded }         from '../drawing/paint.ts'
 import { faceOf }           from '../drawing/schemas.ts'
-import { scoped }           from '../svg.ts'
+import { scoped }           from '../drawing/svg.ts'
 import * as network         from './schemas.ts'
 
 /**

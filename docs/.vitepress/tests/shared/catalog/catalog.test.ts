@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import * as catalog          from '../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }           from '../../../lib/shared/catalog/schemas.ts'
-import { SITE_OF, STATIONS } from '../../../lib/shared/gauges/stations.ts'
-import { MACHIAS }           from '../../common/catalog.ts'
+import { SITE_OF, STATIONS } from '../../../lib/shared/gauges/map/stations.ts'
+import { MACHIAS }           from '../../common/catalog/catalog.ts'
 
 /**
  * How many of one service's gauges hold a column, written as the count holding

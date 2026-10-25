@@ -6,8 +6,8 @@
  */
 import values from '../../../.vitepress/lib/rendered/values.json' with { type: 'json' }
 
+import * as svg       from '../../../.vitepress/lib/shared/drawing/svg.ts'
 import { WIDGETS }    from '../../../.vitepress/lib/shared/identity/schemas.ts'
-import * as svg       from '../../../.vitepress/lib/shared/svg.ts'
 import type { Scene } from '../beats/scene.ts'
 import * as schemas   from './schemas.ts'
 import { pixels }     from './svg.ts'

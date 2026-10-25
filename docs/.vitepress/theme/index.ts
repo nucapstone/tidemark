@@ -1,15 +1,16 @@
 import './tailwind/site.css'
 
-import type { Theme }      from 'vitepress'
-import DefaultTheme        from 'vitepress/theme-without-fonts'
-import { defineComponent } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import type { Theme }       from 'vitepress'
+import DefaultTheme         from 'vitepress/theme-without-fonts'
+import { defineComponent }  from 'vue'
 
 import 'katex/dist/katex.min.css'
 import 'virtual:tidemark-faces.css'
 import 'virtual:tidemark-recorder.css'
 import 'virtual:tidemark-letters.css'
-import './styles/tokens.css'
-import './styles/page.css'
+import './styles/layout/tokens.css'
+import './styles/layout/page.css'
 import './styles/front/contours.css'
 import './styles/front/hero.css'
 import './styles/front/strip.css'
@@ -17,7 +18,7 @@ import './styles/front/cycle.css'
 import './styles/front/first-soundings.css'
 import './styles/front/inputs.css'
 import './styles/front/team.css'
-import './styles/openings.css'
+import './styles/openings/openings.css'
 import './styles/network/ways.css'
 import './styles/network/anchors.css'
 import './styles/network/establish.css'
@@ -27,8 +28,8 @@ import './styles/gauges/lanes.css'
 import './styles/analysis/graph.css'
 import './styles/analysis/promises.css'
 import './styles/command/line.css'
-import './styles/controls.css'
-import './styles/motion.css'
+import './styles/controls/controls.css'
+import './styles/layout/motion.css'
 import './styles/heights/pass.css'
 import './styles/identity/palette.css'
 import './styles/identity/roles.css'
@@ -39,6 +40,7 @@ import './styles/schedule/ring.css'
 import './styles/schedule/calendar.css'
 import './styles/catalog/catalog.css'
 import './styles/tables/keyed.css'
+import './styles/tables/tables.css'
 import './styles/tables/flags.css'
 import './styles/data/clone.css'
 import './styles/install/terminal.css'
@@ -46,13 +48,29 @@ import './styles/orbit/not-found.css'
 
 import { FIGURE }       from '../lib/config/placements.ts'
 import { GlossaryTerm } from './components/glossary/term.ts'
-import { opening }      from './components/openings.ts'
-import { Layout }       from './layout.ts'
-import { useOctober }   from './season.ts'
+import { Layout }       from './components/layout/layout.ts'
+import { useOctober }   from './components/layout/season.ts'
+import { opening }      from './components/openings/openings.ts'
+
+/**
+ * Moves the document's target to the element the address names. VitePress's
+ * router moves to a link within the page through `history.pushState`, which
+ * leaves `:target` on the element the page opened at, so each move it announces
+ * is replayed as a fragment navigation to the same address, which moves no
+ * history entry, and the entry's state is put back as the router left it. A
+ * move to an address with no fragment is left alone, since replaying it would
+ * reload the page.
+ */
+const retarget = (): void => {
+  if (!location.hash) return
+  const { state } = history
+  location.replace(location.href)
+  history.replaceState(state, '')
+}
 
 const figure = defineComponent({
-  props : { name: { required: true, type: String } },
-  setup : (props, { slots }) => () => opening(props.name, { words: slots.default })
+  props : { name: { required: true, type: String }, of: { default: undefined, type: String } },
+  setup : (props, { slots }) => () => opening(props.name, { of: props.of, words: slots.default })
 })
 
 export default {
@@ -61,6 +79,7 @@ export default {
   enhanceApp : ({ app }) => {
     app.component(GlossaryTerm.name!, GlossaryTerm)
     app.component(FIGURE, figure)
+    useEventListener('hashchange', retarget)
   },
 
   setup: () => {

@@ -27,14 +27,14 @@ def studied() -> Bibliography:
     return Bibliography(
         studies = {
             key: Study(
-                doi      = f"10.1/{key}",
-                journal  = "Water",
-                key      = key,
-                pages    = "2",
-                surnames = [key.title()],
-                title    = "A Study",
-                volume   = "1",
-                year     = "2024"
+                doi     = f"10.1/{key}",
+                journal = "Water",
+                key     = key,
+                pages   = "2",
+                names   = [key.title()],
+                title   = "A Study",
+                volume  = "1",
+                year    = "2024"
             )
             for key in ["ames2024", "bell2024", "cole2024"]
         }

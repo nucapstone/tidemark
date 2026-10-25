@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 import { h, nextTick, ref } from 'vue'
 
 import { Menu, type Offered, type Offering } from '../../../theme/controls/menu.ts'
-import { after, test }                       from '../../common/mounting.ts'
+import { after, test }                       from '../../common/harness/mounting.ts'
 
 const GROUPS: readonly Offering[] = [
   {

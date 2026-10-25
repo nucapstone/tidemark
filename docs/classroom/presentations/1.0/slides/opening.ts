@@ -5,8 +5,8 @@
  */
 import authors from '../../../../.vitepress/lib/rendered/authors.json' with { type: 'json' }
 
+import { type Point }        from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import { TAGLINE }           from '../../../../.vitepress/lib/shared/site/constants.ts'
-import { type Point }        from '../../../../.vitepress/lib/shared/svg.ts'
 import type { Scene, Slide } from '../../beats/scene.ts'
 import * as schemas          from '../../stage/schemas.ts'
 import { ramp }              from '../../stage/svg.ts'

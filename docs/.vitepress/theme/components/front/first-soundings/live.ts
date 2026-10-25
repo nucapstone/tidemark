@@ -3,7 +3,7 @@ import { type VNode, defineAsyncComponent, h } from 'vue'
 import type { SectionPage, SoundedSlug } from '../../../../lib/shared/front/plate/schemas.ts'
 import type { WayName }                  from '../../../../lib/shared/network/water.ts'
 import type * as compact                 from '../../catalog/compact.ts'
-import * as loaded                       from '../../loaded.ts'
+import * as loaded                       from '../../openings/loaded.ts'
 
 /**
  * Where a reader's use of a section's feature leads, as the address it opens
@@ -85,7 +85,7 @@ export const LIVE: Readonly<Record<SoundedSlug, Live>> = {
     },
     view : (opener, _, hold) => captioned('tm-soundings-catalog', h(CompactCatalog, {
       onHeld: ({ gauge, place }: compact.HeldGauge) => {
-        hold(leading(opener, `?gauge=${gauge}#the-columns`, `with ${place} held`))
+        hold(leading(opener, `?gauge=${gauge}#the-station-table`, `with ${place} held`))
       }
     }), 'Each dot is a tide gauge, in the hue of what the column holds there.')
   },

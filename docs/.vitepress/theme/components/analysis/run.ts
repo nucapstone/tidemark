@@ -2,7 +2,7 @@ import { useIntervalFn, useTimeoutFn }          from '@vueuse/core'
 import { type VNode, computed, h, ref, shallowRef } from 'vue'
 
 import * as analysis         from '../../../lib/shared/analysis/graph.ts'
-import { DURATIONS, PAUSES } from '../../../lib/shared/timing.ts'
+import { DURATIONS, PAUSES } from '../../../lib/shared/drawing/timing.ts'
 
 /**
  * Where a step stands in a run, as one the run leaves out, one it has yet to

@@ -27,6 +27,7 @@ from tempfile         import TemporaryDirectory
 from typing           import BinaryIO, ClassVar, Self
 from urllib.parse     import urlparse
 
+from tidemark.citations.schemas  import Bibliography
 from tidemark.gauges.schemas     import Fetched
 from tidemark.identity.terminal  import Status, Unit, indented
 from tidemark.storage.exceptions import Unseeded
@@ -94,10 +95,10 @@ class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The address the source publishes its terms at.
     """
 
-    citation: str | None = None
+    cited: tuple[str, ...] = ()
     """
-    The product's citation, closing on its DOI, where the source publishes
-    one.
+    The key of each entry in `docs/references.bib` citing the products the
+    tar holds, none where the bibliography holds no entry for them.
     """
 
     @property
@@ -117,14 +118,16 @@ class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def text(self) -> str:
         """
         Writes the credits file as Markdown, its heading naming the source
-        above how the fetch cut the files, who produced them, the citation,
+        above how the fetch cut the files, who produced them, the citation
+        of each product `cited` names as its entry's definition gives it,
         and each passage of the terms quoted beneath their address.
         """
+        entries = Bibliography.shipped().entries
         return "\n\n".join(
             [
                 f"# Credits for {self.source}",
                 self.cut, self.producer,
-                *filter(None, [self.citation]),
+                *(entries[key].reference for key in self.cited),
                 f"The terms at <{self.terms}> read, in part:",
                 *(f"> {passage}" for passage in self.quoted)
             ]

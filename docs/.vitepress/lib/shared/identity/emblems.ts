@@ -3,9 +3,9 @@ import logo    from '../../../../assets/logo.svg?raw'
 import title   from '../../../../assets/title.svg?raw'
 import touch   from '../../../../assets/touch.svg?raw'
 
-import { EMBLEMS, type EmblemPath } from '../palette.ts'
+import { EMBLEMS, type EmblemPath } from './palette.ts'
 
-export type { EmblemPath, Side } from '../palette.ts'
+export type { EmblemPath, Side } from './palette.ts'
 
 /**
  * Each mark's file as the site serves it, under the path the palette files the

@@ -4,7 +4,7 @@ import { describe, expect, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref, withDirectives } from 'vue'
 
 import { type Fitting, vFit } from '../../../theme/controls/fitting.ts'
-import { test }               from '../../common/mounting.ts'
+import { test }               from '../../common/harness/mounting.ts'
 
 /**
  * A paragraph fitting the readings `fitting` holds, whose readings a test can

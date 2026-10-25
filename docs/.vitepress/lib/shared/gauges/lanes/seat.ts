@@ -1,6 +1,6 @@
 import { LANES, type Lanes }    from './schemas.ts'
 import { STEPS, type StepName } from './steps.ts'
-import * as svg                 from '../../svg.ts'
+import * as svg                 from '../../drawing/svg.ts'
 
 /**
  * One answer down the right end of a question's box, as the half of the cap

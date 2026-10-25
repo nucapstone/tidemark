@@ -4,7 +4,7 @@ import { describe, expect }   from 'vitest'
 import { h, mergeProps, ref } from 'vue'
 
 import { Choice, landing } from '../../../theme/controls/choice.ts'
-import { test }   from '../../common/mounting.ts'
+import { test }   from '../../common/harness/mounting.ts'
 
 const HUES = ['toronto', 'cashmere', 'celadon'] as const
 
