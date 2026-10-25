@@ -46,7 +46,8 @@ def answered(data: Store, fp: FakeProcess, headed: Header, listed: Lister) -> An
         A function that registers those answers beside what `git status`
         prints, the commit `HEAD` and `origin/main` name, whether each
         release carrying `0.4.0` is a draft, the files the draft carries,
-        and the fetch or the pack that fails, if any.
+        the fetch or the pack that fails, if any, and whether each fetch
+        runs under `--refresh`.
     """
     data.packs.mkdir()
     for name in PACKED:
@@ -58,6 +59,7 @@ def answered(data: Store, fp: FakeProcess, headed: Header, listed: Lister) -> An
         attached : tuple[str, ...]  = (),
         changed  : str              = "",
         failing  : str | None       = None,
+        refresh  : bool             = False,
         releases : tuple[bool, ...] = (True,)
     ):
         """
@@ -85,7 +87,7 @@ def answered(data: Store, fp: FakeProcess, headed: Header, listed: Lister) -> An
         )
 
         for command in [
-            *dict.fromkeys(pack.fetch for pack in Pack),
+            *dict.fromkeys(pack.fetch(refresh=refresh) for pack in Pack),
             "mise run data:pack"
         ]:
             fp.register(split(command), returncode=int(command == failing))
@@ -193,7 +195,7 @@ def test_attaching_from_another_checkout_or_to_no_draft_fetches_nothing(
     [
         *(
             param(command, id=command.removeprefix("mise run "))
-            for command in dict.fromkeys(pack.fetch for pack in Pack)
+            for command in dict.fromkeys(pack.fetch() for pack in Pack)
         ),
         param("mise run data:pack", id="pack")
     ]
@@ -235,3 +237,28 @@ def test_attaching_stops_at_its_confirm_prompt_without_a_terminal():
     )
 
     assert (ran.returncode, "requires confirmation" in ran.stderr) == (1, True)
+
+
+def test_attaching_under_refresh_asks_every_source_for_every_file_again(
+    answered : Answerer,
+    attach   : ModuleType,
+    fp       : FakeProcess
+):
+    """
+    Asserts that the task's `--refresh` runs each fetch a `Pack` names once
+    with `--refresh` after it, NGL's among them with the flag only once,
+    before the pack.
+    """
+    answered(refresh=True)
+
+    attach.main(refresh=True)
+
+    assert [" ".join(command) for command in fp.calls if command[:2] == [
+        "mise", "run"
+    ]] == [
+        "mise run data:fetch:gauges --refresh", "mise run data:fetch:geoid --refresh",
+        "mise run data:fetch:gnss --refresh",
+        "mise run data:fetch:swot --yes --refresh",
+        "mise run data:fetch:swot l3 --yes --refresh",
+        "mise run data:pack"
+    ]

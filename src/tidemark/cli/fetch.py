@@ -30,7 +30,7 @@ from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.frames      import KEY
 from tidemark.gauges.ranges      import Range
 from tidemark.gauges.schemas     import Fetched
-from tidemark.gauges.series      import CoopsSeries
+from tidemark.gauges.series      import CoopsSeries, Fetch
 from tidemark.geodesy.exceptions import Unverified
 from tidemark.geodesy.geoid      import GeoidGrid
 from tidemark.geodesy.motion     import MidasTable
@@ -245,13 +245,20 @@ def gauges(
     `sigma_meters`, the four `coops_` flags, and `verified`, which every
     other gauge leaves empty.
 
+    Each NOAA month a station held that NOAA has verified since or whose
+    verified monthly mean changed, and each run of days a gauge held whose
+    tally on the ERDDAP changed, is recorded in the `revisions.json` beside
+    the gauge's `manifest.json` once the fetch replaces it, beside the
+    instant of the fetch and what showed the revision.
+
     Prints a ledger row for each gauge as its series lands, every gauge
     fetched from the ERDDAP ahead of every NOAA station, each in the
-    order the gauges were named or the catalog lists them, naming how many
-    readings it fetched and the days of the first and the newest reading
-    its series holds, and closes on the total fetched beside the time the
-    command took. Prints a failure line for each gauge the server refused
-    or answered with something other than the Parquet file or the CSV table
+    order the gauges were named or the catalog lists them, naming how
+    many readings it fetched, how many months or ranges it fetched new and
+    replaced as revised, and the days of the first and the newest reading
+    its series holds, and closes on the totals beside the time the command
+    took. Prints a failure line for each gauge the server refused or
+    answered with something other than the Parquet file or the CSV table
     asked for, then exits 1 once every other gauge is fetched. Prints a
     failure line for each name the station catalog does not list, over a
     line listing the gauges it does, and exits 1 without fetching anything.
@@ -297,8 +304,8 @@ def gauges(
     folder = Store().directory(Source.GAUGES)
     series = catalog.series(*gauges)
     sheet  = Sheet.fetches([relative(folder), *(each.station for each in series)])
-    failed: dict[str, Exception] = {}
-    added        = 0
+    failed : dict[str, Exception] = {}
+    landed : list[Fetch]          = []
     others, noaa = map(
         list,
         partition(lambda each: isinstance(each, CoopsSeries), series)
@@ -361,7 +368,7 @@ def gauges(
                     fetched = fetching,
                     station = station
                 )) is not None:
-                    added += fetched.added
+                    landed.append(fetched)
                     shown.console.print(
                         indented(
                             sheet.row(fetched.item),
@@ -375,7 +382,15 @@ def gauges(
     shown.console.print(
         indented(
             sheet.row(
-                Item(count=added, label=relative(folder), link=folder),
+                Item(
+                    count = sum(each.added for each in landed),
+                    label = relative(folder),
+                    link  = folder,
+                    rest  = (
+                        f"{sum(each.new for each in landed):,}",
+                        f"{sum(each.revised for each in landed):,}"
+                    )
+                ),
                 taken = shown.taken
             )
         ),
@@ -398,23 +413,27 @@ def gauges(
     return 0
 
 
-def geoid() -> int:
+def geoid(*, refresh: bool = False) -> int:
     """
     Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid
     height NGS publishes for turning a height on the NAD83(2011) ellipsoid
     into one on NAVD 88.
 
-    Where `data/geoid/` does not hold the grid yet, it first seeds the grid
-    from the newest release the repository has published that carries it,
-    read through `gh` as `tidemark fetch gauges` reads one, checked against
-    the SHA-256 digest GitHub lists for its tar, and printing a line naming
-    the release or a notice naming why it seeded nothing. It downloads the
-    grid only where the directory still lacks it, and keeps it only once its
-    SHA-256 digest matches the one PROJ's catalog records.
+    Where `data/geoid/` does not hold the grid yet and `--refresh` is not
+    set, it first seeds the grid from the newest release the repository has
+    published that carries it, read through `gh` as `tidemark fetch gauges`
+    reads one, checked against the SHA-256 digest GitHub lists for its tar,
+    and printing a line naming the release or a notice naming why it seeded
+    nothing. It downloads the grid where the directory still lacks it, or
+    under `--refresh` in any case, and keeps it only once its SHA-256 digest
+    matches the one PROJ's catalog records.
 
     Closes on `Fetched` or `Kept` beside the folder holding the grid, over a
     ledger naming the grid's file and its size, and exits 1 when PROJ's CDN
     refuses the request or answers with bytes whose digest differs.
+
+    Args:
+        refresh: Download the grid again, replacing the one held.
 
     Examples:
         Fetch the GEOID18 grid:
@@ -422,10 +441,20 @@ def geoid() -> int:
         ```bash
         mise run data:fetch:geoid
         ```
+
+        Pass `--refresh` after `--` to download it again from PROJ's CDN:
+
+        ```bash
+        mise run data:fetch:geoid -- --refresh
+        ```
     """
     grid = GeoidGrid()
 
-    return downloaded(fetch=grid.fetch, request=grid)
+    return downloaded(
+        fetch   = lambda: grid.fetch(refresh=refresh),
+        refresh = refresh,
+        request = grid
+    )
 
 
 def gnss(*, refresh: bool = False) -> int:
@@ -473,6 +502,8 @@ def gnss(*, refresh: bool = False) -> int:
 def level2(
     shown   : Screen,
     threads : int | None,
+    *,
+    refresh : bool,
     variant : Variant | None = None
 ) -> Iterator[Planned | Failure]:
     """
@@ -480,7 +511,8 @@ def level2(
     gauge in each file `Subset.kept` names for `variant`, which `swot` runs
     for `l2`, each under a bar on `shown`, seeding each file from the newest
     release carrying its tar first, as `Parts.seeded` sets out, and printing
-    the line the seed prints.
+    the line the seed prints, except under `refresh`, which requests every
+    pass again.
 
     Yields:
         The plan of each file, or the failure naming a file Earthdata lists
@@ -510,10 +542,11 @@ def level2(
             )
             continue
 
-        seeding(partial(subset.seeded, listing), shown)
+        if not refresh:
+            seeding(partial(subset.seeded, listing), shown)
 
         yield Planned(
-            absent  = subset.absent(listing),
+            absent  = subset.absent(listing, refresh=refresh),
             level   = Level.L2,
             listing = listing,
             login   = login,
@@ -522,14 +555,20 @@ def level2(
         )
 
 
-def level3(shown: Screen, threads: int | None) -> Iterator[Planned | Failure]:
+def level3(
+    shown   : Screen,
+    threads : int | None,
+    *,
+    refresh : bool
+) -> Iterator[Planned | Failure]:
     """
     Lists every pass of AVISO's SWOT Level 3 Unsmoothed product on a track
     whose swath covers a gauge, which `swot` runs for `l3`, under a bar on
     `shown`, seeding the passes the directory lacks from the newest release
     carrying their tar first, as `Parts.seeded` sets out, and printing the
-    line the seed prints, to be fetched `threads` requests at once, or one
-    for each pass where `threads` is `None`.
+    line the seed prints, except under `refresh`, which requests every pass
+    again, to be fetched `threads` requests at once, or one for each pass
+    where `threads` is `None`.
 
     Yields:
         The plan of the file, or the failure naming a catalog that lists no
@@ -564,9 +603,13 @@ def level3(shown: Screen, threads: int | None) -> Iterator[Planned | Failure]:
         )
         return
 
-    seeding(partial(subset.seeded, listing), shown)
+    if not refresh:
+        seeding(partial(subset.seeded, listing), shown)
 
-    if (absent := subset.absent(listing)) and AvisoLogin.saved() is None:
+    if (
+        (absent := subset.absent(listing, refresh=refresh))
+        and AvisoLogin.saved() is None
+    ):
         with logging_in(AvisoLogin, shown) as login:
             raise login.refused(f"{login.missing()}.")
 
@@ -603,6 +646,15 @@ def swot(
             )
         )
     ],
+    refresh : Annotated[
+        bool,
+        Parameter(
+            help = (
+                "Seed from no release and request every pass again, replacing every "
+                "part held."
+            )
+        )
+    ] = False,
     threads : Annotated[
         int | None,
         Parameter(
@@ -660,7 +712,8 @@ def swot(
     they came from, beside how long ago it was published, or a notice naming
     why it seeded none. It seeds only a directory holding nothing yet or
     recording the same fetch, so the seed empties nothing before the answer
-    below.
+    below, and under `--refresh` it seeds nothing and requests every pass
+    again.
 
     For `l3`, it lists every pass of AVISO's Level 3 Unsmoothed product on
     a track whose swath covers a gauge from AVISO's THREDDS catalog, taking
@@ -669,7 +722,15 @@ def swot(
     them the same way, which needs no AVISO+ login, and requests the lines
     and the pixels of each pass still missing within reach through the
     server's DAP2 service, with the login `tidemark login aviso` saved,
-    which only this level needs.
+    which only this level needs. Each part keeps the `temporality` its file
+    carries, and a pass whose part reads `forward` is requested again once
+    the catalog lists it under `reproc`.
+
+    Each pass kept in place of a part its source revised, a Level 2 file
+    of another CRID or product counter or a Level 3 file the catalog lists
+    under `reproc` where the part reads `forward`, is recorded in the
+    `revisions.json` beside the file's `manifest.json`, beside the instant
+    of the fetch and what showed the revision.
 
     It lists every file before it requests any pass, and where the passes
     still missing come to a gigabyte or more, it prints a notice naming
@@ -682,10 +743,10 @@ def swot(
 
     Closes each file it fetched on the folder it fetched into beside the
     time the command has taken, over a ledger counting the passes it listed,
-    fetched, kept, and found empty, and the samples it wrote. The fetch
-    then closes on the page that explains the passes and, for `l2`, the task
-    that rebuilds the pass schedule from them, and prints a failure line and
-    exits 1 when:
+    fetched new, replaced as revised, fetched again where any were, kept,
+    and found empty, and the samples it wrote. The fetch then closes on the
+    page that explains the passes and, for `l2`, the task that rebuilds the
+    pass schedule from them, and prints a failure line and exits 1 when:
 
     - A file provider syncs `data/`
     - Earthdata lists no Level 2 pass on the box around every gauge's
@@ -736,6 +797,12 @@ def swot(
         ```bash
         mise run data:fetch:swot l2 l3 --yes
         ```
+
+        Pass `--refresh` to request every pass of both levels again:
+
+        ```bash
+        mise run data:fetch:swot l2 l3 --refresh
+        ```
     """
     shown = screen()
     store = Store()
@@ -757,7 +824,11 @@ def swot(
         list,
         partition(
             lambda plan: isinstance(plan, Planned),
-            [*listings[level](shown, threads) for level in Level if level in named]
+            [
+                *listings[level](shown, threads, refresh=refresh)
+                for level in Level
+                if level in named
+            ]
         )
     )
 

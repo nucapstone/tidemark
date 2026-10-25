@@ -135,7 +135,7 @@ Every analysis step after the fetch is an [Apache Hamilton](https://hamilton.apa
 | Fetched gauge series | Parquet per station, one file per range of its series | *The services stream CSV and JSON, so Parquet is the first binary form* |
 | Every derived table | Held as a polars frame each later step reads, with a copy written into the run's own directory under `data/runs/` as Parquet by every recorded run, every column but one of floats or of integers no wider than 64 bits as text | *Every later step filters a frame by station rather than slicing a grid, and Hamilton's viewer reads each copy holding a row* |
 
-Each fetched directory carries a `manifest.json` naming the request that produced it, so a changed request, such as another reach around the gauges or another set of columns a gauge publishes, regenerates the directory rather than mixing two requests.
+Each fetched directory carries a `manifest.json` naming the request that produced it, so a changed request, such as another reach around the gauges or another set of columns a gauge publishes, regenerates the directory rather than mixing two requests. Beside it, a gauge's directory and a SWOT file's carry a `revisions.json` once a fetch replaces a range or a pass its source revised, as `release.md` → Revisions Between Releases sets out.
 
 `Graph.shape` describes the declared steps, the steps each one reads, and what each one returns, which `docs:render` writes to `docs/.vitepress/lib/rendered/graph.json` for the site to draw on the methods page. The drawing therefore follows the functions the same way the run order does, so a step added to a steps module reaches the page and a step removed leaves it, and `repo:audit` fails the row where the file has drifted from the package.
 

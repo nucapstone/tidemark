@@ -11,6 +11,7 @@ from datetime           import timedelta
 
 from tidemark.identity.terminal import Failure, Notice, Screen, Unit, documented
 from tidemark.pipeline.config   import Level
+from tidemark.storage.store     import Replacements
 from tidemark.swot.aviso        import AvisoPass
 from tidemark.swot.schemas      import Granule, Parts, Subset, Tally
 
@@ -102,9 +103,11 @@ class Planned:
         Fetches every pass the file lacks into its directory under a bar
         on `shown`, settling each Level 2 part on the worker processes
         `cores` holds, where `Parts.prepare` first empties a directory whose
-        manifest records another fetch. It then writes the file's samples
-        table from every part the directory holds on those processes and
-        closes on the file's ledger.
+        manifest records another fetch. It records each pass that landed in
+        place of a part its source revised, as `Parts.revised` reads them
+        before the fetch, among the directory's `Replacements`, then writes
+        the file's samples table from every part the directory holds on
+        those processes and closes on the file's ledger.
 
         Returns:
             The failure naming how many passes failed to fetch, or `None`
@@ -116,6 +119,8 @@ class Planned:
             self.login()
 
         subset.prepare()
+        holding = subset.holding
+        revised = subset.revised(self.absent)
 
         failed = [
             found
@@ -129,7 +134,10 @@ class Planned:
             )
             if error is not None
         ]
+        landed   = [found for found in self.absent if found not in failed]
+        replaced = [revised[found.name] for found in landed if found.name in revised]
 
+        Replacements.record(subset.directory, replaced)
         subset.prune(self.listing)
 
         if not subset.passes:
@@ -139,9 +147,15 @@ class Planned:
             tally = Tally.counted(
                 absent  = self.absent,
                 failed  = failed,
-                listing = self.listing,
-                samples = subset.write(cores),
-                subset  = subset
+                fetched = [
+                    found
+                    for found in landed
+                    if (found.cycle_number, found.pass_number) not in holding
+                ],
+                listing  = self.listing,
+                replaced = replaced,
+                samples  = subset.write(cores),
+                subset   = subset
             )
 
         shown.closed(sheet=tally.ledger, where=subset.directory, word="Fetched")

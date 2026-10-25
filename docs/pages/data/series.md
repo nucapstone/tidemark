@@ -36,7 +36,7 @@ NOAA serves each elevation above the station datum, and the series reads it on t
 
 ### The Ranges on Disk
 
-Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one Parquet file for each range of its series, named for the instants the range starts and ends, beside a `manifest.json` naming the columns every range carries.
+Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one Parquet file for each range of its series, named for the instants the range starts and ends, beside a `manifest.json` naming the columns every range carries and, once a rerun replaces a run of days whose tally changed, a `revisions.json` recording each, as [The Weekly Release](index.md#the-weekly-release) sets out.
 
 | **Fetch** | **Asks the ERDDAP For** |
 |---|---|
@@ -72,6 +72,7 @@ Each NOAA station's series comes from the [CO-OPS Data API](https://api.tidesand
 - One Parquet file for each month, named for the instants the month spans, whose footer records the instant it was retrieved, the query, the datum heights the catalog kept then, and the commit of the code that fetched it
 - [`means.parquet`](#means-parquet), the verified monthly mean of every month as the Data API gave it at the last fetch
 - `manifest.json`, naming the station, the datum, and the columns each month holds
+- `revisions.json`, each month a fetch replaced once NOAA verified it or revised its verified monthly mean, where a fetch has replaced any
 
 | **Fetch** | **Asks the Data API For** |
 |---|---|

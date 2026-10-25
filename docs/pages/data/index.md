@@ -43,6 +43,17 @@ Each weekly release carries a Zstandard tar of what each fetch keeps, one for th
 
 A fetch reads the newest release carrying its tar through `gh` and seeds what `data/` lacks before it downloads anything from NOAA, PO.DAAC, AVISO, PROJ, or NGL, as [The First Fetch](series.md#the-first-fetch) and [Seeding From a Release](swot.md#seeding-from-a-release) set out. A SWOT fetch reads its source's list of passes ahead of the seed, since that list names the passes the seed fills. A SWOT tar holds each file's passes and its `manifest.json` but not its samples table, which every fetch writes again from the passes, and the Level 3 tar holds the parts the fetch cuts from AVISO's product rather than its files as AVISO serves them, as [The AVISO License](swot.md#the-aviso-license) sets out. No tar holds `data/provided/` or `data/runs/`. A `gh` holding no login that reads the private repository, which `gh auth login` saves, leaves the fetch naming why it seeded nothing and asking each source for everything.
 
+A source can revise what an earlier release carries, as NOAA does when it verifies a month, the USGS when it approves a provisional reading, and AVISO when it reprocesses a Level 3 pass, and each published release keeps what it shipped with. The fetch ahead of the next release replaces whatever its own checks show changed at a source, and records each replacement in the `revisions.json` beside the directory's `manifest.json`, which the tar carries, naming the range or the pass, the instant of the fetch, and what showed the revision:
+
+| **Source** | **Replaced Once** | **Recorded As** |
+|---|---|---|
+| NOAA's CO-OPS | *NOAA has verified a month since, or a month's verified monthly mean has changed* | `verified` or `mean` |
+| The NERACOOS ERDDAP | *A reading the ERDDAP revised or received late changed the tally of a run of days before the newest reading's day* | `tally` |
+| PO.DAAC's Level 2 product | *The archive lists a pass's file under a newer CRID or product counter* | `crid` or `counter` |
+| AVISO's Level 3 product | *The catalog lists a pass under `reproc` whose part reads `forward`* | `reproc` |
+
+A reader comparing two releases therefore tells a revision in the data from a change in method through the replacements fetched after the earlier release was published, and a fetch seeding from a release takes the release's replacements beside its files. A preliminary NOAA month read again on every rerun is replaced with no entry, since only a verification or a changed mean counts, and a change of request, such as another reach, empties a directory's record with its files. A revision these checks miss, such as a NOAA correction to a reading's flags that leaves its month's verified mean as it was, or a correction a source announces, reaches the next release once [`mise run gha:attach -- --refresh`](../reproduce/tasks.md#github-actions) asks every source for every file again ahead of it, or once `mise run gha:roll -- --refresh` does on release day, which carries the revision into the data with no entry, since only what the checks show enters the record.
+
 ## The Pages
 
 [Inside the Station Catalog](stations.md) follows the table of every gauge back to the services behind it, and the first steps of [The Analysis Graph](../methods/graph.md#anchors-and-targets) read its anchors and its targets.

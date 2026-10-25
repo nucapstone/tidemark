@@ -72,6 +72,7 @@ def answered(fp: FakeProcess, headed: Header, listed: Lister) -> Answerer:
         heads      : tuple[str, str]  = (HEAD, HEAD),
         milestones : tuple[dict, ...] = (RELEASED,),
         moved      : tuple[int, ...]  = (),
+        refresh    : bool             = False,
         releases   : tuple[bool, ...] = (True,),
         reread     : tuple[bool, ...] | None = None
     ) -> list[str]:
@@ -85,8 +86,9 @@ def answered(fp: FakeProcess, headed: Header, listed: Lister) -> Answerer:
         files `attached` names, each of `full` holding as many bytes as a
         release file allows and every other one byte, each of `cut` left
         as `starter` by an upload cut short and every other one `uploaded`,
-        beside the run of `gha:attach` exiting with `attaching` and the
-        commits `heads` gives `main` before and after it.
+        beside the run of `gha:attach`, under `--refresh` where `refresh` is
+        set, exiting with `attaching` and the commits `heads` gives `main`
+        before and after it.
         """
         sent = []
         for drafts, carried in ((releases, ()), (reread or releases, attached)):
@@ -111,7 +113,10 @@ def answered(fp: FakeProcess, headed: Header, listed: Lister) -> Answerer:
                 ]
             )
         headed(*heads)
-        fp.register(["mise", "run", "--yes", "gha:attach"], returncode=attaching)
+        fp.register(
+            ["mise", "run", "--yes", "gha:attach", *(["--refresh"] if refresh else [])],
+            returncode = attaching
+        )
         listed(
             "issues?state=open",
             [
@@ -499,6 +504,17 @@ def test_a_description_file_not_yet_written_takes_the_released_one(
             ],
             id = "next-patch"
         ),
+        param(
+            {},
+            ["--refresh"],
+            [
+                PUBLISHING.replace("gha:attach", "gha:attach --refresh"),
+                "open 0.5, due 2026-10-22, with {opening}",
+                "move 2 open issues and pull requests into 0.5: #99, #64",
+                "close 0.4 with {closing}"
+            ],
+            id = "refresh"
+        ),
         *(
             param(
                 RESUMED | {"milestones": (RELEASED, NEXT | {"title": "1.0"})},
@@ -780,6 +796,27 @@ def test_the_rollover_publishes_nothing_until_the_draft_holds_every_tar_from_mai
     assert not writes(fp.calls)
 
 
+def test_a_rollover_under_refresh_names_the_refresh_in_the_command_to_run_again(
+    answered     : Answerer,
+    descriptions : dict[str, Path],
+    rolled       : Roller
+):
+    """
+    Asserts that a rollover under `--refresh` whose `gha:attach` fails names
+    the command to run again with `--refresh` after its other options.
+    """
+    answered(attaching=1, refresh=True)
+
+    with raises(SystemExit, match="mise run gha:attach failed") as stopped:
+        rolled("--refresh")
+
+    assert (
+        f"Run mise run gha:roll -- --closing={descriptions['closing']} "
+        f"--opening={descriptions['opening']} --due=2026-10-22 --next=0.5 --refresh "
+        "again"
+    ) in str(stopped.value)
+
+
 def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
     """
     Asserts that `mise run gha:roll` asks for confirmation before the task
@@ -796,6 +833,25 @@ def test_the_rollover_stops_at_its_confirm_prompt_without_a_terminal():
     )
 
     assert (ran.returncode, "requires confirmation" in ran.stderr) == (1, True)
+
+
+def test_the_rollover_under_refresh_runs_attach_under_refresh(
+    answered : Answerer,
+    fp       : FakeProcess,
+    rolled   : Roller
+):
+    """
+    Asserts that the rollover's `--refresh` runs `gha:attach --refresh`, so
+    every fetch asks its source for every file again, before it publishes.
+    """
+    answered(refresh=True)
+
+    rolled("--refresh")
+
+    assert (
+        ["mise", "run", "--yes", "gha:attach", "--refresh"] in fp.calls,
+        ["gh", "release", "edit", "0.4.0", "--draft=false"] in fp.calls
+    ) == (True, True)
 
 
 def writes(calls: list[list[str]]) -> list[list[str]]:

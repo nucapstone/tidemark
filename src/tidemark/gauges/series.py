@@ -8,11 +8,11 @@ stakeholder provides for the same gauge. `tidemark fetch gauges`, which the
 
 from collections.abc    import Iterable, Mapping
 from concurrent.futures import Executor, Future
-from datetime           import date, datetime, timedelta
+from datetime           import date, datetime, time, timedelta
 from functools          import cached_property
 from pathlib            import Path
 from polars             import DataFrame, Expr, Float64, Int64, LazyFrame, String, any_horizontal, col, concat
-from polars             import datetime as instant_from, lit, read_csv, read_parquet
+from polars             import datetime as instant_from, lit, read_csv, read_parquet, when
 from pyarrow.parquet    import write_table
 from pydantic           import BaseModel, Field
 from pydantic_core      import to_json
@@ -27,7 +27,7 @@ from tidemark.identity.terminal import Item, Status
 from tidemark.pipeline.config   import Days, Identifier, Names
 from tidemark.pipeline.runs     import Revision
 from tidemark.storage.releases  import Credit, Pack
-from tidemark.storage.store     import Request, Source, Store
+from tidemark.storage.store     import Evidence, Replacements, Request, Source, Store
 
 
 class CoopsRequest(Request):
@@ -295,27 +295,32 @@ class ErddapRequest(Request):
 
 class Fetch(BaseModel, extra="forbid", frozen=True):
     """
-    What one fetch of a gauge's series added, beside the extent the series
-    holds afterward and the folder holding it.
+    What one fetch of a gauge's series added, beside how many of the
+    months or the ranges it saved the gauge held none of before, how many
+    it replaced once the source revised them, the extent the series holds
+    afterward, and the folder holding it.
     """
 
     added     : int
     directory : Path
     extent    : Extent
+    new       : int
+    revised   : int
     station   : str
 
     @property
     def item(self) -> Item:
         """
         Writes the fetch as a row of the ledger `tidemark fetch gauges`
-        prints, the gauge, the readings it added, and the days of the first
+        prints, the gauge, the readings it added, the months or the ranges
+        it fetched new and replaced as revised, and the days of the first
         and the newest reading the series holds.
         """
         return Item(
             count = self.added,
             label = self.station,
             link  = self.directory,
-            rest  = self.extent.days
+            rest  = (f"{self.new:,}", f"{self.revised:,}", *self.extent.days)
         )
 
     @property
@@ -334,6 +339,18 @@ class Fetch(BaseModel, extra="forbid", frozen=True):
         its source publishes or the source answered with none.
         """
         return "Fetched" if self.added else "Found"
+
+
+class Month(BaseModel, extra="forbid", frozen=True):
+    """
+    One calendar month a fetch asks NOAA's CO-OPS Data API for, beside
+    whether the station held a range of it and what showed NOAA revised the
+    readings held there, as `CoopsSeries.months` decides them.
+    """
+
+    covered  : Range
+    evidence : Evidence | None = None
+    held     : bool            = False
 
 
 class Provided(BaseModel, extra="forbid", frozen=True):
@@ -445,14 +462,11 @@ class Series(BaseModel, extra="forbid", frozen=True):
     @property
     def files(self) -> list[Path]:
         """
-        Locates every file the gauge's directory keeps for its series, its
-        `manifest.json` where a fetch has written it and the file of each
-        range it holds, which `tidemark pack` packs.
+        Locates every file the gauge's directory keeps for its series, the
+        files `Store.records` names where a fetch has written them and the
+        file of each range it holds, which `tidemark pack` packs.
         """
-        return [
-            *filter(Path.is_file, [Store.manifest(self.directory)]),
-            *self.ranges.files
-        ]
+        return [*Store.records(self.directory), *self.ranges.files]
 
     @cached_property
     def provided(self) -> Provided:
@@ -482,15 +496,19 @@ class Series(BaseModel, extra="forbid", frozen=True):
         """
         return Store()
 
-    def counted(self, added: int) -> Fetch:
+    def counted(self, added: int, *, new: int, revised: int) -> Fetch:
         """
-        Records a fetch of this gauge that added `added` readings, beside
-        the extent its ranges hold now.
+        Records a fetch of this gauge that added `added` readings, saved
+        `new` months or ranges the gauge held none of, and replaced
+        `revised` once the source revised them, beside the extent its ranges
+        hold now.
         """
         return Fetch(
             added     = added,
             directory = self.directory,
             extent    = self.ranges.extent,
+            new       = new,
+            revised   = revised,
             station   = self.station
         )
 
@@ -637,19 +655,6 @@ class CoopsSeries(Series):
         """
         return CoopsInventory.from_station(self.coops_id)
 
-    @property
-    def lacking(self) -> list[datetime]:
-        """
-        Lists each month the CO-OPS data inventory lists six-minute water
-        levels in that the station's directory holds no range of.
-
-        Returns:
-            The first instant of each such month in UTC, in order.
-        """
-        held = set(self.ranges.starts)
-
-        return [month for month in self.inventory.months(None) if month not in held]
-
     @cached_property
     def means(self) -> DataFrame:
         """
@@ -723,7 +728,7 @@ class CoopsSeries(Series):
         """
         return CoopsRequest(station=self.coops_id)
 
-    def asked(self, month: Range, provenance: Mapping[str, object]) -> Range:
+    def asked(self, month: Month, provenance: Mapping[str, object]) -> Month:
         """
         Writes the Data API's answer to `month` under the name
         `Ranges.unfinished` gives it, its footer recording `provenance`, as
@@ -732,7 +737,11 @@ class CoopsSeries(Series):
         Returns:
             `month`, once its answer is written, which `save` keeps.
         """
-        self.request.save(month, self.ranges.unfinished(month), provenance)
+        self.request.save(
+            month.covered,
+            self.ranges.unfinished(month.covered),
+            provenance
+        )
 
         return month
 
@@ -751,10 +760,12 @@ class CoopsSeries(Series):
             or (self.operating and last < instant)
         )
 
-    def months(self, *, refresh: bool = False) -> list[Range]:
+    def months(self, *, refresh: bool = False) -> list[Month]:
         """
         Decides which calendar months of the series to ask the Data API for,
-        from the stretches `inventory` lists.
+        from the stretches `inventory` lists, beside whether the station
+        holds a range of each and what shows NOAA revised the readings it
+        holds there.
 
         A station whose `manifest.json` records another request, or none,
         and any station under `refresh` ask for every month the inventory
@@ -772,50 +783,84 @@ class CoopsSeries(Series):
         - Holding a reading past the newest verified one the inventory
           lists, at a station NOAA still operates
 
+        A month the station holds that NOAA has verified since takes
+        `Evidence.VERIFIED`, and one whose verified monthly mean NOAA
+        has revised since takes `Evidence.MEAN`, under `refresh` as well,
+        whereas a station recording another request holds no month, since
+        `sent` empties its directory.
+
         Args:
             refresh: Whether to ask for every month the inventory lists,
                      whatever the station holds.
 
         Returns:
-            One range for each month, from its first instant up to the next
+            One month for each, covering its first instant up to the next
             month's, or up to now for the month still running, in order.
         """
         inventory = self.inventory
         listed    = inventory.months(None)
         last      = col("time").dt.offset_by("1mo") - CoopsStretch.step
 
-        if refresh or not Store.matches(self.directory, self.request):
-            return Range.monthly(listed, now=Range.now())
+        if not Store.matches(self.directory, self.request):
+            return [
+                Month(covered=covered) for covered in Range.monthly(
+                    listed,
+                    now = Range.now()
+                )
+            ]
 
-        return Range.monthly(
+        tested = (
             DataFrame({"time": listed}, schema={"time": Instant})
                 .join(self.means, how="left", on="time")
                 .join(self.recorded, how="left", on="time", suffix="_recorded")
-                .filter(
-                    any_horizontal(
-                        col("time").is_in(inventory.months(self.ranges.extent.last)),
-                        col("time").is_in(self.lacking),
-                        (last > (self.newest_verified or Range.epoch))
-                        & (col("time") <= lit(inventory.newest, Instant)),
-                        lit(self.means_file.is_file())
-                        & col("msl").ne_missing(col("msl_recorded")),
-                        lit(self.operating) & (last > (inventory.newest or Range.epoch))
+                .with_columns(
+                    held = col("time").is_in(self.ranges.starts),
+                    mean = lit(self.means_file.is_file())
+                    & col("msl").ne_missing(col("msl_recorded")),
+                    verified = (last > (self.newest_verified or Range.epoch))
+                    & (col("time") <= lit(inventory.newest, Instant))
+                )
+                .with_columns(
+                    evidence = (
+                        when(col("held") & col("verified"))
+                        .then(lit(Evidence.VERIFIED))
+                        .when(col("held") & col("mean"))
+                        .then(lit(Evidence.MEAN))
                     )
-                )["time"],
-            now = Range.now()
+                )
         )
+        chosen = tested if refresh else tested.filter(
+            any_horizontal(
+                ~col("held"),
+                col("time").is_in(inventory.months(self.ranges.extent.last)),
+                "mean",
+                "verified",
+                lit(self.operating) & (last > (inventory.newest or Range.epoch))
+            )
+        )
+        covering = {
+            covered.start: covered
+            for covered in Range.monthly(chosen["time"], now=Range.now())
+        }
+
+        return [
+            Month(covered=covering[start], evidence=evidence, held=held)
+            for start, evidence, held in (
+                chosen.select("time", "evidence", "held")
+                      .iter_rows()
+            )
+            if start in covering
+        ]
 
     def record(self):
         """
-        Records the monthly means the Data API gives now as `means_file`,
-        writing them under a temporary name first and renaming the file
-        once whole.
+        Records the monthly means the Data API gives now as `means_file`, as
+        `Store.replacing` writes a file.
         """
-        partial = self.means_file.with_suffix(Ranges.incomplete)
-        self.means.write_parquet(partial)
-        partial.replace(self.means_file)
+        with Store.replacing(self.means_file) as partial:
+            self.means.write_parquet(partial)
 
-    def save(self, answers: Iterable[Future[Range]]) -> Fetch:
+    def save(self, answers: Iterable[Future[Month]]) -> Fetch:
         """
         Keeps each month `sent` asked for as a range the station's directory
         holds, oldest first, as `Ranges.keep` sets out, once its answer
@@ -824,30 +869,55 @@ class CoopsSeries(Series):
         keeping there, so every month before it stays in place and none
         after it.
 
+        Each month kept that carries its `Evidence` is added to the
+        `Replacements` of the station's directory, the months kept before a
+        refusal among them.
+
         Args:
             answers: The months `sent` returns, in the order it returns
                      them.
 
         Returns:
-            What the fetch added, nothing where `answers` holds none, beside
-            the extent the series holds after it.
+            What the fetch added, nothing where `answers` holds none, and
+            how many months it kept the station held no range of and
+            replaced as revised, beside the extent the series holds after
+            it.
 
         Raises:
             HTTPError: When the Data API refuses a month, as
                        `CoopsLevels.table` sets out.
         """
-        kept = [self.ranges.keep(answer.result()) for answer in answers]
+        kept: list[tuple[Month, Extent]] = []
+
+        try:
+            for answer in answers:
+                if extent := self.ranges.keep((month := answer.result()).covered):
+                    kept.append((month, extent))
+        finally:
+            fetched  = Range.now()
+            replaced = [
+                month.covered.revised(month.evidence, fetched)
+                for month, _ in kept
+                if month.evidence
+            ]
+            Replacements.record(self.directory, replaced)
+
         self.record()
 
-        return self.counted(sum(each.rows for each in kept if each))
+        return self.counted(
+            sum(extent.rows for _, extent in kept),
+            new     = sum(not month.held for month, _ in kept),
+            revised = len(replaced)
+        )
 
     def seed(self, staged: Path) -> int:
         """
         Takes into the station's directory each month the release unpacked
         under `staged` holds for the station that no range the directory
         holds covers, as `Ranges.take` sets out, once the directory is
-        readied for the series' request, and `means_file` where the station
-        holds none.
+        readied for the series' request, `means_file` where the station
+        holds none, and each of the release's `Replacements` the directory
+        does not record yet.
 
         A release whose `manifest.json` for the station records another
         request than the series asks with seeds nothing.
@@ -871,9 +941,11 @@ class CoopsSeries(Series):
         if means.is_file() and not self.means_file.is_file():
             means.rename(self.means_file)
 
+        Replacements.record(self.directory, Replacements.read(unpacked.directory))
+
         return self.ranges.take(unpacked)
 
-    def sent(self, months: Iterable[Range], requests: Executor) -> list[Future[Range]]:
+    def sent(self, months: Iterable[Month], requests: Executor) -> list[Future[Month]]:
         """
         Readies the station's directory for the series' request and then
         sends every one of `months` to the Data API through `requests` at
@@ -945,16 +1017,21 @@ class ErddapSeries(Series):
         """
         return ErddapRanges(directory=self.directory)
 
-    def answered(self, now: datetime) -> Fetch:
+    def answered(self, last: datetime | None, now: datetime) -> Fetch:
         """
         Saves the ERDDAP's answer for the whole series up to `now`,
         with the columns `published` names, among the gauge's ranges, as
         `ErddapRanges.save` sets out, an answer holding no reading leaving
-        the readings held in place.
+        the readings held in place, and counts it new where it holds a
+        reading past `last`, as `Extent.past` reads it.
         """
-        answer = self.ranges.save(Range.whole(now), self.published)
+        answer = self.ranges.save(Range.whole(now), self.published) or Extent(
+            first = None,
+            last  = None,
+            rows  = 0
+        )
 
-        return self.counted(answer.rows if answer else 0)
+        return self.counted(answer.rows, new=answer.past(last), revised=0)
 
     def caught(
         self,
@@ -971,11 +1048,19 @@ class ErddapSeries(Series):
         held ends, which covers every run after it and leaves no instant
         before `now` outside every range.
 
+        Each run patched with a reading, and the days of the run reaching
+        past `last` that fall before the day holding `last`, are added to
+        the `Replacements` of the gauge's directory as fetched at `now` on
+        `Evidence.TALLY`, whereas the day holding `last` stays out.
+
         Returns:
             What the fetch added, nothing where no run of days differs or
-            the ERDDAP answered every run with no reading.
+            the ERDDAP answered every run with no reading, the range of its
+            own counted new where it holds a reading past `last`, and each
+            run of days added to the replacements counted revised.
         """
-        fetched = 0
+        fetched = new = 0
+        revised: list[Range] = []
 
         for run in runs:
             if run.end > last:
@@ -983,12 +1068,30 @@ class ErddapSeries(Series):
                     Range(end=now, start=min(run.start, self.ranges.held[-1].end)),
                     request
                 )
-                fetched += answer.rows if answer else 0
+
+                if answer:
+                    fetched += answer.rows
+                    new      = answer.past(last)
+
+                    if run.start < (day := datetime.combine(
+                        last.date(),
+                        time(),
+                        last.tzinfo
+                    )):
+                        revised.append(Range(end=day, start=run.start))
+
                 break
 
-            fetched += self.ranges.patch(request, run)
+            if patched := self.ranges.patch(request, run):
+                fetched += patched
+                revised.append(run)
 
-        return self.counted(fetched)
+        Replacements.record(
+            self.directory,
+            [each.revised(Evidence.TALLY, now) for each in revised]
+        )
+
+        return self.counted(fetched, new=new, revised=len(revised))
 
     def distinct(self, readings: DataFrame) -> DataFrame:
         """
@@ -1039,11 +1142,11 @@ class ErddapSeries(Series):
         last     = self.ranges.extent.last
 
         if refresh or recorded is None or last is None:
-            return self.answered(now)
+            return self.answered(last, now)
 
         if (due := self.ranges.due) is not None:
             if recorded != self.published:
-                return self.answered(now)
+                return self.answered(last, now)
 
             self.ranges.join(due, recorded)
 
@@ -1054,4 +1157,4 @@ class ErddapSeries(Series):
             if recorded == self.published:
                 raise
 
-            return self.answered(now)
+            return self.answered(last, now)

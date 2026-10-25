@@ -132,6 +132,40 @@ def test_a_count_of_a_tars_files_names_what_each_holds(
     assert pack.counted(files) == counted
 
 
+@mark.parametrize(
+    "refresh, commands",
+    [
+        param(
+            False,
+            [
+                "mise run data:fetch:gauges", "mise run data:fetch:geoid",
+                "mise run data:fetch:gnss --refresh", "mise run data:fetch:swot --yes",
+                "mise run data:fetch:swot l3 --yes"
+            ],
+            id = "release day"
+        ),
+        param(
+            True,
+            [
+                "mise run data:fetch:gauges --refresh",
+                "mise run data:fetch:geoid --refresh",
+                "mise run data:fetch:gnss --refresh",
+                "mise run data:fetch:swot --yes --refresh",
+                "mise run data:fetch:swot l3 --yes --refresh"
+            ],
+            id = "refresh"
+        )
+    ]
+)
+def test_each_tar_names_the_fetch_that_fills_it(commands: list[str], refresh: bool):
+    """
+    Asserts that the tars name each fetch once, in their order, asking NGL
+    for its newest table on every release day and every other source for
+    every file again under `refresh` alone.
+    """
+    assert list(dict.fromkeys(pack.fetch(refresh=refresh) for pack in Pack)) == commands
+
+
 @mark.parametrize("pack", Pack)
 def test_each_tar_is_attached_under_its_sources_name(pack: Pack):
     """

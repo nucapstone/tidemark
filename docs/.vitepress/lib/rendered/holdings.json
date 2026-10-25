@@ -715,6 +715,11 @@
                             "name"  : "ssha_unfiltered"
                         },
                         {
+                            "holds" :
+                                "The directory AVISO serves the pass's file from, `reproc` for a file calibrated from the delayed-time nadir products and `forward` for one calibrated from the near-real-time ones",
+                            "name"  : "temporality"
+                        },
+                        {
                             "holds" : "The instant the sample was measured at, in UTC",
                             "name"  : "time"
                         }
@@ -979,7 +984,7 @@
         {
             "anchor"  : "swot-l3-lr-ssh-unsmoothed-samples-parquet",
             "code"    : true,
-            "columns" : 14,
+            "columns" : 15,
             "page"    : "data/swot.md",
             "row"     : "sample of AVISO's Unsmoothed product within reach of a gauge",
             "schema"  : "AvisoSampleSchema",

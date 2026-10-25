@@ -11,8 +11,9 @@ draft with the files the pack wrote. `gha:roll` runs it before it publishes,
 and a run between releases refreshes the draft's tars alone.
 """
 
+from cyclopts   import App, Parameter
 from pydantic   import BaseModel
-from roll       import Shipment
+from roll       import Refreshing, Shipment
 from shlex      import split
 from subprocess import check_output, run
 from task_io    import GhCall, ListedRelease
@@ -21,23 +22,32 @@ from typing     import Self
 from tidemark.storage.releases import Pack
 from tidemark.storage.store    import Store
 
+app = App(
+    default_parameter = Parameter(negative=()),
+    name              = "gha:attach",
+    version_flags     = ()
+)
+
 
 class Attachment(BaseModel, extra="forbid", frozen=True):
     """
     The draft release of the open milestone of the lowest version, which the
-    week's data go on.
+    week's data go on, beside whether each fetch asks its source for every
+    file again.
     """
 
-    draft: ListedRelease
+    draft   : ListedRelease
+    refresh : bool = False
 
     def apply(self):
         """
-        Runs each command `Pack.fetch` names once, in the order of the
-        packs, then `mise run data:pack`, then deletes every file of each
-        tar the draft carries, as `Pack.matching` picks them out, before
-        uploading the files the pack wrote for it, so a piece left by an
-        earlier upload never survives beside the new set. It prints a line
-        for each file it deletes and for each tar it uploads.
+        Runs each command `Pack.fetch` names once, under `refresh` where it
+        is set, in the order of the packs, then `mise run data:pack`, then
+        deletes every file of each tar the draft carries, as `Pack.matching`
+        picks them out, before uploading the files the pack wrote for it,
+        so a piece left by an earlier upload never survives beside the new
+        set. It prints a line for each file it deletes and for each tar
+        it uploads.
 
         Raises:
             SystemExit: Where a fetch or the pack fails, naming each that
@@ -46,7 +56,9 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
         version = self.draft.tag_name
         failed  = [
             command
-            for command in dict.fromkeys(pack.fetch for pack in Pack)
+            for command in dict.fromkeys(
+                pack.fetch(refresh=self.refresh) for pack in Pack
+            )
             if run(split(command)).returncode
         ]
 
@@ -74,10 +86,11 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
             print(f"attached {', '.join(files)} to {version}", flush=True)
 
     @classmethod
-    def read(cls) -> Self:
+    def read(cls, *, refresh: bool = False) -> Self:
         """
         Reads the draft through `Shipment`, once the checkout holds nothing
-        uncommitted and its `HEAD` is the commit `main` heads after a fetch.
+        uncommitted and its `HEAD` is the commit `main` heads after a fetch,
+        beside `refresh`.
 
         Raises:
             SystemExit: Where the checkout holds an uncommitted change, its
@@ -108,9 +121,17 @@ class Attachment(BaseModel, extra="forbid", frozen=True):
                 "sent nothing."
             )
 
-        return cls(draft=shipment.draft)
+        return cls(draft=shipment.draft, refresh=refresh)
+
+
+@app.default
+def main(*, refresh: Refreshing = False):
+    """
+    Fetches and packs every source, then replaces the draft's tars.
+    """
+    Attachment.read(refresh=refresh).apply()
 
 
 if __name__ == "__main__":
 
-    Attachment.read().apply()
+    app()

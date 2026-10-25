@@ -18,18 +18,19 @@ from polars               import read_parquet
 from pydap.model          import BaseType, DatasetType
 from pydap.responses.dds  import DDSResponse
 from pydap.responses.dods import DODSResponse
-from pytest               import MonkeyPatch, approx, fixture, mark
+from pytest               import MonkeyPatch, approx, fixture, mark, param
 from pytest_subprocess    import FakeProcess
 from re            import findall
 from requests      import ConnectionError as Unreachable
 from threading     import Event, current_thread, main_thread
+from time_machine  import TimeMachineFixture
 from unittest.mock import MagicMock, Mock
 from xarray        import Dataset, open_dataset
 
 from tidemark.credentials.logins import AvisoLogin
 from tidemark.pipeline.config    import Variant
 from tidemark.storage.releases   import Credit, Pack
-from tidemark.storage.store      import Store
+from tidemark.storage.store      import Evidence, Replacement, Replacements, Store
 from tidemark.swot               import schemas
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
 from tidemark.swot.frames        import AvisoSampleSchema
@@ -102,24 +103,29 @@ def path(cycle: int, number: int, stream: str = "forward") -> str:
 
 
 def remote(
-    latitudes : list[float],
+    latitudes   : list[float],
     *,
-    flags     : Sequence[int | str] = ("0", "3", "101"),
-    longitude : float               = -70.25,
-    pixels    : int                 = 3
+    flags       : Sequence[int | str] = ("0", "3", "101"),
+    longitude   : float               = -70.25,
+    pixels      : int                 = 3,
+    temporality : str                 = "forward"
 ) -> DatasetType:
     """
     Builds the pass AVISO's DAP2 service describes, one line per latitude
-    in `latitudes` and `pixels` pixels across, each 0.01 degrees east of the
-    last, with every variable the samples table reads packed as the product
-    packs it, and the quality flag's values written as `flags` gives them,
-    as text by default, the way pydap hands them back.
+    in `latitudes` and `pixels` pixels across, each 0.01 degrees east of
+    the last, with every variable the samples table reads packed as the
+    product packs it, the quality flag's values written as `flags` gives
+    them, as text by default, the way pydap hands them back, and the file's
+    `temporality` naming the directory the catalog lists it under.
     """
     lines   = len(latitudes)
     shape   = (lines, pixels)
     grid    = ("num_lines", "num_pixels")
-    dataset = DatasetType("pass", attributes={"product_version": "3.0"})
-    packed  = {"_FillValue": -2147483647, "scale_factor": 1e-4}
+    dataset = DatasetType(
+        "pass",
+        attributes = {"product_version": "3.0", "temporality": temporality}
+    )
+    packed = {"_FillValue": -2147483647, "scale_factor": 1e-4}
 
     dataset["latitude"] = BaseType(
         "latitude",
@@ -261,8 +267,9 @@ def test_a_part_keeps_the_values_as_the_product_stores_them(
     """
     Asserts that a part holds every variable on the lines within reach of
     the gauge as the packed integers the product stores, beside the scale
-    and the fill value that decode them, compressed with deflate at level 4
-    and the byte shuffle, and the cycle, the pass, and the version.
+    and the fill value that decode them, compressed with deflate at level
+    4 and the byte shuffle, and the cycle, the pass, the version, and the
+    `temporality` its file carries.
     """
     found                 = AvisoPass.named(path(52, 270), "forward")
     served[found.address] = remote([40.0, 43.6, 43.7, 48.0])
@@ -284,9 +291,14 @@ def test_a_part_keeps_the_values_as_the_product_stores_them(
             key: kept["ssha_unfiltered"].encoding[key]
             for key in ("complevel", "shuffle", "zlib")
         } == {"complevel": 4, "shuffle": True, "zlib": True}
-        assert {key: kept.attrs[key] for key in ("cycle_number", "pass_number")} == {
-            "cycle_number" : 52,
-            "pass_number"  : 270
+        assert {
+            key: kept.attrs[key]
+            for key in ("cycle_number", "pass_number", "product_version", "temporality")
+        } == {
+            "cycle_number"    : 52,
+            "pass_number"     : 270,
+            "product_version" : "3.0",
+            "temporality"     : "forward"
         }
 
 
@@ -777,9 +789,120 @@ def test_the_fetch_requests_as_many_passes_at_once_as_threads_names(
     assert asked == [3]
 
 
+def test_the_manifest_records_the_global_attributes_each_part_keeps(reach: Reach):
+    """
+    Asserts that the manifest of a Level 3 fetch records the global
+    attributes each part keeps beside its variables, so a part written
+    before another attribute joined them is fetched again.
+    """
+    assert AvisoSubset(reach=reach).model_dump()["attributes"] == [
+        "cycle_number", "pass_number", "product_version", "temporality"
+    ]
+
+
+@mark.parametrize(
+    "stream, held, evidence",
+    [
+        param("reproc", "forward", Evidence.REPROC, id="reprocessed"),
+        param("reproc", "reproc", None, id="reproc held"),
+        param("forward", "forward", None, id="forward listed"),
+        param("reproc", None, None, id="no temporality")
+    ]
+)
+def test_a_reproc_file_revises_a_part_reading_forward(
+    evidence : Evidence | None,
+    held     : str | None,
+    stream   : str,
+    tmp_path : Path
+):
+    """
+    Asserts that a pass the catalog lists under `reproc` revises the part
+    kept of it where that part reads `forward` as its `temporality`, and
+    that a pass listed under `forward`, a part reading `reproc`, and a part
+    carrying no `temporality` read as nothing revised.
+    """
+    found = AvisoPass.named(path(52, 270, stream), stream)
+    part  = tmp_path / found.name
+    Dataset(attrs={} if held is None else {"temporality": held}).to_netcdf(
+        part,
+        engine = "netcdf4"
+    )
+
+    assert found.revises(part) == evidence
+
+
 def test_the_tracks_are_the_ones_the_schedule_covers():
     """
     Asserts that the fetch keeps the pass numbers whose swath covers a gauge
     in the pass schedule the package ships.
     """
     assert tracks() == sorted(Schedule.shipped().covering.to_list())
+
+
+@mark.usefixtures("data", "release", "saved", "threaded", "unstrided")
+def test_the_fetch_replaces_a_forward_part_once_the_catalog_lists_it_under_reproc(
+    catalogued   : MagicMock,
+    served       : dict[str, DatasetType],
+    time_machine : TimeMachineFixture
+):
+    """
+    Asserts that a pass whose part reads `forward` is requested again once
+    the catalog lists it under `reproc`, keeping the reprocessed part under
+    the same name, counting it as replaced in the ledger, and recording it
+    among the replacements on the evidence of `reproc`.
+    """
+    time_machine.move_to(datetime(2026, 7, 2, 9, 30, tzinfo=UTC), tick=False)
+    forward = AvisoPass.named(path(52, 270), "forward")
+    reproc  = AvisoPass.named(path(52, 270, "reproc"), "reproc")
+    subset  = AvisoSubset.over()
+    served[forward.address] = remote([43.6, 43.65, 43.7])
+    served[reproc.address]  = remote([43.6, 43.65, 43.7], temporality="reproc")
+    catalogued.return_value = [forward]
+    invoke("fetch", "swot", "l3")
+    catalogued.return_value = [reproc]
+
+    result = invoke("fetch", "swot", "l3")
+
+    assert result.code == 0
+    assert ledger(
+        fetched  = 0,
+        listed   = 1,
+        replaced = 1,
+        samples  = 9
+    ) in result.unwrapped
+    assert Replacements.read(subset.directory).root == [
+        Replacement(
+            evidence = Evidence.REPROC,
+            fetched  = datetime(2026, 7, 2, 9, 30, tzinfo=UTC),
+            revised  = reproc.name
+        )
+    ]
+    assert read_parquet(subset.table)["temporality"].unique().to_list() == ["reproc"]
+
+
+@mark.usefixtures("data", "saved", "threaded", "unstrided")
+def test_a_refresh_requests_every_held_pass_again_and_reads_no_release(
+    catalogued : MagicMock,
+    release    : FakeProcess,
+    served     : dict[str, DatasetType]
+):
+    """
+    Asserts that `tidemark fetch swot l3 --refresh` holding every listed
+    pass reads no release and requests each pass again, counting it as
+    fetched again rather than new or replaced.
+    """
+    found                 = AvisoPass.named(path(52, 270), "forward")
+    served[found.address] = remote([43.6, 43.65, 43.7])
+    catalogued.return_value = [found]
+    invoke("fetch", "swot", "l3")
+    release.calls.clear()
+
+    result = invoke("fetch", "swot", "l3", "--refresh")
+
+    assert (result.code, list(release.calls)) == (0, [])
+    assert ledger(
+        fetched   = 0,
+        listed    = 1,
+        refreshed = 1,
+        samples   = 9
+    ) in result.unwrapped

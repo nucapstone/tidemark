@@ -55,20 +55,24 @@ def pack() -> int:
       each holding that file's manifest and every pass's part, from which
       a fetch writes the table of their samples again
 
+    The directory of each gauge and of each SWOT file travels with the
+    `revisions.json` its fetches wrote, wherever they replaced a range or a
+    pass once its source revised it.
+
     Each tar opens on `CREDITS.md`, the credit its source's terms ask a copy
     shared onward to carry, which no seed moves into `data/`. A tar reaching
     the 2 GiB GitHub allows a release file is written across numbered
     pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
     Where any gauge, the grid, the table, or a SWOT file holds no file under
-    `data/` beyond its `manifest.json`, it prints a failure line for each,
-    naming its directory and the fetch that fills it, and exits 1 writing
-    no tar. Otherwise it removes every tar and piece an earlier pack left in
-    `data/packs/`, then draws a bar with no count while each tar is written,
-    and closes on the folder it packed into beside the time the command
-    took, over a ledger naming each tar, how many files it holds, and its
-    size in bytes, beside how many pieces it takes where it takes more than
-    one.
+    `data/` beyond its `manifest.json` and `revisions.json`, it prints a
+    failure line for each, naming its directory and the fetch that fills it,
+    and exits 1 writing no tar. Otherwise it removes every tar and piece an
+    earlier pack left in `data/packs/`, then draws a bar with no count while
+    each tar is written, and closes on the folder it packed into beside the
+    time the command took, over a ledger naming each tar, how many files it
+    holds, and its size in bytes, beside how many pieces it takes where it
+    takes more than one.
 
     Examples:
         Pack every source's files into `data/packs/`:
@@ -84,7 +88,7 @@ def pack() -> int:
     if empty := [
         holder
         for holder in held
-        if not {*holder.files} - {Store.manifest(holder.directory)}
+        if not {*holder.files} - {*Store.records(holder.directory)}
     ]:
         shown.errors.print(
             *(
@@ -92,7 +96,7 @@ def pack() -> int:
                     item    = relative(holder.directory),
                     link    = documented("reproduce/commands#tidemark-pack"),
                     problem = "no file under it to pack",
-                    remedy  = holder.pack.fetch
+                    remedy  = holder.pack.fetch()
                 )
                 for holder in empty
             )

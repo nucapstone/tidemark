@@ -41,7 +41,7 @@ A pass is half an orbit, running from the far south of the satellite's track to 
 - A pass whose record names no address on the service, or that the service answers with a 404, downloads whole from PO.DAAC's archive instead and is cut to the same window and variables, so a directory holding parts of both kinds writes the same samples table. With any of the three logins, the fetch reads the pass from `archive.swot.podaac.earthdata.nasa.gov` through one redirect, which the `Authorization` header does not survive and need not, since only the first request authorizes.
 - A pass listed over the box on a track with no line crossing it is kept as a file holding no line, cut from the pass's first line, so the next fetch skips it.
 - The passes land beside their file's samples table, whose path under `data/swot/` heads it in [The Samples Table](#the-samples-table), one file per pass under the archive's name for it, with a `manifest.json` recording the collection, the file, the reach, the box, and the variables each part keeps. A gauge the catalog gains inside the box leaves that manifest as it was, so the next fetch requests nothing and writes the table again with the new gauge's samples. A gauge outside the box widens it, which empties the directory once the fetch starts, as a change of reach or a table reading another variable does, so the next fetch requests every pass again.
-- A pass with a newer file in the archive loses the part kept from its older one, so no pass is read twice.
+- A pass with a newer file in the archive loses the part kept from its older one, so no pass is read twice, and the fetch records the newer file in place of the older one, as [The Weekly Release](index.md#the-weekly-release) sets out.
 
 ## Fetching the Passes
 
@@ -50,6 +50,7 @@ A pass is half an orbit, running from the far south of the satellite's track to 
 The fetch logs in from any of the three places [Save the Earthdata Login](../reproduce/clone.md#save-the-earthdata-login) names. Each request goes through its thread's session, which sends the login's token as a bearer token and keeps the cookies the service sets once it has checked the token, and the OPeNDAP service accepts that token without a redirect, as OPeNDAP's guide to [authenticating with an Earthdata Login token](https://opendap.github.io/documentation/tutorials/ClientAuthenticationWithEDLTokens.html) sets out.
 
 - A rerun requests only the passes published since and any whose request failed, then writes the table again from every pass the directory holds.
+- An option of [`tidemark fetch swot`](../reproduce/commands.md#tidemark-fetch-swot) seeds nothing and requests every pass of each file again, replacing every part held.
 - A pass that fails leaves the others in place, and a response still cut short once the service is asked again, or holding another number of lines than the request named, fails its pass and leaves no part behind.
 - A request either service never answers, or answers with a 429, 502, 503, or 504, is sent again once that service reopens, at the pace its refusals set, as [The CO-OPS Throttle](series.md#the-co-ops-throttle) sets out for every source, whereas the 500 PO.DAAC's service answers a refused login with fails its pass at once. A pass downloaded whole from PO.DAAC's archive goes through `earthaccess`, which tries each file up to three times itself.
 
@@ -69,6 +70,7 @@ AVISO serves the Level 3 product from its [THREDDS server](https://tds-odatis.av
 - Every request goes through a session the fetch holds over HTTPS alone, with pydap reading each answer, since pydap's own client retries a failed connection over plain HTTP, which would send the login unencrypted.
 - Each part keeps the variables the samples table reads as the product stores them, compressed with deflate as the product's own files are, and is written under `.partial` before it lands beside the Level 3 samples table, whose path heads it in [The Samples Table](#the-samples-table), so a fetch stopped partway leaves nothing behind.
 - A part whose file the catalog no longer lists is removed, as a Level 2 part is once the archive makes a newer file of its pass.
+- Each part keeps the `temporality` its file carries, `reproc` or `forward`, which the samples table reads into a column of its own. A part reading `forward` is requested again once the catalog lists its pass under `reproc`, since a file's name carries no directory, and the fetch records the replacement, as [The Weekly Release](index.md#the-weekly-release) sets out. The Level 3 file's `manifest.json` records the global attributes each part keeps beside its variables, so a directory of parts kept without `temporality` is emptied once the fetch starts and fetched again, and a release whose parts lack it seeds nothing.
 
 ### The AVISO License
 
@@ -204,6 +206,7 @@ The Level 3 samples table, one row per sample of AVISO's Unsmoothed product with
 | `product_version` | *The version of the Level 3 product the pass was read from* |
 | `quality_flag` | *The name the product gives the sample's quality value* |
 | `ssha_unfiltered` | *The sea surface height anomaly in meters, calibrated and edited and with every correction applied* |
+| `temporality` | *The directory AVISO serves the pass's file from, `reproc` for a file calibrated from the delayed-time nadir products and `forward` for one calibrated from the near-real-time ones* |
 | `time` | *The instant the sample was measured at, in UTC* |
 
 <!-- /tidemark-tables-passes -->

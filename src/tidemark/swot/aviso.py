@@ -21,13 +21,14 @@ from functools          import cache
 from io                 import BytesIO
 from numpy              import asarray, ndarray
 from pathlib            import Path
+from pydantic           import computed_field
 from pydap.handlers.dap import unpack_dap2_data
 from pydap.lib          import StreamReader
 from pydap.model        import BaseType, DatasetType
 from pydap.parsers.das  import add_attributes, parse_das
 from pydap.parsers.dds  import dds_to_dataset
 from requests           import Session
-from typing             import ClassVar, Literal, Self
+from typing             import ClassVar, Self
 from xarray             import Dataset, Variable
 from xml.etree.ElementTree import fromstring
 
@@ -36,8 +37,8 @@ from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.schemas     import Fetched
 from tidemark.pipeline.config    import Identifier, PipelineConfig, Variant
 from tidemark.storage.releases   import Credit, Pack
-from tidemark.storage.store      import Source, Store
-from tidemark.swot.frames        import AvisoSampleSchema, Orbit
+from tidemark.storage.store      import Evidence, Source, Store
+from tidemark.swot.frames        import AvisoSampleSchema, Held, Orbit, Temporality
 from tidemark.swot.schedule      import Schedule
 from tidemark.swot.schemas       import Parts, Reach, Window
 
@@ -85,7 +86,7 @@ class AvisoPass(Fetched):
     alike.
     """
 
-    stream: Literal["forward", "reproc"]
+    stream: Temporality
     """
     The directory the catalog lists the file under, `forward` or `reproc`.
     """
@@ -228,7 +229,7 @@ class AvisoPass(Fetched):
         kept   = set(tracks)
         passes = {}
 
-        for stream in ("forward", "reproc"):
+        for stream in Temporality:
             for cycle in cls.catalogued(f"{cls.folder}/{stream}"):
                 if not cycle.startswith("cycle_"):
                     continue
@@ -247,7 +248,7 @@ class AvisoPass(Fetched):
         return [passes[key] for key in sorted(passes)]
 
     @classmethod
-    def named(cls, path: str, stream: str) -> Self:
+    def named(cls, path: str, stream: Temporality) -> Self:
         """
         Reads the cycle and the pass out of a
         file named as the handbook spells it,
@@ -304,12 +305,31 @@ class AvisoPass(Fetched):
 
         return answer
 
+    def revises(self, part: Path) -> Evidence | None:
+        """
+        Reads what shows this file revises the part a fetch kept of the
+        same pass at `part`, which is `Evidence.REPROC` where the catalog
+        lists this file under `reproc` and the part reads `forward` as the
+        `temporality` its file carried.
+
+        Returns:
+            That evidence, or `None` otherwise.
+        """
+        if self.stream is not Temporality.REPROC:
+            return None
+
+        with Parts.opened(part) as held:
+            temporality = vars(held).get("temporality")
+
+        return Evidence.REPROC if temporality == Temporality.FORWARD else None
+
     def subset(self, names: Iterable[str], reach: Reach) -> Dataset:
         """
         Builds in memory the part of the pass holding the lines and the
         pixels within `reach` of a gauge, as `boxed` finds them, with each
         variable in `names` as the product stores it, beside the cycle, the
-        pass, and the product version as global attributes.
+        pass, the product version, and the `temporality` its file carries,
+        `reproc` or `forward`, as global attributes.
 
         Every variable is read in one request on those lines and pixels, or
         on the first line and pixel where the pass comes within reach of no
@@ -341,7 +361,8 @@ class AvisoPass(Fetched):
             attrs = {
                 "cycle_number"    : self.cycle_number,
                 "pass_number"     : self.pass_number,
-                "product_version" : str(remote.attributes["product_version"])
+                "product_version" : str(remote.attributes["product_version"]),
+                "temporality"     : str(remote.attributes["temporality"])
             }
         ).isel(num_lines=slice(None if found.lines else 0))
 
@@ -351,7 +372,8 @@ class AvisoSubset(Parts):
     What a fetch of the Level 3 Unsmoothed product keeps, written as the
     `manifest.json` of the directory it fills beside one part per pass,
     which a release carries in the tar of `pack`, and the table of their
-    samples.
+    samples, where a part reading `forward` is requested again once the
+    catalog lists its pass under `reproc`, as `AvisoPass.revises` reads it.
     """
 
     credit: ClassVar[Credit] = Credit(
@@ -418,6 +440,16 @@ class AvisoSubset(Parts):
         Names the schema the samples are read into, `AvisoSampleSchema`.
         """
         return AvisoSampleSchema
+
+    @computed_field
+    @property
+    def attributes(self) -> list[str]:
+        """
+        Names every global attribute a part keeps, the ones `schema` reads,
+        which the manifest records, so a table reading another attribute
+        empties the directory and the next fetch requests every pass again.
+        """
+        return self.schema.held(Held.ATTRIBUTE)
 
     def fetched(
         self,

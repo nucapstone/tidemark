@@ -13,7 +13,7 @@ from abc                import abstractmethod
 from collections.abc    import Callable, Collection, Iterable, Iterator, Mapping, Sequence, Sized
 from concurrent.futures import Executor, FIRST_COMPLETED, Future, wait
 from contextlib         import contextmanager, suppress
-from datetime           import datetime
+from datetime           import UTC, datetime
 from earthaccess        import __auth__, download, search_data
 from functools          import cache
 from importlib          import import_module
@@ -39,7 +39,7 @@ from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
 from tidemark.pipeline.config   import Box, Identifier, Latitude, Longitude, Meters, PipelineConfig, Quality, Variant
 from tidemark.storage.releases  import Credit, Pack, Seeded
-from tidemark.storage.store     import Request, Source, Store
+from tidemark.storage.store     import Evidence, Replacement, Replacements, Request, Source, Store
 from tidemark.swot.exceptions   import Unserved
 from tidemark.swot.frames       import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
 from tidemark.swot.frames       import UnsmoothedSampleSchema
@@ -254,6 +254,24 @@ class Granule(Retrieved):
         """
         return (self.crid[2], self.crid[1] == "G", self.crid[3], self.counter)
 
+    def revises(self, part: Path) -> Evidence | None:
+        """
+        Reads what shows this file revises the part a fetch kept of the
+        same pass at `part`, `Evidence.CRID` where the part's file carries
+        another CRID and `Evidence.COUNTER` where it carries the same CRID
+        beside another product counter, each read off the end of the part's
+        name, where §5.4 of JPL D-109532 places them.
+
+        Returns:
+            That evidence, or `None` where the part was made of this file.
+        """
+        if part.name == self.name:
+            return None
+
+        return (
+            Evidence.CRID if part.stem.split("_")[-2] != self.crid else Evidence.COUNTER
+        )
+
     @property
     def track(self) -> Track:
         """
@@ -267,8 +285,15 @@ class Granule(Retrieved):
 class Named(Protocol):
     """
     A pass a listing names, by the name its file and the part a fetch keeps
-    of it both take, beside the instant it begins.
+    of it both take, beside its cycle, its pass, the instant it begins, and
+    what shows its file revises a part kept of the same pass.
     """
+
+    @property
+    def cycle_number(self) -> int:
+        """
+        Reads the cycle the pass belongs to.
+        """
 
     @property
     def name(self) -> str:
@@ -277,9 +302,21 @@ class Named(Protocol):
         """
 
     @property
+    def pass_number(self) -> int:
+        """
+        Reads the pass within its cycle.
+        """
+
+    @property
     def start(self) -> datetime:
         """
         Reads the first instant the pass covers, in UTC.
+        """
+
+    def revises(self, part: Path) -> Evidence | None:
+        """
+        Reads what shows the pass's file revises the part a fetch kept of
+        the same pass at `part`, or `None` where nothing does.
         """
 
 
@@ -851,11 +888,12 @@ class Parts(Request):
     @property
     def files(self) -> list[Path]:
         """
-        Locates the fetch's `manifest.json` where a fetch has written it
-        and every part, which `tidemark pack` packs, leaving out the samples
-        table, which a fetch writes again from the parts.
+        Locates the files `Store.records` names in the fetch's directory,
+        each where a fetch has written it, and every part, which `tidemark
+        pack` packs, leaving out the samples table, which a fetch writes
+        again from the parts.
         """
-        return [*filter(Path.is_file, [Store.manifest(self.directory)]), *self.passes]
+        return [*Store.records(self.directory), *self.passes]
 
     @property
     def groups(self) -> tuple[str, ...]:
@@ -864,6 +902,25 @@ class Parts(Request):
         the root alone, whose path is empty.
         """
         return ("",)
+
+    @property
+    def holding(self) -> dict[tuple[int, int], Path]:
+        """
+        Maps the cycle and the pass of each part the directory holds under
+        this manifest to the part, read from the sixth and the seventh field
+        of its name, where the handbooks of both levels place them.
+
+        Returns:
+            Each part, and none where the directory's `manifest.json`
+            records another fetch, since `prepare` then empties it.
+        """
+        if not Store.matches(self.directory, self):
+            return {}
+
+        return {
+            tuple(map(int, path.name.split("_")[5:7])): path
+            for path in self.passes
+        }
 
     @property
     @abstractmethod
@@ -917,23 +974,28 @@ class Parts(Request):
         """
         return self.directory / "samples.parquet"
 
-    def absent[T: Named](self, listing: Iterable[T]) -> list[T]:
+    def absent[T: Named](
+        self,
+        listing : Iterable[T],
+        *,
+        refresh : bool = False
+    ) -> list[T]:
         """
         Separates out the passes of `listing` the fetch's directory does
-        not hold a part of yet, which is every one of them where its
-        `manifest.json` records another fetch, since `prepare` then empties
-        the directory, which this leaves as it stands.
+        not hold a part of yet, or holds one of that the pass's file revises
+        under the same name, as `Named.revises` reads it, which is every
+        one of them where its `manifest.json` records another fetch, since
+        `prepare` then empties the directory, which this leaves as it
+        stands, and under `refresh`.
 
         Returns:
-            Each listed pass whose part is missing, which is what the fetch
-            still requests.
+            Each listed pass whose part is missing or revised, which is what
+            the fetch still requests.
         """
-        if not Store.matches(self.directory, self):
+        if refresh or not Store.matches(self.directory, self):
             return list(listing)
 
-        return [
-            found for found in listing if not (self.directory / found.name).is_file()
-        ]
+        return [found for found in listing if not self.keeps(self.directory, found)]
 
     def carried(self, path: Path, samples: DataFrame) -> DataFrame:
         """
@@ -1012,6 +1074,14 @@ class Parts(Request):
             The part, once it sits in the fetch's directory.
         """
         return part.move(self.directory / found.name)
+
+    @staticmethod
+    def keeps(directory: Path, found: Named) -> bool:
+        """
+        Reads whether `directory` holds a part of the pass `found` that the
+        pass's file does not revise, as `Named.revises` reads it.
+        """
+        return (part := directory / found.name).is_file() and not found.revises(part)
 
     def near(self, meters: int, stations: StationFrame) -> LazyFrame:
         """
@@ -1150,6 +1220,31 @@ class Parts(Request):
 
         return self.carried(path, samples).select(self.schema.columns())
 
+    def revised[T: Named](self, absent: Iterable[T]) -> dict[str, Replacement]:
+        """
+        Records as replaced now each pass of `absent` whose file revises the
+        part the directory holds of the same pass, as `holding` maps them
+        and `Named.revises` reads it, which a fetch reads before it replaces
+        any part.
+
+        Returns:
+            Each such replacement, under the name of the pass's file.
+        """
+        holding = self.holding
+        fetched = datetime.now(UTC).replace(microsecond=0)
+
+        return {
+            found.name: Replacement(
+                evidence = evidence,
+                fetched  = fetched,
+                replaced = None if part.name == found.name else part.name,
+                revised  = found.name
+            )
+            for found in absent
+            if (part := holding.get((found.cycle_number, found.pass_number)))
+            and (evidence := found.revises(part))
+        }
+
     def sampled(self, decoded: Dataset, names: Sequence[str]) -> DataFrame:
         """
         Reads the samples within reach of a gauge out of the variables
@@ -1207,8 +1302,10 @@ class Parts(Request):
         """
         Moves into the fetch's directory, through `keep`, the part of each
         pass in `absent` that the release unpacked under `staged` holds,
-        where the release's `manifest.json` records this manifest, once
-        `prepare` has readied the directory.
+        unless the pass's file revises that part too, as `Named.revises`
+        reads it, where the release's `manifest.json` records this manifest,
+        once `prepare` has readied the directory, and then records each of
+        the release's `Replacements` the directory does not record yet.
 
         Args:
             absent : The passes the fetch's directory holds no part of yet,
@@ -1226,10 +1323,12 @@ class Parts(Request):
             return 0
 
         self.prepare()
-        taken = [found for found in absent if (unpacked / found.name).is_file()]
+        taken = [found for found in absent if self.keeps(unpacked, found)]
 
         for found in taken:
             self.keep(found, unpacked / found.name)
+
+        Replacements.record(self.directory, Replacements.read(unpacked))
 
         return len(taken)
 
@@ -2027,8 +2126,9 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     fetched: int
     """
-    The passes this fetch kept a part of, through the OPeNDAP service or a
-    whole download.
+    The passes this fetch kept a part of that the directory held no part
+    of, through the OPeNDAP service, a whole download, or AVISO's DAP2
+    service.
     """
 
     kept: int
@@ -2046,6 +2146,18 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     The reach the passes were listed within.
     """
 
+    refreshed: int
+    """
+    The passes this fetch kept a part of again with nothing showing their
+    source revised them, as a fetch under `--refresh` does.
+    """
+
+    replaced: int
+    """
+    The passes this fetch kept a part of in place of the part the directory
+    held once their source revised them.
+    """
+
     samples: int
     """
     The samples the table holds.
@@ -2060,9 +2172,10 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def ledger(self) -> Sheet:
         """
         Lists the counts as the ledger `tidemark fetch swot` closes on, the
-        passes it listed, fetched, kept from an earlier fetch, found holding
-        no sample within reach, and, where any did, failed to fetch, then
-        the table of samples it wrote.
+        passes it listed, fetched new, replaced once their source revised
+        them, fetched again where any were, kept from an earlier fetch,
+        found holding no sample within reach, and, where any did, failed to
+        fetch, then the table of samples it wrote.
         """
         return Sheet.counts(
             [
@@ -2071,7 +2184,17 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                     label = "listed",
                     rest  = ("pass", f"over {self.reach.meters / 1000:g} km reaches")
                 ),
-                Item(count=self.fetched, label="fetched", rest=("pass",)),
+                Item(count=self.fetched, label="fetched", rest=("pass", "new")),
+                Item(
+                    count = self.replaced,
+                    label = "replaced",
+                    rest  = ("pass", "revised at the source")
+                ),
+                *([Item(
+                    count = self.refreshed,
+                    label = "refreshed",
+                    rest  = ("pass", "fetched again")
+                )] if self.refreshed else []),
                 Item(
                     count = self.kept,
                     label = "kept",
@@ -2100,28 +2223,34 @@ class Tally(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     def counted(
         cls,
         *,
-        absent  : Sized,
-        failed  : Sized,
-        listing : Sized,
-        samples : Sequence[int],
-        subset  : Parts
+        absent   : Sized,
+        failed   : Sized,
+        fetched  : Sized,
+        listing  : Sized,
+        replaced : Sized,
+        samples  : Sequence[int],
+        subset   : Parts
     ) -> Self:
         """
         Counts what a fetch of `subset` did, from the passes `listing`
-        named, the ones it found `absent`, the ones that `failed`, and how
-        many `samples` it wrote of each part.
+        named, the ones it found `absent`, the ones that `failed`, the ones
+        it `fetched` new and `replaced` once their source revised them, and
+        how many `samples` it wrote of each part.
 
         Returns:
             The tally, where a listed pass that failed counts toward neither
-            the empty passes nor the kept ones.
+            the empty passes nor the kept ones, and an absent pass that
+            landed counts as refreshed where it is neither new nor replaced.
         """
         return cls(
-            empty   = len(listing) - len(failed) - sum(map(bool, samples)),
-            failed  = len(failed),
-            fetched = len(absent) - len(failed),
-            kept    = len(listing) - len(absent),
-            listed  = len(listing),
-            reach   = subset.reach,
-            samples = sum(samples),
-            table   = subset.table
+            empty     = len(listing) - len(failed) - sum(map(bool, samples)),
+            failed    = len(failed),
+            fetched   = len(fetched),
+            kept      = len(listing) - len(absent),
+            listed    = len(listing),
+            reach     = subset.reach,
+            refreshed = len(absent) - len(failed) - len(fetched) - len(replaced),
+            replaced  = len(replaced),
+            samples   = sum(samples),
+            table     = subset.table
         )

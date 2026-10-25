@@ -173,24 +173,6 @@ class Pack(StrEnum):
         return f"{self}.tar.zst"
 
     @property
-    def fetch(self) -> str:
-        """
-        Writes the command that fetches the files the tar holds into `data/`
-        from their source, which `gha:attach` runs before it packs and a
-        pack finding none of them names, answering the SWOT fetch's prompt
-        ahead of time and asking NGL for its newest table.
-        """
-        return {
-            Pack.COOPS              : "mise run data:fetch:gauges",
-            Pack.ERDDAP             : "mise run data:fetch:gauges",
-            Pack.GEOID              : "mise run data:fetch:geoid",
-            Pack.GNSS               : "mise run data:fetch:gnss --refresh",
-            Pack.SWOT_EXPERT        : "mise run data:fetch:swot --yes",
-            Pack.SWOT_L3_UNSMOOTHED : "mise run data:fetch:swot l3 --yes",
-            Pack.SWOT_UNSMOOTHED    : "mise run data:fetch:swot --yes"
-        }[self]
-
-    @property
     def unit(self) -> tuple[str, Unit]:
         """
         Names what one file of the tar holds, as its source beside the unit
@@ -212,6 +194,26 @@ class Pack(StrEnum):
         NOAA months` or `1 Level 2 Expert pass`.
         """
         return f"{files:,} {self.named(files)}"
+
+    def fetch(self, *, refresh: bool = False) -> str:
+        """
+        Writes the command that fetches the files the tar holds into
+        `data/` from their source, which `gha:attach` runs before it packs
+        and a pack finding none of them names, answering the SWOT fetch's
+        prompt ahead of time and asking NGL for its newest table, and under
+        `refresh` asking every other source for every file again.
+        """
+        task = {
+            Pack.COOPS              : "data:fetch:gauges",
+            Pack.ERDDAP             : "data:fetch:gauges",
+            Pack.GEOID              : "data:fetch:geoid",
+            Pack.GNSS               : "data:fetch:gnss",
+            Pack.SWOT_EXPERT        : "data:fetch:swot --yes",
+            Pack.SWOT_L3_UNSMOOTHED : "data:fetch:swot l3 --yes",
+            Pack.SWOT_UNSMOOTHED    : "data:fetch:swot --yes"
+        }[self]
+
+        return f"mise run {task}{' --refresh' if refresh or self is Pack.GNSS else ''}"
 
     def held(self, sizes: Mapping[str, int]) -> bool:
         """
