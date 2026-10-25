@@ -386,9 +386,11 @@ def test_a_fixed_sheet_prints_a_name_too_long_for_its_first_column_above_its_row
     assert {line.index("2026-10-11") for line in lines if "2026-10-11" in line} == {
         lines[0].index("to")
     }
-    assert {line.rindex("1,561") + 5 for line in lines if "1,561" in line} == {
-        lines[0].index("revised") + len("revised")
-    }
+    assert {
+        (line.index("1,561") + 5, line.rindex("1,561") + 5)
+        for line in lines
+        if "1,561" in line
+    } == {tuple(lines[0].index(head) + len(head) for head in ("new", "revised"))}
 
 
 @mark.parametrize("width", [60, 80])
