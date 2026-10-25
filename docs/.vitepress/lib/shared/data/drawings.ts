@@ -1,6 +1,6 @@
 import { seaIn }  from '../drawing/drawings.ts'
 import * as marks from '../drawing/marks.ts'
-import * as svg   from '../svg.ts'
+import * as svg   from '../drawing/svg.ts'
 
 /**
  * The box each instrument's scene is drawn in.

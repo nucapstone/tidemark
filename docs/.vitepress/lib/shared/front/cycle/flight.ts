@@ -1,4 +1,4 @@
-import { DAY }        from '../../dates.ts'
+import { DAY }        from '../../common/dates.ts'
 import * as schedule  from '../../schedule/schedule.ts'
 import type { Plate } from './plate.ts'
 

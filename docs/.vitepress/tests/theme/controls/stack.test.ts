@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 import { h, nextTick, ref } from 'vue'
 
 import { Stack } from '../../../theme/controls/stack.ts'
-import { test }  from '../../common/mounting.ts'
+import { test }  from '../../common/harness/mounting.ts'
 
 describe('a stack', () => {
   test('keeps every layer in one cell, showing the one it names and holding the rest inert', async () => {

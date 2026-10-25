@@ -1,13 +1,13 @@
 /**
- * The stage's own arithmetic beside what the site's `lib/shared/svg.ts`
- * provides: the stage's units as shares of a layer, how far a point stands
- * along a line, the bearing a mark turns to, the ramp of stops a gradient runs
- * through, the frame of a filter in the stage's units, an opacity and a style
- * in hundredths as text and on a part, a flat run of coordinates as points, a
- * shape's points moved in place, a computed length as a number, and an id the
- * page has not yet given.
+ * The stage's own arithmetic beside what the site's
+ * `lib/shared/drawing/svg.ts` provides: the stage's units as shares of a layer,
+ * how far a point stands along a line, the bearing a mark turns to, the ramp of
+ * stops a gradient runs through, the frame of a filter in the stage's units, an
+ * opacity and a style in hundredths as text and on a part, a flat run of
+ * coordinates as points, a shape's points moved in place, a computed length as
+ * a number, and an id the page has not yet given.
  */
-import * as svg from '../../../.vitepress/lib/shared/svg.ts'
+import * as svg from '../../../.vitepress/lib/shared/drawing/svg.ts'
 
 import { H, W } from './schemas.ts'
 

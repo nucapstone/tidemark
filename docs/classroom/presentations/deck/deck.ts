@@ -68,6 +68,7 @@ export class Deck {
   #closedOver        = false
   readonly #corner   : Corner
   readonly #frame    : HTMLElement
+  #gone              = false
   #layer             : HTMLElement
   readonly #mic      = new Microphone()
   #pending           = 0
@@ -119,9 +120,11 @@ export class Deck {
 
   /**
    * Closes the talk: every listener taken off, the microphone and the page's
-   * sound closed, and the stage taken down.
+   * sound closed, and the stage taken down, a slide a transition under way
+   * brings in going once the transition ends.
    */
   close(): void {
+    this.#gone = true
     this.#stopped?.()
     for (const undo of this.#closed.splice(0)) undo()
     this.#mic.stop()
@@ -248,6 +251,10 @@ export class Deck {
     this.#running        = true
     const [layer, scene] = this.#place(now.slide)
     await run(this.#frame, this.#layer, layer, this.#talk.gaps[was.slide]!)
+    if (this.#gone) {
+      scene.dispose()
+      return
+    }
     this.#scene.dispose()
     this.#layer.remove()
     ;[this.#layer, this.#scene] = [layer, scene]

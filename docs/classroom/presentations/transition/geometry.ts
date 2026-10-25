@@ -4,7 +4,7 @@
  * curve through them, a swath's strip, the fit between two sets of points, a
  * card cut out of the frame.
  */
-import { type Point, distance, lerp } from '../../../.vitepress/lib/shared/svg.ts'
+import { type Point, distance, lerp } from '../../../.vitepress/lib/shared/drawing/svg.ts'
 import { CARD, H, W }                 from '../stage/schemas.ts'
 import { pairsOf, pixels }            from '../stage/svg.ts'
 

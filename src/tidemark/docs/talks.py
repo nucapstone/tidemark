@@ -47,6 +47,13 @@ class Talk(BaseModel, extra="forbid", frozen=True):
         return self.root / ".cache" / "presentations" / self.name
 
     @property
+    def configuration(self) -> Path:
+        """
+        Locates the Vite configuration the package builds every talk with.
+        """
+        return self.root / self.package / "config" / "vite.config.ts"
+
+    @property
     def digest(self) -> str | None:
         """
         Hashes every file the last build read, each by its path and its
@@ -159,8 +166,7 @@ class Talk(BaseModel, extra="forbid", frozen=True):
         return run(
             [
                 self.vite, command, self.folder, "--config",
-                self.root / self.package / "vite.config.ts",
-                "--outDir", self.built,
+                self.configuration, "--outDir", self.built,
                 *flags
             ],
             capture_output = capture,

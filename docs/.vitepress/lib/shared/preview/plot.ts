@@ -1,9 +1,9 @@
 import type { JSXElement } from 'satori/jsx'
 
-import * as coast                     from '../gauges/coast.ts'
-import { STATIONS, sites }            from '../gauges/stations.ts'
-import { PALETTE }                    from '../palette.ts'
-import * as svg                       from '../svg.ts'
+import * as svg                       from '../drawing/svg.ts'
+import * as coast                     from '../gauges/map/coast.ts'
+import { STATIONS, sites }            from '../gauges/map/stations.ts'
+import { PALETTE }                    from '../identity/palette.ts'
 import { at, box, mix, mono, ruled }  from './elements.ts'
 import { type Chart, PREVIEW, TONES } from './schemas.ts'
 

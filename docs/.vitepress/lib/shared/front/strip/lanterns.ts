@@ -1,7 +1,7 @@
 import * as paint        from '../../drawing/paint.ts'
 import * as recorder     from '../../drawing/recorder.ts'
 import * as stripSchemas from './schemas.ts'
-import * as svg          from '../../svg.ts'
+import * as svg          from '../../drawing/svg.ts'
 
 /**
  * A carved face, its eyes either pointed or round and its mouth as the corners

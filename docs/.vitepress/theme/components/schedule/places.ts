@@ -1,5 +1,5 @@
-import * as coast         from '../../../lib/shared/gauges/coast.ts'
-import * as gauges        from '../../../lib/shared/gauges/stations.ts'
+import * as coast         from '../../../lib/shared/gauges/map/coast.ts'
+import * as gauges        from '../../../lib/shared/gauges/map/stations.ts'
 import * as schedule      from '../../../lib/shared/schedule/schedule.ts'
 import type { Offering }  from '../../controls/menu.ts'
 

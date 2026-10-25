@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { Sheet }   from '../../../common/sheet/sheet.ts'
-import { WRITTEN } from '../../../common/sheet/written.ts'
+import { sheetAt } from '../../../common/sheet/written.ts'
 
 /**
  * The rule the sheet dims the other names and the dots by, meaning each name
@@ -12,7 +12,7 @@ const DIMMING = Sheet.read('.tm-disk:has(.tm-disk-author:is(:hover, :focus-visib
 /**
  * The sheet the team's disks are styled by.
  */
-const SHEET = Sheet.read(WRITTEN.find(sheet => sheet.name === 'front/team.css')!.css)
+const SHEET = sheetAt('front/team.css')
 /**
  * The rules setting an opacity of 0.3, which the sheet dims by.
  */

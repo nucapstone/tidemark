@@ -5,7 +5,7 @@
 #MISE dir         = "docs"
 
 node_modules/.bin/knip \
-  --config .vitepress/knip.ts \
+  --config .vitepress/config/knip.ts \
   --cycles \
   --dependencies \
   --exports \

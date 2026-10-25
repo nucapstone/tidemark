@@ -2,7 +2,7 @@ import { deviation }            from 'd3-array'
 import { randomInt, randomLcg } from 'd3-random'
 
 import shipped        from '../../rendered/example.json' with { type: 'json' }
-import type { Point } from '../svg.ts'
+import type { Point } from '../drawing/svg.ts'
 import { HEIGHTS }    from './schemas.ts'
 
 /**

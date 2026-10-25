@@ -4,7 +4,7 @@
  * mark on it split into pieces that sag and drip away on their own, the
  * speaker's corner among them. Every frame moves what it draws in place.
  */
-import { type Point, clamp, node } from '../../../../.vitepress/lib/shared/svg.ts'
+import { type Point, clamp, node } from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import type { Corner }             from '../../corner/corner.ts'
 import { seeded }                  from '../../stage/random.ts'
 import * as schemas                from '../../stage/schemas.ts'

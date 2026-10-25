@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 
 import * as analysis                  from '../../../../lib/shared/analysis/graph.ts'
 import { TablePromises, promiseCard } from '../../../../theme/components/analysis/promises.ts'
-import { test }                       from '../../../common/mounting.ts'
+import { test }                       from '../../../common/harness/mounting.ts'
 
 const ORDER = analysis.laid().bands.flat()
   .map(step => step.name)

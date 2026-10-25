@@ -6,8 +6,8 @@
  */
 import title from '../../../assets/title.svg?raw'
 
+import { drawnIn, inserted } from '../../../.vitepress/lib/shared/drawing/svg.ts'
 import { stepsFilter }       from '../../../.vitepress/lib/shared/schedule/network.ts'
-import { drawnIn, inserted } from '../../../.vitepress/lib/shared/svg.ts'
 
 /**
  * The id the title's symbol goes under.

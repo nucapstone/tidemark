@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import * as gauges    from '../../../lib/shared/gauges/stations.ts'
+import * as gauges    from '../../../lib/shared/gauges/map/stations.ts'
 import * as schedule  from '../../../lib/shared/schedule/schedule.ts'
 
 const MACHIAS = 'Hohonu_tide_Machias_radar'

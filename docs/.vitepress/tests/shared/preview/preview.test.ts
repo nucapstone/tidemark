@@ -5,7 +5,7 @@ import touch from '../../../../assets/touch.svg?raw'
 import * as preview    from '../../../lib/shared/preview/preview.ts'
 import { PREVIEW }     from '../../../lib/shared/preview/schemas.ts'
 import { SITE_TITLE }  from '../../../lib/shared/site/constants.ts'
-import { KIT, SECOND } from '../../common/preview.ts'
+import { KIT, SECOND } from '../../common/preview/preview.ts'
 
 const BASE    = new preview.Previewed(SITE_TITLE)
 const SECTION = new preview.Previewed('The Gauge Series', SECOND)

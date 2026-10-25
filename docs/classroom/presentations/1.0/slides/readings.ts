@@ -6,16 +6,16 @@
  * z's, and the gap Dr. Baranes's comparison reads, which on her turn pushes the
  * sum past z's end by exactly that gap.
  */
-import { beamWash, swaths }  from '../../../../.vitepress/lib/shared/drawing/marks.ts'
-import * as svg              from '../../../../.vitepress/lib/shared/svg.ts'
-import { cubicInOut }        from '../../../../.vitepress/lib/shared/timing.ts'
-import type { Scene, Slide } from '../../beats/scene.ts'
-import { BOX, H }            from '../../stage/schemas.ts'
-import { craft }             from '../../stage/site.ts'
-import { pointed }           from '../../stage/svg.ts'
-import { heading, tag }      from '../../stage/type.ts'
-import { type Gauge, SHORE, TIDE, tideGauge, tideShare } from './gauge.ts'
-import * as lines            from './lines.ts'
+import { beamWash, swaths }                   from '../../../../.vitepress/lib/shared/drawing/marks.ts'
+import * as svg                               from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import { cubicInOut }                         from '../../../../.vitepress/lib/shared/drawing/timing.ts'
+import type { Scene, Slide }                  from '../../beats/scene.ts'
+import { BOX, H }                             from '../../stage/schemas.ts'
+import { craft }                              from '../../stage/site.ts'
+import { pointed }                            from '../../stage/svg.ts'
+import { heading, tag }                       from '../../stage/type.ts'
+import { type Gauge, SHORE, TIDE, tideGauge } from './gauge.ts'
+import * as lines                             from './lines.ts'
 
 /**
  * Where the sum in bars stands: its left end and its length, the middle of h
@@ -132,7 +132,7 @@ function sumBars(sc: Scene, gauge: Gauge, x0: number, length: number, y: number)
   sc.at(5, over)
   sc.at(6, sc.text(end + g / 2, y - thick / 2 - 30, '10 cm', 'tk-label tk-mid text-ink', {}, group))
   sc.tick(s => {
-    const h                   = tideShare() * length
+    const h                   = gauge.share() * length
     const more                = g * s.p(4, 1.1, 0, cubicInOut)
     hBar.width.baseVal.value  = h
     extra.x.baseVal.value     = x0 + h

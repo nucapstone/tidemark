@@ -4,8 +4,8 @@ import { FACES }    from '../../../lib/shared/identity/faces.ts'
 import { PREVIEW }  from '../../../lib/shared/preview/schemas.ts'
 import { SECTIONS } from '../../../lib/shared/site/registries.ts'
 import * as routes  from '../../../lib/shared/site/routes.ts'
-import { SIDEBAR }  from '../../common/sidebar.ts'
-import { KIT }      from '../../common/preview.ts'
+import { SIDEBAR }  from '../../common/site/sidebar.ts'
+import { KIT }      from '../../common/preview/preview.ts'
 
 const { numerals, text, title } = KIT.faces
 const FITTING                   = PREVIEW.halo.title

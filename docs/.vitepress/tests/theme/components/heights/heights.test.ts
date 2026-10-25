@@ -5,7 +5,7 @@ import { describe, expect }       from 'vitest'
 import * as pass           from '../../../../lib/shared/heights/pass.ts'
 import { HEIGHTS }         from '../../../../lib/shared/heights/schemas.ts'
 import { PassHeights }     from '../../../../theme/components/heights/heights.ts'
-import { after, test }     from '../../../common/mounting.ts'
+import { after, test }     from '../../../common/harness/mounting.ts'
 
 /**
  * The readout's value under `term`.

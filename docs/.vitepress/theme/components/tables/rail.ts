@@ -1,8 +1,8 @@
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useRafFn } from '@vueuse/core'
 import { useData, withBase } from 'vitepress'
-import { defineComponent, h, onBeforeUnmount, onMounted, shallowRef } from 'vue'
+import { defineComponent, h, onMounted, shallowRef } from 'vue'
 
-import { routeOf, tablesOn } from '../../../lib/shared/holdings.ts'
+import { routeOf, tablesOn } from '../../../lib/shared/data/holdings.ts'
 import { ROWS }              from '../../../lib/shared/tables/drawings.ts'
 import { WORDS }             from '../../controls/values.ts'
 import { breaking }          from './keyed.ts'
@@ -27,19 +27,13 @@ export const TableRail = defineComponent({
   setup(_, { slots }) {
     const stops = tablesOn(useData().page.value.relativePath)
     const at    = shallowRef(0)
-    let frame   = 0
-
-    const track = (): void => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const line = innerHeight * LINE
-        at.value   = Math.max(0, stops.findLastIndex(table =>
-          (document.querySelector(`#${CSS.escape(table.anchor)}`)?.getBoundingClientRect().top ?? Infinity) < line))
-      })
-    }
-    onMounted(track)
-    onBeforeUnmount(() => { cancelAnimationFrame(frame) })
-    useEventListener('scroll', track, { passive: true })
+    const track = useRafFn(() => {
+      const line = innerHeight * LINE
+      at.value   = Math.max(0, stops.findLastIndex(table =>
+        (document.querySelector(`#${CSS.escape(table.anchor)}`)?.getBoundingClientRect().top ?? Infinity) < line))
+    }, { immediate: false, once: true })
+    onMounted(track.resume)
+    useEventListener('scroll', track.resume, { passive: true })
 
     return () => h('div', { class: 'tm-rail-host' }, [
       h('nav', {

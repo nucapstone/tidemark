@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { coastChart }        from '../../../lib/shared/gauges/coast.ts'
+import { coastChart }        from '../../../lib/shared/gauges/map/coast.ts'
 import { heroStrip }         from '../../../lib/shared/front/strip/hero.ts'
 import * as marks            from '../../../lib/shared/drawing/marks.ts'
 import * as paint            from '../../../lib/shared/drawing/paint.ts'
 import { STRIP }             from '../../../lib/shared/front/strip/schemas.ts'
 import { READINGS }          from '../../../theme/components/front/strip/key.ts'
-import { COMMITTED, THEMED } from '../../common/drawn.ts'
-import * as markup           from '../../common/markup.ts'
+import { COMMITTED, THEMED } from '../../common/drawing/drawn.ts'
+import * as markup           from '../../common/harness/markup.ts'
 
 /**
  * Every mark anything on the site actually draws, which is each committed

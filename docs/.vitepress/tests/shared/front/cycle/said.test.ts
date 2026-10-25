@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
+import { listed }              from '../../../../lib/shared/common/listed.ts'
 import { Cycle }               from '../../../../lib/shared/front/cycle/cycle.ts'
 import { CYCLE_SAID, Network } from '../../../../lib/shared/front/cycle/network.ts'
 import { Said }                from '../../../../lib/shared/front/cycle/said.ts'
 import { SETTLING }            from '../../../../lib/shared/front/cycle/schemas.ts'
-import { nameOf }              from '../../../../lib/shared/gauges/stations.ts'
-import { listed }              from '../../../../lib/shared/listed.ts'
+import { nameOf }              from '../../../../lib/shared/gauges/map/stations.ts'
 import * as schedule           from '../../../../lib/shared/schedule/schedule.ts'
 
 const NETWORK = new Network()

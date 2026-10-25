@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 import { h, ref }           from 'vue'
 
 import { Switch } from '../../../theme/controls/switch.ts'
-import { test }   from '../../common/mounting.ts'
+import { test }   from '../../common/harness/mounting.ts'
 
 describe('a switch', () => {
   test('turns on and off as a switch a reader clicks, its own words naming it', async () => {

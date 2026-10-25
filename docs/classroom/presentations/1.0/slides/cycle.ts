@@ -4,10 +4,10 @@
  */
 import { bisectRight } from 'd3-array'
 
+import { clamp }      from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import { cubicInOut } from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import { Network }    from '../../../../.vitepress/lib/shared/front/cycle/network.ts'
 import * as schedule  from '../../../../.vitepress/lib/shared/schedule/schedule.ts'
-import { clamp }      from '../../../../.vitepress/lib/shared/svg.ts'
-import { cubicInOut } from '../../../../.vitepress/lib/shared/timing.ts'
 
 /**
  * The cycle as the front page's network flies it: each pass's day in the

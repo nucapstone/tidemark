@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { Sheet }   from '../../../common/sheet/sheet.ts'
-import { WRITTEN } from '../../../common/sheet/written.ts'
+import { sheetAt } from '../../../common/sheet/written.ts'
 
 /**
  * The Station Catalog's own sheet, as the build reads it.
  */
-const SHEET = Sheet.read(WRITTEN.find(sheet => sheet.name === 'catalog/catalog.css')!.css)
+const SHEET = sheetAt('catalog/catalog.css')
 
 describe('the card’s foot', () => {
   it('keeps each reading the room of two lines, and of three under 40rem, where a long value wraps onto a third', () => {

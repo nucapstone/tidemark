@@ -5,7 +5,7 @@ import { effectScope }      from 'vue'
 import { Course }                        from '../../../../../lib/shared/gauges/lanes/course.ts'
 import { Route }                         from '../../../../../lib/shared/gauges/lanes/route.ts'
 import { Run }                           from '../../../../../theme/components/gauges/lanes/run.ts'
-import { asking, frames, holding, test } from '../../../../common/mounting.ts'
+import { asking, frames, holding, test } from '../../../../common/harness/mounting.ts'
 
 const ROUTE = new Route([
   { seat: 'look', step: 'look' },

@@ -35,7 +35,7 @@ tidemark/
 └── tests/              The suite, its conftest files and common/ helpers, and its fixtures/
 ```
 
-The repository root holds only the files a tool requires there, meaning the manifest and its lockfile, git's `.gitattributes` and `.gitignore`, the citation, and the license, because every other file at the root is one a reader passes before reaching the code. The README and the templates sit under `.github/`, the version pins in `.mise/config.toml`, and each tool's configuration in the folder holding the code it governs, split per folder where that code spans several, so the site's `tsconfig.json`, `vitest.config.ts`, `knip.ts`, and `.oxlintrc.json` sit under `docs/.vitepress/` and the Python tools read their `[tool.*]` tables in the manifest.
+The repository root holds only the files a tool requires there, meaning the manifest and its lockfile, git's `.gitattributes` and `.gitignore`, the citation, and the license, because every other file at the root is one a reader passes before reaching the code. The README and the templates sit under `.github/`, the version pins in `.mise/config.toml`, and each tool's configuration beside the code it governs, in a `config/` folder where the tool's own setting reaches it, split per folder where that code spans several, so the site's `vitest.config.ts`, `knip.ts`, and `.oxlintrc.json` sit under `docs/.vitepress/config/`, beside `tsconfig.json`, which stays for the reason `typescript-style.md` → One Folder per Feature gives, and the Python tools read their `[tool.*]` tables in the manifest.
 
 The package layout beneath `src/tidemark/` lives at `python-style.md` → Package Layout, and the suite's shape at `testing.md`.
 
@@ -101,14 +101,14 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | The advisory ledger | `.cache/ledger/` | `HOOKS_STATE_DIR` in the mise `[env]` block |
 | Bun's packages | `.cache/bun/` | `[install.cache].dir` in `docs/bunfig.toml` |
 | VitePress | `.cache/vitepress/` | `cacheDir` in `docs/.vitepress/config.ts` |
-| Vite, building a talk | `.cache/vite/` | `cacheDir` in `docs/classroom/presentations/vite.config.ts` |
+| Vite, building a talk | `.cache/vite/` | `cacheDir` in `docs/classroom/presentations/config/vite.config.ts` |
 | Each talk's build | `.cache/presentations/` | `Talk.built` in `tidemark.docs.talks` |
-| Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/vitest.config.ts` |
+| Vitest | `.cache/vitest/` | `cacheDir` in `docs/.vitepress/config/vitest.config.ts` |
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
 | The Stylelint baseline of the base commit | `.cache/stylelint/` | `held` in `.mise/tasks/site/lint` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
 | The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
-| The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/vitest.config.ts` |
+| The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/config/vitest.config.ts` |
 
 The settings below hold a machine to the pinned toolchain, where the `[tool.uv]` table in `pyproject.toml` applies with or without mise and the rest apply only under it:
 

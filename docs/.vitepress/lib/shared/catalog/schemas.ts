@@ -1,5 +1,5 @@
 import type { Icon } from '../gauges/lanes/steps.ts'
-import { swatch }    from '../palette.ts'
+import { swatch }    from '../identity/palette.ts'
 
 /**
  * The chart the Station Catalog's card draws, `narrow` tall on a phone's

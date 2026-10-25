@@ -6,10 +6,10 @@ import { LENGTH_ORDER, lettered } from '../../../../../lib/shared/drawing/letter
 import * as marks                 from '../../../../../lib/shared/drawing/marks.ts'
 import * as paint                 from '../../../../../lib/shared/drawing/paint.ts'
 import { ENTRIES, type KeyEntry } from '../../../../../lib/shared/front/strip/strip.ts'
-import { CoastMap }               from '../../../../../theme/components/gauges/coast-map.ts'
+import { CoastMap }               from '../../../../../theme/components/gauges/map/coast-map.ts'
 import { READINGS, StripKey }     from '../../../../../theme/components/front/strip/key.ts'
-import { marksIn }                from '../../../../common/markup.ts'
-import { test }                   from '../../../../common/mounting.ts'
+import { marksIn }                from '../../../../common/harness/markup.ts'
+import { test }                   from '../../../../common/harness/mounting.ts'
 
 /**
  * Every class the drawn key carries that names a key, which is how two keys

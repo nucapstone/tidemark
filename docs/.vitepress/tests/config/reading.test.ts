@@ -4,9 +4,9 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { ParsedPage, sectionOpenings } from '../../lib/config/reading.ts'
 import { markdownRules }               from '../../lib/markdown/rules.ts'
 import { pagesDir }                    from '../../lib/shared/site/paths.ts'
-import { PAGES }                       from '../common/pages.ts'
-import { SIDEBAR }                     from '../common/sidebar.ts'
-import { renderer }                    from '../common/renderer.ts'
+import { PAGES }                       from '../common/site/pages.ts'
+import { SIDEBAR }                     from '../common/site/sidebar.ts'
+import { renderer }                    from '../common/site/renderer.ts'
 
 /**
  * A page holding a cited and linked opening, headings, a code block, a table,

@@ -6,10 +6,10 @@ import { defineComponent }  from 'vue'
 import { PLATE }                          from '../../../../../lib/shared/schedule/ring.ts'
 import { SCHEDULE }                       from '../../../../../lib/shared/schedule/schemas.ts'
 import * as schedule                      from '../../../../../lib/shared/schedule/schedule.ts'
-import * as svg                           from '../../../../../lib/shared/svg.ts'
+import * as svg                           from '../../../../../lib/shared/drawing/svg.ts'
 import { AT, halo, nameTag }              from '../../../../../theme/components/schedule/ring/pointing.ts'
 import { HOME, type View, mapped, viewOf } from '../../../../../theme/components/schedule/ring/view.ts'
-import { test }                           from '../../../../common/mounting.ts'
+import { test }                           from '../../../../common/harness/mounting.ts'
 
 const PORTLAND = schedule.placeOf('NWLON_8418150')
 

@@ -3,11 +3,11 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { nextTick }             from 'vue'
 
+import * as svg              from '../../../../../lib/shared/drawing/svg.ts'
 import { heroStrip }         from '../../../../../lib/shared/front/strip/hero.ts'
 import * as strip            from '../../../../../lib/shared/front/strip/strip.ts'
-import * as svg              from '../../../../../lib/shared/svg.ts'
 import { Marquee, painting } from '../../../../../theme/components/front/strip/marquee.ts'
-import { seeing, test }      from '../../../../common/mounting.ts'
+import { seeing, test }      from '../../../../common/harness/mounting.ts'
 
 const FRAME = strip.frameAt(strip.readings(), 0.2, 0)
 const STAMP = 'stamped'

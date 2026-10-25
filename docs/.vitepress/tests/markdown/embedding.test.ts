@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { embedDrawings } from '../../lib/markdown/embedding.ts'
 import { PLATE_MARK }    from '../../lib/shared/drawing/paint.ts'
-import * as markup       from '../common/markup.ts'
-import { renderer }      from '../common/renderer.ts'
+import * as markup       from '../common/harness/markup.ts'
+import { renderer }      from '../common/site/renderer.ts'
 
 const md = await renderer(embedDrawings)
 

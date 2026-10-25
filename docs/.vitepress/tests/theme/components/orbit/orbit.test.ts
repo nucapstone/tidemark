@@ -7,8 +7,8 @@ import * as orbit               from '../../../../lib/shared/orbit/orbit.ts'
 import { FLIGHT }               from '../../../../lib/shared/orbit/schemas.ts'
 import { SECTIONS }             from '../../../../lib/shared/site/registries.ts'
 import { OrbitPlate }           from '../../../../theme/components/orbit/orbit.ts'
-import * as markup              from '../../../common/markup.ts'
-import { asking, frames, test } from '../../../common/mounting.ts'
+import * as markup              from '../../../common/harness/markup.ts'
+import { asking, frames, test } from '../../../common/harness/mounting.ts'
 
 const COUNT = SECTIONS.length
 const PLACE = ['class', 'cx', 'cy', 'r']

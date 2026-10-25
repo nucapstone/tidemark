@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import risen            from '../../../lib/rendered/risen.svg?raw'
+import * as svg         from '../../../lib/shared/drawing/svg.ts'
 import { FACES }        from '../../../lib/shared/identity/faces.ts'
-import { EMBLEMS }      from '../../../lib/shared/palette.ts'
+import { EMBLEMS }      from '../../../lib/shared/identity/palette.ts'
 import { projectFacts } from '../../../lib/shared/site/manifest.ts'
-import * as svg         from '../../../lib/shared/svg.ts'
-import { KIT }          from '../../common/preview.ts'
+import { KIT }          from '../../common/preview/preview.ts'
 
 describe('the kit every card is drawn from', () => {
   it('takes the host and the version the manifest declares', () => {

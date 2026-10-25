@@ -1,6 +1,6 @@
 import { type Declaration, type TokenOrValue, type Variable, transformStyleAttribute } from 'lightningcss'
 
-import lint from '../../../.stylelintrc.json' with { type: 'json' }
+import lint from '../../../config/.stylelintrc.json' with { type: 'json' }
 
 import { CLEAR, colorsIn }                      from './colors.ts'
 import { curvesIn }                             from './curves.ts'

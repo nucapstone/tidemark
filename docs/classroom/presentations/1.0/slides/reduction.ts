@@ -13,9 +13,9 @@
  * outermost first, and the count of kept samples runs down, and the
  * uncertainties land under the bins.
  */
+import * as svg                     from '../../../../.vitepress/lib/shared/drawing/svg.ts'
+import { smoothstep }               from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import * as pass                    from '../../../../.vitepress/lib/shared/heights/pass.ts'
-import * as svg                     from '../../../../.vitepress/lib/shared/svg.ts'
-import { smoothstep }               from '../../../../.vitepress/lib/shared/timing.ts'
 import type { Scene, Slide }        from '../../beats/scene.ts'
 import { opacityTo }                from '../../stage/svg.ts'
 import { heading }                  from '../../stage/type.ts'

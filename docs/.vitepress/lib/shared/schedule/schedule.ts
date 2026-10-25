@@ -1,7 +1,7 @@
-import { kindOf }            from '../gauges/coast.ts'
+import { kindOf }            from '../gauges/map/coast.ts'
 import shipped               from '../../rendered/schedule.json' with { type: 'json' }
-import * as gauges           from '../gauges/stations.ts'
-import { DEGREE, type Point } from '../svg.ts'
+import * as gauges           from '../gauges/map/stations.ts'
+import { DEGREE, type Point } from '../drawing/svg.ts'
 
 /**
  * The places a menu lists under one heading, which counts the pass numbers

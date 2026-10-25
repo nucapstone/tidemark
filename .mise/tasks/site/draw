@@ -5,6 +5,6 @@
 #MISE dir         = "docs"
 
 node_modules/.bin/vitest run \
-  --config .vitepress/vitest.config.ts \
+  --config .vitepress/config/vitest.config.ts \
   --update=all \
-  .vitepress/tests/shared/figures.test.ts
+  .vitepress/tests/shared/drawing/figures.test.ts

@@ -4,9 +4,9 @@ import { computed, defineComponent, h, onMounted, ref, watch, withKeys, withModi
 import { placeOf, siteOf, valuesOf } from '../../../lib/shared/catalog/catalog.ts'
 import { CATALOG, type Town }        from '../../../lib/shared/catalog/schemas.ts'
 import { CHART }                     from '../../../lib/shared/drawing/schemas.ts'
-import { coastChart }                from '../../../lib/shared/gauges/coast.ts'
-import { STATIONS }                  from '../../../lib/shared/gauges/stations.ts'
-import { reaching }                  from '../../reaching.ts'
+import { coastChart }                from '../../../lib/shared/gauges/map/coast.ts'
+import { STATIONS }                  from '../../../lib/shared/gauges/map/stations.ts'
+import { reaching }                  from '../../controls/reaching.ts'
 
 /**
  * What the chart paints its pins and names its towns by: the column picked,

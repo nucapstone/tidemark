@@ -1,5 +1,5 @@
-import { nameOf, type Mark }               from '../../gauges/stations.ts'
-import { listed }                          from '../../listed.ts'
+import { listed }                          from '../../common/listed.ts'
+import { nameOf, type Mark }               from '../../gauges/map/stations.ts'
 import { type Place, sitting }             from '../../schedule/schedule.ts'
 import type { Cycle }                      from './cycle.ts'
 import type { Flight }                     from './flight.ts'

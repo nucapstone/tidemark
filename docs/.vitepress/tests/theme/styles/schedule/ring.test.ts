@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { Sheet }   from '../../../common/sheet/sheet.ts'
-import { WRITTEN } from '../../../common/sheet/written.ts'
+import { sheetAt } from '../../../common/sheet/written.ts'
 
 /**
  * The ring map's own sheet, as the build reads it.
  */
-const SHEET = Sheet.read(WRITTEN.find(sheet => sheet.name === 'schedule/ring.css')!.css)
+const SHEET = sheetAt('schedule/ring.css')
 
 describe('the card naming a place in the network view', () => {
   it('stops short of the key’s column on the right of its dot, reading the inset and the marks the key stands at', () => {

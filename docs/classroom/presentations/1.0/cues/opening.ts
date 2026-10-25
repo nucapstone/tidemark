@@ -6,7 +6,7 @@
  * about four and a half seconds, so the talk's first seconds are one motion
  * and one sound.
  */
-import { DURATIONS } from '../../../../.vitepress/lib/shared/timing.ts'
+import { DURATIONS } from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import { ENTRANCE }  from '../../corner/corner.ts'
 import type { Cue }  from '../../deck/deck.ts'
 import * as sound    from '../../sound/sound.ts'

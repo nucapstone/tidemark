@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { withClone }            from '../../lib/config/clone.ts'
-import { HOLDINGS, PUBLISHERS } from '../../lib/shared/holdings.ts'
+import { HOLDINGS, PUBLISHERS } from '../../lib/shared/data/holdings.ts'
 import { RUNS }                 from '../../lib/shared/data/clone.ts'
 import { CLONE_KEY }            from '../../lib/shared/site/content-schemas.ts'
 import { projectFacts }         from '../../lib/shared/site/manifest.ts'
-import { cloned }               from '../common/front.ts'
+import { cloned }               from '../common/front/front.ts'
 
 /**
  * How VitePress opens a code block it renders, meaning the language it names,

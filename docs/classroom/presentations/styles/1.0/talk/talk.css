@@ -1,0 +1,12 @@
+/* The 1.0 talk's sheets: one for each slide, transition, and cue, each a set of utilities built on
+   the stage's. */
+@import '../slides/opening.css';
+@import '../slides/survey.css';
+@import '../slides/readings.css';
+@import '../slides/studies.css';
+@import '../slides/swaths.css';
+@import '../slides/reduction.css';
+@import '../slides/findings.css';
+@import '../slides/next.css';
+@import '../slides/closing.css';
+@import '../cues/closing.css';

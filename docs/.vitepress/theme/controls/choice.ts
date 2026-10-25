@@ -1,6 +1,6 @@
 import { type MaybeRefOrGetter, type Ref, toValue } from 'vue'
 
-import { clamp } from '../../lib/shared/svg.ts'
+import { clamp } from '../../lib/shared/drawing/svg.ts'
 
 /**
  * How far along the options each arrow key moves a choice.

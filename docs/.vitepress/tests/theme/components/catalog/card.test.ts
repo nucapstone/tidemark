@@ -4,10 +4,10 @@ import { describe, expect }                 from 'vitest'
 
 import * as catalog                       from '../../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }                        from '../../../../lib/shared/catalog/schemas.ts'
-import { sites }                          from '../../../../lib/shared/gauges/stations.ts'
+import { sites }                          from '../../../../lib/shared/gauges/map/stations.ts'
 import { ColumnChart }                    from '../../../../theme/components/catalog/chart.ts'
-import { MACHIAS, chipOf, dotOf, placed } from '../../../common/catalog.ts'
-import { browser, test }                  from '../../../common/mounting.ts'
+import { MACHIAS, chipOf, dotOf, placed } from '../../../common/catalog/catalog.ts'
+import { browser, test }                  from '../../../common/harness/mounting.ts'
 
 /**
  * The reading the card's foot shows, of every reading its stack holds.

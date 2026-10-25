@@ -3,9 +3,9 @@ import { describe, expect } from 'vitest'
 
 import * as catalog              from '../../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }               from '../../../../lib/shared/catalog/schemas.ts'
-import { PAUSES }                from '../../../../lib/shared/timing.ts'
-import { chipOf, dotOf, placed } from '../../../common/catalog.ts'
-import { after, test }           from '../../../common/mounting.ts'
+import { PAUSES }                from '../../../../lib/shared/drawing/timing.ts'
+import { chipOf, dotOf, placed } from '../../../common/catalog/catalog.ts'
+import { after, test }           from '../../../common/harness/mounting.ts'
 
 /**
  * The gauge at Portland, which the CO-OPS lists and the ERDDAP does not.

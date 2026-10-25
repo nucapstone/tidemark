@@ -6,7 +6,7 @@ import { h, nextTick }            from 'vue'
 import { SITE_TITLE, TAGLINE } from '../../../../../lib/shared/site/constants.ts'
 import { SECTIONS }            from '../../../../../lib/shared/site/registries.ts'
 import { BrowserWindow }       from '../../../../../theme/components/identity/emblems/browser.ts'
-import { browser, test }       from '../../../../common/mounting.ts'
+import { browser, test }       from '../../../../common/harness/mounting.ts'
 
 /**
  * A window whose tab, favorites, navigation bar, and page each carry a mark

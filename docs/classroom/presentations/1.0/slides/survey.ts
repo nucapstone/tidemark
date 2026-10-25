@@ -7,7 +7,7 @@
  * low-cost gauge waits on. The transitions read its marks in the order it
  * draws them.
  */
-import { type Point, node }  from '../../../../.vitepress/lib/shared/svg.ts'
+import { type Point, node }  from '../../../../.vitepress/lib/shared/drawing/svg.ts'
 import type { Scene, Slide } from '../../beats/scene.ts'
 import * as gauges           from '../../stage/gauges.ts'
 import * as schemas          from '../../stage/schemas.ts'
@@ -194,8 +194,9 @@ function surveyed(sc: Scene, low: readonly Point[], layer: SVGGElement): void {
       r     : 14,
       style : `transition-delay: ${k * 30}ms`
     }, halos))
-  sc.on(beat => { for (const ring of rings) ring.classList.toggle('on', beat >= 3) })
+  sc.on(beat => { for (const ring of rings) ring.classList.toggle('on', beat >= sc.last) })
   sc.tick(s => {
+    if (s.beat < s.last) return
     const r = 14 + 2.5 * Math.sin(s.clock() * 2.4)
     for (const ring of rings) ring.r.baseVal.value = r
   })

@@ -4,7 +4,7 @@ import { describe, expect } from 'vitest'
 import { h, nextTick, ref } from 'vue'
 
 import { Meter }        from '../../../theme/controls/meter.ts'
-import { asking, test } from '../../common/mounting.ts'
+import { asking, test } from '../../common/harness/mounting.ts'
 
 /**
  * A meter reading `ratio`, which a test changes to see it glide.

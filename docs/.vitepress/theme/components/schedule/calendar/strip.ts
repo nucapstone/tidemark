@@ -1,7 +1,7 @@
 import { type PropType, type VNode, computed, defineComponent, h, mergeProps, ref } from 'vue'
 
 import * as calendar            from '../../../../lib/shared/schedule/calendar.ts'
-import * as dates               from '../../../../lib/shared/dates.ts'
+import * as dates               from '../../../../lib/shared/common/dates.ts'
 import { SCHEDULE }             from '../../../../lib/shared/schedule/schemas.ts'
 import * as schedule            from '../../../../lib/shared/schedule/schedule.ts'
 import { Grip, leftAt }         from '../../../controls/grip.ts'
