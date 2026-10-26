@@ -51,7 +51,7 @@ The Unsmoothed file oversamples its grid, in that each pixel of 250 meters is a 
 
 The table also carries the spread excess, the part of the samples' standard deviation that their stated random error leaves unexplained, reading the two as variances that add, which is empty wherever the level states no random error.
 
-Every figure or statistic this page or a run computes from Level 3 is computed from AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product, produced by AVISO and licensed by CNES under the [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf), from data that ***Tidemark*** modified, and implies no endorsement by either.
+Every figure or statistic this page or a run computes from Level 3 is computed from AVISO's [Level 3 Unsmoothed](https://doi.org/10.24400/527896/A01-2024.003) product[^aviso2024], under the license and with the changes [Credits](../data/index.md#credits) sets out, and implies no endorsement by AVISO or CNES.
 
 ## The Example Pass
 

@@ -97,8 +97,8 @@ class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     cited: tuple[str, ...] = ()
     """
-    The key of each entry in `docs/references.bib` citing the products the
-    tar holds, none where the bibliography holds no entry for them.
+    The key of each entry in `docs/references.bib` citing the data the tar
+    holds, a product's own or the study its producer asks it be cited by.
     """
 
     @property

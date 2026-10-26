@@ -116,9 +116,9 @@ describe('the line of sources beneath a drawing', () => {
 
 describe('holding a run of citations together', () => {
   it('holds the citations a sentence writes one straight after another in one run', () => {
-    const html = md.render('Both[^a][^b].\n\n[^a]: A.\n[^b]: B.\n')
+    const html = md.render('All[^a][^b][^c].\n\n[^a]: A.\n[^b]: B.\n[^c]: C.\n')
     expect(html.match(new RegExp(CITE_RUN, 'gu'))).toHaveLength(1)
-    expect(html).toContain(`Both${RUN}<sup class="footnote-ref">`)
+    expect(html).toContain(`All${RUN}<sup class="footnote-ref">`)
     expect(html).toContain('</sup></span>\u2060</span>.')
   })
 
