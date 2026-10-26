@@ -43,6 +43,10 @@ def theme() -> str:
         param("glide", "cubic-bezier(0.32, 0.72, 0, 1)", id="glide"),
         param("fit-sample", "min(var(--tm-text-27), 4.6cqi)", id="fitted-size"),
         param("formula", "1.21em", id="formula"),
+        param("pennant-lead", "0.26em", id="pennant-length"),
+        param("pennant-leading", "1.1", id="pennant-unitless-leading"),
+        param("pennant-size", "max(0.6em, 0.58rem)", id="pennant-size-floored"),
+        param("tint-cloth", "30%", id="cloth-tint"),
         param("hairline", "var(--tm-stroke-1) solid var(--tm-rule)", id="surface"),
         param("toronto", "#5069ad", id="palette-color")
     ]

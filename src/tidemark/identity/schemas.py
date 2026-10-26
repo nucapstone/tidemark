@@ -635,9 +635,11 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     read, so no surface decides a role for itself.
     """
 
-    cited: Text
+    cite: Text
     """
-    The color a citation mark takes while the pointer rests on it.
+    The hue a citation takes, meaning the staff its numbers fly on, the
+    cloth beneath them, and the fill a number takes while the pointer rests
+    on it, beside the label and the rule a list of sources opens on.
     """
 
     deep: Text
@@ -1458,7 +1460,7 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 }
             },
             roles = Roles(
-                cited    = Text(dark="ground", light="toronto-night"),
+                cite     = Text(dark="ube-lift", light="ube-ink"),
                 deep     = Text(dark="toronto-pale", light="toronto-deep"),
                 elevated = Ground(dark="dark-lift", light="ground"),
                 ink      = Text(dark="ground", light="dark"),

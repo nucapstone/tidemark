@@ -2,11 +2,12 @@
 Holds `Values`, every design value the site reads beside the palette's
 colors, which `Values.shipped()` declares: the type sizes, the spacing
 steps, the radii, the stroke weights, the surfaces, the glide and every
-duration and pause, and the parameters of the shape language. `docs:render`
-writes them out for the site as custom properties, as a manifest the site
-imports, and as the theme Tailwind builds its utilities from, so each value
-is declared once. Beside them, `Faces` names the `Face` each kind of text
-takes, each shipped under `fonts/` beside its SIL Open Font License.
+duration and pause, the parameters of the shape language, and the measures
+of the pennant a run of citations flies on. `docs:render` writes them out
+for the site as custom properties, as a manifest the site imports, and as
+the theme Tailwind builds its utilities from, so each value is declared
+once. Beside them, `Faces` names the `Face` each kind of text takes, each
+shipped under `fonts/` beside its SIL Open Font License.
 """
 
 from collections.abc     import Mapping
@@ -210,6 +211,86 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
 
 
+class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The measures of the pennant the numbers of a run of citations fly on,
+    a staff of the citation's hue planted beside the words and a cloth at
+    its head holding each number on a panel of its own, the last cut to a
+    swallowtail. Each measure is a multiple of the size of the words the
+    pennant stands among, except where it names the number's own size.
+    """
+
+    cut: PositiveFloat = 0.5
+    """
+    How deep the swallowtail is cut into the fly of the last panel, as a
+    multiple of the number's size.
+    """
+
+    drop: PositiveFloat = 0.2
+    """
+    How far below the words' baseline the staff is planted.
+    """
+
+    height: PositiveFloat = 1.2
+    """
+    How tall the staff stands, from its foot to its head.
+    """
+
+    lead: PositiveFloat = 0.26
+    """
+    The room between the word a run cites and the staff.
+    """
+
+    leading: PositiveFloat = 1.1
+    """
+    The line height a number on its panel is set at, as a multiple of its
+    size, which sets how deep the cloth hangs.
+    """
+
+    least: PositiveFloat = 0.58
+    """
+    The smallest size a number is set at, as a multiple of the root's type
+    size, which holds it legible among the smaller words of a table.
+    """
+
+    pad: PositiveFloat = 0.4
+    """
+    The room on either side of a number on its panel, as a multiple of the
+    number's size.
+    """
+
+    rise: PositiveFloat = 0.1
+    """
+    How far below the staff's head the cloth hangs.
+    """
+
+    size: PositiveFloat = 0.6
+    """
+    The size a number is set at among the words a run cites.
+    """
+
+    tail: PositiveFloat = 0.08
+    """
+    The room between the swallowtail and the word or the mark after it.
+    """
+
+    @property
+    def written(self) -> dict[str, str]:
+        """
+        Writes each measure as a stylesheet reads it under its name, every
+        length in ems, the number's line height bare, and its size never
+        below `least` of the root's type size.
+        """
+        lengths = self.model_dump(exclude={"leading", "least", "size"})
+        return (
+            {name: f"{value:g}em" for name, value in lengths.items()}
+            | {
+                "leading" : f"{self.leading:g}",
+                "size"    : f"max({self.size:g}em, {self.least:g}rem)"
+            }
+        )
+
+
 class Scaled(NamedTuple):
     """
     The name the custom properties of the scale a field holds open on,
@@ -261,11 +342,17 @@ class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     the key reads as well.
     """
 
-    tints: frozendict[str, Percent] = frozendict(band=24, card=16, land=38)
+    tints: frozendict[str, Percent] = frozendict(
+        band  = 24,
+        card  = 16,
+        cloth = 30,
+        land  = 38
+    )
     """
     How much of its color a tinted band lays over the ground beneath it,
-    under the shape it tints, meaning a survey's band, a card's band, and
-    the land beneath the shore.
+    under the shape it tints, meaning a survey's band, a card's band, the
+    cloth of the pennant a run of citations flies on, and the land beneath
+    the shore.
     """
 
     weights: frozendict[str, PositiveInt | PositiveFloat] = frozendict(
@@ -398,6 +485,11 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     How long the site waits before it acts.
     """
 
+    pennant: Pennant = Field(default_factory=Pennant)
+    """
+    The measures of the pennant a run of citations flies on.
+    """
+
     shapes: Shapes = Field(default_factory=Shapes)
     """
     The parameters of the shape language.
@@ -526,9 +618,10 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         root, under its name after `--tm-`, meaning each palette color and
         role as `Palette.properties` writes it, each scale's steps, each
         surface, every parameter of the shape language, each type size that
-        shrinks with its box, the size of a formula, the glide, and each
-        duration and pause. The dump carries it, so a committed drawing
-        declares the values its rules read.
+        shrinks with its box, the size of a formula, the glide, each measure
+        of the pennant a run of citations flies on, and each duration and
+        pause. The dump carries it, so a committed drawing declares the
+        values its rules read.
         """
         shapes = self.shapes
         return (
@@ -549,6 +642,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 "half"     : f"{shapes.half:g}",
                 "key-mark" : f"{shapes.mark}px"
             }
+            | {f"pennant-{name}": value for name, value in self.pennant.written.items()}
             | {f"time-{name}": f"{ms}ms" for name, ms in self.durations}
             | {f"pause-{name}": f"{ms}ms" for name, ms in self.pauses}
         )

@@ -1,6 +1,6 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { captionMark, citeMark } from './citing.ts'
+import { captionMark, citeMark, runMark } from './citing.ts'
 import { embedDrawings }         from './embedding.ts'
 import { formulaMark }           from './formula.ts'
 import { glossaryMark }          from './glossary.ts'
@@ -20,10 +20,11 @@ import { wholeMark }             from './whole.ts'
  * name rule reads the text first, the length rule second, and the glossary
  * last. The swatch rule reads only code spans, which no other rule rewrites.
  * The embedding rule's walk, the rule keeping a run whole, the rule marking each
- * shared key's row, the rule setting a drawing's caption, and the rule placing a
- * drawing each join the end of the walk in that order, so each reads the page
- * after every word is marked, and a caption is set before it moves with its
- * drawing.
+ * shared key's row, the rule setting a drawing's caption, the rule holding each
+ * run of citations together, and the rule placing a drawing each join the end
+ * of the walk in that order, so each reads the page after every word is marked,
+ * a caption's sources are marked before the runs are held, and a caption is set
+ * before it moves with its drawing.
  *
  * Args:
  *   md: The renderer VitePress builds for the site.
@@ -39,5 +40,6 @@ export function markdownRules(md: MarkdownRenderer): void {
   wholeMark(md)
   joinMark(md)
   captionMark(md)
+  runMark(md)
   placeFigures(md)
 }

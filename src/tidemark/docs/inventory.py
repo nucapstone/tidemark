@@ -195,6 +195,11 @@ class Outputs(RootModel[list[Output]]):
                 page     = Path("docs/pages/reproduce/commands.md"),
                 rendered = lambda: commands().sections
             ),
+            Region(
+                name     = "credits",
+                page     = holdings.overview,
+                rendered = lambda: bibliography.credits
+            ),
             *identity.regions(),
             Region(
                 name     = "example",

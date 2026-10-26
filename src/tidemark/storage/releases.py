@@ -119,15 +119,16 @@ class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Writes the credits file as Markdown, its heading naming the source
         above how the fetch cut the files, who produced them, the citation
-        of each product `cited` names as its entry's definition gives it,
-        and each passage of the terms quoted beneath their address.
+        of each entry `cited` names as its definition gives it with any
+        acknowledgment the entry's publisher asks for beneath it, and each
+        passage of the terms quoted beneath their address.
         """
         entries = Bibliography.shipped().entries
         return "\n\n".join(
             [
                 f"# Credits for {self.source}",
                 self.cut, self.producer,
-                *(entries[key].reference for key in self.cited),
+                *(passage for key in self.cited for passage in entries[key].credited),
                 f"The terms at <{self.terms}> read, in part:",
                 *(f"> {passage}" for passage in self.quoted)
             ]

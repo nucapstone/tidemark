@@ -258,8 +258,8 @@ def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
     [
         param(Pack.COOPS, ("coops2026",), id="coops"),
         param(Pack.ERDDAP, ("gmri2026", "usgs1994"), id="erddap"),
-        param(Pack.GEOID, (), id="geoid"),
-        param(Pack.GNSS, (), id="gnss"),
+        param(Pack.GEOID, ("ngs2019",), id="geoid"),
+        param(Pack.GNSS, ("blewitt2018",), id="gnss"),
         param(Pack.SWOT_EXPERT, ("swot2025",), id="swot-expert"),
         param(Pack.SWOT_L3_UNSMOOTHED, ("aviso2024",), id="swot-l3-unsmoothed"),
         param(Pack.SWOT_UNSMOOTHED, ("swot2025",), id="swot-unsmoothed")
@@ -273,8 +273,7 @@ def test_each_tar_cites_the_entry_of_each_product_it_holds(
     """
     Asserts that the credit every record holding a tar's files declares
     cites the entry in `docs/references.bib` of each product the tar holds,
-    and none for the GEOID18 grid or NGL's table, which the bibliography
-    holds no entry for.
+    NGL's table through the study NGL asks its data products be cited by.
     """
     (credit,) = {holder.credit for holder in holders(catalog) if holder.pack is pack}
 

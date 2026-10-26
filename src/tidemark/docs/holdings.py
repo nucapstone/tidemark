@@ -20,6 +20,7 @@ from re                import findall, sub
 from typing            import Annotated, ClassVar, Literal, Self
 from unicodedata       import normalize
 
+from tidemark.citations.schemas  import Cited
 from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
 from tidemark.docs.outputs       import Region, Table
 from tidemark.docs.records       import Columns
@@ -202,10 +203,11 @@ class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     and the entry crediting it.
     """
 
-    cited: str
+    cited: tuple[str, ...]
     """
-    The key of the entry in `docs/references.bib` citing what the service
-    publishes.
+    The key of each entry in `docs/references.bib` citing what the service
+    publishes, its own first and then that of each producer whose data it
+    serves beside its own.
     """
 
     documented: str
@@ -261,9 +263,9 @@ class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     def credited(self) -> str:
         """
         Names the service partway through a sentence beside the footnote
-        marker citing it.
+        marker citing each entry `cited` names.
         """
-        return f"{self.name}[^{self.cited}]"
+        return self.name + Cited.marked(self.cited)
 
     @property
     def opening(self) -> str:
@@ -350,6 +352,13 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     task: str
     """
     The task that fetches or builds the data.
+    """
+
+    cited: tuple[str, ...] = ()
+    """
+    The key of each entry in `docs/references.bib` citing the data the
+    tables are computed from, where they are computed from another kind of
+    data the project keeps.
     """
 
     derived: frozendict[str, Kept] = frozendict()
@@ -751,9 +760,10 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 else ","
             )
             if self.computed(holding):
+                cited = Cited.marked(holding.cited) if commanded else ""
                 return (
                     f"Ships with the clone in {place} as tables computed from {built}"
-                    f"{rebuilt} and {check} compares them with a rebuild"
+                    f"{cited}{rebuilt} and {check} compares them with a rebuild"
                 )
             return (
                 f"Ships with the clone in {place}{rebuilt} and {check} compares it "
@@ -891,7 +901,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         ]
         publishers = [
             Publisher(
-                cited      = "gmri2026",
+                cited      = ("gmri2026", "usgs1994"),
                 documented = (
                     "The [ERDDAP documentation](https://data.neracoos.org/erddap/"
                     "information.html) on its `allDatasets` table and its `info` "
@@ -904,7 +914,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 stamp   = "Public ERDDAP"
             ),
             Publisher(
-                cited      = "coops2026",
+                cited      = ("coops2026",),
                 documented = (
                     "The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/"
                     "mdapi/prod/), and the [CO-OPS web services](https://opendap."
@@ -920,7 +930,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 stamp  = "Public API"
             ),
             Publisher(
-                cited      = "hohonu2026",
+                cited      = ("hohonu2026",),
                 documented = (
                     "No published interface, since the record reads the data a "
                     "station's [dashboard page](https://dashboard.hohonu.io/) embeds"
@@ -932,7 +942,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
             ),
             Publisher(
                 account    = "a free NASA Earthdata login",
-                cited      = "swot2025",
+                cited      = ("swot2025",),
                 documented = (
                     "The [CMR Search API](https://cmr.earthdata.nasa.gov/search/site/"
                     "docs/search/api.html) on the UMM record NASA Earthdata's search "
@@ -949,7 +959,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
             Publisher(
                 account    = "a free AVISO+ login",
                 argument   = Level.L3,
-                cited      = "aviso2024",
+                cited      = ("aviso2024",),
                 documented = (
                     "The THREDDS [Client Catalog Primer](https://docs.unidata.ucar.edu/"
                     "tds/current/userguide/basic_client_catalog.html) on the `urlPath` "
@@ -1017,6 +1027,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 ),
                 Holding(
                     built = ["passes"],
+                    cited = ("swot2025",),
                     holds = (
                         "Which passes cover each gauge, when, and how far across the "
                         "swath"

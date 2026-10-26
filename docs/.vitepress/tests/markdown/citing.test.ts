@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { CAPTION, CITED_AFTER, captionMark, citeMark } from '../../lib/markdown/citing.ts'
-import { marker }                                       from '../../lib/markdown/tokens.ts'
-import { renderer }                                     from '../common/site/renderer.ts'
+import { CAPTION, CITE_HOLD, CITE_RUN, captionMark, citeMark, runMark } from '../../lib/markdown/citing.ts'
+import { marker }                                                       from '../../lib/markdown/tokens.ts'
+import { renderer }                                                     from '../common/site/renderer.ts'
 
-const md = await renderer(citeMark, captionMark)
+const md = await renderer(citeMark, captionMark, runMark)
+
+/**
+ * The opening of a run of citations as the run rule writes it, through the
+ * word joiner ahead of the box holding its numbers.
+ */
+const RUN = `<span class="${CITE_RUN}">\u2060<span class="${CITE_HOLD}">`
 
 /**
  * A caption as `docs:render` writes it beneath the drawing `drawing`, listing
@@ -24,30 +30,21 @@ const cited = (source: string): string[] => {
 
 describe('how a citation is numbered', () => {
   it('numbers the first study on a page as one', () => {
-    expect(cited('One[^a].\n\n[^a]: First.\n')).toStrictEqual(['[1]'])
+    expect(cited('One[^a].\n\n[^a]: First.\n')).toStrictEqual(['1'])
   })
 
   it('numbers a second reference to one study exactly as it numbered the first', () => {
     expect(cited('One[^a], and again[^a], and again[^a].\n\n[^a]: First.\n'))
-      .toStrictEqual(['[1]', '[1]', '[1]'])
+      .toStrictEqual(['1', '1', '1'])
   })
 
   it('keeps two studies apart, so a citation still says which one it points at', () => {
     expect(cited('One[^a], two[^b], three[^c].\n\n[^a]: A.\n[^b]: B.\n[^c]: C.\n'))
-      .toStrictEqual(['[1]', '[2]', '[3]'])
+      .toStrictEqual(['1', '2', '3'])
   })
 })
 
-describe('setting two citations side by side', () => {
-  it('gaps a mark the page writes straight after another', () => {
-    const html = md.render('Both[^a][^b].\n\n[^a]: A.\n[^b]: B.\n')
-    expect(html.match(new RegExp(CITED_AFTER, 'gu'))).toHaveLength(1)
-  })
-
-  it('leaves a mark alone where text or a space stands between it and the last one', () => {
-    expect(md.render('One[^a], two[^b], and [^a] [^b].\n\n[^a]: A.\n[^b]: B.\n')).not.toContain(CITED_AFTER)
-  })
-
+describe('joining the back links of one study', () => {
   it('joins every back link after a study’s first to the one before it, so the arrows wrap together', () => {
     const html = md.render('One[^a], again[^a], and again[^a].\n\n[^a]: A.\n')
     expect(html.match(/\u00A0<a href="#footnote-ref-a:\d"/gu)).toHaveLength(2)
@@ -95,10 +92,16 @@ describe('the line of sources beneath a drawing', () => {
     expect(md.render(page)).toContain(`</ul>\n</div>\n${marker(`${CAPTION}map`, true)} -->`)
   })
 
-  it('writes a listed source bare and the same entry cited in the prose in brackets, under one number', () => {
+  it('numbers a listed source and the same entry cited in the prose alike, under one number', () => {
     const html = md.render(page)
     expect(html).toContain('<a aria-label="Source 2" href="#footnote-b">2</a>')
-    expect(html).toContain('<a href="#footnote-a">[1]</a>')
+    expect(html).toContain('<a href="#footnote-a">1</a>')
+  })
+
+  it('holds a source the line lists in no run, and the same entry cited in the prose in one', () => {
+    const html = md.render(page)
+    expect(html).toContain('<li class="tm-caption-source"><sup class="footnote-ref">')
+    expect(html.match(new RegExp(CITE_RUN, 'gu'))).toHaveLength(1)
   })
 
   it('sets every caption a page carries', () => {
@@ -107,6 +110,28 @@ describe('the line of sources beneath a drawing', () => {
   })
 
   it('leaves a list outside a caption as the page wrote it', () => {
-    expect(md.render('- [^a] A\n\n[^a]: A.\n')).toContain('<li><sup class="footnote-ref"><a href="#footnote-a">[1]</a>')
+    expect(md.render('- [^a] A\n\n[^a]: A.\n')).toContain(`<li>${RUN}<sup class="footnote-ref"><a href="#footnote-a">1</a>`)
+  })
+})
+
+describe('holding a run of citations together', () => {
+  it('holds the citations a sentence writes one straight after another in one run', () => {
+    const html = md.render('Both[^a][^b].\n\n[^a]: A.\n[^b]: B.\n')
+    expect(html.match(new RegExp(CITE_RUN, 'gu'))).toHaveLength(1)
+    expect(html).toContain(`Both${RUN}<sup class="footnote-ref">`)
+    expect(html).toContain('</sup></span>\u2060</span>.')
+  })
+
+  it('holds a lone citation as a run of its own', () => {
+    expect(md.render('One[^a].\n\n[^a]: A.\n')).toContain(`One${RUN}<sup class="footnote-ref"><a href="#footnote-a">1</a>`)
+  })
+
+  it('opens a run of its own wherever text or a space parts two citations', () => {
+    const html = md.render('One[^a], two[^b], and [^a] [^b].\n\n[^a]: A.\n[^b]: B.\n')
+    expect(html.match(new RegExp(CITE_RUN, 'gu'))).toHaveLength(4)
+  })
+
+  it('holds a citation inside emphasis in a run inside that emphasis', () => {
+    expect(md.render('*Cited[^a]*\n\n[^a]: A.\n')).toContain(`<em>Cited${RUN}`)
   })
 })

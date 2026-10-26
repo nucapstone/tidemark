@@ -78,7 +78,7 @@ The [AVISO License](https://www.aviso.altimetry.fr/fileadmin/documents/data/Lice
 
 - Each part holds only the lines and the pixels of a pass within reach of a gauge and the variables the table reads, which the project reads as a Value-Added Product, modified from the product while keeping its data structure (*§1c*).
 - [`mise run gha:roll`](../reproduce/tasks.md#github-actions) therefore packs the parts into each weekly release, never a file as AVISO serves it, beneath a `CREDITS.md` naming AVISO as the producer and CNES as the licensor, the product's citation and DOI, the license, and a statement that the data were modified (*§3.1*), beside §3.2 itself.
-- A figure or a statistic computed from the Level 3 parts is published credited the same way, through the product's entry in `docs/references.bib`[^aviso2024], implying no endorsement by either (*§2.6*).
+- A figure or a statistic computed from the Level 3 parts is published citing the product's entry in `docs/references.bib`[^aviso2024], with the license and the statement that the project modified the data set out once in [Credits](index.md#credits) on the Data overview, implying no endorsement by either (*§2.6*).
 
 ### The Local Machine
 
@@ -184,4 +184,4 @@ Every Expert pass also carries, for each line across its swaths, the point direc
 
 [^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.
 
-[^aviso2024]: AVISO/DUACS 2024. "SWOT Level-3 SSH Unsmoothed." Version 3. *CNES*. <https://doi.org/10.24400/527896/A01-2024.003>. "The SWOT L3_LR_SSH product, derived from the L2 SWOT KaRIn low rate ocean data products (NASA/JPL and CNES), is produced and made freely available by AVISO and DUACS teams as part of the DESMOS Science Team project." CNES licenses the product under the AVISO License, <https://www.aviso.altimetry.fr/fileadmin/documents/data/License_Aviso.pdf>, and Tidemark modified it, keeping only the lines and the pixels of each pass within reach of a gauge and the variables its tables read.
+[^aviso2024]: AVISO/DUACS 2024. "SWOT Level-3 SSH Unsmoothed." Version 3. *CNES*. <https://doi.org/10.24400/527896/A01-2024.003>.
