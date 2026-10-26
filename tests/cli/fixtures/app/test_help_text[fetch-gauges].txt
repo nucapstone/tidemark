@@ -41,9 +41,9 @@ gauge leaves empty.
 
 Each NOAA month a station held that NOAA has verified since or whose verified   
 monthly mean changed, and each run of days a gauge held whose tally on the      
-ERDDAP changed, is recorded in the revisions.json beside the gauge's            
-manifest.json once the fetch replaces it, beside the instant of the fetch and   
-what showed the revision.                                                       
+ERDDAP changed, leaving out the day of its newest reading, is recorded in the   
+revisions.json beside the gauge's manifest.json once the fetch replaces it,     
+beside the instant of the fetch and what showed the revision.                   
 
 Prints a ledger row for each gauge as its series lands, every gauge fetched from
 the ERDDAP ahead of every NOAA station, each in the order the gauges were named 
