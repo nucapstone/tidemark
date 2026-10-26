@@ -24,7 +24,7 @@ from pydap.responses.dods import DODSResponse
 from pytest               import MonkeyPatch, approx, fixture, mark, param, raises
 from pytest_subprocess    import FakeProcess
 from re            import findall
-from requests      import ConnectionError as Unreachable
+from requests      import ConnectionError as Unreachable, HTTPError
 from tenacity      import wait
 from threading     import Barrier, Event, current_thread, main_thread
 from time_machine  import TimeMachineFixture
@@ -416,6 +416,12 @@ def test_a_pass_far_from_every_gauge_keeps_no_box(
             id = "still one byte short when patience stops"
         ),
         param(
+            ["a 404"],
+            raises(HTTPError, match="404"),
+            [],
+            id = "an error status raises at once, its body unread"
+        ),
+        param(
             ["undecodable"],
             raises(Exception, check=lambda error: not isinstance(error, Truncated)),
             [],
@@ -440,7 +446,8 @@ def test_a_dods_answer_cut_short_is_sent_again_until_it_decodes_whole(
     raises `Truncated` with no eleventh request sent, the host closing after
     each for a wait drawn from a window that starts at 1 s and doubles with
     each refusal up to 2 minutes, whereas a whole answer no parser reads
-    raises pydap's own error on its first attempt.
+    raises pydap's own error and an error status raises `HTTPError` with its
+    body never decoded, each on its first attempt.
     """
     monkeypatch.setattr(wait.random, "uniform", lambda low, high: high)
     stored = remote([43.65, 43.66])
@@ -449,17 +456,15 @@ def test_a_dods_answer_cut_short_is_sent_again_until_it_decodes_whole(
     body   = b"".join(DODSResponse(stored))
     marker = body.index(b"\nData:\n")
     bodies = {
-        "at its data line" : body[:marker],
-        "empty"            : b"",
-        "inside its DDS"   : body[: marker // 2],
-        "one byte short"   : body[:-1],
-        "undecodable"      : b"Datum" + body.removeprefix(b"Dataset"),
-        "whole"            : body
+        "a 404"            : Answered(status_code=404, text="Not Found"),
+        "at its data line" : Answered(content=body[:marker]),
+        "empty"            : Answered(),
+        "inside its DDS"   : Answered(content=body[: marker // 2]),
+        "one byte short"   : Answered(content=body[:-1]),
+        "undecodable"      : Answered(content=b"Datum" + body.removeprefix(b"Dataset")),
+        "whole"            : Answered(content=body)
     }
-    session = answering(
-        AvisoPass,
-        *(Answered(content=bodies[answer]) for answer in answers)
-    )
+    session = answering(AvisoPass, *(bodies[answer] for answer in answers))
 
     with outcome:
         answer = found.requested(names, stored)
