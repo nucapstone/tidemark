@@ -419,7 +419,7 @@ def test_a_pass_far_from_every_gauge_keeps_no_box(
             ["a 404"],
             raises(HTTPError, match="404"),
             [],
-            id = "an error status raises at once, its body unread"
+            id = "an error status raises at once, its body never decoded"
         ),
         param(
             ["undecodable"],
@@ -456,7 +456,11 @@ def test_a_dods_answer_cut_short_is_sent_again_until_it_decodes_whole(
     body   = b"".join(DODSResponse(stored))
     marker = body.index(b"\nData:\n")
     bodies = {
-        "a 404"            : Answered(status_code=404, text="Not Found"),
+        "a 404"            : Answered(
+            reason      = "Not Found",
+            status_code = 404,
+            text        = "Not Found"
+        ),
         "at its data line" : Answered(content=body[:marker]),
         "empty"            : Answered(),
         "inside its DDS"   : Answered(content=body[: marker // 2]),
