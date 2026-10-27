@@ -2,15 +2,16 @@
 Pins how the shipyard routes a job and bounds how long its container runs,
 the platform it reads its host as, the name it gives each runner it mints,
 the container it starts each runner in, the doctor checks and the commands
-it requires before minting, its refusal to mint while the repository
-reads as public, the podman machine it creates and stops on macOS, and the
-runners and the switch it retires, with every command it runs answered by
-`pytest-subprocess`.
+it requires before minting, its refusal to mint while the repository reads
+as public or the switch reads other than `true`, the podman machine it
+creates and stops on macOS, and the runners and the switch it retires, with
+every command it runs answered by `pytest-subprocess`.
 """
 
 from collections.abc   import Callable
 from common.hooks      import MISE
 from common.tasks      import Lister, TreeWriter
+from contextlib        import AbstractContextManager, nullcontext
 from datetime          import timedelta
 from json              import dumps, loads
 from pathlib           import Path
@@ -35,9 +36,10 @@ SHAPED  = {
     "Mounts"    : [],
     "Resources" : {"CPUs": Shipyard.cpus, "Memory": PodmanMachine.memory}
 }
-MINTING  = GhCall.api("actions/runners/generate-jitconfig", body={}, method="POST").argv
-VARIABLE = ["gh", "variable", "list", "--json", "name"]
-VISIBLE  = ["gh", "repo", "view", "--json", "visibility"]
+MINTING = GhCall.api("actions/runners/generate-jitconfig", body={}, method="POST").argv
+SWITCH_ON = "gh variable set SHIPYARD --body true"
+VARIABLE  = ["gh", "variable", "list", "--json", "name,value"]
+VISIBLE   = ["gh", "repo", "view", "--json", "visibility"]
 
 
 @fixture
@@ -55,6 +57,14 @@ def page(*names: str) -> dict:
     `names`, numbered from 1 in the order given.
     """
     return {"runners": [{"id": id, "name": name} for id, name in enumerate(names, 1)]}
+
+
+def variables(**values: str) -> str:
+    """
+    Poses the variables the repository sets, as `gh variable list` writes
+    them, each of `values` under its name.
+    """
+    return dumps([{"name": name, "value": value} for name, value in values.items()])
 
 
 @mark.parametrize(
@@ -113,16 +123,75 @@ def test_an_intel_mac_is_refused(monkeypatch: MonkeyPatch):
         Host.current()
 
 
-def test_minting_refuses_while_the_repository_reads_as_public(fp: FakeProcess):
+@mark.parametrize(
+    "visibility, held, refusal, read",
+    [
+        param(
+            "PUBLIC",
+            variables(SHIPYARD="true"),
+            "shipyard:retire",
+            [VISIBLE],
+            id = "a public repository"
+        ),
+        param("PRIVATE", variables(), SWITCH_ON, [VISIBLE, VARIABLE], id="no switch"),
+        param(
+            "PRIVATE",
+            variables(SHIPYARD="false"),
+            SWITCH_ON,
+            [VISIBLE, VARIABLE],
+            id = "the switch off"
+        ),
+        param(
+            "PRIVATE",
+            variables(OTHER="true"),
+            SWITCH_ON,
+            [VISIBLE, VARIABLE],
+            id = "another variable true"
+        )
+    ]
+)
+def test_minting_refuses_before_it_lists_any_runner(
+    fp         : FakeProcess,
+    held       : str,
+    read       : list[list[str]],
+    refusal    : str,
+    visibility : str
+):
     """
     Asserts that minting stops before it lists or registers any runner while
-    the repository reads as public.
+    the repository reads as public, naming `shipyard:retire`, and where
+    the repository sets no `SHIPYARD` variable or sets it to anything but
+    `true`, naming the command that sets it, so a machine still serving once
+    `shipyard:retire` deletes the variable mints nothing.
     """
-    fp.register(VISIBLE, stdout=dumps({"visibility": "PUBLIC"}))
+    fp.register(VISIBLE, stdout=dumps({"visibility": visibility}))
+    fp.register(VARIABLE, stdout=held)
 
-    with raises(Unready, match="shipyard:retire"):
+    with raises(Unready, match=refusal):
         Shipyard(host=Host.LINUX, image=IMAGE).mint()
-    assert list(fp.calls) == [VISIBLE]
+    assert list(fp.calls) == read
+
+
+@mark.usefixtures("found")
+def test_serving_on_wsl_refuses_before_minting_where_systemd_inhibit_is_missing(
+    fp       : FakeProcess,
+    reported : Callable[..., None]
+):
+    """
+    Asserts that serving on WSL 2 stops at the inhibitor check where
+    `systemd-inhibit` is missing, naming that check, before it holds the
+    machine awake or reads anything of the repository's.
+    """
+    reported(
+        cpuset  = "pass",
+        engine  = "pass",
+        inhibit = "fail",
+        wsl     = "pass"
+    )
+
+    with raises(Unready, match="shipyard:inhibit: shipyard:inhibit Fix inhibit."):
+        Shipyard(host=Host.WSL, image=IMAGE).serve()
+    assert list(fp.calls) == [["mise", "doctor", "project", "--json"]]
 
 
 @mark.usefixtures("audited")
@@ -237,17 +306,21 @@ def test_a_container_holds_nothing_of_the_machine_and_ends_with_its_runner(
     ) == container
 
 
+@mark.parametrize("value", [param("true", id="true"), param("TRUE", id="in capitals")])
 def test_minting_registers_the_lowest_free_name_under_the_label_alone(
     fp     : FakeProcess,
-    listed : Lister
+    listed : Lister,
+    value  : str
 ):
     """
-    Asserts that minting reads the repository's visibility, then its
-    runners, and registers a just-in-time runner under the lowest free name
-    in the default group, labeled `shipyard` alone.
+    Asserts that minting reads the repository's visibility, then the switch,
+    which reads `true` whatever its case as GitHub compares it, then the
+    repository's runners, and registers a just-in-time runner under the
+    lowest free name in the default group, labeled `shipyard` alone.
     """
     sent = []
     fp.register(VISIBLE, stdout=dumps({"visibility": "PRIVATE"}))
+    fp.register(VARIABLE, stdout=variables(SHIPYARD=value))
     listed("actions/runners", page("shipyard-linux-1"))
     fp.register(
         MINTING,
@@ -270,23 +343,51 @@ def test_minting_registers_the_lowest_free_name_under_the_label_alone(
     ]
 
 
-def test_serving_removes_each_runner_its_container_ends_and_stops_on_an_interrupt(
+@mark.parametrize(
+    "held, takes, ending, minted",
+    [
+        param(
+            [variables(SHIPYARD="true")] * 2,
+            [None, KeyboardInterrupt],
+            nullcontext(),
+            2,
+            id = "until the task is interrupted"
+        ),
+        param(
+            [variables(SHIPYARD="true"), variables()],
+            [None],
+            raises(Unready, match=SWITCH_ON),
+            1,
+            id = "until retiring deletes the switch"
+        )
+    ]
+)
+def test_serving_removes_each_runner_its_container_ends_until_it_stops(
+    ending      : AbstractContextManager,
     fp          : FakeProcess,
+    held        : list[str],
     listed      : Lister,
-    monkeypatch : MonkeyPatch
+    minted      : int,
+    monkeypatch : MonkeyPatch,
+    takes       : list
 ):
     """
-    Asserts that serving holds the machine awake, mints a runner and takes
-    its job in turn, asks GitHub to remove each runner once its container
-    ends, and returns once the task is interrupted.
+    Asserts that serving holds the machine awake, mints a runner and
+    takes its job in turn, and asks GitHub to remove each runner once its
+    container ends, until the task is interrupted, where it returns, or
+    until the switch no longer reads `true` at the next mint, where it stops
+    naming the command that sets the switch, having minted nothing more, as
+    on a machine left serving once `shipyard:retire` runs.
     """
     readied = MagicMock()
-    taken   = MagicMock(side_effect=[None, KeyboardInterrupt])
+    taken   = MagicMock(side_effect=takes)
     monkeypatch.setattr(Host, "require", lambda self: readied("require"))
     monkeypatch.setattr(Shipyard, "check", lambda self: readied("check"))
     monkeypatch.setattr(Shipyard, "take", lambda self, runner: taken(runner.name))
     fp.register(Host.LINUX.waking)
     fp.register(VISIBLE, occurrences=2, stdout=dumps({"visibility": "PRIVATE"}))
+    for answer in held:
+        fp.register(VARIABLE, stdout=answer)
     listed("actions/runners", page(), occurrences=2)
     fp.register(
         MINTING,
@@ -300,12 +401,16 @@ def test_serving_removes_each_runner_its_container_ends_and_stops_on_an_interrup
     )
     fp.register(GhCall.api("actions/runners/9", method="DELETE").argv, occurrences=2)
 
-    Shipyard(host=Host.LINUX, image=IMAGE).serve()
+    with ending:
+        Shipyard(host=Host.LINUX, image=IMAGE).serve()
 
     assert [call.args[0] for call in readied.call_args_list] == ["require", "check"]
     assert fp.call_count(Host.LINUX.waking) == 1
-    assert taken.call_count == 2
-    assert fp.call_count(GhCall.api("actions/runners/9", method="DELETE").argv) == 2
+    assert (
+        fp.call_count(MINTING),
+        taken.call_count,
+        fp.call_count(GhCall.api("actions/runners/9", method="DELETE").argv)
+    ) == (minted, minted, minted)
 
 
 def test_the_check_passes_where_each_shipyard_check_passed_or_was_skipped(
@@ -430,25 +535,31 @@ def test_the_expression_routes_to_the_label_while_the_variable_reads_true():
 
 
 @mark.parametrize(
-    "variables, deletes, removed, refused",
+    "held, deletes, removed, refused",
     [
         param(
-            [{"name": "SHIPYARD"}],
+            variables(SHIPYARD="true"),
             [["gh", "variable", "delete", "SHIPYARD"]],
             ["shipyard-macos-1"],
             ["shipyard-linux-2"],
             id = "the switch and a busy runner"
         ),
-        param([], [], ["shipyard-macos-1"], ["shipyard-linux-2"], id="no switch")
+        param(
+            variables(),
+            [],
+            ["shipyard-macos-1"],
+            ["shipyard-linux-2"],
+            id = "no switch"
+        )
     ]
 )
 def test_retiring_deletes_the_switch_and_asks_github_to_remove_each_shipyard_runner(
-    deletes   : list[list[str]],
-    fp        : FakeProcess,
-    listed    : Lister,
-    refused   : list[str],
-    removed   : list[str],
-    variables : list[dict]
+    deletes : list[list[str]],
+    fp      : FakeProcess,
+    held    : str,
+    listed  : Lister,
+    refused : list[str],
+    removed : list[str]
 ):
     """
     Asserts that retiring deletes the `SHIPYARD` variable where the
@@ -456,7 +567,7 @@ def test_retiring_deletes_the_switch_and_asks_github_to_remove_each_shipyard_run
     label alone, and names each runner GitHub removed apart from each it
     refused to.
     """
-    fp.register(VARIABLE, stdout=dumps(variables))
+    fp.register(VARIABLE, stdout=held)
     for delete in deletes:
         fp.register(delete)
     listed(

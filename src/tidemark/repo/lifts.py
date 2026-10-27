@@ -633,8 +633,12 @@ class Site(Manager):
         and into the `overrides` entry holding the same package where one
         does, then refreshes `docs/bun.lock` through `bun update`, which
         moves each package the lockfile resolves beneath the pins to the
-        newest release its declared range admits.
+        newest release its declared range admits. A lift holding no site pin
+        writes neither file.
         """
+        if not self.lifts:
+            return
+
         path     = root / self.folder / "package.json"
         manifest = from_json(path.read_text(encoding="utf-8"))
         for lift in self.lifts:

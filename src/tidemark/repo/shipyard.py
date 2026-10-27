@@ -516,7 +516,9 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
         repository registers holds in its name.
 
         Raises:
-            Unready: While the repository reads as public.
+            Unready: While the repository reads as public, or while the
+                     variable `variable` reads other than `true`, ignoring
+                     case as the workflows' expression compares it.
         """
         if GhCall.of(
             "repo",
@@ -527,6 +529,17 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
             raise Unready(
                 "The repository reads as public, so the shipyard mints no runner. "
                 "Run `mise run shipyard:retire`."
+            )
+
+        if (
+            self.variables()
+                .get(self.variable, "")
+                .casefold()
+        ) != "true":
+            raise Unready(
+                f"The repository variable {self.variable} does not read true, so the "
+                "shipyard mints no runner. Run `gh variable set "
+                f"{self.variable} --body true` to route the CI and Site jobs to it."
             )
 
         return Runner.minted(self.vacant(Runner.listed()))
@@ -551,12 +564,7 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
             The name of each runner GitHub removed, beside the name of each
             it refused to, such as a runner still running a job.
         """
-        if cls.variable in {
-            variable["name"] for variable in (
-                GhCall.of("variable", "list", "--json", "name")
-                      .read()
-            )
-        }:
+        if cls.variable in cls.variables():
             GhCall.of("variable", "delete", cls.variable).call()
 
         removed, refused = [], []
@@ -569,9 +577,9 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
     def serve(self):
         """
         Keeps one runner waiting for a job on the host, awake and with its
-        engine open, minting the next once each runner's job ends, until the
-        task is stopped, and removes a runner GitHub still registers once
-        its container ends.
+        engine open, minting the next once each runner's job ends, until
+        the task is stopped or `mint` refuses the next, and removes a runner
+        GitHub still registers once its container ends.
         """
         self.host.require()
         self.check()
@@ -621,3 +629,14 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
                 1
             ) if (name := f"{self.prefix}{number}") not in taken
         )
+
+    @classmethod
+    def variables(cls) -> dict[str, str]:
+        """
+        Reads the value of each variable the repository sets for its
+        workflows, by the variable's name.
+        """
+        return {
+            variable["name"]: variable["value"]
+            for variable in GhCall.of("variable", "list", "--json", "name,value").read()
+        }

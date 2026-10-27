@@ -258,138 +258,18 @@ version = "0.9.0"
 backend = "github:containers/gvisor-tap-vsock"
 specifiers = ["0.9.0"]
 
-[tools."github:containers/gvisor-tap-vsock"."platforms.linux-arm64"]
-checksum = "sha256:c1ea864636182a774235c8866c70f2a0223dfcd4f08d24e37a7e82d9882beb9c"
-checksum_source = "mise-versions"
-url = "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.9.0/gvproxy-linux-arm64"
-url_api = "https://api.github.com/repos/containers/gvisor-tap-vsock/releases/assets/621806781"
-
-[tools."github:containers/gvisor-tap-vsock"."platforms.linux-arm64-musl"]
-checksum = "sha256:c1ea864636182a774235c8866c70f2a0223dfcd4f08d24e37a7e82d9882beb9c"
-checksum_source = "mise-versions"
-url = "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.9.0/gvproxy-linux-arm64"
-url_api = "https://api.github.com/repos/containers/gvisor-tap-vsock/releases/assets/621806781"
-
-[tools."github:containers/gvisor-tap-vsock"."platforms.linux-x64"]
-checksum = "sha256:95c0ee5b5e5d401094ed58ac2f984ba5e935c2cb416c8752329fcfacb721aa9a"
-checksum_source = "mise-versions"
-url = "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.9.0/gvproxy-linux-amd64"
-url_api = "https://api.github.com/repos/containers/gvisor-tap-vsock/releases/assets/621806715"
-
-[tools."github:containers/gvisor-tap-vsock"."platforms.linux-x64-baseline"]
-checksum = "sha256:95c0ee5b5e5d401094ed58ac2f984ba5e935c2cb416c8752329fcfacb721aa9a"
-checksum_source = "mise-versions"
-url = "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.9.0/gvproxy-linux-amd64"
-url_api = "https://api.github.com/repos/containers/gvisor-tap-vsock/releases/assets/621806715"
-
-[tools."github:containers/gvisor-tap-vsock"."platforms.linux-x64-musl"]
-checksum = "sha256:95c0ee5b5e5d401094ed58ac2f984ba5e935c2cb416c8752329fcfacb721aa9a"
-checksum_source = "mise-versions"
-url = "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.9.0/gvproxy-linux-amd64"
-url_api = "https://api.github.com/repos/containers/gvisor-tap-vsock/releases/assets/621806715"
-
-[tools."github:containers/gvisor-tap-vsock"."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:95c0ee5b5e5d401094ed58ac2f984ba5e935c2cb416c8752329fcfacb721aa9a"
-checksum_source = "mise-versions"
-url = "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.9.0/gvproxy-linux-amd64"
-url_api = "https://api.github.com/repos/containers/gvisor-tap-vsock/releases/assets/621806715"
-
 [tools."github:containers/gvisor-tap-vsock"."platforms.macos-arm64"]
 checksum = "sha256:e2a6825ba789fe588828b418c09aaf16525dec6d8cb2d16c94e72535dd4606be"
 checksum_source = "mise-versions"
 url = "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.9.0/gvproxy-darwin"
 url_api = "https://api.github.com/repos/containers/gvisor-tap-vsock/releases/assets/621806718"
 
-[tools."github:containers/gvisor-tap-vsock"."platforms.macos-x64"]
-checksum = "sha256:e2a6825ba789fe588828b418c09aaf16525dec6d8cb2d16c94e72535dd4606be"
-checksum_source = "mise-versions"
-url = "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.9.0/gvproxy-darwin"
-url_api = "https://api.github.com/repos/containers/gvisor-tap-vsock/releases/assets/621806718"
-
-[tools."github:containers/gvisor-tap-vsock"."platforms.macos-x64-baseline"]
-checksum = "sha256:e2a6825ba789fe588828b418c09aaf16525dec6d8cb2d16c94e72535dd4606be"
-checksum_source = "mise-versions"
-url = "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.9.0/gvproxy-darwin"
-url_api = "https://api.github.com/repos/containers/gvisor-tap-vsock/releases/assets/621806718"
-
-[tools."github:containers/gvisor-tap-vsock"."platforms.windows-x64"]
-checksum = "sha256:6b521a988ce3b493cbcbb3266eb08193e82066dbcd65a540e9245c16fdf99cda"
-checksum_source = "mise-versions"
-url = "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.9.0/win-sshproxy.exe"
-url_api = "https://api.github.com/repos/containers/gvisor-tap-vsock/releases/assets/621806885"
-
-[tools."github:containers/gvisor-tap-vsock"."platforms.windows-x64-baseline"]
-checksum = "sha256:6b521a988ce3b493cbcbb3266eb08193e82066dbcd65a540e9245c16fdf99cda"
-checksum_source = "mise-versions"
-url = "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.9.0/win-sshproxy.exe"
-url_api = "https://api.github.com/repos/containers/gvisor-tap-vsock/releases/assets/621806885"
-
 [[tools."github:crc-org/vfkit"]]
 version = "0.6.4"
 backend = "github:crc-org/vfkit"
 specifiers = ["0.6.4"]
 
-[tools."github:crc-org/vfkit"."platforms.linux-arm64"]
-checksum = "sha256:0ed83fc8ca7aa708598835480dba1362406aa7cd1dab3b27464eb76327d9652d"
-checksum_source = "mise-versions"
-url = "https://github.com/crc-org/vfkit/releases/download/v0.6.4/vfkit"
-url_api = "https://api.github.com/repos/crc-org/vfkit/releases/assets/469356258"
-
-[tools."github:crc-org/vfkit"."platforms.linux-arm64-musl"]
-checksum = "sha256:0ed83fc8ca7aa708598835480dba1362406aa7cd1dab3b27464eb76327d9652d"
-checksum_source = "mise-versions"
-url = "https://github.com/crc-org/vfkit/releases/download/v0.6.4/vfkit"
-url_api = "https://api.github.com/repos/crc-org/vfkit/releases/assets/469356258"
-
-[tools."github:crc-org/vfkit"."platforms.linux-x64"]
-checksum = "sha256:0ed83fc8ca7aa708598835480dba1362406aa7cd1dab3b27464eb76327d9652d"
-checksum_source = "mise-versions"
-url = "https://github.com/crc-org/vfkit/releases/download/v0.6.4/vfkit"
-url_api = "https://api.github.com/repos/crc-org/vfkit/releases/assets/469356258"
-
-[tools."github:crc-org/vfkit"."platforms.linux-x64-baseline"]
-checksum = "sha256:0ed83fc8ca7aa708598835480dba1362406aa7cd1dab3b27464eb76327d9652d"
-checksum_source = "mise-versions"
-url = "https://github.com/crc-org/vfkit/releases/download/v0.6.4/vfkit"
-url_api = "https://api.github.com/repos/crc-org/vfkit/releases/assets/469356258"
-
-[tools."github:crc-org/vfkit"."platforms.linux-x64-musl"]
-checksum = "sha256:0ed83fc8ca7aa708598835480dba1362406aa7cd1dab3b27464eb76327d9652d"
-checksum_source = "mise-versions"
-url = "https://github.com/crc-org/vfkit/releases/download/v0.6.4/vfkit"
-url_api = "https://api.github.com/repos/crc-org/vfkit/releases/assets/469356258"
-
-[tools."github:crc-org/vfkit"."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:0ed83fc8ca7aa708598835480dba1362406aa7cd1dab3b27464eb76327d9652d"
-checksum_source = "mise-versions"
-url = "https://github.com/crc-org/vfkit/releases/download/v0.6.4/vfkit"
-url_api = "https://api.github.com/repos/crc-org/vfkit/releases/assets/469356258"
-
 [tools."github:crc-org/vfkit"."platforms.macos-arm64"]
-checksum = "sha256:0ed83fc8ca7aa708598835480dba1362406aa7cd1dab3b27464eb76327d9652d"
-checksum_source = "mise-versions"
-url = "https://github.com/crc-org/vfkit/releases/download/v0.6.4/vfkit"
-url_api = "https://api.github.com/repos/crc-org/vfkit/releases/assets/469356258"
-
-[tools."github:crc-org/vfkit"."platforms.macos-x64"]
-checksum = "sha256:0ed83fc8ca7aa708598835480dba1362406aa7cd1dab3b27464eb76327d9652d"
-checksum_source = "mise-versions"
-url = "https://github.com/crc-org/vfkit/releases/download/v0.6.4/vfkit"
-url_api = "https://api.github.com/repos/crc-org/vfkit/releases/assets/469356258"
-
-[tools."github:crc-org/vfkit"."platforms.macos-x64-baseline"]
-checksum = "sha256:0ed83fc8ca7aa708598835480dba1362406aa7cd1dab3b27464eb76327d9652d"
-checksum_source = "mise-versions"
-url = "https://github.com/crc-org/vfkit/releases/download/v0.6.4/vfkit"
-url_api = "https://api.github.com/repos/crc-org/vfkit/releases/assets/469356258"
-
-[tools."github:crc-org/vfkit"."platforms.windows-x64"]
-checksum = "sha256:0ed83fc8ca7aa708598835480dba1362406aa7cd1dab3b27464eb76327d9652d"
-checksum_source = "mise-versions"
-url = "https://github.com/crc-org/vfkit/releases/download/v0.6.4/vfkit"
-url_api = "https://api.github.com/repos/crc-org/vfkit/releases/assets/469356258"
-
-[tools."github:crc-org/vfkit"."platforms.windows-x64-baseline"]
 checksum = "sha256:0ed83fc8ca7aa708598835480dba1362406aa7cd1dab3b27464eb76327d9652d"
 checksum_source = "mise-versions"
 url = "https://github.com/crc-org/vfkit/releases/download/v0.6.4/vfkit"
@@ -449,59 +329,11 @@ version = "6.1.4"
 backend = "github:podman-container-tools/podman"
 specifiers = ["6.1.4"]
 
-[tools.podman."platforms.linux-arm64"]
-checksum = "sha256:1d7c2a3241b56effa68c724359fb30e603a802699b2b7b20fe2fae5ff6819601"
-checksum_source = "mise-versions"
-url = "https://github.com/podman-container-tools/podman/releases/download/v6.1.4/podman-remote-static-linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/634977468"
-
-[tools.podman."platforms.linux-arm64-musl"]
-checksum = "sha256:1d7c2a3241b56effa68c724359fb30e603a802699b2b7b20fe2fae5ff6819601"
-checksum_source = "mise-versions"
-url = "https://github.com/podman-container-tools/podman/releases/download/v6.1.4/podman-remote-static-linux_arm64.tar.gz"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/634977468"
-
-[tools.podman."platforms.linux-x64"]
-checksum = "sha256:af1f85c22214088a0a9986b9c82b4c9b5b74eda8ecaa6c8cca82b1a63f339b4a"
-checksum_source = "mise-versions"
-url = "https://github.com/podman-container-tools/podman/releases/download/v6.1.4/podman-remote-static-linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/634977464"
-
-[tools.podman."platforms.linux-x64-baseline"]
-checksum = "sha256:af1f85c22214088a0a9986b9c82b4c9b5b74eda8ecaa6c8cca82b1a63f339b4a"
-checksum_source = "mise-versions"
-url = "https://github.com/podman-container-tools/podman/releases/download/v6.1.4/podman-remote-static-linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/634977464"
-
-[tools.podman."platforms.linux-x64-musl"]
-checksum = "sha256:af1f85c22214088a0a9986b9c82b4c9b5b74eda8ecaa6c8cca82b1a63f339b4a"
-checksum_source = "mise-versions"
-url = "https://github.com/podman-container-tools/podman/releases/download/v6.1.4/podman-remote-static-linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/634977464"
-
-[tools.podman."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:af1f85c22214088a0a9986b9c82b4c9b5b74eda8ecaa6c8cca82b1a63f339b4a"
-checksum_source = "mise-versions"
-url = "https://github.com/podman-container-tools/podman/releases/download/v6.1.4/podman-remote-static-linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/634977464"
-
 [tools.podman."platforms.macos-arm64"]
 checksum = "sha256:dadcb94999dcb7f19f8269e292fc56d2bfbe2bfab5826981a568a466bff26843"
 checksum_source = "mise-versions"
 url = "https://github.com/podman-container-tools/podman/releases/download/v6.1.4/podman-remote-release-darwin_arm64.zip"
 url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/634977395"
-
-[tools.podman."platforms.windows-x64"]
-checksum = "sha256:8b70cd2511bfac9b65e58858d8fe54eeb68e3420eeb600e3f869b9a4b8576572"
-checksum_source = "mise-versions"
-url = "https://github.com/podman-container-tools/podman/releases/download/v6.1.4/podman-remote-release-windows_amd64.zip"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/634977390"
-
-[tools.podman."platforms.windows-x64-baseline"]
-checksum = "sha256:8b70cd2511bfac9b65e58858d8fe54eeb68e3420eeb600e3f869b9a4b8576572"
-checksum_source = "mise-versions"
-url = "https://github.com/podman-container-tools/podman/releases/download/v6.1.4/podman-remote-release-windows_amd64.zip"
-url_api = "https://api.github.com/repos/podman-container-tools/podman/releases/assets/634977390"
 
 [[tools.python]]
 version = "3.15.1"

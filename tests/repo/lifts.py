@@ -37,6 +37,10 @@ DRY   = [
     "uv", "lock", "--color", "never", "--dry-run", "--no-locked", "--upgrade"
 ]
 IMAGE    = "ghcr.io/actions/actions-runner"
+MANIFEST = {
+    "devDependencies" : {"katex": "0.18.2", "vite": "8.3.0"},
+    "overrides"       : {"katex": "0.18.2"}
+}
 NOW      = datetime(2026, 10, 6, 12, tzinfo=UTC)
 OUTDATED = ["mise", "outdated", "--bump", "--json"]
 PINNED   = "a" * 40
@@ -819,47 +823,56 @@ def test_the_site_report_reads_each_row_bun_outdated_draws(
     )
 
 
-def test_the_site_write_pins_each_release_with_its_override_and_refreshes_the_lockfile(
-    fp   : FakeProcess,
-    tree : TreeWriter
+@mark.parametrize(
+    "lifts, pinned, updates",
+    [
+        param(
+            (
+                lift(
+                    current = "0.18.2",
+                    home    = "docs/package.json",
+                    name    = "katex",
+                    newest  = "0.19.0"
+                ),
+                lift(
+                    current = "8.3.0",
+                    home    = "docs/package.json",
+                    name    = "vite",
+                    newest  = "8.3.3"
+                )
+            ),
+            {
+                "devDependencies" : {"katex": "0.19.0", "vite": "8.3.3"},
+                "overrides"       : {"katex": "0.19.0"}
+            },
+            1,
+            id = "a site pin lifting"
+        ),
+        param((), MANIFEST, 0, id="no site pin lifting")
+    ]
+)
+def test_the_site_write_pins_each_release_and_refreshes_the_lockfile_where_one_lifts(
+    fp      : FakeProcess,
+    lifts   : tuple[Lift, ...],
+    pinned  : dict,
+    tree    : TreeWriter,
+    updates : int
 ):
     """
     Asserts that the write pins each latest release exactly in
     `docs/package.json`, moves the `overrides` entry holding the same
-    package with it, and refreshes the lockfile through `bun update`.
+    package with it, and refreshes the lockfile through `bun update`, and
+    that a lift holding no site pin leaves the manifest as it stands and
+    runs no `bun update`, which would move the packages beneath the pins.
     """
-    manifest = tree(
-        "docs/package.json",
-        dumps(
-            {
-                "devDependencies" : {"katex": "0.18.2", "vite": "8.3.0"},
-                "overrides"       : {"katex": "0.18.2"}
-            }
-        )
-    )
+    manifest = tree("docs/package.json", dumps(MANIFEST))
     fp.register(["bun", "update", "--ignore-scripts", "--lockfile-only"])
-    Site(
-        lifts = (
-            lift(
-                current = "0.18.2",
-                home    = "docs/package.json",
-                name    = "katex",
-                newest  = "0.19.0"
-            ),
-            lift(
-                current = "8.3.0",
-                home    = "docs/package.json",
-                name    = "vite",
-                newest  = "8.3.3"
-            )
-        )
-    ).write(manifest.parents[1])
+    Site(lifts=lifts).write(manifest.parents[1])
 
-    assert loads(manifest.read_text(encoding="utf-8")) == {
-        "devDependencies" : {"katex": "0.19.0", "vite": "8.3.3"},
-        "overrides"       : {"katex": "0.19.0"}
-    }
-    assert fp.call_count(["bun", "update", "--ignore-scripts", "--lockfile-only"]) == 1
+    assert loads(manifest.read_text(encoding="utf-8")) == pinned
+    assert fp.call_count(
+        ["bun", "update", "--ignore-scripts", "--lockfile-only"]
+    ) == updates
 
 
 def test_the_table_draws_one_markdown_row_per_lift_in_the_managers_order():

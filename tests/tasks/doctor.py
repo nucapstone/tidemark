@@ -3,14 +3,15 @@ Pins what a check in `mise doctor project` that runs through `uv run`
 reports on a clone that has not built `.venv`, which is a failure that
 leaves the clone as it found it, and that each check the shipyard declares
 passes a machine without Podman while the engine check fails one whose
-Podman cannot answer.
+Podman cannot answer and the inhibitor check one lacking `systemd-inhibit`.
 
 Each case runs its check out of `.mise/config.toml` as a `Command`, so a
 case cannot drift from the declaration it is about.
 """
 
 from common.hooks import Command, MISE, ROOT
-from os           import getuid, pathsep
+from common.tasks import Placer
+from os           import getuid
 from pathlib      import Path
 from pwd          import getpwuid
 from pytest       import MonkeyPatch, TempPathFactory, fixture, mark, param
@@ -20,20 +21,16 @@ from tidemark.repo.shipyard import Shipyard
 
 
 @fixture
-def bare(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory) -> Path:
+def bare(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     """
     Points the path at a folder holding the commands the shipyard's checks
-    run beside Podman, and nothing else, so no Podman the machine carries
-    is found.
-
-    Returns:
-        The folder, into which a case may write a stand-in for Podman.
+    run beside Podman, and nothing else, so a check finds no Podman the
+    machine carries, only a stand-in `placed` writes ahead of the folder.
     """
     folder = tmp_path_factory.mktemp("bare")
     for command in ("git", "grep", "id", "sh"):
         (folder / command).symlink_to(which(command))
     monkeypatch.setenv("PATH", str(folder))
-    return folder
 
 
 @mark.parametrize(
@@ -80,18 +77,47 @@ def test_a_shipyard_check_passes_a_machine_without_podman(
     assert check.ran(tmp_path).returncode == 0
 
 
-def test_the_engine_check_fails_a_podman_that_cannot_answer(bare: Path, tmp_path: Path):
+@mark.usefixtures("bare")
+def test_the_engine_check_fails_a_podman_that_cannot_answer(
+    placed   : Placer,
+    tmp_path : Path
+):
     """
     Pins that the engine check fails where Podman is installed but `podman
     info` exits nonzero, as it does where no engine answers for the user.
     """
-    stand_in = bare / "podman"
-    stand_in.write_text("#!/bin/sh\nexit 125\n", encoding="utf-8")
-    stand_in.chmod(0o755)
+    placed("exit 125\n", "podman")
 
     assert Command.checks()[f"{Shipyard.label}:engine"].ran(tmp_path).returncode != 0
 
 
+@mark.usefixtures("bare")
+@mark.parametrize(
+    "installed, passes",
+    [
+        param(("podman", "systemd-inhibit"), True, id="systemd-inhibit present"),
+        param(("podman",), False, id="systemd-inhibit missing")
+    ]
+)
+def test_the_inhibit_check_fails_a_machine_with_podman_and_no_systemd_inhibit(
+    installed : tuple[str, ...],
+    passes    : bool,
+    placed    : Placer,
+    tmp_path  : Path
+):
+    """
+    Pins that the inhibitor check, on Linux and WSL 2 alike, passes a
+    machine carrying Podman beside `systemd-inhibit` and fails one carrying
+    Podman alone, which `shipyard:serve` could not hold awake.
+    """
+    placed("", *installed)
+
+    assert (
+        Command.checks()[f"{Shipyard.label}:inhibit"].ran(tmp_path).returncode == 0
+    ) is passes
+
+
+@mark.usefixtures("bare")
 @mark.parametrize(
     "name, asked",
     [
@@ -123,11 +149,10 @@ def test_the_engine_check_fails_a_podman_that_cannot_answer(bare: Path, tmp_path
     ]
 )
 def test_a_shipyard_check_reads_what_it_names_where_podman_is_installed(
-    asked       : list[str],
-    bare        : Path,
-    monkeypatch : MonkeyPatch,
-    name        : str,
-    tmp_path    : Path
+    asked    : list[str],
+    name     : str,
+    placed   : Placer,
+    tmp_path : Path
 ):
     """
     Pins that each check the shipyard declares, on a machine carrying Podman
@@ -135,16 +160,11 @@ def test_a_shipyard_check_reads_what_it_names_where_podman_is_installed(
     keys its description names, and passes where each answers as a ready
     machine does.
     """
-    stands = tmp_path / "stand-ins"
-    stands.mkdir()
     for command, answer in {"git": "echo false", "grep": "", "podman": ""}.items():
-        stand_in = stands / command
-        stand_in.write_text(
-            f'#!/bin/sh\necho "{command} $*" >> "${{0%/*}}/asked"\n{answer}\n',
-            encoding = "utf-8"
+        stands = placed(
+            f'echo "{command} $*" >> "${{0%/*}}/asked"\n{answer}\n',
+            command
         )
-        stand_in.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{stands}{pathsep}{bare}")
     uid = getuid()
 
     assert Command.checks()[name].ran(tmp_path).returncode == 0

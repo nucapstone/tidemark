@@ -1,4 +1,4 @@
-min_version = "2026.10.19"
+min_version = "2026.10.20"
 
 [doctor.checks.activated]
 description = "`mise` is activated in the shell, which is what puts `.mise/bin` on the path"
@@ -80,6 +80,13 @@ hint        = "Run `sudo apt install -y podman` for Ubuntu's engine, and where e
 os          = "linux"
 run         = '''! command -v podman || { podman info > /dev/null && grep -q "^$(id -un):" /etc/subuid && grep -q "^$(id -un):" /etc/subgid; }'''
 timeout     = "30s"
+
+[doctor.checks."shipyard:inhibit"]
+description = "On Linux and WSL 2, `systemd-inhibit` is installed, which `shipyard:serve` holds the distro awake through while a runner waits, and a machine without Podman passes"
+hint        = "Run `sudo apt install -y systemd`, the Ubuntu package that installs `systemd-inhibit`, as Ubuntu's manual page for the command names it."
+os          = "linux"
+run         = "! command -v podman || command -v systemd-inhibit"
+timeout     = "5s"
 
 [doctor.checks."shipyard:wsl"]
 depends     = "shipyard:engine"
