@@ -10,7 +10,9 @@ case cannot drift from the declaration it is about.
 """
 
 from common.hooks import Command, MISE, ROOT
+from os           import getuid, pathsep
 from pathlib      import Path
+from pwd          import getpwuid
 from pytest       import MonkeyPatch, TempPathFactory, fixture, mark, param
 from shutil       import which
 
@@ -88,6 +90,67 @@ def test_the_engine_check_fails_a_podman_that_cannot_answer(bare: Path, tmp_path
     stand_in.chmod(0o755)
 
     assert Command.checks()[f"{Shipyard.label}:engine"].ran(tmp_path).returncode != 0
+
+
+@mark.parametrize(
+    "name, asked",
+    [
+        param(
+            "shipyard:cpuset",
+            [
+                "grep -qw cpuset /sys/fs/cgroup/user.slice/user-{uid}.slice/"
+                "user@{uid}.service/cgroup.controllers"
+            ],
+            id = "cpuset"
+        ),
+        param(
+            "shipyard:engine",
+            [
+                "podman info", "grep -q ^{user}: /etc/subuid",
+                "grep -q ^{user}: /etc/subgid"
+            ],
+            id = "engine"
+        ),
+        param(
+            "shipyard:wsl",
+            [
+                "grep -qi microsoft /proc/sys/kernel/osrelease",
+                "git config --file /etc/wsl.conf --type bool interop.enabled",
+                "git config --file /etc/wsl.conf --type bool automount.enabled"
+            ],
+            id = "wsl"
+        )
+    ]
+)
+def test_a_shipyard_check_reads_what_it_names_where_podman_is_installed(
+    asked       : list[str],
+    bare        : Path,
+    monkeypatch : MonkeyPatch,
+    name        : str,
+    tmp_path    : Path
+):
+    """
+    Pins that each check the shipyard declares, on a machine carrying Podman
+    and reading as WSL 2, asks Podman, `grep`, and `git` for the files and
+    keys its description names, and passes where each answers as a ready
+    machine does.
+    """
+    stands = tmp_path / "stand-ins"
+    stands.mkdir()
+    for command, answer in {"git": "echo false", "grep": "", "podman": ""}.items():
+        stand_in = stands / command
+        stand_in.write_text(
+            f'#!/bin/sh\necho "{command} $*" >> "${{0%/*}}/asked"\n{answer}\n',
+            encoding = "utf-8"
+        )
+        stand_in.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{stands}{pathsep}{bare}")
+    uid = getuid()
+
+    assert Command.checks()[name].ran(tmp_path).returncode == 0
+    assert (stands / "asked").read_text(encoding="utf-8").splitlines() == [
+        line.format(uid=uid, user=getpwuid(uid).pw_name) for line in asked
+    ]
 
 
 def test_the_venv_hint_clears_the_environment_before_syncing():

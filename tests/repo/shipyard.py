@@ -280,9 +280,10 @@ def test_serving_removes_each_runner_its_container_ends_and_stops_on_an_interrup
     its job in turn, asks GitHub to remove each runner once its container
     ends, and returns once the task is interrupted.
     """
-    taken = MagicMock(side_effect=[None, KeyboardInterrupt])
-    monkeypatch.setattr(Host, "require", lambda self: None)
-    monkeypatch.setattr(Shipyard, "check", lambda self: None)
+    readied = MagicMock()
+    taken   = MagicMock(side_effect=[None, KeyboardInterrupt])
+    monkeypatch.setattr(Host, "require", lambda self: readied("require"))
+    monkeypatch.setattr(Shipyard, "check", lambda self: readied("check"))
     monkeypatch.setattr(Shipyard, "take", lambda self, runner: taken(runner.name))
     fp.register(Host.LINUX.waking)
     fp.register(VISIBLE, occurrences=2, stdout=dumps({"visibility": "PRIVATE"}))
@@ -301,6 +302,8 @@ def test_serving_removes_each_runner_its_container_ends_and_stops_on_an_interrup
 
     Shipyard(host=Host.LINUX, image=IMAGE).serve()
 
+    assert [call.args[0] for call in readied.call_args_list] == ["require", "check"]
+    assert fp.call_count(Host.LINUX.waking) == 1
     assert taken.call_count == 2
     assert fp.call_count(GhCall.api("actions/runners/9", method="DELETE").argv) == 2
 
@@ -318,14 +321,25 @@ def test_the_check_passes_where_each_shipyard_check_passed_or_was_skipped(
 
 
 @mark.parametrize(
-    "host, missing",
+    "host, missing, install",
     [
-        param(Host.MACOS, "gvproxy, vfkit, podman", id="macos"),
-        param(Host.LINUX, "podman", id="linux")
+        param(
+            Host.MACOS,
+            "gvproxy, vfkit, podman",
+            "Run `mise install --include-task-tools`, which installs them.",
+            id = "macos"
+        ),
+        param(
+            Host.LINUX,
+            "podman",
+            MISE["doctor"]["checks"]["shipyard:engine"]["hint"],
+            id = "linux"
+        )
     ]
 )
 def test_a_host_names_each_missing_command_beside_how_to_install_it(
     host        : Host,
+    install     : str,
     missing     : str,
     monkeypatch : MonkeyPatch
 ):
@@ -338,7 +352,7 @@ def test_a_host_names_each_missing_command_beside_how_to_install_it(
 
     with raises(Unready) as refused:
         host.require()
-    assert str(refused.value) == f"The machine lacks {missing}. {host.install}"
+    assert str(refused.value) == f"The machine lacks {missing}. {install}"
 
 
 @fixture
@@ -509,32 +523,50 @@ def test_the_machine_is_created_where_missing_and_stopped_once_the_block_ends(
             "stdout": dumps([{"ConfigDir": {"Path": str(tmp_path)}, "State": state}])
         }
     )
+    pointed = []
     for step in steps:
-        fp.register(["podman", "machine", step, PodmanMachine.name])
+        fp.register(
+            ["podman", "machine", step, PodmanMachine.name],
+            callback = lambda process: pointed.append(
+                process.kwargs["env"]["CONTAINERS_CONF_OVERRIDE"]
+            )
+        )
 
     with PodmanMachine().running():
         assert (tmp_path / PodmanMachine().settings).is_file()
 
     assert [call[2] for call in fp.calls if call[2] != "inspect"] == steps
+    assert pointed == [str(PodmanMachine.settings.absolute())] * len(steps)
 
 
 @mark.usefixtures("found")
+@mark.parametrize(
+    "kept",
+    [
+        param(SHAPED | {"Mounts": [{"Source": "/Users"}]}, id="a shared folder"),
+        param(
+            SHAPED | {"Resources": {"CPUs": Shipyard.cpus, "Memory": 2048}},
+            id = "another memory"
+        ),
+        param(
+            SHAPED | {"Resources": {"CPUs": 2, "Memory": PodmanMachine.memory}},
+            id = "other CPUs"
+        )
+    ]
+)
 def test_a_machine_of_another_shape_is_refused(
     fp          : FakeProcess,
+    kept        : dict,
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ):
     """
     Asserts that a machine by the shipyard's name sharing a folder of the
-    Mac's is refused before it starts.
+    Mac's, or holding other memory or other CPUs, is refused before it
+    starts.
     """
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "shipyard.json").write_text(
-        dumps(
-            SHAPED | {"Mounts": [{"Source": "/Users"}]}
-        ),
-        encoding = "utf-8"
-    )
+    (tmp_path / "shipyard.json").write_text(dumps(kept), encoding="utf-8")
     fp.register(
         INSPECT,
         stdout = dumps([{"ConfigDir": {"Path": str(tmp_path)}, "State": "stopped"}])
