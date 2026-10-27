@@ -58,7 +58,8 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     """
     How long a panel, a step of the analysis graph, a card's edge, a mark or
     a tile the splash strip's key dims, or the wash on the source a reader
-    jumps to in a page's list of sources takes to fade.
+    jumps to in a page's list of sources and the fill on its arrow back to
+    the citation followed take to fade.
     """
 
     fill: PositiveInt = 700
@@ -70,7 +71,7 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     hover: PositiveInt = 150
     """
     How long a citation mark or a gauge's seat takes to take its color under
-    the pointer.
+    the pointer, as the number of the entry a reader jumps to takes its fill.
     """
 
     lag: PositiveInt = 60
@@ -213,11 +214,12 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
 class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The measures of the pennant the numbers of a run of citations fly on,
-    a staff of the citation's hue planted beside the words and a cloth at
-    its head holding each number on a panel of its own, the last cut to a
-    swallowtail. Each measure is a multiple of the size of the words the
-    pennant stands among, except where it names the number's own size.
+    The measures of the pennant the numbers of a run of citations, and the
+    number of each entry in the list of sources, fly on, a staff of the
+    citation's hue planted beside the words and a cloth at its head holding
+    each number on a panel of its own, the last cut to a swallowtail. Each
+    measure is a multiple of the size of the words the pennant stands among,
+    except where it names the number's own size.
     """
 
     cut: PositiveFloat = 0.5

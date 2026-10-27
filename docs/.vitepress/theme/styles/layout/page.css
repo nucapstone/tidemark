@@ -151,29 +151,34 @@
     right  : 0.75rem;
   }
 
-  /* Every number a page cites a source by stands upright in the mono face's tabular figures,
-     whatever the words around it are set in, and the empty anchor each number's entry in the
-     list of sources links back to takes no room. */
+  /* Every number a page cites a source by, and the number each entry in the list of sources
+     flies, stands upright in the mono face's tabular figures, whatever the words around it are
+     set in, and the empty anchor each number's entry in the list of sources links back to takes
+     no room. A pointer or the focus on a number in the prose, and the jump to an entry, fill its
+     panel with the hue and set its number in the page's ground, as the entry's back arrow to the
+     citation the reader followed fills. */
   .footnote-ref {
     position   : static;
     font-size  : inherit;
     font-style : normal;
+  }
 
-    a:not(.footnote-anchor) {
-      display              : inline-block;
-      font-family          : var(--vp-font-family-mono);
-      font-variant-numeric : tabular-nums;
-      font-weight          : 500;
-      color                : var(--tm-ink);
-      background           : var(--tm-cite-cloth);
-      outline              : none;
-      transition           : background-color var(--tm-time-hover) var(--tm-glide), color var(--tm-time-hover) var(--tm-glide);
+  :is(.footnote-ref a:not(.footnote-anchor), .tm-cite-number) {
+    display              : inline-block;
+    font-family          : var(--vp-font-family-mono);
+    font-variant-numeric : tabular-nums;
+    font-weight          : 500;
+    color                : var(--tm-ink);
+    background           : var(--tm-cite-cloth);
+    outline              : none;
+    transition           : background-color var(--tm-time-hover) var(--tm-glide), color var(--tm-time-hover) var(--tm-glide);
+  }
 
-      &:is(:hover, :focus-visible) {
-        color      : var(--tm-page);
-        background : var(--tm-cite);
-      }
-    }
+  .footnote-ref a:not(.footnote-anchor):is(:hover, :focus-visible),
+  .footnote-item:target .tm-cite-number,
+  .footnote-backref[aria-current] {
+    color      : var(--tm-page);
+    background : var(--tm-cite);
   }
 
   /* A run of citations a sentence writes one straight after another, a lone one a run of its
@@ -198,7 +203,7 @@
 
     .footnote-ref { vertical-align: top; }
 
-    .footnote-ref a:not(.footnote-anchor) {
+    :is(.footnote-ref a:not(.footnote-anchor), .tm-cite-number) {
       padding        : 0 var(--tm-pennant-pad);
       font-size      : var(--tm-pennant-size);
       line-height    : var(--tm-pennant-leading);
@@ -207,7 +212,7 @@
 
     .footnote-ref + .footnote-ref a:not(.footnote-anchor) { margin-left: var(--tm-stroke-1); }
 
-    .footnote-ref:last-child a:not(.footnote-anchor) {
+    :is(.footnote-ref:last-child a:not(.footnote-anchor), .tm-cite-number) {
       padding-right : calc(var(--tm-pennant-pad) + var(--tm-pennant-cut));
       clip-path     : polygon(0 0, 100% 0, calc(100% - var(--tm-pennant-cut)) 50%, 100% 100%, 0 100%);
     }
@@ -217,7 +222,25 @@
     }
   }
 
-  /* The staff a run in a sentence and each source beneath a drawing fly their numbers on, a rule
+  /* Each entry in the list of sources flies its number on that pennant, hung in the room ahead
+     of the entry's words from an inline of no width opening its first line, which holds the
+     pennant floated against its edge. Holding no line of its own, the inline sits on its foot,
+     which stands the drop below the words' baseline as a run's pennant stands, and the pennant
+     ends a gap short of the entry's wash, so every pennant stands in one slot and the words and
+     the wash keep their edges. */
+  .tm-cite-slot {
+    display        : inline-block;
+    width          : 0;
+    vertical-align : calc(-1 * var(--tm-pennant-drop));
+
+    > .tm-cite-hold {
+      float  : right;
+      margin : 0 calc(var(--tm-space-6) + var(--tm-space-4)) 0 0;
+    }
+  }
+
+  /* The staff a run in a sentence, each entry in the list of sources, and each source beneath a
+     drawing fly their numbers on, a rule
      of the citation's hue along the left edge, and the keyboard's ring, which takes the whole
      pennant, since the panels are clipped to it. */
   :is(.tm-cite-hold, .tm-caption-source) {
@@ -331,7 +354,10 @@
     }
   }
 
-  .footnotes-list { padding-left: 1.4rem; }
+  .footnotes-list {
+    padding-left : 1.4rem;
+    list-style   : none;
+  }
 
   /* The entry a reader jumps to wears the citation's wash, cornered as a code span is, in place of
      the ring the focus the router moves onto it would draw, and every entry stands on the room the
@@ -346,12 +372,6 @@
       background : var(--tm-cite-wash);
     }
 
-    &::marker {
-      font-family : var(--vp-font-family-mono);
-      font-size   : 0.72rem;
-      color       : var(--tm-cite);
-    }
-
     p {
       margin      : 0;
       line-height : 1.55;
@@ -360,10 +380,15 @@
     :is(cite, em) { font-style: italic; }
   }
 
+  /* Each back arrow stands on a cornered room of its own, which the arrow back to the citation the
+     reader followed to the entry fills with the hue, so it stands apart from the entry's other
+     arrows without moving any of them. */
   .footnote-backref {
+    padding         : 0 var(--tm-space-2);
+    border-radius   : var(--tm-radius-2);
     color           : var(--tm-cite);
     text-decoration : none;
-    margin-left     : 0.25rem;
+    transition      : background-color var(--tm-time-fade) var(--tm-glide), color var(--tm-time-fade) var(--tm-glide);
   }
 
   /* The frame is drawn by the page at one width and one radius whatever the crop, so the

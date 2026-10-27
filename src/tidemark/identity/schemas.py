@@ -639,7 +639,9 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
     The hue a citation takes, meaning the staff its numbers fly on, the
     cloth beneath them, and the fill a number takes while the pointer rests
-    on it, beside the label and the rule a list of sources opens on.
+    on it or a reader jumps to its entry, beside the label and the rule a
+    list of sources opens on and the arrow back to the citation a reader
+    followed.
     """
 
     deep: Text

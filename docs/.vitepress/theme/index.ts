@@ -46,26 +46,65 @@ import './styles/data/clone.css'
 import './styles/install/terminal.css'
 import './styles/orbit/not-found.css'
 
-import { FIGURE }       from '../lib/config/placements.ts'
-import { GlossaryTerm } from './components/glossary/term.ts'
-import { Layout }       from './components/layout/layout.ts'
-import { useOctober }   from './components/layout/season.ts'
-import { opening }      from './components/openings/openings.ts'
+import { FIGURE }                 from '../lib/config/placements.ts'
+import { type Followed, wayBack } from '../lib/shared/citing/way.ts'
+import { GlossaryTerm }           from './components/glossary/term.ts'
+import { Layout }                 from './components/layout/layout.ts'
+import { useOctober }             from './components/layout/season.ts'
+import { opening }                from './components/openings/openings.ts'
 
 /**
- * Moves the document's target to the element the address names. VitePress's
- * router moves to a link within the page through `history.pushState`, which
- * leaves `:target` on the element the page opened at, so each move it announces
- * is replayed as a fragment navigation to the same address, which moves no
- * history entry, and the entry's state is put back as the router left it. A
- * move to an address with no fragment is left alone, since replaying it would
- * reload the page.
+ * The citation the reader followed last, which `retarget` reads at the jump it
+ * starts.
+ */
+let followed: Followed | undefined
+
+/**
+ * Notes the citation a click follows where the router handles the click, which
+ * it does by preventing the click's default, and marks the way back at once,
+ * since the router dispatches no hashchange for a jump to the address already
+ * shown.
+ */
+const follow = ({ defaultPrevented, target }: MouseEvent): void => {
+  const cited = defaultPrevented && target instanceof Element
+    ? target.closest<HTMLAnchorElement>('.footnote-ref a[href]')
+    : null
+  if (!cited) return
+  followed = { anchor: cited.nextElementSibling!.id, entry: cited.hash }
+  mark()
+}
+
+/**
+ * Marks the back arrow in the list of sources that returns to the citation the
+ * reader followed to the entry the address names, and clears the mark from
+ * every other arrow on the page.
+ */
+const mark = (): void => {
+  const way = wayBack(location.hash, followed)
+  for (const arrow of document.querySelectorAll('.footnote-backref')) {
+    if (arrow.getAttribute('href') === way) arrow.setAttribute('aria-current', 'location')
+    else arrow.removeAttribute('aria-current')
+  }
+}
+
+/**
+ * Moves the document's target to the element the address names, then marks the
+ * way back from the entry a followed citation leads to. VitePress's router
+ * moves to a link within the page through `history.pushState`, which leaves
+ * `:target` on the element the page opened at, so each move it announces is
+ * replayed as a fragment navigation to the same address, which moves no history
+ * entry, and the entry's state is put back as the router left it. A move to an
+ * address with no fragment is not replayed, since replaying it would reload the
+ * page.
  */
 const retarget = (): void => {
-  if (!location.hash) return
-  const { state } = history
-  location.replace(location.href)
-  history.replaceState(state, '')
+  if (location.hash) {
+    const { state } = history
+    location.replace(location.href)
+    history.replaceState(state, '')
+  }
+  mark()
+  followed = undefined
 }
 
 const figure = defineComponent({
@@ -80,6 +119,7 @@ export default {
     app.component(GlossaryTerm.name!, GlossaryTerm)
     app.component(FIGURE, figure)
     useEventListener('hashchange', retarget)
+    useEventListener('click', follow)
   },
 
   setup: () => {
