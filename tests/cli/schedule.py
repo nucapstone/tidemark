@@ -89,8 +89,35 @@ def test_the_schedule_command_closes_on_the_folder_it_wrote(
     assert result.unwrapped.endswith("Read tidemark.fyi/methods/schedule")
 
 
+@mark.parametrize("flags", [("--check",), ()], ids=["checking", "writing"])
+@mark.usefixtures("scheduled")
+def test_the_schedule_check_alone_rebuilds_from_the_record_parts_json_holds(
+    flags       : tuple[str, ...],
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that `tidemark schedule --check` hands its rebuild the record
+    `parts.json` holds, so the rebuild reads exactly the parts it names, and
+    that a rebuild writing the schedule hands it none.
+    """
+    handed  = []
+    shipped = Schedule.shipped()
+    monkeypatch.setattr(
+        Schedule,
+        "computed",
+        classmethod(
+            lambda cls, config=None, progress=None, recorded=None:
+                handed.append(recorded) or shipped
+        )
+    )
+    invoke("schedule", *flags)
+
+    assert handed == [Origins.shipped() if flags else None]
+
+
 def test_the_schedule_command_writes_only_when_it_is_not_checking(
     rebuilding : Rebuilding,
+    recorded   : Path,
     scheduled  : Path
 ):
     """
@@ -106,11 +133,13 @@ def test_the_schedule_command_writes_only_when_it_is_not_checking(
     invoke("schedule", "--check")
 
     assert (scheduled / "looks.parquet").read_bytes() == before
+    assert not recorded.exists()
     assert (
         f"looks.parquet {len(looks):,} look due {looks['seen'].sum():,} held Read "
         "tidemark.fyi/methods/schedule"
     ) in invoke("schedule").unwrapped
     assert Schedule.shipped().looks.equals(looks)
+    assert Origins.shipped().schedule.keys() == {Origins.folder(Schedule.parts())}
 
 
 @mark.usefixtures("data", "scheduled")

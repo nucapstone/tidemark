@@ -1498,24 +1498,32 @@ def test_every_pass_lands_even_when_one_download_fails(
     assert not (subset.directory / ".partial").exists()
 
 
+@mark.parametrize(
+    ("named", "numbers", "lines"),
+    [(False, [214, 242], 4), (True, [214], 2)],
+    ids = ["every part", "the parts named"]
+)
 @mark.usefixtures("archive")
-def test_the_tracks_hold_every_part_the_directory_holds(
+def test_the_tracks_hold_every_part_the_directory_holds_or_each_part_named(
     cores    : ThreadPoolExecutor,
     granules : list[Granule],
+    lines    : int,
+    named    : bool,
+    numbers  : list[int],
     subset   : Subset
 ):
     """
     Asserts that the tracks table holds the lines of every part in the
-    fetch's directory, in the columns `TrackSchema` declares.
+    fetch's directory, or of each part named where a rebuild names any, in
+    the columns `TrackSchema` declares.
     """
     for granule in granules[:2]:
         parted(granule, subset)
 
-    tracks = subset.tracks(cores)
+    tracks = subset.tracks(cores, {subset.passes[0].name} if named else None)
 
-    assert tracks.columns == TrackSchema.columns()
-    assert tracks.height == 4
-    assert sorted(tracks["pass_number"].unique().to_list()) == [214, 242]
+    assert (tracks.columns, tracks.height) == (TrackSchema.columns(), lines)
+    assert sorted(tracks["pass_number"].unique().to_list()) == numbers
 
 
 def test_reading_and_writing_a_part_holds_the_lock(

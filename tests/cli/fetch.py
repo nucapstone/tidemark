@@ -289,27 +289,32 @@ def landed(series: Series, *, added: int = 1) -> Fetch:
     )
 
 
-def packing(data: Store, released: Releasing, tmp_path: Path) -> list[Subset]:
+def packing(
+    data     : Store,
+    released : Releasing,
+    tmp_path : Path,
+    newer    : tuple[str, ...] = ()
+) -> list[Subset]:
     """
     Fetches both Level 2 files, then registers through `released` a release
-    carrying each file's tar of what the fetch kept.
+    carrying each file's tar of what the fetch kept, beside each newer
+    release `newer` names carrying the same tars.
 
     Returns:
         The fetch of each Level 2 file.
     """
     invoke("fetch", "swot")
     subsets = Subset.packed()
-    released(
-        carried = {
-            subset.pack: tarred(
-                subset.pack,
-                subset.directory,
-                directory = tmp_path,
-                root      = data.root
-            )
-            for subset in subsets
-        }
-    )
+    tars    = {
+        subset.pack: tarred(
+            subset.pack,
+            subset.directory,
+            directory = tmp_path,
+            root      = data.root
+        )
+        for subset in subsets
+    }
+    released(carried=tars, others=tars if newer else {}, skipped=newer)
 
     return subsets
 
@@ -1550,7 +1555,12 @@ def test_fetching_under_release_seeds_from_that_release_alone(
     anything, and exits 0, and that a part `parts.json` records which the
     store still lacks once seeded fails the fetch, naming the part.
     """
-    subsets          = packing(data, released, tmp_path)
+    subsets = packing(
+        data     = data,
+        newer    = ("1.1.0",),
+        released = released,
+        tmp_path = tmp_path
+    )
     expert           = subsets[0].directory / kin(granules[0], subsets[0].variant).name
     recorded_digests = {"absent.nc": "0" * 64} if lacking else {
         expert.name: Fingerprint.digest(expert)
@@ -1609,10 +1619,14 @@ def test_fetching_gauges_under_release_seeds_the_noaa_months_and_fetches_nothing
     pack = Pack.COOPS if carried else Pack.ERDDAP
     tar  = tarred(pack, station.directory, directory=tmp_path, root=data.root)
     rmtree(station.directory)
-    released(carried={pack: tar})
+    released(carried={pack: tar}, others={pack: tar}, skipped=("1.1.0",))
     result = invoke("fetch", "gauges", "--release", "0.4.0", "NWLON_8418150")
 
-    assert (result.code, station.ranges.held == [whole_month(2025, 4)]) == (
+    assert (
+        result.code,
+        station.ranges.held == [whole_month(2025, 4)],
+        "from release 0.4.0" in result.unwrapped
+    ) == (
         int(not carried),
-        carried
+        carried, carried
     )

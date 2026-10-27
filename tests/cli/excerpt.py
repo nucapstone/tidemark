@@ -109,7 +109,8 @@ def test_the_excerpt_command_stages_each_part_before_it_copies(
 @mark.usefixtures("data")
 def test_the_excerpt_command_writes_only_when_it_is_not_checking(
     excerpted   : Path,
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    recorded    : Path
 ):
     """
     Asserts that a copy writes the samples it holds and closes on a ledger
@@ -127,6 +128,7 @@ def test_the_excerpt_command_writes_only_when_it_is_not_checking(
         f"{Example.CYCLE} Read tidemark.fyi/methods/heights"
     ) in invoke("excerpt").unwrapped
     assert Example.shipped().samples.equals(samples)
+    assert Origins.shipped().excerpt.keys() == {"l2/expert", "l2/unsmoothed"}
 
 
 @mark.usefixtures("data", "excerpted")

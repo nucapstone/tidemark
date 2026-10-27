@@ -280,17 +280,19 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Unpacks the `site.tar` of the release `compared_with` names beside
         the clone, taking it from the download cache or downloading it
-        there, compares the rebuild with it file by file, and writes
-        `replay.json` beside the rebuild, holding the tag, the commit the
-        clone holds, the release, each check `checks.json` holds, and the
-        comparison, which holds nothing where no release carries a site to
-        compare with.
+        there, drops the `replay.json` an earlier comparison wrote beside
+        a rebuild the build step skipped, compares the rebuild with the
+        release's site file by file, and writes `replay.json` beside the
+        rebuild, holding the tag, the commit the clone holds, the release,
+        each check `checks.json` holds, and the comparison, which holds
+        nothing where no release carries a site to compare with.
 
         Returns:
             The comparison, or `None` where no release carries a site.
         """
         named    = self.compared_with
         compared = None
+        self.found.unlink(missing_ok=True)
 
         if named is not None:
             if not self.released.is_dir():

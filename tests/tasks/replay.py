@@ -39,14 +39,25 @@ def replay(load_task: TaskLoader) -> ModuleType:
     return load_task(".mise/tasks/site/replay/_default.py")
 
 
-def stepping(fp: FakeProcess, failing: str | None = None):
+def stepping(
+    fp      : FakeProcess,
+    failing : str | None = None,
+    named   : list[tuple[str, str]] | None = None
+):
     """
     Answers each step the task runs through `fp`, the step `failing` names
-    exiting 1.
+    exiting 1, adding to `named` the directory and the tag each step's
+    variables name the replay by.
     """
     for step in STEPS:
         fp.register(
             ["mise", "run", f"site:replay:{step}"],
+            callback = lambda process: None if named is None else named.append(
+                (
+                    process.kwargs["env"]["REPLAYED"],
+                    process.kwargs["env"]["REPLAYED_TAG"]
+                )
+            ),
             returncode = int(step == failing)
         )
 
@@ -98,7 +109,8 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
     step that fails exiting 1, and serves both sites once every step passes.
     """
     fp.register(["git", "cat-file", "-e", fp.any()])
-    stepping(fp, failing)
+    named = []
+    stepping(fp, failing, named)
     status = replay.replay(tag)
     steps  = [call for call in fp.calls if call[:2] == ["mise", "run"]]
 
@@ -107,3 +119,4 @@ def test_the_replay_runs_each_step_in_turn_and_serves_once_every_step_passes(
         list(ran)
     )
     assert asked == ["prepare", *(["serve"] if failing is None else [])]
+    assert set(named) == {(str(Replay(tag=tag).directory), tag or "")}

@@ -57,18 +57,38 @@ describe('a calm reveal', () => {
     expect([moved, on()]).toStrictEqual([false, true])
   })
 
+  test('keeps waiting for a mouse that drifts less than its stillness allows', async () => {
+    const { on, reveal } = revealed()
+    await mouse(reveal, 'pointerenter')
+    await after(PAUSES.intent - 10)
+    await mouse(reveal, 'pointermove', 12)
+    await after(10)
+    expect(on()).toBe(true)
+  })
+})
+
+describe('a calm reveal closing', () => {
   test('closes the grace pause after the mouse leaves, staying open for one that slips back', async () => {
     const { on, reveal } = revealed()
     await mouse(reveal, 'pointerenter')
     await after(PAUSES.intent)
     await mouse(reveal, 'pointerleave')
     await after(PAUSES.grace / 2)
+    const held = on()
     await mouse(reveal, 'pointerenter')
     await after(PAUSES.grace)
     const kept = on()
     await mouse(reveal, 'pointerleave')
     await after(PAUSES.grace)
-    expect([kept, on()]).toStrictEqual([true, false])
+    expect([held, kept, on()]).toStrictEqual([true, true, false])
+  })
+
+  test('shuts on Escape under a mouse still resting on it', async () => {
+    const { on, reveal } = revealed()
+    await mouse(reveal, 'pointerenter')
+    await after(PAUSES.intent)
+    await reveal.trigger('keydown', { key: 'Escape' })
+    expect(on()).toBe(false)
   })
 })
 

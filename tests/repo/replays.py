@@ -46,6 +46,7 @@ def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visua
     """
     weighed = {
         "calendar" : {"data": [], "files": ["methods/schedule.html"]},
+        "front"    : {"data": [], "files": ["index.html"]},
         "ring"     : {"data": [], "files": ["methods/schedule.html", "assets/map.js"]}
     }
     released = site(
@@ -140,6 +141,7 @@ def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
         "schedule"  : False,
         "snapshots" : True
     }
+    assert "--update=none" in written["snapshots"]["command"]
     assert written["schedule"] == {
         "command" : join(Replay.checks["schedule"]),
         "passed"  : False,
@@ -185,12 +187,16 @@ def test_a_replay_seeds_its_clone_through_the_tag_s_own_fetches(
 def test_a_replay_writes_what_it_found_beside_the_rebuild(fp: FakeProcess):
     """
     Asserts that a replay compares the rebuild with the release's site it
-    already unpacked and writes beside the rebuild the tag, the commit the
-    clone holds, the release, each check, and the comparison.
+    already unpacked, leaving out the `replay.json` an earlier comparison
+    wrote beside a rebuild it kept, and writes beside the rebuild the tag,
+    the commit the clone holds, the release, each check, and the comparison.
     """
     replay = Replay(tag="1.1.0")
     site(replay.released, files={"index.html": b"front"})
-    site(replay.rebuilt, files={"index.html": b"front", "visuals.json": b"{}"})
+    site(
+        files = {"index.html": b"front", "replay.json": b"{}", "visuals.json": b"{}"},
+        root  = replay.rebuilt
+    )
     (replay.directory / "checks.json").write_text("{}", encoding="utf-8")
     fp.register(
         ["git", "-C", str(replay.clone.path), "rev-parse", "HEAD"],
@@ -279,8 +285,16 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
         "checkout",
         classmethod(lambda cls, path: cls(path=path))
     )
-    monkeypatch.setattr(Clone, "shared", lambda clone, *caches: None)
-    fp.register(["mise", fp.any()], occurrences=3)
+    offline = []
+    shared  = []
+    monkeypatch.setattr(Clone, "shared", lambda clone, *caches: shared.extend(caches))
+    fp.register(
+        ["mise", fp.any()],
+        callback = lambda process: offline.append(
+            {process.kwargs["env"].get(key) for key in ("MISE_OFFLINE", "UV_OFFLINE")}
+        ),
+        occurrences = 3
+    )
 
     replay.prepare()
 
@@ -299,6 +313,7 @@ def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
         ["mise", "x", "--"],
         ["mise", "run", "site:install"]
     ]
+    assert (shared, offline) == (["bun", "releases"], [{"1"}] * 3)
 
 
 @mark.usefixtures("data")

@@ -3,8 +3,16 @@
 # MISE dir         = "{{ get_env(name='REPLAYED', default='.cache/replay') }}"
 # MISE outputs     = ["checks.json"]
 # MISE sources     = [
+# MISE     "repo/.claude/CLAUDE.md",
+# MISE     "repo/.github/**/*",
+# MISE     "repo/.mise/**/*",
 # MISE     "repo/data/**/manifest.json",
 # MISE     "repo/docs/**/*.md",
+# MISE     "repo/docs/.vitepress/lib/**/*",
+# MISE     "repo/docs/.vitepress/tests/**/*",
+# MISE     "repo/docs/pages/figures/*.svg",
+# MISE     "repo/docs/references.bib",
+# MISE     "repo/pyproject.toml",
 # MISE     "repo/src/**/*",
 # MISE     "seeded"
 # MISE ]
