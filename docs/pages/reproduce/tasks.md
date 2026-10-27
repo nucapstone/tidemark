@@ -112,6 +112,19 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 
 <!-- /tidemark-tasks-repo -->
 
+### Shipyard
+
+The `shipyard:` group serves the rows of `🌊 CI` and `🌊 Site` from a developer's machine while the repository variable `SHIPYARD` reads `true`, each job on a [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) in a fresh [Podman](https://podman.io/) container of GitHub's runner image holding nothing of the machine's. `shipyard:serve` keeps one runner waiting until it is stopped, inside a podman machine it creates on macOS and on the distro's own engine on Linux and WSL 2, and `shipyard:retire` deletes the variable and every runner it registered before the repository turns public. Neither takes an alias, since each acts on the repository on GitHub.
+
+<!-- tidemark-tasks-shipyard -->
+
+| **Run** | **Task** | **What It Does** |
+|---|---|---|
+| `mise run shipyard:retire` | `shipyard:retire` | *Delete the SHIPYARD variable and every shipyard runner* |
+| `mise run shipyard:serve` | `shipyard:serve` | *Keep a just-in-time runner waiting for the CI and Site jobs* |
+
+<!-- /tidemark-tasks-shipyard -->
+
 ### Site
 
 The `site:` group builds, serves, and checks the [VitePress](https://vitepress.dev/) site under `docs/`, and `mise verify` runs its checks beside the package's, as [One Gate per Change](gates.md#one-gate-per-change) lists.

@@ -26,7 +26,8 @@ from time_machine import TimeMachineFixture
 
 from hooks.sweep import Sweep
 from tidemark.repo.lifts      import (
-    ActionLift, Actions, Attempt, Lift, Lifts, Packages, Requirements, Site, Tools,
+    ActionLift, Actions, Attempt, Images, Lift, Lifts, Packages, Requirements, Site,
+    Tools,
     Trial, cloned
 )
 from tidemark.repo.registries import Advisory, Vulnerability
@@ -35,6 +36,7 @@ CLONE = ["git", "clone", "--quiet", "--shared", ".", FakeProcess.any(max=1, min=
 DRY   = [
     "uv", "lock", "--color", "never", "--dry-run", "--no-locked", "--upgrade"
 ]
+IMAGE    = "ghcr.io/actions/actions-runner"
 NOW      = datetime(2026, 10, 6, 12, tzinfo=UTC)
 OUTDATED = ["mise", "outdated", "--bump", "--json"]
 PINNED   = "a" * 40
@@ -64,6 +66,20 @@ def lift(
         name     = name,
         newest   = newest,
         released = released
+    )
+
+
+def pinned(digest: str, tag: str) -> str:
+    """
+    Poses the `.mise/config.toml` whose `shipyard:serve` block pins the
+    runner image by the digest `digest` writes in hex, at `tag`.
+
+    Returns:
+        The file's text.
+    """
+    return (
+        f'[tasks."shipyard:serve".env]\n'
+        f'SHIPYARD_IMAGE = "{IMAGE}:{tag}@sha256:{digest}"\n'
     )
 
 
@@ -422,6 +438,68 @@ def test_the_action_write_moves_every_step_pinning_a_lifted_commit(tree: TreeWri
     assert manifest.read_text(encoding="utf-8") == (
         f"runs:\n  steps:\n    - uses: actions/checkout@{TARGET}\n"
     )
+
+
+@mark.parametrize(
+    "latest, lifts",
+    [
+        param(
+            "v2.339.0",
+            (lift(
+                current  = "2.338.2",
+                home     = ".mise/config.toml",
+                name     = IMAGE,
+                newest   = "2.339.0",
+                released = NOW
+            ),),
+            id = "a newer runner release"
+        ),
+        param("v2.338.2", (), id="the release the image is tagged with")
+    ]
+)
+def test_the_image_report_names_the_runner_release_past_the_images_tag(
+    fp     : FakeProcess,
+    latest : str,
+    lifts  : tuple[Lift, ...],
+    tree   : TreeWriter
+):
+    """
+    Asserts that the report reads the image `shipyard:serve` pins and names
+    a lift where the latest release of `actions/runner` names another runner
+    than the image's tag, dated by that release.
+    """
+    tree(".mise/config.toml", pinned(PINNED, "2.338.2"))
+    fp.register(
+        [
+            "gh", "release", "view", "--json",
+            "publishedAt,tagName", "--repo", "actions/runner"
+        ],
+        stdout = dumps({"publishedAt": NOW.isoformat(), "tagName": latest})
+    )
+
+    assert Images.read().lifts == lifts
+
+
+def test_the_image_write_pins_the_newest_tag_by_the_digest_crane_reads(
+    fp   : FakeProcess,
+    tree : TreeWriter
+):
+    """
+    Asserts that the write pins the image at its newest tag by the digest
+    `crane digest` reads off the registry for that tag.
+    """
+    mise = tree(".mise/config.toml", pinned(PINNED, "2.338.2"))
+    fp.register(["crane", "digest", f"{IMAGE}:2.339.0"], stdout=f"sha256:{TARGET}\n")
+    Images(
+        lifts = (lift(
+            current = "2.338.2",
+            home    = ".mise/config.toml",
+            name    = IMAGE,
+            newest  = "2.339.0"
+        ),)
+    ).write(mise.parents[1])
+
+    assert mise.read_text(encoding="utf-8") == pinned(TARGET, "2.339.0")
 
 
 @mark.parametrize(
@@ -1115,6 +1193,45 @@ def test_the_tool_report_dates_each_tool_and_the_floor_mise_names_behind(
     )
 
 
+def test_the_tool_report_names_each_tool_a_task_pins_for_itself_to_mise(
+    fp   : FakeProcess,
+    tree : TreeWriter
+):
+    """
+    Asserts that the report names each tool a task pins for itself to `mise
+    outdated` at the release the task's `tools` table pins, beside the
+    floor, since mise's report of the project leaves a task's tools out.
+    """
+    tree(
+        ".mise/config.toml",
+        'min_version = "2026.10.0"\n\n[tasks."shipyard:serve".tools]\n'
+        'podman = { os = ["macos/arm64"], version = "6.1.4" }\n'
+    )
+    fp.register([*OUTDATED, "--local"], stdout="{}")
+    fp.register(
+        [*OUTDATED, "aqua:jdx/mise@2026.10.0", "podman@6.1.4"],
+        stdout = dumps(
+            {
+                "aqua:jdx/mise" : {"bump": None, "requested": "2026.10.0"},
+                "podman"        : {"bump": "6.2.0", "requested": "6.1.4"}
+            }
+        )
+    )
+    fp.register(
+        ["mise", "ls-remote", "--json", "podman", "6.2.0"],
+        stdout = dumps([{"version": "6.2.0"}])
+    )
+
+    assert Tools.read().lifts == (
+        lift(
+            current = "6.1.4",
+            home    = ".mise/config.toml",
+            name    = "podman",
+            newest  = "6.2.0"
+        ),
+    )
+
+
 @mark.parametrize(
     "config, lifted, written, required",
     [
@@ -1137,6 +1254,17 @@ def test_the_tool_report_dates_each_tool_and_the_floor_mise_names_behind(
             '[tools]\nnode = "26.10.0"\n',
             "==0.12.13",
             id = "no uv lift"
+        ),
+        param(
+            '[tasks."shipyard:serve".tools]\npodman = { os = ["macos/arm64"], '
+            'version = "6.1.4" }\nvfkit  = { version = "0.6.4" }\n\n'
+            '[tools]\nuv = "0.12.13"\n',
+            {"podman": ("6.1.4", "6.2.0")},
+            '[tasks."shipyard:serve".tools]\npodman = { os = ["macos/arm64"], '
+            'version = "6.2.0" }\nvfkit  = { version = "0.6.4" }\n\n'
+            '[tools]\nuv = "0.12.13"\n',
+            "==0.12.13",
+            id = "a task's own tool"
         )
     ]
 )

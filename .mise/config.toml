@@ -1,4 +1,4 @@
-min_version = "2026.10.17"
+min_version = "2026.10.19"
 
 [doctor.checks.activated]
 description = "`mise` is activated in the shell, which is what puts `.mise/bin` on the path"
@@ -66,6 +66,29 @@ hint        = "Check https://podaac.jpl.nasa.gov/ for an outage notice before re
 run         = "curl --fail --max-time 10 --output /dev/null --silent https://archive.swot.podaac.earthdata.nasa.gov/"
 timeout     = "15s"
 
+[doctor.checks."shipyard:cpuset"]
+depends     = "shipyard:engine"
+description = "On Linux and WSL 2, the user's own systemd delegates the `cpuset` controller, so a rootless container `shipyard:serve` starts can be held to four CPUs, and a machine without Podman passes"
+hint        = "Write `[Service]` and `Delegate=memory pids cpu cpuset` into `/etc/systemd/system/user@.service.d/delegate.conf` with `sudo`, then log out and back in, as Podman's troubleshooting guide sets out for a rootless container's CPU limits."
+os          = "linux"
+run         = '''! command -v podman || grep -qw cpuset "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers"'''
+timeout     = "5s"
+
+[doctor.checks."shipyard:engine"]
+description = "On Linux and WSL 2, the distro's Podman engine answers, and `/etc/subuid` and `/etc/subgid` each give the user the range of IDs a rootless container maps, and a machine without Podman passes"
+hint        = "Run `sudo apt install -y podman` for Ubuntu's engine, and where either file lists no range for the user, run `sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 \"$USER\"`, as Podman's rootless tutorial sets out."
+os          = "linux"
+run         = '''! command -v podman || { podman info > /dev/null && grep -q "^$(id -un):" /etc/subuid && grep -q "^$(id -un):" /etc/subgid; }'''
+timeout     = "30s"
+
+[doctor.checks."shipyard:wsl"]
+depends     = "shipyard:engine"
+description = "On WSL 2, the distro's `/etc/wsl.conf` turns interop and automount off, so neither a Windows program nor a Windows drive is within reach of the distro a runner's container runs in, and a machine without Podman passes"
+hint        = "Write `[interop]` and `[automount]` into `/etc/wsl.conf` with `sudo`, each holding `enabled = false`, then run `wsl.exe --shutdown` from Windows and open the distro again."
+os          = "linux"
+run         = '''! grep -qi microsoft /proc/sys/kernel/osrelease || ! command -v podman || { test "$(git config --file /etc/wsl.conf --type bool interop.enabled)" = false && test "$(git config --file /etc/wsl.conf --type bool automount.enabled)" = false; }'''
+timeout     = "5s"
+
 [doctor.checks.urs]
 description = "Earthdata Login answers, so a fetch can get the token it needs"
 hint        = "Check https://status.earthdata.nasa.gov/ for an outage before rerunning the fetch."
@@ -111,6 +134,17 @@ run         = "uv run --no-sync --quiet python -m hooks.route"
 description = "Clear the scratch one issue left under /tmp, keeping what is busy or cited"
 hide        = true
 run         = "uv run --exact --locked python -m hooks.sweep"
+
+[tasks."lock:lift".tools]
+crane = { lazy = true, version = "0.22.1" }
+
+[tasks."shipyard:serve".env]
+SHIPYARD_IMAGE = "ghcr.io/actions/actions-runner:2.338.2@sha256:759a1d94a15b05941aba5196974ff43fe15b4cbba29b694b35cbc32a1166b232"
+
+[tasks."shipyard:serve".tools]
+"github:containers/gvisor-tap-vsock" = { os = ["macos/arm64"], version = "0.9.0" }
+"github:crc-org/vfkit"               = { os = ["macos/arm64"], version = "0.6.4" }
+podman                               = { os = ["macos/arm64"], version = "6.1.4" }
 
 [tool_config]
 locked = true

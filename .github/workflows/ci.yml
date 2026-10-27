@@ -24,7 +24,7 @@ jobs:
     name            : ${{ matrix.name }}
     env             : { CACHES: "${{ matrix.caches }}", TOOLS: "${{ matrix.tools }}" }
     outputs         : { python-coverage: "${{ steps.attach.outputs.artifact-url }}" }
-    runs-on         : &ubuntu ubuntu-26.04
+    runs-on         : &runner ${{ vars.SHIPYARD == 'true' && 'shipyard' || 'ubuntu-26.04' }}
     timeout-minutes : &timeout 15
 
     strategy:
@@ -73,7 +73,7 @@ jobs:
     name            : ⚓ All Clear
     if              : always()
     needs           : check
-    runs-on         : *ubuntu
+    runs-on         : *runner
     timeout-minutes : *timeout
 
     steps:

@@ -1,7 +1,9 @@
 """
 Pins what a check in `mise doctor project` that runs through `uv run`
 reports on a clone that has not built `.venv`, which is a failure that
-leaves the clone as it found it.
+leaves the clone as it found it, and that each check the shipyard declares
+passes a machine without Podman while the engine check fails one whose
+Podman cannot answer.
 
 Each case runs its check out of `.mise/config.toml` as a `Command`, so a
 case cannot drift from the declaration it is about.
@@ -9,7 +11,27 @@ case cannot drift from the declaration it is about.
 
 from common.hooks import Command, MISE, ROOT
 from pathlib      import Path
-from pytest       import mark, param
+from pytest       import MonkeyPatch, TempPathFactory, fixture, mark, param
+from shutil       import which
+
+from tidemark.repo.shipyard import Shipyard
+
+
+@fixture
+def bare(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory) -> Path:
+    """
+    Points the path at a folder holding the commands the shipyard's checks
+    run beside Podman, and nothing else, so no Podman the machine carries
+    is found.
+
+    Returns:
+        The folder, into which a case may write a stand-in for Podman.
+    """
+    folder = tmp_path_factory.mktemp("bare")
+    for command in ("git", "grep", "id", "sh"):
+        (folder / command).symlink_to(which(command))
+    monkeypatch.setenv("PATH", str(folder))
+    return folder
 
 
 @mark.parametrize(
@@ -32,6 +54,40 @@ def test_a_check_running_uv_fails_a_clone_without_a_venv(
     (ROOT / "pyproject.toml").copy_into(tmp_path)
 
     assert (check.ran(tmp_path).returncode, (tmp_path / ".venv").exists()) == (1, False)
+
+
+@mark.usefixtures("bare")
+@mark.parametrize(
+    "check",
+    [param(
+        check,
+        id = name
+    ) for name, check in Command.checks().items() if name.startswith(
+        f"{Shipyard.label}:"
+    )]
+)
+def test_a_shipyard_check_passes_a_machine_without_podman(
+    check    : Command,
+    tmp_path : Path
+):
+    """
+    Pins that each check the shipyard declares passes where no Podman is
+    installed, as the `aviso` check passes a clone saving no login, since a
+    machine serving no runner needs none of what they check.
+    """
+    assert check.ran(tmp_path).returncode == 0
+
+
+def test_the_engine_check_fails_a_podman_that_cannot_answer(bare: Path, tmp_path: Path):
+    """
+    Pins that the engine check fails where Podman is installed but `podman
+    info` exits nonzero, as it does where no engine answers for the user.
+    """
+    stand_in = bare / "podman"
+    stand_in.write_text("#!/bin/sh\nexit 125\n", encoding="utf-8")
+    stand_in.chmod(0o755)
+
+    assert Command.checks()[f"{Shipyard.label}:engine"].ran(tmp_path).returncode != 0
 
 
 def test_the_venv_hint_clears_the_environment_before_syncing():

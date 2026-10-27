@@ -186,6 +186,21 @@ Every row above begins by installing the pinned tools and then building the envi
 
 The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a merge that changes the setup action under `.github/actions/`, the workflow itself, the tool pins in `.mise/config.toml`, their checksums in `.mise/mise.lock`, or `docs/bun.lock`. Each workflow run installs the tools and the site's packages, and then saves them, beside one smaller copy of the tools for the package's rows and one for the site's. The Python packages are not cached, because uv downloads pre-built wheels about as fast as a cache restores them. Every later pull request restores only the copies its rows read, without saving anything of its own.
 
+### 🛳️ The Shipyard
+
+Every job of `🌊 CI` and `🌊 Site` runs on GitHub's `ubuntu-26.04` image until the repository variable `SHIPYARD` reads `true`, which an admin sets with `gh variable set SHIPYARD --body true`. From then on GitHub hands each of those jobs to a runner a developer's machine keeps waiting under the `shipyard` label, and bills no minutes for it. `🌊 Pages`, `🌊 Draft`, and `🌊 Warm` stay on GitHub's image, since the first two hold write tokens and the third fills GitHub's caches. While the variable reads `true`, a job waits in the queue until some machine serves one.
+
+| **Task** | **What It Does** |
+|---|---|
+| `mise run shipyard:serve` | *Keeps one [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) waiting on the machine until it is stopped, each runner taking one job in a fresh [Podman](https://podman.io/) container of [GitHub's runner image](https://github.com/actions/runner/pkgs/container/actions-runner) that holds four CPUs and nothing of the machine's, and that is removed once its job ends* |
+| `mise run shipyard:retire` | *Asks first, then deletes the `SHIPYARD` variable and every runner named `shipyard-` the repository still registers* |
+
+- On macOS, run `mise install --include-task-tools` once, which installs Podman beside the `gvproxy` and `vfkit` helpers its `applehv` provider runs, each at the version and checksum `.mise/mise.lock` records. `shipyard:serve` then creates a podman machine named `shipyard` holding four CPUs and sharing no folder with the Mac, where Podman's default shares `/Users`, `/private`, and `/var/folders`, and stops it on exit
+- On Linux and WSL 2, the distro's own Podman engine runs the containers, and `mise doctor project` checks what it needs through `shipyard:engine`, `shipyard:cpuset`, and `shipyard:wsl`, each hinting the command that sets it up, which `shipyard:serve` requires to pass before it mints a runner
+- `shipyard:serve` keeps the machine awake while it serves, stops a container still running once its job outlives the jobs' `timeout-minutes`, and mints no runner while the repository reads as public, since a pull request from a fork brings its own workflow
+- Run `mise run shipyard:retire` before the repository turns public, so it registers no self-hosted runner a fork's pull request could reach
+- `mise lift` names the runner image behind once GitHub publishes a newer runner, since GitHub stops sending jobs to a runner more than 30 days behind a release
+
 ---
 
 ## 🏝️ Previewing the Site

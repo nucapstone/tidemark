@@ -2,14 +2,15 @@
 Pins that `Tree` opens each file once, so every check reading a file sees
 the same text however many checks read it, that it reads the homepage, its
 domain, and the keywords out of the manifest, and that it lists the scripts
-the mise config puts on the path.
+the mise config puts on the path and the tools a task pins for itself.
 """
 
 from common.tasks import ManifestWriter, TreeWriter
 from pathlib      import Path
 from pytest       import MonkeyPatch, mark, param
 
-from tidemark.repo.tree import Tree
+from tidemark.repo.schemas import ToolPin
+from tidemark.repo.tree    import Tree
 
 
 def test_a_file_is_read_and_parsed_once(monkeypatch: MonkeyPatch, tmp_path: Path):
@@ -103,4 +104,20 @@ def test_the_standalone_scripts_are_the_tasks_declaring_their_own_dependencies(
             "requires-python" : ">=3.14",
             "dependencies"    : ["minijinja==2.24.0"]
         }
+    }
+
+
+def test_the_task_tools_are_each_tool_a_task_pins_for_itself(tree: TreeWriter):
+    """
+    Asserts that `Tree` reads each tool a task's own `tools` table pins
+    under its name, and leaves out a task pinning none.
+    """
+    tree(
+        ".mise/config.toml",
+        '[tasks."drafts:lint"]\nrun = "true"\n\n[tasks."shipyard:serve".tools]\n'
+        'podman = { lazy = true, os = ["macos/arm64"], version = "6.1.4" }\n'
+    )
+
+    assert Tree().task_tools == {
+        "podman": ToolPin(os=("macos/arm64",), version="6.1.4")
     }
