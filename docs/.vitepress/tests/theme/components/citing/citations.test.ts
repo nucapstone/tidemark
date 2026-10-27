@@ -148,24 +148,24 @@ describe('the pennants a page flies', () => {
 
   it('moves each pennant by the part of a device pixel its corner stands off one', async () => {
     const hold = document.querySelector<HTMLElement>('.tm-cite-hold')!
-    await resized(hold, 10.125, 20.75)
-    expect(hold.style.translate).toBe('-0.125px 0.25px')
+    await resized(hold, 10.125, 20.875)
+    expect(hold.style.translate).toBe('-0.125px 0.125px')
   })
 
   it('moves every kind of pennant a page flies, in a sentence, beneath a drawing, and in the roles mock', async () => {
     document.body.innerHTML = '<div class="vp-doc"><span class="tm-cite-hold"></span>'
       + '<span class="tm-caption-source"></span><div class="tm-mock-pennant"></div></div>'
     const pennants = [...document.querySelectorAll<HTMLElement>('.vp-doc > *')]
-    for (const pennant of pennants) vi.spyOn(pennant, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 4.25, y: 8.75 }))
+    for (const pennant of pennants) vi.spyOn(pennant, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 4.375, y: 8.875 }))
     await nextTick()
     observed!([], {} as ResizeObserver)
-    expect(pennants.map(pennant => pennant.style.translate)).toStrictEqual(Array.from(pennants, () => '0.25px 0.25px'))
+    expect(pennants.map(pennant => pennant.style.translate)).toStrictEqual(Array.from(pennants, () => '0.125px 0.125px'))
   })
 
   it('takes its last move back out, so a pennant already on a device pixel moves no further', async () => {
     const hold = document.querySelector<HTMLElement>('.tm-cite-hold')!
-    await resized(hold, 10.125, 20.75)
+    await resized(hold, 10.125, 20.875)
     await resized(hold, 10, 21)
-    expect(hold.style.translate).toBe('-0.125px 0.25px')
+    expect(hold.style.translate).toBe('-0.125px 0.125px')
   })
 })

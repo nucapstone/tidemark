@@ -227,9 +227,10 @@
 
   /* The staff a run in a sentence, each entry in the list of sources, and each source beneath a
      drawing fly their numbers on, a rule of the citation's hue along the left edge spanning the
-     pennant's own box, from the cloth's top to the words' baseline beside the words or to the
-     cloth's foot beneath a drawing, and the keyboard's ring, which takes the whole pennant,
-     since the panels are clipped to it. */
+     pennant's own box, from the cloth's top to the words' baseline in a sentence or to the
+     cloth's foot in the list of sources and beneath a drawing, where the cloth hangs below the
+     baseline, and the keyboard's ring, which takes the whole pennant, since the panels are
+     clipped to it. */
   :is(.tm-cite-hold, .tm-caption-source) {
     position: relative;
 
@@ -352,10 +353,13 @@
   /* The entry a reader jumps to wears the citation's wash, cornered as a code span is, in place of
      the ring the focus the router moves onto it would draw, and every entry stands on the room the
      wash takes, set out into the margin, so the jump moves no word. Each entry flies its number
-     on a pennant opening its first line by the rule a run in a sentence keeps, its staff on that
-     line's baseline, standing in the room ahead of the entry's words on the column's own edge,
-     a negative margin of its width and the gap after it cancelling the room it would take, so
-     every entry's words start at one edge and the wash holds the pennant. */
+     on a pennant opening its first line, the number standing on that line's baseline as a
+     numbered list's numeral does. The pennant's box is an inline flex box, which takes its
+     baseline from the cloth's number and its height from the cloth, so the cloth stands level
+     with the words and the staff spans it. The pennant stands in the room ahead of the entry's
+     words on the column's own edge, a negative margin of its width and the gap after it
+     cancelling the room it would take, so every entry's words start at one edge and the wash
+     holds the pennant. */
   .footnote-item {
     margin        : var(--tm-space-1) calc(-1 * var(--tm-space-6));
     padding       : var(--tm-space-3) var(--tm-space-6) var(--tm-space-3) calc(var(--tm-space-6) + var(--tm-pennant-room));
@@ -374,7 +378,11 @@
 
     :is(cite, em) { font-style: italic; }
 
-    .tm-cite-hold { margin-left: calc(-1 * var(--tm-pennant-room)); }
+    .tm-cite-hold {
+      display     : inline-flex;
+      height      : auto;
+      margin-left : calc(-1 * var(--tm-pennant-room));
+    }
 
     .tm-cite-number {
       inline-size : var(--tm-pennant-panel);

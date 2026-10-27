@@ -15,6 +15,12 @@ const SHEET = sheetAt('layout/page.css')
 const PENNANT = ['tm-cite-hold', 'tm-cite-cloth', 'tm-cite-number', 'tm-caption-source', 'tm-caption-name']
 
 /**
+ * Each declaration of the rules setting a run's pennant in a sentence, leaving
+ * out the rule the list of sources sets its entries' pennants by.
+ */
+const SENTENCE = SHEET.rules.filter(rule => rule.names('tm-cite-hold') && !rule.names('footnote-item')).flatMap(rule => rule.declared)
+
+/**
  * Each declaration of every rule naming one of `classes`.
  */
 const declarationsOf = (...classes: string[]): Declared[] => SHEET.rules
@@ -48,11 +54,14 @@ describe('the pennant a citation flies its number on', () => {
       .toStrictEqual([true, []])
   })
 
-  it('stands its staff on the words’ baseline, spanning the pennant’s box from the cloth’s top', () => {
-    const hold  = SHEET.declaredFor('tm-cite-hold')
+  it('raises its cloth above the words in a sentence, its box an inline block standing its foot on their baseline', () => {
+    expect(SENTENCE.find(one => one.name === 'display')?.types).toStrictEqual(['inline', 'flow-root'])
+  })
+
+  it('stands its staff on the words’ baseline in a sentence, spanning the pennant’s box from the cloth’s top', () => {
     const staff = declarationsOf('tm-cite-hold', 'tm-caption-source').filter(one => ['bottom', 'inset', 'top'].includes(one.name))
-    expect([hold['vertical-align'], hold.height?.reads, staff.map(one => one.values)])
-      .toStrictEqual([undefined, ['--tm-pennant-height'], [['0px', '0px', '0px']]])
+    expect([SENTENCE.filter(one => ['height', 'vertical-align'].includes(one.name)).map(one => [one.name, one.reads]), staff.map(one => one.values)])
+      .toStrictEqual([[['height', ['--tm-pennant-height']]], [['0px', '0px', '0px']]])
   })
 
   it('keeps one room before its staff and after its swallowtail', () => {
@@ -64,6 +73,11 @@ describe('the number each entry in the list of sources flies', () => {
   it('flies its pennant by the rule a run keeps, cancelling through a negative margin the room it would take ahead of the words', () => {
     expect([SHEET.declaredFor('footnote-item', 'tm-cite-hold')['margin-left']?.reads, SHEET.declaredFor('footnote-item').padding?.reads])
       .toStrictEqual([['--tm-pennant-room'], ['--tm-space-3', '--tm-space-6', '--tm-space-3', '--tm-space-6', '--tm-pennant-room']])
+  })
+
+  it('stands its number on the first line’s baseline, its box an inline flex box taking that baseline from the number and its height from the cloth', () => {
+    const hold = SHEET.declaredFor('footnote-item', 'tm-cite-hold')
+    expect([hold.display?.types, hold.height?.keyword]).toStrictEqual([['inline', 'flex'], 'auto'])
   })
 
   it('stands every number on one panel, centered, whether it has one figure or two', () => {

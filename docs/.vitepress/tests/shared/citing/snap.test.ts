@@ -45,6 +45,13 @@ describe('the move that lands a pennant on whole device pixels', () => {
     }
   )
 
+  it.each([1, 2])(
+    'moves a top halfway between two device pixels up the page at a pixel ratio of %i',
+    ratio => {
+      expect(snapped({ left: 18, top: 40 + 0.5 / ratio }, ratio)).toStrictEqual([0, -0.5 / ratio])
+    }
+  )
+
   it('moves a corner already on a device pixel nowhere', () => {
     expect(snapped({ left: 336, top: 345 }, 1)).toStrictEqual([0, 0])
   })

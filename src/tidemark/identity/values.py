@@ -250,8 +250,8 @@ class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     height: PositiveInt = 14
     """
-    How tall the staff stands, from its foot on the words' baseline to its
-    head at the cloth's top.
+    How tall the staff of a run in a sentence stands, from its foot on the
+    words' baseline to its head at the cloth's top.
     """
 
     hoist: PositiveInt = 11
@@ -282,12 +282,30 @@ class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return self.face.figure * self.size
 
+    @property
+    def cap(self) -> float:
+        """
+        Measures how tall the face's capitals stand at `size`, in pixels,
+        the height its figures rise to from the baseline.
+        """
+        return self.face.cap * self.size
+
     @cached_property
     def face(self) -> Face:
         """
         Names the face the numbers are set in, read once for the pennant.
         """
         return Faces().numerals
+
+    @property
+    def hang(self) -> float:
+        """
+        Measures how far the cloth of an entry's pennant in the list of
+        sources hangs below the entry's baseline, in pixels, where its
+        number stands on that baseline, half what the cloth's hoist leaves
+        beyond the `cap` of its figures.
+        """
+        return (self.hoist - self.cap) / 2
 
     @property
     def lengths(self) -> dict[str, float]:
@@ -352,12 +370,28 @@ class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @model_validator(mode="after")
     def flies_above_baseline(self) -> Self:
         """
-        Raises where the cloth would hang to the words' baseline or below
-        it, since the staff stands from that baseline to the cloth's top.
+        Raises where the cloth of a run in a sentence would hang to the
+        words' baseline or below it, since the staff stands from that
+        baseline to the cloth's top.
         """
         if self.hoist >= self.height:
             raise ValueError(
                 f"a {self.hoist} px cloth outgrows a {self.height} px staff"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def hangs_below_baseline(self) -> Self:
+        """
+        Raises where the cloth of an entry's pennant in the list of sources
+        would stand no taller than the cap height of its figures, which
+        would leave its foot on or above the entry's baseline, so the staff
+        spanning the cloth would stop short of that baseline.
+        """
+        if self.hang <= 0:
+            raise ValueError(
+                f"a {self.hoist} px cloth stands no taller than the "
+                f"{self.cap:g} px cap of its figures"
             )
         return self
 
@@ -799,6 +833,15 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     """
     The page that shows the face whole.
     """
+
+    @property
+    def cap(self) -> float:
+        """
+        Measures how tall the face's capitals stand above the baseline, as a
+        share of its em, the cap height the face declares.
+        """
+        outlines = self.outlines
+        return outlines["OS/2"].sCapHeight / outlines["head"].unitsPerEm
 
     @property
     def figure(self) -> float:

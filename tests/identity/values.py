@@ -1,11 +1,12 @@
 """
 Pins what the design values guarantee, meaning that each scale's custom
-properties carry the step they are named for in its unit, that a scale out
-of order is refused, that a type size shrinking with its box and a mark's
-weight each read a declared step, that every measure of the pennant is a
-whole number of pixels and sets each figure in the middle of its panel,
-that the site's stylesheet declares every value and takes each duration
-to a millisecond for a reader who prefers reduced motion, that the theme
+properties carry the step they are named for in its unit, that a scale
+out of order is refused, that a type size shrinking with its box and a
+mark's weight each read a declared step, that every measure of the pennant
+is a whole number of pixels, sets each figure in the middle of its panel,
+and hangs an entry's cloth below the baseline its number stands on, that
+the site's stylesheet declares every value and takes each duration to
+a millisecond for a reader who prefers reduced motion, that the theme
 Tailwind builds from clears every default and reads only the properties the
 stylesheet declares, and that each face names the family its package serves
 and the file it ships.
@@ -13,7 +14,7 @@ and the file it ships.
 
 from fontTools.ttLib import TTFont
 from pydantic        import ValidationError
-from pytest          import fixture, mark, param, raises
+from pytest          import approx, fixture, mark, param, raises
 from re              import findall
 
 from tidemark.identity.values import (
@@ -197,6 +198,16 @@ def test_the_theme_maps_each_namespace_onto_its_declared_value(
     assert f"  --{key}: {read};\n" in theme
 
 
+def test_an_entry_stands_its_number_on_its_baseline_and_hangs_its_cloth_below():
+    """
+    Asserts an entry's pennant in the list of sources, its number standing
+    on the entry's baseline, centers its cloth on the middle of its figures'
+    cap height, so the cloth's foot hangs below that baseline and the staff
+    spanning the cloth reaches past it.
+    """
+    assert (PENNANT.hang, PENNANT.hoist - PENNANT.hang) == approx((1.85, 9.15))
+
+
 def test_an_entry_takes_its_pennant_staff_panel_and_gap_ahead_of_its_words():
     """
     Asserts an entry's pennant in the list of sources takes a panel of two
@@ -336,9 +347,8 @@ def test_each_figure_sits_in_the_middle_of_its_panel(figure: str, ratio: int):
     outlines = PENNANT.face.outlines
     glyph    = outlines["glyf"][outlines.getBestCmap()[ord(figure)]]
     scale    = PENNANT.size / outlines["head"].unitsPerEm
-    cap      = outlines["OS/2"].sCapHeight * scale
     across   = ((glyph.xMin + glyph.xMax) * scale - PENNANT.advance) / 2
-    down     = (cap - (glyph.yMin + glyph.yMax) * scale) / 2
+    down     = (PENNANT.cap - (glyph.yMin + glyph.yMax) * scale) / 2
 
     assert max(abs(across), abs(down)) * ratio <= 0.5
 
@@ -355,16 +365,23 @@ def test_each_figure_sits_in_the_middle_of_its_panel(figure: str, ratio: int):
             {"hoist": 14},
             r"a 14 px cloth outgrows a 14 px staff",
             id = "cloth-past-baseline"
+        ),
+        param(
+            {"hoist": 7},
+            r"a 7 px cloth stands no taller than the 7\.3 px cap of its figures",
+            id = "cloth-short-of-baseline"
         )
     ]
 )
-def test_a_pennant_landing_off_a_pixel_or_past_its_baseline_is_refused(
+def test_a_pennant_landing_off_a_pixel_or_its_baseline_is_refused(
     update : dict[str, int],
     match  : str
 ):
     """
-    Asserts a pennant whose figures would advance by a part of a pixel, or
-    whose cloth would hang to the words' baseline, is refused.
+    Asserts a pennant whose figures would advance by a part of a pixel,
+    whose cloth in a sentence would hang to the words' baseline, or whose
+    cloth in the list of sources would stand no taller than its figures' cap
+    height, leaving its foot short of the entry's baseline, is refused.
     """
     with raises(ValidationError, match=match):
         Pennant(**update)
