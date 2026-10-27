@@ -1593,6 +1593,38 @@ def test_fetching_under_release_seeds_from_that_release_alone(
     )
 
 
+@mark.parametrize(
+    "command",
+    [param(("swot",), id="swot"), param(("gauges", "NWLON_8418150"), id="gauges")]
+)
+@mark.usefixtures("clone", "data", "fetching")
+def test_fetching_under_a_release_matching_no_release_refuses_once(
+    command : tuple[str, ...],
+    fp      : FakeProcess
+):
+    """
+    Asserts that a fetch under `--release` naming a tag that matches no
+    published release prints one failure line naming the tag and why, and
+    exits 1 having asked `gh` for that release alone and read no part.
+    """
+    fp.register(
+        ["gh", "release", "view", "9.9.9", fp.any()],
+        returncode = 1,
+        stderr     = "release not found"
+    )
+    result = invoke("fetch", command[0], "--release", "9.9.9", *command[1:])
+
+    assert (
+        result.code, result.unwrapped,
+        result.reported.count("Failed")
+    ) == (1, "", 1)
+    assert (
+        "9.9.9 names no release to seed from, since gh answered release not found "
+        "· gh release list"
+    ) in result.reported
+    assert fp.call_count(["gh", fp.any()]) == 1
+
+
 @mark.parametrize("carried", [True, False], ids=["carried", "not carried"])
 @mark.usefixtures("clone", "fetching")
 def test_fetching_gauges_under_release_seeds_the_noaa_months_and_fetches_nothing(

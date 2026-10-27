@@ -296,24 +296,24 @@ class Pack(StrEnum):
         *,
         lagging : Callable[[datetime], Sequence[T]],
         take    : Callable[[Sequence[T], Path], int],
-        named   : str | None = None
+        release : Release | None = None
     ) -> Seeded | None:
         """
         Seeds what a store lacks from the tar of this pack the newest
         release carrying it holds, as `Release.carrying` reads it, or the
-        release `named` names, as `Release.chosen` reads it, downloading
-        the tar only where `lagging` names any record given the instant the
-        release was published, and handing `take` those records beside the
-        directory the tar is unpacked in under `data/`.
+        tar `release` carries, downloading the tar only where `lagging`
+        names any record given the instant the release was published,
+        and handing `take` those records beside the directory the tar is
+        unpacked in under `data/`.
 
         Args:
             lagging : Names the records lacking what a release published at
                       the instant given could hold.
             take    : Moves what each of those records lacks out of the
                       unpacked tar, returning how many files it moved.
-            named   : The tag of the release to seed from, or a day for the
-                      newest release published by its end, or nothing for
-                      the newest release carrying the tar.
+            release : The release to seed from, as `Release.chosen` reads
+                      it, or nothing for the newest release carrying the
+                      tar.
 
         Returns:
             How many files it seeded beside the release, or, where `Unseeded`
@@ -321,10 +321,10 @@ class Pack(StrEnum):
             names no record.
         """
         try:
-            release = Release.carrying(self) if named is None else Release.chosen(
-                named,
-                self
-            )
+            if release is None:
+                release = Release.carrying(self)
+            elif not release.carries(self):
+                raise Unseeded(f"release {release.tag} carries no {self.asset}")
 
             if not (wanted := lagging(release.published)):
                 return None
@@ -427,6 +427,13 @@ class Release(BaseModel, extra="ignore", frozen=True):
         """
         return Store.cache("releases")
 
+    def carries(self, pack: Pack) -> bool:
+        """
+        Tells whether the release carries the tar of `pack`, whole or in
+        pieces.
+        """
+        return bool(pack.pieces(self.carried))
+
     @classmethod
     def carrying(cls, pack: Pack) -> Self:
         """
@@ -443,13 +450,13 @@ class Release(BaseModel, extra="ignore", frozen=True):
         for listed in cls.listed():
             release = cls.tagged(listed.tag)
 
-            if pack.pieces(release.carried):
+            if release.carries(pack):
                 return release
 
         raise Unseeded(f"no release the repository has published carries {pack.asset}")
 
     @classmethod
-    def chosen(cls, named: str, pack: Pack) -> Self:
+    def chosen(cls, named: str) -> Self:
         """
         Reads the release `named` names, by its tag, or by a day written
         as `2026-10-29` for the newest release the repository has published
@@ -458,9 +465,8 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
         Raises:
             Unseeded: When `gh` cannot read the release, no release was
-                      published by the end of the day named, the release is
-                      unpublished, or it carries no tar of `pack`, whole or
-                      in pieces.
+                      published by the end of the day named, or the release
+                      is unpublished.
         """
         try:
             day = date.fromisoformat(named)
@@ -475,12 +481,7 @@ class Release(BaseModel, extra="ignore", frozen=True):
 
             tag = max(published, key=attrgetter("published")).tag
 
-        release = cls.tagged(tag)
-
-        if not pack.pieces(release.carried):
-            raise Unseeded(f"release {release.tag} carries no {pack.asset}")
-
-        return release
+        return cls.tagged(tag)
 
     def downloaded(self, names: Iterable[str]) -> Iterator[Path]:
         """

@@ -38,7 +38,8 @@ from tidemark.identity.logs      import pool
 from tidemark.identity.terminal  import Choices, Failure, Guide, Item, Notice, Screen, Sheet, Unit, documented, indented
 from tidemark.identity.terminal  import relative
 from tidemark.pipeline.config    import Level, Variant
-from tidemark.storage.releases   import Pack, Seeded
+from tidemark.storage.exceptions import Unseeded
+from tidemark.storage.releases   import Pack, Release, Seeded
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
 from tidemark.swot.origins       import Origins
@@ -267,8 +268,10 @@ def gauges(
     Under `--release`, it seeds each month every NOAA station lacks from
     the tar of the NOAA stations that release carries and fetches nothing,
     printing the seed's line, and exits 1 where the release carries no such
-    tar. The gauges the NERACOOS ERDDAP serves stay out of the seed, since
-    the request each is fetched with is read from the ERDDAP itself.
+    tar, or after one failure line naming the release where the name matches
+    no release the repository published. The gauges the NERACOOS ERDDAP
+    serves stay out of the seed, since the request each is fetched with is
+    read from the ERDDAP itself.
 
     Prints a ledger row for each gauge as its series lands, every gauge
     fetched from the ERDDAP ahead of every NOAA station, each in the
@@ -335,6 +338,11 @@ def gauges(
         partition(lambda each: isinstance(each, CoopsSeries), series)
     )
 
+    picked = published(release, shown) if release is not None else None
+
+    if release is not None and picked is None:
+        return 1
+
     if release is not None or (noaa and not refresh):
         seeded = seeding(
             shown = shown,
@@ -343,8 +351,10 @@ def gauges(
                 lagging = lambda instant: [
                     each for each in noaa if release is not None or each.lags(instant)
                 ],
-                named = release,
-                take  = lambda chosen, staged: sum(each.seed(staged) for each in chosen)
+                release = picked,
+                take    = lambda lacking, staged: sum(
+                    each.seed(staged) for each in lacking
+                )
             )
         )
 
@@ -615,6 +625,29 @@ def level3(shown: Screen, threads: int | None) -> Iterator[Planned | Failure]:
     )
 
 
+def published(named: str, shown: Screen) -> Release | None:
+    """
+    Reads the release `named` names, by its tag or by a day, as
+    `Release.chosen` reads it, printing one failure line on `shown` that
+    names it beside why it matches no release where it matches none.
+
+    Returns:
+        The release, or `None` once the failure line is printed.
+    """
+    try:
+        return Release.chosen(named)
+    except Unseeded as why:
+        shown.errors.print(
+            Failure(
+                item    = named,
+                problem = f"names no release to seed from, since {why}",
+                remedy  = "gh release list"
+            )
+        )
+
+    return None
+
+
 def restored(
     levels  : Collection[Level],
     named   : str,
@@ -625,18 +658,24 @@ def restored(
     Seeds each file of the levels `levels` names, the Level 2 files
     `Subset.kept` names for `variant` and AVISO's Level 3 file, from the
     tar of it the release `named` names holds, as `Parts.restored` sets
-    out, printing each seed's line, then checks the store holds every part
-    `parts.json` records, which `swot` runs under `--release`.
+    out, printing each seed's line, then checks the store holds every
+    part `parts.json` records, which `swot` runs under `--release`. A name
+    matching no published release is refused once, as `published` refuses
+    it, before any part is read.
 
     Returns:
-        The exit status, 1 where a recorded part is missing or differs,
-        after a failure line naming each such part, and 0 otherwise.
+        The exit status, 1 where `named` matches no release or a
+        recorded part is missing or differs, after a failure line naming
+        the release or each such part, and 0 otherwise.
     """
+    if (release := published(named, shown)) is None:
+        return 1
+
     for subset in [
         *(Subset.kept(variant=variant) if Level.L2 in levels else []),
         *([AvisoSubset.over()] if Level.L3 in levels else [])
     ]:
-        seeding(partial(subset.restored, named), shown)
+        seeding(partial(subset.restored, release), shown)
 
     if lacking := Origins.shipped().failures():
         shown.errors.print(*lacking)
@@ -778,6 +817,8 @@ def swot(
     printing each seed's line, and then prints a failure line and exits 1
     for each part `parts.json` records that the store still lacks or holds
     under another SHA-256, which is how a replay seeds a clone of a tag.
+    Where the name matches no release the repository published, it prints
+    one failure line naming it and exits 1 before reading any part.
 
     Examples:
         Fetch every Level 2 pass within reach of a gauge and keep their

@@ -38,7 +38,7 @@ from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
 from tidemark.pipeline.config   import Box, Identifier, Latitude, Level, Longitude, Meters, PipelineConfig, Quality
 from tidemark.pipeline.config   import Variant
-from tidemark.storage.releases  import Credit, Pack, Seeded
+from tidemark.storage.releases  import Credit, Pack, Release, Seeded
 from tidemark.storage.store     import Fingerprint, Request, Source, Store
 from tidemark.swot.exceptions   import Unserved
 from tidemark.swot.frames       import Held, Orbit, PartSchema, SampleSchema, TrackFrame, TrackSchema
@@ -1251,14 +1251,14 @@ class Parts(Request):
             finally:
                 downloads.shutdown(cancel_futures=True)
 
-    def restored(self, named: str) -> Seeded | None:
+    def restored(self, release: Release) -> Seeded | None:
         """
-        Seeds every part the tar of `pack` the release `named` names holds
-        of a pass the fetch's directory lacks, as `Pack.seed` reads a
-        release by name, with no listing of the passes, so nothing is asked
-        of any service but `gh`. A directory recording another manifest is
-        emptied first where the release's `manifest.json` records this one,
-        as `seed` sets out.
+        Seeds every part the tar of `pack` that `release` carries holds of
+        a pass the fetch's directory lacks, as `Pack.seed` reads a chosen
+        release, with no listing of the passes, so nothing is asked of any
+        service but `gh`. A directory recording another manifest is emptied
+        first where the release's `manifest.json` records this one, as
+        `seed` sets out.
 
         Returns:
             What `Pack.seed` returns, or `None` where no tar carries the
@@ -1269,7 +1269,7 @@ class Parts(Request):
 
         return self.pack.seed(
             lagging = lambda instant: [self],
-            named   = named,
+            release = release,
             take    = lambda chosen, staged: self.seed(
                 self.absent(sorted(self.unpacked(staged).glob("*.nc"))),
                 staged

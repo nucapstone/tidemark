@@ -1,4 +1,5 @@
-import lineage from '../../rendered/lineage.json' with { type: 'json' }
+import lineage    from '../../rendered/lineage.json' with { type: 'json' }
+import { PLATE } from '../drawing/schemas.ts'
 
 /**
  * A file `docs:render` writes for the site from a table the package ships, by
@@ -74,6 +75,21 @@ export interface Visual {
  * name a visual's data names it by.
  */
 export const DATA: Readonly<Record<Datum, Lineal>> = lineage
+/**
+ * The most points one series of a visual's data may hold, two for each pixel
+ * column of the plate drawn at twice its width.
+ */
+export const POINTS = 2 * 2 * PLATE.width
+
+/**
+ * The most points one series of `value` holds, meaning the length of the
+ * longest array anywhere in it, whether a column of values, a list of rows, or
+ * the coordinates of a line.
+ */
+export function pointsOf(value: unknown): number {
+  if (Array.isArray(value)) return Math.max(value.length, ...value.map(pointsOf))
+  return typeof value === 'object' && value !== null ? Math.max(0, ...Object.values(value).map(pointsOf)) : 0
+}
 
 /**
  * The visuals that read data, in the order a reader meets them on the site,

@@ -10,7 +10,7 @@ from importlib.resources import files
 from numpy               import column_stack, ones
 from numpy.linalg        import lstsq
 from pathlib             import Path
-from polars              import Int64, col, read_parquet
+from polars              import Int64, col, read_parquet, scan_parquet
 from pydantic            import BaseModel
 from typing              import ClassVar, Self
 
@@ -112,17 +112,17 @@ class Example(BaseModel, extra="forbid"):
 
     def document(self, catalog: Catalog) -> dict[str, object]:
         """
-        Gathers the example the way the methods page's widget reads it,
-        keeping each sample that carries a height and falls in a quality
-        band the default settings admit, and leaving out each one the
+        Gathers the samples the example holds the way the methods page's
+        widget reads them, as `drawn` reads them, leaving out each one the
         surface map classifies as land, which the widget never draws.
 
         Each sample sits east and north of the gauge in meters, measured
         along and across true north as `Position.track_offsets` splits the
-        angle toward it, on the sphere's radius. Its line is the rank of its
-        instant among the pass's lines. The grid is the least-squares fit of
-        those offsets to the line and the cross-track distance, which places
-        any line and any distance across the swath on the page.
+        angle toward it, on the sphere's radius. Its line is the rank of
+        its instant among the pass's lines, land's included. The grid is the
+        least-squares fit of those offsets to the line and the cross-track
+        distance, which places any line and any distance across the swath on
+        the page.
 
         Returns:
             The pass's cycle, its number, its day, the gauge's name and key,
@@ -135,10 +135,7 @@ class Example(BaseModel, extra="forbid"):
         """
         config = PipelineConfig()
         gauge  = catalog.stations.filter(col(KEY) == self.STATION).row(0, named=True)
-        kept   = self.samples.filter(
-            col("height_ellipsoid").is_not_null(),
-            col("quality").is_in(config.quality_flag.admitted)
-        ).with_columns(
+        kept   = self.samples.with_columns(
             line = col("time").rank("dense").cast(Int64) - 1
         ).filter(
             col("ancillary_surface_classification_flag") != Surface.LAND
@@ -192,6 +189,21 @@ class Example(BaseModel, extra="forbid"):
                 "surface"  : kept["ancillary_surface_classification_flag"].to_list()
             }
         }
+
+    @classmethod
+    def drawn(cls) -> Self:
+        """
+        Reads the samples of the shipped example the methods page's widget
+        draws from, each carrying a height in a quality band the default
+        settings admit, through a scan of the file that filters each row as
+        it reads.
+        """
+        return cls(
+            samples = scan_parquet(cls.destination()).filter(
+                col("height_ellipsoid").is_not_null(),
+                col("quality").is_in(PipelineConfig().quality_flag.admitted)
+            ).collect()
+        )
 
     def drift(self, live: Self) -> list[str]:
         """

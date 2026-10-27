@@ -116,7 +116,7 @@ class Outputs(RootModel[list[Output]]):
                 name    = "example",
                 page    = RENDERED / "example.json",
                 tables  = (Example.destination(),),
-                value   = lambda: Example.shipped().document(catalog())
+                value   = lambda: Example.drawn().document(catalog())
             ),
             Document.json(
                 name  = "faces",
