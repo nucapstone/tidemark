@@ -344,17 +344,46 @@ def test_a_replay_unpacks_the_release_s_site_once_before_comparing(
     ) == (1, b"front")
 
 
-@mark.parametrize("stopped", [False, True], ids=["served", "stopped"])
+@mark.parametrize(
+    ("made", "stopped", "ports", "printed"),
+    [
+        param(
+            ("released", "rebuilt"),
+            False,
+            Replay.ports,
+            "The release's site at {0}, the rebuild at {1}",
+            id = "served"
+        ),
+        param(
+            ("released", "rebuilt"),
+            True,
+            Replay.ports,
+            "The release's site at {0}, the rebuild at {1}",
+            id = "stopped"
+        ),
+        param(
+            ("rebuilt",),
+            False,
+            Replay.ports[1:],
+            "The rebuild at {0}, since no release carries a site to serve beside it",
+            id = "alone"
+        )
+    ]
+)
 @mark.usefixtures("data")
 def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
     capsys      : CaptureFixture[str],
+    made        : tuple[str, ...],
     monkeypatch : MonkeyPatch,
+    ports       : tuple[int, ...],
+    printed     : str,
     stopped     : bool
 ):
     """
-    Asserts that a replay serves the release's site and the rebuild through
-    the clone's own `vite preview` on each of its ports, prints where each
-    stands, and stops both where the reader interrupts it.
+    Asserts that a replay serves the rebuild through the clone's own `vite
+    preview` beside the release's site where one was unpacked, each on its
+    own port, prints where each stands or why the rebuild stands alone, and
+    stops each where the reader interrupts it.
     """
     started = []
 
@@ -375,13 +404,14 @@ def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
             if stopped:
                 raise KeyboardInterrupt
 
-    monkeypatch.setattr("tidemark.repo.replays.Popen", Served)
-    addresses = Replay(tag="1.1.0").serve()
+    replay = Replay(tag="1.1.0")
 
-    assert addresses == [f"http://127.0.0.1:{port}/" for port in Replay.ports]
-    assert [argv[argv.index("--port") + 1] for argv in started] == [str(
-        port
-    ) for port in Replay.ports]
-    assert capsys.readouterr().out == (
-        f"The release's site at {addresses[0]}, the rebuild at {addresses[1]}\n"
-    )
+    for site in made:
+        getattr(replay, site).mkdir(parents=True)
+
+    monkeypatch.setattr("tidemark.repo.replays.Popen", Served)
+    addresses = replay.serve()
+
+    assert addresses == [f"http://127.0.0.1:{port}/" for port in ports]
+    assert [argv[argv.index("--port") + 1] for argv in started] == list(map(str, ports))
+    assert capsys.readouterr().out == f"{printed.format(*addresses)}\n"

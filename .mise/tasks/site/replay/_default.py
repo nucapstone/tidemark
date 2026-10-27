@@ -7,7 +7,7 @@ Replays the release a tag names, as the `site:replay` task, through
 local store where no tag is given. It prepares the clone, runs the
 steps `site:replay:seed`, `site:replay:check`, `site:replay:build`, and
 `site:replay:compare`, each skipped where its outputs are current, then
-serves the release's site and the rebuild side by side.
+serves the rebuild beside the release's site, where a release carries one.
 """
 
 from cyclopts   import App, Parameter
@@ -28,7 +28,8 @@ app = App(
 def replay(tag: str | None = None) -> int:
     """
     Replays the release `tag` names, or the working tree's changes where it
-    names none, and serves the release's site beside the rebuild.
+    names none, and serves the rebuild beside the release's site, where a
+    release carries one.
 
     Prints a failure line and exits 1 before cloning anything where the
     tag's code carries no `parts.json`, which a replay seeds and checks

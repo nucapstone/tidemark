@@ -52,7 +52,7 @@ class Lineal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         recorded in `recorded`, and every step of `graph` upstream of the
         steps computing its tables.
         """
-        upstream = graph.driver.what_is_upstream_of(*document.steps)
+        upstream = graph.uncached.what_is_upstream_of(*document.steps)
 
         return cls(
             command = document.command,

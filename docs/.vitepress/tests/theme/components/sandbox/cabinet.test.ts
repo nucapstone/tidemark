@@ -131,7 +131,12 @@ describe('the sandbox’s drawers', () => {
 
   test.each([
     { replayed: null,     words: ['Replay'],           chips: ['Not replayed']     },
-    { replayed: REPLAYED, words: ['Rebuild', 'Files'], chips: ['Matches', 'Same'] }
+    { replayed: REPLAYED, words: ['Rebuild', 'Files'], chips: ['Matches', 'Same'] },
+    {
+      replayed : { ...REPLAYED, compared: null, release: null, tag: null },
+      words    : ['Rebuild', 'Files'],
+      chips    : ['Matches', 'Not compared']
+    }
   ])('names what the last replay found in rows of the glass’s grid: $chips', async ({ chips, replayed, words }) => {
     const cabinet = await opened(replayed)
     const rows    = cabinet.findAll('.tm-stack-now .tm-cabinet-row').slice(-words.length)

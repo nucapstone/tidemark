@@ -6,12 +6,13 @@ files written from the repository's declarations alone, which it leaves out.
 """
 
 from pathlib import Path
-from pytest  import mark
+from pytest  import MonkeyPatch, mark
 
-from tidemark.docs.lineage  import Lineage
-from tidemark.docs.outputs  import Document
-from tidemark.storage.store import Fingerprint, Store
-from tidemark.swot.origins  import Origins
+from tidemark.docs.lineage   import Lineage
+from tidemark.docs.outputs   import Document
+from tidemark.pipeline.graph import Graph
+from tidemark.storage.store  import Fingerprint, Store
+from tidemark.swot.origins   import Origins
 
 
 @mark.usefixtures("recorded")
@@ -56,6 +57,37 @@ def test_the_lineage_names_what_each_file_written_from_a_shipped_table_reads():
     )
     assert {"looks", "tracks"} <= set(schedule["steps"])
     assert schedule["steps"] == sorted(schedule["steps"])
+
+
+@mark.usefixtures("recorded")
+def test_reading_the_lineage_opens_no_cache(monkeypatch: MonkeyPatch, tmp_path: Path):
+    """
+    Asserts that reading the steps upstream of a file's tables writes
+    nothing under the cache, since the `--check` pass of the render task
+    promises to write nothing.
+
+    Args:
+        monkeypatch : Points the cache at a directory of this test's own.
+        tmp_path    : The directory the cache would land in.
+    """
+    monkeypatch.setattr(
+        Graph,
+        "destination",
+        classmethod(lambda cls: tmp_path / "hamilton")
+    )
+    Lineage.read(
+        [
+            Document.json(
+                command = "schedule",
+                name    = "schedule",
+                page    = Path("rendered/schedule.json"),
+                steps   = ("looks",),
+                value   = dict
+            )
+        ]
+    )
+
+    assert not (tmp_path / "hamilton").exists()
 
 
 @mark.usefixtures("recorded")

@@ -84,7 +84,7 @@ class Graph(BaseModel, extra="forbid"):
         """
         Starts a Hamilton `Builder`, which assembles the object that runs
         the steps, over the steps the `modules` define. `driver` adds the
-        cache to it, whereas `variables` builds from it with no cache.
+        cache to it, whereas `uncached` builds from it with no cache.
 
         Each read returns a builder of its own, because Hamilton's builder
         returns itself from every call that configures it, so two readers
@@ -313,12 +313,20 @@ class Graph(BaseModel, extra="forbid"):
         return [step.name for step in self.shape if step.kind == "table"]
 
     @cached_property
+    def uncached(self) -> Driver:
+        """
+        Builds a driver over the steps the `modules` define with no cache,
+        once, which answers what the graph declares and how its steps
+        connect, since opening the metadata store writes a database.
+        """
+        return self.builder.build()
+
+    @cached_property
     def variables(self) -> list[Variable]:
         """
-        Lists every node the graph declares, read once from a driver built
-        without a cache, since opening the metadata store writes a database.
+        Lists every node the graph declares, read once from `uncached`.
         """
-        return self.builder.build().list_available_variables()
+        return self.uncached.list_available_variables()
 
     def compute(
         self,

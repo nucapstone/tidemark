@@ -24,7 +24,8 @@ interface Differing {
  * What one replay found, as `site:replay` writes it into `replay.json` beside
  * the rebuild: the tag it replayed, or none for the working tree, the commit it
  * built, the release whose site it compared the rebuild with, each check, and
- * how the rebuild's files compared with that site's.
+ * how the rebuild's files compared with that site's, the release and the
+ * comparison both none where no release carries a site.
  */
 export interface Replayed {
   checks   : Readonly<Record<'excerpt' | 'render' | 'schedule' | 'snapshots', Check>>
@@ -34,8 +35,8 @@ export interface Replayed {
     released : readonly string[]
     rebuilt  : readonly string[]
     same     : number
-  }
-  release  : string
+  } | null
+  release  : string | null
   tag      : string | null
 }
 
@@ -118,6 +119,9 @@ const none = (datum: Datum): Found => ({
 export function pageFound(visual: Visual, replayed: Replayed | null): Found {
   if (replayed === null) {
     return { mark: 'none', says: 'No replay ran beside this build, so no file of it has been compared.', word: 'Not replayed' }
+  }
+  if (replayed.compared === null) {
+    return { mark: 'none', says: 'No release carries a site to compare this build with, so no file of it has been compared.', word: 'Not compared' }
   }
   const differ = replayed.compared.differ.filter(each => each.visuals.includes(visual.key)).map(each => each.file)
   return differ.length === 0

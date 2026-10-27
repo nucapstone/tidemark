@@ -22,6 +22,12 @@ const REPLAYED: Replayed = {
   tag      : '1.1.0'
 }
 
+/**
+ * A replay of the working tree, which no release carrying a site was compared
+ * with.
+ */
+const WORKING: Replayed = { ...REPLAYED, compared: null, release: null, tag: null }
+
 describe('what a replay found for a visual’s data', () => {
   it.each([
     { key: 'pass',     mark: 'matched', replayed: REPLAYED, word: 'Matches'      },
@@ -42,9 +48,17 @@ describe('what a replay found for the files a visual feeds', () => {
   it.each([
     { found: 'differs', key: 'ring',    replayed: REPLAYED },
     { found: 'matched', key: 'pass',    replayed: REPLAYED },
-    { found: 'none',    key: 'pass',    replayed: null     }
+    { found: 'none',    key: 'pass',    replayed: null     },
+    { found: 'none',    key: 'pass',    replayed: WORKING  }
   ])('reads $found for $key', ({ found, key, replayed }) => {
     expect(pageFound(visual(key), replayed).mark).toBe(found)
+  })
+
+  it('says no release carries a site where the replay compared the rebuild with none', () => {
+    expect(pageFound(visual('ring'), WORKING)).toMatchObject({
+      says : 'No release carries a site to compare this build with, so no file of it has been compared.',
+      word : 'Not compared'
+    })
   })
 
   it('names each differing file and the release it was compared with', () => {

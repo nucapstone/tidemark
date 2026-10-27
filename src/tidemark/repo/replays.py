@@ -184,7 +184,8 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     ports: ClassVar[tuple[int, int]] = (4173, 4174)
     """
-    The ports `vite preview` serves the release's site and the rebuild on.
+    The ports `vite preview` serves the release's site and the rebuild on,
+    in that order.
     """
 
     tag: str | None
@@ -393,15 +394,23 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def serve(self) -> Sequence[str]:
         """
-        Serves the release's site and the rebuild side by side through the
-        clone's own `vite preview`, on 127.0.0.1 at each of `ports`, until
-        the reader stops it.
+        Serves the rebuild through the clone's own `vite preview` on
+        127.0.0.1, beside the release's site where `compare` unpacked one,
+        each at its port of `ports`, until the reader stops it.
 
         Returns:
-            The address of each site, the release's first.
+            The address of each site served, the release's first.
         """
-        docs      = self.clone.path / "docs"
-        addresses = [f"http://127.0.0.1:{port}/" for port in self.ports]
+        sites = {
+            port: site
+            for site, port in zip(
+                (self.released, self.rebuilt),
+                self.ports,
+                strict = True
+            )
+            if site.is_dir()
+        }
+        addresses = [f"http://127.0.0.1:{port}/" for port in sites]
         served    = [
             Popen(
                 [
@@ -412,17 +421,18 @@ class Replay(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                     str(port),
                     "--strictPort"
                 ],
-                cwd = docs,
+                cwd = self.clone.path / "docs",
                 env = self.clone.environment
             )
-            for site, port in zip(
-                (self.released, self.rebuilt),
-                self.ports,
-                strict = True
-            )
+            for port, site in sites.items()
         ]
         print(
-            f"The release's site at {addresses[0]}, the rebuild at {addresses[1]}",
+            f"The release's site at {addresses[0]}, the rebuild at {addresses[-1]}"
+            if self.released in sites.values()
+            else (
+                f"The rebuild at {addresses[-1]}, since no release carries a site "
+                "to serve beside it"
+            ),
             flush = True
         )
 

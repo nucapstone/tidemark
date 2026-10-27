@@ -19,4 +19,4 @@ Every visual on the site carries a benchmark disk on the line beneath it, beside
 3. Builds the tag's site and compares it with the release's `site.tar` file by file, naming each file that differs and each visual it feeds
 4. Writes what it found to `replay.json` beside the rebuild, which this page reads, and serves the release's site and the rebuild side by side
 
-With no tag, `mise run site:replay` replays the working tree's changes in a clone over the local store instead, leaving the tables and rendered files the working tree tracks as they stand. A step whose outputs are current is skipped on a second run, and the deployed site carries no `replay.json`, so its cabinet names no replay.
+With no tag, `mise run site:replay` replays the working tree's changes in a clone over the local store instead, comparing the rebuild with the newest release that carries a site and serving the rebuild alone where none does, while the tables and rendered files the working tree tracks stay as they stand. A step whose outputs are current is skipped on a second run, and the deployed site carries no `replay.json`, so its cabinet names no replay.
