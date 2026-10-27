@@ -1,15 +1,16 @@
 """
 Pins how the shipyard routes a job and bounds how long its container runs,
 the platform it reads its host as, the name it gives each runner it mints,
-the container it starts each runner in, the doctor checks and the commands
-it requires before minting, its refusal to mint while the repository reads
-as public or the switch reads other than `true`, the podman machine it
-creates and stops on macOS, and the runners and the switch it retires, with
-every command it runs answered by `pytest-subprocess`.
+the image it builds once per serve and tags by the pinned digest, the
+container it starts each runner in, the doctor checks and the commands it
+requires before minting, its refusal to mint while the repository reads as
+public or the switch reads other than `true`, the podman machine it creates
+and stops on macOS, and the runners and the switch it retires, with every
+command it runs answered by `pytest-subprocess`.
 """
 
 from collections.abc   import Callable
-from common.hooks      import MISE
+from common.hooks      import MISE, ROOT
 from common.tasks      import Lister, TreeWriter
 from contextlib        import AbstractContextManager, nullcontext
 from datetime          import timedelta
@@ -18,6 +19,7 @@ from pathlib           import Path
 from pytest            import CaptureFixture, MonkeyPatch, fixture, mark, param, raises
 from pytest_subprocess import FakeProcess
 from re                import fullmatch
+from subprocess        import CalledProcessError
 from task_io           import GhCall
 from threading         import Timer
 from tomllib           import loads as from_toml
@@ -28,8 +30,14 @@ from tidemark.repo.exceptions import Unready
 from tidemark.repo.shipyard   import Host, Image, PodmanMachine, Runner, Shipyard
 from tidemark.repo.tree       import Tree
 
-DIGEST  = f"sha256:{'a' * 64}"
-IMAGE   = Image(digest=DIGEST, name="ghcr.io/actions/actions-runner", tag="2.338.2")
+DIGEST = f"sha256:{'a' * 64}"
+IMAGE  = Image(digest=DIGEST, name="ghcr.io/actions/actions-runner", tag="2.338.2")
+BUILT  = f"localhost/shipyard:{'a' * 64}"
+BUILD  = [
+    "podman", "build", "--build-arg",
+    f"SHIPYARD_IMAGE={IMAGE.reference}",
+    "--tag", BUILT, ".mise/tasks/shipyard"
+]
 INSPECT = ["podman", "machine", "inspect", PodmanMachine.name]
 LISTING = GhCall.listing("actions/runners").argv
 SHAPED  = {
@@ -276,7 +284,7 @@ def test_a_host_names_its_runner_by_the_lowest_number_no_runner_holds(
             [
                 "podman", "--connection", "shipyard", "run",
                 "--env", "ACTIONS_RUNNER_INPUT_JITCONFIG", "--name", "shipyard-1",
-                "--rm", IMAGE.reference, "./run.sh"
+                "--rm", BUILT, "./run.sh"
             ],
             id = "macos"
         ),
@@ -286,7 +294,7 @@ def test_a_host_names_its_runner_by_the_lowest_number_no_runner_holds(
                 "podman", "run", "--env", "ACTIONS_RUNNER_INPUT_JITCONFIG",
                 "--cpuset-cpus", "0-3", "--env", "PYTEST_XDIST_AUTO_NUM_WORKERS=4",
                 "--env", "PYTHON_CPU_COUNT=4", "--name", "shipyard-1",
-                "--rm", IMAGE.reference, "./run.sh"
+                "--rm", BUILT, "./run.sh"
             ],
             id = "linux"
         )
@@ -372,12 +380,13 @@ def test_serving_removes_each_runner_its_container_ends_until_it_stops(
     takes       : list
 ):
     """
-    Asserts that serving holds the machine awake, mints a runner and
-    takes its job in turn, and asks GitHub to remove each runner once its
-    container ends, until the task is interrupted, where it returns, or
-    until the switch no longer reads `true` at the next mint, where it stops
-    naming the command that sets the switch, having minted nothing more, as
-    on a machine left serving once `shipyard:retire` runs.
+    Asserts that serving holds the machine awake, builds the image once
+    before its first mint, mints a runner and takes its job in turn, and
+    asks GitHub to remove each runner once its container ends, until the
+    task is interrupted, where it returns, or until the switch no longer
+    reads `true` at the next mint, where it stops naming the command that
+    sets the switch, having minted nothing more, as on a machine left
+    serving once `shipyard:retire` runs.
     """
     readied = MagicMock()
     taken   = MagicMock(side_effect=takes)
@@ -385,6 +394,7 @@ def test_serving_removes_each_runner_its_container_ends_until_it_stops(
     monkeypatch.setattr(Shipyard, "check", lambda self: readied("check"))
     monkeypatch.setattr(Shipyard, "take", lambda self, runner: taken(runner.name))
     fp.register(Host.LINUX.waking)
+    fp.register(BUILD)
     fp.register(VISIBLE, occurrences=2, stdout=dumps({"visibility": "PRIVATE"}))
     for answer in held:
         fp.register(VARIABLE, stdout=answer)
@@ -405,7 +415,8 @@ def test_serving_removes_each_runner_its_container_ends_until_it_stops(
         Shipyard(host=Host.LINUX, image=IMAGE).serve()
 
     assert [call.args[0] for call in readied.call_args_list] == ["require", "check"]
-    assert fp.call_count(Host.LINUX.waking) == 1
+    assert list(fp.calls)[:3] == [Host.LINUX.waking, BUILD, VISIBLE]
+    assert (fp.call_count(Host.LINUX.waking), fp.call_count(BUILD)) == (1, 1)
     assert (
         fp.call_count(MINTING),
         taken.call_count,
@@ -413,16 +424,26 @@ def test_serving_removes_each_runner_its_container_ends_until_it_stops(
     ) == (minted, minted, minted)
 
 
-def test_the_check_passes_where_each_shipyard_check_passed_or_was_skipped(
-    reported: Callable[..., None]
+@mark.usefixtures("found")
+def test_serving_mints_nothing_where_the_build_fails(
+    fp       : FakeProcess,
+    reported : Callable[..., None]
 ):
     """
-    Asserts that the check passes where each check the shipyard declares
-    passed, or was skipped on a platform its `os` leaves out.
+    Asserts that serving stops at a build Podman fails, after the doctor
+    checks and before it reads anything of the repository's or mints a
+    runner.
     """
-    reported(cpuset="skipped", engine="pass", wsl="pass")
+    reported()
+    fp.register(Host.LINUX.waking)
+    fp.register(BUILD, returncode=1)
 
-    Shipyard(host=Host.LINUX, image=IMAGE).check()
+    with raises(CalledProcessError):
+        Shipyard(host=Host.LINUX, image=IMAGE).serve()
+    assert list(fp.calls) == [
+        ["mise", "doctor", "project", "--json"],
+        Host.LINUX.waking, BUILD
+    ]
 
 
 @mark.parametrize(
@@ -505,6 +526,18 @@ def reported(fp: FakeProcess) -> Callable[..., None]:
     return report
 
 
+def test_the_check_passes_where_each_shipyard_check_passed_or_was_skipped(
+    reported: Callable[..., None]
+):
+    """
+    Asserts that the check passes where each check the shipyard declares
+    passed, or was skipped on a platform its `os` leaves out.
+    """
+    reported(cpuset="skipped", engine="pass", wsl="pass")
+
+    Shipyard(host=Host.LINUX, image=IMAGE).check()
+
+
 def test_the_check_refuses_each_shipyard_check_that_did_not_pass(
     reported: Callable[..., None]
 ):
@@ -520,17 +553,6 @@ def test_the_check_refuses_each_shipyard_check_that_did_not_pass(
     assert str(refused.value) == (
         "shipyard:cpuset: shipyard:cpuset Fix cpuset.\n"
         "shipyard:wsl: shipyard:wsl Fix wsl."
-    )
-
-
-def test_the_expression_routes_to_the_label_while_the_variable_reads_true():
-    """
-    Asserts that the expression names the shipyard's label while the
-    repository variable reads `true` and falls back on the image it is
-    given.
-    """
-    assert Shipyard.expression("ubuntu-26.04") == (
-        "${{ vars.SHIPYARD == 'true' && 'shipyard' || 'ubuntu-26.04' }}"
     )
 
 
@@ -727,6 +749,86 @@ def test_a_container_is_stopped_once_it_outlives_the_timeout_past_its_job_starti
     assert timer.call_args.args[2] == [["podman", "stop", "shipyard-linux-1"]]
     assert (timer.return_value.start.called, timer.return_value.cancel.called) == (
         started, True
+    )
+
+
+def test_the_containerfile_starts_from_the_image_the_build_passes():
+    """
+    Asserts that the Containerfile takes its base from the variable the
+    build passes, holding no image of its own.
+    """
+    assert [
+        line
+        for line in (
+            (ROOT / Shipyard.containerfile)
+            .read_text(encoding="utf-8")
+            .splitlines()
+        )
+        if line.startswith(("ARG", "FROM"))
+    ] == [f"ARG {Image.variable}", f"FROM ${{{Image.variable}}}"]
+
+
+@mark.parametrize(
+    "image, built",
+    [
+        param(IMAGE, BUILT, id="the pinned digest"),
+        param(
+            IMAGE.model_copy(update={"digest": f"sha256:{'b' * 64}", "tag": "2.339.0"}),
+            f"localhost/shipyard:{'b' * 64}",
+            id = "a lifted pin"
+        ),
+        param(
+            IMAGE.model_copy(update={"tag": "latest"}),
+            BUILT,
+            id = "another tag on the same digest"
+        )
+    ]
+)
+def test_the_built_image_is_tagged_by_the_pinned_digest_alone(built: str, image: Image):
+    """
+    Asserts that the built image takes the hex of the pinned image's digest
+    as its tag under the label, which a lifted pin changes and another tag
+    on the same digest leaves as it stands.
+    """
+    assert Shipyard(host=Host.LINUX, image=image).built == built
+
+
+@mark.parametrize(
+    "host, build",
+    [
+        param(
+            Host.MACOS,
+            ["podman", "--connection", "shipyard", *BUILD[1:]],
+            id = "macos"
+        ),
+        param(Host.LINUX, BUILD, id="linux")
+    ]
+)
+def test_the_build_passes_the_pinned_image_and_tags_the_built_one(
+    build : list[str],
+    fp    : FakeProcess,
+    host  : Host
+):
+    """
+    Asserts that the build passes the pinned image to the Containerfile
+    under the variable mise sets for the task, tags the image the shipyard
+    serves, and reaches the podman machine on macOS.
+    """
+    fp.register(build)
+
+    Shipyard(host=host, image=IMAGE).build()
+
+    assert list(fp.calls) == [build]
+
+
+def test_the_expression_routes_to_the_label_while_the_variable_reads_true():
+    """
+    Asserts that the expression names the shipyard's label while the
+    repository variable reads `true` and falls back on the image it is
+    given.
+    """
+    assert Shipyard.expression("ubuntu-26.04") == (
+        "${{ vars.SHIPYARD == 'true' && 'shipyard' || 'ubuntu-26.04' }}"
     )
 
 

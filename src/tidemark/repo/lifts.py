@@ -312,9 +312,9 @@ class Actions(Manager):
 
 class Images(Manager):
     """
-    GitHub's runner image `shipyard:serve` starts each runner from, beside
-    the latest runner release `actions/runner` publishes, which tags the
-    image.
+    GitHub's runner image `shipyard:serve` builds each runner's image on,
+    beside the latest runner release `actions/runner` publishes, which tags
+    the image.
     """
 
     @classmethod

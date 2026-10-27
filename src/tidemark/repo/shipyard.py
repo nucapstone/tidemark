@@ -1,11 +1,11 @@
 """
 Holds what the `shipyard:serve` and `shipyard:retire` tasks run, meaning
 `Shipyard`, the switch routing the `🌊 CI` and `🌊 Site` jobs to a `Runner`
-GitHub registers for one job at a time, each started in a fresh container of
-the `Image` `.mise/config.toml` pins, on the `Host` serving it, inside the
-`PodmanMachine` the task creates on macOS. The module reaches GitHub through
-`GhCall` from `task_io`, which the editable install puts on the path, so it
-imports only inside a checkout.
+GitHub registers for one job at a time, each started in a fresh container
+of the image the shipyard builds on the `Image` `.mise/config.toml` pins,
+on the `Host` serving it, inside the `PodmanMachine` the task creates on
+macOS. The module reaches GitHub through `GhCall` from `task_io`, which the
+editable install puts on the path, so it imports only inside a checkout.
 """
 
 from collections.abc import Iterable, Iterator, Mapping, MutableMapping
@@ -434,16 +434,25 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
     The runners one machine keeps waiting for the jobs a workflow routes
     to them while the repository variable `variable` reads `true`, one
     just-in-time runner at a time, each labeled `label` and started on
-    `host` in a fresh container of `image` with nothing of the machine's
-    mounted.
+    `host` in a fresh container of the image `containerfile` builds on
+    `image`, with nothing of the machine's mounted.
     """
 
-    cpus     : ClassVar[int] = 4
-    label    : ClassVar[str] = "shipyard"
-    variable : ClassVar[str] = "SHIPYARD"
+    containerfile : ClassVar[Path] = Path(".mise/tasks/shipyard/Containerfile")
+    cpus          : ClassVar[int]  = 4
+    label         : ClassVar[str]  = "shipyard"
+    variable      : ClassVar[str]  = "SHIPYARD"
 
     host  : Host
     image : Image
+
+    @property
+    def built(self) -> str:
+        """
+        Names the image `build` tags, under the label and the hex of the
+        pinned image's digest, which moving the pin changes.
+        """
+        return f"localhost/{self.label}:{self.image.digest.removeprefix('sha256:')}"
 
     @property
     def prefix(self) -> str:
@@ -466,6 +475,23 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
                 for job in jobs.values()
                 if job.runs_on == self.expression(job.image)
             )
+        )
+
+    def build(self):
+        """
+        Builds the image `built` names from `containerfile` on the pinned
+        image, where Podman reuses each layer an earlier build cached, so
+        only a moved pin or an edited `containerfile` builds a layer anew.
+        """
+        run(
+            [
+                *self.host.podman,
+                "build", "--build-arg",
+                f"{Image.variable}={self.image.reference}",
+                "--tag", self.built,
+                str(self.containerfile.parent)
+            ],
+            check = True
         )
 
     def check(self):
@@ -492,14 +518,14 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
     def container(self, runner: Runner) -> list[str]:
         """
         Spells the command starting `runner` in a fresh container of the
-        image, named for the runner, holding nothing of the machine's, and
-        removed once the runner exits after its one job.
+        built image, named for the runner, holding nothing of the machine's,
+        and removed once the runner exits after its one job.
         """
         return [
             *self.host.podman,
             "run", "--env", Runner.variable,
             *self.host.limits,
-            "--name", runner.name, "--rm", self.image.reference, "./run.sh"
+            "--name", runner.name, "--rm", self.built, "./run.sh"
         ]
 
     @classmethod
@@ -576,14 +602,16 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
 
     def serve(self):
         """
-        Keeps one runner waiting for a job on the host, awake and with its
-        engine open, minting the next once each runner's job ends, until
-        the task is stopped or `mint` refuses the next, and removes a runner
-        GitHub still registers once its container ends.
+        Keeps one runner waiting for a job on the host, awake and with
+        its engine open, building the image once before the first mint and
+        minting the next once each runner's job ends, until the task is
+        stopped or `mint` refuses the next, and removes a runner GitHub
+        still registers once its container ends.
         """
         self.host.require()
         self.check()
         with self.host.awake(), self.host.engine(), suppress(KeyboardInterrupt):
+            self.build()
             while True:
                 runner = self.mint()
                 try:

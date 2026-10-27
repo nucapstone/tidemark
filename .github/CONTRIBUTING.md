@@ -192,7 +192,7 @@ Every job of `🌊 CI` and `🌊 Site` runs on GitHub's `ubuntu-26.04` image unt
 
 | **Task** | **What It Does** |
 |---|---|
-| `mise run shipyard:serve` | *Keeps one [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) waiting on the machine until it is stopped, each runner taking one job in a fresh [Podman](https://podman.io/) container of [GitHub's runner image](https://github.com/actions/runner/pkgs/container/actions-runner) that holds four CPUs and nothing of the machine's, and that is removed once its job ends* |
+| `mise run shipyard:serve` | *Keeps one [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) waiting on the machine until it is stopped, each runner taking one job in a fresh [Podman](https://podman.io/) container of the image it builds on [GitHub's runner image](https://github.com/actions/runner/pkgs/container/actions-runner) with a C compiler, `xz`, and `zstd` added, a container that holds four CPUs and nothing of the machine's, and that is removed once its job ends* |
 | `mise run shipyard:retire` | *Asks first, then deletes the `SHIPYARD` variable and every runner named `shipyard-` the repository still registers* |
 
 - On macOS, run `mise install --include-task-tools` once, which installs Podman beside the `gvproxy` and `vfkit` helpers its `applehv` provider runs, each at the version and checksum `.mise/mise.lock` records. `shipyard:serve` then creates a podman machine named `shipyard` holding four CPUs and sharing no folder with the Mac, where Podman's default shares `/Users`, `/private`, and `/var/folders`, and stops it on exit
