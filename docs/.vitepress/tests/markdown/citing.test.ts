@@ -4,21 +4,21 @@ import * as citing from '../../lib/markdown/citing.ts'
 import { marker }   from '../../lib/markdown/tokens.ts'
 import { renderer } from '../common/site/renderer.ts'
 
-const { CAPTION, CITE_HOLD, CITE_NUMBER, CITE_RUN, CITE_SLOT } = citing
+const { CAPTION, CITE_CLOTH, CITE_HOLD, CITE_NUMBER, CITE_RUN } = citing
 
 const md = await renderer(citing.citeMark, citing.captionMark, citing.runMark, citing.listMark)
 
 /**
  * The opening of a run of citations as the run rule writes it, through the
- * word joiner ahead of the box holding its numbers.
+ * word joiner ahead of the box holding its numbers and the cloth inside it.
  */
-const RUN = `<span class="${CITE_RUN}">\u2060<span class="${CITE_HOLD}">`
+const RUN = `<span class="${CITE_RUN}">\u2060<span class="${CITE_HOLD}"><span class="${CITE_CLOTH}">`
 
 /**
  * The opening of an entry in the list of sources through the panel its
  * pennant flies its number on.
  */
-const PENNANT = `<span class="${CITE_SLOT}"><span class="${CITE_HOLD}"><span class="${CITE_NUMBER}">`
+const PENNANT = `<span class="${CITE_HOLD}"><span class="${CITE_CLOTH}"><span class="${CITE_NUMBER}">`
 
 /**
  * A caption as `docs:render` writes it beneath the drawing `drawing`, listing
@@ -34,7 +34,7 @@ const captioned = (drawing: string, ...keys: string[]): string =>
  */
 const flown = (source: string): Record<string, [string, string[]]> => {
   const html = md.render(source)
-  const opens = new RegExp(`<li id="footnote-(\\w+)" class="footnote-item"><p>${PENNANT}\u2007?(\\d+)<`, 'gu')
+  const opens = new RegExp(`<li id="footnote-(\\w+)" class="footnote-item"><p>${PENNANT}(\\d+)<`, 'gu')
   return Object.fromEntries([...html.matchAll(opens)].map(([, key, number]) => [key!, [number!,
     [...html.matchAll(new RegExp(`<a href="#footnote-${key}">(\\d+)</a>`, 'gu'))].map(([, shown]) => shown!)]]))
 }
@@ -138,7 +138,14 @@ describe('holding a run of citations together', () => {
     const html = md.render('All[^a][^b][^c].\n\n[^a]: A.\n[^b]: B.\n[^c]: C.\n')
     expect(html.match(new RegExp(CITE_RUN, 'gu'))).toHaveLength(1)
     expect(html).toContain(`All${RUN}<sup class="footnote-ref">`)
-    expect(html).toContain('</sup></span>\u2060</span>.')
+    expect(html).toContain('</sup></span></span>\u2060</span>.')
+  })
+
+  it('flies every number of a run on the one cloth inside its box', () => {
+    const html = md.render('All[^a][^b].\n\n[^a]: A.\n[^b]: B.\n')
+    expect(html.slice(0, html.indexOf('footnotes-sep')).match(new RegExp(CITE_CLOTH, 'gu'))).toHaveLength(1)
+    expect(html).toContain(`${RUN}<sup class="footnote-ref"><a href="#footnote-a">1</a>`)
+    expect(html).toContain('<a href="#footnote-b">2</a><a class="footnote-anchor" id="footnote-ref-b"></a></sup></span></span>')
   })
 
   it('holds a lone citation as a run of its own', () => {
@@ -156,9 +163,9 @@ describe('holding a run of citations together', () => {
 })
 
 describe('the number each entry in the list of sources flies', () => {
-  it('opens each entry’s first paragraph on its pennant, hung from an inline of no width', () => {
+  it('opens each entry’s first paragraph on its pennant, its number on the cloth', () => {
     expect(md.render('One[^a].\n\n[^a]: A.\n'))
-      .toContain(`<li id="footnote-a" class="footnote-item"><p>${PENNANT}\u20071</span></span></span>A.`)
+      .toContain(`<li id="footnote-a" class="footnote-item"><p>${PENNANT}1</span></span></span>A.`)
   })
 
   it('flies the number every citation of the entry shows, in the order the page first cites each', () => {
@@ -169,21 +176,17 @@ describe('the number each entry in the list of sources flies', () => {
     })
   })
 
-  it.each([
-    [1, '\u20071'],
-    [9, '\u20079'],
-    [10, '10']
-  ])('opens number %i on a figure space only below ten, so every panel holds two figures', (number, shown) => {
+  it.each([1, 9, 10])('writes number %i bare, one figure or two, for the sheet to set on one panel', number => {
     const keys = Array.from({ length: number }, (_, index) => `s${index}`)
     const page = `${keys.map(key => `Claim[^${key}].`).join(' ')}\n\n${keys.map(key => `[^${key}]: Source.\n`).join('')}`
-    expect(md.render(page)).toContain(`${PENNANT}${shown}</span>`)
+    expect(md.render(page)).toContain(`${PENNANT}${number}</span>`)
   })
 
   it('flies the number of an inline note, which carries no key, the same way', () => {
-    expect(md.render('One^[An aside.].\n')).toContain(`<p>${PENNANT}\u20071</span></span></span>An aside.`)
+    expect(md.render('One^[An aside.].\n')).toContain(`<p>${PENNANT}1</span></span></span>An aside.`)
   })
 
   it('flies one pennant on each entry, however many paragraphs the entry holds', () => {
-    expect(md.render('One[^a].\n\n[^a]: A.\n\n    More.\n').match(new RegExp(CITE_SLOT, 'gu'))).toHaveLength(1)
+    expect(md.render('One[^a].\n\n[^a]: A.\n\n    More.\n').match(new RegExp(CITE_NUMBER, 'gu'))).toHaveLength(1)
   })
 })

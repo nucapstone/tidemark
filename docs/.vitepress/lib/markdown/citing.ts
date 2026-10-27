@@ -4,26 +4,19 @@ import { type Core, type Piece, enclosed, marker, onInlines, spanned } from './t
 
 /**
  * The class of the inline holding each run of citations a sentence writes one
- * straight after another, a lone citation a run of its own, and of the box
- * inside it holding the run's numbers, which the sheet sets as one pennant.
+ * straight after another, a lone citation a run of its own, of the box inside
+ * it the sheet flies as one pennant, and of the cloth inside that box holding
+ * the run's numbers, one box behind every number of the run.
  */
-export const CITE_RUN  = 'tm-cite-run'
-export const CITE_HOLD = 'tm-cite-hold'
+export const CITE_RUN   = 'tm-cite-run'
+export const CITE_HOLD  = 'tm-cite-hold'
+export const CITE_CLOTH = 'tm-cite-cloth'
 
 /**
- * The class of the inline of no width opening each entry in the list of
- * sources, which the sheet hangs the entry's pennant from, and of the number
- * on that pennant.
+ * The class of the number on the pennant opening each entry in the list of
+ * sources.
  */
-export const CITE_SLOT   = 'tm-cite-slot'
 export const CITE_NUMBER = 'tm-cite-number'
-
-/**
- * The figure space a number below ten opens on in the list of sources, which
- * takes the width of a figure, so every entry's number fills a panel two
- * figures wide.
- */
-const FIGURE = '\u2007'
 
 /**
  * The word joiner opening and closing a run, which keeps a line from breaking
@@ -139,9 +132,16 @@ export function captionMark(md: MarkdownRenderer): void {
 }
 
 /**
+ * Holds `pieces` on the cloth inside the box the sheet flies as a pennant.
+ */
+const flown = (pieces: Piece[], level: number, mint: Core['Token']): Piece[] =>
+  enclosed(CITE_HOLD, enclosed(CITE_CLOTH, pieces, level + 1, mint), level, mint)
+
+/**
  * Holds the citations among `children` that a sentence writes one straight
- * after another in one run, its numbers in a box of their own between a word
- * joiner on either side, leaving a source a caption lists as it stands.
+ * after another in one run, its numbers on one cloth in a box of their own
+ * between a word joiner on either side, leaving a source a caption lists as it
+ * stands.
  */
 function held(children: Piece[], mint: Core['Token']): Piece[] {
   const opens = children.findIndex(child => child.type === 'footnote_ref' && !child.meta.listed)
@@ -150,7 +150,7 @@ function held(children: Piece[], mint: Core['Token']): Piece[] {
   while (children[closes + 1]?.type === 'footnote_ref') closes += 1
   const { level } = children[opens]!
   const joiner    = (): Piece => Object.assign(new mint('html_inline', '', 0), { content: JOINED, level })
-  const numbers   = enclosed(CITE_HOLD, children.slice(opens, closes + 1), level, mint)
+  const numbers   = flown(children.slice(opens, closes + 1), level, mint)
   return [
     ...children.slice(0, opens),
     ...enclosed(CITE_RUN, [joiner(), ...numbers, joiner()], level, mint),
@@ -160,10 +160,9 @@ function held(children: Piece[], mint: Core['Token']): Piece[] {
 
 /**
  * Opens the first paragraph of each entry in the list of sources at the foot
- * of a page on the box holding the entry's number, inside an inline of no
- * width, which the sheet hangs ahead of the entry's words as the pennant a run
- * of citations flies. The number is the one every citation of the entry shows,
- * a number below ten opening on a figure space.
+ * of a page on the box holding the entry's number on its cloth, which the
+ * sheet flies ahead of the entry's words as the pennant a run of citations
+ * flies. The number is the one every citation of the entry shows.
  *
  * Args:
  *   md: The renderer VitePress builds for the site.
@@ -174,8 +173,7 @@ export function listMark(md: MarkdownRenderer): void {
     for (const token of tokens) {
       if (token.type === 'footnote_open') entry = token
       if (token.type !== 'inline' || !entry) continue
-      const number = spanned(CITE_NUMBER, String(numbered(entry)).padStart(2, FIGURE), 2, Token)
-      token.children!.unshift(...enclosed(CITE_SLOT, enclosed(CITE_HOLD, number, 1, Token), 0, Token))
+      token.children!.unshift(...flown(spanned(CITE_NUMBER, String(numbered(entry)), 2, Token), 0, Token))
       entry = undefined
     }
     return true

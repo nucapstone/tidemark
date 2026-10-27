@@ -165,22 +165,23 @@
 }
 
 /* The citation the line of body text carries, flown as a page flies one under the pointer: a
-   staff of the citation's hue planted a little below the words, and at its head a panel filled
-   with the hue, its number upright in the page's ground and its fly cut to a swallowtail. */
+   staff of the citation's hue standing on the words' baseline, and at its head a panel filled
+   with the hue, its number upright in the page's ground, set in the panel's middle by the face's
+   cap height, and its fly cut to a swallowtail. */
 .tm-mock-pennant {
-  position       : relative;
-  display        : inline-block;
-  height         : var(--tm-pennant-height);
-  margin         : 0 var(--tm-pennant-tail) 0 var(--tm-pennant-lead);
-  padding        : var(--tm-pennant-rise) 0 0 var(--tm-stroke-2);
-  line-height    : 0;
-  vertical-align : calc(-1 * var(--tm-pennant-drop));
+  position     : relative;
+  display      : inline-block;
+  overflow     : hidden;
+  height       : var(--tm-pennant-height);
+  margin       : 0 var(--tm-pennant-gap);
+  padding-left : var(--tm-pennant-staff);
+  line-height  : 0;
 
   &::before {
     content    : '';
     position   : absolute;
     inset      : 0 auto 0 0;
-    width      : var(--tm-stroke-2);
+    width      : var(--tm-pennant-staff);
     background : var(--tm-cite);
   }
 }
@@ -188,12 +189,14 @@
 .tm-mock-cite {
   position             : relative;
   display              : inline-block;
-  padding              : 0 calc(var(--tm-pennant-pad) + var(--tm-pennant-cut)) 0 var(--tm-pennant-pad);
+  box-sizing           : border-box;
+  height               : var(--tm-pennant-hoist);
+  padding              : var(--tm-pennant-inset) calc(var(--tm-pennant-pad) + var(--tm-pennant-cut)) 0 var(--tm-pennant-pad);
   color                : var(--tm-page);
-  font                 : 500 var(--tm-pennant-size)/var(--tm-pennant-leading) var(--vp-font-family-mono);
+  font                 : 500 var(--tm-pennant-size) var(--vp-font-family-mono);
   font-variant-numeric : tabular-nums;
-  vertical-align       : top;
-  clip-path            : polygon(0 0, 100% 0, calc(100% - var(--tm-pennant-cut)) 50%, 100% 100%, 0 100%);
+  text-box             : trim-start cap alphabetic;
+  clip-path            : var(--tm-pennant-swallowtail);
 }
 
 .tm-mock-link {

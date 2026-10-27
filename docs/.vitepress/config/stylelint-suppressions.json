@@ -34,13 +34,13 @@
   },
   "docs/.vitepress/theme/styles/layout/page.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 21
+      "count": 20
     },
     "no-unknown-custom-properties": {
       "count": 5
     },
     "unit-disallowed-list": {
-      "count": 39
+      "count": 38
     },
     "function-disallowed-list": {
       "count": 1

@@ -3,14 +3,16 @@ Holds `Values`, every design value the site reads beside the palette's
 colors, which `Values.shipped()` declares: the type sizes, the spacing
 steps, the radii, the stroke weights, the surfaces, the glide and every
 duration and pause, the parameters of the shape language, and the measures
-of the pennant a run of citations flies on. `docs:render` writes them out
-for the site as custom properties, as a manifest the site imports, and as
-the theme Tailwind builds its utilities from, so each value is declared
+of the pennant a citation flies its number on. `docs:render` writes them
+out for the site as custom properties, as a manifest the site imports, and
+as the theme Tailwind builds its utilities from, so each value is declared
 once. Beside them, `Faces` names the `Face` each kind of text takes, each
 shipped under `fonts/` beside its SIL Open Font License.
 """
 
 from collections.abc     import Mapping
+from fontTools.ttLib     import TTFont
+from functools           import cached_property
 from importlib.resources import files
 from pathlib             import Path
 from pydantic            import (
@@ -214,83 +216,150 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
 class Pennant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    The measures of the pennant the numbers of a run of citations, and the
-    number of each entry in the list of sources, fly on, a staff of the
-    citation's hue planted beside the words and a cloth at its head holding
-    each number on a panel of its own, the last cut to a swallowtail. Each
-    measure is a multiple of the size of the words the pennant stands among,
-    except where it names the number's own size.
+    The measures of the pennant the numbers of a run of citations, the
+    number of each entry in the list of sources, and each source beneath a
+    drawing fly on, a staff of the citation's hue standing beside the words
+    and a cloth at its head holding each number on a panel of its own, the
+    last cut to a swallowtail. Each measure is a whole number of pixels, one
+    size wherever a pennant stands, so every edge lands on a whole device
+    pixel at a pixel ratio of 1 and of 2 once the pennant's corner does.
     """
 
-    cut: PositiveFloat = 0.5
+    caption: PositiveInt = 23
     """
-    How deep the swallowtail is cut into the fly of the last panel, as a
-    multiple of the number's size.
-    """
-
-    drop: PositiveFloat = 0.2
-    """
-    How far below the words' baseline the staff is planted.
+    How tall the pennant each source beneath a drawing flies stands, its
+    number and its name set on its cloth, which its staff spans.
     """
 
-    height: PositiveFloat = 1.2
+    cut: PositiveInt = 5
     """
-    How tall the staff stands, from its foot to its head.
-    """
-
-    lead: PositiveFloat = 0.26
-    """
-    The room between the word a run cites and the staff.
+    How deep the swallowtail is cut into the fly of the last panel.
     """
 
-    leading: PositiveFloat = 1.1
+    figures: PositiveInt = 2
     """
-    The line height a number on its panel is set at, as a multiple of its
-    size, which sets how deep the cloth hangs.
-    """
-
-    least: PositiveFloat = 0.58
-    """
-    The smallest size a number is set at, as a multiple of the root's type
-    size, which holds it legible among the smaller words of a table.
+    How many figures wide the number on each entry's pennant in the list of
+    sources stands, so a number of one figure and one of two share one width.
     """
 
-    pad: PositiveFloat = 0.4
+    gap: PositiveInt = 3
     """
-    The room on either side of a number on its panel, as a multiple of the
-    number's size.
-    """
-
-    rise: PositiveFloat = 0.1
-    """
-    How far below the staff's head the cloth hangs.
+    The room between the pennant and the word or the mark on either side of
+    it.
     """
 
-    size: PositiveFloat = 0.6
+    height: PositiveInt = 14
     """
-    The size a number is set at among the words a run cites.
+    How tall the staff stands, from its foot on the words' baseline to its
+    head at the cloth's top.
     """
 
-    tail: PositiveFloat = 0.08
+    hoist: PositiveInt = 11
     """
-    The room between the swallowtail and the word or the mark after it.
+    How tall the cloth hangs from the staff's head, its number set in its
+    middle by the face's cap height.
     """
+
+    pad: PositiveInt = 4
+    """
+    The room on either side of a number on its panel.
+    """
+
+    size: PositiveInt = 10
+    """
+    The size a number on a pennant is set at.
+    """
+
+    staff: PositiveInt = 2
+    """
+    How wide the staff stands.
+    """
+
+    @property
+    def advance(self) -> float:
+        """
+        Measures how far each figure advances at `size`, in pixels.
+        """
+        return self.face.figure * self.size
+
+    @cached_property
+    def face(self) -> Face:
+        """
+        Names the face the numbers are set in, read once for the pennant.
+        """
+        return Faces().numerals
+
+    @property
+    def lengths(self) -> dict[str, float]:
+        """
+        Gathers every length the pennant is drawn at, in pixels, under its
+        name, beside the panel and the room of an entry's pennant.
+        """
+        return self.model_dump(exclude={"figures"}) | {
+            "panel" : self.panel,
+            "room"  : self.room
+        }
+
+    @property
+    def panel(self) -> float:
+        """
+        Measures how wide the panel of an entry's pennant in the list of
+        sources stands, `figures` of the face's figures at `size` between
+        its pads, then its swallowtail.
+        """
+        return 2 * self.pad + self.figures * self.advance + self.cut
+
+    @property
+    def room(self) -> float:
+        """
+        Measures the room an entry's pennant in the list of sources takes
+        ahead of the entry's words, from its staff through its panel to the
+        gap after it.
+        """
+        return self.staff + self.panel + self.gap
 
     @property
     def written(self) -> dict[str, str]:
         """
-        Writes each measure as a stylesheet reads it under its name, every
-        length in ems, the number's line height bare, and its size never
-        below `least` of the root's type size.
+        Writes each measure as a stylesheet reads it under its name,
+        every length in pixels beside the panel and the room of an entry's
+        pennant, then how far below the top of a panel the cap line of
+        its number sits, at the cloth's height and at a caption's, which a
+        stylesheet works out from the face's own cap height in the number's
+        place, and the width a source's number and name beneath a drawing
+        take, their own rounded up to a whole pixel, beside the swallowtail
+        the last panel is cut to.
         """
-        lengths = self.model_dump(exclude={"leading", "least", "size"})
-        return (
-            {name: f"{value:g}em" for name, value in lengths.items()}
-            | {
-                "leading" : f"{self.leading:g}",
-                "size"    : f"max({self.size:g}em, {self.least:g}rem)"
-            }
-        )
+        notch = f"calc(100% - {self.cut}px)"
+        return {name: f"{value:g}px" for name, value in self.lengths.items()} | {
+            "caption-inset" : f"calc(({self.caption}px - 1cap) / 2)",
+            "inset"         : f"calc(({self.hoist}px - 1cap) / 2)",
+            "swallowtail"   : f"polygon(0 0, 100% 0, {notch} 50%, 100% 100%, 0 100%)",
+            "whole"         : "calc-size(max-content, round(up, size, 1px))"
+        }
+
+    @model_validator(mode="after")
+    def figures_land_whole(self) -> Self:
+        """
+        Raises where a figure of the face set at `size` advances by a part
+        of a pixel, which would leave a panel's width short of a whole
+        pixel.
+        """
+        if not self.advance.is_integer():
+            raise ValueError(f"a figure at {self.size} px advances {self.advance:g} px")
+        return self
+
+    @model_validator(mode="after")
+    def flies_above_baseline(self) -> Self:
+        """
+        Raises where the cloth would hang to the words' baseline or below
+        it, since the staff stands from that baseline to the cloth's top.
+        """
+        if self.hoist >= self.height:
+            raise ValueError(
+                f"a {self.hoist} px cloth outgrows a {self.height} px staff"
+            )
+        return self
 
 
 class Scaled(NamedTuple):
@@ -489,7 +558,8 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     pennant: Pennant = Field(default_factory=Pennant)
     """
-    The measures of the pennant a run of citations flies on.
+    The measures of the pennant a run of citations, each entry in the list
+    of sources, and each source beneath a drawing fly their numbers on.
     """
 
     shapes: Shapes = Field(default_factory=Shapes)
@@ -621,8 +691,8 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         role as `Palette.properties` writes it, each scale's steps, each
         surface, every parameter of the shape language, each type size that
         shrinks with its box, the size of a formula, the glide, each measure
-        of the pennant a run of citations flies on, and each duration and
-        pause. The dump carries it, so a committed drawing declares the
+        of the pennant a citation flies its number on, and each duration
+        and pause. The dump carries it, so a committed drawing declares the
         values its rules read.
         """
         shapes = self.shapes
@@ -731,11 +801,26 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     """
 
     @property
+    def figure(self) -> float:
+        """
+        Measures how far each figure advances, as a share of the face's em,
+        the advance of its zero, which every tabular figure shares.
+        """
+        return self.advance("0")
+
+    @property
     def file(self) -> Path:
         """
         Finds the file `font` names under the package's `fonts/`.
         """
         return files("tidemark.identity") / "fonts" / self.font
+
+    @cached_property
+    def outlines(self) -> TTFont:
+        """
+        Opens `file` as fontTools reads a face, its metrics and its glyphs.
+        """
+        return TTFont(self.file)
 
     @property
     def variable(self) -> bool:
@@ -744,6 +829,14 @@ class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         each package under `@fontsource-variable` does.
         """
         return self.package.startswith("@fontsource-variable/")
+
+    def advance(self, character: str) -> float:
+        """
+        Measures how far `character` advances, as a share of the face's em.
+        """
+        outlines = self.outlines
+        glyph    = outlines.getBestCmap()[ord(character)]
+        return outlines["hmtx"][glyph][0] / outlines["head"].unitsPerEm
 
     @computed_field
     @property
