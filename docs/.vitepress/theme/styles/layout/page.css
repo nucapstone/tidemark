@@ -237,17 +237,26 @@
     }
   }
 
-  /* A source's name beneath a drawing and each entry in the list of sources share the room the
-     citation's wash takes and the corner a code span has. */
+  /* A source's name beneath a drawing, each entry in the list of sources, and a chip naming a file, a
+     release, or what a replay found share the room the citation's wash takes and the corner a code
+     span has, and a chip takes the wash of a source's name. */
   .tm-caption-name,
-  .footnote-item {
+  .footnote-item,
+  .tm-chip {
     padding       : var(--tm-space-3) var(--tm-space-6);
     border-radius : var(--tm-radius-4);
   }
 
-  .tm-caption-name {
+  .tm-caption-name,
+  .tm-chip {
     background : var(--tm-cite-wash);
     transition : background-color var(--tm-time-hover) var(--tm-glide);
+  }
+
+  /* A chip that links somewhere takes the deeper wash a source's name takes under a pointer. */
+  a.tm-chip:is(:hover, :focus-visible) {
+    background : color-mix(in oklch, var(--tm-cite) var(--tm-tint-band), var(--tm-page));
+    outline    : none;
   }
 
   .footnotes {

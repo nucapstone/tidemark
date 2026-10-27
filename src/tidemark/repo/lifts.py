@@ -18,7 +18,6 @@ from datetime           import UTC, datetime
 from json               import dumps
 from more_itertools     import map_reduce
 from operator           import attrgetter
-from os                 import environ, pathsep
 from packaging.requirements import Requirement
 from packaging.utils        import canonicalize_name
 from packaging.version      import InvalidVersion, Version
@@ -29,15 +28,12 @@ from re         import finditer
 from rich.box   import MARKDOWN
 from rich.table import Table
 from rich.text  import Text
-from shutil     import copy2
 from subprocess import check_output, run
-from sysconfig  import get_path
-from tempfile   import mkdtemp
 from tomlkit    import TOMLDocument, dumps as written, parse
 from typing     import ClassVar, Self
 
-from hooks.sweep              import Sweep
 from tidemark.repo.checks     import Check
+from tidemark.repo.clones     import Clone
 from tidemark.repo.pins       import ParityCheck
 from tidemark.repo.registries import Advisory, Published, Pylock, Remote, Tags, Vulnerability
 from tidemark.repo.tree       import Tree
@@ -747,15 +743,6 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     attempt holds back in its clone as well.
     """
 
-    uv_run: ClassVar[frozenset[str]] = frozenset(
-        {"UV", "UV_RUN_RECURSION_DEPTH", "VIRTUAL_ENV"}
-    )
-    """
-    The variables `uv run` sets for the task it starts in the checkout's
-    `.venv`, beside the folder of that environment's scripts it puts first
-    on `PATH`.
-    """
-
     @property
     def lifts(self) -> list[Lift]:
         """
@@ -811,59 +798,28 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
         Inside the clone, the clone's own `lock:lift` writes the lift,
         `.venv` is built again on the interpreter the lift pins, and `mise
-        verify` runs, each under the variables `environment` copies and each
-        writing what it prints into a log under `logs`, which the junked
-        clone leaves in place.
+        verify` runs, each under the variables `Clone.environment` copies
+        and each writing what it prints into a log under `logs`, which the
+        junked clone leaves in place.
         """
         label = "whole" if held is None else f"without-{held.name.replace('/', '-')}"
         log   = logs / f"{label}.log"
         holds = sorted(self.holds | ({held.name} if held else set()))
-        with self.junked() as scratch:
-            clone = scratch / "repo"
-            env   = self.environment(clone)
-            cloned(clone)
-            logs.mkdir(exist_ok=True, parents=True)
-            with log.open("w", encoding="utf-8") as output:
-                passed = all(
-                    run(
-                        argv,
-                        cwd    = clone,
-                        env    = env,
-                        stderr = output,
-                        stdout = output
-                    ).returncode == 0
-                    for argv in (
-                        [
-                            "mise", "run", "lock:lift", "--", "--write",
-                            *(*("--hold", name) for name in holds)
-                        ],
-                        ["mise", "x", "--", "uv", "venv", "--clear", "--quiet"],
-                        ["mise", "run", "repo:verify"]
-                    )
-                )
+
+        with Clone.junked("tidemark-lift.") as scratch:
+            passed = Clone.checkout(scratch / "repo").ran(
+                log,
+                [
+                    [
+                        "mise", "run", "lock:lift", "--", "--write",
+                        *(*("--hold", name) for name in holds)
+                    ],
+                    ["mise", "x", "--", "uv", "venv", "--clear", "--quiet"],
+                    ["mise", "run", "repo:verify"]
+                ]
+            )
 
         return Attempt(held=held, log=log, passed=passed)
-
-    @staticmethod
-    def environment(clone: Path) -> dict[str, str]:
-        """
-        Copies the task's environment for a step inside `clone`, trusting
-        the clone's config, without each variable `uv_run` names and without
-        the folder of the running environment's scripts on `PATH`. A nested
-        mise keeps every folder ahead of its own on `PATH` in front of the
-        clone's `.mise/bin`, and it reads `__MISE_DIFF`, which stays with
-        every other variable mise set, to take back what it set for the
-        checkout before it sets what the clone's config declares.
-        """
-        scripts = get_path("scripts")
-        return {
-            key: value for key, value in environ.items() if key not in Lifts.uv_run
-        } | {
-            "MISE_TRUSTED_CONFIG_PATHS": str(clone),
-            "PATH": pathsep.join(
-                folder for folder in environ["PATH"].split(pathsep) if folder != scripts
-            )
-        }
 
     def holding(self, names: Collection[str]) -> Self:
         """
@@ -876,21 +832,6 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                 "holds" : self.holds | set(names)
             }
         )
-
-    @staticmethod
-    @contextmanager
-    def junked() -> Iterator[Path]:
-        """
-        Makes a scratch directory opening on `tidemark-lift.` in the
-        directory the sweep in `.claude/hooks/sweep.py` reads, and renames
-        it to end in `.junk` once the block ends, whether or not the block
-        raises, so the sweep clears it.
-        """
-        scratch = Path(mkdtemp(dir=Sweep.scratch(), prefix="tidemark-lift."))
-        try:
-            yield scratch
-        finally:
-            scratch.rename(f"{scratch}.junk")
 
     @classmethod
     def read(cls) -> Self:
@@ -934,23 +875,6 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             ["mise", "run", "docs:render"]
         ):
             run(argv, check=True, cwd=root)
-
-
-def cloned(clone: Path):
-    """
-    Clones the checkout into `clone`, sharing its objects, and lays the
-    checkout's uncommitted changes and untracked files over the clone, so
-    the clone holds the tree as it stands.
-    """
-    run(["git", "clone", "--quiet", "--shared", ".", str(clone)], check=True)
-    if changes := check_output(["git", "diff", "--binary", "HEAD"]):
-        run(["git", "-C", str(clone), "apply"], check=True, input=changes)
-    for untracked in check_output(
-        ["git", "ls-files", "--exclude-standard", "--others", "-z"],
-        text = True
-    ).split("\0")[:-1]:
-        (clone / untracked).parent.mkdir(exist_ok=True, parents=True)
-        copy2(untracked, clone / untracked)
 
 
 def concurrently[T, R](items: Iterable[T], work: Callable[[T], R]) -> list[R]:

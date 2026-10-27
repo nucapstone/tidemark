@@ -1,5 +1,6 @@
 import { defineComponent, h, useId } from 'vue'
 
+import * as svg       from '../../lib/shared/drawing/svg.ts'
 import { CONTRASTS }  from '../../lib/shared/identity/palette.ts'
 import { useSettled } from './motion.ts'
 
@@ -56,7 +57,7 @@ export const Meter = defineComponent({
       'aria-labelledby' : id,
       'aria-valuemax'   : WIDEST,
       'aria-valuemin'   : 1,
-      'aria-valuenow'   : props.ratio,
+      'aria-valuenow'   : svg.fixed(props.ratio, 2),
       'aria-valuetext'  : written(props.ratio),
       class             : 'tm-meter',
       'data-reaches'    : reaches(props.ratio),

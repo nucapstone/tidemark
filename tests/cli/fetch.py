@@ -44,7 +44,8 @@ from tidemark.geodesy.motion    import MidasTable
 from tidemark.identity.terminal import Notice, Unit
 from tidemark.pipeline.config   import Variant
 from tidemark.storage.releases  import Credit, Pack
-from tidemark.storage.store     import Store
+from tidemark.storage.store     import Fingerprint, Store
+from tidemark.swot.origins      import Origins
 from tidemark.swot.schemas      import Granule, Listing, Subset
 
 type Asked     = tuple[str, bool]
@@ -288,41 +289,29 @@ def landed(series: Series, *, added: int = 1) -> Fetch:
     )
 
 
-def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
-    fetching: list[Asked]
-):
+def packing(data: Store, released: Releasing, tmp_path: Path) -> list[Subset]:
     """
-    Asserts that each gauge named on the command line is fetched once,
-    however often it is named, with the refresh the flag gives, a NOAA
-    station through the months it asks for, and that the row each fetch
-    lands as prints under the column names in the order the gauges were
-    first named, every gauge fetched from the ERDDAP ahead of every NOAA
-    station.
+    Fetches both Level 2 files, then registers through `released` a release
+    carrying each file's tar of what the fetch kept.
+
+    Returns:
+        The fetch of each Level 2 file.
     """
-    result = invoke(
-        "fetch",
-        "gauges",
-        "NWLON_8418150",
-        "USGS_tide_Saco_ME",
-        "Hohonu_tide_Bath_ME",
-        "USGS_tide_Saco_ME",
-        "--refresh"
+    invoke("fetch", "swot")
+    subsets = Subset.packed()
+    released(
+        carried = {
+            subset.pack: tarred(
+                subset.pack,
+                subset.directory,
+                directory = tmp_path,
+                root      = data.root
+            )
+            for subset in subsets
+        }
     )
 
-    assert result.code == 0
-    assert [line.rstrip() for line in result.output.splitlines()[3:6]] == [
-        f"  Fetched   {station:<19}{' ' * 12}1"
-        for station in ("USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME", "NWLON_8418150")
-    ]
-    assert search(
-        r" 3 \d+:\d\d:\d\d Read tidemark\.fyi/data/series$",
-        result.unwrapped
-    )
-    assert sorted(fetching) == [
-        ("Hohonu_tide_Bath_ME", True),
-        ("NWLON_8418150", True),
-        ("USGS_tide_Saco_ME", True)
-    ]
+    return subsets
 
 
 @mark.parametrize(
@@ -508,6 +497,43 @@ def test_fetch_counts_gauges_and_noaa_months_in_its_progress_bar(
     assert opened == steps
 
 
+def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
+    fetching: list[Asked]
+):
+    """
+    Asserts that each gauge named on the command line is fetched once,
+    however often it is named, with the refresh the flag gives, a NOAA
+    station through the months it asks for, and that the row each fetch
+    lands as prints under the column names in the order the gauges were
+    first named, every gauge fetched from the ERDDAP ahead of every NOAA
+    station.
+    """
+    result = invoke(
+        "fetch",
+        "gauges",
+        "NWLON_8418150",
+        "USGS_tide_Saco_ME",
+        "Hohonu_tide_Bath_ME",
+        "USGS_tide_Saco_ME",
+        "--refresh"
+    )
+
+    assert result.code == 0
+    assert [line.rstrip() for line in result.output.splitlines()[3:6]] == [
+        f"  Fetched   {station:<19}{' ' * 12}1"
+        for station in ("USGS_tide_Saco_ME", "Hohonu_tide_Bath_ME", "NWLON_8418150")
+    ]
+    assert search(
+        r" 3 \d+:\d\d:\d\d Read tidemark\.fyi/data/series$",
+        result.unwrapped
+    )
+    assert sorted(fetching) == [
+        ("Hohonu_tide_Bath_ME", True),
+        ("NWLON_8418150", True),
+        ("USGS_tide_Saco_ME", True)
+    ]
+
+
 def test_fetch_refuses_a_name_the_station_catalog_does_not_list(
     catalog  : Catalog,
     fetching : list[Asked]
@@ -540,27 +566,6 @@ def test_fetch_without_a_name_fetches_every_gauge_the_catalog_lists(
     assert sorted(fetching) == [
         (station, False) for station in sorted(catalog.stations[KEY])
     ]
-
-
-def test_fetching_refuses_when_earthdata_lists_no_pass(
-    data    : Store,
-    listing : Searching
-):
-    """
-    Asserts that a search listing no pass over the box around the gauges
-    writes nothing and exits 1 on a failure line for each file naming its
-    reach and the setting that names the collection.
-    """
-    listing([])
-    result = invoke("fetch", "swot")
-
-    assert result.code == 1
-    assert result.reported == " ".join(
-        f"Failed ▌ Level 2 {variant} NASA Earthdata lists no pass over the box around "
-        "every gauge's 50 km reach · set collection-short-name under [tool.tidemark]"
-        for variant in (Variant.EXPERT, Variant.UNSMOOTHED)
-    )
-    assert not (data.root / "swot").exists()
 
 
 @mark.usefixtures("listing", "threaded")
@@ -1051,18 +1056,25 @@ def test_a_release_recording_another_grid_seeds_nothing_and_the_grid_is_download
     assert grid.path.read_bytes() == b"grid"
 
 
-def unseeded(*variants: Variant) -> str:
+def test_fetching_refuses_when_earthdata_lists_no_pass(
+    data    : Store,
+    listing : Searching
+):
     """
-    Writes the notice the seed of each Level 2 file `variants` names prints
-    where `release` answers as `gh` does for a repository that has published
-    no release, as `CliRun.unwrapped` reads them.
+    Asserts that a search listing no pass over the box around the gauges
+    writes nothing and exits 1 on a failure line for each file naming its
+    reach and the setting that names the collection.
     """
-    return " ".join(
-        f"Notice ▌ {Subset.packs[variant].asset} no Level 2 {variant} pass seeded, "
-        "since no release the repository has published carries "
-        f"{Subset.packs[variant].asset}"
-        for variant in variants
+    listing([])
+    result = invoke("fetch", "swot")
+
+    assert result.code == 1
+    assert result.reported == " ".join(
+        f"Failed ▌ Level 2 {variant} NASA Earthdata lists no pass over the box around "
+        "every gauge's 50 km reach · set collection-short-name under [tool.tidemark]"
+        for variant in (Variant.EXPERT, Variant.UNSMOOTHED)
     )
+    assert not (data.root / "swot").exists()
 
 
 @mark.usefixtures("archive", "listing", "threaded")
@@ -1387,6 +1399,20 @@ def test_fetch_under_refresh_reads_no_release(release: FakeProcess):
     assert not release.calls
 
 
+def unseeded(*variants: Variant) -> str:
+    """
+    Writes the notice the seed of each Level 2 file `variants` names prints
+    where `release` answers as `gh` does for a repository that has published
+    no release, as `CliRun.unwrapped` reads them.
+    """
+    return " ".join(
+        f"Notice ▌ {Subset.packs[variant].asset} no Level 2 {variant} pass seeded, "
+        "since no release the repository has published carries "
+        f"{Subset.packs[variant].asset}"
+        for variant in variants
+    )
+
+
 @mark.usefixtures("listing", "threaded")
 def test_fetching_seeds_each_absent_pass_the_newest_release_holds(
     archive  : Archive,
@@ -1401,21 +1427,7 @@ def test_fetching_seeds_each_absent_pass_the_newest_release_holds(
     tar holds of it, prints the release, how long ago it was published, and
     how many passes of each file it seeded, and downloads nothing.
     """
-    invoke("fetch", "swot")
-    subsets = Subset.packed()
-    released(
-        carried = {
-            subset.pack: tarred(
-                subset.pack,
-                subset.directory,
-                directory = tmp_path,
-                root      = data.root
-            )
-            for subset in subsets
-        }
-    )
-
-    for subset in subsets:
+    for subset in packing(data, released, tmp_path):
         (subset.directory / kin(granules[1], subset.variant).name).unlink()
 
     archive.asked.clear()
@@ -1519,4 +1531,88 @@ def fetches(
         + "".join(f"{escape(unseeded(variant))} " for variant in seeded)
         + f"{expert} {unsmoothed} "
         + r"Read tidemark\.fyi/data/swot Next mise run data:schedule$"
+    )
+
+
+@mark.parametrize("lacking", [False, True], ids=["whole", "a recorded part lacking"])
+@mark.usefixtures("listing", "recorded", "threaded")
+def test_fetching_under_release_seeds_from_that_release_alone(
+    archive  : Archive,
+    data     : Store,
+    granules : list[Granule],
+    lacking  : bool,
+    released : Releasing,
+    tmp_path : Path
+):
+    """
+    Asserts that a fetch under `--release` seeds each pass of either Level
+    2 file the release's tars hold that the store lacks, asks no service for
+    anything, and exits 0, and that a part `parts.json` records which the
+    store still lacks once seeded fails the fetch, naming the part.
+    """
+    subsets          = packing(data, released, tmp_path)
+    expert           = subsets[0].directory / kin(granules[0], subsets[0].variant).name
+    recorded_digests = {"absent.nc": "0" * 64} if lacking else {
+        expert.name: Fingerprint.digest(expert)
+    }
+    Origins(
+        schedule = frozendict(
+            {
+                Origins.folder(subsets[0]): Fingerprint(
+                    digests  = frozendict(recorded_digests),
+                    manifest = None
+                )
+            }
+        )
+    ).write()
+
+    for subset in subsets:
+        (subset.directory / kin(granules[1], subset.variant).name).unlink()
+
+    archive.asked.clear()
+    result = invoke("fetch", "swot", "--release", "0.4.0")
+
+    assert result.unwrapped.startswith(
+        "Seeded 1 Level 2 Expert pass from release 0.4.0, published 2 days ago "
+        "Seeded 1 Level 2 Unsmoothed pass from release 0.4.0, published 2 days ago"
+    )
+    assert (result.code, archive.asked, "absent.nc" in result.reported) == (
+        int(lacking),
+        [],
+        lacking
+    )
+
+
+@mark.parametrize("carried", [True, False], ids=["carried", "not carried"])
+@mark.usefixtures("clone", "fetching")
+def test_fetching_gauges_under_release_seeds_the_noaa_months_and_fetches_nothing(
+    answering : Answering,
+    carried   : bool,
+    catalog   : Catalog,
+    data      : Store,
+    released  : Releasing,
+    tmp_path  : Path
+):
+    """
+    Asserts that a fetch of gauges under `--release` seeds each month the
+    release holds for a NOAA station lacking it and asks NOAA for nothing,
+    exiting 0, and exits 1 where that release carries no tar of the NOAA
+    stations.
+    """
+    station = catalog.series("NWLON_8418150")[0]
+    saved_levels(
+        answering,
+        whole_month(2025, 4),
+        station,
+        ("2025-04-01 00:00", 1.0, "v")
+    )
+    pack = Pack.COOPS if carried else Pack.ERDDAP
+    tar  = tarred(pack, station.directory, directory=tmp_path, root=data.root)
+    rmtree(station.directory)
+    released(carried={pack: tar})
+    result = invoke("fetch", "gauges", "--release", "0.4.0", "NWLON_8418150")
+
+    assert (result.code, station.ranges.held == [whole_month(2025, 4)]) == (
+        int(not carried),
+        carried
     )

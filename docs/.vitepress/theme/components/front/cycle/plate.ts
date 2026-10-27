@@ -1,5 +1,6 @@
 import { type Ref, type VNode, h } from 'vue'
 
+import * as svg                from '../../../../lib/shared/drawing/svg.ts'
 import type { Frame }          from '../../../../lib/shared/front/cycle/frame.ts'
 import { KEY }                 from '../../../../lib/shared/front/cycle/marks.ts'
 import { CYCLE_SAID }          from '../../../../lib/shared/front/cycle/network.ts'
@@ -54,8 +55,8 @@ const targets = (frame: Frame, spec: Ring = SCHEDULE.ring): VNode => h('g', { cl
     return h('circle', {
       'aria-label'   : place.name,
       'class'        : 'tm-cycle-target',
-      'cx'           : cx,
-      'cy'           : cy,
+      'cx'           : svg.fmt(cx),
+      'cy'           : svg.fmt(cy),
       'data-station' : place.station,
       'key'          : place.station,
       'r'            : spec.reach * frame.layout.unit,

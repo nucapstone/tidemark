@@ -1,4 +1,4 @@
-import { type SlotsType, type VNode, h } from 'vue'
+import { type InjectionKey, type SlotsType, type VNode, h, inject } from 'vue'
 
 /**
  * A section's own words around the one table a widget stands in for.
@@ -9,6 +9,11 @@ interface Around {
   table? : () => VNode[]
 }
 
+/**
+ * What the line a widget's table folds shut on sets at its end, the stamp of
+ * the visual a section's figure draws, which the figure provides.
+ */
+export const STAMPED: InjectionKey<() => VNode> = Symbol('stamped')
 /**
  * The slot a drawing standing over a section or a region takes its words in,
  * empty where it stands beside none.
@@ -36,14 +41,15 @@ export function aroundTable(words?: () => VNode[]): Around {
  * The table a widget stands over, which the page keeps for GitHub's file view
  * and the site's search, folded shut beneath the widget, so a reader without
  * scripts, or one who wants the grid read out, still reaches every value it
- * holds. A widget drawn with no table beneath it sets nothing.
+ * holds, with the widget's stamp at the end of the line it folds shut on. A
+ * widget drawn with no table beneath it sets nothing.
  *
  * Args:
  *   words: The region's own table, as the widget takes it in.
  */
 export const everyValue = (words?: () => VNode[]): VNode | null => words
   ? h('details', { class: 'tm-values' }, [
-    h('summary', { class: 'tm-caps' }, [ring(), 'Every value as a table']),
+    h('summary', { class: 'tm-caps' }, [ring(), 'Every value as a table', inject(STAMPED, null)?.() ?? null]),
     words()
   ])
   : null

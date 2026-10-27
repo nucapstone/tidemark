@@ -29,11 +29,13 @@ from tidemark.docs.outputs      import Bullets, Table
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import KEY, StationSchema, TableSchema
 from tidemark.geodesy.sphere    import Position
+from tidemark.identity.logs     import pool
 from tidemark.identity.terminal import Computing, Item, Sheet, Unit
 from tidemark.pipeline.config   import PipelineConfig
 from tidemark.pipeline.graph    import Graph
 from tidemark.swot.frames       import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
-from tidemark.swot.schemas      import Reach
+from tidemark.swot.origins      import Origins
+from tidemark.swot.schemas      import Reach, Subset
 
 
 class Schedule(BaseModel, extra="forbid"):
@@ -206,15 +208,34 @@ class Schedule(BaseModel, extra="forbid"):
     def computed(
         cls,
         config   : PipelineConfig | None = None,
-        progress : Computing | None      = None
+        progress : Computing | None      = None,
+        recorded : Origins | None        = None
     ) -> Self:
         """
         Computes every table from the passes the fetch kept, through the
         analysis graph over `config`, or over the default each setting
         declares, counting each node on the bar `progress` moves where it
         is given.
+
+        Where `recorded` names the parts the schedule was built from, the
+        nadir tracks are read from those parts alone, on every processor
+        core at once, and handed to every step reading `tracks` in place of
+        that step, so a store holding later passes rebuilds the schedule the
+        record describes.
         """
-        return cls(**Graph.over(config, progress=progress).compute(*cls.model_fields))
+        subset    = cls.parts(config)
+        overrides = {}
+
+        if recorded and (names := recorded.named("schedule", subset)) is not None:
+            with pool() as cores:
+                overrides["tracks"] = subset.tracks(cores, names)
+
+        return cls(
+            **Graph.over(config, progress=progress).compute(
+                *cls.model_fields,
+                overrides = overrides
+            )
+        )
 
     @classmethod
     def destination(cls, table: str) -> Path:
@@ -311,6 +332,15 @@ class Schedule(BaseModel, extra="forbid"):
             ),
             on = KEY
         ).sort("name", KEY)
+
+    @staticmethod
+    def parts(config: PipelineConfig | None = None) -> Subset:
+        """
+        Builds the manifest of the fetch whose parts the schedule reads the
+        nadir tracks of, the file `config` names, or the one the default
+        settings name.
+        """
+        return Subset.over(config=config)
 
     @classmethod
     def schemas(cls) -> dict[str, type[TableSchema]]:

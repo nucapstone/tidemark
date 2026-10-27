@@ -18,11 +18,11 @@ from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import KEY
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Item, Sheet
-from tidemark.pipeline.config   import Level, PipelineConfig, Surface
+from tidemark.pipeline.config   import Level, PipelineConfig, Surface, Variant
 from tidemark.swot.frames       import ExampleFrame, ExampleSchema, Half, SampleSchema
 from tidemark.swot.samples      import Samples
 from tidemark.swot.schedule     import unmatched
-from tidemark.swot.schemas      import Reach
+from tidemark.swot.schemas      import Parts, Reach, Subset
 
 
 class Example(BaseModel, extra="forbid"):
@@ -207,6 +207,31 @@ class Example(BaseModel, extra="forbid"):
             f"{len(live.samples)} in a copy from the fetch, the two sharing "
             f"{len(self.samples) - len(unmatched(self.samples, live.samples))}"
         ]
+
+    @classmethod
+    def parts(cls) -> dict[Parts, list[Path]]:
+        """
+        Finds the parts the example is copied out of, the Level 2 Unsmoothed
+        part of the pass beside the Expert part its samples take their
+        corrections from, as `Subset.joined` finds it.
+
+        Returns:
+            Each part under the manifest of the fetch keeping it, holding
+            nothing where the fetch kept no part of the pass.
+        """
+        unsmoothed = Subset.over(variant=Variant.UNSMOOTHED)
+        found      = [
+            path
+            for path in unsmoothed.passes
+            if unsmoothed.numbered(path) == (f"{cls.CYCLE:03}", f"{cls.PASS:03}")
+        ]
+
+        return {
+            unsmoothed        : found,
+            unsmoothed.expert : [
+                joined for path in found if (joined := unsmoothed.joined(path))
+            ]
+        }
 
     @classmethod
     def shipped(cls) -> Self:

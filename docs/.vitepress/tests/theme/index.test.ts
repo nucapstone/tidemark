@@ -1,32 +1,42 @@
 // @vitest-environment happy-dom
-import DefaultTheme                 from 'vitepress/theme-without-fonts'
-import { describe, expect, it, vi } from 'vitest'
-import { type VNode, h }            from 'vue'
+import { mount }                         from '@vue/test-utils'
+import DefaultTheme                      from 'vitepress/theme-without-fonts'
+import { describe, expect, it, vi }      from 'vitest'
+import { type Component, type VNode, h } from 'vue'
 
-import { FIGURE }        from '../../lib/config/placements.ts'
+import { FIGURE, STAMP } from '../../lib/config/placements.ts'
 import { GLOSSARY_TERM } from '../../lib/glossary/entries.ts'
 import { Layout }        from '../../theme/components/layout/layout.ts'
 import { useOctober }    from '../../theme/components/layout/season.ts'
 import theme             from '../../theme/index.ts'
+import { built }         from '../common/sandbox/built.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
 vi.mock('../../theme/components/layout/season.ts', () => ({ useOctober: vi.fn<() => void>() }))
 // VitePress resolves an address against the site's own base only inside a build.
+const site = vi.hoisted(() => ({ provenance: undefined as unknown }))
+
+// VitePress resolves an address against the site's own base, and hands a component where the build stands, only inside a build.
 vi.mock('vitepress', async original => ({
   ...await original<object>(),
-  withBase: (path: string) => `/under${path}`
+  useData  : () => ({ theme: { value: site } }),
+  withBase : (path: string) => `/under${path}`
 }))
 
-type Setup = (props: { name: string }, context: { slots: { default?: () => VNode[] } }) => () => VNode | null
-
-function registered(name: string, words?: () => VNode[]): VNode | null {
-  let held: { setup: Setup } | undefined
+/**
+ * The figure the theme registers, drawn as the renderer draws the tag the rule
+ * placing a drawing writes, under where the build stands.
+ */
+function registered(name: string, words?: () => VNode[]): HTMLElement {
+  let held: Component | undefined
   theme.enhanceApp!({
-    app: { component: (named: string, given: never) => { if (named === FIGURE) held = given } }
+    app: { component: (named: string, given: Component) => { if (named === FIGURE) held = given } }
   } as never)
-  return held!.setup({ name }, { slots: words ? { default: words } : {} })()
+  return mount({ render: () => h('div', [h(held!, { name }, words ? { default: words } : {})]) }).element as HTMLElement
 }
+
+site.provenance = built
 
 describe('the theme', () => {
   it('extends the default theme with the site’s own layout, rather than replacing it', () => {
@@ -44,22 +54,22 @@ describe('what the theme hands the renderer', () => {
   it('registers the word the glossary explains and the drawing a section carries', () => {
     const named: string[] = []
     theme.enhanceApp!({ app: { component: (name: string) => named.push(name) } } as never)
-    expect(named).toStrictEqual([GLOSSARY_TERM, FIGURE])
+    expect(named).toStrictEqual([GLOSSARY_TERM, FIGURE, STAMP])
   })
 
-  it('draws whichever figure the rule that placed it named', () => {
-    const figure = registered('identity')
-    expect(figure?.props?.class).toBe('tr tm-opening tm-identity')
+  it('draws whichever figure the rule that placed it named, marked with its key, over its stamp', () => {
+    const [figure, line] = registered('identity').children
+    expect([figure!.getAttribute('class'), (figure as HTMLElement).dataset.visual, line!.className])
+      .toStrictEqual(['tr tm-opening tm-identity', 'identity', 'tm-provenance-line'])
   })
 
   it('draws nothing for a name no drawing answers to, rather than an empty frame', () => {
-    expect(registered('a drawing the theme has never had')).toBeNull()
+    expect(registered('a drawing the theme has never had').childElementCount).toBe(0)
   })
 
   it('hands a drawing that wraps its section the section’s own words', () => {
-    const words = [h('p', {}, 'The section’s own words.')]
-    const cards = registered('inputs', () => words)
-    expect((cards!.children as VNode[]).at(-1)).toBe(words[0])
+    const words = [h('p', { class: 'tm-own' }, 'The section’s own words.')]
+    expect(registered('inputs', () => words).querySelector('.tm-own')?.textContent).toBe('The section’s own words.')
   })
 })
 

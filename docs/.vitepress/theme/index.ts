@@ -3,7 +3,6 @@ import './tailwind/site.css'
 import { useEventListener } from '@vueuse/core'
 import type { Theme }       from 'vitepress'
 import DefaultTheme         from 'vitepress/theme-without-fonts'
-import { defineComponent }  from 'vue'
 
 import 'katex/dist/katex.min.css'
 import 'virtual:tidemark-faces.css'
@@ -45,12 +44,14 @@ import './styles/tables/flags.css'
 import './styles/data/clone.css'
 import './styles/install/terminal.css'
 import './styles/orbit/not-found.css'
+import './styles/provenance/stamp.css'
+import './styles/sandbox/cabinet.css'
 
-import { FIGURE }       from '../lib/config/placements.ts'
-import { GlossaryTerm } from './components/glossary/term.ts'
-import { Layout }       from './components/layout/layout.ts'
-import { useOctober }   from './components/layout/season.ts'
-import { opening }      from './components/openings/openings.ts'
+import { FIGURE, STAMP } from '../lib/config/placements.ts'
+import { GlossaryTerm }  from './components/glossary/term.ts'
+import { Layout }        from './components/layout/layout.ts'
+import { useOctober }    from './components/layout/season.ts'
+import * as stamp        from './components/provenance/stamp.ts'
 
 /**
  * Moves the document's target to the element the address names. VitePress's
@@ -68,17 +69,13 @@ const retarget = (): void => {
   history.replaceState(state, '')
 }
 
-const figure = defineComponent({
-  props : { name: { required: true, type: String }, of: { default: undefined, type: String } },
-  setup : (props, { slots }) => () => opening(props.name, { of: props.of, words: slots.default })
-})
-
 export default {
   Layout     : Layout,
   extends    : DefaultTheme,
   enhanceApp : ({ app }) => {
     app.component(GlossaryTerm.name!, GlossaryTerm)
-    app.component(FIGURE, figure)
+    app.component(FIGURE, stamp.Figure)
+    app.component(STAMP, stamp.StampLine)
     useEventListener('hashchange', retarget)
   },
 

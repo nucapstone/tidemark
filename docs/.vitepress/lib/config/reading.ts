@@ -110,3 +110,21 @@ export const sectionOpenings = (
 ): Promise<ReadonlyMap<string, string>> => rendering(srcDir, md => new Map(SECTIONS
   .flatMap(({ slug }) => routes.pagesOf(sidebar, slug).map(({ link }) => routes.fileOf(link)))
   .map((file): [string, string] => [file, ParsedPage.read(md, srcDir, file).opening])))
+
+/**
+ * Reads the description of every page in a section, under the file each page is
+ * built from, meaning the section's question on its overview and the page's
+ * opening paragraph on every other page.
+ *
+ * Args:
+ *   sidebar : The sidebar the configuration builds from each page's heading.
+ *   srcDir  : The folder the site's pages sit in.
+ */
+export async function sectionDescriptions(
+  sidebar : DefaultTheme.SidebarMulti,
+  srcDir  : string
+): Promise<ReadonlyMap<string, string>> {
+  const questions = SECTIONS.map(({ asks, slug }): [string, string] =>
+    [routes.fileOf(routes.sectionRoute(slug)), `${asks}?`])
+  return new Map([...questions, ...await sectionOpenings(sidebar, srcDir)])
+}

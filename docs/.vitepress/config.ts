@@ -1,22 +1,22 @@
-import { defineConfig } from 'vitepress'
+import { defineConfigWithTheme } from 'vitepress'
 
-import * as head                  from './lib/config/head.ts'
-import { buildNav, buildSidebar } from './lib/config/navigation.ts'
-import { pageData }               from './lib/config/page-data.ts'
-import { buildPlates }            from './lib/config/plates.ts'
-import { layered, stylesheets }   from './lib/config/stylesheets.ts'
-import { markdownRules }          from './lib/markdown/rules.ts'
-import { PAGES_DIR, SITE_TITLE }  from './lib/shared/site/constants.ts'
-import { projectFacts }           from './lib/shared/site/manifest.ts'
-import * as paths                 from './lib/shared/site/paths.ts'
+import * as head                   from './lib/config/head.ts'
+import { buildNav, buildSidebar }  from './lib/config/navigation.ts'
+import { pageData }                from './lib/config/page-data.ts'
+import { layered, stylesheets }    from './lib/config/stylesheets.ts'
+import { type Themed, provenance } from './lib/config/visuals.ts'
+import { markdownRules }           from './lib/markdown/rules.ts'
+import { PAGES_DIR, SITE_TITLE }   from './lib/shared/site/constants.ts'
+import { projectFacts }            from './lib/shared/site/manifest.ts'
+import * as paths                  from './lib/shared/site/paths.ts'
 
 const { base, description, homepage } = projectFacts(import.meta.url)
 const pages                           = paths.pagesDir(import.meta.url)
 const sidebar                         = await buildSidebar(pages)
-const plates                          = await buildPlates(sidebar, pages)
 const previews                        = head.Previews.under(import.meta.url)
+const { built, weighed }              = await provenance(import.meta.url, sidebar)
 
-export default defineConfig({
+export default defineConfigWithTheme<Themed>({
   base              : base,
   buildEnd          : ({ outDir }) => previews.write(outDir),
   cacheDir          : paths.cacheDir(import.meta.url, 'vitepress'),
@@ -28,18 +28,19 @@ export default defineConfig({
   srcDir            : PAGES_DIR,
   title             : SITE_TITLE,
   transformHead     : context => [...head.fontPreloads(context.assets), ...previews.head(context)],
-  transformPageData : await pageData(import.meta.url, sidebar, plates),
+  transformPageData : await pageData(import.meta.url, pages, sidebar, built.visuals),
 
   themeConfig: {
-    nav       : buildNav(),
-    outline   : { label: 'On This Page', level: [2, 3] },
-    search    : { provider: 'local' },
-    sidebar   : sidebar,
-    siteTitle : false
+    nav        : buildNav(),
+    outline    : { label: 'On This Page', level: [2, 3] },
+    provenance : built,
+    search     : { provider: 'local' },
+    sidebar    : sidebar,
+    siteTitle  : false
   },
 
   vite: {
-    plugins   : [...layered(), stylesheets()],
+    plugins   : [...layered(), stylesheets(), weighed],
     publicDir : paths.publicDir(import.meta.url)
   }
 })

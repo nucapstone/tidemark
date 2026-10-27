@@ -9,6 +9,8 @@ from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark
 
 from tidemark.identity.terminal import relative
+from tidemark.storage.store     import Fingerprint
+from tidemark.swot.origins      import Origins
 from tidemark.swot.schedule     import Schedule
 
 type Rebuilding = Callable[[Schedule], None]
@@ -30,7 +32,7 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
         monkeypatch.setattr(
             Schedule,
             "computed",
-            classmethod(lambda cls, config=None, progress=None: live)
+            classmethod(lambda cls, config=None, progress=None, recorded=None: live)
         )
 
     return point
@@ -109,3 +111,34 @@ def test_the_schedule_command_writes_only_when_it_is_not_checking(
         "tidemark.fyi/methods/schedule"
     ) in invoke("schedule").unwrapped
     assert Schedule.shipped().looks.equals(looks)
+
+
+@mark.usefixtures("data", "scheduled")
+def test_the_schedule_check_names_each_recorded_part_the_store_lacks_before_computing(
+    monkeypatch : MonkeyPatch,
+    recorded    : Path
+):
+    """
+    Asserts that `tidemark schedule --check` exits 1 naming each part
+    `parts.json` records that the store lacks, before it computes anything.
+    """
+    Origins(
+        schedule = frozendict(
+            {
+                Origins.folder(Schedule.parts()): Fingerprint(
+                    digests  = frozendict({"absent.nc": "0" * 64}),
+                    manifest = None
+                )
+            }
+        )
+    ).write()
+    monkeypatch.setattr(Schedule, "computed", None)
+    result = invoke("schedule", "--check")
+
+    assert (
+        result.code,
+        "absent.nc" in result.reported,
+        "is missing" in result.reported
+    ) == (
+        1, True, True
+    )

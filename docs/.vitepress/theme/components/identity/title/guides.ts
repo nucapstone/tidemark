@@ -142,8 +142,8 @@ function chipped([x, y]: svg.Point, figure: string, scale: number, spec: Spec): 
   const wide = breadth(figure, spec) * scale
   const tall = spec.chip.height * scale
   return h('g', { class: 'tm-title-chip' }, [
-    h('rect', { height: tall, rx: spec.chip.round * scale, width: wide, x: x - wide / 2, y: y - tall / 2 }),
-    h('text', { 'font-size': spec.chip.size * scale, x, y }, figure)
+    h('rect', svg.formatted({ height: tall, rx: spec.chip.round * scale, width: wide, x: x - wide / 2, y: y - tall / 2 })),
+    h('text', svg.formatted({ 'font-size': spec.chip.size * scale, x, y }), figure)
   ])
 }
 

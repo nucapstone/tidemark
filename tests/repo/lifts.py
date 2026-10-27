@@ -4,15 +4,14 @@ into a checkout, with every command a manager runs answered by
 `pytest-subprocess`, the lockfile `uv pip compile` writes answered through
 the `compiled` fixture, and every audit's advisories posed in memory, as
 `tests/repo/registries.py` reads them through the audits' own commands,
-beside the rule a lift crosses a major version by, the order a write
-runs its steps in, the attempts a trial makes in a scratch clone, and the
-environment each step there runs under.
+beside the rule a lift crosses a major version by, the order a write runs
+its steps in, and the attempts a trial makes in a scratch clone, whose
+environment `tests/repo/clones.py` pins.
 """
 
 from common.tasks import Compiler, TreeWriter
 from datetime     import UTC, datetime, timedelta
 from json         import dumps, loads
-from os           import pathsep
 from pathlib      import Path
 from pytest            import (
     CaptureFixture, FixtureRequest, MonkeyPatch, fixture, mark, param, raises
@@ -27,7 +26,7 @@ from time_machine import TimeMachineFixture
 from hooks.sweep import Sweep
 from tidemark.repo.lifts      import (
     ActionLift, Actions, Attempt, Lift, Lifts, Packages, Requirements, Site, Tools,
-    Trial, cloned
+    Trial
 )
 from tidemark.repo.registries import Advisory, Vulnerability
 
@@ -89,23 +88,6 @@ def vulnerability(
             "fix_versions" : list(fixes)
         }
     )
-
-
-def test_a_clone_of_a_checkout_holding_no_change_applies_nothing(
-    fp       : FakeProcess,
-    tmp_path : Path
-):
-    """
-    Asserts that cloning a checkout holding no uncommitted change and no
-    untracked file runs no `git apply` over the clone.
-    """
-    fp.register(CLONE)
-    fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"")
-    fp.register(["git", "ls-files", "--exclude-standard", "--others", "-z"])
-
-    cloned(tmp_path / "clone")
-
-    assert [call[1] for call in fp.calls] == ["clone", "diff", "ls-files"]
 
 
 @fixture
@@ -888,54 +870,6 @@ def test_an_attempt_runs_the_lift_in_a_clone_it_junks(
         step.kwargs["cwd"],
         step.kwargs["env"]["MISE_TRUSTED_CONFIG_PATHS"]
     ) for step in stepped] == [(clone, str(clone))] * 3
-
-
-@mark.parametrize(
-    "name, inherited, expected",
-    [
-        *(
-            param(name, "set", None, id=f"{name}, which uv run sets")
-            for name in sorted(Lifts.uv_run)
-        ),
-        param(
-            "PATH",
-            pathsep.join([SCRIPTS, "/usr/bin", SCRIPTS]),
-            "/usr/bin",
-            id = "the scripts folder uv run puts first on PATH"
-        ),
-        param("__MISE_DIFF", "diff", "diff", id="the diff a nested mise takes back"),
-        param(
-            "PYTHONPYCACHEPREFIX",
-            "/checkout/.cache/pycache",
-            "/checkout/.cache/pycache",
-            id = "a value mise set for the checkout"
-        )
-    ]
-)
-def test_each_clone_step_runs_under_the_environment_mise_gave_the_task(
-    expected    : str | None,
-    fp          : FakeProcess,
-    inherited   : str,
-    monkeypatch : MonkeyPatch,
-    name        : str,
-    stepped     : list[FakePopen],
-    tmp_path    : Path
-):
-    """
-    Asserts that each step an attempt runs inside its clone takes the
-    task's environment without what `uv run` set to start the task in the
-    checkout's `.venv`, while every variable mise set reaches the step
-    as the task received it, so the mise inside the clone takes back the
-    checkout's activation through `__MISE_DIFF` itself.
-    """
-    monkeypatch.setenv(name, inherited)
-    fp.register(CLONE)
-    fp.register(["git", "diff", "--binary", "HEAD"], stdout=b"")
-    fp.register(["git", "ls-files", "--exclude-standard", "--others", "-z"])
-
-    Lifts(found=()).attempt(None, tmp_path / "logs")
-
-    assert [step.kwargs["env"].get(name) for step in stepped] == [expected] * 3
 
 
 @mark.parametrize(

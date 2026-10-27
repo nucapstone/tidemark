@@ -1,0 +1,110 @@
+"""
+Holds `Lineage`, what each file `docs:render` writes for the site
+from a table the package ships is built from, which the task writes to
+`lineage.json` beside those files, so the site names each visual's data, the
+tables behind it, the analysis steps upstream of those tables, and the parts
+each was rebuilt from, without a list of its own.
+"""
+
+from collections.abc import Iterable
+from pydantic        import BaseModel
+from typing          import Self
+
+from tidemark.docs.outputs   import Document, Output
+from tidemark.pipeline.graph import Graph
+from tidemark.storage.store  import Store
+from tidemark.swot.origins   import Origins
+
+
+class Lineal(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    What one file `docs:render` writes for the site is built from.
+    """
+
+    command: str
+    """
+    The `tidemark` subcommand writing the tables the file is written from.
+    """
+
+    parts: frozendict[str, int]
+    """
+    How many SWOT parts that subcommand recorded reading in each directory
+    under `data/swot/`, as `parts.json` records them, none for a subcommand
+    reading no part.
+    """
+
+    steps: list[str]
+    """
+    Every analysis step upstream of the tables, as Hamilton's
+    `what_is_upstream_of` finds them, in the order of their names, none for
+    a table no step computes.
+    """
+
+    tables: list[str]
+    """
+    The path of each table below the repository's root.
+    """
+
+    @classmethod
+    def of(cls, document: Document, graph: Graph, recorded: Origins) -> Self:
+        """
+        Reads what `document` is built from, the parts its subcommand
+        recorded in `recorded`, and every step of `graph` upstream of the
+        steps computing its tables.
+        """
+        upstream = graph.driver.what_is_upstream_of(*document.steps)
+
+        return cls(
+            command = document.command,
+            parts   = frozendict(
+                {
+                    folder: len(fingerprint.digests)
+                    for folder, fingerprint in getattr(
+                        recorded,
+                        document.command,
+                        {}
+                    ).items()
+                }
+            ),
+            steps  = sorted({node.name for node in upstream} & set(graph.declared)),
+            tables = [
+                table.relative_to(Store.repository()).as_posix()
+                for table in document.tables
+            ]
+        )
+
+
+class Lineage(BaseModel, extra="forbid", frozen=True):
+    """
+    The lineage of each file `docs:render` writes for the site from a table
+    the package ships, under the file's name.
+    """
+
+    files: frozendict[str, Lineal]
+
+    @property
+    def document(self) -> dict[str, object]:
+        """
+        Gathers the lineage the way the site reads it, each file's lineage
+        under its name.
+        """
+        return {name: lineal.model_dump() for name, lineal in self.files.items()}
+
+    @classmethod
+    def read(cls, rendered: Iterable[Output]) -> Self:
+        """
+        Reads the lineage of each document among `rendered` written from a
+        table the package ships, as `Lineal.of` reads it.
+        """
+        graph    = Graph.over()
+        recorded = Origins.shipped()
+
+        return cls(
+            files = frozendict(
+                {
+                    output.page.name: Lineal.of(output, graph, recorded)
+                    for output in rendered
+                    if isinstance(output, Document) and output.command is not None
+                }
+            )
+        )

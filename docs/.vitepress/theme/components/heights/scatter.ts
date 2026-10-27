@@ -125,11 +125,13 @@ function histogramOf(frame: Frame, usable: readonly pass.Sample[]): VNode[] {
   const counts = binned(usable, frame.low)
   const most   = Math.max(...counts) || 1
   return counts.map((count, place) => h('rect', {
-    class  : 'tm-heights-bin',
-    height : count / most * histogram,
-    width  : Math.max(frame.x(frame.low + bin) - frame.x(frame.low) - 1, 0.5),
-    x      : frame.x(frame.low + place * bin),
-    y      : frame.axis - count / most * histogram
+    class: 'tm-heights-bin',
+    ...svg.formatted({
+      height : count / most * histogram,
+      width  : Math.max(frame.x(frame.low + bin) - frame.x(frame.low) - 1, 0.5),
+      x      : frame.x(frame.low + place * bin),
+      y      : frame.axis - count / most * histogram
+    })
   }))
 }
 
@@ -145,10 +147,10 @@ function axes(frame: Frame, radius: number): VNode[] {
   return [
     h('path', { class: 'tm-heights-axis', d: `${svg.level(axis, left, right)} ${svg.plumb(left, top, base)} ${svg.ticks(ticked.map(x), axis, 4)}` }),
     ...ticked.map(meters =>
-      h('text', { 'class': 'tm-heights-label', 'text-anchor': 'middle', 'x': x(meters), 'y': axis + 18 }, meters.toFixed(1))),
+      h('text', { 'class': 'tm-heights-label', 'text-anchor': 'middle', 'x': svg.fmt(x(meters)), 'y': svg.fmt(axis + 18) }, meters.toFixed(1))),
     h('text', { 'class': 'tm-heights-label', 'text-anchor': 'middle', 'x': (left + right) / 2, 'y': axis + 36 }, 'Height above the ellipsoid, m'),
     ...svg.range(0, radius, 1000).map(meters =>
-      h('text', { 'class': 'tm-heights-label', 'text-anchor': 'end', 'x': left - 8, 'y': y(meters) + 4 }, `${meters / 1000} km`)),
+      h('text', { 'class': 'tm-heights-label', 'text-anchor': 'end', 'x': svg.fmt(left - 8), 'y': svg.fmt(y(meters) + 4) }, `${meters / 1000} km`)),
     h('text', { 'class': 'tm-heights-label', 'text-anchor': 'middle', 'transform': `rotate(-90 14 ${middle})`, 'x': 14, 'y': middle }, 'Distance from the gauge'),
     h('text', { 'class': 'tm-heights-label', 'text-anchor': 'end', 'x': left - 8, 'y': bins + histogram / 2 + 4 }, 'count')
   ]
@@ -165,13 +167,13 @@ function beads(frame: Frame, usable: readonly pass.Sample[], reduced: pass.Reduc
   const past  = (side: number): number => usable.filter(sample => side < 0 ? sample.height < frame.low : sample.height > frame.high).length
   const arrow = (side: number, at: number): string => {
     const edge = side < 0 ? left + 9 : right - 9
-    return `M${edge} ${at - 3.5} L${edge + 6 * side} ${at} L${edge} ${at + 3.5} Z`
+    return `M${svg.fmt(edge)} ${svg.fmt(at - 3.5)} L${svg.fmt(edge + 6 * side)} ${svg.fmt(at)} L${svg.fmt(edge)} ${svg.fmt(at + 3.5)} Z`
   }
   const [below, above] = [past(-1), past(1)]
   return [
     ...usable.map((sample, place) => sample.height < frame.low || sample.height > frame.high
       ? h('path', { class: 'tm-heights-beyond', d: arrow(Math.sign(sample.height - reduced.height), y(sample.distance)) })
-      : h('circle', { class: reduced.kept[place] ? 'tm-heights-kept' : 'tm-heights-dropped', cx: x(sample.height), cy: y(sample.distance), r: HEIGHTS.scatter.bead })),
+      : h('circle', { class: reduced.kept[place] ? 'tm-heights-kept' : 'tm-heights-dropped', cx: svg.fmt(x(sample.height)), cy: svg.fmt(y(sample.distance)), r: HEIGHTS.scatter.bead })),
     below ? h('text', { 'class': 'tm-heights-label', 'x': left, 'y': top - 5 }, `◂ ${below} below`) : null,
     above ? h('text', { 'class': 'tm-heights-label', 'text-anchor': 'end', 'x': right, 'y': top - 5 }, `${above} above ▸`) : null
   ]

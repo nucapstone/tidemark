@@ -62,10 +62,14 @@ describe('the window beside the staff', () => {
     expect(SHEET.declaredFor('tm-soundings-layers', 'tm-stack-layer').visibility?.values).toStrictEqual(['hidden'])
   })
 
-  it.each([
-    { set: ['tm-soundings: grid-template-columns 0px'], width: '60rem' },
-    { set: ['tm-soundings-panel: display none'],        width: '48rem' }
-  ])('sets under $width only $set', ({ set, width }) => {
-    expect(setUnder(width)).toStrictEqual(set)
+  it('sets the window aside under a 48rem viewport alone', () => {
+    expect(setUnder('48rem')).toStrictEqual(['tm-soundings-panel: display none'])
+  })
+
+  it('stands the window under the staff wherever the widget stands narrower than 52rem, on the glass as on the front page', () => {
+    expect([SHEET.declaredFor('tm-soundings')['container-type']?.values, SHEET.containers
+      .filter(rule => rule.sizes.includes('width < 52rem'))
+      .flatMap(({ rules }) => rules.flatMap(rule => rule.declared.map(one => `${rule.classes.at(-1)}: ${one.name}`)))])
+      .toStrictEqual([['inline-size'], ['tm-soundings: grid-column']])
   })
 })

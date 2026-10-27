@@ -320,7 +320,11 @@ class Graph(BaseModel, extra="forbid"):
         """
         return self.builder.build().list_available_variables()
 
-    def compute(self, *wanted: str) -> dict[str, object]:
+    def compute(
+        self,
+        *wanted   : str,
+        overrides : Mapping[str, object] | None = None
+    ) -> dict[str, object]:
         """
         Computes the steps `wanted` names, or every step the graph declares
         when it names none, and returns each result under the name of the
@@ -328,12 +332,18 @@ class Graph(BaseModel, extra="forbid"):
         into the run's directory.
 
         Args:
-            wanted: The names of the steps to compute.
+            wanted    : The names of the steps to compute.
+            overrides : A result under the name of each step whose result
+                        it stands in for, which Hamilton hands every step
+                        reading that step in place of computing it.
         """
-        steps  = list(wanted) or self.declared
-        saving = [self.saved[step].id for step in steps if step in self.saved]
+        steps = list(wanted) or self.declared
         logger.debug("Computing {}", ", ".join(steps) or "no step")
-        results = self.driver.execute([*steps, *saving], inputs={"config": self.config})
+        results = self.driver.execute(
+            [*steps, *(self.saved[step].id for step in steps if step in self.saved)],
+            inputs    = {"config": self.config},
+            overrides = dict(overrides or {})
+        )
 
         return {step: results[step] for step in steps}
 
@@ -341,10 +351,10 @@ class Graph(BaseModel, extra="forbid"):
     def destination(cls) -> Path:
         """
         Locates `.cache/hamilton/`, the directory beside the repository's
-        `data/` where Hamilton keeps its results, resolved through the
-        installed package so it reads the same from any working directory.
+        `data/` where Hamilton keeps its results, as `Store.cache` resolves
+        it.
         """
-        return Store.repository() / ".cache" / "hamilton"
+        return Store.cache("hamilton")
 
     def followed(self, name: str) -> Iterator[str]:
         """

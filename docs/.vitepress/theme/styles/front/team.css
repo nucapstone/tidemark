@@ -1,16 +1,5 @@
-/* The team is stamped on a survey benchmark disk in the sand's tones, its monogram in the brand's. */
-:root {
-  --tm-disk-face  : var(--tm-cashmere);
-  --tm-disk-inner : color-mix(in srgb, var(--tm-cashmere) 52%, var(--tm-ground-lift));
-  --tm-disk-stamp : color-mix(in srgb, var(--tm-cashmere-ink) 78%, var(--tm-dark));
-}
-
-.dark {
-  --tm-disk-face  : color-mix(in srgb, var(--tm-cashmere) 34%, var(--tm-dark-lift));
-  --tm-disk-inner : color-mix(in srgb, var(--tm-cashmere) 16%, var(--tm-dark-lift));
-  --tm-disk-stamp : var(--tm-cashmere);
-}
-
+/* The team is stamped on a survey benchmark disk in the sand's tones the tokens declare, its monogram
+   in the brand's. */
 /* The disk stands beside a smaller one for each partner, struck from the same metal and set straight
    over the water, since each disk's face hides the water's lines behind it and every word the section
    carries is stamped on one. */

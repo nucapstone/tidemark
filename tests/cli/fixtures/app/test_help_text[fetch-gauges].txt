@@ -38,6 +38,12 @@ which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water,
 beside sigma_meters, the four coops_ flags, and verified, which every other     
 gauge leaves empty.                                                             
 
+Under --release, it seeds each month every NOAA station lacks from the tar of   
+the NOAA stations that release carries and fetches nothing, printing the seed's 
+line, and exits 1 where the release carries no such tar. The gauges the NERACOOS
+ERDDAP serves stay out of the seed, since the request each is fetched with is   
+read from the ERDDAP itself.                                                    
+
 Prints a ledger row for each gauge as its series lands, every gauge fetched from
 the ERDDAP ahead of every NOAA station, each in the order the gauges were named 
 or the catalog lists them, naming how many readings it fetched and the days of  
@@ -55,4 +61,13 @@ listing the gauges it does, and exits 1 without fetching anything.
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --refresh  Fetch each gauge's whole series again, replacing every range it   │
 │            holds. [default: False]                                           │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Seeding ────────────────────────────────────────────────────────────────────╮
+│ Seed from one named release alone, fetching nothing from a source.           │
+│                                                                              │
+│ --release STR  The release to seed from, by its tag, such as 1.1.0, or by a  │
+│                day written as 2026-10-29 for the newest release the          │
+│                repository published by the end of that day in UTC, which     │
+│                seeds everything its tars hold that the store lacks and       │
+│                fetches nothing from any source.                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯

@@ -1,14 +1,18 @@
 /* The network's cycle: the plate beside its card, the cycle's ruler beneath both, and the fan's lines
-   laid over the whole widget. Below the page's widest step the plate stacks over the ruler over the
-   card, which spans the full row. */
+   laid over the whole widget. Where the widget stands narrower than the front page sets it at its
+   widest step, wherever it is drawn, the plate stacks over the ruler over the card, each spanning
+   the full row. */
 .tm-cycle {
   position              : relative;
   display               : grid;
   grid-template-columns : minmax(0, 3fr) minmax(0, 2fr);
   gap                   : 28px;
   margin-top            : 1.5rem;
+  container-type        : inline-size;
 
-  @media (width < 60rem) { grid-template-columns: minmax(0, 1fr); }
+  > :is(.tm-cycle-map, .tm-cycle-side) {
+    @container (width < 49rem) { grid-column: 1 / -1; }
+  }
 }
 
 /* The drawing fills its cell, so the coast runs on past the gauges to the cell's own edges. */
@@ -18,7 +22,7 @@
   align-self : stretch;
   min-height : 0;
 
-  @media (width < 60rem) { aspect-ratio: var(--tm-cycle-aspect); }
+  @container (width < 49rem) { aspect-ratio: var(--tm-cycle-aspect); }
 }
 
 .tm-cycle-plate {
@@ -105,7 +109,7 @@
 .tm-cycle-foot {
   grid-column : 1 / -1;
 
-  @media (width < 60rem) { order: 2; }
+  @container (width < 49rem) { order: 2; }
 }
 
 .tm-cycle-ruler {
@@ -155,7 +159,7 @@
   align-content    : start;
   min-width        : 0;
 
-  @media (width < 60rem) { order: 3; }
+  @container (width < 49rem) { order: 3; }
 }
 
 /* The readout holds the title's lines, each 1.625rem, its face's 1.25rem at 1.3, over the two lines
@@ -213,7 +217,7 @@
     max-width : 100%;
   }
 
-  @media (width < 60rem) {
+  @container (width < 49rem) {
     .tm-caps { letter-spacing: 0.05em; }
   }
 }

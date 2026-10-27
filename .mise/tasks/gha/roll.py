@@ -29,7 +29,7 @@ from task_io           import GhCall, ListedRelease
 from typing            import Annotated, Self
 
 from drafts.lint               import Body
-from tidemark.storage.releases import Pack
+from tidemark.storage.releases import Pack, Release
 
 app = App(
     default_parameter = Parameter(negative=()),
@@ -176,12 +176,15 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
     def missing(self) -> list[str]:
         """
         Names each tar a `Pack` names that the draft does not carry whole
-        with every file uploaded, as `Pack.held` reads it.
+        with every file uploaded, as `Pack.held` reads it, and the site's
+        file, `Release.site`, where the draft carries it in no uploaded
+        file.
         """
+        uploaded = {} if self.draft is None else self.draft.uploaded
+
         return [
-            pack.asset
-            for pack in Pack
-            if self.draft is None or not pack.held(self.draft.uploaded)
+            *(pack.asset for pack in Pack if not pack.held(uploaded)),
+            *([] if Release.site in uploaded else [Release.site])
         ]
 
     @staticmethod

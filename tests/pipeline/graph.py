@@ -415,6 +415,22 @@ def test_cached_reports_nothing_before_a_run(config: PipelineConfig):
     assert Graph(config=config, modules=()).cached == []
 
 
+def test_compute_hands_a_stand_in_to_every_step_reading_the_step_it_replaces(
+    config: PipelineConfig
+):
+    """
+    Asserts that a result handed under a step's name stands in for that
+    step, so every step reading it reads the stand-in in place of what the
+    step would compute.
+    """
+    graph  = Graph.over(config, MODULE)
+    handed = graph.compute("granules")["granules"][:1]
+
+    assert graph.compute("collected", overrides={"granules": handed})["collected"] == (
+        graph.compute("collected")["collected"][:1]
+    )
+
+
 def test_compute_reports_each_result_by_step_name(config: PipelineConfig):
     """
     Asserts that computing the whole graph returns every step the module

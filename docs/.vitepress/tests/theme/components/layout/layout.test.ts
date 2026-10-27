@@ -8,6 +8,7 @@ import { Layout }       from '../../../../theme/components/layout/layout.ts'
 import { Wordmark }     from '../../../../theme/components/layout/marks.ts'
 import { MotionSwitch } from '../../../../theme/components/layout/motion.ts'
 import { NotFound }     from '../../../../theme/components/orbit/not-found.ts'
+import { Figure }       from '../../../../theme/components/provenance/stamp.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
@@ -21,8 +22,6 @@ vi.mock('vitepress', () => ({
     page        : { value: { relativePath: open.relativePath } }
   })
 }))
-
-const classOf = (node: VNode | null | undefined): unknown => node?.props?.class
 
 const slots = (): Record<string, () => VNode> =>
   (Layout() as VNode & { children: Record<string, () => VNode> }).children
@@ -68,7 +67,7 @@ describe('what a page closes on', () => {
     open.frontmatter  = { closing: 'sources' }
     open.relativePath = 'studies/gauge.md'
     const rail        = slots()['doc-after']!()
-    expect(classOf(rail)).toBe('tm-sources')
+    expect([rail.type, rail.props]).toStrictEqual([Figure, { at: 'studies/gauge.md', name: 'sources' }])
   })
 
   it('closes an ordinary page on nothing', () => {
@@ -79,17 +78,8 @@ describe('what a page closes on', () => {
 })
 
 describe('the front page', () => {
-  it('opens on the question itself, then carries the strip beneath it', () => {
-    const [opening, strip] = slots()['home-hero-after']!().children as VNode[]
-    expect(classOf(opening)).toBe('tm-opening tm-two-ways')
-    expect(strip!.type).toBe(Marquee)
-  })
-
-  it('asks the question first, then sets the two ways of answering it side by side', () => {
-    const [opening]   = slots()['home-hero-after']!().children as VNode[]
-    const [ask, ways] = opening!.children as VNode[]
-    expect(classOf(ask)).toBe('tm-ask')
-    const sides = (ways!.children as VNode[]).map(classOf)
-    expect(sides).toStrictEqual(['tm-way tm-way-now', 'tm-way tm-way-asks'])
+  it('opens on the question itself beside its stamp, then carries the strip beneath it', () => {
+    const [figure, strip] = slots()['home-hero-after']!().children as VNode[]
+    expect([figure!.type, figure!.props, strip!.type]).toStrictEqual([Figure, { name: 'two-ways' }, Marquee])
   })
 })

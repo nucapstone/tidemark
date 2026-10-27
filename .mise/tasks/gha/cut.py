@@ -9,7 +9,7 @@ draft does, and fails the workflow run where a published release does,
 emitting the path it took as one of `Cut`'s words. The created draft and
 the refreshed one both record `main` as the place the tag will be written,
 so the tag is written on whatever commit `main` holds when the release is
-published.
+published, and both open their notes on the command replaying the release.
 """
 
 from dataclasses import dataclass
@@ -45,9 +45,21 @@ class Draft:
         """
         return ListedRelease.tagged(self.version)
 
+    @property
+    def replayed(self) -> str:
+        """
+        Writes the line the notes open on, naming the one command that
+        replays the release's data and site from a clone of its tag.
+        """
+        return (
+            "Replay this release's data and site from a clone of its tag with "
+            f"`mise run site:replay -- {self.version}`."
+        )
+
     def create(self) -> str:
         """
-        Creates the draft carrying the notes GitHub generates and records
+        Creates the draft carrying `replayed` above the notes GitHub
+        generates, which `gh` appends to the notes it is given, and records
         `main` as the place its tag will be written.
 
         Returns:
@@ -59,6 +71,8 @@ class Draft:
             self.version,
             "--draft",
             "--generate-notes",
+            "--notes",
+            self.replayed,
             "--target",
             self.target
         ).output()
@@ -114,18 +128,21 @@ class Draft:
 
     def refresh(self) -> str:
         """
-        Writes the notes GitHub generates now onto the draft as its whole
-        body, and records `main` as the place the tag will be written.
+        Writes `replayed` above the notes GitHub generates now onto the
+        draft as its whole body, and records `main` as the place the tag
+        will be written.
 
         Returns:
             The draft's URL as it stands after the write.
         """
+        generated = GeneratedNotes.generated(self.version, self.target)
+
         return GhCall.of(
             "release",
             "edit",
             self.version,
             "--notes",
-            GeneratedNotes.generated(self.version, self.target).body,
+            f"{self.replayed}\n\n{generated.body}",
             "--target",
             self.target
         ).output()

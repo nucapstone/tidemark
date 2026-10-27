@@ -139,6 +139,14 @@ export function fixed(value: Value, places: number): string {
 export const fmt = (value: Value): string => fixed(value, 1)
 
 /**
+ * Rounds every value of an element's attributes to a tenth, as `fmt` rounds
+ * one, so a widget's element renders the same byte for byte wherever it is
+ * built.
+ */
+export const formatted = (attributes: Attributes): Record<string, string> =>
+  Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, fmt(value)]))
+
+/**
  * Sets `markup`, as the functions here write it, into `parent` as live
  * elements, handing back the first of them.
  */

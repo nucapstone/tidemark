@@ -20,7 +20,7 @@ describe('a meter', () => {
     const { meter } = metered(4.5234)
     const label     = meter.find(`#${meter.attributes('aria-labelledby')!}`)
     expect(['aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext']
-      .map(name => meter.attributes(name))).toStrictEqual(['1', '21', '4.5234', '4.52:1'])
+      .map(name => meter.attributes(name))).toStrictEqual(['1', '21', '4.52', '4.52:1'])
     expect(label.text()).toBe('On light')
   })
 

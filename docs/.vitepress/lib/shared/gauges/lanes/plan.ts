@@ -1,9 +1,10 @@
-import { Link, type Ports }                 from './link.ts'
-import type { Route }                       from './route.ts'
-import { LANES, type Lanes }                from './schemas.ts'
-import { Seat }                             from './seat.ts'
-import type { Situation }                   from './situation.ts'
-import { STEPS, type StepName, type Where } from './steps.ts'
+import * as svg                                    from '../../drawing/svg.ts'
+import { Link, type Ports }                        from './link.ts'
+import type { Route }                              from './route.ts'
+import { LANES, type Lanes }                       from './schemas.ts'
+import { Seat }                                    from './seat.ts'
+import type { Situation }                          from './situation.ts'
+import { NAMED, STEPS, type StepName, type Where } from './steps.ts'
 
 /**
  * What a reader holds under the pointer, as a lane's head, a step's box, or
@@ -121,6 +122,17 @@ export class Plan {
    */
   answered(seat: string, yes: boolean): Link {
     return [...this.links.values()].find(link => link.from.key === seat && link.yes === yes)!
+  }
+
+  /**
+   * Where a lane's head sets its icon and its name across from the lane's
+   * middle, the two centered together as one, each rounded to a tenth as a
+   * drawing is written.
+   */
+  head(where: Where): { icon: string, name: string } {
+    const { heads } = this.lanes
+    const left      = -(heads.gap + NAMED[where].length * heads.advance) / 2
+    return { icon: svg.fmt(left + heads.icon), name: svg.fmt(left + heads.gap) }
   }
 
   /**

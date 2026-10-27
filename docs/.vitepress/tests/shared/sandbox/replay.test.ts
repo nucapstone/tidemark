@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest'
+
+import { type Replayed, dataFound, findingsOf, pageFound } from '../../../lib/shared/sandbox/replay.ts'
+import { built }                               from '../../common/sandbox/built.ts'
+
+const visual = (key: string) => built.visuals.find(each => each.key === key)!
+
+/**
+ * A replay whose schedule rebuilt differently and whose example matched, and
+ * whose rebuild differs from the release's site in the schedule page alone.
+ */
+const REPLAYED: Replayed = {
+  checks: {
+    excerpt   : { command: 'mise run data:excerpt -- --check', lines: [], passed: true },
+    render    : { command: 'mise run docs:render -- --check', lines: [], passed: true },
+    schedule  : { command: 'mise run data:schedule -- --check', lines: ['looks holds 3309 rows', 'cycles holds 57 rows'], passed: false },
+    snapshots : { command: 'mise run site:test', lines: [], passed: true }
+  },
+  commit   : built.commit,
+  compared : { differ: [{ file: 'methods/schedule.html', visuals: ['ring', 'calendar'] }], rebuilt: [], released: [], same: 9 },
+  release  : '1.1.0',
+  tag      : '1.1.0'
+}
+
+describe('what a replay found for a visual’s data', () => {
+  it.each([
+    { key: 'pass',     mark: 'matched', replayed: REPLAYED, word: 'Matches'      },
+    { key: 'ring',     mark: 'differs', replayed: REPLAYED, word: 'Differs'      },
+    { key: 'catalog',  mark: 'catalog', replayed: REPLAYED, word: 'As shipped'   },
+    { key: 'palette',  mark: 'code',    replayed: REPLAYED, word: 'Code'         },
+    { key: 'ring',     mark: 'none',    replayed: null,     word: 'Not replayed' }
+  ])('reads $word for $key', ({ key, mark, replayed, word }) => {
+    expect(dataFound(visual(key), replayed)).toMatchObject({ mark, word })
+  })
+
+  it('names each table a rebuild reads differently, joined as a sentence joins a list', () => {
+    expect(dataFound(visual('ring'), REPLAYED).says).toContain('since looks holds 3309 rows and cycles holds 57 rows.')
+  })
+})
+
+describe('what a replay found for the files a visual feeds', () => {
+  it.each([
+    { found: 'differs', key: 'ring',    replayed: REPLAYED },
+    { found: 'matched', key: 'pass',    replayed: REPLAYED },
+    { found: 'none',    key: 'pass',    replayed: null     }
+  ])('reads $found for $key', ({ found, key, replayed }) => {
+    expect(pageFound(visual(key), replayed).mark).toBe(found)
+  })
+
+  it('names each differing file and the release it was compared with', () => {
+    expect(pageFound(visual('ring'), REPLAYED).says).toBe('`methods/schedule.html` differs from release 1.1.0’s site.')
+  })
+})
+
+describe('the rows the glass names what a replay found in', () => {
+  it.each([
+    { key: 'ring',    replayed: REPLAYED, rows: ['Rebuild', 'Files'] },
+    { key: 'catalog', replayed: null,     rows: ['Rebuild', 'Files'] },
+    { key: 'ring',    replayed: null,     rows: ['Replay']           }
+  ])('names $rows for $key', ({ key, replayed, rows }) => {
+    expect(findingsOf(visual(key), replayed).map(([word]) => word)).toStrictEqual(rows)
+  })
+
+  it('names the file a visual reads and what comparing its files waits on in the one row where no replay ran', () => {
+    expect(findingsOf(visual('ring'), null)[0]![1].says).toContain('nothing has rebuilt `schedule.json` or compared the files it feeds')
+  })
+})

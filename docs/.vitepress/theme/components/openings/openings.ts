@@ -98,6 +98,11 @@ const TablePromises = defineAsyncComponent(async () =>
  */
 const PassHeights = defineAsyncComponent(async () => (await import('../heights/heights.ts')).PassHeights)
 /**
+ * The sandbox's cabinet, loaded only on the sandbox page, since it draws every
+ * visual that reads data on its glass.
+ */
+const Cabinet = defineAsyncComponent(async () => (await import('../sandbox/cabinet.ts')).Cabinet)
+/**
  * The ring map, loaded only on the schedule page, since it carries the pass
  * schedule the page draws from.
  */
@@ -144,6 +149,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   'first-soundings' : () => h(loaded.FirstSoundings),
   ring            : ({ words }) => h(RingMap, null, { default: words }),
   roles           : ({ words }) => h(Roles, null, { default: words }),
+  sandbox         : () => h(Cabinet),
   series          : () => h(Series),
   sources         : ({ at }) => sources(at),
   team            : ({ words }) => h(Team, null, { default: words }),

@@ -1,0 +1,9 @@
+import { provenance } from '../../../lib/config/visuals.ts'
+import { sidebar }    from '../front/front.ts'
+
+/**
+ * Where the site's build stands, every visual it places among it, and the
+ * plugin weighing each visual's chunks, read once as the configuration reads
+ * them from the site's own pages and modules.
+ */
+export const { built, weighed } = await provenance(import.meta.url, sidebar)

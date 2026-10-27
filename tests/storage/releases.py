@@ -8,18 +8,20 @@ beside the numbered pieces it is written across and read back from one at a
 time, and the line a seed prints.
 """
 
-from collections.abc  import Iterable, Iterator
-from common.releases  import CREDIT, Releasing, tarred
-from compression.zstd import CompressionParameter
-from datetime         import UTC, datetime
-from hashlib          import sha256
-from io               import StringIO
-from numpy.random     import default_rng
-from os               import utime
-from pathlib          import Path
-from pytest           import MonkeyPatch, fixture, mark, param, raises
-from tarfile          import OutsideDestinationError, TarInfo, open as opened
-from unittest.mock    import Mock
+from collections.abc   import Iterator
+from common.releases   import CREDIT, Releasing, tarred, viewed
+from compression.zstd  import CompressionParameter
+from datetime          import UTC, datetime
+from hashlib           import sha256
+from io                import StringIO
+from json              import dumps
+from numpy.random      import default_rng
+from os                import utime
+from pathlib           import Path
+from pytest            import MonkeyPatch, fixture, mark, param, raises
+from pytest_subprocess import FakeProcess
+from tarfile           import OutsideDestinationError, TarInfo, open as opened
+from unittest.mock     import Mock
 
 from tidemark.citations.schemas  import Bibliography
 from tidemark.identity.schemas   import Terminal
@@ -27,6 +29,7 @@ from tidemark.identity.terminal  import Status
 from tidemark.storage            import releases
 from tidemark.storage.exceptions import Unseeded
 from tidemark.storage.releases   import Asset, Credit, Joined, Pack, Pieces, Release, Seeded
+from tidemark.storage.store      import Store
 
 
 @fixture
@@ -68,14 +71,13 @@ def test_an_asset_reading_otherwise_than_its_listed_digest_is_refused(
         Asset(digest=digest, name="coops.tar.zst").check(downloaded)
 
 
-def test_a_joined_stream_reads_each_file_in_turn_and_removes_it_once_read(
+def test_a_joined_stream_reads_each_file_in_turn_and_leaves_each_in_place(
     tmp_path: Path
 ):
     """
-    Asserts that a stream joining three files takes no file before its first
-    read, reads their bytes in order as one, takes each file only once the
-    one before it is read to its end and removed, and leaves the file it was
-    reading in place where it is closed partway.
+    Asserts that a joined stream reads each file it is given in turn as one
+    stream, asking for the next only once it reads to the end of the one
+    before, and leaves every file where it found it.
     """
     paths = [tmp_path / f"coops.tar.zst.{piece}" for piece in (1, 2, 3)]
     asked = []
@@ -85,11 +87,10 @@ def test_a_joined_stream_reads_each_file_in_turn_and_removes_it_once_read(
 
     def given() -> Iterator[Path]:
         """
-        Yields each file, recording which of them remain each time one is
-        asked for.
+        Yields each file, recording each as it is asked for.
         """
         for path in paths:
-            asked.append(sorted(each.name for each in tmp_path.iterdir()))
+            asked.append(path.name)
             yield path
 
     with Joined(given()) as stream:
@@ -97,17 +98,12 @@ def test_a_joined_stream_reads_each_file_in_turn_and_removes_it_once_read(
         readable = stream.readable()
         read     = stream.read()
 
-    with Joined(iter([paths[0]])) as partway:
-        paths[0].write_bytes(b"abc")
-        partway.read(1)
-
-    assert (unread, readable, read) == ([], True, b"abcdef")
-    assert asked == [
-        ["coops.tar.zst.1", "coops.tar.zst.2", "coops.tar.zst.3"],
-        ["coops.tar.zst.2", "coops.tar.zst.3"],
-        ["coops.tar.zst.3"]
-    ]
-    assert [path.name for path in tmp_path.iterdir()] == ["coops.tar.zst.1"]
+    assert (unread, readable, read, asked) == (
+        [],
+        True, b"abcdef",
+        [path.name for path in paths]
+    )
+    assert sorted(path.name for path in tmp_path.iterdir()) == asked
 
 
 @mark.parametrize(
@@ -180,12 +176,8 @@ def test_a_release_downloads_each_file_only_as_the_reader_takes_it(
     monkeypatch.setattr(Release, "largest", 64)
     written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
     process = released(carried={Pack.COOPS: written})
-    staging = tmp_path / "staging"
-    staging.mkdir()
-    files = (
-        Release.carrying(Pack.COOPS)
-               .downloaded(staging, [path.name for path in written])
-    )
+    release = Release.carrying(Pack.COOPS)
+    files   = release.downloaded([path.name for path in written])
 
     def downloads() -> int:
         """
@@ -195,7 +187,13 @@ def test_a_release_downloads_each_file_only_as_the_reader_takes_it(
 
     taken = [downloads(), next(files).name, downloads(), next(files).name, downloads()]
 
-    assert taken == [0, written[0].name, 1, written[1].name, 2]
+    assert taken == [
+        0,
+        release.carried[written[0].name].hexdigest,
+        1,
+        release.carried[written[1].name].hexdigest,
+        2
+    ]
 
 
 @mark.parametrize(
@@ -482,9 +480,9 @@ def test_unpacking_a_release_stages_its_tar_under_the_root_and_removes_it_after(
     """
     Asserts that a release's tar, whole or in pieces, is downloaded through
     `gh release download` one file at a time, each named alone and in order,
-    into a staging directory under the root given, read there as one stream
-    and removed once read, so the directory holds what the tar unpacks, each
-    file under its path below `data/`, and nothing once the block ends.
+    and read as one stream into a staging directory under the root given, so
+    the directory holds what the tar unpacks, each file under its path below
+    `data/`, and nothing once the block ends.
     """
     monkeypatch.setattr(Release, "largest", largest)
     written = tarred(
@@ -780,41 +778,45 @@ def test_unpacking_a_tar_closing_on_another_checksum_moves_nothing(
     assert list(root.iterdir()) == []
 
 
-def test_unpacking_a_tar_in_pieces_holds_one_piece_at_a_time(
+@mark.parametrize("spoiled", [False, True], ids=["kept", "spoiled"])
+def test_a_second_seed_takes_each_file_from_the_cache_under_its_digest(
     monkeypatch : MonkeyPatch,
     released    : Releasing,
+    spoiled     : bool,
     station     : Path,
     tmp_path    : Path
 ):
     """
-    Asserts that unpacking a tar written in pieces downloads each piece only
-    once the one before it is read and removed, so the staging directory
-    never holds two pieces at once.
+    Asserts that a second read of a tar in pieces downloads nothing, taking
+    each piece from the cache under the SHA-256 GitHub lists for it, and
+    that a piece in the cache no longer reading as its digest is downloaded
+    again.
     """
     monkeypatch.setattr(Release, "largest", 64)
     written = tarred(Pack.COOPS, station, directory=tmp_path, root=tmp_path / "data")
+    asked   = []
+    gh      = Release.gh
     released(carried={Pack.COOPS: written})
-    held     = []
-    download = Release.downloaded
+    released(carried={Pack.COOPS: written})
+    monkeypatch.setattr(
+        Release,
+        "gh",
+        classmethod(
+            lambda cls, *arguments: asked.append(arguments[1]) or gh(*arguments)
+        )
+    )
+    names   = [path.name for path in written]
+    release = Release.carrying(Pack.COOPS)
+    # The first read downloads every piece before the second read takes them.
+    first = list(release.downloaded(names))  # prose: ignore[inlinable-bindings]
 
-    def downloading(
-        self      : Release,
-        directory : Path,
-        names     : Iterable[str]
-    ) -> Iterator[Path]:
-        """
-        Records the pieces the staging directory holds as each is handed on.
-        """
-        for path in download(self, directory, names):
-            held.append(sorted(each.name for each in directory.glob("coops.tar.zst*")))
-            yield path
+    if spoiled:
+        first[0].write_bytes(b"spoiled")
 
-    monkeypatch.setattr(Release, "downloaded", downloading)
-
-    with Release.carrying(Pack.COOPS).unpacked(Pack.COOPS, tmp_path / "store"):
-        pass
-
-    assert held == [[path.name] for path in written]
+    assert [path.name for path in release.downloaded(names)] == [
+        release.carried[name].hexdigest for name in names
+    ]
+    assert asked.count("download") == len(written) + spoiled
 
 
 def test_unpacking_a_tar_naming_a_path_outside_its_staging_directory_is_refused(
@@ -940,3 +942,107 @@ def test_a_seed_prints_one_line_in_the_color_of_what_it_did(
     word = next(iter(seeded.__rich__().columns[0].cells))
 
     assert (" ".join(console.file.getvalue().split()), word.style) == (line, status)
+
+
+@mark.parametrize(
+    "digest, hexdigest",
+    [param("sha256:ab12", "ab12", id="listed"), param(None, None, id="none listed")]
+)
+def test_an_asset_names_the_hexadecimal_digest_github_lists(
+    digest    : str | None,
+    hexdigest : str | None
+):
+    """
+    Asserts that an asset reads its SHA-256 out of the digest GitHub lists
+    without its prefix, and none where GitHub lists none.
+    """
+    assert Asset(digest=digest, name="coops.tar.zst").hexdigest == hexdigest
+
+
+@mark.parametrize(
+    "named, chosen",
+    [
+        param("0.4.0", "0.4.0", id="tag"),
+        param("2026-10-22", "0.4.0", id="day of"),
+        param("2026-10-28", "0.5.0", id="day after"),
+        param("2026-10-21", None, id="day before")
+    ]
+)
+def test_a_named_release_is_read_by_its_tag_or_the_newest_published_by_a_day(
+    chosen   : str | None,
+    fp       : FakeProcess,
+    named    : str,
+    tmp_path : Path
+):
+    """
+    Asserts that a release named by its tag is read as that release, and
+    that a day names the newest release published by the end of that day in
+    UTC, refusing a day before every release.
+    """
+    tar = tmp_path / Pack.COOPS.asset
+    tar.write_bytes(b"tar")
+    fp.register(
+        ["gh", "release", "list", fp.any()],
+        stdout = dumps(
+            [
+                {"publishedAt": "2026-10-28T23:59:00Z", "tagName": "0.5.0"},
+                {"publishedAt": "2026-10-22T05:40:41Z", "tagName": "0.4.0"}
+            ]
+        )
+    )
+    for tag in ("0.4.0", "0.5.0"):
+        fp.register(
+            ["gh", "release", "view", tag, fp.any()],
+            stdout = viewed({Pack.COOPS: [tar]}, days=2, tag=tag)
+        )
+
+    if chosen is None:
+        with raises(
+            Unseeded,
+            match = "^no release was published by the end of 2026-10-21$"
+        ):
+            Release.chosen(named, Pack.COOPS)
+    else:
+        assert Release.chosen(named, Pack.COOPS).tag == chosen
+
+
+@mark.parametrize(
+    "answer, refusal",
+    [
+        param(
+            dumps({"publishedAt": None, "tagName": "0.4.0", "assets": []}),
+            "^release 0.4.0 is not published$",
+            id = "unpublished"
+        ),
+        param(None, f"^release 0.4.0 carries no {Pack.ERDDAP.asset}$", id="lacking")
+    ]
+)
+def test_a_named_release_unpublished_or_lacking_the_tar_is_refused(
+    answer   : str | None,
+    fp       : FakeProcess,
+    refusal  : str,
+    tmp_path : Path
+):
+    """
+    Asserts that a release named by its tag is refused where GitHub reads
+    it as unpublished, or where it carries no tar of the pack, whole or
+    in pieces.
+    """
+    tar = tmp_path / Pack.COOPS.asset
+    tar.write_bytes(b"tar")
+    fp.register(
+        ["gh", "release", "view", "0.4.0", fp.any()],
+        stdout = answer or viewed({Pack.COOPS: [tar]}, days=2)
+    )
+
+    with raises(Unseeded, match=refusal):
+        Release.chosen("0.4.0", Pack.ERDDAP)
+
+
+@mark.usefixtures("data")
+def test_a_release_keeps_its_downloads_in_the_repository_s_cache():
+    """
+    Asserts that a seed keeps each file it downloads under the repository's
+    `.cache/releases/`.
+    """
+    assert Release.cache() == Store.repository() / ".cache" / "releases"

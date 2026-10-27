@@ -1082,20 +1082,24 @@ class Parts(Request):
         self,
         cores  : Executor,
         read   : Callable[[Path], DataFrame],
-        schema : type[PartSchema]
+        schema : type[PartSchema],
+        names  : Collection[str] | None = None
     ) -> DataFrame:
         """
-        Reads every part the directory holds through `read`, reading the
-        parts on `cores` at once, and joins them into one table checked
-        against `schema`, widening a type a part holds narrower than
-        `schema` declares, such as a 16-bit cycle number.
+        Reads every part the directory holds through `read`, or only the
+        parts `names` names where it names any, reading the parts on `cores`
+        at once, and joins them into one table checked against `schema`,
+        widening a type a part holds narrower than `schema` declares, such
+        as a 16-bit cycle number.
 
         Returns:
             The table, holding no row where the directory holds no part.
         """
+        paths = [path for path in self.passes if names is None or path.name in names]
+
         return schema.validate(
             concat(
-                [schema.empty(), *cores.map(read, self.passes, chunksize=16)],
+                [schema.empty(), *cores.map(read, paths, chunksize=16)],
                 how = "vertical_relaxed"
             )
         )
@@ -1247,6 +1251,31 @@ class Parts(Request):
             finally:
                 downloads.shutdown(cancel_futures=True)
 
+    def restored(self, named: str) -> Seeded | None:
+        """
+        Seeds every part the tar of `pack` the release `named` names holds
+        of a pass the fetch's directory lacks, as `Pack.seed` reads a
+        release by name, with no listing of the passes, so nothing is asked
+        of any service but `gh`. A directory recording another manifest is
+        emptied first where the release's `manifest.json` records this one,
+        as `seed` sets out.
+
+        Returns:
+            What `Pack.seed` returns, or `None` where no tar carries the
+            fetch's file.
+        """
+        if self.pack is None:
+            return None
+
+        return self.pack.seed(
+            lagging = lambda instant: [self],
+            named   = named,
+            take    = lambda chosen, staged: self.seed(
+                self.absent(sorted(self.unpacked(staged).glob("*.nc"))),
+                staged
+            )
+        )
+
     def sampled(self, decoded: Dataset, names: Sequence[str]) -> DataFrame:
         """
         Reads the samples within reach of a gauge out of the variables
@@ -1310,9 +1339,8 @@ class Parts(Request):
         where the release's `manifest.json` records this manifest, once
         `prepare` has readied the directory.
 
-        A tar of a SWOT file holds that file's one directory, so the parts
-        are read from whichever directory beneath `staged` holds the tar's
-        `manifest.json`, under whatever name the release packed it.
+        The parts are read from the directory `unpacked` finds beneath
+        `staged`.
 
         Args:
             absent : The passes the fetch's directory holds no part of yet,
@@ -1325,10 +1353,7 @@ class Parts(Request):
             How many parts it moved, none where the tar holds no
             `manifest.json` or one recording another fetch.
         """
-        unpacked = next(
-            (found.parent for found in staged.rglob(Store.manifest(staged).name)),
-            staged
-        )
+        unpacked = self.unpacked(staged)
 
         if not Store.matches(unpacked, self):
             return 0
@@ -1406,6 +1431,21 @@ class Parts(Request):
         Returns:
             Each pass's request beside the pass.
         """
+
+    @staticmethod
+    def unpacked(staged: Path) -> Path:
+        """
+        Finds the directory beneath `staged` holding the tar's
+        `manifest.json`, since a tar of a SWOT file holds that file's one
+        directory, under whatever name the release packed it.
+
+        Returns:
+            That directory, or `staged` itself where it holds no manifest.
+        """
+        return next(
+            (found.parent for found in staged.rglob(Store.manifest(staged).name)),
+            staged
+        )
 
     @computed_field
     @property
@@ -2056,16 +2096,21 @@ class Subset(Parts):
             )
         ).select(TrackSchema.columns())
 
-    def tracks(self, cores: Executor) -> TrackFrame:
+    def tracks(
+        self,
+        cores : Executor,
+        names : Collection[str] | None = None
+    ) -> TrackFrame:
         """
-        Reads the nadir track of every part the directory holds into one
-        table, reading the parts on `cores` at once.
+        Reads the nadir track of every part the directory holds, or of each
+        part `names` names where it names any, into one table, reading the
+        parts on `cores` at once.
 
         Returns:
             One row per line of every pass, checked against `TrackSchema`,
             and a table holding no line where the directory holds no part.
         """
-        return self.gathered(cores, self.track, TrackSchema)
+        return self.gathered(cores, self.track, TrackSchema, names)
 
     @computed_field
     @property

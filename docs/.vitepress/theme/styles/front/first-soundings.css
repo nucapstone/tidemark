@@ -13,6 +13,13 @@
   grid-template-columns : repeat(2, minmax(0, 1fr));
   gap                   : 16px;
   margin-top            : 1.5rem;
+  container-type        : inline-size;
+
+  /* Where the widget stands narrower than the front page sets it at its widest step, wherever it is
+     drawn, the window stands under the staff, since half its width leaves the features too narrow. */
+  > * {
+    @container (width < 52rem) { grid-column: 1 / -1; }
+  }
 }
 
 .tm-soundings-staff {
@@ -414,11 +421,6 @@
   }
 
   &:focus-visible { outline: none; }
-}
-
-/* A tablet sets the window under the staff, since half its width leaves the features too narrow. */
-@media (width < 60rem) {
-  .tm-soundings { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* A phone sets the window aside, since the rungs already carry every question and link. */

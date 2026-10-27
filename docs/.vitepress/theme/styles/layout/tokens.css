@@ -25,6 +25,18 @@
   /* What a frame standing on the sheer surface lays beneath its own content, which is nothing,
      since the surface under it is laid once. */
   --tm-on-sheer: transparent;
+
+  /* A survey benchmark disk in the sand's tones, which the team is stamped on and which turns over
+     on every visual's stamp: its face, the ring inside it, and the ink it is struck in. */
+  --tm-disk-face  : var(--tm-cashmere);
+  --tm-disk-inner : color-mix(in srgb, var(--tm-cashmere) 52%, var(--tm-ground-lift));
+  --tm-disk-stamp : color-mix(in srgb, var(--tm-cashmere-ink) 78%, var(--tm-dark));
+}
+
+.dark {
+  --tm-disk-face  : color-mix(in srgb, var(--tm-cashmere) 34%, var(--tm-dark-lift));
+  --tm-disk-inner : color-mix(in srgb, var(--tm-cashmere) 16%, var(--tm-dark-lift));
+  --tm-disk-stamp : var(--tm-cashmere);
 }
 
 /* Where a reader asks for more contrast, or for less transparency in a browser that reports it,

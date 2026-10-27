@@ -40,7 +40,7 @@ function sampled(sample: pass.Sample, keep: boolean, reduced: pass.Reduced, radi
   const fill     = keep ? { style: { fill: shaded(sample.height, reduced) } } : { class: 'tm-heights-dropped' }
   const [cx, cy] = at([sample.east, sample.north], radius)
   return Math.abs(sample.cross) > pass.PASS.edge
-    ? h('circle', { cx, cy, r: HEIGHTS.grid.dot, ...fill })
+    ? h('circle', { cx: svg.fmt(cx), cy: svg.fmt(cy), r: HEIGHTS.grid.dot, ...fill })
     : h('path', { d: svg.polygon(pass.cell(sample).map(corner => at(corner, radius))), ...fill })
 }
 
@@ -63,7 +63,7 @@ function key(reduced: pass.Reduced): VNode[] {
     h('text', { class: 'tm-heights-label', x, y: margin + 6 }, 'the ellipsoid, m'),
     h('rect', { class: 'tm-heights-key', fill: 'url(#tm-heights-ramp)', height: tall, width: 14, x, y: margin + 20 }),
     ...[[0, reduced.height - reach], [0.5, reduced.height], [1, reduced.height + reach]].map(([share, height]) =>
-      h('text', { class: 'tm-heights-label', x: x + 22, y: margin + 24 + tall * (1 - share!) }, height!.toFixed(share === 0.5 ? 3 : 2)))
+      h('text', { class: 'tm-heights-label', x: x + 22, y: svg.fmt(margin + 24 + tall * (1 - share!)) }, height!.toFixed(share === 0.5 ? 3 : 2)))
   ]
 }
 
@@ -95,7 +95,7 @@ export function pixelGrid(selected: pass.Selected, reduced: pass.Reduced | null,
     h('path', { 'class': 'tm-heights-edge', 'clip-path': 'url(#tm-heights-circle)', 'd': svg.trail([from!, to!]) }),
     h('circle', { class: 'tm-heights-gauge', cx: center, cy: center, r: gauge }),
     h('path', { class: 'tm-heights-bar', d: svg.level(size - 8, margin, margin + ring * bar / radius) }),
-    h('text', { 'class': 'tm-heights-label', 'text-anchor': 'middle', 'x': margin + ring * bar / radius / 2, 'y': size - 14 }, '1 km'),
+    h('text', { 'class': 'tm-heights-label', 'text-anchor': 'middle', 'x': svg.fmt(margin + ring * bar / radius / 2), 'y': size - 14 }, '1 km'),
     h('text', { 'class': 'tm-heights-label', 'text-anchor': 'middle', 'x': center, 'y': 12 }, 'N'),
     ...reduced ? key(reduced) : []
   ])

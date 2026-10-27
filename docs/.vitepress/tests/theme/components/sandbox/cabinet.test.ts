@@ -1,0 +1,141 @@
+// @vitest-environment happy-dom
+import { flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, vi } from 'vitest'
+import { h }                    from 'vue'
+
+const site = vi.hoisted(() => ({ frontmatter: {}, provenance: undefined as unknown, sidebar: {} }))
+
+// VitePress hands a component where the build stands and the page's data only inside a running site.
+vi.mock('vitepress', async original => ({
+  ...await original<object>(),
+  dataSymbol : Symbol('data'),
+  useData    : () => ({
+    frontmatter : { value: site.frontmatter },
+    page        : { value: { relativePath: 'reproduce/sandbox.md' } },
+    theme       : { value: site }
+  }),
+  withBase   : (path: string) => path
+}))
+
+// Each visual stands in as a frame naming it, since each draws on its own page's suite.
+vi.mock('../../../../theme/components/openings/openings.ts', () => ({
+  opening: (name: string) => h('div', { 'class': 'tm-stood', 'data-stood': name }, name)
+}))
+
+import { DURATIONS }                from '../../../../lib/shared/drawing/timing.ts'
+import type { Replayed }            from '../../../../lib/shared/sandbox/replay.ts'
+import { readingData }              from '../../../../lib/shared/sandbox/schemas.ts'
+import { Cabinet }                  from '../../../../theme/components/sandbox/cabinet.ts'
+import { after, asking, test }      from '../../../common/harness/mounting.ts'
+import { built }                    from '../../../common/sandbox/built.ts'
+import { SIDEBAR }                  from '../../../common/site/sidebar.ts'
+
+Object.assign(site, { provenance: built, sidebar: SIDEBAR })
+
+const READING = readingData(built.visuals)
+
+/**
+ * A replay whose every check passed and whose rebuild matched the release's
+ * site in every file.
+ */
+const REPLAYED: Replayed = {
+  checks   : {
+    excerpt   : { command: 'excerpt', lines: [], passed: true },
+    render    : { command: 'render', lines: [], passed: true },
+    schedule  : { command: 'schedule', lines: [], passed: true },
+    snapshots : { command: 'snapshots', lines: [], passed: true }
+  },
+  commit   : built.commit,
+  compared : { differ: [], rebuilt: [], released: [], same: 230 },
+  release  : '1.1.0',
+  tag      : '1.1.0'
+}
+
+/**
+ * The cabinet on a site that serves `replayed` beside the build, or none, and
+ * each visual's page as markup holding the visual under its key.
+ */
+async function opened(replayed: Replayed | null = null, address = '/reproduce/sandbox') {
+  window.history.replaceState(null, '', address)
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.endsWith('replay.json')
+    ? new Response(replayed && JSON.stringify(replayed), { status: replayed ? 200 : 404 })
+    : new Response(READING.map(visual => `<div data-visual="${visual.key}"><p id="kept">${visual.key}</p></div>`).join(''), { status: 200 }))))
+  const cabinet = mount(Cabinet, { attachTo: document.body })
+  await flushPromises()
+  return cabinet
+}
+
+describe('the sandbox’s cabinet', () => {
+  test('stands a drawer for each part of the site holding a visual that reads data, the first drawn out', async () => {
+    const cabinet = await opened()
+    const fronts  = cabinet.findAll('.tm-cabinet-front')
+    expect([fronts.length > 1, fronts[0]!.text(), fronts.map(front => front.attributes('aria-expanded')).indexOf('true')])
+      .toStrictEqual([true, `The Front Page${READING.filter(visual => visual.page === 'index.md').length} visuals`, 0])
+  })
+
+  test('opens on the first visual, drawn on the glass beneath what it reads', async () => {
+    const cabinet = await opened()
+    expect([cabinet.find('.tm-stack-now .tm-cabinet-at').text(), cabinet.find('.tm-cabinet-stage .tm-stood').text()])
+      .toStrictEqual([`01 of ${READING.length}`, READING[0]!.key])
+  })
+
+  test('lifts a visual pressed in its tray onto the glass, its place left marked and the address naming it', async () => {
+    const cabinet = await opened()
+    vi.spyOn(HTMLElement.prototype, 'animate').mockReturnValue(new EventTarget() as Animation)
+    const piece = cabinet.findAll('.tm-cabinet-piece')[1]!
+    await piece.trigger('click')
+    await after(DURATIONS.lead + DURATIONS.settle)
+    await flushPromises()
+    expect([piece.classes('tm-cabinet-lifted'), location.search, cabinet.find('.tm-cabinet-stage .tm-stood').text()])
+      .toStrictEqual([true, `?visual=${READING[1]!.key}`, READING[1]!.key])
+  })
+
+  test('raises no picture off the tray for a reader who prefers reduced motion', async () => {
+    await asking('reduce')
+    const cabinet = await opened()
+    const animate = vi.spyOn(HTMLElement.prototype, 'animate')
+    await cabinet.findAll('.tm-cabinet-piece')[1]!.trigger('click')
+    expect(animate).not.toHaveBeenCalled()
+  })
+
+  test('opens with the visual its address names on the glass and its drawer drawn out', async () => {
+    const last    = READING.at(-1)!
+    const cabinet = await opened(null, `/reproduce/sandbox?visual=${last.key}`)
+    await after(DURATIONS.lead + DURATIONS.settle)
+    await flushPromises()
+    expect([cabinet.find('.tm-cabinet-stage .tm-stood').text(), cabinet.find('.tm-cabinet-out .tm-cabinet-lifted').exists()])
+      .toStrictEqual([last.key, true])
+  })
+})
+
+describe('the sandbox’s drawers', () => {
+  test('draws one drawer out at a time, a second press sliding it shut, as Escape does', async () => {
+    const cabinet = await opened()
+    const fronts  = cabinet.findAll('.tm-cabinet-front')
+    await fronts[1]!.trigger('click')
+    const second  = fronts.map(front => front.attributes('aria-expanded'))
+    await fronts[1]!.trigger('click')
+    const shut    = cabinet.findAll('.tm-cabinet-out').length
+    await fronts[0]!.trigger('click')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect([second.filter(state => state === 'true').length, second[1], shut, cabinet.findAll('.tm-cabinet-out').length])
+      .toStrictEqual([1, 'true', 0, 0])
+  })
+
+  test('sets each visual’s picture in its tray from the markup its page renders, still and without its ids', async () => {
+    const cabinet = await opened()
+    const picture = cabinet.find(`[data-picture="${READING[0]!.key}"] > [data-visual]`)
+    expect([picture.attributes('inert'), picture.find('#kept').exists(), picture.text()]).toStrictEqual(['', false, READING[0]!.key])
+  })
+
+  test.each([
+    { replayed: null,     words: ['Replay'],           chips: ['Not replayed']     },
+    { replayed: REPLAYED, words: ['Rebuild', 'Files'], chips: ['Matches', 'Same'] }
+  ])('names what the last replay found in rows of the glass’s grid: $chips', async ({ chips, replayed, words }) => {
+    const cabinet = await opened(replayed)
+    const rows    = cabinet.findAll('.tm-stack-now .tm-cabinet-row').slice(-words.length)
+    expect([rows.map(row => row.find('.tm-cabinet-word').text()), rows.map(row => row.find('.tm-chip-result').text())])
+      .toStrictEqual([words, chips])
+  })
+})

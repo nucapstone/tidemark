@@ -41,6 +41,12 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     reader who prefers reduced motion takes as one millisecond each.
     """
 
+    arrive: PositiveInt = 380
+    """
+    How long each field a visual's stamp opens on takes to fade and rise
+    into place.
+    """
+
     compute: PositiveInt = 720
     """
     How long each step a run of the analysis graph reaches computes, while
@@ -78,6 +84,12 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     starts to fade out, so the old words clear before the new ones settle.
     """
 
+    lead: PositiveInt = 220
+    """
+    How long the benchmark disk on a visual's stamp turns before the first
+    field the stamp opens on starts to arrive.
+    """
+
     miss: PositiveInt = 1300
     """
     How long the miss on the orbit a missing address shows takes to draw in
@@ -108,10 +120,23 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     command line.
     """
 
+    stagger: PositiveInt = 120
+    """
+    How much later each field a visual's stamp opens on starts to arrive
+    than the one before it, and each specimen a sandbox drawer holds than
+    the one beside it.
+    """
+
     travel: PositiveInt = 900
     """
     How long the dashes along a lit path of the analysis graph take to
     travel the path once, over and over.
+    """
+
+    turn: PositiveInt = 620
+    """
+    How long the benchmark disk on a visual's stamp takes to turn over, and
+    a drawer of the sandbox takes to draw out or slide shut.
     """
 
     type: PositiveInt = 28
@@ -170,6 +195,18 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     How long a glossary card stays up once the reader leaves it, so a
     pointer crossing the gap onto the card keeps it open.
+    """
+
+    grace: PositiveInt = 240
+    """
+    How long a visual's stamp stays open once the pointer leaves it, so a
+    pointer slipping off its edge and back keeps it open.
+    """
+
+    intent: PositiveInt = 200
+    """
+    How long the pointer rests on a visual's stamp before it opens, so a
+    pointer crossing the stamp on its way elsewhere opens nothing.
     """
 
     key: PositiveInt = 150
@@ -403,6 +440,13 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The parameters of the shape language.
     """
 
+    sine: tuple[float, float, float, float] = (0.37, 0, 0.63, 1)
+    """
+    The half cosine a calm reveal eases along, as the four points of the
+    cubic Bézier closest to the `easeSinInOut` curve `d3-ease` draws with,
+    which a visual's stamp and the sandbox's drawers follow.
+    """
+
     surfaces: Surfaces = Field(default_factory=Surfaces)
     """
     The edges and the shadows a surface is drawn with.
@@ -424,11 +468,15 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
 
     @property
-    def eased(self) -> str:
+    def eased(self) -> dict[str, str]:
         """
-        Writes the glide as the timing function a stylesheet reads.
+        Writes the glide and the sine as the timing function a stylesheet
+        reads, under each curve's name.
         """
-        return f"cubic-bezier({', '.join(f'{point:g}' for point in self.glide)})"
+        return {
+            name: f"cubic-bezier({', '.join(f'{point:g}' for point in curve)})"
+            for name, curve in (("glide", self.glide), ("sine", self.sine))
+        }
 
     @property
     def scales(self) -> dict[str, tuple[str, list[float]]]:
@@ -487,6 +535,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 ["default-transition-timing-function", "ease-glide"],
                 "glide"
             )
+            | {"ease-sine": "sine"}
             | {f"shadow-{name}": name for name in self.surfaces.shadows}
             | {
                 f"stroke-width-mark-{mark}": f"stroke-{weight:g}"
@@ -526,9 +575,9 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         root, under its name after `--tm-`, meaning each palette color and
         role as `Palette.properties` writes it, each scale's steps, each
         surface, every parameter of the shape language, each type size that
-        shrinks with its box, the size of a formula, the glide, and each
-        duration and pause. The dump carries it, so a committed drawing
-        declares the values its rules read.
+        shrinks with its box, the size of a formula, the glide and the sine,
+        and each duration and pause. The dump carries it, so a committed
+        drawing declares the values its rules read.
         """
         shapes = self.shapes
         return (
@@ -544,11 +593,11 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             | {f"tint-{name}": f"{share}%" for name, share in shapes.tints.items()}
             | {
                 "formula"  : f"{self.formula:g}em",
-                "glide"    : self.eased,
                 "grown"    : f"{shapes.grown:g}",
                 "half"     : f"{shapes.half:g}",
                 "key-mark" : f"{shapes.mark}px"
             }
+            | self.eased
             | {f"time-{name}": f"{ms}ms" for name, ms in self.durations}
             | {f"pause-{name}": f"{ms}ms" for name, ms in self.pauses}
         )

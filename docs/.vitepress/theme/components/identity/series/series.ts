@@ -97,8 +97,8 @@ function ruled({ inset, width }: Plot, spec: Spec = WIDGETS.series): VNode[] {
     }),
     ...RULES.map(meters => h('text', {
       class : 'tm-series-height',
-      x     : inset.left - spec.gutter,
-      y     : at(meters)
+      x     : svg.fmt(inset.left - spec.gutter),
+      y     : svg.fmt(at(meters))
     }, FIGURE.format(meters)))
   ]
 }
@@ -235,7 +235,7 @@ const Chart = defineComponent({
         'd'                 : line.path,
         'pathLength'        : 1,
         'stroke-dasharray'  : '1 1',
-        'stroke-dashoffset' : 1 - props.pens[at]!.drawn.value,
+        'stroke-dashoffset' : svg.fixed(1 - props.pens[at]!.drawn.value, 4),
         'style'             : { stroke: palette.swatch(palette.SERIES[at]!) },
         'visibility'        : props.pens[at]!.drawn.value > 0 ? 'visible' : 'hidden'
       })),
@@ -243,8 +243,8 @@ const Chart = defineComponent({
         const [cx, cy] = tipOf(line, props.pens[at]!.drawn.value)
         return h('circle', {
           class : ['tm-series-nib', { 'tm-series-moving': props.pens[at]!.moving.value }],
-          cx    : cx,
-          cy    : cy,
+          cx    : svg.fmt(cx),
+          cy    : svg.fmt(cy),
           r     : WIDGETS.series.nib,
           style : { fill: palette.swatch(palette.SERIES[at]!) }
         })

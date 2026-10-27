@@ -24,7 +24,7 @@ from tidemark.storage.releases import Pack, Release
 
 type Answerer = Callable[..., list[str]]
 type Roller   = Callable[..., None]
-ATTACHED      = tuple(pack.asset for pack in Pack)
+ATTACHED      = (*(pack.asset for pack in Pack), Release.site)
 ITEMS         = [99, 64]
 NEXT          = {
     "description" : "The release that opens.\n",
@@ -723,6 +723,11 @@ def test_the_rollover_publishes_a_draft_holding_every_tar_from_mains_head(
             {"cut": ("coops.tar.zst", "gnss.tar.zst")},
             "0.4.0 lacks coops.tar.zst, gnss.tar.zst whole",
             id = "an upload cut short"
+        ),
+        param(
+            {"attached": ATTACHED[:-1]},
+            f"0.4.0 lacks {Release.site} whole",
+            id = "the site missing"
         ),
         param(
             {

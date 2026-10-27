@@ -38,7 +38,7 @@ describe('the lines a place’s name takes beside the plate', () => {
   })
 
   it('lets no query set a slot’s height or its clamp apart from those lines', () => {
-    expect(CYCLE.media.flatMap(media => media.rules)
+    expect([...CYCLE.media, ...CYCLE.containers].flatMap(query => query.rules)
       .filter(rule => SLOTS.some(slot => rule.names(slot)))
       .flatMap(rule => rule.declared.map(declared => declared.name))).toStrictEqual([])
   })
@@ -63,5 +63,16 @@ describe('the gauge the keyboard’s focus holds', () => {
     expect([held['--tm-stand']?.reads, held.transform?.reads,
       SHEETS.declaredFor('tm-cycle-held', 'tm-pin-seat').stroke?.reads])
       .toStrictEqual([['--tm-celadon-shown'], ['--tm-grown'], ['--tm-stand']])
+  })
+})
+
+describe('the layout the cycle takes from its own width', () => {
+  it('stacks the plate over the ruler over the card wherever its box stands narrower than 49rem, on the glass as on the front page', () => {
+    expect([CYCLE.declaredFor('tm-cycle')['container-type']?.values, CYCLE.containers
+      .filter(rule => rule.sizes.includes('width < 49rem'))
+      .flatMap(({ rules }) => rules.flatMap(rule => rule.declared.map(one => `${rule.classes.at(-1)}: ${one.name}`)))
+      .toSorted()])
+      .toStrictEqual([['inline-size'], ['tm-caps: letter-spacing', 'tm-cycle-foot: order', 'tm-cycle-map: aspect-ratio',
+        'tm-cycle-side: grid-column', 'tm-cycle-side: order']])
   })
 })

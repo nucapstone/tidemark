@@ -1,0 +1,202 @@
+/* The stamp beneath each visual: the commit the build read beside the benchmark disk, at the end of
+   the line a widget folds its table shut on, or on a line of its own in the same place. A mouse rests
+   on it for `--tm-pause-intent` before anything moves, then the disk turns over along the sine and
+   the fields arrive along the line one after another, each rising into place as it fades in, and on
+   leaving they go in the reverse order before the disk turns back, so closing takes as long as
+   opening. A reader who prefers reduced motion meets each change at once. */
+.tm-provenance-line {
+  position : relative;
+  display  : block;
+  height   : calc(var(--tm-key-mark) + var(--tm-space-10));
+  margin   : var(--tm-space-12) 0 var(--tm-space-16);
+}
+
+.tm-provenance {
+  position    : absolute;
+  top         : 50%;
+  right       : 0;
+  display     : flex;
+  align-items : center;
+  height      : calc(2 * var(--tm-key-mark));
+  margin-top  : calc(-1 * var(--tm-key-mark));
+  line-height : var(--tm-leading-1\.25);
+  color       : var(--tm-quiet);
+  white-space : nowrap;
+}
+
+/* On the line a table folds shut on, the stamp stands at the end of the line's own row, and the
+   line's words keep their color while the pointer rests on the stamp. Where the open fields would
+   reach those words, the words make way at once and come back once the fields have gone. */
+.tm-values:has(> summary > .tm-provenance) {
+  position: relative;
+
+  > summary {
+    transition : color var(--tm-time-arrive) var(--tm-sine) calc(var(--tm-time-lead) + 2 * var(--tm-time-stagger));
+
+    &:has(> .tm-provenance:hover) { color: var(--vp-c-text-2); }
+
+    &:has(> .tm-provenance-trades.tm-provenance-on) {
+      color            : transparent;
+      transition-delay : calc(0 * var(--tm-time-lead));
+    }
+  }
+
+  .tm-provenance {
+    top        : 0;
+    height     : var(--tm-key-mark);
+    margin-top : 0;
+  }
+}
+
+.tm-provenance-open {
+  display     : flex;
+  align-items : center;
+  gap         : var(--tm-space-10);
+  height      : 100%;
+  margin      : 0;
+  padding     : 0;
+  border      : 0;
+  background  : none;
+  color       : inherit;
+  font        : inherit;
+  cursor      : pointer;
+  perspective : calc(9 * var(--tm-key-mark));
+
+  &:focus-visible {
+    border-radius  : var(--tm-radius-2);
+    outline        : var(--tm-stroke-2) solid var(--tm-link);
+    outline-offset : var(--tm-space-2);
+  }
+}
+
+/* The commit at rest, in the line's small capitals at the values' size, which gives way at once to
+   the fields and comes back once they have gone. */
+.tm-provenance-rest {
+  font-size      : var(--tm-text-13);
+  font-weight    : 500;
+  text-transform : none;
+  transition     : opacity var(--tm-time-arrive) var(--tm-sine) calc(var(--tm-time-lead) + 2 * var(--tm-time-stagger));
+
+  .tm-provenance-on & {
+    opacity          : 0;
+    transition-delay : calc(0 * var(--tm-time-lead));
+  }
+}
+
+/* The disk turns over about its upright as the stamp opens, its face the disk struck in the team's
+   colors and its back the same disk inked, as a stamp leaves the disk once it has been pressed, and
+   turns back once the fields have gone. */
+.tm-provenance-coin {
+  position        : relative;
+  display         : block;
+  width           : var(--tm-key-mark);
+  height          : var(--tm-key-mark);
+  transform-style : preserve-3d;
+  transition      : transform var(--tm-time-turn) var(--tm-sine) var(--tm-time-lead);
+
+  .tm-provenance-on & {
+    transform        : rotateY(180deg);
+    transition-delay : calc(0 * var(--tm-time-lead));
+  }
+}
+
+.tm-provenance-disk {
+  position            : absolute;
+  inset               : 0;
+  width               : 100%;
+  height              : 100%;
+  overflow            : visible;
+  backface-visibility : hidden;
+}
+
+.tm-provenance-back { transform: rotateY(180deg); }
+
+.tm-provenance-rim {
+  fill         : var(--tm-disk-face);
+  stroke       : var(--tm-disk-stamp);
+  stroke-width : calc(1.4 * var(--tm-stroke-1));
+}
+
+.tm-provenance-face {
+  fill         : var(--tm-disk-inner);
+  stroke       : var(--tm-disk-stamp);
+  stroke-width : calc(1.1 * var(--tm-stroke-1));
+
+  .tm-provenance-back & { fill: var(--tm-disk-stamp); }
+}
+
+.tm-provenance-cross {
+  fill           : none;
+  stroke         : var(--tm-disk-stamp);
+  stroke-width   : calc(1.8 * var(--tm-stroke-1));
+  stroke-linecap : round;
+
+  .tm-provenance-back & { stroke: var(--tm-disk-face); }
+}
+
+.tm-provenance-dot {
+  fill: var(--tm-disk-stamp);
+
+  .tm-provenance-back & { fill: var(--tm-disk-face); }
+}
+
+/* The fields stand in a row leftward of the disk, over the place the commit rests in, each a word in
+   small capitals over its value in the mono face in the link's ink, a hairline between each pair. */
+.tm-provenance-row {
+  position    : absolute;
+  top         : 50%;
+  right       : calc(var(--tm-key-mark) + var(--tm-space-10));
+  display     : flex;
+  gap         : var(--tm-space-16);
+  translate   : 0 -50%;
+}
+
+.tm-provenance-field {
+  display          : grid;
+  gap              : var(--tm-space-2);
+  opacity          : 0;
+  translate        : 0 var(--tm-space-3);
+  pointer-events   : none;
+  transition       : opacity var(--tm-time-arrive) var(--tm-sine), translate var(--tm-time-arrive) var(--tm-sine);
+  transition-delay : calc((var(--tm-count, 1) - 1 - var(--tm-at, 0)) * var(--tm-time-stagger));
+
+  & + & {
+    padding-left : var(--tm-space-16);
+    border-left  : var(--tm-hairline);
+  }
+
+  .tm-provenance-on & {
+    opacity          : 1;
+    translate        : 0 0;
+    pointer-events   : auto;
+    transition-delay : calc(var(--tm-time-lead) + var(--tm-at, 0) * var(--tm-time-stagger));
+  }
+}
+
+.tm-provenance-word {
+  line-height : var(--tm-leading-1\.25);
+  color       : var(--tm-quiet);
+}
+
+.tm-provenance-value {
+  font-family     : var(--vp-font-family-mono);
+  font-size       : var(--tm-text-13);
+  font-weight     : 500;
+  line-height     : var(--tm-leading-1\.25);
+  color           : var(--tm-link);
+  text-decoration : none;
+
+  &:is(:hover, :focus-visible) {
+    text-decoration       : underline;
+    text-underline-offset : var(--tm-space-3);
+    outline               : none;
+  }
+}
+
+@media (width < 40rem) {
+  .tm-provenance-row { gap: var(--tm-space-10); }
+
+  .tm-provenance-field + .tm-provenance-field { padding-left: var(--tm-space-10); }
+
+  .tm-provenance-value { font-size: var(--tm-text-12); }
+}

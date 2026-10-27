@@ -13,7 +13,9 @@ from unittest.mock      import MagicMock
 
 from tidemark.identity.terminal import relative
 from tidemark.pipeline.config   import Variant
+from tidemark.storage.store     import Fingerprint
 from tidemark.swot.example      import Example
+from tidemark.swot.origins      import Origins
 from tidemark.swot.samples      import Samples
 
 
@@ -125,3 +127,28 @@ def test_the_excerpt_command_writes_only_when_it_is_not_checking(
         f"{Example.CYCLE} Read tidemark.fyi/methods/heights"
     ) in invoke("excerpt").unwrapped
     assert Example.shipped().samples.equals(samples)
+
+
+@mark.usefixtures("data", "excerpted")
+def test_the_excerpt_check_names_each_recorded_part_the_store_lacks_before_copying(
+    monkeypatch: MonkeyPatch
+):
+    """
+    Asserts that `tidemark excerpt --check` exits 1 naming each part
+    `parts.json` records for the pass that the store lacks, before it copies
+    anything.
+    """
+    Origins(
+        excerpt = frozendict(
+            {
+                "l2/unsmoothed": Fingerprint(
+                    digests  = frozendict({"absent.nc": "0" * 64}),
+                    manifest = None
+                )
+            }
+        )
+    ).write()
+    monkeypatch.setattr(Example, "computed", None)
+    result = invoke("excerpt", "--check")
+
+    assert (result.code, "absent.nc" in result.reported) == (1, True)

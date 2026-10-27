@@ -11,6 +11,7 @@ from tidemark.cli.logs          import Verbose
 from tidemark.cli.screen        import screen
 from tidemark.identity.terminal import Failure, Guide, documented, relative
 from tidemark.storage.store     import Source, Store
+from tidemark.swot.origins      import Origins
 from tidemark.swot.schedule     import Schedule
 
 
@@ -28,10 +29,18 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
     kept no pass, it prints a failure line saying so and exits 1 without
     writing anything.
 
+    A rebuild also writes `parts.json` beside the tables, recording each
+    part it read the nadir tracks of by name beside its SHA-256 and the
+    `manifest.json` of the directory holding them.
+
     Args:
-        check: Computes the schedule without writing it, prints one line
-               for each table the rebuild reads differently from the one the
-               package ships, and exits 1 where anything differs.
+        check: Computes the schedule from exactly the parts `parts.json`
+               records without writing it, prints one line for each table
+               the rebuild reads differently from the one the package ships,
+               and exits 1 where anything differs. Where the store lacks a
+               recorded part or holds it under another SHA-256, it prints
+               a failure line naming each such part and exits 1 before
+               computing anything.
 
     Examples:
         Rebuild the schedule once a fetch has added passes:
@@ -46,10 +55,18 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
         mise run data:schedule -- --check
         ```
     """
-    shown = screen(verbose)
+    shown    = screen(verbose)
+    recorded = Origins.shipped()
+
+    if check and (lacking := recorded.failures("schedule")):
+        shown.errors.print(*lacking)
+        return 1
 
     with shown.computing() as progress:
-        live = Schedule.computed(progress=progress)
+        live = Schedule.computed(
+            progress = progress,
+            recorded = recorded if check else None
+        )
 
     if live.looks.is_empty():
         shown.errors.print(
@@ -64,6 +81,7 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
 
     if not check:
         live.write()
+        recorded.kept("schedule", {(read := Schedule.parts()): read.passes}).write()
         shown.closed(
             guide = Guide(read="methods/schedule"),
             sheet = live.ledger,

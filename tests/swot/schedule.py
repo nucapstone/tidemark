@@ -5,14 +5,15 @@ the site's schedule page reads, the tables, the lists, and the sentence its
 regions carry, and the half swaths of the passes that cover a gauge.
 """
 
-from common.clones import RecordedRun
-from io            import StringIO
-from math          import pi, radians
-from numpy         import array
-from polars        import col, concat, lit, read_parquet, when
-from pydantic      import ValidationError
-from pytest        import MonkeyPatch, approx, fixture, mark, param, raises
-from rich.console  import Console
+from collections.abc import Mapping
+from common.clones   import RecordedRun
+from io              import StringIO
+from math            import pi, radians
+from numpy           import array
+from polars          import col, concat, lit, read_parquet, when
+from pydantic        import ValidationError
+from pytest          import MonkeyPatch, approx, fixture, mark, param, raises
+from rich.console    import Console
 
 from tidemark.docs.outputs      import Bullets
 from tidemark.gauges.catalog    import Catalog
@@ -20,9 +21,11 @@ from tidemark.gauges.frames     import KEY
 from tidemark.geodesy.sphere    import Position
 from tidemark.identity.terminal import Screen
 from tidemark.pipeline.graph    import Graph
+from tidemark.storage.store     import Fingerprint
 from tidemark.swot.frames       import Half
+from tidemark.swot.origins      import Origins
 from tidemark.swot.schedule     import Schedule
-from tidemark.swot.schemas      import Reach
+from tidemark.swot.schemas      import Reach, Subset
 
 
 def cells(name: str, table: str) -> list[str]:
@@ -69,6 +72,40 @@ def schedule() -> Schedule:
     it.
     """
     return Schedule.shipped()
+
+
+def recording(monkeypatch: MonkeyPatch) -> list[tuple[object, dict[str, object]]]:
+    """
+    Points `Schedule.computed` at a graph recording the progress hook it
+    is built with and the results each computation is handed in place of a
+    step, answering each table from the shipped schedule.
+
+    Returns:
+        The hook and the stand-ins of each computation, in the order they ran.
+    """
+    shipped = Schedule.shipped()
+    handed  = []
+
+    class Recording(Graph):
+        """
+        Records the progress hook and the stand-ins, and answers each table
+        from the shipped schedule.
+        """
+
+        def compute(
+            self,
+            *wanted   : str,
+            overrides : Mapping[str, object] | None = None
+        ) -> dict[str, object]:
+            """
+            Answers each wanted table from the shipped schedule.
+            """
+            handed.append((self.progress, dict(overrides or {})))
+            return {table: getattr(shipped, table) for table in wanted}
+
+    monkeypatch.setattr("tidemark.swot.schedule.Graph", Recording)
+
+    return handed
 
 
 def test_a_half_swath_of_a_pass_lies_abeam_its_track_on_either_side():
@@ -119,6 +156,20 @@ def test_a_half_swath_runs_from_ten_to_sixty_km_off_its_track():
     ] == approx([Half.INNER, Half.OUTER])
 
 
+@mark.usefixtures("data")
+def test_a_schedule_computed_over_no_fetched_pass_holds_no_look():
+    """
+    Asserts that computing the schedule over a clone that fetched no pass
+    dates no cycle and lists no look, while the counts still list every
+    gauge the catalog holds.
+    """
+    computed = Schedule.computed()
+
+    assert computed.cycles.is_empty()
+    assert computed.looks.is_empty()
+    assert not computed.counts.is_empty()
+
+
 def test_a_pass_whose_swath_covers_no_gauge_takes_no_half_swath():
     """
     Asserts that a pass the ground tracks hold but no gauge's counts name
@@ -143,20 +194,6 @@ def test_a_pass_whose_swath_covers_no_gauge_takes_no_half_swath():
     assert len(uncovered.swaths) == len(shipped.swaths)
 
 
-@mark.usefixtures("data")
-def test_a_schedule_computed_over_no_fetched_pass_holds_no_look():
-    """
-    Asserts that computing the schedule over a clone that fetched no pass
-    dates no cycle and lists no look, while the counts still list every
-    gauge the catalog holds.
-    """
-    computed = Schedule.computed()
-
-    assert computed.cycles.is_empty()
-    assert computed.looks.is_empty()
-    assert not computed.counts.is_empty()
-
-
 def test_a_schedule_computes_through_the_progress_hook_it_is_handed(
     monkeypatch: MonkeyPatch
 ):
@@ -164,28 +201,52 @@ def test_a_schedule_computes_through_the_progress_hook_it_is_handed(
     Asserts that a schedule computed with a progress hook hands the graph it
     computes through that hook, so the command's bar counts its nodes.
     """
-    shipped = Schedule.shipped()
-    handed  = []
-
-    class Recording(Graph):
-        """
-        Records the progress hook each graph is built with and answers each
-        table from the shipped schedule.
-        """
-
-        def compute(self, *wanted: str) -> dict[str, object]:
-            """
-            Answers each wanted table from the shipped schedule.
-            """
-            handed.append(self.progress)
-            return {table: getattr(shipped, table) for table in wanted}
-
-    monkeypatch.setattr("tidemark.swot.schedule.Graph", Recording)
+    # The graph is stood in for before the schedule computes through it.
+    handed = recording(monkeypatch)  # prose: ignore[inlinable-bindings]
 
     with Screen(console=Console(file=StringIO()), errors=Console()).computing() as hook:
-        assert Schedule.computed(progress=hook).looks.equals(shipped.looks)
+        assert Schedule.computed(progress=hook).looks.equals(Schedule.shipped().looks)
 
-    assert handed == [hook]
+    assert handed == [(hook, {})]
+
+
+@mark.parametrize(
+    ("named", "overridden"),
+    [({"a.nc", "b.nc"}, {"tracks": frozenset({"a.nc", "b.nc"})}), (None, {})],
+    ids = ["recorded", "unrecorded"]
+)
+@mark.usefixtures("data")
+def test_a_schedule_rebuilt_from_a_record_reads_the_tracks_of_its_parts_alone(
+    monkeypatch : MonkeyPatch,
+    named       : set[str] | None,
+    overridden  : dict[str, object]
+):
+    """
+    Asserts that a rebuild handed a record of the parts the schedule was
+    built from reads the nadir tracks of those parts alone and hands them
+    to every step reading `tracks`, and that a record naming no part of the
+    file the settings name hands nothing.
+    """
+    # The graph is stood in for before the schedule computes through it.
+    handed = recording(monkeypatch)  # prose: ignore[inlinable-bindings]
+    record = Origins(
+        schedule = frozendict(
+            {} if named is None else {
+                Origins.folder(Schedule.parts()): Fingerprint(
+                    digests  = frozendict(dict.fromkeys(named, "0" * 64)),
+                    manifest = None
+                )
+            }
+        )
+    )
+    monkeypatch.setattr(
+        Subset,
+        "tracks",
+        lambda subset, cores, names=None: frozenset(names)
+    )
+    Schedule.computed(recorded=record)
+
+    assert handed == [(None, overridden)]
 
 
 @mark.parametrize("table", Schedule.model_fields)

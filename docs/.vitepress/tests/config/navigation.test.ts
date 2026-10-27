@@ -69,7 +69,7 @@ describe('buildSidebar', () => {
 
   test.each([
     { order: ['/', 'stations', 'series', 'swot', 'records'], route: '/data/'      },
-    { order: ['/', 'clone', 'commands', 'tasks', 'gates'],   route: '/reproduce/' }
+    { order: ['/', 'clone', 'commands', 'tasks', 'gates', 'sandbox'], route: '/reproduce/' }
   ])('leads $route with the pages a reader meets first rather than by name', async ({ order, route }) => {
     expect(listed(await buildSidebar(pages), route)).toStrictEqual(order)
   })

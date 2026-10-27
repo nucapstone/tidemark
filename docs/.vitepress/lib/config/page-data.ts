@@ -1,34 +1,16 @@
 import type { DefaultTheme, PageData } from 'vitepress'
 
-import type { Plates }          from '../shared/front/plate/schemas.ts'
-import type { Cloned }          from '../shared/site/content-schemas.ts'
-import { pagesDir }             from '../shared/site/paths.ts'
-import { SECTIONS }             from '../shared/site/registries.ts'
-import { fileOf, sectionRoute } from '../shared/site/routes.ts'
-import { clonedOf, withClone }  from './clone.ts'
-import { withFrontPage }        from './front-page.ts'
-import { withClosing }          from './openings.ts'
-import { sectionOpenings }      from './reading.ts'
+import type { Plates }         from '../shared/front/plate/schemas.ts'
+import type { Visual }         from '../shared/sandbox/schemas.ts'
+import type { Cloned }         from '../shared/site/content-schemas.ts'
+import { clonedOf, withClone } from './clone.ts'
+import { withFrontPage }       from './front-page.ts'
+import { withClosing }         from './openings.ts'
+import { buildPlates }         from './plates.ts'
+import { sectionDescriptions } from './reading.ts'
+import { withPlaced }          from './sandbox.ts'
 
 type Page = Pick<PageData, 'frontmatter' | 'relativePath'>
-
-/**
- * Reads the description of every page in a section, under the file each page is
- * built from, meaning the section's question on its overview and the page's
- * opening paragraph on every other page.
- *
- * Args:
- *   sidebar : The sidebar the configuration builds from each page's heading.
- *   srcDir  : The folder the site's pages sit in.
- */
-async function sectionDescriptions(
-  sidebar : DefaultTheme.SidebarMulti,
-  srcDir  : string
-): Promise<ReadonlyMap<string, string>> {
-  const questions = SECTIONS.map(({ asks, slug }): [string, string] =>
-    [fileOf(sectionRoute(slug)), `${asks}?`])
-  return new Map([...questions, ...await sectionOpenings(sidebar, srcDir)])
-}
 
 /**
  * Everything the configuration adds to one page as VitePress renders it, so a
@@ -58,22 +40,28 @@ export function withPageData(
 }
 
 /**
- * The transform the configuration hands VitePress, with the commands the
- * figure of a fresh clone shows rendered once, as the site renders a code
- * block, and the description of every page in a section read once.
+ * The transform the configuration hands VitePress, with each section's plate,
+ * which the front page shows, read once, the commands the figure of a fresh
+ * clone shows rendered once, as the site renders a code block, and the
+ * description of every page in a section read once.
  *
  * Args:
  *   metaUrl : Where the configuration sits.
+ *   srcDir  : The folder the site's pages sit in.
  *   sidebar : The sidebar the configuration builds from each page's heading.
- *   plates  : Each section's plate, which the front page shows.
+ *   visuals : Every visual the site places, which the sandbox's cabinet draws
+ *     those reading data of.
  */
 export async function pageData(
   metaUrl : string,
+  srcDir  : string,
   sidebar : DefaultTheme.SidebarMulti,
-  plates  : Plates
+  visuals : readonly Visual[]
 ): Promise<(page: Page) => Partial<PageData> | undefined> {
-  const srcDir       = pagesDir(metaUrl)
+  const plates       = await buildPlates(sidebar, srcDir)
   const cloned       = await clonedOf(metaUrl, srcDir)
   const descriptions = await sectionDescriptions(sidebar, srcDir)
-  return page => withPageData(page, metaUrl, plates, cloned, descriptions.get(page.relativePath))
+  const adding       = (page: Page): Partial<PageData> | undefined =>
+    withPageData(page, metaUrl, plates, cloned, descriptions.get(page.relativePath))
+  return page => withPlaced(page, adding, visuals)
 }

@@ -2,6 +2,7 @@ import { useElementSize, useMediaQuery } from '@vueuse/core'
 import { type PropType, type Ref, type VNode, computed, defineComponent, h, ref } from 'vue'
 
 import * as catalog        from '../../../lib/shared/catalog/catalog.ts'
+import * as svg            from '../../../lib/shared/drawing/svg.ts'
 import { CATALOG }         from '../../../lib/shared/catalog/schemas.ts'
 import { sites }           from '../../../lib/shared/gauges/map/stations.ts'
 import { Stack }           from '../../controls/stack.ts'
@@ -58,7 +59,8 @@ function arc(index: number): string {
   const step             = 360 / catalog.GAUGES
   const middle           = size / 2
   const [from, to]       = [index * step + gap / 2, (index + 1) * step - gap / 2].map(degrees => (degrees - 90) * Math.PI / 180) as [number, number]
-  return `M${middle + r * Math.cos(from)} ${middle + r * Math.sin(from)}A${r} ${r} 0 0 1 ${middle + r * Math.cos(to)} ${middle + r * Math.sin(to)}`
+  const at = (angle: number): string => `${svg.fmt(middle + r * Math.cos(angle))} ${svg.fmt(middle + r * Math.sin(angle))}`
+  return `M${at(from)}A${r} ${r} 0 0 1 ${at(to)}`
 }
 
 /**

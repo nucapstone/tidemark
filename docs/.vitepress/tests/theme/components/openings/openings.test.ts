@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
-import { type VueWrapper, mount }   from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
-import { nextTick }                 from 'vue'
+import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const site = vi.hoisted((): Site => ({ frontmatter: {}, sidebar: {} }))
+const site = vi.hoisted((): Site & { provenance?: typeof provenance } => ({ frontmatter: {}, sidebar: {} }))
 /**
  * The tables the Data pages set out, read where the mocked page and a plate
  * need one.
@@ -16,34 +15,39 @@ const { TABLES } = await import('../../../../lib/shared/data/holdings.ts')
  */
 vi.mock('vitepress', async original => ({
   ...await original<object>(),
+  dataSymbol : Symbol('data'),
   useData  : () => ({
     frontmatter : { value: site.frontmatter },
     page        : { value: { relativePath: TABLES.at(-1)!.page } },
-    theme       : { value: { sidebar: site.sidebar } }
+    theme       : { value: { provenance: site.provenance, sidebar: site.sidebar } }
   }),
   withBase : (path: string) => `/under${path}`
 }))
 
 import { SOURCES }                    from '../../../../lib/config/sources.ts'
-import { OPENINGS }                   from '../../../../lib/shared/site/content-schemas.ts'
+import { HERO, OPENINGS }             from '../../../../lib/shared/site/content-schemas.ts'
 import * as paint                     from '../../../../lib/shared/drawing/paint.ts'
 import { opening }                    from '../../../../theme/components/openings/openings.ts'
 import { THEMED }                     from '../../../common/drawing/drawn.ts'
 import { type Site, built, overview } from '../../../common/front/front.ts'
+import { built as provenance }        from '../../../common/sandbox/built.ts'
 import { test }                       from '../../../common/harness/mounting.ts'
 
-Object.assign(site, await built())
+Object.assign(site, await built(), { provenance })
 // The figure of a fresh clone reads the overview's own frontmatter, which the front page's lacks.
 Object.assign(site.frontmatter, overview)
 
 const drawn = (named: string): VueWrapper => mount({ render: () => opening(named, { of: TABLES[0]!.anchor }) })
+
+// The sandbox's cabinet reads the replay's results and each visual's page, which no server here serves.
+beforeEach(() => { vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 404 }))) })
 
 describe('a page that opens on a drawing', () => {
   // The graph loads its own chunk, so the page it opens is drawn once that import settles.
   test.each(OPENINGS)('draws %s', async named => {
     const opened = drawn(named)
     await vi.dynamicImportSettled()
-    await nextTick()
+    await flushPromises()
     expect(opened.element.childElementCount).toBeGreaterThan(0)
   })
 
@@ -68,6 +72,11 @@ describe('the two ways', () => {
   it('names who does the measuring on each side', () => {
     expect(ways.text()).toContain('A crew, when one can come')
     expect(ways.text()).toContain('A satellite, every 21 days')
+  })
+
+  it('stands as the front page’s own drawing, asking the question first, then setting the two ways side by side', () => {
+    expect([HERO, ways.element.firstElementChild?.className, [...ways.element.children[1]!.children].map(side => side.className)])
+      .toStrictEqual(['two-ways', 'tm-ask', ['tm-way tm-way-now', 'tm-way tm-way-asks']])
   })
 })
 

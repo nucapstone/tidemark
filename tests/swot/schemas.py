@@ -2209,3 +2209,12 @@ def test_a_scan_finds_the_window_the_whole_strided_read_finds(
     assert [pixels for _, pixels in asked] == [range(7, 8), range(0, 15, 4)]
     assert asked[0][0] == range(0, 900, 4)
     assert south or len(asked[1][0]) < len(asked[0][0]) / 4
+
+
+@mark.parametrize("variant", [Variant.BASIC, Variant.WINDWAVE])
+def test_a_file_no_tar_carries_seeds_nothing_from_a_named_release(variant: Variant):
+    """
+    Asserts that a fetch of a Level 2 file no release's tar carries seeds
+    nothing from a named release and asks `gh` for nothing.
+    """
+    assert Subset.over(variant=variant).restored("1.1.0") is None

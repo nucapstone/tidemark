@@ -139,7 +139,7 @@ function heads(): VNode[] {
     y      : -head.lift - head.reach / 2
   }
   return steps.WHERE.map(where => {
-    const left = -(head.gap + steps.NAMED[where].length * head.advance) / 2
+    const placed = PLAN.head(where)
     return h('g', {
       'class'     : 'tm-lanes-head',
       'data-lane' : where,
@@ -149,9 +149,9 @@ function heads(): VNode[] {
       h('path', {
         class     : ['tm-lanes-icon', `tm-lanes-${where}`],
         d         : LANED[where],
-        transform : `translate(${left + head.icon} ${-head.lift}) scale(${head.scale})`
+        transform : `translate(${placed.icon} ${-head.lift}) scale(${head.scale})`
       }),
-      h('text', { class: 'tm-lanes-name', x: left + head.gap }, steps.NAMED[where])
+      h('text', { class: 'tm-lanes-name', x: placed.name }, steps.NAMED[where])
     ])
   })
 }

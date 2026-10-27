@@ -1,0 +1,376 @@
+/* The sandbox's cabinet: the glass on top, where one visual stands live beneath what it reads, and
+   the drawers beneath, a ruled front for each part of the site with its name on a label holder, its
+   count, and a pull, each drawing out to a tray of what it holds, the one on the glass leaving its
+   place marked. The glass's rows and the drawers' fronts share one grid, so every word, chip, and
+   label holder stands in one first column and every value and count in the column beside it, at
+   one inset from the cabinet's edge. A narrow column stands each word over its value instead. */
+.tm-cabinet {
+  position              : relative;
+  display               : grid;
+  grid-template-columns : max-content minmax(0, 1fr) max-content;
+  column-gap            : var(--tm-space-16);
+  margin-top            : var(--tm-space-20);
+}
+
+.tm-cabinet :is(
+  .tm-cabinet-glass, .tm-cabinet-read, .tm-stack, .tm-stack-layer, .tm-stack-layer > div, .tm-cabinet-row,
+  .tm-cabinet-place, .tm-cabinet-drawers, .tm-cabinet-drawer, .tm-cabinet-front
+) {
+  display               : grid;
+  grid-column           : 1 / -1;
+  grid-template-columns : subgrid;
+}
+
+.tm-cabinet .tm-stack-layer { grid-area: 1 / 1 / auto / -1; }
+
+/* The glass: its rows set in from its edge as far as each drawer sets its front in, its name in the
+   display face, and the visual live at the column's whole width beneath, over the rule the drawers
+   stand under. */
+.tm-cabinet-glass {
+  row-gap        : var(--tm-space-16);
+  padding-bottom : var(--tm-space-20);
+  border-bottom  : var(--tm-stroke-2) solid var(--tm-muted-shown);
+}
+
+.tm-cabinet-read { padding-inline: calc(var(--tm-space-14) + var(--tm-stroke-1)); }
+
+.tm-cabinet-read .tm-stack-layer > div { row-gap: var(--tm-space-10); }
+
+.vp-doc .tm-cabinet-place {
+  align-items : baseline;
+  margin      : 0;
+  line-height : var(--tm-leading-1\.4);
+  color       : var(--tm-quiet);
+}
+
+.tm-cabinet-at {
+  color                : var(--tm-ink);
+  font-variant-numeric : tabular-nums;
+}
+
+.tm-cabinet-page {
+  color           : var(--tm-link);
+  text-decoration : none;
+
+  &:is(:hover, :focus-visible) {
+    text-decoration       : underline;
+    text-underline-offset : var(--tm-space-3);
+  }
+}
+
+.vp-doc h2.tm-cabinet-name {
+  grid-column : 2 / -1;
+  margin      : 0;
+  padding     : 0;
+  border      : 0;
+  font-size   : var(--tm-text-24);
+  line-height : var(--tm-leading-1\.25);
+}
+
+.vp-doc .tm-cabinet-row {
+  align-items : baseline;
+  margin      : 0;
+  line-height : var(--tm-leading-1\.55);
+}
+
+.tm-cabinet-word { color: var(--tm-quiet); }
+
+.tm-cabinet-values {
+  display     : flex;
+  flex-wrap   : wrap;
+  grid-column : 2 / -1;
+  align-items : baseline;
+  gap         : var(--tm-space-6) var(--tm-space-10);
+}
+
+/* A finding's sentence stands beside its chip, its lines held to one edge, or beneath the chip where
+   the row leaves it too little room. */
+.tm-cabinet-says {
+  flex      : 1 1 calc(10 * var(--tm-space-24));
+  font-size : var(--tm-text-15);
+  color     : var(--tm-ink);
+}
+
+.vp-doc a.tm-cabinet-commit {
+  font-family     : var(--vp-font-family-mono);
+  font-size       : var(--tm-text-13);
+  font-weight     : 500;
+  color           : var(--tm-link);
+  text-decoration : none;
+
+  &:is(:hover, :focus-visible) {
+    text-decoration       : underline;
+    text-underline-offset : var(--tm-space-3);
+  }
+}
+
+/* The mark each finding takes, its hue the finding's own: the gauge's celadon for the station
+   catalog, the datum's sand for the code alone, the reading's seacaller for a match, the ink for a
+   difference, and a dashed ring where no replay ran. */
+.tm-cabinet-mark {
+  flex         : none;
+  width        : var(--tm-text-15);
+  height       : var(--tm-text-15);
+  fill         : none;
+  stroke-width : calc(1.5 * var(--tm-stroke-1));
+}
+
+.tm-cabinet-mark-matched {
+  fill   : color-mix(in oklch, var(--tm-seacaller-shown) var(--tm-tint-band), transparent);
+  stroke : var(--tm-seacaller-shown);
+}
+
+.tm-cabinet-mark-differs { stroke: var(--tm-ink); }
+
+.tm-cabinet-mark-catalog {
+  fill   : color-mix(in oklch, var(--tm-celadon-shown) var(--tm-tint-band), transparent);
+  stroke : var(--tm-celadon-shown);
+}
+
+.tm-cabinet-mark-code {
+  fill   : color-mix(in oklch, var(--tm-cashmere-shown) var(--tm-tint-card), transparent);
+  stroke : var(--tm-cashmere-shown);
+}
+
+.tm-cabinet-mark-none { stroke: var(--tm-muted-shown); }
+
+.tm-cabinet-mark-dashed { stroke-dasharray: var(--tm-dash-gap); }
+
+/* A chip names a file in the mono face, after the mark the drawings set for its source in that
+   source's slot, a release in the line's small capitals, and a finding in them after the finding's
+   own mark. */
+.vp-doc .tm-chip {
+  display         : inline-flex;
+  align-items     : center;
+  gap             : var(--tm-space-4);
+  color           : var(--tm-ink);
+  line-height     : var(--tm-leading-1\.25);
+  text-decoration : none;
+  white-space     : nowrap;
+}
+
+.tm-chip-file {
+  font-family : var(--vp-font-family-mono);
+  font-size   : var(--tm-text-13);
+  font-weight : 500;
+}
+
+.tm-chip :is(.tm-chip-source, .tm-cabinet-mark) {
+  width  : var(--tm-text-12);
+  height : var(--tm-text-12);
+}
+
+/* The stage the visual draws on live: the visual on the glass fades out and the next fades in, the
+   stage holding its height between them. */
+.tm-cabinet-stage {
+  grid-column : 1 / -1;
+  min-width   : 0;
+  overflow-x  : clip;
+
+  > div > :first-child { margin-top: 0; }
+}
+
+.tm-cabinet-swap-enter-active { transition: opacity var(--tm-time-settle) var(--tm-sine); }
+
+.tm-cabinet-swap-leave-active { transition: opacity var(--tm-time-lead) var(--tm-sine); }
+
+.tm-cabinet-swap-enter-from,
+.tm-cabinet-swap-leave-to { opacity: 0; }
+
+/* The drawers, each a raised front under a hairline, its label holder framed in the muted ink on the
+   page's own ground, its count in the mono face, and a pull at its end, which sinks as the drawer
+   draws out to its tray. */
+.tm-cabinet-drawers {
+  row-gap    : var(--tm-space-8);
+  margin-top : var(--tm-space-16);
+}
+
+.tm-cabinet-drawer {
+  overflow      : hidden;
+  border        : var(--tm-hairline);
+  border-radius : var(--tm-radius-6);
+  background    : var(--tm-raised);
+}
+
+.tm-cabinet-front {
+  align-items : center;
+  margin      : 0;
+  padding     : var(--tm-space-10) var(--tm-space-14);
+  border      : 0;
+  background  : none;
+  color       : var(--tm-ink);
+  font        : inherit;
+  text-align  : left;
+  cursor      : pointer;
+
+  &:focus-visible {
+    border-radius  : var(--tm-radius-6);
+    outline        : var(--tm-stroke-2) solid var(--tm-link);
+    outline-offset : calc(-1 * var(--tm-stroke-2));
+  }
+}
+
+.tm-cabinet-label {
+  display       : inline-flex;
+  align-items   : center;
+  padding       : var(--tm-space-6) var(--tm-space-10);
+  border        : var(--tm-stroke-1) solid var(--tm-muted-shown);
+  border-radius : var(--tm-radius-3);
+  background    : var(--tm-page);
+  line-height   : var(--tm-leading-1\.25);
+}
+
+.tm-cabinet-count {
+  font-family          : var(--vp-font-family-mono);
+  font-size            : var(--tm-text-13);
+  font-weight          : 500;
+  color                : var(--tm-quiet);
+  font-variant-numeric : tabular-nums;
+  white-space          : nowrap;
+}
+
+.tm-cabinet-pull {
+  justify-self  : end;
+  width         : calc(2 * var(--tm-space-20));
+  height        : var(--tm-space-12);
+  border        : calc(1.5 * var(--tm-stroke-1)) solid var(--tm-muted-shown);
+  border-top    : 0;
+  border-radius : 0 0 var(--tm-radius-10) var(--tm-radius-10);
+  transition    : translate var(--tm-time-turn) var(--tm-sine), border-color var(--tm-time-hover) var(--tm-sine);
+
+  .tm-cabinet-front:hover &,
+  .tm-cabinet-out & { border-color: var(--tm-ink); }
+
+  .tm-cabinet-out & { translate: 0 var(--tm-space-3); }
+}
+
+/* The tray draws out to the height of what it holds, and the visuals inside arrive one after another
+   once it has begun to open, each a picture of the visual over its name. */
+.tm-cabinet-tray {
+  display            : grid;
+  grid-column        : 1 / -1;
+  grid-template-rows : 0fr;
+  transition         : grid-template-rows var(--tm-time-turn) var(--tm-sine);
+
+  .tm-cabinet-out & { grid-template-rows: 1fr; }
+}
+
+.tm-cabinet-inner {
+  display               : grid;
+  grid-template-columns : repeat(auto-fill, minmax(min(100%, calc(7 * var(--tm-space-24))), 1fr));
+  gap                   : var(--tm-space-12);
+  min-height            : 0;
+  overflow              : hidden;
+  padding               : 0 var(--tm-space-14);
+  border-top            : var(--tm-hairline);
+  background            : var(--tm-sunken);
+  transition            : padding var(--tm-time-turn) var(--tm-sine);
+
+  .tm-cabinet-out & { padding-block: var(--tm-space-14); }
+}
+
+.tm-cabinet-piece {
+  position         : relative;
+  display          : grid;
+  gap              : var(--tm-space-8);
+  align-content    : start;
+  margin           : 0;
+  padding          : var(--tm-space-6);
+  border           : var(--tm-hairline);
+  border-radius    : var(--tm-radius-4);
+  background       : var(--tm-page);
+  color            : var(--tm-ink);
+  font             : inherit;
+  text-align       : left;
+  cursor           : pointer;
+  --tm-cabinet-arrives : calc(0 * var(--tm-time-lead));
+  opacity              : 0;
+  translate            : 0 var(--tm-space-6);
+  transition           : opacity var(--tm-time-arrive) var(--tm-sine) var(--tm-cabinet-arrives),
+                         translate var(--tm-time-arrive) var(--tm-sine) var(--tm-cabinet-arrives),
+                         border-color var(--tm-time-hover) var(--tm-sine);
+
+  .tm-cabinet-out & {
+    --tm-cabinet-arrives : calc(var(--tm-time-lead) + var(--tm-at, 0) * var(--tm-time-stagger));
+    opacity              : 1;
+    translate            : 0 0;
+  }
+
+  &:hover { border-color: var(--tm-muted-shown); }
+
+  &:focus-visible {
+    outline        : var(--tm-stroke-2) solid var(--tm-link);
+    outline-offset : var(--tm-space-2);
+  }
+}
+
+/* A picture is the markup the visual's own page renders, scaled to the tray's width and held still. */
+.tm-cabinet-picture {
+  display       : block;
+  aspect-ratio  : 4 / 3;
+  overflow      : hidden;
+  border-radius : var(--tm-radius-2);
+  background    : var(--tm-raised);
+  transition    : opacity var(--tm-time-arrive) var(--tm-sine);
+
+  > * {
+    zoom           : var(--tm-picture-zoom, 1);
+    pointer-events : none;
+  }
+
+  .tm-cabinet-lifted & {
+    outline        : calc(1.5 * var(--tm-stroke-1)) dashed var(--tm-muted-shown);
+    outline-offset : calc(-1.5 * var(--tm-stroke-1));
+    background     : none;
+
+    > * { opacity: 0; }
+  }
+}
+
+.tm-cabinet-tag {
+  display     : flex;
+  align-items : flex-start;
+  gap         : var(--tm-space-6);
+  font-size   : var(--tm-text-14);
+  line-height : var(--tm-leading-1\.25);
+
+  .tm-cabinet-mark { margin-top: var(--tm-space-1); }
+}
+
+.tm-cabinet-away {
+  position   : absolute;
+  top        : calc(var(--tm-space-6) + var(--tm-space-8));
+  left       : 50%;
+  translate  : -50% 0;
+  color      : var(--tm-quiet);
+  opacity    : 0;
+  transition : opacity var(--tm-time-arrive) var(--tm-sine);
+
+  .tm-cabinet-lifted & { opacity: 1; }
+}
+
+.tm-cabinet-ghost {
+  position         : absolute;
+  z-index          : 8;
+  overflow         : hidden;
+  border-radius    : var(--tm-radius-4);
+  pointer-events   : none;
+  transform-origin : 0 0;
+}
+
+@media (width < 40rem) {
+  .tm-cabinet :is(.tm-cabinet-row, .tm-cabinet-place) { row-gap: var(--tm-space-2); }
+
+  .tm-cabinet-row > .tm-cabinet-word,
+  .vp-doc h2.tm-cabinet-name,
+  .tm-cabinet-values { grid-column: 1 / -1; }
+
+  /* The place's count and the link to its page share the first line, and where it stands takes the
+     next line whole, so the link leaves the narrow last column to the drawers' pulls. */
+  .tm-cabinet-page {
+    grid-area    : 1 / 2 / auto / -1;
+    justify-self : end;
+  }
+
+  .tm-cabinet-where { grid-area: 2 / 1 / auto / -1; }
+}

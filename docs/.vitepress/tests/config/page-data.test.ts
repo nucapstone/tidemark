@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { CLOSING_KEY }                      from '../../lib/config/openings.ts'
-import { pageData, withPageData }           from '../../lib/config/page-data.ts'
-import { sectionOpenings }                  from '../../lib/config/reading.ts'
-import { FOCUSES }                          from '../../lib/shared/drawing/paint.ts'
-import { CLONE_KEY, FRONT_KEY, type Front } from '../../lib/shared/site/content-schemas.ts'
-import { pagesDir }                         from '../../lib/shared/site/paths.ts'
-import { SECTIONS }                         from '../../lib/shared/site/registries.ts'
-import { cloned, plates }                   from '../common/front/front.ts'
-import { SIDEBAR }                          from '../common/site/sidebar.ts'
+import { pageData, withPageData } from '../../lib/config/page-data.ts'
+import { sectionOpenings }        from '../../lib/config/reading.ts'
+import { FOCUSES }                from '../../lib/shared/drawing/paint.ts'
+import * as content               from '../../lib/shared/site/content-schemas.ts'
+import { pagesDir }               from '../../lib/shared/site/paths.ts'
+import { SECTIONS }               from '../../lib/shared/site/registries.ts'
+import { cloned, plates }         from '../common/front/front.ts'
+import { built }                  from '../common/sandbox/built.ts'
+import { SIDEBAR }                from '../common/site/sidebar.ts'
+
+const { CLONE_KEY, CLOSING_KEY, FRONT_KEY, PLACED_KEY } = content
 
 /**
  * The opening paragraph of every page a section lists, under the file each is
@@ -19,7 +21,7 @@ const OPENINGS  = await sectionOpenings(SIDEBAR, pagesDir(import.meta.url))
  * The transform the configuration hands VitePress, built once from the site's
  * own pages.
  */
-const TRANSFORM = await pageData(import.meta.url, SIDEBAR, plates)
+const TRANSFORM = await pageData(import.meta.url, pagesDir(import.meta.url), SIDEBAR, built.visuals)
 
 const page = (relativePath: string, frontmatter: Record<string, unknown> = {}) =>
   ({ frontmatter, relativePath })
@@ -65,10 +67,12 @@ describe('what the configuration adds to a page', () => {
   it('never gives one page both a layout and a closing drawing', () => {
     expect(added('index.md')?.frontmatter?.[CLOSING_KEY]).toBeUndefined()
   })
+})
 
+describe('the transform the configuration hands VitePress', () => {
   it('hands VitePress a transform giving the front page each section’s plate', () => {
     const front = TRANSFORM(page('index.md'))?.frontmatter?.[FRONT_KEY]
-    expect(front).toMatchObject({ plates } satisfies Partial<Front>)
+    expect(front).toMatchObject({ plates } satisfies Partial<content.Front>)
   })
 
   it.each([
@@ -79,4 +83,11 @@ describe('what the configuration adds to a page', () => {
     ({ described, file }) => {
       expect(TRANSFORM(page(file))?.description).toBe(described)
     })
+
+  it('hands the sandbox page what the configuration adds to each page holding a visual its cabinet draws', () => {
+    const placed = TRANSFORM(page('reproduce/sandbox.md'))?.frontmatter?.[PLACED_KEY] as Record<string, unknown>
+    const pages  = [...new Set(built.visuals.filter(visual => visual.data.length > 0).map(visual => visual.page))]
+    expect([Object.keys(placed).toSorted(), (placed['index.md'] as Record<string, unknown>)[FRONT_KEY]])
+      .toStrictEqual([pages.toSorted(), TRANSFORM(page('index.md'))?.frontmatter?.[FRONT_KEY]])
+  })
 })

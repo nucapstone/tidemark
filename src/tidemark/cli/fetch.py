@@ -7,10 +7,10 @@ task runs `tidemark fetch gnss`, and the `data:fetch:swot` task runs
 passes and, for `l3`, AVISO's Level 3 passes.
 """
 
-from collections.abc    import Callable, Iterator
+from collections.abc    import Callable, Collection, Iterator
 from concurrent.futures import Future
 from contextlib         import suppress
-from cyclopts           import Parameter
+from cyclopts           import Group, Parameter
 from datetime           import timedelta
 from functools          import cache, partial
 from math               import ceil
@@ -41,6 +41,7 @@ from tidemark.pipeline.config    import Level, Variant
 from tidemark.storage.releases   import Pack, Seeded
 from tidemark.storage.store      import Source, Store
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
+from tidemark.swot.origins       import Origins
 from tidemark.swot.samples       import Samples
 from tidemark.swot.schemas       import Listing, Subset
 
@@ -49,6 +50,22 @@ ASKED_FROM = 1
 The gigabytes a fetch of SWOT passes comes to before it asks whether to go
 on.
 """
+
+type Released = Annotated[
+    str | None,
+    Parameter(
+        group = Group(
+            "Seeding",
+            help = "Seed from one named release alone, fetching nothing from a source."
+        ),
+        help = (
+            "The release to seed from, by its tag, such as `1.1.0`, or by a day "
+            "written as `2026-10-29` for the newest release the repository published "
+            "by the end of that day in UTC, which seeds everything its tars hold "
+            "that the store lacks and fetches nothing from any source."
+        )
+    )
+]
 
 
 def awaited[T](
@@ -201,7 +218,8 @@ def gauges(
                 "holds."
             )
         )
-    ] = False
+    ]                  = False,
+    release : Released = None
 ) -> int:
     """
     Fetches each gauge's water level series into `data/gauges/`, from its
@@ -246,6 +264,12 @@ def gauges(
     `sigma_meters`, the four `coops_` flags, and `verified`, which every
     other gauge leaves empty.
 
+    Under `--release`, it seeds each month every NOAA station lacks from
+    the tar of the NOAA stations that release carries and fetches nothing,
+    printing the seed's line, and exits 1 where the release carries no such
+    tar. The gauges the NERACOOS ERDDAP serves stay out of the seed, since
+    the request each is fetched with is read from the ERDDAP itself.
+
     Prints a ledger row for each gauge as its series lands, every gauge
     fetched from the ERDDAP ahead of every NOAA station, each in the
     order the gauges were named or the catalog lists them, naming how many
@@ -274,6 +298,12 @@ def gauges(
 
         ```bash
         mise run data:fetch:gauges -- --refresh
+        ```
+
+        Seed the NOAA stations from release 1.1.0 alone, fetching nothing:
+
+        ```bash
+        mise run data:fetch:gauges -- --release 1.1.0
         ```
     """
     shown   = screen()
@@ -305,15 +335,21 @@ def gauges(
         partition(lambda each: isinstance(each, CoopsSeries), series)
     )
 
-    if noaa and not refresh:
-        seeding(
+    if release is not None or (noaa and not refresh):
+        seeded = seeding(
             shown = shown,
             seed  = partial(
                 Pack.COOPS.seed,
-                lagging = lambda instant: [each for each in noaa if each.lags(instant)],
-                take = lambda chosen, staged: sum(each.seed(staged) for each in chosen)
+                lagging = lambda instant: [
+                    each for each in noaa if release is not None or each.lags(instant)
+                ],
+                named = release,
+                take  = lambda chosen, staged: sum(each.seed(staged) for each in chosen)
             )
         )
+
+    if release is not None:
+        return int(seeded is not None and seeded.why is not None)
 
     with Fetched.pool(len(series)) as gauge_requests:
         fetches = {
@@ -579,17 +615,52 @@ def level3(shown: Screen, threads: int | None) -> Iterator[Planned | Failure]:
     )
 
 
-def seeding(seed: Callable[[], Seeded | None], shown: Screen):
+def restored(
+    levels  : Collection[Level],
+    named   : str,
+    shown   : Screen,
+    variant : Variant | None
+) -> int:
+    """
+    Seeds each file of the levels `levels` names, the Level 2 files
+    `Subset.kept` names for `variant` and AVISO's Level 3 file, from the
+    tar of it the release `named` names holds, as `Parts.restored` sets
+    out, printing each seed's line, then checks the store holds every part
+    `parts.json` records, which `swot` runs under `--release`.
+
+    Returns:
+        The exit status, 1 where a recorded part is missing or differs,
+        after a failure line naming each such part, and 0 otherwise.
+    """
+    for subset in [
+        *(Subset.kept(variant=variant) if Level.L2 in levels else []),
+        *([AvisoSubset.over()] if Level.L3 in levels else [])
+    ]:
+        seeding(partial(subset.restored, named), shown)
+
+    if lacking := Origins.shipped().failures():
+        shown.errors.print(*lacking)
+        return 1
+
+    return 0
+
+
+def seeding(seed: Callable[[], Seeded | None], shown: Screen) -> Seeded | None:
     """
     Runs `seed` under a bar on `shown` with no count, printing the line
     naming what it seeded or why it seeded nothing wherever it read a
     release.
+
+    Returns:
+        What `seed` returned.
     """
     with shown.waiting("Seeding"):
         seeded = seed()
 
     if seeded is not None:
         shown.console.print(seeded)
+
+    return seeded
 
 
 def swot(
@@ -602,6 +673,7 @@ def swot(
             )
         )
     ],
+    release : Released = None,
     threads : Annotated[
         int | None,
         Parameter(
@@ -630,7 +702,7 @@ def swot(
                 "fetch run without a terminal needs once it comes to a gigabyte."
             )
         )
-    ] = False
+    ]                  = False
 ) -> int:
     """
     Fetches every SWOT pass within reach of a gauge in the station catalog
@@ -701,6 +773,12 @@ def swot(
 
     An answer of no at the prompt fetches nothing and exits 0.
 
+    Under `--release`, it lists nothing and fetches nothing, seeding every
+    part each file's tar in that release holds of a pass the store lacks,
+    printing each seed's line, and then prints a failure line and exits 1
+    for each part `parts.json` records that the store still lacks or holds
+    under another SHA-256, which is how a replay seeds a clone of a tag.
+
     Examples:
         Fetch every Level 2 pass within reach of a gauge and keep their
         samples:
@@ -736,6 +814,12 @@ def swot(
         ```bash
         mise run data:fetch:swot l2 l3 --yes
         ```
+
+        Seed both Level 2 files from release 1.1.0 alone, fetching nothing:
+
+        ```bash
+        mise run data:fetch:swot --release 1.1.0
+        ```
     """
     shown = screen()
     store = Store()
@@ -751,7 +835,16 @@ def swot(
         )
         return 1
 
-    named            = levels or (Level.L2,)
+    named = levels or (Level.L2,)
+
+    if release is not None:
+        return restored(
+            levels  = named,
+            named   = release,
+            shown   = shown,
+            variant = variant
+        )
+
     listings         = {Level.L2: partial(level2, variant=variant), Level.L3: level3}
     refused, planned = map(
         list,

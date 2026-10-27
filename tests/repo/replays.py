@@ -1,0 +1,387 @@
+"""
+Pins `Replay`, one replay of a release's data and site, covering where it
+keeps its clone, the checks it runs inside the clone and what it writes of
+them, the fetches it seeds the clone through, the release it compares the
+rebuild with, and the file-by-file comparison it writes beside the rebuild,
+with every command answered by `pytest-subprocess`, so no test reaches
+GitHub or clones anything.
+"""
+
+from common.releases   import viewed
+from json              import dumps, loads
+from pathlib           import Path
+from pytest            import CaptureFixture, MonkeyPatch, mark, param
+from pytest_subprocess import FakeProcess
+from shlex             import join
+from tarfile           import open as opened
+
+from tidemark.repo.clones      import Clone
+from tidemark.repo.replays     import Compared, Replay
+from tidemark.storage.releases import Pack, Release
+from tidemark.storage.store    import Store
+
+
+def site(root: Path, *, files: dict[str, bytes]) -> Path:
+    """
+    Writes each of `files` under `root` at its path below the site's root.
+
+    Returns:
+        `root`.
+    """
+    for name, data in files.items():
+        (root / name).parent.mkdir(exist_ok=True, parents=True)
+        (root / name).write_bytes(data)
+
+    return root
+
+
+def test_a_rebuild_compared_with_the_release_s_site_names_each_file_by_its_visuals(
+    tmp_path: Path
+):
+    """
+    Asserts that a comparison counts the files both sites hold alike, names
+    each file that differs beside each visual the rebuild's `visuals.json`
+    says it feeds, names each file one site holds alone, and leaves out the
+    hidden files the Pages artifact leaves out.
+    """
+    weighed = {
+        "calendar" : {"data": [], "files": ["methods/schedule.html"]},
+        "ring"     : {"data": [], "files": ["methods/schedule.html", "assets/map.js"]}
+    }
+    released = site(
+        files = {
+            ".nojekyll"             : b"",
+            "coverage.json"         : b"{}",
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"old"
+        },
+        root = tmp_path / "released"
+    )
+    rebuilt = site(
+        root  = tmp_path / "rebuilt",
+        files = {
+            "index.html"            : b"front",
+            "methods/schedule.html" : b"new",
+            "visuals.json"          : dumps(weighed).encode()
+        }
+    )
+
+    assert Compared.read(rebuilt=rebuilt, released=released).model_dump() == {
+        "same"   : 1,
+        "differ" : [{"file": "methods/schedule.html", "visuals": ["calendar", "ring"]}],
+        "rebuilt"  : ["visuals.json"],
+        "released" : ["coverage.json"]
+    }
+
+
+@mark.parametrize(
+    "tag, kept",
+    [param("1.1.0", "1.1.0", id="tag"), param(None, "working", id="working tree")]
+)
+@mark.usefixtures("data")
+def test_a_replay_keeps_its_clone_under_the_cache_one_per_tag(
+    kept : str,
+    tag  : str | None
+):
+    """
+    Asserts that a replay keeps its clone, the release's site, and what
+    it found under `.cache/replay/`, one directory per tag and one for the
+    working tree, and builds the rebuild inside the clone.
+    """
+    replay = Replay(tag=tag)
+    within = Store.repository() / ".cache" / "replay" / kept
+
+    assert (replay.directory, replay.clone.path, replay.rebuilt, replay.released) == (
+        within,
+        within / "repo",
+        within / "repo" / "docs" / ".vitepress" / "dist",
+        within / "released"
+    )
+
+
+@mark.parametrize("tag", ["1.1.0", ""], ids=["tag", "working tree"])
+def test_each_step_reads_the_replay_its_task_set_off_the_environment(
+    monkeypatch : MonkeyPatch,
+    tag         : str
+):
+    """
+    Asserts that a step reads the tag the task set in `REPLAYED_TAG`, and
+    the working tree where the task set it empty.
+    """
+    monkeypatch.setenv("REPLAYED_TAG", tag)
+
+    assert Replay.from_environment().tag == (tag or None)
+
+
+@mark.usefixtures("data")
+def test_a_replay_runs_every_check_and_writes_what_each_found(fp: FakeProcess):
+    """
+    Asserts that a replay runs every check inside the clone, one after
+    another whatever each finds, and writes beside the clone whether each
+    passed and every line it printed.
+    """
+    replay = Replay(tag="1.1.0")
+    replay.directory.mkdir(parents=True)
+
+    for name, command in Replay.checks.items():
+        fp.register(
+            list(command),
+            returncode = int(name == "schedule"),
+            stdout     = "looks holds 3309 rows\n\n" if name == "schedule" else ""
+        )
+
+    # The file is read only once the checks have written it.
+    checked = replay.check()  # prose: ignore[inlinable-bindings]
+    written = loads((replay.directory / "checks.json").read_text(encoding="utf-8"))
+
+    assert {name: each.passed for name, each in checked.items()} == {
+        "excerpt"   : True,
+        "render"    : True,
+        "schedule"  : False,
+        "snapshots" : True
+    }
+    assert written["schedule"] == {
+        "command" : join(Replay.checks["schedule"]),
+        "passed"  : False,
+        "lines"   : ["looks holds 3309 rows"]
+    }
+
+
+@mark.parametrize(
+    "tag, failing, fetched",
+    [
+        param("1.1.0", None, ["swot", "gauges"], id="seeded"),
+        param("1.1.0", "swot", ["swot"], id="swot failing"),
+        param(None, None, [], id="working tree")
+    ]
+)
+@mark.usefixtures("data")
+def test_a_replay_seeds_its_clone_through_the_tag_s_own_fetches(
+    failing : str | None,
+    fetched : list[str],
+    fp      : FakeProcess,
+    tag     : str | None
+):
+    """
+    Asserts that a replay of a tag seeds its clone through the tag's own
+    fetches under `--release`, stopping at the first that fails with its
+    status, and that a replay of the working tree seeds nothing.
+    """
+    for source in ("swot", "gauges"):
+        fp.register(
+            ["mise", "run", f"data:fetch:{source}", "--", "--release", fp.any()],
+            returncode = 3 * (source == failing)
+        )
+
+    status = Replay(tag=tag).seed()
+
+    assert (status, [call[2].removeprefix("data:fetch:") for call in fp.calls]) == (
+        3 * (failing is not None),
+        fetched
+    )
+
+
+@mark.usefixtures("data")
+def test_a_replay_writes_what_it_found_beside_the_rebuild(fp: FakeProcess):
+    """
+    Asserts that a replay compares the rebuild with the release's site it
+    already unpacked and writes beside the rebuild the tag, the commit the
+    clone holds, the release, each check, and the comparison.
+    """
+    replay = Replay(tag="1.1.0")
+    site(replay.released, files={"index.html": b"front"})
+    site(replay.rebuilt, files={"index.html": b"front", "visuals.json": b"{}"})
+    (replay.directory / "checks.json").write_text("{}", encoding="utf-8")
+    fp.register(
+        ["git", "-C", str(replay.clone.path), "rev-parse", "HEAD"],
+        stdout = "abc123\n"
+    )
+
+    replay.compare()
+
+    assert loads(replay.found.read_text(encoding="utf-8")) == {
+        "commit"   : "abc123",
+        "release"  : "1.1.0",
+        "tag"      : "1.1.0",
+        "checks"   : {},
+        "compared" : {
+            "same"     : 1,
+            "differ"   : [],
+            "rebuilt"  : ["visuals.json"],
+            "released" : []
+        }
+    }
+
+
+@mark.parametrize(
+    "carrying, compared",
+    [param(True, "0.5.0", id="carried"), param(False, None, id="none carried")]
+)
+def test_the_working_tree_is_compared_with_the_newest_release_carrying_a_site(
+    carrying : bool,
+    compared : str | None,
+    fp       : FakeProcess,
+    tmp_path : Path
+):
+    """
+    Asserts that a replay of the working tree compares its rebuild with the
+    newest published release carrying a site, and with none where no release
+    does.
+    """
+    tar = tmp_path / Pack.COOPS.asset
+    tar.write_bytes(b"tar")
+    (tmp_path / Release.site).write_bytes(b"site")
+    fp.register(
+        ["gh", "release", "list", fp.any()],
+        stdout = dumps(
+            [
+                {"publishedAt": "2026-10-28T05:00:00Z", "tagName": "0.6.0"},
+                {"publishedAt": "2026-10-21T05:00:00Z", "tagName": "0.5.0"}
+            ]
+        )
+    )
+    fp.register(
+        ["gh", "release", "view", "0.6.0", fp.any()],
+        stdout = viewed({Pack.COOPS: [tar]}, days=1, tag="0.6.0")
+    )
+    fp.register(
+        ["gh", "release", "view", "0.5.0", fp.any()],
+        stdout = viewed(
+            {Pack.COOPS: [tar, *([tmp_path / Release.site] if carrying else [])]},
+            days = 8,
+            tag  = "0.5.0"
+        )
+    )
+
+    assert (Replay(tag=None).compared_with, Replay(tag="1.1.0").compared_with) == (
+        compared, "1.1.0"
+    )
+
+
+@mark.usefixtures("data")
+def test_a_replay_of_the_working_tree_reads_the_local_store_through_links(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a replay of the working tree links each entry of the local
+    store into its clone's `data/`, leaving each file the clone tracks there
+    in place, and installs the clone's toolchain and packages offline.
+    """
+    replay = Replay(tag=None)
+    store  = Store()
+    (store.root / "swot").mkdir()
+    (store.root / ".gitkeep").write_text("", encoding="utf-8")
+    (replay.clone.path / "data").mkdir(parents=True)
+    (replay.clone.path / "data" / ".gitkeep").write_text("kept", encoding="utf-8")
+    monkeypatch.setattr(
+        Clone,
+        "checkout",
+        classmethod(lambda cls, path: cls(path=path))
+    )
+    monkeypatch.setattr(Clone, "shared", lambda clone, *caches: None)
+    fp.register(["mise", fp.any()], occurrences=3)
+
+    replay.prepare()
+
+    linked = replay.clone.path / "data" / "swot"
+    assert (
+        linked.is_symlink(),
+        linked.resolve(),
+        (replay.clone.path / "data" / ".gitkeep").read_text()
+    ) == (
+        True,
+        (store.root / "swot").resolve(),
+        "kept"
+    )
+    assert [call[:3] for call in fp.calls] == [
+        ["mise", "install", "--quiet"],
+        ["mise", "x", "--"],
+        ["mise", "run", "site:install"]
+    ]
+
+
+@mark.usefixtures("data")
+def test_a_replay_unpacks_the_release_s_site_once_before_comparing(
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a replay with no release's site unpacked beside its clone
+    takes the release's `site.tar` from the download cache and unpacks it
+    through tar's `data` filter before comparing the rebuild with it.
+    """
+    replay = Replay(tag="1.1.0")
+    built  = site(tmp_path / "built", files={"index.html": b"front"})
+    tar    = tmp_path / Release.site
+    site(replay.rebuilt, files={"index.html": b"front", "visuals.json": b"{}"})
+    replay.results.write_text("{}", encoding="utf-8")
+
+    with opened(tar, "w") as packed:
+        packed.add(built / "index.html", arcname="index.html")
+
+    monkeypatch.setattr(
+        Release,
+        "tagged",
+        classmethod(
+            lambda cls, tag: cls(
+                assets      = [],
+                publishedAt = "2026-10-29T00:00:00Z",
+                tagName     = tag
+            )
+        )
+    )
+    monkeypatch.setattr(Release, "downloaded", lambda release, names: iter([tar]))
+    fp.register(
+        ["git", "-C", fp.any(max=1, min=1), "rev-parse", "HEAD"],
+        stdout = "abc123\n"
+    )
+
+    assert (
+        replay.compare().same,
+        (replay.released / "index.html").read_bytes()
+    ) == (1, b"front")
+
+
+@mark.parametrize("stopped", [False, True], ids=["served", "stopped"])
+@mark.usefixtures("data")
+def test_a_replay_serves_the_release_s_site_beside_the_rebuild(
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch,
+    stopped     : bool
+):
+    """
+    Asserts that a replay serves the release's site and the rebuild through
+    the clone's own `vite preview` on each of its ports, prints where each
+    stands, and stops both where the reader interrupts it.
+    """
+    started = []
+
+    class Served:
+        """
+        Stands in for one server, interrupted where the case says so.
+        """
+
+        def __init__(self, argv: list[str], **kwargs: object):
+            started.append(argv)
+            self.stopped = False
+
+        def terminate(self):
+            self.stopped = True
+
+        def wait(self):
+
+            if stopped:
+                raise KeyboardInterrupt
+
+    monkeypatch.setattr("tidemark.repo.replays.Popen", Served)
+    addresses = Replay(tag="1.1.0").serve()
+
+    assert addresses == [f"http://127.0.0.1:{port}/" for port in Replay.ports]
+    assert [argv[argv.index("--port") + 1] for argv in started] == [str(
+        port
+    ) for port in Replay.ports]
+    assert capsys.readouterr().out == (
+        f"The release's site at {addresses[0]}, the rebuild at {addresses[1]}\n"
+    )

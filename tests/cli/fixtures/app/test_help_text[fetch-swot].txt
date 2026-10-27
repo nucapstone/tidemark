@@ -61,7 +61,13 @@ the pass schedule from them, and prints a failure line and exits 1 when:
  • A Level 3 pass has to be fetched and no AVISO+ login is saved                
  • A pass fails to fetch, after the table takes the samples of the rest         
 
-An answer of no at the prompt fetches nothing and exits 0.
+An answer of no at the prompt fetches nothing and exits 0.                      
+
+Under --release, it lists nothing and fetches nothing, seeding every part each  
+file's tar in that release holds of a pass the store lacks, printing each seed's
+line, and then prints a failure line and exits 1 for each part parts.json       
+records that the store still lacks or holds under another SHA-256, which is how 
+a replay seeds a clone of a tag.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
 │ LEVELS  The levels to fetch, l2 for PO.DAAC's Level 2 product and l3 for     │
@@ -79,4 +85,13 @@ An answer of no at the prompt fetches nothing and exits 0.
 │ --yes             Fetch without asking first, however large the fetch, which │
 │                   a fetch run without a terminal needs once it comes to a    │
 │                   gigabyte. [default: False]                                 │
+╰──────────────────────────────────────────────────────────────────────────────╯
+╭─ Seeding ────────────────────────────────────────────────────────────────────╮
+│ Seed from one named release alone, fetching nothing from a source.           │
+│                                                                              │
+│ --release STR  The release to seed from, by its tag, such as 1.1.0, or by a  │
+│                day written as 2026-10-29 for the newest release the          │
+│                repository published by the end of that day in UTC, which     │
+│                seeds everything its tars hold that the store lacks and       │
+│                fetches nothing from any source.                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯

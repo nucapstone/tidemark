@@ -60,7 +60,8 @@ describe('the site configuration', () => {
       '@tailwindcss/vite:generate:serve',
       '@tailwindcss/vite:generate:build',
       'tidemark-legacy-layer',
-      'tidemark-stylesheets'
+      'tidemark-stylesheets',
+      'tidemark-weighing'
     ])
   })
 

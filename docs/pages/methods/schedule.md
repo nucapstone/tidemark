@@ -171,7 +171,7 @@ The nadir tracks of passes 313 and 548 both run within 10 km of every one of the
 
 ## The Tables It Ships
 
-The package ships the pass schedule under `src/tidemark/swot/`, one Parquet file for each table, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes each table's section below from the schema the schedule checks it against, the sentence beneath its heading from the schema's docstring.
+The package ships the pass schedule under `src/tidemark/swot/`, one Parquet file for each table, and [`mise run docs:render`](../reproduce/tasks.md#docs) writes each table's section below from the schema the schedule checks it against, the sentence beneath its heading from the schema's docstring. Beside the tables, `parts.json` records each SWOT part a rebuild read the nadir tracks of, by its name and its SHA-256, and [`mise run data:schedule -- --check`](../reproduce/tasks.md#data) rebuilds the tables from exactly those parts, naming any part the store lacks before it computes anything, so a store holding later passes still checks the schedule the package ships.
 
 <!-- tidemark-tables-schedule -->
 
