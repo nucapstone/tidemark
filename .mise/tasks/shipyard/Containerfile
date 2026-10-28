@@ -1,0 +1,17 @@
+# `shipyard:serve` builds this on `SHIPYARD_IMAGE`, the runner image `.mise/config.toml` pins by digest
+ARG SHIPYARD_IMAGE
+FROM ${SHIPYARD_IMAGE}
+
+# build-essential: `cc`, which uv compiles `tree-sitter` with, since it publishes no wheel for Python 3.15
+# xz-utils: `xz`, which GitHub's `ubuntu-26.04` image carries
+# zstd: `zstd`, which `actions/cache` compresses with where it is installed and names in each entry's version, so a job reads the Bun cache `🌊 Warm` saved on GitHub's image
+USER root
+RUN apt-get update && apt-get install --no-install-recommends --yes build-essential xz-utils zstd
+
+# gh: `gh`, which `gha:cut` and `gha:prune` call as GitHub's `ubuntu-26.04` image carries it, from the apt repository GitHub publishes it through, since Ubuntu 24.04's own predates `gh api --slurp`
+RUN mkdir --parents --mode=755 /etc/apt/keyrings \
+ && curl --fail --location --silent --show-error --output /etc/apt/keyrings/githubcli-archive-keyring.gpg https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+ && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+ && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
+ && apt-get update && apt-get install --no-install-recommends --yes gh
+USER runner

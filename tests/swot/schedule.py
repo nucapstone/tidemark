@@ -6,23 +6,20 @@ regions carry, and the half swaths of the passes that cover a gauge.
 """
 
 from common.clones import RecordedRun
-from io            import StringIO
 from math          import pi, radians
 from numpy         import array
 from polars        import col, concat, lit, read_parquet, when
 from pydantic      import ValidationError
-from pytest        import MonkeyPatch, approx, fixture, mark, param, raises
-from rich.console  import Console
+from pytest        import approx, fixture, mark, param, raises
 
-from tidemark.docs.outputs      import Bullets
-from tidemark.gauges.catalog    import Catalog
-from tidemark.gauges.frames     import KEY
-from tidemark.geodesy.sphere    import Position
-from tidemark.identity.terminal import Screen
-from tidemark.pipeline.graph    import Graph
-from tidemark.swot.frames       import Half
-from tidemark.swot.schedule     import Schedule
-from tidemark.swot.schemas      import Reach
+from tidemark.docs.outputs   import Bullets
+from tidemark.gauges.catalog import Catalog
+from tidemark.gauges.frames  import KEY
+from tidemark.geodesy.sphere import Position
+from tidemark.pipeline.graph import Graph
+from tidemark.swot.frames    import Half
+from tidemark.swot.schedule  import Schedule
+from tidemark.swot.schemas   import Reach
 
 
 def cells(name: str, table: str) -> list[str]:
@@ -157,35 +154,30 @@ def test_a_schedule_computed_over_no_fetched_pass_holds_no_look():
     assert not computed.counts.is_empty()
 
 
-def test_a_schedule_computes_through_the_progress_hook_it_is_handed(
-    monkeypatch: MonkeyPatch
-):
+def test_a_schedule_computes_through_the_graph_it_is_handed():
     """
-    Asserts that a schedule computed with a progress hook hands the graph it
-    computes through that hook, so the command's bar counts its nodes.
+    Asserts that a schedule computed through a graph asks that graph for
+    each table, so the command's bar counts the nodes of the graph it hands
+    over and its ledger counts the steps that graph computed.
     """
     shipped = Schedule.shipped()
-    handed  = []
+    asked   = []
 
-    class Recording(Graph):
+    class Answering(Graph):
         """
-        Records the progress hook each graph is built with and answers each
-        table from the shipped schedule.
+        Records each table asked for and answers it from the shipped
+        schedule.
         """
 
         def compute(self, *wanted: str) -> dict[str, object]:
             """
             Answers each wanted table from the shipped schedule.
             """
-            handed.append(self.progress)
+            asked.extend(wanted)
             return {table: getattr(shipped, table) for table in wanted}
 
-    monkeypatch.setattr("tidemark.swot.schedule.Graph", Recording)
-
-    with Screen(console=Console(file=StringIO()), errors=Console()).computing() as hook:
-        assert Schedule.computed(progress=hook).looks.equals(shipped.looks)
-
-    assert handed == [hook]
+    assert Schedule.computed(Answering.over()).looks.equals(shipped.looks)
+    assert asked == list(Schedule.model_fields)
 
 
 @mark.parametrize("table", Schedule.model_fields)

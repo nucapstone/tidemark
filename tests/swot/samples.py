@@ -19,7 +19,7 @@ from unittest.mock      import MagicMock
 
 from tidemark.gauges.catalog  import Catalog
 from tidemark.pipeline.config import Level, Quality, Variant
-from tidemark.storage.store   import Fingerprint, Source, Store
+from tidemark.storage.store   import Fingerprint, Snapshot, Source, Store
 from tidemark.swot            import samples
 from tidemark.swot.aviso      import AvisoSubset
 from tidemark.swot.frames     import SampleSchema
@@ -344,8 +344,8 @@ def test_the_table_is_read_through_one_scan_of_every_file(
     table       : Samples
 ):
     """
-    Asserts that reading the samples near the gauges scans every file of the
-    folder at once.
+    Asserts that reading the samples near the gauges scans every file it is
+    given at once.
     """
     for granule in granules[:2]:
         parted(granule, subset)
@@ -353,12 +353,9 @@ def test_the_table_is_read_through_one_scan_of_every_file(
     table.update(cores)
     scanned = MagicMock(wraps=scan_parquet)
     monkeypatch.setattr(samples, "scan_parquet", scanned)
-    near = table.near(50_000, Catalog.shipped().stations).collect()
+    near = table.near(50_000, Catalog.shipped().stations, table.tables).collect()
 
-    scanned.assert_called_once_with(
-        Samples.folder() / "*.parquet",
-        schema = SampleSchema.empty().schema
-    )
+    scanned.assert_called_once_with(table.tables, schema=SampleSchema.empty().schema)
     assert near["level"].unique().to_list() == [Level.L2]
 
 
@@ -375,6 +372,29 @@ def test_a_footer_reads_the_rows_and_the_digests_a_file_records(tmp_path: Path):
     assert footer.records({"part": "1a"})
     assert not footer.records({"part": "1b"})
     assert not footer.records({"expert": "", "part": "1a"})
+
+
+@mark.usefixtures("archive")
+def test_a_snapshot_of_the_folder_lists_every_samples_file(
+    cores    : ThreadPoolExecutor,
+    granules : list[Granule],
+    subset   : Subset,
+    table    : Samples
+):
+    """
+    Asserts that the folder's files are its `manifest.json` and the samples
+    file of each part, and that a snapshot of the folder lists each samples
+    file beside the manifest `update` recorded.
+    """
+    for granule in granules[:2]:
+        parted(granule, subset)
+
+    table.update(cores)
+    snapshot = Snapshot.of(table)
+
+    assert table.files == [Store.manifest(Samples.folder()), *table.tables]
+    assert snapshot.paths == table.tables
+    assert snapshot.fingerprint.manifest == table.sampling.manifest
 
 
 @mark.parametrize("held", [b"", b"PAR1"], ids=["empty", "cut short"])

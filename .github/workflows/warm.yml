@@ -21,7 +21,7 @@ concurrency:
 jobs:
   sweep:
     name            : 🦪 Sweep
-    runs-on         : &ubuntu ubuntu-26.04
+    runs-on         : &runner ${{ vars.SHIPYARD == 'true' && 'shipyard' || 'ubuntu-26.04' }}
     timeout-minutes : &timeout 15
 
     steps:
@@ -39,7 +39,7 @@ jobs:
 
   kits:
     name            : ${{ matrix.name }}
-    runs-on         : *ubuntu
+    runs-on         : *runner
     timeout-minutes : *timeout
 
     strategy:
@@ -65,7 +65,7 @@ jobs:
     name            : 🧹 Prune
     needs           : [kits, sweep]
     permissions     : { actions: write, contents: read }
-    runs-on         : *ubuntu
+    runs-on         : *runner
     timeout-minutes : *timeout
 
     steps:
@@ -80,7 +80,7 @@ jobs:
     name            : ⚓ All Clear
     if              : always()
     needs           : [kits, prune, sweep]
-    runs-on         : *ubuntu
+    runs-on         : *runner
     timeout-minutes : *timeout
 
     steps:

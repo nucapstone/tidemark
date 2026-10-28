@@ -402,9 +402,11 @@ Each worktree is the repository:
 │                                 rulesets), beside task_io.py, holding the input and output the
 │                                 GitHub tasks share), lock/ (check · lift · sync), py/ (collect ·
 │                                 cover · format · lint · test), repo/ (audit · bump · tally ·
-│                                 verify), site/ (build · cover · draw · install · linkcheck · lint
-│                                 · present · proof · scour · serve · test · typecheck · weigh),
-│                                 workspace/ (link)
+│                                 verify), shipyard/ (install · retire · serve · uninstall,
+│                                 beside the Containerfile serve builds its image from), site/
+│                                 (build · cover · draw · install · linkcheck · lint · present ·
+│                                 proof · scour · serve · test · typecheck · weigh), workspace/
+│                                 (link)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -501,8 +503,10 @@ Each worktree is the repository:
 │                                 fixtures/ beside it
 └── .cache/                       Every tool's cache, gitignored: pytest, coverage for both suites,
                                   prose, pycache, hatch, the hooks' advisory ledger, bun, vitepress,
-                                  vite and the talks it builds under presentations/, vitest, and
-                                  stylelint, the lint baseline the base commit holds
+                                  vite and the talks it builds under presentations/, vitest, the
+                                  settings the shipyard's podman machine is created under and the
+                                  log its launchd agent writes in shipyard/, and stylelint, the
+                                  lint baseline the base commit holds
 ```
 
 ---
@@ -582,6 +586,10 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `gha:sync:labels`, `gha:sync:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |
 | | `hooks:sweep` | Clears the scratch one issue's sessions left under `/tmp` whatever its age, keeping an entry still in use or one a spec under the parent-level `docs/unfiled/` names, declared inline in `.mise/config.toml` and run by `/cleanup` once the issue's pull request merges |
+| | `shipyard:install` | Installs the tools `shipyard:serve` pins on macOS, runs the `shipyard:` checks in `mise doctor project`, then registers `mise run shipyard:serve` from the checkout as the machine's login service, a launchd agent on macOS and a systemd user unit on Linux and WSL 2, which starts it now, with each session, and again a minute after it fails, per `.github/CONTRIBUTING.md` → The Shipyard |
+| | `shipyard:retire` | Asks first, then removes the login service `shipyard:install` registered from the checkout, deletes the repository variable `SHIPYARD`, and asks GitHub to remove every runner named `shipyard-` the repository still registers, naming each one GitHub refused to remove, such as a runner still running a job, and is run before the repository turns public, per `.github/CONTRIBUTING.md` → The Shipyard |
+| | `shipyard:serve` | Polls the repository every 15 seconds and mints a just-in-time runner for each job of any workflow queued for the shipyard, as many at once as one push queues jobs, or as `-- --runners` or `SHIPYARD_RUNNERS` names, each runner taking one job in a fresh Podman container of the image it builds from `.mise/tasks/shipyard/Containerfile` on the runner image `SHIPYARD_IMAGE` pins by digest, holding nothing of the machine's but its share of the CPUs. The containers together take every CPU of the host's but two and half its memory, inside a podman machine named `shipyard` it creates or reshapes on macOS, running only while a job routed to the shipyard is queued or running, and a pod named `shipyard` it creates on the distro's own engine on Linux and WSL 2. A stop by `SIGINT`, `SIGTERM`, or `SIGHUP` removes every runner and container it started, and each poll removes every offline, idle `shipyard-` runner two polls in a row list and every runner it minted that waits past the queue. It refuses to start until the `shipyard:` checks in `mise doctor project` pass or while another serve runs on the machine, mints no runner while `SHIPYARD` reads other than `true`, and stops once the repository reads as public |
+| | `shipyard:uninstall` | Removes the login service `shipyard:install` registered from the checkout, which stops the serve it started |
 | | `workspace:link` | Links this checkout's `agents`, `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them, and stops with a message when the checkout it runs in sits in no `worktrees` directory or a real file or directory already sits where a link belongs |
 
 Every task under `gha/`, the GitHub-side plumbing and the lint over the workflows alike, takes no alias and surfaces only as `mise run gha:<name>`, each name a verb, with a registry sync naming its registry after the verb, as `gha:sync:labels` does. The tasks under `.mise/tasks/data/` take no alias either, and neither does `workspace:link`, since a full name such as `mise run data:clean` says what the task acts on, and a `site` task takes one only where the word names nothing else, per `.claude/docs/taxonomy.md` → Mise Tasks. After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.

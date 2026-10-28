@@ -188,6 +188,6 @@ describe('a run the line starts', () => {
     expect(line.ran()).not.toBe('1')
     await line.key('Enter')
     expect(line.stages()).toMatchObject({ catalog: 'now', tracks: 'due' })
-    expect(analysis.runOf(analysis.laid(), 'tracks')).toStrictEqual(['catalog', 'tracks'])
+    expect(analysis.runOf(analysis.laid(), 'tracks')).toStrictEqual(['catalog', 'parts', 'tracks'])
   })
 })
