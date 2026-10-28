@@ -119,9 +119,18 @@
                 [
                     {"text": "│ ", "styles": []},
                     {"text": "             ", "styles": ["cyan"]},
+                    {"text": "result, beside ", "styles": []},
+                    {"text": "computed", "styles": ["bold", "cyan", "on-black"]},
+                    {"text": " where the most recent run computed it   │", "styles": []}
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {"text": "and ", "styles": []},
+                    {"text": "kept", "styles": ["bold", "cyan", "on-black"]},
                     {
                         "text"   :
-                            "result, and the steps the most recent run computed.             │",
+                            " where that run left it as kept.                        │",
                         "styles" : []
                     }
                 ],
@@ -469,7 +478,25 @@
                     {"text": "data:browse", "styles": ["bold", "cyan", "on-black"]},
                     {
                         "text"   :
-                            " opens.                                              │",
+                            " opens. A step is read back from the cache wherever  │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "its code, the data it reads, and the settings read as they did  │",
+                        "styles" : []
+                    }
+                ],
+                [
+                    {"text": "│ ", "styles": []},
+                    {"text": "             ", "styles": ["cyan"]},
+                    {
+                        "text"   :
+                            "when a run computed it.                                         │",
                         "styles" : []
                     }
                 ],

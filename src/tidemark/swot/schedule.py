@@ -29,8 +29,7 @@ from tidemark.docs.outputs      import Bullets, Table
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.frames     import KEY, StationSchema, TableSchema
 from tidemark.geodesy.sphere    import Position
-from tidemark.identity.terminal import Computing, Item, Sheet, Unit
-from tidemark.pipeline.config   import PipelineConfig
+from tidemark.identity.terminal import Item, Sheet, Unit
 from tidemark.pipeline.graph    import Graph
 from tidemark.swot.frames       import CountFrame, CycleFrame, DistanceFrame, GroundTrackFrame, Half, LookFrame
 from tidemark.swot.schemas      import Reach
@@ -203,18 +202,14 @@ class Schedule(BaseModel, extra="forbid"):
         ]
 
     @classmethod
-    def computed(
-        cls,
-        config   : PipelineConfig | None = None,
-        progress : Computing | None      = None
-    ) -> Self:
+    def computed(cls, graph: Graph | None = None) -> Self:
         """
-        Computes every table from the passes the fetch kept, through the
-        analysis graph over `config`, or over the default each setting
-        declares, counting each node on the bar `progress` moves where it
-        is given.
+        Computes every table from the passes the fetch kept, through
+        `graph`, or through the analysis graph over the default each setting
+        declares, reading back each table the graph's cache keeps under the
+        same key.
         """
-        return cls(**Graph.over(config, progress=progress).compute(*cls.model_fields))
+        return cls(**(graph or Graph.over()).compute(*cls.model_fields))
 
     @classmethod
     def destination(cls, table: str) -> Path:
