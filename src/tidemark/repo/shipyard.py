@@ -1627,8 +1627,10 @@ class Fleet(BaseModel, extra="forbid", use_attribute_docstrings=True):
         """
         async for attempt in AsyncRetrying(
             before_sleep = self.refused,
-            retry        = retry_if_not_exception_type(Unready),
-            wait         = wait_full_jitter(
+            retry        =
+                retry_if_exception_type(Exception)
+                & retry_if_not_exception_type(Unready),
+            wait = wait_full_jitter(
                 max        = timedelta(minutes=5),
                 multiplier = self.shipyard.interval.total_seconds()
             )
