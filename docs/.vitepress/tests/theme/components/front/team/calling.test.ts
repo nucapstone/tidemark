@@ -8,11 +8,6 @@ import { Calling }           from '../../../../../theme/components/front/team/ca
 import { after, test }       from '../../../../common/harness/mounting.ts'
 
 /**
- * A handler a record of handlers carries, called with `event`.
- */
-type Handler = (event?: Event) => void
-
-/**
  * How long a trio takes to come out before a pointer resting on one of its
  * parties can hold it.
  */
@@ -61,7 +56,7 @@ const reaching = <Sent extends Event>(event: Sent, fields: Record<string, unknow
  * Calls the handler `name` from `record` with `event`.
  */
 const sent = (record: Record<string, unknown>, name: string, event?: Event): void => {
-  (record[name] as Handler)(event)
+  (record[name] as (sent?: Event) => void)(event)
 }
 
 /**
@@ -85,13 +80,14 @@ describe('the roll call’s columns', () => {
       .toStrictEqual(['authors', 'true'])
   })
 
-  test('opens nothing for a mouse crossing a column, or for a finger touching it', async () => {
+  test('opens and lights nothing for a mouse crossing a column, or for a finger touching one', async () => {
     const calling = called()
     pointer(calling.opener('authors'), 'onPointerenter')
     pointer(calling.opener('authors'), 'onPointerleave')
     pointer(calling.opener('partners'), 'onPointerenter', 'touch')
+    pointer(calling.call(0), 'onPointerenter', 'touch')
     await after(PAUSES.side)
-    expect(calling.open.value).toBe('rest')
+    expect([calling.open.value, calling.lit.value]).toStrictEqual(['rest', null])
   })
 
   test.for(['onClick', 'onFocus'])('brings a side’s trio out at once on %s', name => {
@@ -108,20 +104,18 @@ describe('the roll call’s columns', () => {
       .toStrictEqual(['partners', 4, '4', ''])
     expect([calling.member(4)['data-lit'], calling.member(3)['data-lit']]).toStrictEqual(['', undefined])
     pointer(calling.call(4), 'onPointerleave')
+    pointer(calling.call(5), 'onPointerenter')
+    await after(PAUSES.reach)
+    expect([calling.lit.value, calling.call(5)['data-lit']]).toStrictEqual([5, ''])
+    pointer(calling.call(5), 'onPointerleave')
     await after(PAUSES.reach)
     expect([calling.lit.value, calling.said.value]).toStrictEqual([null, 'rest'])
   })
 
-  test('lights nothing for a finger touching a name', async () => {
-    const calling = called()
-    pointer(calling.call(0), 'onPointerenter', 'touch')
-    await after(PAUSES.side)
-    expect([calling.open.value, calling.lit.value]).toStrictEqual(['rest', null])
-  })
 })
 
 describe('a party under the pointer', () => {
-  test('holds a party a mouse rests on for the hold, the pointer’s moves keeping one wait, landing it later',
+  test('holds a party a mouse rests on for the hold, its moves keeping one wait, landing it later',
     async () => {
       const calling = await settled(1)
       pointer(calling.member(1), 'onPointerenter')
@@ -139,7 +133,9 @@ describe('a party under the pointer', () => {
     const calling = called()
     sent(calling.opener('authors'), 'onClick')
     pointer(calling.member(0), 'onPointerenter')
-    await after(SETTLED)
+    await after(SETTLED - 1)
+    pointer(calling.member(0), 'onPointermove')
+    await after(PAUSES.hold)
     expect(calling.held.value).toBeNull()
     pointer(calling.member(0), 'onPointermove')
     await after(PAUSES.hold)
@@ -161,12 +157,20 @@ describe('a party under the pointer', () => {
     expect(calling.held.value).toBeNull()
   })
 
-  test('holds no party of a trio that went back while the pointer rested', async () => {
+})
+
+describe('a party of a trio going back', () => {
+  test('holds no party of a trio gone back under a resting pointer, until it comes out again', async () => {
     const calling = await settled(0)
     pointer(calling.member(0), 'onPointerenter')
     calling.show('partners')
     await after(SETTLED)
     expect(calling.held.value).toBeNull()
+    calling.show('authors')
+    await after(SETTLED)
+    pointer(calling.member(0), 'onPointermove')
+    await after(PAUSES.hold)
+    expect(calling.held.value).toBe(0)
   })
 })
 
@@ -195,6 +199,14 @@ describe('a party a finger touches', () => {
 })
 
 describe('a party a click or the keyboard reaches', () => {
+  test('lights the name of the party held, keeping it landed as the focus moves on its marks', async () => {
+    const calling = await settled(0)
+    calling.hold(0)
+    await after(PAUSES.land)
+    sent(calling.member(0), 'onFocusin')
+    expect([calling.call(0)['data-lit'], calling.member(0)['data-landed']]).toStrictEqual(['', ''])
+  })
+
   test('holds a party the keyboard reaches, and lets it go once the focus leaves it', () => {
     const calling = called()
     const member  = document.createElement('li')
@@ -261,19 +273,14 @@ describe('the section’s keys', () => {
       .toStrictEqual([open, calling.openers[open].value, true])
   })
 
-  test('sets the badge back alone on Escape, the focus back on the column of the trio that was out', () => {
-    const calling = called()
-    calling.show('partners')
-    sent(calling.rooted, 'onKeydown', new KeyboardEvent('keydown', { key: 'Escape' }))
-    expect([calling.open.value, document.activeElement])
-      .toStrictEqual(['rest', calling.openers.partners.value])
-  })
-
-  test('passes over every other key', () => {
+  test('sets the badge back alone on Escape, focusing the trio’s column, passing other keys', () => {
     const calling = called()
     const press   = new KeyboardEvent('keydown', { cancelable: true, key: 'Enter' })
+    calling.show('partners')
+    sent(calling.rooted, 'onKeydown', new KeyboardEvent('keydown', { key: 'Escape' }))
     sent(calling.rooted, 'onKeydown', press)
-    expect([calling.open.value, press.defaultPrevented]).toStrictEqual(['rest', false])
+    expect([calling.open.value, document.activeElement, press.defaultPrevented])
+      .toStrictEqual(['rest', calling.openers.partners.value, false])
   })
 
 })

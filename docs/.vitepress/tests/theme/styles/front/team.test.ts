@@ -80,6 +80,22 @@ describe('a coin’s drawing', () => {
   })
 })
 
+describe('a teammate’s coin turning over', () => {
+  it('lets a mark answer the pointer only once its coin has landed', () => {
+    const moving = SHEET.rules.filter(rule => rule.names('tm-team-member', 'tm-disk-link'))
+    expect(moving.map(rule => rule.attributes.map(one => one.name)))
+      .toStrictEqual(moving.map(() => ['data-landed']))
+  })
+
+  it('hides each face of a coin from behind, so it turns over onto its back', () => {
+    expect(SHEET.declaredFor('tm-team-front')['backface-visibility']?.values).toStrictEqual(['hidden'])
+  })
+
+  it('inks each mark as the coins’ names are inked', () => {
+    expect(SHEET.declaredFor('tm-disk-glyph').color?.reads).toStrictEqual(['--vp-c-text-1'])
+  })
+})
+
 describe('the marks on a turned coin', () => {
   it('takes the pointer over the still circle about each mark', () => {
     expect(SHEET.declaredFor('tm-disk-reach')['pointer-events']?.values).toStrictEqual(['all'])

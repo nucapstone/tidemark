@@ -51,15 +51,21 @@ describe('what the front page’s sections read from the repository', () => {
     expect(plates).toBe(read)
   })
 
-  it.each(SERVICES)('carries the %s glyph as the installed Simple Icons set files it, on its box', service => {
+  it.each(SERVICES)('carries the %s glyph as the installed icon set files it, on its box', service => {
     expect(drawn[service])
       .toStrictEqual({ body: icons.icons[service]!.body, height: icons.height, width: icons.width })
   })
 
   it.each([
     { set: { ...icons, icons: { github: icons.icons.github! } }, lacking: 'a glyph' },
-    { set: { ...icons, height: undefined },                     lacking: 'a box'   }
+    { set: { ...icons, height: undefined },                     lacking: 'a height' },
+    { set: { ...icons, width: undefined },                      lacking: 'a width'  }
   ])('refuses a set that files $lacking for a service', ({ set }) => {
     expect(() => glyphs(set)).toThrow(/Simple Icons draws no \w+ glyph on a box/u)
+  })
+
+  it('carries the box a glyph gives itself over the set’s own', () => {
+    const own = { ...icons, icons: { ...icons.icons, github: { ...icons.icons.github!, width: 30 } } }
+    expect(glyphs(own).github.width).toBe(30)
   })
 })

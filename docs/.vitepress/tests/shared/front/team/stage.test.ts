@@ -95,7 +95,8 @@ describe('where each coin stands', () => {
       const [across, down] = layout.box
       const half           = layout.coin / 2
       const placed         = PARTIES.map(index => out(index, layout))
-      const margins        = placed.flatMap(([x, y]) => [x! - half, across - half - x!, y! - half, down - half - y!])
+      const margins        = placed
+        .flatMap(([x, y]) => [x! - half, across - half - x!, y! - half, down - half - y!])
       expect(Math.min(...margins)).toBeGreaterThanOrEqual(0)
       expect(new Set(placed.map(([, , scale]) => scale))).toStrictEqual(new Set([1]))
     })
@@ -134,5 +135,12 @@ describe('where each coin stands', () => {
   it('counts the coins of its trio that come out ahead of each, the nearest the badge first', () => {
     expect(PARTIES.map(index => STAGE.coin(index, 'rest')['--tm-team-ahead']))
       .toStrictEqual([2, 0, 1, 0, 1, 2])
+  })
+})
+
+describe('the partners’ order', () => {
+  it.each(LAYOUTS)('stands the institute between the two people among the partners on a $layout', layout => {
+    const [first, second, third] = stage.trioOf('partners').map(index => out(index, layout)[0]!)
+    expect([first! < second!, second! < third!]).toStrictEqual([true, true])
   })
 })
