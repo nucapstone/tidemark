@@ -473,7 +473,8 @@ Each worktree is the repository:
 │   │                             configuration (tsconfig.json · vitest.config.ts · knip.ts ·
 │   │                             .oxlintrc.json · .stylelintrc.json · stylelint-suppressions.json ·
 │   │                             .size-limit.json)
-│   ├── assets/                   logo.svg, title.svg, touch.svg, and badges/ (python · coverage · docs)
+│   ├── assets/                   logo.svg, title.svg, touch.svg, badges/ (python · coverage · docs),
+│   │                             and team/, the drawing on each of the front page's team coins
 │   └── public/                   favicon.svg beside the generated coverage.json and
 │                                 coverage-history.json, each copied verbatim to the root of the
 │                                 deployment

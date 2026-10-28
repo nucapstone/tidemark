@@ -150,13 +150,10 @@
   },
   "docs/.vitepress/theme/styles/front/team.css": {
     "scale-unlimited/declaration-strict-value": {
-      "count": 14
-    },
-    "no-unknown-custom-properties": {
       "count": 1
     },
     "unit-disallowed-list": {
-      "count": 17
+      "count": 1
     }
   },
   "docs/.vitepress/theme/styles/gauges/coast-map.css": {

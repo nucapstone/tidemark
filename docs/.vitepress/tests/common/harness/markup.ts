@@ -20,6 +20,12 @@ export interface Held {
   node  : ElementNode
 }
 
+/**
+ * The text `node` holds directly, leaving out what its child elements hold.
+ */
+const textOf = (node: ElementNode): string =>
+  node.children.map(child => child.type === NodeTypes.TEXT ? child.content : '').join('')
+
 const within = (node: { children: ElementNode['children'] }, above: readonly ElementNode[]): Held[] =>
   node.children.flatMap(child => child.type === NodeTypes.ELEMENT
     ? [{ above, node: child }, ...within(child, [...above, child])]
@@ -65,6 +71,11 @@ export const numbersOf = (text = ''): number[] =>
   [...text.matchAll(/-?[\d.]+/gu)].map(([number]) => Number(number))
 
 /**
+ * The first element among `held` that carries the class `named`.
+ */
+export const partOf = (held: readonly Held[], named: string): ElementNode => partsOf(held, named)[0]!
+
+/**
  * Every element among `held` that carries the class `named`.
  */
 export const partsOf = (held: readonly Held[], named: string): ElementNode[] =>
@@ -91,4 +102,11 @@ export const styledIn = (markup: string, foreign: readonly string[] = [FORMULA, 
  */
 export const stylesIn = (markup: string): string[] => elementsIn(markup)
   .filter(one => one.node.tag === 'style')
-  .map(one => one.node.children.map(child => child.type === NodeTypes.TEXT ? child.content : '').join(''))
+  .map(one => textOf(one.node))
+
+/**
+ * The text each element `tag` names holds beneath `above`, in the order the
+ * markup sets them, such as each line of lettering along a part of a drawing.
+ */
+export const wordsIn = (held: readonly Held[], above: ElementNode, tag: string): string[] =>
+  held.filter(one => one.above.includes(above) && one.node.tag === tag).map(one => textOf(one.node))

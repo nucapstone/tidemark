@@ -21,8 +21,9 @@ from tidemark.repo.tree        import Tree
 
 class Author(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One author as `CITATION.cff` names them, by their given and family names
-    beside the GitHub login the citation keeps as their alias.
+    One author as `CITATION.cff` names them, by their given and family
+    names beside the GitHub login the citation keeps as their alias and the
+    LinkedIn profile it keeps as their website where they give one.
     """
 
     family: str = Field(alias="family-names")
@@ -35,10 +36,36 @@ class Author(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The author's given name.
     """
 
+    linkedin: str | None = Field(
+        None,
+        alias   = "website",
+        pattern = r"^https://www\.linkedin\.com/in/[\w-]+/$"
+    )
+    """
+    The address of the author's LinkedIn profile, which the citation's
+    `website` field holds for an author who gives one.
+    """
+
     login: str = Field(alias="alias")
     """
     The author's GitHub login, the one `.github/CODEOWNERS` lists them by.
     """
+
+    @property
+    def listed(self) -> dict[str, str]:
+        """
+        Lists the author the way the site reads them, by their given name,
+        their GitHub login, and their name in full beside the address of
+        their GitHub profile, and of their LinkedIn profile where they give
+        one.
+        """
+        return self.model_dump(
+            exclude_none = True,
+            include      = {"given", "linkedin", "login"}
+        ) | {
+            "name"    : self.name,
+            "profile" : self.profile
+        }
 
     @property
     def name(self) -> str:
@@ -242,12 +269,10 @@ class Citation(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
     @property
     def listed(self) -> list[dict[str, str]]:
         """
-        Lists every author the way the site reads them, by name beside the
-        address of their GitHub profile.
+        Lists every author the way the site reads them, in the citation's
+        order.
         """
-        return [
-            {"name": author.name, "profile": author.profile} for author in self.authors
-        ]
+        return [author.listed for author in self.authors]
 
     @property
     def names(self) -> list[str]:

@@ -123,7 +123,8 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     zoom: PositiveInt = 680
     """
     How long the ring map takes to zoom in on a picked gauge and back out to
-    the whole network.
+    the whole network, and a coin of the front page's team takes to come
+    out from behind the badge, to turn over, or to set a mark at its middle.
     """
 
 
@@ -166,10 +167,38 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     one lit.
     """
 
+    beat: PositiveInt = 150
+    """
+    How long each leg of a long move on the front page's team, a coin's
+    turn, or a mark's glide waits after the leg holding it sets off, so the
+    part eases out rather than leaping at the glide's first speed.
+    """
+
+    deal: PositiveInt = 70
+    """
+    How long each coin of a trio on the front page's team waits after the
+    one before it, as the trio comes out from behind the badge nearest coin
+    first or goes back behind it farthest coin first.
+    """
+
+    fold: PositiveInt = 700
+    """
+    How long the front page's team waits once the pointer leaves it before
+    it folds back to the badge alone.
+    """
+
     glossary: PositiveInt = 250
     """
     How long a glossary card stays up once the reader leaves it, so a
     pointer crossing the gap onto the card keeps it open.
+    """
+
+    hold: PositiveInt = 200
+    """
+    How long the pointer rests on a party's coin on the front page's team
+    before the coin is held, or on a mark of a turned coin before the mark
+    glides to the coin's middle, so a pointer crossing the coins turns and
+    moves nothing.
     """
 
     key: PositiveInt = 150
@@ -178,17 +207,32 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     pointer crossing the key opens nothing.
     """
 
+    land: PositiveInt = 460
+    """
+    How long a coin held on the front page's team takes to turn over before
+    the marks on its back answer the pointer, so a coin turning under a
+    resting pointer lights none of them on the way.
+    """
+
     reach: PositiveInt = 160
     """
     How long a place, a step, or a column a reader points at in one of the
-    data pages' widgets stays shown once the pointer leaves it, so a
-    pointer crossing the gap onto the next never flips the widget back.
+    data pages' widgets, or a party or a mark on the front page's team,
+    stays shown once the pointer leaves it, so a pointer crossing the gap
+    onto the next never flips the widget back.
     """
 
     run: PositiveInt = 1800
     """
     How long a run of the analysis graph holds its last step before the
     graph comes back to rest.
+    """
+
+    side: PositiveInt = 90
+    """
+    How long the pointer rests on a side of the front page's team badge, or
+    on a name the badge carries, before that side's trio comes out, so a
+    pointer crossing the badge opens nothing.
     """
 
     station: PositiveInt = 200
@@ -200,6 +244,12 @@ class Pauses(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     How long a step's card on the analysis graph stays up once the reader
     leaves it.
+    """
+
+    swap: PositiveInt = 190
+    """
+    How long a trio coming out on the front page's team waits for the other
+    trio to go back behind the badge.
     """
 
     tile: PositiveInt = 90
