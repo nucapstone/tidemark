@@ -624,25 +624,40 @@ def test_a_tar_no_published_release_carries_is_named(released: Releasing):
 
 
 @mark.parametrize(
-    "cited",
-    [param((), id="no entry"), param(("aviso2024", "swot2025"), id="two entries")]
+    "cited, acknowledged",
+    [
+        param((), (), id="no entry"),
+        param(("aviso2024", "swot2025"), ("aviso2024",), id="acknowledged-then-plain"),
+        param(("blewitt2018",), (), id="study")
+    ]
 )
 def test_the_credits_name_the_source_above_the_cut_the_producer_and_the_terms(
-    cited      : tuple[str, ...],
-    references : Bibliography
+    acknowledged : tuple[str, ...],
+    cited        : tuple[str, ...],
+    references   : Bibliography
 ):
     """
     Asserts that the credits file opens on a heading naming its source,
-    then how the fetch cut the files, who produced them, the citation of
-    each entry it cites as the entry's definition gives it, and the terms'
-    address above each passage quoted from them, a paragraph apiece, closing
-    on one newline.
+    then how the fetch cut the files, who produced them, the citation
+    of each entry it cites as the entry's definition gives it, with the
+    acknowledgment the publisher of each entry in `acknowledged` asks for
+    beneath it, and the terms' address above each passage quoted from them,
+    a paragraph apiece, closing on one newline.
     """
+    citations = [
+        passage
+        for key in cited
+        for passage in [
+            references.entries[key].reference,
+            *([references.datasets[key].addendum] if key in acknowledged else [])
+        ]
+    ]
+
     assert CREDIT.model_copy(update={"cited": cited}).text == "\n\n".join(
         [
             "# Credits for a test", "This tar holds what a test packed.",
             "The data are a test's own.",
-            *(references.entries[key].reference for key in cited),
+            *citations,
             "The terms at <https://example.org/terms> read, in part:",
             "> Use them freely."
         ]

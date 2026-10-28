@@ -125,7 +125,7 @@ Each SWOT file keeps every pass within 50 km of a gauge, the default `reach_m` a
 
 ### The Credits
 
-Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, naming the source, how the fetch cut its files, who produced them, the citation of each entry in `docs/references.bib` citing what it holds, and each passage of the source's terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
+Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, naming the source, how the fetch cut its files, who produced them, the citation of each entry in `docs/references.bib` citing what it holds, with the acknowledgment its publisher's terms ask work using it to carry set beneath that citation wherever they ask one, and each passage of the source's terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
 
 | **Tar** | **Terms Read At** | **Credited As** |
 |---|---|---|
