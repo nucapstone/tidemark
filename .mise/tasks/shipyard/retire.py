@@ -2,9 +2,10 @@
 # MISE confirm     = "Stop serving, then delete SHIPYARD and every shipyard- runner?"
 # MISE description = "Stop serving, then delete SHIPYARD and every shipyard runner"
 """
-Uninstalls the login service `shipyard:install` registered from this
-checkout, then deletes the `SHIPYARD` repository variable and asks GitHub
-to remove every runner the repository registers under a name opening
+Turns the pre-push hook off for every checkout of this clone, removes the
+login service an earlier install registered, and drains the serve this
+machine runs, then deletes the `SHIPYARD` repository variable and asks
+GitHub to remove every runner the repository registers under a name opening
 on `shipyard-`, as the `shipyard:retire` task, through `Shipyard` in
 `tidemark.repo.shipyard`, printing each runner GitHub removed and exiting 1
 naming each it refused to remove, such as one still running a job.

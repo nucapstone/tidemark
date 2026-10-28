@@ -1,49 +1,49 @@
 """
-Holds what the `shipyard:serve`, `shipyard:install`, `shipyard:uninstall`,
-and `shipyard:retire` tasks run, meaning `Shipyard`, the switch routing
-every workflow's jobs to the `Runner`s GitHub registers for one job each,
-which the `Fleet` of one serve mints for each `WorkflowJob` a `Survey`
-finds queued, as many at once as the `Capacity` the host affords sets,
-each started in a fresh container of the image the shipyard builds on the
-`Image` `.mise/config.toml` pins, on the `Host` serving it, inside the
-`PodmanMachine` the task creates on macOS or the `PodmanPod` it creates
-on Linux and WSL 2, and started with each session by the `LaunchAgent` or
-the `UserUnit` that installs it as a `Service`. The module reaches GitHub
-through `GhCall` from `task_io`, which the editable install puts on the
-path, so it imports only inside a checkout.
+Holds what the `shipyard:serve`, `shipyard:start`, `shipyard:stop`,
+`shipyard:install`, `shipyard:uninstall`, and `shipyard:retire` tasks
+run, meaning `Shipyard`, the switch routing every workflow's jobs to the
+`Runner`s GitHub registers for one job each, which the `Fleet` of one serve
+mints for each `WorkflowJob` a `Survey` finds queued, as many at once as
+the `Capacity` the host affords sets, each started in a fresh container of
+the image the shipyard builds on the `Image` `.mise/config.toml` pins, on
+the `Host` serving it, inside the `PodmanMachine` the task creates on macOS
+or the `PodmanPod` it creates on Linux and WSL 2. The pre-push hook starts
+a serve, which holds the lock in the `Berth` every serve of the user's on
+the machine shares, recording itself there as its `Holder`, and every task
+removes the `LaunchAgent` or the `UserUnit` an earlier install registered
+as a `Service`. The module reaches GitHub through `GhCall` from `task_io`,
+which the editable install puts on the path, so it imports only inside
+a checkout.
 """
 
 from asyncio         import CancelledError, Task, TaskGroup, create_subprocess_exec, create_task, current_task
 from asyncio         import get_running_loop, run as run_loop, shield, sleep, timeout, to_thread, wait
-from collections.abc import Iterable, Iterator, Mapping, MutableMapping
-from configparser    import ConfigParser
+from collections.abc import Iterator, Mapping, MutableMapping
 from contextlib      import ExitStack, contextmanager, suppress
-from datetime        import timedelta
+from datetime        import UTC, datetime, timedelta
 from enum            import StrEnum, auto
 from fcntl           import LOCK_EX, LOCK_NB, flock
 from functools       import cached_property
-from io              import StringIO
-from itertools       import count, islice
+from itertools       import count
 from more_itertools  import always_iterable
-from os              import confstr, environ, getpid, getuid, pathsep, process_cpu_count, sysconf
+from os              import environ, getpid, getuid, kill, process_cpu_count, sysconf
 from pathlib         import Path
 from platform        import machine, release
-from plistlib        import dumps as to_plist
-from pydantic        import BaseModel, Field, InstanceOf, PositiveInt, SecretStr
+from pydantic        import AliasPath, BaseModel, Field, InstanceOf, PositiveInt, SecretStr
 from pydantic_core   import from_json
-from shlex           import join
+from secrets         import token_hex
 from shutil          import which
-from signal          import SIGHUP, SIGINT, SIGTERM
-from subprocess      import CalledProcessError, PIPE, Popen, STDOUT, run
+from signal          import SIGHUP, SIGINT, SIGTERM, SIGUSR1
+from subprocess      import CalledProcessError, DEVNULL, PIPE, Popen, STDOUT, run
 from sys             import platform
 from task_io         import GhCall
-from tempfile        import gettempdir
-from tenacity        import AsyncRetrying, RetryCallState, retry_if_exception_type, wait_full_jitter
+from tenacity        import AsyncRetrying, RetryCallState, Retrying, retry_if_exception_type
+from tenacity        import retry_if_not_exception_type, stop_after_delay, wait_fixed, wait_full_jitter
 from tomlkit         import dumps
-from typing          import ClassVar, Self
+from typing          import ClassVar, Self, TextIO
 
 from tidemark.docs.repository import Doctor
-from tidemark.repo.exceptions import Unready
+from tidemark.repo.exceptions import Taken, Unready
 from tidemark.repo.schemas    import Job
 from tidemark.repo.tree       import Tree
 
@@ -112,6 +112,53 @@ class Capacity(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             cpus    = max(process_cpu_count() - cls.spare, 1),
             memory  = sysconf("SC_PAGE_SIZE") * sysconf("SC_PHYS_PAGES") // 2**21,
             runners = environ.get(cls.variable) or queued
+        )
+
+
+class Holder(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The serve holding the lock of the user's `Berth`, as it records itself
+    in the lock file once it takes the lock.
+    """
+
+    checkout: Path
+    """
+    The checkout the serve runs from, which it reads its code and
+    `.cache/shipyard/` from.
+    """
+
+    pid: int
+    """
+    The id of the serve's own process, which `shipyard:stop` signals.
+    """
+
+    @property
+    def standing(self) -> bool:
+        """
+        Tells whether git still reads `checkout` as a checkout, which it
+        stops doing once the worktree there is removed.
+        """
+        return not run(
+            ["git", "-C", str(self.checkout), "rev-parse", "--git-dir"],
+            capture_output = True
+        ).returncode
+
+    @classmethod
+    def read(cls) -> Self:
+        """
+        Reads the serve this process runs, from the working directory.
+
+        Raises:
+            Unready: Where git reads no checkout there, as once the worktree
+                     the serve runs from is removed.
+        """
+        # Path.cwd() raises FileNotFoundError once the working directory is removed
+        with suppress(FileNotFoundError):
+            if (holder := cls(checkout=Path.cwd(), pid=getpid())).standing:
+                return holder
+        raise Unready(
+            "Git reads no checkout where this shipyard:serve runs, as once its "
+            "worktree is removed, so it stops."
         )
 
 
@@ -222,12 +269,6 @@ class Runner(BaseModel, extra="ignore", frozen=True):
     a listed runner carries none of.
     """
 
-    status: str = "offline"
-    """
-    Whether GitHub reads the runner as connected, `online`, or not,
-    `offline`, as a minted runner reads until its container connects.
-    """
-
     @property
     def environment(self) -> dict[str, str]:
         """
@@ -242,14 +283,6 @@ class Runner(BaseModel, extra="ignore", frozen=True):
         opening on `shipyard-`, whichever machine minted it.
         """
         return self.name.startswith(f"{Shipyard.label}-")
-
-    @property
-    def stale(self) -> bool:
-        """
-        Tells whether the runner is one of the shipyard's that GitHub reads
-        as offline and running no job.
-        """
-        return self.ours and self.status == "offline" and not self.busy
 
     def delete(self) -> bool:
         """
@@ -282,8 +315,14 @@ class Runner(BaseModel, extra="ignore", frozen=True):
         Registers a just-in-time runner named `name` carrying the
         shipyard's label alone, through the endpoint documented at
         https://docs.github.com/en/rest/actions/self-hosted-runners.
+
+        Raises:
+            CalledProcessError : Where GitHub refuses the runner otherwise.
+            Taken              : Where GitHub answers `409 Conflict`, as for
+                                 a name another runner it registers already
+                                 holds, which `gh` reports as `(HTTP 409)`.
         """
-        made = GhCall.api(
+        answered = GhCall.api(
             "actions/runners/generate-jitconfig",
             body = {
                 "name"            : name,
@@ -291,21 +330,48 @@ class Runner(BaseModel, extra="ignore", frozen=True):
                 "labels"          : [Shipyard.label]
             },
             method = "POST"
-        ).read()
+        ).attempt()
+        if "(HTTP 409)" in answered.stderr:
+            raise Taken(name)
+
+        answered.check_returncode()
+        made = from_json(answered.stdout)
         return cls.model_validate(
             made["runner"] | {"config": made["encoded_jit_config"]}
         )
 
 
-class WorkflowJob(BaseModel, extra="ignore", frozen=True):
+class WorkflowJob(
+    BaseModel,
+    extra                    = "ignore",
+    frozen                   = True,
+    use_attribute_docstrings = True,
+    validate_by_name         = True
+):
     """
-    One job of a workflow run as GitHub's REST API lists it, under the
-    labels its `runs-on` resolved to and how far it has got, which is
-    `queued` until a runner takes it.
+    One job of a workflow run as GitHub's REST API lists it, by its id,
+    under the labels its `runs-on` resolved to and how far it has got, which
+    is `queued` until a runner takes it, beside the runner that took it and
+    the login of whoever started its run.
     """
 
+    id     : int
     labels : list[str]
     status : str
+
+    actor: str | None = Field(
+        default          = None,
+        validation_alias = AliasPath("run", "triggering_actor", "login")
+    )
+    """
+    The login of whoever started the job's run, as the run's
+    `triggering_actor` names it, which for a rerun is whoever reran it.
+    """
+
+    runner_name: str | None = None
+    """
+    The name of the runner that took the job, or nothing while it queues.
+    """
 
     @property
     def outstanding(self) -> bool:
@@ -325,10 +391,11 @@ class WorkflowJob(BaseModel, extra="ignore", frozen=True):
     @classmethod
     def listed(cls) -> list[Self]:
         """
-        Reads every job routed to the shipyard that has not completed, in
-        each run GitHub lists as queued or in progress, since a run some of
-        whose jobs started lists as in progress while its others, and each
-        job waiting on them, queue, through the endpoints documented at
+        Reads every job routed to the shipyard that has not completed,
+        in each run GitHub lists as queued or in progress, since a
+        run some of whose jobs started lists as in progress while
+        its others, and each job waiting on them, queue, each beside
+        the run it belongs to, through the endpoints documented at
         https://docs.github.com/en/rest/actions/workflow-runs.
         """
         return [
@@ -343,72 +410,18 @@ class WorkflowJob(BaseModel, extra="ignore", frozen=True):
                 GhCall.listing(f"actions/runs/{listed['id']}/jobs?per_page=100")
                       .read()
             )
-            for job in map(cls.model_validate, jobs["jobs"])
+            for job in (
+                cls.model_validate(entry | {"run": listed}) for entry in jobs["jobs"]
+            )
             if job.outstanding
         ]
 
 
-class Survey(BaseModel, extra="forbid", frozen=True):
-    """
-    What one poll of a serve reads of the repository: whether it reads as
-    public, whether the variable `Shipyard.variable` reads `true`, every job
-    routed to the shipyard while it does, and every runner it registers.
-    """
-
-    public   : bool
-    jobs     : list[WorkflowJob] = []
-    runners  : list[Runner]      = []
-    switched : bool              = False
-
-    @property
-    def active(self) -> bool:
-        """
-        Tells whether any job routed to the shipyard has yet to complete,
-        which a run's later jobs wait on.
-        """
-        return bool(self.jobs)
-
-    @property
-    def queued(self) -> int:
-        """
-        Counts the jobs routed to the shipyard that wait for a runner.
-        """
-        return sum(job.queued for job in self.jobs)
-
-    @classmethod
-    def read(cls) -> Self:
-        """
-        Reads the repository's visibility, and while it is private, the
-        variable `Shipyard.variable`, ignoring case as the workflows'
-        expression compares it, every runner the repository registers, and
-        every job routed to the shipyard where the variable reads `true`.
-        """
-        if GhCall.of(
-            "repo",
-            "view",
-            "--json",
-            "visibility"
-        ).read()["visibility"] == "PUBLIC":
-            return cls(public=True)
-
-        switched = (
-            Shipyard.variables()
-                    .get(Shipyard.variable, "")
-                    .casefold()
-        ) == "true"
-        return cls(
-            jobs     = WorkflowJob.listed() if switched else [],
-            public   = False,
-            runners  = Runner.listed(),
-            switched = switched
-        )
-
-
 class Host(StrEnum):
     """
-    The platform of the machine serving runners, which names each runner it
-    mints and sets how each runner's container starts and how the session
-    starts serving.
+    The platform of the machine serving runners, which names each runner
+    it mints and sets how each runner's container starts and which login
+    service an earlier install registered.
     """
 
     LINUX = auto()
@@ -519,17 +532,17 @@ class Host(StrEnum):
         if missing := [command for command in self.commands if not which(command)]:
             raise Unready(f"The machine lacks {', '.join(missing)}. {self.install}")
 
-    def service(self, checkout: Path) -> LaunchAgent | UserUnit:
+    def service(self) -> LaunchAgent | UserUnit:
         """
-        Names the login service serving from `checkout`, a launchd agent
-        on macOS and a systemd user unit elsewhere, each under the reverse
-        of the repository's domain followed by the shipyard's label, as
-        `fyi.tidemark.shipyard`.
+        Names the login service an earlier `shipyard:install` registered, a
+        launchd agent on macOS and a systemd user unit elsewhere, each under
+        the reverse of the repository's domain followed by the shipyard's
+        label, as `fyi.tidemark.shipyard`.
         """
         label = ".".join([*reversed(Tree().domain.split(".")), Shipyard.label])
         if self is Host.MACOS:
-            return LaunchAgent(checkout=checkout, label=label)
-        return UserUnit(checkout=checkout, label=label)
+            return LaunchAgent(label=label)
+        return UserUnit(label=label)
 
 
 class PodmanMachine(BaseModel, extra="forbid", frozen=True):
@@ -599,6 +612,21 @@ class PodmanMachine(BaseModel, extra="forbid", frozen=True):
         """
         run(["podman", "machine", *arguments], check=True, env=self.environment)
 
+    def occupied(self, inspected: Mapping) -> bool:
+        """
+        Tells whether the machine `inspected` describes runs a container,
+        as one still taking a job that a serve stopped without its cleanup
+        left.
+        """
+        return inspected["State"] == "running" and bool(
+            run(
+                ["podman", "--connection", self.name, "ps", "--quiet"],
+                capture_output = True,
+                encoding       = "utf-8",
+                env            = self.environment
+            ).stdout.strip()
+        )
+
     def revive(self):
         """
         Starts the machine again where it no longer runs, as after the Mac
@@ -610,10 +638,11 @@ class PodmanMachine(BaseModel, extra="forbid", frozen=True):
     @contextmanager
     def running(self) -> Iterator[None]:
         """
-        Creates the machine where none by its name exists, and otherwise
-        stops it and sets its CPUs and memory to those `capacity` sizes
-        through `podman machine set`, which leaves a machine already of that
-        shape as it stands, then starts it and stops it once the block ends.
+        Creates the machine where none by its name exists and starts it,
+        takes it as it stands where it still runs a container, and otherwise
+        stops it, sets its CPUs and memory to those `capacity` sizes through
+        `podman machine set`, which leaves a machine already of that shape
+        as it stands, and starts it, then stops it once the block ends.
 
         Raises:
             Unready: Where a machine by its name shares a folder of the
@@ -623,12 +652,13 @@ class PodmanMachine(BaseModel, extra="forbid", frozen=True):
         self.settings.write_text(self.configuration, encoding="utf-8")
         if (found := self.inspected()) is None:
             self.machine("init", self.name)
+            self.machine("start", self.name)
         elif self.shares(found):
             raise Unready(
                 f"The podman machine {self.name} shares a folder of the Mac's, so "
                 f"remove it with `podman machine rm {self.name}` and serve again."
             )
-        else:
+        elif not self.occupied(found):
             self.machine("stop", self.name)
             self.machine(
                 "set",
@@ -636,8 +666,8 @@ class PodmanMachine(BaseModel, extra="forbid", frozen=True):
                 f"--memory={self.capacity.memory}",
                 self.name
             )
+            self.machine("start", self.name)
 
-        self.machine("start", self.name)
         try:
             yield
         finally:
@@ -683,6 +713,19 @@ class PodmanPod(BaseModel, extra="forbid", frozen=True):
             check = True
         )
 
+    def occupied(self) -> bool:
+        """
+        Tells whether a container runs in the pod, as one still taking a job
+        that a serve stopped without its cleanup left.
+        """
+        return bool(
+            run(
+                ["podman", "ps", "--quiet", "--filter", f"pod={self.name}"],
+                capture_output = True,
+                encoding       = "utf-8"
+            ).stdout.strip()
+        )
+
     def revive(self):
         """
         Creates the pod again where none by its name exists any longer, as
@@ -694,10 +737,13 @@ class PodmanPod(BaseModel, extra="forbid", frozen=True):
     @contextmanager
     def running(self) -> Iterator[None]:
         """
-        Creates the pod, replacing one an earlier serve left, and removes it
-        beside any container still in it once the block ends.
+        Creates the pod, replacing one an earlier serve left unless a
+        container still runs in it, and removes it beside any container
+        still in it once the block ends.
         """
-        self.create()
+        if not self.occupied():
+            self.create()
+
         try:
             yield
         finally:
@@ -706,79 +752,32 @@ class PodmanPod(BaseModel, extra="forbid", frozen=True):
 
 class Service(BaseModel, extra="forbid", frozen=True):
     """
-    The login service starting `shipyard:serve` from `checkout` with each of
-    the user's sessions under `label`, restarting it `restart_seconds` after
-    it fails, and stopping it with the session by the signal its stop sends,
-    waiting `stop_seconds` for it to remove what it started.
+    The login service an earlier `shipyard:install` registered under `label`
+    to start `shipyard:serve` with each of the user's sessions, which
+    `shipyard:install`, `shipyard:uninstall`, and `shipyard:retire` each
+    remove where they find one.
     """
 
-    restart_seconds : ClassVar[int] = 60
-    stop_seconds    : ClassVar[int] = 90
+    label: str
 
-    checkout : Path
-    label    : str
+    def uninstall(self) -> bool:
+        """
+        Stops the service and removes its file where an earlier install
+        wrote one.
 
-    @property
-    def command(self) -> list[str]:
+        Returns:
+            Whether an earlier install had written it.
         """
-        Spells the command the service runs, `mise run shipyard:serve` by
-        the path of the `mise` the install found.
-        """
-        return [which("mise"), "run", Image.task]
-
-    @property
-    def environment(self) -> dict[str, str]:
-        """
-        Sets the path to the folder holding `mise` ahead of the system's
-        default, where the standard utilities sit, and Python's output to
-        reach the log line by line.
-        """
-        return {
-            "PATH"             : pathsep.join(
-                [str(Path(self.command[0]).parent), confstr("CS_PATH")]
-            ),
-            "PYTHONUNBUFFERED" : "1"
-        }
-
-    def write(self):
-        """
-        Writes the service's definition to its path, making the folder
-        holding it.
-        """
-        self.path.parent.mkdir(exist_ok=True, parents=True)
-        self.path.write_text(self.definition, encoding="utf-8")
+        if found := self.path.exists():
+            self.remove()
+        return found
 
 
 class LaunchAgent(Service):
     """
-    The launchd agent in the user's GUI domain that starts `shipyard:serve`
-    at login and once it fails, writing what it prints to `log` under the
-    checkout.
+    The launchd agent in the user's GUI domain that an earlier install
+    loaded, which macOS lists under Background App Activity.
     """
-
-    log: ClassVar[Path] = Path(".cache/shipyard/serve.log")
-
-    @property
-    def definition(self) -> str:
-        """
-        Writes the agent's property list in the keys `launchd.plist(5)`
-        documents.
-        """
-        logged = str(self.checkout / self.log)
-        return to_plist(
-            {
-                "EnvironmentVariables" : self.environment,
-                "ExitTimeOut"          : self.stop_seconds,
-                "Label"                : self.label,
-                "ProgramArguments"     : self.command,
-                "RunAtLoad"            : True,
-                "StandardErrorPath"    : logged,
-                "StandardOutPath"      : logged,
-                "ThrottleInterval"     : self.restart_seconds,
-                "KeepAlive"            : {"SuccessfulExit": False},
-                "WorkingDirectory"     : str(self.checkout)
-            }
-        ).decode()
 
     @property
     def domain(self) -> str:
@@ -795,67 +794,23 @@ class LaunchAgent(Service):
         """
         return Path.home() / "Library/LaunchAgents" / f"{self.label}.plist"
 
-    def install(self):
+    def remove(self):
         """
-        Writes the agent and loads it into the user's GUI domain, which
-        starts it, unloading one an earlier install loaded first.
-        """
-        (self.checkout / self.log).parent.mkdir(exist_ok=True, parents=True)
-        self.write()
-        self.unload()
-        run(["launchctl", "bootstrap", self.domain, str(self.path)], check=True)
-
-    def uninstall(self):
-        """
-        Unloads the agent, which stops `shipyard:serve` by `SIGTERM`, and
-        removes its file.
-        """
-        self.unload()
-        self.path.unlink(missing_ok=True)
-
-    def unload(self):
-        """
-        Unloads the agent from the user's GUI domain where it is loaded.
+        Unloads the agent from the user's GUI domain, which stops the serve
+        it started by `SIGTERM`, and removes its file.
         """
         run(
             ["launchctl", "bootout", f"{self.domain}/{self.label}"],
             capture_output = True
         )
+        self.path.unlink()
 
 
 class UserUnit(Service):
     """
-    The systemd user unit that starts `shipyard:serve` with the user's
-    session and once it fails, writing what it prints to the journal.
+    The systemd user unit that an earlier install enabled for the user's
+    sessions.
     """
-
-    @property
-    def definition(self) -> str:
-        """
-        Writes the unit in the sections and keys `systemd.service(5)`
-        documents.
-        """
-        unit             = ConfigParser(interpolation=None)
-        unit.optionxform = str
-        unit.read_dict(
-            {
-                "Install" : {"WantedBy": "default.target"},
-                "Service" : {
-                    "Environment"      : join(
-                        f"{name}={value}" for name, value in self.environment.items()
-                    ),
-                    "ExecStart"        : join(self.command),
-                    "Restart"          : "on-failure",
-                    "RestartSec"       : str(self.restart_seconds),
-                    "TimeoutStopSec"   : str(self.stop_seconds),
-                    "WorkingDirectory" : str(self.checkout)
-                },
-                "Unit"    : {"Description": f"{Image.task} in {self.checkout}"}
-            }
-        )
-        written = StringIO()
-        unit.write(written, space_around_delimiters=False)
-        return written.getvalue()
 
     @property
     def path(self) -> Path:
@@ -866,57 +821,268 @@ class UserUnit(Service):
         home = Path(environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
         return home / "systemd/user" / f"{self.label}.service"
 
-    def install(self):
+    def remove(self):
         """
-        Writes the unit, enables it for the user's sessions, and starts it
-        again, so a unit an earlier install started runs what the file now
-        says.
-
-        Raises:
-            Unready: Where systemd runs no manager for the user, as under a
-                     WSL 2 distro that has not turned systemd on.
-        """
-        self.write()
-        if run(["systemctl", "--user", "daemon-reload"]).returncode:
-            raise Unready(
-                "systemd runs no manager for the user here. On WSL 2, write "
-                "`[boot]` and `systemd=true` into `/etc/wsl.conf` with `sudo`, then "
-                "run `wsl.exe --shutdown` from Windows and install again."
-            )
-        run(["systemctl", "--user", "enable", self.path.name], check=True)
-        run(["systemctl", "--user", "restart", self.path.name], check=True)
-
-    def uninstall(self):
-        """
-        Disables the unit and stops it, which stops `shipyard:serve` by
-        `SIGTERM`, then removes its file.
+        Disables the unit and stops it, which stops the serve it started by
+        `SIGTERM`, then removes its file and reloads the user's manager.
         """
         run(
             ["systemctl", "--user", "disable", "--now", self.path.name],
             capture_output = True
         )
-        self.path.unlink(missing_ok=True)
+        self.path.unlink()
         run(["systemctl", "--user", "daemon-reload"], capture_output=True)
+
+
+class Berth(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The files every serve of the user's on the machine shares, in a folder
+    fixed under the home directory, so the pre-push hook, `shipyard:stop`,
+    and each serve find the same files whatever environment runs them: the
+    lock a serve holds while it serves, which records its `Holder`, the
+    marker the hook touches on each push, and the tag naming the runners the
+    machine mints.
+    """
+
+    folder: Path = Field(default_factory=lambda: Path.home() / ".local/state/tidemark")
+    """
+    The folder holding the files, the default the XDG Base Directory
+    Specification gives `$XDG_STATE_HOME`, read as a fixed path.
+    """
+
+    @property
+    def lock(self) -> Path:
+        """
+        Names the file a serve holds locked while it serves.
+        """
+        return self.folder / "shipyard.lock"
+
+    @property
+    def marked(self) -> datetime | None:
+        """
+        Reads when the pre-push hook last touched the marker, or nothing
+        where no push has.
+        """
+        with suppress(FileNotFoundError):
+            return datetime.fromtimestamp(self.marker.stat().st_mtime, UTC)
+        return None
+
+    @property
+    def marker(self) -> Path:
+        """
+        Names the file the pre-push hook touches on each push.
+        """
+        return self.folder / "shipyard.pushed"
+
+    @property
+    def recorded(self) -> Holder | None:
+        """
+        Reads the serve the lock file records, the last to have held it, or
+        nothing where it records none, as once `stopped` has held the lock.
+        """
+        if recorded := self.lock.read_bytes():
+            return Holder.model_validate_json(recorded)
+        return None
+
+    @property
+    def tags(self) -> Path:
+        """
+        Names the file holding the tag.
+        """
+        return self.folder / "shipyard.tag"
+
+    @contextmanager
+    def held(self, wait: timedelta) -> Iterator[None]:
+        """
+        Holds the lock for as long as the block runs, which the system
+        releases however the process ends, trying again each second for up
+        to `wait` while another serve or `stopped` holds it, and records
+        the serve's own process beside the checkout it serves from, as
+        `Holder.read` reads them.
+
+        Raises:
+            Unready: Where another serve or `stopped` still holds it once
+                     `wait` has passed, naming the checkout that serve runs
+                     from, or where git reads no checkout at the working
+                     directory, letting the lock go with its record as it
+                     was.
+        """
+        with self.opened() as locked:
+            try:
+                Retrying(
+                    reraise = True,
+                    retry   = retry_if_exception_type(BlockingIOError),
+                    stop    = stop_after_delay(wait),
+                    wait    = wait_fixed(1)
+                )(flock, locked, LOCK_EX | LOCK_NB)
+            except BlockingIOError:
+                raise Unready(
+                    "Another shipyard:serve already serves on this machine, from "
+                    f"{serving.checkout}."
+                    if (serving := self.recorded) else
+                    "shipyard:stop holds the lock on this machine until the command "
+                    "it runs ends."
+                ) from None
+
+            holder = Holder.read()  # prose: ignore[inlinable-bindings]
+            locked.truncate(0)
+            locked.write(holder.model_dump_json())
+            locked.flush()
+            yield
+
+    def holder(self) -> Holder | None:
+        """
+        Reads the serve holding the lock, or nothing where no serve holds
+        it.
+        """
+        with self.opened() as probe:
+            try:
+                flock(probe, LOCK_EX | LOCK_NB)
+            except BlockingIOError:
+                return self.recorded
+            return None
+
+    def mark(self):
+        """
+        Touches the marker, which holds a running serve off its idle exit.
+        """
+        self.folder.mkdir(exist_ok=True, parents=True)
+        self.marker.touch()
+
+    @contextmanager
+    def opened(self) -> Iterator[TextIO]:
+        """
+        Opens the lock file for the block, making it and its folder where
+        neither exists yet.
+        """
+        self.folder.mkdir(exist_ok=True, parents=True)
+        with self.lock.open("a", encoding="utf-8") as locked:
+            yield locked
+
+    @contextmanager
+    def stopped(self) -> Iterator[Holder | None]:
+        """
+        Holds the lock for as long as the block runs, which the system
+        releases however the process ends, taking it at once where no
+        serve holds it, and otherwise asking the serve holding it to drain
+        by `SIGUSR1`, which only a serve holding it is sent, then waiting
+        for that serve to let the lock go once its last step, stopping the
+        engine, has run. It leaves the lock file recording no serve, so a
+        serve waiting for the lock takes it only once the block ends.
+
+        Yields:
+            The serve it drained, or nothing where no serve held the lock.
+        """
+        with self.opened() as locked:
+            try:
+                flock(locked, LOCK_EX | LOCK_NB)
+            except BlockingIOError:
+                if drained := self.recorded:
+                    print(
+                        f"Draining shipyard:serve from {drained.checkout}, which "
+                        "takes no new job and exits once its runners finish the "
+                        "jobs they run.",
+                        flush = True
+                    )
+                    with suppress(ProcessLookupError):
+                        kill(drained.pid, SIGUSR1)
+                flock(locked, LOCK_EX)
+            else:
+                drained = None
+
+            locked.truncate(0)
+            yield drained
+
+    def tag(self) -> str:
+        """
+        Reads the tag, first drawing it where the machine holds none yet as
+        8 lowercase hex digits at random, the 4 bytes `secrets.token_hex`
+        draws, and creating the file only where none exists, so two serves
+        drawing at once both read the one tag the first wrote.
+        """
+        self.folder.mkdir(exist_ok=True, parents=True)
+        with suppress(FileExistsError), self.tags.open("x", encoding="utf-8") as drawn:
+            drawn.write(token_hex(4))
+        return self.tags.read_text(encoding="utf-8")
+
+
+class Survey(BaseModel, extra="forbid", frozen=True):
+    """
+    What one poll of a serve reads of the repository: whether it reads as
+    public, whether the variable `Shipyard.variable` reads `true`, every
+    runner it registers, and every job routed to the shipyard while the
+    variable does.
+    """
+
+    public   : bool
+    jobs     : list[WorkflowJob] = []
+    runners  : list[Runner]      = []
+    switched : bool              = False
+
+    @property
+    def queued(self) -> int:
+        """
+        Counts the jobs routed to the shipyard that wait for a runner.
+        """
+        return sum(job.queued for job in self.jobs)
+
+    @classmethod
+    def read(cls) -> Self:
+        """
+        Reads the repository's visibility, and while it is private, the
+        variable `Shipyard.variable`, every runner the repository registers,
+        then every job routed to the shipyard where the variable reads
+        `true`, so a job a runner takes between the two listings lists as
+        running rather than as queued beside a runner already busy with it,
+        once `Holder.read` finds git still reading the checkout the serve
+        runs from.
+
+        Raises:
+            Unready: Where git reads no checkout at the working directory.
+        """
+        Holder.read()
+        if Shipyard.public():
+            return cls(public=True)
+
+        switched = Shipyard.switched()
+        runners  = Runner.listed()  # prose: ignore[inlinable-bindings]
+        return cls(
+            jobs     = WorkflowJob.listed() if switched else [],
+            public   = False,
+            runners  = runners,
+            switched = switched
+        )
 
 
 class Shipyard(BaseModel, extra="forbid", frozen=True):
     """
     The machine serving the jobs every workflow routes to the label `label`
     while the repository variable `variable` reads `true`, minting a
-    just-in-time runner for each such job it finds queued as it polls every
-    `interval`, as many at once as `capacity` sets, each labeled `label`
-    and started on `host` in a fresh container of the image `containerfile`
-    builds on `image`, with nothing of the machine's mounted.
+    just-in-time runner as it polls every `interval` for each such job it
+    finds queued in a run its own user started, and for any other once it
+    has seen that job queued for `grace`, as many at once as `capacity`
+    sets, each labeled `label`, named under `tag`, and started on `host` in
+    a fresh container of the image `containerfile` builds on `image`, with
+    nothing of the machine's mounted, until it has had no work of its own
+    for `window`. The pre-push hook starts it from the checkout pushing,
+    once `install` points the clone's hooks at `hooks`, writing to `log`,
+    and the serve it starts waits up to `handover` for one already serving.
     """
 
     containerfile : ClassVar[Path]      = Path(".mise/tasks/shipyard/Containerfile")
+    grace         : ClassVar[timedelta] = timedelta(minutes=2)
+    handover      : ClassVar[timedelta] = timedelta(minutes=3)
+    hooks         : ClassVar[str]       = ".githooks"
     interval      : ClassVar[timedelta] = timedelta(seconds=15)
     label         : ClassVar[str]       = "shipyard"
+    log           : ClassVar[Path]      = Path(".cache/shipyard/serve.log")
     variable      : ClassVar[str]       = "SHIPYARD"
+    window        : ClassVar[timedelta] = timedelta(minutes=30)
 
     capacity : Capacity
     host     : Host
     image    : Image
+    tag      : str = Field(pattern=r"^[0-9a-f]{8}$")
 
     @property
     def built(self) -> str:
@@ -933,20 +1099,21 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
         """
         return self.host.engine(self.capacity)
 
-    @property
-    def lock(self) -> Path:
+    @cached_property
+    def login(self) -> str:
         """
-        Names the file a serve holds locked while it runs, in the user's
-        temporary folder, so a second serve on the machine finds it held.
+        Reads the login `gh` holds, which names the user a run's
+        `triggering_actor` matches where the user started it.
         """
-        return Path(gettempdir(), f"{self.label}-{getuid()}.lock")
+        return GhCall.of("api", "user", "--jq", ".login").output()
 
     @property
     def prefix(self) -> str:
         """
-        Opens the name of each runner the host mints, as `shipyard-macos-`.
+        Opens the name of each runner the serve mints, as
+        `shipyard-macos-0a1b2c3d-`, under the host and the machine's tag.
         """
-        return f"{self.label}-{self.host}-"
+        return f"{self.label}-{self.host}-{self.tag}-"
 
     @cached_property
     def timeout(self) -> timedelta:
@@ -1024,45 +1191,66 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
         """
         return f"${{{{ vars.{cls.variable} == 'true' && '{cls.label}' || '{image}' }}}}"
 
-    @contextmanager
-    def held(self) -> Iterator[None]:
+    @classmethod
+    def hooked(cls) -> str | None:
         """
-        Holds `lock` locked for as long as the block runs, which the system
-        releases however the process ends.
-
-        Raises:
-            Unready: Where another serve on the machine holds it, as the
-                     login service `shipyard:install` registers does.
+        Reads the folder the clone sends its hooks to, as its
+        `core.hooksPath` names it, or nothing where it names none.
         """
-        with self.lock.open("a") as locked:
-            try:
-                flock(locked, LOCK_EX | LOCK_NB)
-            except BlockingIOError:
-                raise Unready(
-                    "Another shipyard:serve already serves on this machine, such as "
-                    "the one `mise run shipyard:install` starts with each session."
-                ) from None
-            yield
+        return run(
+            ["git", "config", "--get", "core.hooksPath"],
+            capture_output = True,
+            encoding       = "utf-8"
+        ).stdout.strip() or None
 
     @classmethod
-    def install(cls) -> LaunchAgent | UserUnit:
+    def install(cls) -> LaunchAgent | UserUnit | None:
         """
         Installs the tools the shipyard's own task pins on macOS, confirms
-        the machine passes the shipyard's doctor checks, then registers
-        `shipyard:serve` from the working directory as the platform's login
-        service, which starts it.
+        the machine passes the shipyard's doctor checks, then turns the
+        pre-push hook on for every checkout of the clone by setting its
+        `core.hooksPath` to the relative `hooks`, which git reads from the
+        root of whichever checkout pushes, and removes the login service an
+        earlier install registered.
+
+        Returns:
+            That login service, or nothing where no earlier install left one.
 
         Raises:
-            Unready: Naming each check that did not pass beside its hint, or
-                     where systemd runs no manager for the user.
+            Unready: Where the clone already sends its hooks to another
+                     folder, or naming each check that did not pass beside
+                     its hint.
         """
-        host = Host.current()
-        if host is Host.MACOS:
+        if (hooked := cls.hooked()) not in {None, cls.hooks}:
+            raise Unready(
+                f"The clone's core.hooksPath already sends its hooks to {hooked}, so "
+                f"move them into {cls.hooks} or unset it, then install again."
+            )
+
+        if Host.current() is Host.MACOS:
             run(["mise", "install", "--include-task-tools"], check=True)
         cls.check()
-        service = host.service(Path.cwd())
-        service.install()
-        return service
+        run(["git", "config", "core.hooksPath", cls.hooks], check=True)
+        return cls.unregister()
+
+    def owns(self, name: str | None) -> bool:
+        """
+        Tells whether `name` names a runner the machine's serves mint, under
+        `prefix`, rather than another machine's or none at all.
+        """
+        return (name or "").startswith(self.prefix)
+
+    @classmethod
+    def public(cls) -> bool:
+        """
+        Tells whether the repository reads as public.
+        """
+        return GhCall.of(
+            "repo",
+            "view",
+            "--json",
+            "visibility"
+        ).read()["visibility"] == "PUBLIC"
 
     @classmethod
     def queued(cls) -> int:
@@ -1090,36 +1278,40 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
     def read(cls) -> Self:
         """
         Builds the shipyard of the host the task runs on, sized from that
-        host for the runs one event queues at once, and serving the image
+        host for the runs one event queues at once, serving the image
         the variable `Image.variable` names, which mise sets for the
-        `shipyard:serve` task.
+        `shipyard:serve` task, and naming its runners under the tag the
+        machine holds for the user.
         """
         return cls(
             capacity = Capacity.read(cls.queued()),
             host     = Host.current(),
-            image    = Image.read(environ[Image.variable])
+            image    = Image.read(environ[Image.variable]),
+            tag      = Berth().tag()
         )
 
     @classmethod
     def retire(cls) -> tuple[list[str], list[str]]:
         """
-        Uninstalls the login service serving from the working directory,
-        deletes the repository variable `variable` where the repository sets
-        it, then asks GitHub to remove every runner it registers under a
-        name opening on the label.
+        Turns the pre-push hook off and removes the login service an earlier
+        install registered, drains the serve the machine runs, then, holding
+        the machine's lock so no serve takes it meanwhile, deletes the
+        repository variable `variable` where the repository sets it and asks
+        GitHub to remove every runner it registers under a name opening on
+        the label.
 
         Returns:
             The name of each runner GitHub removed, beside the name of each
             it refused to, such as a runner still running a job.
         """
         cls.uninstall()
-        if cls.variable in cls.variables():
-            GhCall.of("variable", "delete", cls.variable).call()
-
         removed, refused = [], []
-        for runner in Runner.listed():
-            if runner.ours:
-                (removed if runner.delete() else refused).append(runner.name)
+        with Berth().stopped():
+            if cls.variable in cls.variables():
+                GhCall.of("variable", "delete", cls.variable).call()
+            for runner in Runner.listed():
+                if runner.ours:
+                    (removed if runner.delete() else refused).append(runner.name)
 
         return removed, refused
 
@@ -1136,40 +1328,161 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
             for path, jobs in Tree().jobs.items()
         }
 
-    def serve(self):
+    def serve(self, wait: bool = False):
         """
         Serves the jobs routed to the shipyard from the host until the
-        task is stopped by `SIGINT`, `SIGTERM`, or `SIGHUP`, or until the
-        repository reads as public, once the host carries every command it
-        starts containers through, passes the shipyard's doctor checks, and
-        runs no other serve.
+        task is stopped by `SIGINT`, `SIGTERM`, or `SIGHUP`, drained by
+        `SIGUSR1`, idle for `window`, or the repository reads as public, or
+        until git no longer reads the checkout it serves from, as once that
+        worktree is removed, once the host carries every command it starts
+        containers through, passes the shipyard's doctor checks, and holds
+        the machine's lock, waiting up to `handover` for another serve to
+        let it go where `wait` is set, as for a serve the pre-push hook
+        starts.
         """
         self.host.require()
         self.check()
-        with self.held(), suppress(CancelledError, KeyboardInterrupt):
+        with (
+            Berth().held(self.handover if wait else timedelta(0)),
+            suppress(CancelledError, KeyboardInterrupt)
+        ):
             run_loop(Fleet(shipyard=self).keep())
 
     @classmethod
-    def uninstall(cls) -> LaunchAgent | UserUnit:
+    def spawn(cls, checkout: Path):
         """
-        Removes the login service serving from the working directory, which
-        stops a serve it started.
+        Starts `shipyard:serve -- --wait` from `checkout` in a session
+        of its own, to which a closed terminal sends no `SIGHUP`, writing
+        to `log` there, without the variables git sets for the repository
+        a hook runs in, which `git rev-parse --local-env-vars` lists, as
+        `githooks(5)` advises.
         """
-        service = Host.current().service(Path.cwd())
-        service.uninstall()
-        return service
+        local = run(
+            ["git", "rev-parse", "--local-env-vars"],
+            capture_output = True,
+            encoding       = "utf-8"
+        ).stdout.split()
+        (checkout / cls.log).parent.mkdir(exist_ok=True, parents=True)
+        with (checkout / cls.log).open("a", encoding="utf-8") as log:
+            Popen(
+                ["mise", "run", Image.task, "--", "--wait"],
+                cwd = checkout,
+                env = {
+                    name: value for name, value in environ.items() if name not in local
+                },
+                start_new_session = True,
+                stderr            = STDOUT,
+                stdin             = DEVNULL,
+                stdout            = log
+            )
 
-    def vacancies(self, taken: Iterable[str]) -> Iterator[str]:
+    @classmethod
+    def start(cls) -> str:
         """
-        Names each runner the host may mint next, in the order of the lowest
-        number no name in `taken` holds under the host's prefix.
+        Starts `shipyard:serve` from the working directory through `spawn`,
+        where the variable `variable` reads `true` and the repository is
+        private, as the pre-push hook runs it. It first touches the marker
+        that holds a serve already running off its idle exit, and the serve
+        it starts waits for the lock, so a serve exiting idle as the push
+        lands leaves a serve behind it.
+
+        Returns:
+            The line the hook prints, saying whether it started a serve or
+            which checkout already serves.
         """
-        held = set(taken)
+        try:
+            public, switched = cls.public(), cls.switched()
+        except CalledProcessError:
+            return "gh could not read the repository, so the push started no serve."
+        if public:
+            return "The repository reads as public, so the push started no serve."
+        if not switched:
+            return (
+                f"The repository variable {cls.variable} does not read true, so the "
+                "push started no serve."
+            )
+
+        berth = Berth()
+        berth.mark()
+        holder = berth.holder()
+        cls.spawn(Path.cwd())
+        if holder:
+            return (
+                f"shipyard:serve already serves from {holder.checkout}, and the serve "
+                "this push started takes over should it exit."
+            )
+        return f"The push started shipyard:serve, which writes to {cls.log}."
+
+    @classmethod
+    def stop(cls, command: list[str]) -> int:
+        """
+        Drains the machine's serve, then runs `command` while it holds the
+        machine's lock, as `shipyard:stop` does, so no serve takes the lock
+        until `command` ends, and starts the drained serve again through
+        `spawn` from the checkout it ran from where git still reads that
+        checkout once `command` ends, as where `command` removed another
+        worktree.
+
+        Returns:
+            The status `command` exits with, or 0 where none is given.
+        """
+        with Berth().stopped() as drained:
+            if drained:
+                print(
+                    f"shipyard:serve from {drained.checkout} has drained and exited.",
+                    flush = True
+                )
+            else:
+                print("No shipyard:serve serves on this machine.", flush=True)
+            if not command:
+                return 0
+
+            status = run(command).returncode  # prose: ignore[inlinable-bindings]
+            if drained and drained.standing:
+                cls.spawn(drained.checkout)
+                print(
+                    f"Started shipyard:serve again from {drained.checkout}, which "
+                    f"writes to {cls.log} there."
+                )
+            return status
+
+    @classmethod
+    def switched(cls) -> bool:
+        """
+        Tells whether the repository variable `variable` reads `true`,
+        ignoring case as the workflows' expression compares it.
+        """
         return (
-            name for number in count(
-                1
-            ) if (name := f"{self.prefix}{number}") not in held
-        )
+            cls.variables()
+               .get(cls.variable, "")
+               .casefold()
+        ) == "true"
+
+    @classmethod
+    def uninstall(cls) -> LaunchAgent | UserUnit | None:
+        """
+        Turns the pre-push hook off by unsetting the clone's
+        `core.hooksPath` where it names `hooks`, and removes the login
+        service an earlier install registered.
+
+        Returns:
+            That login service, or nothing where no earlier install left one.
+        """
+        if cls.hooked() == cls.hooks:
+            run(["git", "config", "--unset", "core.hooksPath"], check=True)
+        return cls.unregister()
+
+    @classmethod
+    def unregister(cls) -> LaunchAgent | UserUnit | None:
+        """
+        Removes the login service an earlier install registered, which stops
+        the serve it started.
+
+        Returns:
+            That login service, or nothing where none was left.
+        """
+        service = Host.current().service()
+        return service if service.uninstall() else None
 
     @classmethod
     def variables(cls) -> dict[str, str]:
@@ -1183,16 +1496,21 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
         }
 
 
-class Fleet(BaseModel, extra="forbid"):
+class Fleet(BaseModel, extra="forbid", use_attribute_docstrings=True):
     """
     The runners one serve of `shipyard` tends, each minted for a queued job
-    and taken by its own task, beside what the serve keeps open while any
-    of them runs or any job routed to the shipyard has yet to complete, the
-    runners it has seen take a job, the stale runners its last poll listed,
-    and whether that poll found the switch on.
+    and taken by its own task, beside what the serve keeps open while it has
+    work of its own, which is a queued job it would take, a job running on a
+    runner under its tag, or a runner it tends.
     """
 
     shipyard: Shipyard
+
+    active: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    """
+    When the serve last had work of its own, or when it started where it has
+    had none since.
+    """
 
     afloat: InstanceOf[ExitStack] | None = None
     """
@@ -1206,9 +1524,21 @@ class Fleet(BaseModel, extra="forbid"):
     job.
     """
 
-    sighted: set[int] = Field(default_factory=set)
+    draining: datetime | None = None
     """
-    The id of each stale runner the last poll listed.
+    When `shipyard:stop` asked the serve to drain, or nothing while it
+    serves on.
+    """
+
+    numbers: InstanceOf[count] = Field(default_factory=lambda: count(1))
+    """
+    The numbers the serve names its runners by, counting upward for as long
+    as it serves.
+    """
+
+    sighted: dict[int, datetime] = Field(default_factory=dict)
+    """
+    When the serve first saw each job still queued, by the job's id.
     """
 
     switched: bool | None = None
@@ -1230,6 +1560,14 @@ class Fleet(BaseModel, extra="forbid"):
         """
         return [runner for runner in self.tended if runner.name not in self.busy]
 
+    @property
+    def quiet(self) -> timedelta:
+        """
+        Measures how long the serve has had no work of its own, from the
+        later of its last work and the latest push the marker records.
+        """
+        return datetime.now(UTC) - max(self.active, Berth().marked or self.active)
+
     def close(self):
         """
         Releases the wake lock and stops the engine where the serve holds
@@ -1239,15 +1577,57 @@ class Fleet(BaseModel, extra="forbid"):
             self.afloat.close()
             self.afloat = None
 
+    def drain(self):
+        """
+        Marks the serve draining the first time `shipyard:stop` asks, after
+        which it mints no runner and stops once its runners' jobs end.
+        """
+        if self.draining is None:
+            self.draining = datetime.now(UTC)
+            print(
+                "shipyard:stop asked the shipyard to drain, so it mints no runner "
+                "and stops once its runners finish their jobs.",
+                flush = True
+            )
+
+    def ending(self, survey: Survey) -> str | None:
+        """
+        Tells why the serve stops after the poll that read `survey`, which
+        a drain does once no runner it tends or job under its tag runs,
+        or once `Shipyard.timeout` has passed since the drain began, and a
+        serve does otherwise once `quiet` reaches `Shipyard.window`.
+
+        Returns:
+            The line the serve prints as it stops, or nothing where it
+            serves on.
+        """
+        if self.draining is None:
+            if self.quiet < self.shipyard.window:
+                return None
+            return (
+                "The shipyard has had nothing of its own to serve for "
+                f"{self.shipyard.window.seconds // 60} minutes, so it stops."
+            )
+
+        if not (self.tended or self.running(survey)):
+            return "The shipyard has drained, so it stops."
+        if datetime.now(UTC) - self.draining >= self.shipyard.timeout:
+            return (
+                "The shipyard's runners outlived the longest timeout-minutes a job "
+                "sets, so it stops them."
+            )
+        return None
+
     async def keep(self):
         """
         Polls the repository every `Shipyard.interval`, tending the runners
         each poll calls for, until a `SIGINT`, `SIGTERM`, or `SIGHUP` stops
         the task, each read through `asyncio`'s handlers as the first alone
-        would be, or until a poll finds the repository public, then stops
-        every tended runner's container and asks GitHub to remove each
-        runner, a runner whose task the stop cancelled before it started
-        among them, before closing the engine and the wake lock.
+        would be, or until a poll finds the repository public or the serve
+        drained or idle, a `SIGUSR1` starting the drain, then stops every
+        tended runner's container and asks GitHub to remove each runner, a
+        runner whose task the stop canceled before it started among them,
+        before closing the engine and the wake lock.
         """
         stopping = current_task()
         for signal in (SIGHUP, SIGINT, SIGTERM):
@@ -1255,6 +1635,7 @@ class Fleet(BaseModel, extra="forbid"):
                 signal,
                 lambda: stopping.cancelling() or stopping.cancel()
             )
+        get_running_loop().add_signal_handler(SIGUSR1, self.drain)
 
         try:
             async with TaskGroup() as group:
@@ -1269,51 +1650,55 @@ class Fleet(BaseModel, extra="forbid"):
 
     async def launch(self, group: TaskGroup, survey: Survey):
         """
-        Mints a runner for each job `survey` finds queued that no idle
-        runner waits for, as many as the capacity leaves room for, opening
-        the engine or starting it again first, on a thread a stop waits out
-        so the close that follows the stop finds what it opened, and tends
+        Mints the runners `wanted` calls for, opening the engine or starting
+        it again first, on a thread a stop waits out so the close that
+        follows the stop finds what it opened, and reading the repository
+        afresh once it opened the engine, which takes minutes, and tends
         each in `group` with its share of the CPUs among every runner then
         running.
         """
-        if (wanted := min(
-            survey.queued - len(self.idle),
-            self.shipyard.capacity.runners - len(self.tended)
-        )) <= 0:
+        if not self.wanted(survey):
             return
 
+        opened  = not self.afloat
         opening = create_task(
-            to_thread(self.shipyard.engine.revive if self.afloat else self.open)
+            to_thread(self.open if opened else self.shipyard.engine.revive)
         )
         try:
             await shield(opening)
         except CancelledError:
-            with suppress(CalledProcessError):
+            with suppress(Exception):
                 await opening
             raise
+        if opened:
+            survey = await to_thread(Survey.read)
+            self.sight(survey)
+
+        wanted   = self.wanted(survey)
         together = len(self.tended) + wanted
-        for name in islice(
-            self.shipyard.vacancies(
-                runner.name for runner in [*survey.runners, *self.tended]
-            ),
-            wanted
-        ):
-            runner              = await self.mint(name)
+        for _ in range(wanted):
+            runner              = await self.mint()
             self.tended[runner] = group.create_task(self.tend(runner, together))
 
-    async def mint(self, name: str) -> Runner:
+    async def mint(self) -> Runner:
         """
-        Mints a runner named `name` on a thread a stop cannot cut short,
-        asking GitHub to remove that runner again where a stop arrives while
-        GitHub registers it, so a stop leaves no runner it minted behind.
+        Mints a runner under the next of `numbers` no runner GitHub
+        registers holds, on a thread a stop cannot cut short, asking GitHub
+        to remove that runner again where a stop arrives while GitHub
+        registers it, so a stop leaves no runner it minted behind.
         """
-        minting = create_task(to_thread(Runner.minted, name))
-        try:
-            return await shield(minting)
-        except CancelledError:
-            with suppress(CalledProcessError):
-                await to_thread((await minting).delete)
-            raise
+        for number in self.numbers:
+            minting = create_task(
+                to_thread(Runner.minted, f"{self.shipyard.prefix}{number}")
+            )
+            try:
+                return await shield(minting)
+            except Taken:
+                continue
+            except CancelledError:
+                with suppress(CalledProcessError, Taken):
+                    await to_thread((await minting).delete)
+                raise
 
     def open(self):
         """
@@ -1328,23 +1713,24 @@ class Fleet(BaseModel, extra="forbid"):
 
     async def poll(self, group: TaskGroup) -> bool:
         """
-        Reads the repository, then removes each runner `stranded` names,
-        removes each idle runner beyond the jobs queued, mints a runner
-        for each queued job no idle runner waits for, up to the capacity,
-        in `group`, and closes the engine once nothing runs or waits to,
-        trying the whole poll again after each refused command, a GitHub
-        call cut off or rate limited among them, at a wait drawn at random
-        from a window that opens at `Shipyard.interval` and doubles up to 5
-        minutes, which tenacity calls full jitter.
+        Reads the repository, then removes the idle runners `sweep` and
+        `trim` find, mints in `group` the runners `wanted` calls for unless
+        the serve drains, and closes the engine once the serve has no
+        work of its own, trying the whole poll again after any failure but
+        `Unready`, a GitHub call cut off or rate limited among them, at a
+        wait drawn at random from a window that opens at `Shipyard.interval`
+        and doubles up to 5 minutes, which tenacity calls full jitter.
 
         Returns:
             Whether the serve keeps serving, which it stops once the
-            repository reads as public.
+            repository reads as public or `ending` gives a reason.
         """
         async for attempt in AsyncRetrying(
             before_sleep = self.refused,
-            retry        = retry_if_exception_type(CalledProcessError),
-            wait         = wait_full_jitter(
+            retry        =
+                retry_if_exception_type(Exception)
+                & retry_if_not_exception_type(Unready),
+            wait = wait_full_jitter(
                 max        = timedelta(minutes=5),
                 multiplier = self.shipyard.interval.total_seconds()
             )
@@ -1359,23 +1745,26 @@ class Fleet(BaseModel, extra="forbid"):
                     )
                     return False
 
-                self.shipyard.lock.touch()
                 self.report(survey.switched)
-                for runner in self.stranded(survey):
-                    await to_thread(runner.delete)
-                for runner in self.idle[survey.queued:]:
-                    if await to_thread(runner.delete):
-                        await self.scuttle(runner)
-                await self.launch(group, survey)
-                if self.afloat and not (survey.active or self.tended):
+                self.sight(survey)
+                await self.sweep(survey)
+                await self.trim(survey)
+                if self.draining is None:
+                    await self.launch(group, survey)
+                if self.taking(survey) or self.running(survey) or self.tended:
+                    self.active = datetime.now(UTC)
+                elif self.afloat:
                     await to_thread(self.close)
+                if reason := self.ending(survey):
+                    print(reason, flush=True)
+                    return False
         return True
 
     @staticmethod
     def refused(state: RetryCallState):
         """
-        Prints the command the poll's attempt `state` saw refused, beside
-        how long the serve waits before polling again.
+        Prints the failure the poll's attempt `state` met, beside how long
+        the serve waits before polling again.
         """
         print(
             f"{state.outcome.exception()} The shipyard polls again in "
@@ -1407,6 +1796,14 @@ class Fleet(BaseModel, extra="forbid"):
                 flush = True
             )
 
+    def running(self, survey: Survey) -> list[WorkflowJob]:
+        """
+        Lists each job `survey` finds running on a runner under the serve's
+        tag, whether the serve tends that runner or a serve stopped without
+        its cleanup left it.
+        """
+        return [job for job in survey.jobs if self.shipyard.owns(job.runner_name)]
+
     async def scuttle(self, runner: Runner):
         """
         Stops the container of `runner`, whom GitHub has just removed, and
@@ -1417,24 +1814,30 @@ class Fleet(BaseModel, extra="forbid"):
         task.cancel()
         await wait([task])
 
-    def stranded(self, survey: Survey) -> list[Runner]:
+    def sight(self, survey: Survey):
         """
-        Names each stale runner `survey` lists that the serve does not tend
-        and that the last poll also listed as stale, since a runner another
-        machine just minted lists as offline until its container connects,
-        and keeps the stale runners of this poll for the next.
+        Records when the serve first saw each job `survey` finds queued,
+        forgetting each job no longer queued.
+        """
+        now          = datetime.now(UTC)
+        self.sighted = {
+            job.id: self.sighted.get(job.id, now) for job in survey.jobs if job.queued
+        }
+
+    async def sweep(self, survey: Survey):
+        """
+        Asks GitHub to remove each runner `survey` lists under the serve's
+        tag that runs no job and that the serve does not tend, online or
+        offline, as one a serve stopped without its cleanup left.
         """
         tended = {runner.name for runner in self.tended}
-        stale  = [
-            runner
-            for runner in survey.runners
-            if runner.stale and runner.name not in tended
-        ]
-        stranded, self.sighted = (
-            [runner for runner in stale if runner.id in self.sighted],
-            {runner.id for runner in stale}
-        )
-        return stranded
+        for runner in survey.runners:
+            if (
+                self.shipyard.owns(runner.name)
+                and not runner.busy
+                and runner.name not in tended
+            ):
+                await to_thread(runner.delete)
 
     async def take(self, runner: Runner, together: int):
         """
@@ -1469,16 +1872,59 @@ class Fleet(BaseModel, extra="forbid"):
                 )
             await process.wait()
 
+    def taking(self, survey: Survey) -> list[WorkflowJob]:
+        """
+        Lists each job `survey` finds queued that the serve takes, which is
+        every job of a run the serve's own user started and any other job
+        the serve first saw queued `Shipyard.grace` ago or longer.
+        """
+        now = datetime.now(UTC)
+        return [
+            job
+            for job in survey.jobs
+            if job.queued and (
+                job.actor == self.shipyard.login
+                or now - self.sighted.get(job.id, now) >= self.shipyard.grace
+            )
+        ]
+
     async def tend(self, runner: Runner, together: int):
         """
-        Takes `runner`'s job, then forgets it, freeing its place for the
-        next poll to mint into, and asks GitHub to remove it where the serve
-        still tended it, as for a container that ended without finishing
-        a job.
+        Takes `runner`'s job, printing any failure in place of ending the
+        serve, then forgets it, freeing its place for the next poll to mint
+        into, and asks GitHub to remove it where the serve still tended it,
+        as for a container that ended without finishing a job.
         """
         try:
             await self.take(runner, together)
+        except Exception as failed:
+            print(f"{runner.name}: {failed}", flush=True)
         finally:
             self.busy.discard(runner.name)
             if self.tended.pop(runner, None):
                 await to_thread(runner.delete)
+
+    async def trim(self, survey: Survey):
+        """
+        Asks GitHub to remove each runner the serve tends that waits for
+        a job beyond the jobs `survey` finds queued, or every such runner
+        while the serve drains, and stops the container of each GitHub
+        removed, leaving one GitHub refused, as a runner just handed a job.
+        """
+        for runner in self.idle[0 if self.draining else survey.queued:]:
+            if await to_thread(runner.delete):
+                await self.scuttle(runner)
+
+    def wanted(self, survey: Survey) -> int:
+        """
+        Counts the runners to mint for the jobs the serve takes from
+        `survey` that no idle runner waits for, as many as the capacity
+        leaves room for.
+        """
+        return max(
+            min(
+                len(self.taking(survey)) - len(self.idle),
+                self.shipyard.capacity.runners - len(self.tended)
+            ),
+            0
+        )

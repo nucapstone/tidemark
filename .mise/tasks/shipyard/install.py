@@ -1,12 +1,14 @@
 #!/usr/bin/env -S uv run --exact --locked
-# MISE description = "Start shipyard:serve with each session on this machine"
+# MISE description = "Start shipyard:serve with each push from this clone"
 """
-Registers `shipyard:serve` from this checkout as the machine's
-login service, as the `shipyard:install` task, through `Shipyard` in
-`tidemark.repo.shipyard`, a launchd agent on macOS and a systemd user unit
-on Linux and WSL 2, which starts it now and with each session, printing the
-file it wrote, and exits 1 naming what the machine lacks where it is not
-ready to serve.
+Turns on the pre-push hook at `.githooks/pre-push`, which starts
+`shipyard:serve` with each push, for every checkout of this clone, as the
+`shipyard:install` task, through `Shipyard` in `tidemark.repo.shipyard`,
+once the shipyard's own tools are installed on macOS and the machine passes
+the shipyard's doctor checks. It removes the login service an earlier
+install registered, prints what it set and what it removed, and exits 1
+naming what the machine lacks or the folder the clone already sends its
+hooks to.
 """
 
 from tidemark.repo.exceptions import Unready
@@ -18,4 +20,9 @@ if __name__ == "__main__":
         service = Shipyard.install()
     except Unready as refused:
         raise SystemExit(str(refused)) from None
-    print(f"Wrote {service.path}, which starts shipyard:serve with each session.")
+    print(
+        f"Set core.hooksPath to {Shipyard.hooks}, so each push from this clone "
+        "starts shipyard:serve."
+    )
+    if service:
+        print(f"Removed {service.path}, the login service an earlier install wrote.")

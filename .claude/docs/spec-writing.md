@@ -64,6 +64,7 @@ A bug spec stays terse and high-level, stating the bug, the fix, and the before-
 
 A `### Requirements` header and its numbered scaffold earn their place only when the spec carries three or more non-standard steps, and below that the header, the `---` divider, and the numbering all come out, so the requirement or two reads as one passage inside the lead.
 
+- Each requirement names the behavior a teammate or a machine sees and the constraint it holds to, leaving the classes, fields, and algorithm that deliver it to the build, which chooses them once it has read the code they change
 - Tests are standard work on every spec, so they never count toward the threshold and never stand as a numbered requirement
 - A ticket carries one coherent deliverable of three or more steps rather than one step apiece, so a loader's fetch slice, its caching slice, and its catalog slice are requirements inside the loader ticket rather than tickets of their own, whereas a docs-only or figure-only ticket earns its place only as a substantial self-contained deliverable
 - The weekly bump issue takes the one fixed body at `.claude/skills/file/bump.md`, which `/file bump` fills with the version the open milestone ships
