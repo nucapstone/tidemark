@@ -12,6 +12,6 @@ from tidemark.repo.shipyard import Shipyard
 if __name__ == "__main__":
 
     service = Shipyard.uninstall()
-    print("Turned the pre-push hook off, so a push starts no shipyard:serve.")
+    print("The pre-push hook is off, so a push starts no shipyard:serve.")
     if service:
         print(f"Removed {service.path}, the login service an earlier install wrote.")
