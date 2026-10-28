@@ -3,7 +3,7 @@ Pins the annotation a `Finding` writes, which the runner reads to place the
 finding on the file and the line it names, the message a `Parity` reports
 where its two sides differ, the label names the `Registry` declares and
 admits, what each `Author` the citation names links to, the image a `Job`
-runs on, and the platforms a `ToolPin` covers.
+runs on and the runs it starts, and the platforms a `ToolPin` covers.
 """
 
 from pathlib      import Path
@@ -130,6 +130,21 @@ def test_a_job_names_the_image_it_runs_on_alone_or_past_an_expressions_fallback(
     for a job calling a reusable workflow, which names no runner.
     """
     assert Job.model_validate({"runs-on": runs_on}).image == image
+
+
+@mark.parametrize(
+    "strategy, runs",
+    [
+        param({}, 1, id="no matrix"),
+        param({"matrix": {"include": [{"name": "a"}, {"name": "b"}]}}, 2, id="two rows")
+    ]
+)
+def test_a_job_starts_one_run_for_each_row_of_its_matrix(runs: int, strategy: dict):
+    """
+    Asserts that a job starts one run for each row its matrix lists, and one
+    where it lists none.
+    """
+    assert Job.model_validate({"strategy": strategy}).runs == runs
 
 
 @mark.parametrize(

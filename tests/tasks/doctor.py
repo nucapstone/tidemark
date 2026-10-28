@@ -3,7 +3,9 @@ Pins what a check in `mise doctor project` that runs through `uv run`
 reports on a clone that has not built `.venv`, which is a failure that
 leaves the clone as it found it, and that each check the shipyard declares
 passes a machine without Podman while the engine check fails one whose
-Podman cannot answer and the inhibitor check one lacking `systemd-inhibit`.
+Podman cannot answer, the cpuset check one whose user's systemd delegates
+the `cpuset` or the `memory` controller alone, and the inhibitor check one
+lacking `systemd-inhibit`.
 
 Each case runs its check out of `.mise/config.toml` as a `Command`, so a
 case cannot drift from the declaration it is about.
@@ -78,6 +80,35 @@ def test_a_shipyard_check_passes_a_machine_without_podman(
 
 
 @mark.usefixtures("bare")
+@mark.parametrize(
+    "delegated, passes",
+    [
+        param("cpuset memory", True, id="both controllers"),
+        param("cpuset", False, id="no memory controller"),
+        param("memory", False, id="no cpuset controller")
+    ]
+)
+def test_the_cpuset_check_fails_a_user_lacking_either_controller(
+    delegated : str,
+    passes    : bool,
+    placed    : Placer,
+    tmp_path  : Path
+):
+    """
+    Pins that the cpuset check passes a machine carrying Podman whose user's
+    systemd delegates both the `cpuset` and the `memory` controllers, and
+    fails one delegating either alone, where the pod's limit on the other
+    would go unapplied.
+    """
+    placed("", "podman")
+    placed(f'case " {delegated} " in *" $2 "*) exit 0 ;; esac\nexit 1\n', "grep")
+
+    assert (
+        Command.checks()[f"{Shipyard.label}:cpuset"].ran(tmp_path).returncode == 0
+    ) is passes
+
+
+@mark.usefixtures("bare")
 def test_the_engine_check_fails_a_podman_that_cannot_answer(
     placed   : Placer,
     tmp_path : Path
@@ -124,8 +155,9 @@ def test_the_inhibit_check_fails_a_machine_with_podman_and_no_systemd_inhibit(
         param(
             "shipyard:cpuset",
             [
-                "grep -qw cpuset /sys/fs/cgroup/user.slice/user-{uid}.slice/"
+                f"grep -qw {controller} /sys/fs/cgroup/user.slice/user-{{uid}}.slice/"
                 "user@{uid}.service/cgroup.controllers"
+                for controller in ("cpuset", "memory")
             ],
             id = "cpuset"
         ),

@@ -68,10 +68,10 @@ timeout     = "15s"
 
 [doctor.checks."shipyard:cpuset"]
 depends     = "shipyard:engine"
-description = "On Linux and WSL 2, the user's own systemd delegates the `cpuset` controller, so a rootless container `shipyard:serve` starts can be held to four CPUs, and a machine without Podman passes"
+description = "On Linux and WSL 2, the user's own systemd delegates the `cpuset` and `memory` controllers, so the pod `shipyard:serve` starts can limit both, and a machine without Podman passes"
 hint        = "Write `[Service]` and `Delegate=memory pids cpu cpuset` into `/etc/systemd/system/user@.service.d/delegate.conf` with `sudo`, then log out and back in, as Podman's troubleshooting guide sets out for a rootless container's CPU limits."
 os          = "linux"
-run         = '''! command -v podman || grep -qw cpuset "/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers"'''
+run         = '''! command -v podman || { controllers="/sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/cgroup.controllers" && grep -qw cpuset "$controllers" && grep -qw memory "$controllers"; }'''
 timeout     = "5s"
 
 [doctor.checks."shipyard:engine"]

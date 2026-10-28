@@ -142,6 +142,14 @@ class Job(BaseModel, extra="ignore", frozen=True):
         return self.strategy.get("matrix", {}).get("include", [])
 
     @property
+    def runs(self) -> int:
+        """
+        Counts the runs the job starts, one for each row its matrix lists,
+        or one where it lists none.
+        """
+        return len(self.matrix) or 1
+
+    @property
     def saves(self) -> bool:
         """
         Tells whether the job passes the provisioning action `save: 'true'`.
