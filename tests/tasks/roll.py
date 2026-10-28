@@ -7,9 +7,10 @@ against a plain snapshot under `fixtures/roll/`, so a change to what the
 task sends GitHub reads as a diff.
 """
 
-from collections.abc   import Callable
+from collections.abc   import Callable, Mapping
 from common.hooks      import ROOT
-from common.tasks      import HEAD, Header, Lister, TaskLoader, transcribed
+from common.releases   import PIECED, packed, uploaded
+from common.tasks      import Drafter, HEAD, Header, Lister, TaskLoader, transcribed
 from json              import dumps
 from pathlib           import Path
 from pytest            import CaptureFixture, FixtureRequest, fixture, mark, param, raises
@@ -20,7 +21,8 @@ from syrupy.assertion  import SnapshotAssertion
 from task_io           import GhCall, ListedRelease
 from types             import ModuleType
 
-from tidemark.storage.releases import Pack, Release
+from tidemark.storage.releases import Pack
+from tidemark.storage.store    import Store
 
 type Answerer = Callable[..., list[str]]
 type Roller   = Callable[..., None]
@@ -40,14 +42,19 @@ RELEASED   = {
     "title"       : "0.4"
 }
 UNSMOOTHED = Pack.SWOT_UNSMOOTHED.asset
-WHOLE      = tuple(asset for asset in ATTACHED if asset != UNSMOOTHED)
 
 HELD    = {64: RELEASED, 99: None}
 RESUMED = {"milestones": (RELEASED, NEXT), "moved": (99,), "releases": (False,)}
 
 
 @fixture
-def answered(fp: FakeProcess, headed: Header, listed: Lister) -> Answerer:
+def answered(
+    data    : Store,
+    drafted : Drafter,
+    fp      : FakeProcess,
+    headed  : Header,
+    listed  : Lister
+) -> Answerer:
     """
     Answers every command the rollover sends through `fp`, where the open
     issues and pull requests are `ITEMS`, each in the milestone `HELD` gives
@@ -64,12 +71,11 @@ def answered(fp: FakeProcess, headed: Header, listed: Lister) -> Answerer:
 
     def answer(
         *,
-        attached   : tuple[str, ...]  = ATTACHED,
+        attached   : Mapping[str, Mapping] = frozendict.fromkeys(ATTACHED, {}),
         attaching  : int              = 0,
-        cut        : tuple[str, ...]  = (),
         due_on     : str              = "2026-10-22T00:00:00Z",
-        full       : tuple[str, ...]  = (),
         heads      : tuple[str, str]  = (HEAD, HEAD),
+        holding    : tuple[str, ...]  = ATTACHED,
         milestones : tuple[dict, ...] = (RELEASED,),
         moved      : tuple[int, ...]  = (),
         releases   : tuple[bool, ...] = (True,),
@@ -78,37 +84,24 @@ def answered(fp: FakeProcess, headed: Header, listed: Lister) -> Answerer:
         """
         Registers the answer to each read and each write the rollover sends,
         the open milestones answered alike to the read ahead of `gha:attach`
-        and the read after it, and the releases answered as `releases`
-        gives them to the first and as `reread` gives them to the second,
-        or alike where it gives none, each release given by whether it is
-        a draft and carrying no file ahead of `gha:attach` and after it the
-        files `attached` names, each of `full` holding as many bytes as a
-        release file allows and every other one byte, each of `cut` left
-        as `starter` by an upload cut short and every other one `uploaded`,
+        and the read after it, and the releases answered as `releases` gives
+        them to the first and as `reread` gives them to the second, or alike
+        where it gives none, each release given by whether it is a draft
+        and carrying no file ahead of `gha:attach` and after it each file
+        `attached` names, uploaded with the digest of the file of its name
+        among those `holding` names in `data/packs/`, or with the digest and
+        the state a case gives it, as `packed` and `uploaded` write them,
         beside the run of `gha:attach` exiting with `attaching` and the
         commits `heads` gives `main` before and after it.
         """
+        packed(data, *holding)
+
         sent = []
-        for drafts, carried in ((releases, ()), (reread or releases, attached)):
-            listed("milestones", list(milestones))
-            listed(
-                "releases",
-                [
-                    {
-                        "assets"   : [
-                            {
-                                "name"  : name,
-                                "size"  : Release.largest if name in full else 1,
-                                "state" : "starter" if name in cut else "uploaded"
-                            }
-                            for name in carried
-                        ],
-                        "draft"    : draft,
-                        "html_url" : "u",
-                        "tag_name" : "0.4.0"
-                    }
-                    for draft in drafts
-                ]
+        for drafts, carried in ((releases, {}), (reread or releases, attached)):
+            drafted(
+                assets = [uploaded(name, **asset) for name, asset in carried.items()],
+                drafts     = drafts,
+                milestones = milestones
             )
         headed(*heads)
         fp.register(["mise", "run", "--yes", "gha:attach"], returncode=attaching)
@@ -543,29 +536,42 @@ def test_the_plan_names_each_change_the_rollover_sends(
 
 
 @mark.parametrize(
-    "draft, missing",
+    "draft, differing",
     [
-        param(None, ATTACHED, id="no draft"),
-        param({}, (), id="every tar uploaded"),
-        param({"gnss.tar.zst": "starter"}, ("gnss.tar.zst",), id="an upload cut short")
+        param(None, list(ATTACHED), id="no draft"),
+        param({}, [], id="every file the pack holds"),
+        param(
+            {"gnss.tar.zst": {"state": "starter"}},
+            ["gnss.tar.zst"],
+            id = "an upload cut short"
+        ),
+        param(
+            {
+                "coops.tar.zst"  : {"digest": "sha256:0000"},
+                "erddap.tar.zst" : {"digest": None}
+            },
+            ["coops.tar.zst", "erddap.tar.zst"],
+            id = "another digest or none"
+        )
     ]
 )
-def test_the_shipment_names_each_tar_its_draft_lacks_whole(
-    draft   : dict[str, str] | None,
-    missing : tuple[str, ...],
-    roll    : ModuleType
+def test_the_shipment_names_each_file_its_draft_and_the_pack_hold_otherwise(
+    data      : Store,
+    differing : list[str],
+    draft     : dict[str, dict] | None,
+    roll      : ModuleType
 ):
     """
-    Asserts that the shipment names every tar where no draft remains, none
-    where the draft carries each tar uploaded, and the tar an upload cut
-    short left as `starter`.
+    Asserts that the shipment names every file `data/packs/` holds where no
+    draft remains, none where the draft carries each one uploaded with its
+    digest, and each file an upload cut short left as `starter` or whose
+    listed digest is another or none.
     """
+    packed(data, *ATTACHED)
+
     shipment = roll.Shipment(
         draft = None if draft is None else ListedRelease(
-            assets = [
-                {"name": name, "size": 1, "state": draft.get(name, "uploaded")}
-                for name in ATTACHED
-            ],
+            assets   = [uploaded(name, **draft.get(name, {})) for name in ATTACHED],
             draft    = True,
             html_url = "u",
             tag_name = "0.4.0"
@@ -574,7 +580,7 @@ def test_the_shipment_names_each_tar_its_draft_lacks_whole(
         released   = roll.Milestone.model_validate(RELEASED)
     )
 
-    assert tuple(shipment.missing) == missing
+    assert shipment.differing == differing
 
 
 @mark.parametrize(
@@ -679,10 +685,14 @@ def test_each_finding_a_description_fails_on_is_printed(
         param({}, id="whole"),
         param(
             {
-                "attached" : (*WHOLE, f"{UNSMOOTHED}.1", f"{UNSMOOTHED}.2"),
-                "full"     : (f"{UNSMOOTHED}.1",)
+                "attached" : frozendict.fromkeys(PIECED, {}),
+                "holding"  : PIECED
             },
             id = "in pieces"
+        ),
+        param(
+            {"attached": frozendict.fromkeys((*ATTACHED, "notes.txt"), {})},
+            id = "beside a file of no tar"
         )
     ]
 )
@@ -693,10 +703,11 @@ def test_the_rollover_publishes_a_draft_holding_every_tar_from_mains_head(
     state    : dict
 ):
     """
-    Asserts that the rollover publishes the draft once `gha:attach` leaves
-    it holding every tar a `Pack` names, whole or in pieces each holding as
-    many bytes as a release file allows but the last, and `main` heads the
-    same commit after the run as before it.
+    Asserts that the rollover publishes the draft once `gha:attach`
+    leaves it holding, for every tar a `Pack` names, exactly the files
+    `data/packs/` holds, whole or in pieces, each uploaded with the digest
+    of the file there, beside a file of no tar, and `main` heads the same
+    commit after the run as before it.
     """
     answered(**state)
 
@@ -715,35 +726,43 @@ def test_the_rollover_publishes_a_draft_holding_every_tar_from_mains_head(
             id = "published meanwhile"
         ),
         param(
-            {"attached": ATTACHED[1:]},
-            "0.4.0 lacks coops.tar.zst whole",
+            {"attached": frozendict.fromkeys(ATTACHED[1:], {})},
+            "0.4.0 and data/packs/ differ in coops.tar.zst",
             id = "a tar missing"
         ),
         param(
-            {"cut": ("coops.tar.zst", "gnss.tar.zst")},
-            "0.4.0 lacks coops.tar.zst, gnss.tar.zst whole",
+            {
+                "attached": frozendict.fromkeys(ATTACHED, {}) | {
+                    "coops.tar.zst" : {"state": "starter"},
+                    "gnss.tar.zst"  : {"state": "starter"}
+                }
+            },
+            "0.4.0 and data/packs/ differ in coops.tar.zst, gnss.tar.zst",
             id = "an upload cut short"
         ),
         param(
             {
-                "attached" : (*WHOLE, f"{UNSMOOTHED}.1", f"{UNSMOOTHED}.2"),
-                "full"     : (f"{UNSMOOTHED}.1", f"{UNSMOOTHED}.2")
+                "attached": frozendict.fromkeys(ATTACHED, {}) | {
+                    "erddap.tar.zst" : {"digest": "sha256:0000"},
+                    "geoid.tar.zst"  : {"digest": None}
+                }
             },
-            f"0.4.0 lacks {UNSMOOTHED} whole",
-            id = "a tar missing its last piece"
+            "0.4.0 and data/packs/ differ in erddap.tar.zst, geoid.tar.zst",
+            id = "another digest or none"
         ),
         param(
             {
-                "attached" : (
-                    *WHOLE,
-                    f"{UNSMOOTHED}.1",
-                    f"{UNSMOOTHED}.2",
-                    f"{UNSMOOTHED}.3"
-                ),
-                "full"     : (f"{UNSMOOTHED}.1",)
+                "attached" : frozendict.fromkeys((*PIECED, f"{UNSMOOTHED}.3"), {}),
+                "holding"  : PIECED
             },
-            f"0.4.0 lacks {UNSMOOTHED} whole",
-            id = "a short piece ahead of the last"
+            f"0.4.0 and data/packs/ differ in {UNSMOOTHED}.3",
+            id = "a piece past a count that shrank"
+        ),
+        param(
+            {"holding": PIECED},
+            f"0.4.0 and data/packs/ differ in {UNSMOOTHED}, {UNSMOOTHED}.1, "
+            f"{UNSMOOTHED}.2",
+            id = "a tar whole where the pack holds pieces"
         ),
         param(
             {"heads": (HEAD, "0b1d2e3f")},
@@ -763,9 +782,10 @@ def test_the_rollover_publishes_nothing_until_the_draft_holds_every_tar_from_mai
     """
     Asserts that the rollover stops before it publishes or writes anything
     else where `gha:attach` fails, the release is published while it runs,
-    the draft then lacks a tar whole, as one missing, one an upload cut
-    short, or one whose pieces end on a full piece or hold a short piece
-    ahead of the last, or `main` heads another commit after the run than
+    the draft and `data/packs/` then hold a tar's files otherwise, as one
+    missing, one an upload cut short, one listing another digest or none,
+    a piece past a count that shrank, or the tar whole where the pack holds
+    pieces, naming each, or `main` heads another commit after the run than
     before it, naming the command to run again.
     """
     answered(**state)

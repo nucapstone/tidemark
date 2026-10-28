@@ -21,12 +21,19 @@ onward to carry, which no seed moves into data/. A tar reaching the 2 GiB GitHub
 allows a release file is written across numbered pieces,                        
 swot-unsmoothed.tar.zst.1 and on, each under that size.                         
 
+Beside each tar it writes the record of what the tar was packed from, such as   
+coops.json, meaning the fingerprint of each record whose files it holds, the    
+text of its credits, the digest of the code writing it, and the version of zstd.
+A tar whose record reads the same on the next pack and whose files are whole is 
+kept as it stands, and every other tar is written again.                        
+
 Where any gauge, the grid, the table, or a SWOT file holds no file under data/  
 beyond its manifest.json, it prints a failure line for each, naming its         
 directory and the fetch that fills it, and exits 1 writing no tar. Otherwise it 
-removes every tar and piece an earlier pack left in data/packs/, then draws a   
-bar with no count while each tar is written, and closes on the folder it packed 
-into beside the time the command took, over a ledger naming each tar, how many  
-files it holds, and its size in bytes, beside how many pieces it takes where it 
-takes more than one.
+keeps each tar whose record reads the same beside that record, removes every    
+other file in data/packs/, such as a piece past a count that shrank, then draws 
+a bar with no count while each other tar is written, and closes on the folder it
+packed into beside the time the command took, over a ledger naming each tar, how
+many files it holds, and its size in bytes, beside how many pieces it takes     
+where it takes more than one and kept where it kept the tar.
 
