@@ -29,7 +29,7 @@
   margin       : var(--tm-space-24) auto 0;
 }
 
-.vp-doc .tm-team-trio {
+.vp-doc .tm-team-members {
   display    : contents;
   margin     : 0;
   padding    : 0;
@@ -38,8 +38,8 @@
 
 .vp-doc .tm-team .tm-team-member { margin: 0; }
 
-/* A part waits a number of deals before it moves, and a swap more where it comes out as the other trio folds
-   away, so a trio unfolds nearest coin first and folds farthest coin first. Each leg holding a part counts the
+/* A part waits a number of deals before it moves, and a swap more where it comes out as the other side folds
+   away, so a side unfolds nearest coin first and folds farthest coin first. Each leg holding a part counts the
    beats it sets off behind it. */
 .tm-team-piece {
   --tm-team-dealt   : 0;
@@ -111,7 +111,7 @@
 }
 
 .tm-team-member {
-  --tm-team-dealt: calc((2 - var(--tm-team-ahead, 0)) / 2);
+  --tm-team-dealt: calc(var(--tm-team-after, 0) / 2);
 
   z-index : 1;
   height  : auto;
@@ -119,11 +119,11 @@
   .tm-team-leg { height: auto; }
 }
 
-/* The trio out is the one no longer inert, and it swaps in for the other wherever the section stood at the other
+/* The side out is the one no longer inert, and it swaps in for the other wherever the section stood at the other
    before. */
-.tm-team-trio:not([inert]) .tm-team-member { --tm-team-dealt: var(--tm-team-ahead, 0); }
+.tm-team-members:not([inert]) .tm-team-member { --tm-team-dealt: var(--tm-team-ahead, 0); }
 
-.tm-team:not([data-from='rest']) .tm-team-trio:not([inert]) .tm-team-member { --tm-team-swapped: 1; }
+.tm-team:not([data-from='rest']) .tm-team-members:not([inert]) .tm-team-member { --tm-team-swapped: 1; }
 
 .tm-team-badge { z-index: 4; }
 
@@ -189,8 +189,8 @@
 
 .tm-disk-mark .m { fill: var(--vp-c-brand-2); }
 
-/* The badge's rim reads out the party held or lit, or the affiliation while none is. A reading gives way as a dial
-   turns, the line going easing out of place before the line coming eases into it. */
+/* The badge's rim shows the reading marked shown, the party held or lit or the affiliation while none is. A
+   reading gives way as a dial turns, the line going easing out of place before the line coming eases into it. */
 .tm-disk-reading {
   opacity          : 0;
   rotate           : -5deg;
@@ -199,13 +199,7 @@
   transition       : opacity calc(var(--tm-time-fade) * 0.8) var(--tm-glide), rotate var(--tm-time-fade) var(--tm-glide);
 }
 
-.tm-team[data-said='rest'] [data-say='rest'],
-.tm-team[data-said='0'] [data-say='0'],
-.tm-team[data-said='1'] [data-say='1'],
-.tm-team[data-said='2'] [data-say='2'],
-.tm-team[data-said='3'] [data-say='3'],
-.tm-team[data-said='4'] [data-say='4'],
-.tm-team[data-said='5'] [data-say='5'] {
+.tm-disk-reading[data-shown] {
   opacity    : 1;
   rotate     : 0deg;
   transition : opacity var(--tm-time-settle) var(--tm-glide) calc(var(--tm-time-fade) * 0.6),
@@ -270,7 +264,7 @@
   :is(.tm-disk-rim, .tm-disk-dot, .tm-disk-cross, .tm-disk-frame, image) { opacity: 0.4; }
 
 /* Each column of the badge's names is a button laid over the badge on a layer of the badge's own size, so it sits
-   in the page right before the trio it brings out. A column reached turns its names the link's hue, and a name
+   in the page right before the coins it brings out. A column reached turns its names the link's hue, and a name
    reached, lit, or held draws its rule beneath it. */
 .tm-team-roster { z-index: 5; }
 

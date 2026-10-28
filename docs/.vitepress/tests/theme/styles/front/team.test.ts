@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { PARTIES } from '../../../../theme/components/front/team/parties.ts'
 import { sheetAt } from '../../../common/sheet/written.ts'
 
 /**
@@ -41,6 +40,12 @@ describe('the team section’s motion', () => {
       .toStrictEqual(new Set(COUNTS))
   })
 
+  it('deals a side out nearest coin first and folds it farthest first, for any number of coins', () => {
+    const dealt = SHEET.rules.filter(rule => rule.names('tm-team-member')).flatMap(rule => rule.declared)
+      .filter(one => one.name === '--tm-team-dealt')
+    expect(dealt.map(one => one.reads)).toStrictEqual([['--tm-team-after'], ['--tm-team-ahead']])
+  })
+
   it('sets every leg, deal, and swap off at once for a reader who prefers reduced motion', () => {
     const reduced = SHEET.media
       .filter(media => media.queries.flat().some(one => one.includes('reduced-motion')))
@@ -50,9 +55,11 @@ describe('the team section’s motion', () => {
 })
 
 describe('the badge’s rim', () => {
-  it('reads out the affiliation at rest and each party while it is held or lit', () => {
-    const shown = SHEET.attributes.filter(one => one.name === 'data-say').map(one => one.value)
-    expect(shown).toStrictEqual(['rest', ...PARTIES.map((_, at) => String(at))])
+  it('shows the one reading marked shown, naming no party, so it reads out any number of them', () => {
+    const readings = SHEET.rules.filter(rule => rule.names('tm-disk-reading'))
+    expect(readings.map(rule => [rule.attributes, rule.declared.find(one => one.name === 'opacity')?.amount]))
+      .toStrictEqual([[[], 0], [[{ name: 'data-shown', value: undefined }], 1]])
+    expect(SHEET.attributes.filter(one => one.name === 'data-say')).toStrictEqual([])
   })
 })
 

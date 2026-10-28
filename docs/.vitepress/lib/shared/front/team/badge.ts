@@ -57,11 +57,13 @@ const WORDMARK = svg.drawnIn(stamp)
 
 /**
  * What the badge's rim reads over the top and along the foot while `say`
- * names what the section shows, hidden until it does.
+ * names what the section shows, marked shown where it is the reading at rest
+ * and hidden otherwise until the section shows it.
  */
 function reading(blank: Blank, say: string, words: readonly [over: string, under: string]): string {
-  const [over, under] = words
-  return svg.el('g', { class: 'tm-disk-reading', 'data-say': say }, [
+  const [over, under]         = words
+  const shown: svg.Attributes = say === 'rest' ? { 'data-shown': '' } : {}
+  return svg.el('g', { class: 'tm-disk-reading', 'data-say': say, ...shown }, [
     blank.stamped('names', [[over], 'tm-disk-said']),
     blank.stamped('foot', [[under], 'tm-disk-said'])
   ])
@@ -72,8 +74,8 @@ function reading(blank: Blank, say: string, words: readonly [over: string, under
  * affiliation while no party is held, or the role and the place of the party
  * held, beside the wordmark, the address under it, and the plumb line hanging
  * between the two columns of names laid over it. It reads as one image named
- * for what it stamps at rest, and every reading but the one the section shows
- * stays hidden.
+ * for what it stamps at rest, and every reading but the one marked shown stays
+ * hidden.
  *
  * Args:
  *   stamping : What the badge stamps.
@@ -117,21 +119,30 @@ export function badge(stamping: Stamping, spec: schemas.Disk = schemas.DISK): st
 }
 
 /**
- * The column of names laid over the badge on `side` of its plumb line, the
- * first at its top and the last at its foot, each set flush to the line with
- * a rule beneath it as wide as its letters run.
+ * The column of names laid over the badge on `side` of its plumb line, each
+ * set flush to the line with a rule beneath it as wide as its letters run. The
+ * names stand one pitch apart, as `rows` names would from the column's top to
+ * its foot, and center down the column, so the longer column sets the pitch
+ * for both.
  *
  * Args:
  *   names : What the column calls, from the top.
  *   side  : Which side of the plumb line the column stands on.
+ *   rows  : How many names the longer column calls.
  *   spec  : Where the badge lays its columns.
  */
-export function column(names: readonly string[], side: Side, spec: schemas.Disk = schemas.DISK): Column {
+export function column(
+  names : readonly string[],
+  side  : Side,
+  rows  : number       = names.length,
+  spec  : schemas.Disk = schemas.DISK
+): Column {
   const { across, down, inset, size, spacing, top, within } = spec.roll
   const { advance } = spec.letters
   const authors     = side === 'authors'
   const left        = spec.size / 2 + (authors ? -within - across : within)
-  const pitch       = (down - size) / (names.length - 1)
+  const pitch       = rows > 1 ? (down - size) / (rows - 1) : 0
+  const first       = (down - (names.length - 1) * pitch) / 2
   const row         = down / names.length
   const share       = (value: number): string => svg.percent(value / spec.size)
 
@@ -145,7 +156,7 @@ export function column(names: readonly string[], side: Side, spec: schemas.Disk 
       const { drop, rule } = spec.roll
       const wide           = spanned({ advance, size, spacing }, name)
       const x              = authors ? across - inset : inset
-      const y              = size / 2 + at * pitch + size * drop
+      const y              = first + at * pitch + size * drop
       const from           = authors ? x - wide : x
       return {
         name : name,

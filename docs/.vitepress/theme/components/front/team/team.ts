@@ -14,9 +14,10 @@ import { OFFSITE }               from '../../../../lib/shared/site/constants.ts'
  */
 const FACES = parties.PARTIES.map((party, at) => face(party, `tm-coin-${at}`))
 /**
- * Where each part of the section stands in each state.
+ * Where each part of the section stands in each state, for as many parties as
+ * each side brings out.
  */
-const STAGE = new stage.Stage()
+const STAGE = new stage.Stage(parties.COUNTS)
 
 /**
  * The coin of the party at `at`, a partner's linking to its page and a
@@ -41,6 +42,23 @@ function coin(at: number, backs: readonly string[]): VNode {
 }
 
 /**
+ * The coins on `side`, inert while they wait behind the badge, each teammate's
+ * coin turning over to its back in `backs`.
+ */
+function coins(backs: readonly string[], calling: Calling, side: stage.Side): VNode {
+  const open = calling.open.value
+  return h('ul', {
+    'aria-label' : `The ${side}`,
+    class        : 'tm-team-members',
+    inert        : open !== side
+  }, STAGE.membersOf(side).map(at => h('li', {
+    class : 'tm-team-member tm-team-piece',
+    style : STAGE.coin(at, open),
+    ...calling.member(at)
+  }, [legs(coin(at, backs))])))
+}
+
+/**
  * `inside` carried in the two nested legs a part holds, so a long move the part
  * and its legs make sets off in three equal steps a beat apart and eases out
  * rather than leaping.
@@ -50,11 +68,11 @@ const legs = (inside: VNodeChild): VNode =>
 
 /**
  * The column of names on `side` of the badge's plumb line, laid over the badge
- * as a button that brings out the side's trio, each name lighting its party.
+ * as a button that brings out the side's coins, each name lighting its party.
  */
 function roster(calling: Calling, side: stage.Side): VNode {
-  const members                 = stage.trioOf(side)
-  const laid                    = column(members.map(at => parties.PARTIES[at]!.called), side)
+  const members                 = STAGE.membersOf(side)
+  const laid                    = column(members.map(at => parties.PARTIES[at]!.called), side, STAGE.longest)
   const [left, top, wide, high] = laid.placed
   const names                   = laid.calls.map((call, at) => {
     const [x, y, width, height] = call.row
@@ -83,25 +101,8 @@ function roster(calling: Calling, side: stage.Side): VNode {
 }
 
 /**
- * The trio on `side`, inert while it waits behind the badge, each teammate's
- * coin turning over to its back in `backs`.
- */
-function trio(backs: readonly string[], calling: Calling, side: stage.Side): VNode {
-  const open = calling.open.value
-  return h('ul', {
-    'aria-label' : `The ${side}`,
-    class        : 'tm-team-trio',
-    inert        : open !== side
-  }, stage.trioOf(side).map(at => h('li', {
-    class : 'tm-team-member tm-team-piece',
-    style : STAGE.coin(at, open),
-    ...calling.member(at)
-  }, [legs(coin(at, backs))])))
-}
-
-/**
- * The team section, the badge at its middle naming all six parties in two
- * columns either side of a plumb line, each column bringing its trio out from
+ * The team section, the badge at its middle naming every party in two columns
+ * either side of a plumb line, each column bringing its side's coins out from
  * behind the badge, a held teammate's coin turning over to the marks of their
  * profiles, and the badge's rim reading out the party held. The section's own
  * words say the same, so the page keeps them hidden, where GitHub and the
@@ -114,7 +115,7 @@ export const Team = defineComponent({
 
   setup(_, { slots }) {
     const { frontmatter } = useData()
-    const calling         = new Calling()
+    const calling         = new Calling(STAGE)
     const front           = computed(() => frontmatter.value[FRONT_KEY] as Front)
     const stamped         = computed(() =>
       badge({ address: front.value.address, affiliation: parties.AFFILIATION, parties: parties.PARTIES }))
@@ -122,7 +123,7 @@ export const Team = defineComponent({
       reverse(teammate, front.value.glyphs, `tm-coin-back-${at}`)))
 
     return (): VNode => h('div', { class: 'tm-team', style: STAGE.boxed, ...calling.rooted }, [
-      ...stage.SIDES.flatMap(side => [roster(calling, side), trio(backs.value, calling, side)]),
+      ...stage.SIDES.flatMap(side => [roster(calling, side), coins(backs.value, calling, side)]),
       h('div', { class: 'tm-team-badge tm-team-piece', style: STAGE.badge(calling.open.value) }, [
         legs(h('div', { class: 'tm-team-face', innerHTML: stamped.value }))
       ]),

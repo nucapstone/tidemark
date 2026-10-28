@@ -3,11 +3,11 @@ import bogden  from '../../../../../assets/team/bogden.webp'
 import emma    from '../../../../../assets/team/emma.webp'
 import james   from '../../../../../assets/team/james.webp'
 import kaylee  from '../../../../../assets/team/kaylee.webp'
-import wharf   from '../../../../../assets/team/wharf.webp'
 
 import authors from '../../../../lib/rendered/authors.json' with { type: 'json' }
 
-import type * as disk from '../../../../lib/shared/front/team/disk.ts'
+import type * as disk  from '../../../../lib/shared/front/team/disk.ts'
+import type { Counts } from '../../../../lib/shared/front/team/stage.ts'
 
 /**
  * One author the citation names, as `docs:render` writes them for the site,
@@ -38,7 +38,8 @@ export const AFFILIATION = ['Roux Institute', 'Northeastern University'] as cons
 const DRAWN: Readonly<Record<string, string>> = { emma, james, kaylee }
 /**
  * Each partner the team works with, beside the address its coin links to,
- * which the section's words link the partner by as well.
+ * which the section's words link the partner by as well, in the order the
+ * partners' side names them.
  */
 export const PARTNERS: readonly Partner[] = [
   {
@@ -49,18 +50,6 @@ export const PARTNERS: readonly Partner[] = [
     name    : 'Professor Bogden',
     place   : AFFILIATION[0],
     role    : 'Advisor'
-  },
-  {
-    called  : 'GMRI',
-    href    : 'https://gmri.org/',
-    label   : 'The Gulf of Maine Research Institute, which runs the low-cost gauge network with NERACOOS',
-    name    : 'GMRI',
-    place   : 'With NERACOOS',
-    role    : 'Gauge network',
-    drawing : {
-      href  : wharf,
-      shows : 'A wharf on its pilings in a harbor, a boat moored at its end, drawn in graphite'
-    }
   },
   {
     called  : 'Baranes',
@@ -78,8 +67,13 @@ export const PARTNERS: readonly Partner[] = [
  */
 export const TEAMMATES: readonly disk.Teammate[] = (authors as readonly Author[]).map(teammateOf)
 /**
- * Every party the section names, the authors first, in the order each trio
- * comes out.
+ * How many parties each side of the badge brings out, the authors the citation
+ * names and the partners.
+ */
+export const COUNTS: Counts = { authors: TEAMMATES.length, partners: PARTNERS.length }
+/**
+ * Every party the section names, the authors first, in the order each side
+ * names them.
  */
 export const PARTIES: readonly (Partner | disk.Teammate)[] = [...TEAMMATES, ...PARTNERS]
 

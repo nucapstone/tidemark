@@ -39,6 +39,12 @@ const PARTIES = [
   { called: 'Ada', label: 'Ada', name: 'Ada Lovelace', place: 'Roux Institute', role: 'Author' },
   { called: 'Lab', label: 'The lab', name: 'The Lab', place: 'With NERACOOS', role: 'Gauge network' }
 ]
+/**
+ * How many names a column calls beside how many the longer column calls, a
+ * lone name alone and beside a longer column among them.
+ */
+const SPREAD = [[1, 1], [1, 3], [2, 3], [3, 3], [4, 4]]
+  .map(([count, rows]) => ({ count: count!, rows: rows! }))
 const STAMPING = {
   address     : 'tidemark.fyi',
   affiliation : ['Roux Institute', 'Northeastern University'] as const,
@@ -92,6 +98,12 @@ describe('the badge’s rim', () => {
 describe('the badge’s readings', () => {
   it('reads the affiliation over the top and along the foot while no party is held', () => {
     expect(said('rest')).toStrictEqual(STAMPING.affiliation.map(words => words.toUpperCase()))
+  })
+
+  it('marks the affiliation’s reading shown and every party’s hidden until the section shows it', () => {
+    const readings = HELD.filter(one => markup.classesOf(one.node).includes('tm-disk-reading'))
+    expect(readings.map(one => ['data-say', 'data-shown'].map(name => markup.attributeOf(one.node, name))))
+      .toStrictEqual([['rest', ''], ...PARTIES.map((_, at) => [String(at), undefined])])
   })
 
   it.each(PARTIES.map((party, at) => ({ ...party, at: String(at) })))(
@@ -181,6 +193,16 @@ describe('the columns of names laid over the badge', () => {
     const centered        = [first!, last!].map(call => call.y - size * DISK.roll.drop)
     expect(centered).toEqual([size / 2, down - size / 2].map(y => expect.closeTo(y, 6)))
   })
+
+  it.each(SPREAD.flatMap(spread => SIDES.map(side => ({ ...spread, side }))))(
+    'centers $count names down the $side column, one pitch apart as a column of $rows sets them',
+    ({ count, rows, side }) => {
+      const pitch    = (down - size) / Math.max(rows - 1, 1)
+      const centered = column(['Ada', 'Grace', 'Hedy', 'Mary'].slice(0, count), side, rows).calls
+        .map(call => call.y - size * DISK.roll.drop)
+      const expected = centered.map((_, at) => down / 2 + (at - (count - 1) / 2) * pitch)
+      expect(centered).toEqual(expected.map(y => expect.closeTo(y, 6)))
+    })
 
   it.each(SIDES)('tiles the %s column in one row per name, each taking the pointer for its name', side => {
     expect(column(NAMES, side).calls.map(call => call.row))

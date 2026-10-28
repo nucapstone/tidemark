@@ -93,15 +93,15 @@ export interface Rim {
 }
 
 /**
- * The six coins about the badge, the authors two over one at its left and the
- * partners one over two at its right, in a box `box` across and down. On a
- * laptop the badge stands `badge` across at the middle, each coin `coin`
- * across, `gap` apart from its trio's others and `clear` from the badge's
- * edge. On a phone the badge rests `lift` above the middle, grown by `grown`,
- * and rises to stand its own half and `top` below the box's top while a trio
- * is out, the trio's first row standing `lead` beneath it, and the box grows
- * no wider than `widest`. A coin gone back behind the badge waits `shut.share`
- * of the way out toward its place, at `shut.scale` of its size.
+ * The coins about the badge, the authors at its left and the partners at its
+ * right, in a box `box` across and down that grows to hold the longer side. On
+ * a laptop the badge stands `badge` across at the middle, each coin `coin`
+ * across, `gap` apart from its side's others and the nearest `clear` from the
+ * badge's edge. On a phone the badge rests `lift` above the middle, grown by
+ * `grown`, and rises to stand its own half and `top` below the box's top while
+ * a side is out, the side's first row standing `lead` beneath it, and the box
+ * grows no wider than `widest`. A coin gone back behind the badge waits
+ * `shut.share` of the way out toward its place, at `shut.scale` of its size.
  */
 export interface Roll {
   narrow: {

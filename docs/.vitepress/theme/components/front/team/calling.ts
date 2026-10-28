@@ -1,12 +1,12 @@
 import { onClickOutside, useTimeout, useTimeoutFn } from '@vueuse/core'
-import { computed, shallowRef }                     from 'vue'
+import { computed, shallowRef, watchEffect }        from 'vue'
 
 import { DURATIONS, PAUSES } from '../../../../lib/shared/drawing/timing.ts'
 import * as stage            from '../../../../lib/shared/front/team/stage.ts'
 import { touching }          from '../../../controls/reaching.ts'
 
 /**
- * The state each key sets the section at, the arrows bringing one trio out or
+ * The state each key sets the section at, the arrows bringing one side out or
  * the other and Escape setting the badge back alone.
  */
 const KEYS: Readonly<Record<string, stage.State>> = {
@@ -18,14 +18,19 @@ const KEYS: Readonly<Record<string, stage.State>> = {
 /**
  * How the roll call answers a reader. The section opens on the badge alone. A
  * pointer resting on one column of the badge's names, a tap there, or the
- * keyboard reaching it brings that column's trio out from behind the badge,
- * folding the other trio away, and a pointer resting on one name lights its
- * party as well. A pointer resting on a party once its trio has come out, a
+ * keyboard reaching it brings that column's side out from behind the badge,
+ * folding the other side away, and a pointer resting on one name lights its
+ * party as well. A pointer resting on a party once its side has come out, a
  * tap on it, or the keyboard reaching a link inside it holds that party, so
  * the badge's rim reads its role and place and a teammate's coin turns over
  * to the marks of their profiles, which answer a pointer only once the coin
- * has landed. A pointer leaving the section, a click outside it, or Escape
- * sets the badge back alone, and the arrow keys swap the two trios.
+ * has landed. The roll call marks the reading the rim shows, the party held or
+ * lit or else the affiliation, and hides every other. A pointer leaving the
+ * section, a click outside it, or Escape sets the badge back alone, and the
+ * arrow keys swap the two sides.
+ *
+ * Args:
+ *   layout: Where each party stands, and which side it comes out on.
  */
 export class Calling {
   readonly from    = shallowRef<stage.State>('rest')
@@ -44,7 +49,7 @@ export class Calling {
   readonly #landing    = useTimeout(PAUSES.land, { controls: true, immediate: false })
   readonly #letting    = useTimeoutFn(() => { this.hold(null) }, PAUSES.reach, { immediate: false })
   readonly #lighting   = useTimeoutFn((index: number) => {
-    this.show(stage.sideOf(index))
+    this.show(this.#layout.sideOf(index))
     this.lit.value = index
   }, PAUSES.side, { immediate: false })
   readonly #opening    = useTimeoutFn((side: stage.Side) => {
@@ -53,15 +58,23 @@ export class Calling {
   readonly #settling   = useTimeout(DURATIONS.zoom + PAUSES.beat, { controls: true, immediate: false })
   readonly #unlighting = useTimeoutFn(() => { this.lit.value = null }, PAUSES.reach, { immediate: false })
 
+  readonly #layout: stage.Stage
+
   #waiting: number | null = null
 
-  constructor() {
+  constructor(layout: stage.Stage) {
+    this.#layout = layout
     onClickOutside(this.root, () => { this.show('rest') })
+    watchEffect(() => {
+      for (const reading of this.root.value?.querySelectorAll<SVGElement>('[data-say]') ?? []) {
+        reading.toggleAttribute('data-shown', reading.dataset.say === this.said.value)
+      }
+    })
   }
 
   /**
    * What the name of the party at `index` in a column of the badge takes, so
-   * a pointer resting on it brings its trio out and lights the party, and a
+   * a pointer resting on it brings its side out and lights the party, and a
    * pointer leaving it lets the party lit go a beat later unless it rests on
    * another name.
    */
@@ -104,7 +117,7 @@ export class Calling {
       'data-lit'     : this.lit.value === index ? '' : undefined,
       onClick        : (event: MouseEvent) => { this.#press(event, index) },
       onFocusin      : () => {
-        this.show(stage.sideOf(index))
+        this.show(this.#layout.sideOf(index))
         this.hold(index)
       },
       onFocusout     : (event: FocusEvent) => {
@@ -123,8 +136,8 @@ export class Calling {
   }
 
   /**
-   * What the button that brings out the trio on `side` takes, so a pointer
-   * resting on it, a press, or the keyboard's focus brings the trio out.
+   * What the button that brings out the coins on `side` takes, so a pointer
+   * resting on it, a press, or the keyboard's focus brings them out.
    */
   opener(side: stage.Side): Record<string, unknown> {
     return {
@@ -156,7 +169,7 @@ export class Calling {
 
   /**
    * Sets the section at `state`, letting go whatever party was held or lit,
-   * so no party is held again until the trio coming out has nearly reached
+   * so no party is held again until the side coming out has nearly reached
    * its place.
    */
   show(state: stage.State): void {
@@ -171,9 +184,9 @@ export class Calling {
   }
 
   /**
-   * Moves the section from the keyboard, bringing a trio out and the focus
+   * Moves the section from the keyboard, bringing a side out and the focus
    * onto its button for an arrow, and for Escape the focus back onto the
-   * button of the trio that was out before the badge stands alone.
+   * button of the side that was out before the badge stands alone.
    */
   readonly #key = (event: KeyboardEvent): void => {
     const state = KEYS[event.key]
@@ -197,7 +210,7 @@ export class Calling {
 
   /**
    * Waits for a pointer resting on the party at `index` to rest there a beat
-   * before holding it, once its trio has nearly reached its place, so a trio
+   * before holding it, once its side has nearly reached its place, so a side
    * coming out under a resting pointer holds none of its parties until the
    * pointer moves on one.
    */

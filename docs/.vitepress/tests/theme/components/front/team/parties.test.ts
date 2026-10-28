@@ -45,9 +45,14 @@ describe('the parties the team section names', () => {
     expect(parties.teammateOf(ADA).drawing).toBeUndefined()
   })
 
-  it('names the authors first and the partners after them, the gauge network between the two people', () => {
+  it('names the authors first and the partners after them, the advisor ahead of the stakeholder', () => {
     expect(parties.PARTIES).toStrictEqual([...parties.TEAMMATES, ...parties.PARTNERS])
-    expect(parties.PARTNERS.map(one => one.called)).toStrictEqual(['Bogden', 'GMRI', 'Baranes'])
+    expect(parties.PARTNERS.map(one => one.called)).toStrictEqual(['Bogden', 'Baranes'])
+  })
+
+  it('counts each side of the badge from the parties it names', () => {
+    expect(parties.COUNTS)
+      .toStrictEqual({ authors: parties.TEAMMATES.length, partners: parties.PARTNERS.length })
   })
 
   it('links each partner to the address the section’s own words link it by', () => {
@@ -55,12 +60,16 @@ describe('the parties the team section names', () => {
     expect(parties.PARTNERS.filter(one => !words!.includes(`](${one.href})`))).toStrictEqual([])
   })
 
-  it('draws the two people as the teammates are drawn, and the institute as a subject for it', () => {
+  it('draws each partner as the teammates are drawn', () => {
     const drawn = parties.PARTNERS.map(one => [one.drawing?.href.endsWith('.webp'), one.drawing?.shows])
-    expect(drawn).toStrictEqual([
-      [true, 'Professor Bogden, drawn in graphite'],
-      [true, 'A wharf on its pilings in a harbor, a boat moored at its end, drawn in graphite'],
-      [true, 'Dr. Baranes, drawn in graphite']
-    ])
+    expect(drawn).toStrictEqual(parties.PARTNERS.map(one => [true, `${one.name}, drawn in graphite`]))
+  })
+})
+
+describe('the institute the stakeholder works at', () => {
+  it('keeps GMRI named in the stakeholder’s label and linked in the section’s words', () => {
+    const [, words] = markdownOf(FRONT_PAGE).split('## The Team')
+    expect(parties.PARTNERS.find(one => one.role === 'Stakeholder')?.label).toContain('GMRI')
+    expect(words).toMatch(/\[Gulf of Maine Research Institute\]\(https:\/\/[^)]+\)/u)
   })
 })

@@ -1,3 +1,5 @@
+import { cumsum, max, pairs, range, sort, sum } from 'd3-array'
+
 import { ROLL, type Roll } from './schemas.ts'
 import * as svg            from '../../drawing/svg.ts'
 
@@ -13,6 +15,25 @@ type At = readonly [x: number, y: number, scale: number]
  */
 type Box = readonly [across: number, down: number]
 
+/**
+ * How many parties each side of the badge brings out.
+ */
+export type Counts = Readonly<Record<Side, number>>
+
+/**
+ * Where one layout stands the section, as its box, the badge's middle at rest
+ * and while a side is out, the share of its size the badge grows to at rest,
+ * and each coin's middle once its side is out, in the order the section names
+ * the parties.
+ */
+interface Laid {
+  box   : Box
+  coins : readonly svg.Point[]
+  grown : number
+  out   : svg.Point
+  rest  : svg.Point
+}
+
 export type Side = (typeof SIDES)[number]
 
 /**
@@ -26,29 +47,72 @@ interface Spot {
 export type State = (typeof STATES)[number]
 
 /**
- * The two trios a reader brings out from behind the badge, the authors on its
+ * The two sides a reader brings out from behind the badge, the authors on its
  * left and the partners on its right.
  */
 export const SIDES  = ['authors', 'partners'] as const
 /**
- * The section's three states, the badge alone and each trio out.
+ * Each side's sign, which stands the two point-symmetric about the badge, the
+ * authors at -1 out to its left, setting off above its middle and leading with
+ * a full row, and the partners at 1 out to its right, setting off below its
+ * middle and ending on a full row.
+ */
+const SIGNS: Readonly<Record<Side, -1 | 1>> = { authors: -1, partners: 1 }
+/**
+ * How far apart two rows of coins stand, as a share of their pitch, where each
+ * coin stands half a pitch across from its neighbors in the other row.
+ */
+const STAGGER = Math.sqrt(3) / 2
+/**
+ * The section's three states, the badge alone and each side out.
  */
 export const STATES = ['rest', ...SIDES] as const
 
 /**
- * The point `share` of the way from `from` to `to`.
+ * Where the section stands each part on a laptop, the badge at the middle of
+ * the box and each side's coins out along a zigzag about its middle, every
+ * coin `gap` from the next and the nearest `clear` from the badge's edge, read
+ * row by row from the left. The box grows across to hold the longer side.
  */
-const between = (from: svg.Point, to: svg.Point, share: number): svg.Point =>
-  [svg.lerp(from[0], to[0], share), svg.lerp(from[1], to[1], share)]
+function onLaptop(counts: Counts, { badge, box: [across, down], clear, coin, gap }: Roll['wide']): Laid {
+  const outs   = SIDES.map(side => zigzag(counts[side], coin + gap, badge / 2 + coin / 2 + clear))
+  const wide   = Math.max(across, 2 * max(outs.flat(), ([out]) => out + coin / 2)!)
+  const [x, y] = [wide / 2, down / 2]
+  const coins  = SIDES.flatMap((side, at) => sort(
+    outs[at]!.map(([out, below]): svg.Point => [x + SIGNS[side] * out, y + SIGNS[side] * below]),
+    point => point[1],
+    point => point[0]
+  ))
+  return { box: [wide, down], coins, grown: 1, out: [x, y], rest: [x, y] }
+}
 
 /**
- * Where a coin of `side` stands in each state, at `to` while its trio is out
- * and at `hidden` otherwise.
+ * Where the section stands each part on a phone, the badge `lift` above the
+ * middle at rest, grown by `grown`, and raised to stand its own half and `top`
+ * below the box's top while a side is out, and each side's coins out beneath
+ * it in rows of as many as the box holds across, the first `lead` beneath the
+ * badge. The box grows down to hold the longer side.
  */
-const outAt = (side: Side, to: svg.Point, hidden: At): Spot['at'] => ({
-  authors  : side === 'authors' ? [...to, 1] : hidden,
-  partners : side === 'partners' ? [...to, 1] : hidden,
-  rest     : hidden
+function onPhone(counts: Counts, narrow: Roll['narrow']): Laid {
+  const { badge, box: [across, down], coin, gap, grown, lead, lift, top } = narrow
+  const pitch  = coin + gap
+  const raised = badge / 2 + top
+  const first  = raised + badge / 2 + lead + coin / 2
+  const most   = Math.floor((across - coin) / pitch) + 1
+  const coins  = SIDES.flatMap(side => rowed(counts[side], most, pitch, SIGNS[side])
+    .map(([x, below]): svg.Point => [across / 2 + x, first + below]))
+  const deep   = Math.max(down, max(coins, ([, y]) => y + coin / 2)!)
+  return { box: [across, deep], coins, grown, out: [across / 2, raised], rest: [across / 2, deep / 2 - lift] }
+}
+
+/**
+ * Where a coin of `side` stands in each state, at `to` while its side is out,
+ * at `aside` while the other side is, and at `rest` while neither is.
+ */
+const outAt = (side: Side, to: svg.Point, aside: At, rest: At): Spot['at'] => ({
+  authors  : side === 'authors' ? [...to, 1] : aside,
+  partners : side === 'partners' ? [...to, 1] : aside,
+  rest     : rest
 })
 
 /**
@@ -77,47 +141,69 @@ function placed(
 }
 
 /**
- * Which trio the party at `index` comes out in.
+ * Where each of `count` coins stands in rows of at most `most`, as how far
+ * across from the middle and how far below the first row, each row centered
+ * with its coins `pitch` apart. A row stands a pitch beneath the one before,
+ * or `STAGGER` of a pitch where the two rows differ in parity and so stand
+ * half a pitch across from each other. The short row comes last where `sign`
+ * is -1 and first where it is 1.
  */
-export const sideOf = (index: number): Side => SIDES.find(side => trioOf(side).includes(index))!
+function rowed(count: number, most: number, pitch: number, sign: -1 | 1): svg.Point[] {
+  const full  = range(0, count, most).map(from => Math.min(most, count - from))
+  const rows  = sign < 0 ? full : full.toReversed()
+  const steps = pairs(rows, (above, below) => (above + below) % 2 ? pitch * STAGGER : pitch)
+  const drops = [0, ...cumsum(steps)]
+  return rows.flatMap((length, row) => range(length).map((at): svg.Point =>
+    [(at - (length - 1) / 2) * pitch, drops[row]!]))
+}
 
 /**
- * The index of each party in the trio on `side`, in the order the section
- * names them.
+ * How far each of `count` coins stands out from the badge's middle on a laptop
+ * and how far below it, the nearest first, along a zigzag in two rows about
+ * the middle setting off in the lower, each coin `pitch` from the next and the
+ * nearest `reach` from the middle, or level with the middle where it stands
+ * alone.
  */
-export const trioOf = (side: Side): number[] => [0, 1, 2].map(at => SIDES.indexOf(side) * 3 + at)
+function zigzag(count: number, pitch: number, reach: number): svg.Point[] {
+  const rise = count > 1 ? pitch * STAGGER / 2 : 0
+  const near = Math.sqrt(reach ** 2 - rise ** 2)
+  return range(count).map((at): svg.Point => [near + at * pitch / 2, at % 2 ? -rise : rise])
+}
 
 /**
  * Where each part of the team section stands in each of its three states, once
- * in a laptop's column and once in a phone's. A part is placed once at its
- * resting place and moved to each other state by a translation measured in its
- * own size, so the section draws at one size, scales with its column, and
- * moves nothing but the parts meant to move.
+ * in a laptop's column and once in a phone's, for as many parties as each side
+ * brings out. A part is placed once at its resting place and moved to each
+ * other state by a translation measured in its own size, so the section draws
+ * at one size, scales with its column, and moves nothing but the parts meant
+ * to move.
  *
  * Args:
- *   roll: How the six coins and the badge are laid out.
+ *   counts : How many parties each side brings out.
+ *   roll   : How the coins and the badge are laid out.
  */
 export class Stage {
-  readonly roll: Roll
+  readonly #counts : Counts
+  readonly #laptop : Laid
+  readonly #phone  : Laid
+  readonly #roll   : Roll
 
-  constructor(roll: Roll = ROLL) {
-    this.roll = roll
+  constructor(counts: Counts, roll: Roll = ROLL) {
+    this.#counts = counts
+    this.#roll   = roll
+    this.#laptop = onLaptop(counts, roll.wide)
+    this.#phone  = onPhone(counts, roll.narrow)
   }
 
   /**
    * The style the badge and each column of names laid over it are placed by
    * while the section stands at `state`, at the middle on a laptop, and on a
-   * phone grown above the middle at rest and raised to the top while a trio is
-   * out.
+   * phone grown above the middle at rest and raised to the top while a side
+   * is out.
    */
   badge(state: State): Record<string, string> {
-    const { narrow, wide } = this.roll
-    const [rest, raised]   = this.#phone
-    const middle: At       = [...this.#middle, 1]
-    const top: At          = [...raised, 1]
-    const wideAt           = { authors: middle, partners: middle, rest: middle }
-    const narrowAt         = { authors: top, partners: top, rest: [...rest, narrow.grown] as const }
-    return this.#styled(state, { at: wideAt, size: wide.badge }, { at: narrowAt, size: narrow.badge })
+    return this.#styled(state, 'badge', ({ grown, out, rest }) =>
+      ({ authors: [...out, 1], partners: [...out, 1], rest: [...rest, grown] }))
   }
 
   /**
@@ -125,44 +211,66 @@ export class Stage {
    * and on a phone in their own units, beside the widest each grows.
    */
   get boxed(): Record<string, number> {
-    const { narrow, wide } = this.roll
+    const [across, down] = this.#laptop.box
+    const [narrow, deep] = this.#phone.box
     return {
-      '--tm-team-laptop-box'    : wide.box[0] / wide.box[1],
-      '--tm-team-laptop-widest' : wide.box[0],
-      '--tm-team-phone-box'     : narrow.box[0] / narrow.box[1],
-      '--tm-team-phone-widest'  : narrow.widest
+      '--tm-team-laptop-box'    : across / down,
+      '--tm-team-laptop-widest' : across,
+      '--tm-team-phone-box'     : narrow / deep,
+      '--tm-team-phone-widest'  : this.#roll.narrow.widest
     }
   }
 
   /**
    * The style the coin of the party at `index` is placed by while the section
-   * stands at `state`, waiting behind the badge until its trio comes out,
-   * beside how many of its trio come out ahead of it, the nearest the badge
-   * first.
+   * stands at `state`, waiting behind the badge, wherever the badge stands,
+   * until its side comes out, beside how many of its side come out ahead of
+   * it, the nearest the badge first, and how many after it.
    */
   coin(index: number, state: State): Record<string, number | string> {
-    const { narrow, wide } = this.roll
-    const side             = sideOf(index)
-    const laptop           = this.#laptop[index]!
-    const phone            = this.#placed[index]!
-    const [rest, raised]   = this.#phone
-    const hidden           = this.#behind(raised, phone)
-    const wideAt           = outAt(side, laptop, this.#behind(this.#middle, laptop))
-    const narrowAt         = { ...outAt(side, phone, hidden), rest: this.#behind(rest, phone) }
+    const side  = this.sideOf(index)
+    const ahead = this.#ahead(index)
     return {
-      ...this.#styled(state, { at: wideAt, size: wide.coin }, { at: narrowAt, size: narrow.coin }),
-      '--tm-team-ahead': this.#ahead(index)
+      ...this.#styled(state, 'coin', ({ coins, out, rest }) => {
+        const to = coins[index]!
+        return outAt(side, to, this.#behind(out, to), this.#behind(rest, to))
+      }),
+      '--tm-team-after' : this.#counts[side] - 1 - ahead,
+      '--tm-team-ahead' : ahead
     }
   }
 
   /**
-   * How many coins of its trio come out ahead of the coin of the party at
+   * How many parties the longer side brings out.
+   */
+  get longest(): number {
+    return Math.max(...Object.values(this.#counts))
+  }
+
+  /**
+   * The index of each party on `side`, in the order the section names them.
+   */
+  membersOf(side: Side): number[] {
+    const first = sum(SIDES.slice(0, SIDES.indexOf(side)), one => this.#counts[one])
+    return range(first, first + this.#counts[side])
+  }
+
+  /**
+   * Which side the party at `index` comes out on.
+   */
+  sideOf(index: number): Side {
+    return SIDES.find(side => this.membersOf(side).includes(index))!
+  }
+
+  /**
+   * How many coins of its side come out ahead of the coin of the party at
    * `index`, meaning those standing nearer the badge on a laptop.
    */
   #ahead(index: number): number {
-    const laptop = this.#laptop
-    const reach  = svg.distance(laptop[index]!, this.#middle)
-    return trioOf(sideOf(index)).filter(other => svg.distance(laptop[other]!, this.#middle) < reach).length
+    const { coins, rest } = this.#laptop
+    const reach           = svg.distance(coins[index]!, rest)
+    return this.membersOf(this.sideOf(index))
+      .filter(other => svg.distance(coins[other]!, rest) < reach).length
   }
 
   /**
@@ -170,71 +278,20 @@ export class Stage {
    * toward its place `to` at a share of its size.
    */
   #behind(from: svg.Point, to: svg.Point): At {
-    const { scale, share } = this.roll.shut
-    return [...between(from, to, share), scale]
+    const { scale, share } = this.#roll.shut
+    return [svg.lerp(from[0], to[0], share), svg.lerp(from[1], to[1], share), scale]
   }
 
   /**
-   * Where each coin stands out on a laptop about the badge at the middle, the
-   * authors two over one at its left and the partners one over two at its
-   * right, each row's coins `gap` apart and the nearest `clear` from the
-   * badge's edge.
+   * The style the badge or a coin is placed by while the section stands at
+   * `state`, on a laptop and on a phone, at the size its layout gives `part`
+   * and in each state where `at` stands it in that layout.
    */
-  get #laptop(): svg.Point[] {
-    const { badge, clear, coin, gap } = this.roll.wide
-    const [x, y]                      = this.#middle
-    const pitch                       = coin + gap
-    const rise                        = pitch * Math.sqrt(3) / 4
-    const near                        = Math.sqrt((badge / 2 + coin / 2 + clear) ** 2 - rise ** 2)
-    return [
-      [x - near - pitch, y - rise], [x - near, y - rise], [x - near - pitch / 2, y + rise],
-      [x + near, y + rise], [x + near + pitch / 2, y - rise], [x + near + pitch, y + rise]
-    ]
-  }
-
-  /**
-   * The middle of the laptop's box, where the badge stands.
-   */
-  get #middle(): svg.Point {
-    const [across, down] = this.roll.wide.box
-    return [across / 2, down / 2]
-  }
-
-  /**
-   * Where the badge stands on a phone, at rest above the middle and raised
-   * to its own half and `top` below the box's top while a trio is out.
-   */
-  get #phone(): readonly [rest: svg.Point, raised: svg.Point] {
-    const { badge, box: [across, down], lift, top } = this.roll.narrow
-    return [[across / 2, down / 2 - lift], [across / 2, badge / 2 + top]]
-  }
-
-  /**
-   * Where each coin stands out on a phone beneath the raised badge, the authors
-   * two over one and the partners one over two in the same rows, the first
-   * row `lead` beneath the badge.
-   */
-  get #placed(): svg.Point[] {
-    const { badge, box: [across], coin, gap, lead } = this.roll.narrow
-    const [, raised]                                = this.#phone
-    const pitch                                     = coin + gap
-    const first                                     = raised[1] + badge / 2 + lead + coin / 2
-    const low                                       = first + pitch * Math.sqrt(3) / 2
-    const middle                                    = across / 2
-    return [
-      [middle - pitch / 2, first], [middle + pitch / 2, first], [middle, low],
-      [middle - pitch / 2, low], [middle, first], [middle + pitch / 2, low]
-    ]
-  }
-
-  /**
-   * The style a part is placed by while the section stands at `state`, on a
-   * laptop as `wide` and on a phone as `narrow` sets it.
-   */
-  #styled(state: State, wide: Spot, narrow: Spot): Record<string, string> {
+  #styled(state: State, part: 'badge' | 'coin', at: (laid: Laid) => Spot['at']): Record<string, string> {
+    const { narrow, wide } = this.#roll
     return {
-      ...placed(wide, this.roll.wide.box, 'laptop', state),
-      ...placed(narrow, this.roll.narrow.box, 'phone', state)
+      ...placed({ at: at(this.#laptop), size: wide[part] }, this.#laptop.box, 'laptop', state),
+      ...placed({ at: at(this.#phone), size: narrow[part] }, this.#phone.box, 'phone', state)
     }
   }
 }

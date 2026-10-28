@@ -16,7 +16,7 @@ vi.mock('vitepress', async original => ({
 }))
 
 import { NAMED }                 from '../../../../../lib/shared/front/team/schemas.ts'
-import { SIDES, trioOf }         from '../../../../../lib/shared/front/team/stage.ts'
+import { SIDES, Stage }          from '../../../../../lib/shared/front/team/stage.ts'
 import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-schemas.ts'
 import * as parties              from '../../../../../theme/components/front/team/parties.ts'
 import { Team }                  from '../../../../../theme/components/front/team/team.ts'
@@ -31,6 +31,10 @@ Object.assign(FRONT, built().frontmatter)
  * What the front page's own sections read from the repository.
  */
 const SAID = FRONT[FRONT_KEY] as Front
+/**
+ * Where the section stands each party, for as many as each side brings out.
+ */
+const STAGE = new Stage(parties.COUNTS)
 
 /**
  * The team section mounted with its own words in its slot.
@@ -63,7 +67,14 @@ describe('the team’s columns and coins', () => {
     expect([column.attributes('aria-label'), column.attributes('aria-expanded'), column.attributes('type')])
       .toStrictEqual([`The ${side}`, 'false', 'button'])
     expect(column.findAll('text').map(name => name.text()))
-      .toStrictEqual(trioOf(side).map(at => parties.PARTIES[at]!.called.toUpperCase()))
+      .toStrictEqual(STAGE.membersOf(side).map(at => parties.PARTIES[at]!.called.toUpperCase()))
+  })
+
+  test('strikes five coins, the authors in the citation’s order, then the advisor and stakeholder', () => {
+    const faces = mounted().findAll('.tm-team-front .tm-disk-name, .tm-team-coin .tm-disk-name')
+    expect(faces.map(name => name.text())).toStrictEqual([
+      ...parties.TEAMMATES.map(one => one.name.toUpperCase()), 'PROFESSOR BOGDEN', 'DR. BARANES'
+    ])
   })
 
   test.for(SIDES)('keeps the %s’ coins inert behind the badge until their column brings them out', side => {
@@ -107,9 +118,12 @@ describe('the team’s drawings and marks', () => {
     await team.get("button[aria-label='The partners']").trigger('click')
     const [root, trio] = [team.get('.tm-team'), team.get("ul[aria-label='The partners']")]
     expect([root.attributes('data-open'), trio.attributes('inert')]).toStrictEqual(['partners', undefined])
+    const shown = (): (string | undefined)[] => team.findAll('.tm-team-badge [data-shown]')
+      .map(reading => reading.attributes('data-say'))
+    expect(shown()).toStrictEqual(['rest'])
     const held = team.findAll('.tm-team-member')[4]!
     await held.trigger('focusin')
-    expect([root.attributes('data-said'), held.attributes('data-held')])
-      .toStrictEqual(['4', ''])
+    expect([root.attributes('data-said'), held.attributes('data-held'), shown()])
+      .toStrictEqual(['4', '', ['4']])
   })
 })
