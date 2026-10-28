@@ -44,7 +44,7 @@ The [Data](project.md#data) section of `project.md` names the satellite, the gau
 | The [USGS Water Data API](https://api.waterdata.usgs.gov/docs/ogcapi/) | *Each USGS gauge's full record, including revisions* | Public | **[Revised Readings](https://tidemark.fyi/data/series#revised-readings)** |
 | The [Hohonu dashboard](https://dashboard.hohonu.io/) | *Each Hohonu gauge's sensor type and flood thresholds, each threshold given both above NAVD 88 and as a distance to the water, so each pair adds up to the sensor elevation the network uses* | Public pages, though the [API](https://hohonu.readme.io/reference/viewwaterlevel) with the distance readings needs Hohonu's permission | **[Reading the Sensor Type](https://tidemark.fyi/data/stations#reading-the-sensor-type)** |
 
-None of these services publishes *d* or the survey of *z*, and the lab's answers on [#74](https://github.com/nucapstone/tidemark/issues/74) set out how the work proceeds without either.
+None of these services publishes *d* or the survey of *z*, and the lab's answers on [#74](https://github.com/nucapstone/tidemark/issues/74#issuecomment-6049878271) set out how the work proceeds without either.
 
 - **The distance *d***: The lab judged the raw distance readings unneeded for the comparison, which reads each gauge's published level. For a Hohonu gauge, we recover *d* from the sensor elevation its dashboard thresholds give, through the routes in [`plan.md`](plan.md#routes-to-the-distance).
 - **The surveyed elevation *z***: The lab reports every gauge it installed as surveyed, with each published level computed from that survey, and offers the survey records where the check in the [Approach](plan.md#the-joint-fit) needs them.
