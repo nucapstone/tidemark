@@ -36,6 +36,8 @@ export const test = base.extend<{ frame: Frame, page: void }>({
     if (frame === 'never') vi.stubGlobal('requestAnimationFrame', vi.fn())
     onTestFinished(() => {
       disableAutoUnmount()
+      // Zag.js treats every press and focus as inside a menu until two frames after it removes a layer.
+      if (frame === 'clocked') vi.advanceTimersByTime(32)
       vi.useRealTimers()
     })
     enableAutoUnmount(onTestFinished)

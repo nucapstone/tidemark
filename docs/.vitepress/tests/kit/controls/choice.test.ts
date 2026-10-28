@@ -80,6 +80,21 @@ describe('picking from a choice', () => {
     expect(named.findAll('input').map(radio => [radio.attributes('aria-label'), radio.attributes('aria-labelledby')]))
       .toStrictEqual(HUES.map(hue => [hue, undefined]))
   })
+
+  test('keeps the radios of two choices on one page in groups of their own', async () => {
+    const picks = [ref('toronto'), ref('celadon')]
+    const page  = mount({
+      setup() {
+        const choices = picks.map(picked => new Choice(picked, HUES))
+        return () => h('div', choices.map(choice => h('div', choice.group, HUES.map(hue =>
+          h('label', choice.option(hue), [choice.radio(hue), hue])))))
+      }
+    }, { attachTo: document.body })
+    const [one, two] = page.findAll('[role=radiogroup]')
+    expect(one!.get('input').attributes('name')).not.toBe(two!.get('input').attributes('name'))
+    await two!.findAll('input')[1]!.trigger('click')
+    expect([picks[0]!.value, picks[1]!.value]).toStrictEqual(['toronto', 'cashmere'])
+  })
 })
 
 describe('where a key lands', () => {

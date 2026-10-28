@@ -50,7 +50,7 @@ def test_the_sources_name_each_file_once_above_its_include(kit: Kit):
     )
 
     assert kit.sources.split("\n\n")[1::2] == [f"<<< @/../kit/{path}" for path in files]
-    assert all((Kit.root / path).is_file() for path in files)
+    assert [path for path in files if not (Kit.root / path).is_file()] == []
 
 
 @mark.parametrize(

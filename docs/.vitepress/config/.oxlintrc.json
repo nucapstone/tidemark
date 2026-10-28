@@ -109,7 +109,7 @@
             }
         },
         {
-            "files" : ["**/kit/**"],
+            "files" : ["**/docs/kit/**", "**/tests/kit/**"],
             "rules" : {"no-restricted-imports": "off"}
         }
     ],

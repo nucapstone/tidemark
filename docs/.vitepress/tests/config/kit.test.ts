@@ -32,6 +32,14 @@ describe('readersOf', () => {
       named    : 'a namespace import as every piece of its entry'
     },
     {
+      expected : { switch: ['.vitepress/theme/a/six.ts', '.vitepress/theme/z.ts'] },
+      files    : {
+        '.vitepress/theme/a/six.ts' : "import { Switch } from '@tidemark/kit/controls'\n",
+        '.vitepress/theme/z.ts'     : "import { Switch } from '@tidemark/kit/controls'\n"
+      },
+      named: 'the modules reading one piece in sorted order, whatever order the walk reaches them in'
+    },
+    {
       expected : {},
       files    : {
         '.vitepress/theme/components/identity/kit/kit.ts' : "import { Switch } from '@tidemark/kit/controls'\n",
