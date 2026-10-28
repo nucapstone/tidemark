@@ -479,7 +479,8 @@ Each worktree is the repository:
 │   │                             tailwind/ holding site.css beside shapes.css and paint.css, and
 │   │                             tests/ mirroring all of it, with the helpers its suites share
 │   │                             under common/, grouped the same way beside harness/
-│   ├── assets/                   logo.svg, title.svg, touch.svg, and badges/ (python · coverage · docs)
+│   ├── assets/                   logo.svg, title.svg, touch.svg, badges/ (python · coverage · docs),
+│   │                             and team/, the drawing on each of the front page's team coins
 │   └── public/                   favicon.svg beside the generated coverage.json and
 │                                 coverage-history.json, each copied verbatim to the root of the
 │                                 deployment

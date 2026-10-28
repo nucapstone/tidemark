@@ -2,8 +2,9 @@
 Pins the annotation a `Finding` writes, which the runner reads to place the
 finding on the file and the line it names, the message a `Parity` reports
 where its two sides differ, the label names the `Registry` declares and
-admits, what each `Author` the citation names links to, the image a `Job`
-runs on and the runs it starts, and the platforms a `ToolPin` covers.
+admits, what each `Author` the citation names links to, its GitHub profile
+and the LinkedIn profile it may give, the image a `Job` runs on and the runs
+it starts, and the platforms a `ToolPin` covers.
 """
 
 from pathlib      import Path
@@ -106,6 +107,62 @@ def test_the_citation_refuses_an_author_it_names_without_a_login(author: Author)
     """
     with raises(ValidationError, match="alias"):
         Author.model_validate(author.model_dump(by_alias=True, exclude={"login"}))
+
+
+@mark.parametrize("author", AUTHORS)
+@mark.parametrize(
+    "website, listed",
+    [
+        param(None, {}, id="no-website"),
+        param(
+            "https://www.linkedin.com/in/ada-lovelace/",
+            {"linkedin": "https://www.linkedin.com/in/ada-lovelace/"},
+            id = "a-linkedin-profile"
+        )
+    ]
+)
+def test_an_author_lists_a_linkedin_profile_only_where_they_give_one(
+    author  : Author,
+    website : str | None,
+    listed  : dict[str, str]
+):
+    """
+    Asserts an author is listed for the site by their given name, their
+    GitHub login, and their name beside their GitHub profile, and beside the
+    LinkedIn profile the citation's `website` holds only where it holds one.
+    """
+    given = Author.model_validate(
+        author.model_dump(by_alias=True, exclude={"linkedin"})
+        | ({"website": website} if website else {})
+    )
+
+    assert given.listed == {
+        "given"   : author.given,
+        "login"   : author.login,
+        "name"    : author.name,
+        "profile" : author.profile
+    } | listed
+
+
+@mark.parametrize("author", AUTHORS)
+@mark.parametrize(
+    "website",
+    [
+        param("https://ada.example.com/", id="another-site"),
+        param("https://www.linkedin.com/company/ada/", id="a-company-page"),
+        param("http://www.linkedin.com/in/ada/", id="not-https")
+    ]
+)
+def test_the_citation_refuses_a_website_that_is_no_linkedin_profile(
+    author  : Author,
+    website : str
+):
+    """
+    Asserts an author's `website` reads only as the address of a LinkedIn
+    profile, the one link the site sets beside their GitHub profile.
+    """
+    with raises(ValidationError, match="website"):
+        Author.model_validate(author.model_dump(by_alias=True) | {"website": website})
 
 
 @mark.parametrize(

@@ -1,113 +1,203 @@
-import stamp from '../../../rendered/stamp.svg?raw'
-
-import measured from '../../../rendered/title.json' with { type: 'json' }
-
-import { type Author, Blank }                       from './blank.ts'
-import { DISK, type Disk, PARTNER, type Partnered } from './schemas.ts'
-import { listed }                                   from '../../common/listed.ts'
-import * as svg                                     from '../../drawing/svg.ts'
+import { Blank }    from './blank.ts'
+import * as schemas from './schemas.ts'
+import * as svg     from '../../drawing/svg.ts'
+import { OFFSITE }  from '../../site/constants.ts'
 
 /**
- * What the disk is stamped with, as the authors around its rim, the
- * affiliation along its foot, and the address under the wordmark.
+ * A drawing a coin sets at its middle, as the address of its file beside the
+ * words naming who or what it shows.
  */
-export interface Stamping {
-  address     : string
-  affiliation : readonly string[]
-  authors     : readonly Author[]
+interface Drawing {
+  href  : string
+  shows : string
 }
 
 /**
- * One partner the team works with, as the role stamped over the top of its
- * disk's rim, the lines its name stands in at the middle, the place stamped
- * along the foot, and the sentence a screen reader takes the disk for.
+ * One party the section names, by the name a column of the badge calls it,
+ * the name its coin stamps over the top of its rim, the role and the place
+ * the badge reads out while it is held, and the sentence a screen reader takes
+ * its coin for, beside the drawing at the coin's middle where one stands.
  */
-export interface Partner {
-  label : string
-  name  : readonly string[]
-  place : string
-  role  : string
+export interface Party {
+  called   : string
+  label    : string
+  name     : string
+  place    : string
+  role     : string
+  drawing? : Drawing
 }
 
 /**
- * The wordmark the disk stamps, the name with the monogram alone as its m,
- * read from its own file with the sheet that colors it left behind, so the
- * disk colors the monogram and the letters from its own classes.
+ * One profile a teammate's mark links to, as the service beside the address.
  */
-const WORDMARK = svg.drawnIn(stamp)
+export type Profile = readonly [service: schemas.Service, href: string]
 
 /**
- * The benchmark disk the team is stamped on, with each author's name over the
- * top of the rim linked to their profile, the affiliation along its foot, a
- * dot either side between them, a surveyor's cross over the wordmark, and the
- * address under it. It reads as a group named for everything stamped on it,
- * so a screen reader reaches each name's link inside it.
+ * A teammate, whose coin turns over to the marks of their profiles under their
+ * GitHub login.
+ */
+export interface Teammate extends Party {
+  login    : string
+  profiles : readonly Profile[]
+}
+
+/**
+ * The middle of a coin, its drawing cut to a circle on its own paper and
+ * framed, or where no drawing stands yet the surveyor's cross.
+ */
+function drawn(blank: Blank<schemas.Struck>, drawing?: Drawing): string[] {
+  const { center, middle, spec } = blank
+  if (!drawing) {
+    const { arm, ring } = spec.cross
+    const reach         = [middle - arm, middle + arm] as const
+    return [
+      svg.el('path', {
+        'aria-hidden' : 'true',
+        class         : 'tm-disk-cross',
+        d             : `${svg.level(middle, ...reach)} ${svg.plumb(middle, ...reach)}`
+      }),
+      svg.circle(center, ring, { 'aria-hidden': 'true', class: 'tm-disk-cross' })
+    ]
+  }
+  const cut = spec.drawing
+  return [
+    svg.el('clipPath', { id: `${blank.id}-cut` }, [svg.circle(center, cut)]),
+    svg.circle(center, cut, { class: 'tm-disk-paper' }),
+    svg.el('image', {
+      'aria-label'        : drawing.shows,
+      'clip-path'         : `url(#${blank.id}-cut)`,
+      height              : cut * 2,
+      href                : drawing.href,
+      preserveAspectRatio : 'xMidYMid slice',
+      role                : 'img',
+      width               : cut * 2,
+      x                   : middle - cut,
+      y                   : middle - cut
+    }),
+    svg.circle(center, cut, { class: 'tm-disk-frame' })
+  ]
+}
+
+/**
+ * One mark of a turned coin as a link to the profile, a still circle about its
+ * place taking the pointer, over the service's glyph carried in three nested
+ * legs. A mark a pointer rests on glides to the coin's middle across all three
+ * and grows on the last, while the other steps aside smaller, each by the
+ * shares of the coin's size its style sets.
  *
  * Args:
- *   stamping : What the disk is stamped with.
- *   spec     : Where each part of the stamping stands.
+ *   blank   : The coin the mark is struck on.
+ *   glyph   : The service's glyph.
+ *   marks   : How the marks stand on the coin.
+ *   name    : Whose profile the mark links to.
+ *   profile : The service and the address it links to.
+ *   side    : Which side of the middle the mark stands on, -1 to the left, 1
+ *     to the right, and 0 at the middle for a mark alone.
  */
-export function benchmarkDisk(stamping: Stamping, spec: Disk = DISK): string {
-  const { cross, mark } = spec
-  const blank           = new Blank(spec, 'tm-disk')
-  const { middle }      = blank
-  const { ink }         = measured
-  const scale           = mark.width / ink.wide
-  const arm             = cross.arm / 2
-  const crossed         = [
-    svg.level(cross.y, middle - arm, middle + arm),
-    svg.plumb(middle, cross.y - arm, cross.y + arm)
+function linked(
+  blank   : Blank,
+  glyph   : schemas.Glyph,
+  marks   : schemas.Marks,
+  name    : string,
+  profile : Profile,
+  side    : number
+): string {
+  const [service, href]              = profile
+  const { apart, reach, size }       = side === 0 ? marks.alone : marks.pair
+  const { aside, grown, kept, lone } = marks.stage
+  const { middle }                   = blank
+  const at                           = [middle + side * apart, middle] as const
+  const share                        = (value: number): string => svg.percent(value / blank.spec.size)
+  const placed                       = [
+    `--tm-mark-aside:${share(side * aside)}`, `--tm-mark-at:${share(at[0])} ${share(at[1])}`,
+    `--tm-mark-grown:${side === 0 ? lone : grown}`, `--tm-mark-kept:${kept}`,
+    `--tm-mark-to:${share(-side * apart)}`
   ]
-  const named           = listed(stamping.authors.map(author => author.name))
-  const label           = `A benchmark disk stamped with ${named} around its rim, `
-                        + `${listed(stamping.affiliation)} along its foot, and the wordmark over `
-                        + stamping.address
+  const shown                        = svg.el('svg', {
+    'aria-hidden' : 'true',
+    class         : 'tm-disk-glyph',
+    height        : size,
+    viewBox       : `0 0 ${glyph.width} ${glyph.height}`,
+    width         : size,
+    x             : at[0] - size / 2,
+    y             : at[1] - size / 2
+  }, [glyph.body])
+  const legs                         = ['tm-disk-glide', 'tm-disk-leg', 'tm-disk-leg']
+    .reduceRight((inside, role) => svg.el('g', { class: role }, [inside]), shown)
 
-  return blank.root(label, [
-    ...blank.struck(blank.linked(stamping.authors, spec.link), [stamping.affiliation, 'tm-disk-affiliation']),
-    svg.el('path', { class: 'tm-disk-cross', d: crossed.join(' ') }),
-    svg.circle([middle, cross.y], cross.ring, { class: 'tm-disk-cross' }),
-    svg.el('svg', {
-      'aria-hidden' : 'true',
-      class         : 'tm-disk-mark',
-      height        : WORDMARK.down * scale,
-      viewBox       : WORDMARK.viewBox,
-      width         : WORDMARK.across * scale,
-      x             : middle - (ink.x0 + ink.x1) / 2 * scale,
-      y             : middle - (ink.y0 + ink.y1) / 2 * scale
-    }, [WORDMARK.inked]),
-    svg.words(stamping.address.toUpperCase(), {
-      'aria-hidden' : 'true',
-      class         : 'tm-disk-address',
-      ...spec.address
-    })
+  return svg.el('a', {
+    ...OFFSITE,
+    'aria-label'   : `${name} on ${schemas.NAMED[service]}`,
+    class          : 'tm-disk-link',
+    'data-service' : service,
+    href,
+    style          : placed.join(';')
+  }, [svg.circle(at, reach, { class: 'tm-disk-reach' }), legs])
+}
+
+/**
+ * The name a coin stamps over the top of its rim, with the rule beneath it.
+ */
+function named(blank: Blank<schemas.Struck>, name: string): string[] {
+  return [
+    svg.el('path', {
+      class      : 'tm-disk-rule',
+      d          : blank.ruled(name.toUpperCase(), blank.spec.rule),
+      pathLength : 1
+    }),
+    blank.stamped('names', [[name], 'tm-disk-name'])
+  ]
+}
+
+/**
+ * A party's coin face up, struck like the badge but smaller, its name over the
+ * top of its rim and its drawing, or the surveyor's cross, at its middle. It
+ * reads as a group named by the sentence the party gives it, holding the
+ * drawing named for who or what it shows.
+ *
+ * Args:
+ *   party : Who the coin is struck for.
+ *   id    : The name its paths are written under, one no other coin on the
+ *     page takes.
+ *   spec  : Where each part of the coin stands.
+ */
+export function face(party: Party, id: string, spec: schemas.Struck = schemas.STRUCK): string {
+  const blank = new Blank(spec, id)
+  return blank.root(party.label, [
+    ...blank.struck(named(blank, party.name)),
+    ...drawn(blank, party.drawing)
   ], 'group')
 }
 
 /**
- * A partner's disk, struck like the team's but smaller, with the partner's role
- * over the top of its rim, its name at the middle in the lines it stands in,
- * and its place along the foot.
+ * A teammate's coin turned over, the same rim with their name over the top and
+ * their GitHub login along the foot, and the marks of their profiles struck
+ * across its plate, each a link a screen reader names for the profile it
+ * opens.
  *
  * Args:
- *   partner : Who the disk is stamped for.
- *   id      : The name its lettering's paths are written under, one no other
- *     disk on the page takes.
- *   spec    : Where each part of the stamping stands.
+ *   teammate : Whose coin turns over.
+ *   glyphs   : Each service's glyph.
+ *   id       : The name its paths are written under, one no other coin on the
+ *     page takes.
+ *   marks    : How the marks stand on the coin.
+ *   spec     : Where each part of the coin stands.
  */
-export function partnerDisk(partner: Partner, id: string, spec: Partnered = PARTNER): string {
-  const { drop, leading, size, solo } = spec.name
-  const blank                         = new Blank(spec, id)
-  const { middle }                    = blank
-  const high                          = partner.name.length > 1 ? size : solo
-  const first                         = middle - (partner.name.length - 1) * high * leading / 2 + high * drop
+export function reverse(
+  teammate : Teammate,
+  glyphs   : schemas.Glyphs,
+  id       : string,
+  marks    : schemas.Marks  = schemas.MARKS,
+  spec     : schemas.Struck = schemas.STRUCK
+): string {
+  const blank        = new Blank(spec, id)
+  const { profiles } = teammate
+  const side         = (at: number): number => profiles.length > 1 ? at * 2 - 1 : 0
 
-  return blank.root(partner.label, [
-    ...blank.struck(
-      [blank.stamped('names', [[partner.role], 'tm-disk-role'])],
-      [[partner.place], 'tm-disk-place']
-    ),
-    svg.el('text', { class: 'tm-disk-partner', 'font-size': high }, partner.name.map((line, at) =>
-      svg.el('tspan', { x: middle, y: first + at * high * leading }, [svg.escape(line)])))
-  ])
+  return blank.root(`${teammate.name}’s profiles`, [
+    ...blank.struck(named(blank, teammate.name), [[teammate.login], 'tm-disk-login']),
+    svg.circle(blank.center, spec.drawing, { class: 'tm-disk-plate' }),
+    ...profiles.map((profile, at) =>
+      linked(blank, glyphs[profile[0]], marks, teammate.name, profile, side(at)))
+  ], 'group')
 }
