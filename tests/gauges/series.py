@@ -3013,6 +3013,23 @@ def test_a_usgs_rerun_finding_no_modified_reading_saves_nothing_and_says_so(
     assert not list(series.directory.glob("*.part"))
 
 
+def test_a_usgs_tar_quotes_the_provisional_statement_beside_its_own_address():
+    """
+    Asserts that the credits of the USGS tar quote the opening of USGS's
+    provisional data statement in the producer line beside that statement's
+    address, and that none of the passages quoted beneath the address of
+    USGS's copyrights and credits page carries it.
+    """
+    credit  = UsgsSeries.credit
+    opening = (
+        "This information is preliminary or provisional and is subject to revision."
+    )
+
+    assert "<https://waterdata.usgs.gov/provisional-data-statement/>" in credit.producer
+    assert opening in credit.producer
+    assert not any(opening in passage for passage in credit.quoted)
+
+
 def test_a_usgs_whole_fetch_stopping_partway_keeps_no_window(
     answering : Answering,
     gardiner  : Callable[..., UsgsSeries]
@@ -3080,42 +3097,6 @@ def test_an_erddap_gauge_keeps_its_records_and_its_ranges(
 
     assert sorted(path.name for path in bath.files) == [
         stocked.name, "manifest.json", "revisions.json"
-    ]
-
-
-def test_consecutive_days_whose_tallies_changed_are_patched_as_one_run(
-    answering : Answering,
-    bath      : ErddapSeries
-):
-    """
-    Asserts that two consecutive days before the newest one held whose
-    tallies the ERDDAP now answers differently are asked for in one query
-    and written into the file holding them, leaving the range after them,
-    which covers none of those days, as it was.
-    """
-    saved(bath, readings=erddap_readings([0.2, 0.3], [0, 60 * 24]))
-    saved(
-        series   = bath,
-        covered  = Range(end=utc(2025, 6, 4), start=utc(2025, 6, 3)),
-        readings = erddap_readings([0.4], [60 * 48])
-    )
-    session = answering(
-        ErddapRecord,
-        *tallied(erddap_readings([0.25, 0.35, 0.4], [0, 60 * 24, 60 * 48])),
-        erddap_series([0.25, 0.35], [0, 60 * 24])
-    )
-
-    assert bath.fetch().added == 2
-    assert len(session.calls) == 5
-    assert "time<1748908800.0" in session.calls[4]["url"]
-    assert bath.ranges.held == [
-        Range.whole(utc(2025, 6, 3)),
-        Range(end=utc(2025, 6, 4), start=utc(2025, 6, 3))
-    ]
-    assert bath.frame(
-        Span(date(2025, 6, 1), date(2025, 6, 3))
-    )["navd88_meters"].to_list() == [
-        0.25, 0.35, 0.4
     ]
 
 
@@ -3304,6 +3285,42 @@ def test_a_usgs_rerun_records_each_day_before_the_newest_holding_a_modified_read
     ]
 
 
+def test_consecutive_days_whose_tallies_changed_are_patched_as_one_run(
+    answering : Answering,
+    bath      : ErddapSeries
+):
+    """
+    Asserts that two consecutive days before the newest one held whose
+    tallies the ERDDAP now answers differently are asked for in one query
+    and written into the file holding them, leaving the range after them,
+    which covers none of those days, as it was.
+    """
+    saved(bath, readings=erddap_readings([0.2, 0.3], [0, 60 * 24]))
+    saved(
+        series   = bath,
+        covered  = Range(end=utc(2025, 6, 4), start=utc(2025, 6, 3)),
+        readings = erddap_readings([0.4], [60 * 48])
+    )
+    session = answering(
+        ErddapRecord,
+        *tallied(erddap_readings([0.25, 0.35, 0.4], [0, 60 * 24, 60 * 48])),
+        erddap_series([0.25, 0.35], [0, 60 * 24])
+    )
+
+    assert bath.fetch().added == 2
+    assert len(session.calls) == 5
+    assert "time<1748908800.0" in session.calls[4]["url"]
+    assert bath.ranges.held == [
+        Range.whole(utc(2025, 6, 3)),
+        Range(end=utc(2025, 6, 4), start=utc(2025, 6, 3))
+    ]
+    assert bath.frame(
+        Span(date(2025, 6, 1), date(2025, 6, 3))
+    )["navd88_meters"].to_list() == [
+        0.25, 0.35, 0.4
+    ]
+
+
 def test_the_request_asks_the_erddap_for_every_reading_inside_the_range():
     """
     Asserts that the query names the dataset's Parquet response, the columns
@@ -3320,3 +3337,4 @@ def test_the_request_asks_the_erddap_for_every_reading_inside_the_range():
         "https://data.neracoos.org/erddap/tabledap/Hohonu_tide_Bath_ME.parquet?"
         "navd88_meters,time&time<1748908800.0&time>=1748736000.0"
     )
+

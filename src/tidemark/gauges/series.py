@@ -1328,14 +1328,18 @@ class UsgsSeries(Series):
             "gauge, beside each one's elevation above NAVD 88, in the ranges `tidemark "
             "fetch gauges` requested from the USGS Water Data API."
         ),
-        producer = "The data are produced by the U.S. Geological Survey (USGS).",
-        quoted   = (
+        producer = (
+            "The data are produced by the U.S. Geological Survey (USGS), whose "
+            "provisional data statement at "
+            "<https://waterdata.usgs.gov/provisional-data-statement/> opens: "
+            '"This information is preliminary or provisional and is subject to '
+            'revision."'
+        ),
+        quoted = (
             "USGS-authored or produced data and information are considered to be "
             "in the U.S. Public Domain.",
             "When using information from USGS information products, publications, "
-            "or websites, we ask that proper credit be given.",
-            "This information is preliminary or provisional and is subject to "
-            "revision."
+            "or websites, we ask that proper credit be given."
         ),
         source = "USGS Water Data API",
         terms  = (
@@ -1345,8 +1349,9 @@ class UsgsSeries(Series):
     )
     """
     USGS's statement that its data are in the public domain and its request
-    for credit, beside its caution on provisional data, which covers each
-    reading USGS has yet to approve.
+    for credit, both from its copyrights and credits page, beside the opening
+    of its provisional data statement, which covers each reading USGS has yet
+    to approve.
     """
 
     pack: ClassVar[Pack] = Pack.USGS
