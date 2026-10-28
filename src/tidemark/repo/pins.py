@@ -16,14 +16,16 @@ from urllib.parse       import urljoin
 from tidemark.identity.schemas import DIGITS, Palette
 from tidemark.identity.values  import Faces
 from tidemark.repo.checks      import Check
-from tidemark.repo.schemas     import Citation, Finding, Parity
+from tidemark.repo.schemas     import Citation, Finding, Parity, ToolPin
+from tidemark.repo.shipyard    import Shipyard
 
 
 class LockCheck(Check):
     """
-    Every tool `.mise/config.toml` pins has an entry in `.mise/mise.lock`
-    at that version, holding an address and a checksum for each platform the
-    lockfile covers.
+    Every tool `.mise/config.toml` pins, under `[tools]` or in a task's
+    own `tools` table, has an entry in `.mise/mise.lock` at that version,
+    holding an address and a checksum for each platform the lockfile covers
+    that the pin's `os` leaves the tool on.
 
     This is the half of the lockfile's check `repo:audit` runs offline. The
     other half is the snapshot `lock:check` takes, which fails wherever a
@@ -34,8 +36,8 @@ class LockCheck(Check):
     def scan(self) -> Iterator[Finding]:
         """
         Reads each pinned tool's entry at its pinned version, naming one
-        that is missing and every platform the entry leaves without a `url`
-        or a `checksum`.
+        that is missing and every platform the tool installs on that the
+        entry leaves without a `url` or a `checksum`.
         """
         locks     = self.tree.parsed(".mise/mise.lock")["tools"]
         platforms = sorted(
@@ -48,18 +50,24 @@ class LockCheck(Check):
             }
         )
 
-        for tool, pin in sorted(
-            self.tree.tools.items()
-        ):
+        pins = {
+            tool: ToolPin(version=version) for tool, version in self.tree.tools.items()
+        } | self.tree.task_tools
+        for tool, pin in sorted(pins.items()):
             entry = next(
-                (lock for lock in locks.get(tool, []) if lock["version"] == pin),
+                (lock for lock in locks.get(
+                    tool,
+                    []
+                ) if lock["version"] == pin.version),
                 None
             )
             if entry is None:
-                yield Finding(message=f".mise/mise.lock locks no {tool} at {pin}")
+                yield Finding(
+                    message = f".mise/mise.lock locks no {tool} at {pin.version}"
+                )
                 continue
 
-            for platform in platforms:
+            for platform in filter(pin.covers, platforms):
                 block = entry.get(f"platforms.{platform}", {})
                 if absent := sorted({"checksum", "url"} - block.keys()):
                     yield Finding(
@@ -112,9 +120,11 @@ class ParityCheck(Check):
     declares it, since shields.io takes that color as a hex the README
     spells out.
 
-    The runner image each job names is compared with the first job's across
-    every workflow, and each third-party action's pin with the pin its first
-    workflow step names.
+    The runner image each job names, alone or as the image the shipyard's
+    expression falls back on, is compared with the first job's across every
+    workflow, each `runs-on` carrying an expression with that expression as
+    `Shipyard.expression` writes it, and each third-party action's pin with
+    the pin its first workflow step names.
     """
 
     @property
@@ -359,16 +369,19 @@ class ParityCheck(Check):
     @property
     def runners(self) -> list[Parity]:
         """
-        Pairs the runner image each job names across every workflow with the
-        first job's, leaving out a job calling a reusable workflow, which
-        names no image of its own.
+        Pairs the runner image each job names across every workflow
+        with the first job's, and the `runs-on` of each job carrying an
+        expression with the shipyard's expression over the image that job
+        names, leaving out a job calling a reusable workflow, which names
+        no runner.
         """
-        (first, image), *rest = [
-            (f"{path} {name}", job["runs-on"])
-            for path, jobs in self.tree.workflows.items()
+        named = {
+            f"{path} {name}": job
+            for path, jobs in self.tree.jobs.items()
             for name, job in jobs.items()
-            if "uses" not in job
-        ]
+            if job.runs_on
+        }
+        (first, image), *rest = [(home, job.image) for home, job in named.items()]
         return [
             Parity(
                 label   = f"runs-on in {first} ↔ {home}",
@@ -377,6 +390,15 @@ class ParityCheck(Check):
                 subject = "runner image"
             )
             for home, repeat in rest
+        ] + [
+            Parity(
+                label   = f"runs-on in {home} ↔ Shipyard.expression",
+                left    = job.runs_on,
+                right   = Shipyard.expression(job.image),
+                subject = "runner expression"
+            )
+            for home, job in named.items()
+            if "${{" in job.runs_on
         ]
 
     @property
