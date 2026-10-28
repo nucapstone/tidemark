@@ -1511,7 +1511,7 @@ def test_the_tracks_hold_every_part_the_directory_holds(
     for granule in granules[:2]:
         parted(granule, subset)
 
-    tracks = subset.tracks(cores)
+    tracks = subset.tracks(cores, subset.passes)
 
     assert tracks.columns == TrackSchema.columns()
     assert tracks.height == 4
@@ -1988,7 +1988,7 @@ def test_the_tracks_of_a_directory_holding_no_part_hold_no_line(
     row in the columns and types `TrackSchema` declares, rather than failing
     on nothing to join.
     """
-    tracks = subset.tracks(cores)
+    tracks = subset.tracks(cores, subset.passes)
 
     assert tracks.is_empty()
     assert tracks.schema == TrackSchema.empty().schema

@@ -9,6 +9,7 @@ from pathlib         import Path
 from pytest          import MonkeyPatch, fixture, mark
 
 from tidemark.identity.terminal import relative
+from tidemark.pipeline.graph    import Graph
 from tidemark.swot.schedule     import Schedule
 
 type Rebuilding = Callable[[Schedule], None]
@@ -21,17 +22,20 @@ def rebuilding(monkeypatch: MonkeyPatch) -> Rebuilding:
     reading a fetched pass.
 
     Returns:
-        A function pointing `Schedule.computed` at the schedule it is given.
+        A function pointing `Schedule.computed` at the schedule it is given,
+        read back whole, as a graph whose cache keeps every table reads it.
     """
     def point(live: Schedule):
         """
-        Points `Schedule.computed` at `live`.
+        Points `Schedule.computed` at `live`, through a graph that computed
+        no step.
         """
         monkeypatch.setattr(
             Schedule,
             "computed",
-            classmethod(lambda cls, config=None, progress=None: live)
+            classmethod(lambda cls, graph=None: live)
         )
+        monkeypatch.setattr(Graph, "executed", property(lambda self: []))
 
     return point
 
@@ -93,8 +97,8 @@ def test_the_schedule_command_writes_only_when_it_is_not_checking(
 ):
     """
     Asserts that a rebuild writes the schedule it computed and closes on a
-    ledger counting the looks it wrote, and that the check mode leaves every
-    file as it found it.
+    ledger counting the looks it wrote beside the steps it computed and read
+    back, and that the check mode leaves every file as it found it.
     """
     shipped = Schedule.shipped()
     looks   = shipped.looks.slice(1)
@@ -105,7 +109,8 @@ def test_the_schedule_command_writes_only_when_it_is_not_checking(
 
     assert (scheduled / "looks.parquet").read_bytes() == before
     assert (
-        f"looks.parquet {len(looks):,} look due {looks['seen'].sum():,} held Read "
+        f"looks.parquet {len(looks):,} look due {looks['seen'].sum():,} held "
+        f"computed 0 step read back {len(Schedule.model_fields)} step Read "
         "tidemark.fyi/methods/schedule"
     ) in invoke("schedule").unwrapped
     assert Schedule.shipped().looks.equals(looks)
