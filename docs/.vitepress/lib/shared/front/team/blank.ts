@@ -1,15 +1,5 @@
-import { type Disk, type Rim } from './schemas.ts'
-import { OFFSITE }              from '../../site/constants.ts'
-import * as svg                 from '../../drawing/svg.ts'
-
-/**
- * One author stamped around the disk's rim, by name beside the address of the
- * GitHub profile the name links to.
- */
-export interface Author {
-  name    : string
-  profile : string
-}
+import type { Letters, Rim } from './schemas.ts'
+import * as svg              from '../../drawing/svg.ts'
 
 /**
  * Which path a line of lettering runs along, over the top of the rim or under
@@ -29,19 +19,29 @@ type Lettering = readonly [words: readonly string[], role: string]
 const SEPARATOR = ' · '
 
 /**
- * The unstruck disk a rim sets out, which strikes every part of a disk about
- * its middle, meaning its rings, its two lines of lettering, the dots between
- * them, and the element a page embeds it as, each path written under the
- * disk's `id`.
+ * How far `words` run set in `letters`, from the first letter's left edge to
+ * the last letter's right, since the mono face sets every letter one width,
+ * counting no spacing after the last.
  */
-export class Blank {
+export const spanned = ({ advance, size, spacing }: Letters, words: string): number =>
+  size * (words.length * (advance + spacing) - spacing)
+
+/**
+ * The unstruck disk a rim sets out, which strikes every part of a disk about
+ * its `center`, standing `middle` across and as far down, meaning its rings,
+ * its two lines of lettering, the dots between them, and the element a page
+ * embeds it as, each path written under the disk's `id`.
+ */
+export class Blank<Spec extends Rim = Rim> {
+  readonly center : svg.Point
   readonly id     : string
   readonly middle : number
-  readonly spec   : Rim
+  readonly spec   : Spec
 
-  constructor(spec: Rim, id: string) {
+  constructor(spec: Spec, id: string) {
     this.id     = id
     this.middle = spec.size / 2
+    this.center = [this.middle, this.middle]
     this.spec   = spec
   }
 
@@ -50,51 +50,17 @@ export class Blank {
    * top.
    */
   at(radius: number, degrees: number): svg.Point {
-    return svg.polar([this.middle, this.middle], radius, degrees - 90)
+    return svg.polar(this.center, radius, degrees - 90)
   }
 
   /**
-   * Each author's name over the top of the rim, each a link to the author's
-   * profile holding the name, a rule beneath it, and a band from `link.inner`
-   * to `link.outer` over its whole span of the rim that takes the pointer, with
-   * a dot between two names. Each name stands where it would in one line of
-   * every name, centered as a stamped line is, since the mono face sets every
-   * letter one width.
-   *
-   * Args:
-   *   authors : Who the names belong to, in the order they run round.
-   *   link    : How far each name's band and rule stand from the middle.
+   * The arc a rule draws `radius` from the middle beneath `words` stamped over
+   * the top of the rim, as wide as its letters run, since the mono face sets
+   * every letter one width.
    */
-  linked(authors: readonly Author[], link: Disk['link']): string[] {
-    const { centered, letters, names } = this.spec
-    const step                         = letters.size * (letters.advance + letters.spacing)
-    const words                        = authors.map(author => author.name.toUpperCase())
-    const midway                       = names.radius * 2 * names.span * svg.DEGREE * centered / 100
-    const start                        = midway - words.join(SEPARATOR).length * step / 2
-    const bearing                      = (along: number): number =>
-      along / names.radius / svg.DEGREE - names.span
-
-    return authors.flatMap((author, index) => {
-      const word    = words[index]!
-      const earlier = words.slice(0, index).map(before => before + SEPARATOR).join('')
-      const from    = start + earlier.length * step
-      const to      = from + word.length * step - letters.size * letters.spacing
-      const ends    = [bearing(from), bearing(to)] as const
-      const dot     = this.#lettered(
-        'names', SEPARATOR.trim(), 'tm-disk-sep', { startOffset: from - 2 * step }
-      )
-      const named   = svg.el('a', {
-        ...OFFSITE,
-        'aria-label' : `${author.name} on GitHub`,
-        class        : 'tm-disk-author',
-        href         : author.profile
-      }, [
-        svg.el('path', { class: 'tm-disk-reach', d: this.#band(...ends, link.inner, link.outer) }),
-        svg.el('path', { class: 'tm-disk-rule', d: this.#curve(link.rule, ...ends), pathLength: 1 }),
-        this.#lettered('names', word, 'tm-disk-name', { startOffset: from })
-      ])
-      return index === 0 ? [named] : [dot, named]
-    })
+  ruled(words: string, radius: number): string {
+    const half = spanned(this.spec.letters, words) / 2 / this.spec.names.radius / svg.DEGREE
+    return this.#curve(radius, -half, half)
   }
 
   /**
@@ -107,22 +73,31 @@ export class Blank {
   }
 
   /**
-   * One line of the rim's lettering, set in capitals along the path `course`
-   * names, centered where the record sets the middle of a line.
+   * One line of the rim's lettering, set in capitals in the rim's letters along
+   * the path `course` names, centered where the record sets the middle of a
+   * line. Every line is hidden from a screen reader, which reads the disk's own
+   * name in their place.
    */
   stamped(course: Course, [words, role]: Lettering): string {
-    return this.#lettered(course, words.join(SEPARATOR).toUpperCase(), role, {
+    const { size, spacing } = this.spec.letters
+    return svg.el('text', {
+      'aria-hidden'    : 'true',
+      class            : `tm-disk-rim ${role}`,
+      'font-size'      : size,
+      'letter-spacing' : `${spacing}em`
+    }, [svg.el('textPath', {
+      href          : `#${this.#path(course)}`,
       startOffset   : `${this.spec.centered}%`,
       'text-anchor' : 'middle'
-    })
+    }, [svg.escape(words.join(SEPARATOR).toUpperCase())])])
   }
 
   /**
    * The rings the disk is struck with, the lettering `over` the top of the rim
-   * and the line stamped `under` along its foot, and a dot either side between
-   * them.
+   * and the line stamped `under` along its foot where one is given, and a dot
+   * either side between them.
    */
-  struck(over: readonly string[], under: Lettering): string[] {
+  struck(over: readonly string[], under?: Lettering): string[] {
     const { dots, foot, names } = this.spec
     return [
       svg.el('defs', {}, [
@@ -133,23 +108,12 @@ export class Blank {
         })
       ]),
       ...(['face', 'lip', 'inner'] as const).map(ring =>
-        svg.circle([this.middle, this.middle], this.spec[ring], { class: `tm-disk-${ring}` })),
+        svg.circle(this.center, this.spec[ring], { class: `tm-disk-${ring}` })),
       ...over,
-      this.stamped('foot', under),
+      ...under ? [this.stamped('foot', under)] : [],
       ...[-dots.at, dots.at].map(at =>
         svg.circle(this.at(dots.radius, at), dots.size, { class: 'tm-disk-dot' }))
     ]
-  }
-
-  /**
-   * A band about the middle from `inner` to `outer`, running from `from`
-   * degrees round to `to` and closed at each end by a half circle as deep as
-   * the band.
-   */
-  #band(from: number, to: number, inner: number, outer: number): string {
-    const cap = svg.fmt((outer - inner) / 2)
-    return `${this.#curve(outer, from, to)} A${cap} ${cap} 0 0 1 ${this.#end(inner, to)} `
-         + `${this.#sweep(inner, to, from)} A${cap} ${cap} 0 0 1 ${this.#end(outer, from)} Z`
   }
 
   /**
@@ -168,22 +132,6 @@ export class Blank {
    */
   #end(radius: number, degrees: number): string {
     return this.at(radius, degrees).map(at => svg.fixed(at, 2)).join(' ')
-  }
-
-  /**
-   * One line of lettering along the path `course` names, in the rim's letters,
-   * placed along it by `place`. Every line is hidden from a screen reader,
-   * which reads the disk's own name in their place, and each linked name's
-   * own label where it links.
-   */
-  #lettered(course: Course, words: string, role: string, place: svg.Attributes): string {
-    const { size, spacing } = this.spec.letters
-    return svg.el('text', {
-      'aria-hidden'    : 'true',
-      class            : `tm-disk-rim ${role}`,
-      'font-size'      : size,
-      'letter-spacing' : `${spacing}em`
-    }, [svg.el('textPath', { ...place, href: `#${this.#path(course)}` }, [svg.escape(words)])])
   }
 
   /**

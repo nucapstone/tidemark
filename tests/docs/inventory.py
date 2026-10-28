@@ -166,12 +166,20 @@ def test_the_authors_document_names_each_author_beside_their_profile(
     outputs: tuple[Output, ...]
 ):
     """
-    Asserts the document the site stamps round the team's disk lists every
-    author the citation names, in its order, each by the name and the
-    profile address the site reads and nothing besides.
+    Asserts the document the site strikes the team's coins from lists every
+    author the citation names, in its order, each by the given name, the
+    GitHub login, the name, and the profile address the site reads, beside
+    the LinkedIn profile only where the author gives one, and nothing
+    besides.
     """
     assert from_json(named("authors", outputs).rendered()) == [
-        {"name": author.name, "profile": author.profile}
+        {
+            "given"   : author.given,
+            "login"   : author.login,
+            "name"    : author.name,
+            "profile" : author.profile
+        }
+        | ({"linkedin": author.linkedin} if author.linkedin else {})
         for author in Citation.read().authors
     ]
 

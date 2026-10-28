@@ -16,18 +16,20 @@ them, credited as §3.1 asks, and a clone seeds them from it.
 
 from collections.abc    import Iterable, Mapping, Sequence
 from concurrent.futures import Executor, Future
+from contextlib         import suppress
 from datetime           import UTC, datetime
 from functools          import cache, partial
 from io                 import BytesIO
 from numpy              import asarray, ndarray
 from pathlib            import Path
+from pydantic           import computed_field
 from pydap.handlers.dap import unpack_dap2_data
 from pydap.lib          import StreamReader
 from pydap.model        import BaseType, DatasetType
 from pydap.parsers.das  import add_attributes, parse_das
 from pydap.parsers.dds  import dds_to_dataset
-from requests           import Session
-from typing             import ClassVar, Literal, Self, get_args
+from requests           import Response, Session
+from typing             import ClassVar, Self
 from xarray             import Dataset, Variable
 from xml.etree.ElementTree import fromstring
 
@@ -36,7 +38,9 @@ from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.schemas     import Fetched
 from tidemark.pipeline.config    import Identifier, Level, PipelineConfig, Variant
 from tidemark.storage.releases   import Credit, Pack
-from tidemark.swot.frames        import Orbit
+from tidemark.storage.store      import Evidence
+from tidemark.swot.exceptions    import Truncated
+from tidemark.swot.frames        import Held, Orbit, SampleSchema, Temporality
 from tidemark.swot.schedule      import Schedule
 from tidemark.swot.schemas       import Parts, Reach, Window, bracketed
 
@@ -54,11 +58,13 @@ class AvisoPass(Fetched):
     Every request carries the `tds-odatis.aviso.altimetry.fr` entry in
     `~/.netrc`, which `tidemark login aviso` saves, as `AvisoLogin.saved`
     reads it, and goes through the calling thread's session over HTTPS
-    alone, with pydap decoding each answer. `pydap.client.open_url` is never
-    called, because pydap sends a request through a session of its own,
-    which takes only a bearer token from the one it is given and retries a
-    failed connection over plain HTTP, where `requests` would send the login
-    unencrypted.
+    alone, with pydap decoding each answer, where `unpacked` decodes a
+    `.dods` answer in the attempt that sends it, so one the server cuts
+    short is sent again as a refused request is. `pydap.client.open_url`
+    is never called, because pydap sends a request through a session of
+    its own, which takes only a bearer token from the one it is given and
+    retries a failed connection over plain HTTP, where `requests` would send
+    the login unencrypted.
     """
 
     folder: ClassVar[str] = (
@@ -84,7 +90,7 @@ class AvisoPass(Fetched):
     alike.
     """
 
-    stream: Literal["forward", "reproc"]
+    stream: Temporality
     """
     The directory the catalog lists the file under, `forward` or `reproc`.
     """
@@ -207,22 +213,19 @@ class AvisoPass(Fetched):
     def listed(cls, tracks: Iterable[int]) -> list[Self]:
         """
         Lists every pass on `tracks` the catalog holds, reading the catalog
-        of both directories `stream` names at once and then the catalog of
-        every cycle they list at once, each on a pool `Fetched.pool` opens,
-        and taking the `reproc` file of a pass wherever the catalog lists
-        one beside its `forward` file, since the delayed-time nadir products
-        calibrate it, which reading the directories in the order `stream`
-        names them gives.
+        of both directories `Temporality` names at once and then the catalog
+        of every cycle they list at once, each on a pool `Fetched.pool`
+        opens, and taking the `reproc` file of a pass wherever the catalog
+        lists one beside its `forward` file, since the delayed-time nadir
+        products calibrate it, which reading the directories in the order
+        `Temporality` names them gives.
 
         Returns:
             One pass per cycle and pass number, in the order of their cycle
             and then their pass.
         """
         kept    = set(tracks)
-        streams = [
-            f"{cls.folder}/{stream}"
-            for stream in get_args(cls.model_fields["stream"].annotation)
-        ]
+        streams = [f"{cls.folder}/{stream}" for stream in Temporality]
 
         with Fetched.pool(len(streams)) as workers:
             cycles = [
@@ -260,7 +263,7 @@ class AvisoPass(Fetched):
             cycle_number = int(cycle),
             pass_number  = int(number),
             path         = path,
-            stream       = stream
+            stream       = Temporality(stream)
         )
 
     @staticmethod
@@ -305,12 +308,21 @@ class AvisoPass(Fetched):
 
         return self.decoded(answer["latitude"]), self.decoded(answer["longitude"])
 
+    @classmethod
+    def refused(cls, error: BaseException) -> bool:
+        """
+        Reads whether `error` is a refusal a later attempt may pass, as
+        every record does, or a `.dods` answer `unpacked` finds cut short.
+        """
+        return super().refused(error) or isinstance(error, Truncated)
+
     def requested(self, clauses: Iterable[str], remote: DatasetType) -> DatasetType:
         """
         Reads the variables `clauses` name, each beside the slice it takes,
         in one request to the server's DAP2 service, decoding the `.dods`
-        answer through pydap and giving each variable the attributes
-        `remote` describes it with.
+        answer through `unpacked` in the attempt `Fetched.answered` sends
+        it in, and giving each variable the attributes `remote` describes
+        it with.
 
         The `.dods` answer is requested through the calling thread's session
         rather than through `pydap.client.open_dods_url`, which reads a
@@ -318,24 +330,46 @@ class AvisoPass(Fetched):
 
         Returns:
             The variables, holding the data the slices name.
+
+        Raises:
+            Truncated: When the answer still ends short of its data once
+                       `Fetched.patience` stops sending the request again.
         """
-        description, data = self.answered(
-            f"{self.address}.dods?{','.join(clauses)}"
-        ).content.split(b"\nData:\n", 1)
-        answer      = dds_to_dataset(description.decode("ascii"))
-        answer.data = unpack_dap2_data(StreamReader(BytesIO(data)), answer)
+        answer = self.answered(
+            f"{self.address}.dods?{','.join(clauses)}",
+            read = self.unpacked
+        )
 
         for name in answer.keys():
             answer[name].attributes = dict(remote[name].attributes)
 
         return answer
 
+    def revises(self, part: Path) -> Evidence | None:
+        """
+        Reads what shows this file revises the part a fetch kept of the
+        same pass at `part`, which is `Evidence.REPROC` where the catalog
+        lists this file under `reproc` and the part reads `forward` as the
+        `temporality` its file carried.
+
+        Returns:
+            That evidence, or `None` otherwise.
+        """
+        if self.stream is not Temporality.REPROC:
+            return None
+
+        with Parts.opened(part) as held:
+            temporality = vars(held).get("temporality")
+
+        return Evidence.REPROC if temporality == Temporality.FORWARD else None
+
     def subset(self, names: Iterable[str], reach: Reach) -> Dataset:
         """
         Builds in memory the part of the pass holding the lines and the
         pixels within `reach` of a gauge, as `boxed` finds them, with each
         variable in `names` as the product stores it, beside the cycle, the
-        pass, and the product version as global attributes.
+        pass, the product version, and the `temporality` its file carries,
+        `reproc` or `forward`, as global attributes.
 
         Every variable is read in one request on those lines and pixels, or
         on the first line and pixel where the pass comes within reach of no
@@ -366,16 +400,50 @@ class AvisoPass(Fetched):
             attrs = {
                 "cycle_number"    : self.cycle_number,
                 "pass_number"     : self.pass_number,
-                "product_version" : str(remote.attributes["product_version"])
+                "product_version" : str(remote.attributes["product_version"]),
+                "temporality"     : str(remote.attributes["temporality"])
             }
         ).isel(num_lines=slice(None if found.lines else 0))
+
+    @staticmethod
+    def unpacked(response: Response) -> DatasetType:
+        """
+        Decodes the `.dods` answer `response` carries through pydap, reading
+        the DDS that opens it, which names each variable, and then the data
+        the DAP2 service writes after its `Data:` line.
+
+        Returns:
+            The variables, holding the data the answer carries.
+
+        Raises:
+            Truncated: When the answer ends before the data its DDS names,
+                       whether ahead of its `Data:` line or partway through
+                       the data, where the `StreamReader` pydap reads it
+                       through raises `StopIteration` once the bytes run
+                       out.
+        """
+        description, marker, data = response.content.partition(b"\nData:\n")
+
+        with suppress(StopIteration):
+            if marker:
+                answer      = dds_to_dataset(description.decode("ascii"))
+                answer.data = unpack_dap2_data(StreamReader(BytesIO(data)), answer)
+
+                return answer
+
+        raise Truncated(
+            f"{response.url} answered {len(response.content)} bytes, ending "
+            "before the data its DDS names"
+        )
 
 
 class AvisoSubset(Parts):
     """
     What a fetch of the Level 3 Unsmoothed product keeps, written as the
     `manifest.json` of the directory it fills beside one part per pass,
-    which a release carries in the tar of `pack`.
+    which a release carries in the tar of `pack`, where a part reading
+    `forward` is requested again once the catalog lists its pass under
+    `reproc`, as `AvisoPass.revises` reads it.
     """
 
     credit: ClassVar[Credit] = Credit(
@@ -431,6 +499,17 @@ class AvisoSubset(Parts):
     The version of the product the catalog serves, which the handbook
     describes in Issue 3.2.
     """
+
+    @computed_field
+    @property
+    def attributes(self) -> list[str]:
+        """
+        Names every global attribute a part keeps, the ones `SampleSchema`
+        reads from a pass of the fetch's level, which the manifest records,
+        so a table reading another attribute empties the directory and the
+        next fetch requests every pass again.
+        """
+        return SampleSchema.held(Held.ATTRIBUTE, self.level)
 
     def downloaded(self, found: AvisoPass, scratch: Path) -> tuple[Dataset, Path]:
         """

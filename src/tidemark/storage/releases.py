@@ -152,8 +152,8 @@ class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     cited: tuple[str, ...] = ()
     """
-    The key of each entry in `docs/references.bib` citing the products the
-    tar holds, none where the bibliography holds no entry for them.
+    The key of each entry in `docs/references.bib` citing the data the tar
+    holds, a product's own or the study its producer asks it be cited by.
     """
 
     @property
@@ -174,15 +174,16 @@ class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         Writes the credits file as Markdown, its heading naming the source
         above how the fetch cut the files, who produced them, the citation
-        of each product `cited` names as its entry's definition gives it,
-        and each passage of the terms quoted beneath their address.
+        of each entry `cited` names as its definition gives it with any
+        acknowledgment the entry's publisher asks for beneath it, and each
+        passage of the terms quoted beneath their address.
         """
         entries = Bibliography.shipped().entries
         return "\n\n".join(
             [
                 f"# Credits for {self.source}",
                 self.cut, self.producer,
-                *(entries[key].reference for key in self.cited),
+                *(passage for key in self.cited for passage in entries[key].credited),
                 f"The terms at <{self.terms}> read, in part:",
                 *(f"> {passage}" for passage in self.quoted)
             ]
@@ -222,24 +223,6 @@ class Pack(StrEnum):
         `coops.tar.zst`, and the name each of its pieces extends.
         """
         return f"{self}.tar.zst"
-
-    @property
-    def fetch(self) -> str:
-        """
-        Writes the command that fetches the files the tar holds into `data/`
-        from their source, which `gha:attach` runs before it packs and a
-        pack finding none of them names, answering the SWOT fetch's prompt
-        ahead of time and asking NGL for its newest table.
-        """
-        return {
-            Pack.COOPS              : "mise run data:fetch:gauges",
-            Pack.ERDDAP             : "mise run data:fetch:gauges",
-            Pack.GEOID              : "mise run data:fetch:geoid",
-            Pack.GNSS               : "mise run data:fetch:gnss --refresh",
-            Pack.SWOT_EXPERT        : "mise run data:fetch:swot --yes",
-            Pack.SWOT_L3_UNSMOOTHED : "mise run data:fetch:swot l3 --yes",
-            Pack.SWOT_UNSMOOTHED    : "mise run data:fetch:swot --yes"
-        }[self]
 
     @property
     def packed(self) -> str:
@@ -304,6 +287,26 @@ class Pack(StrEnum):
         NOAA months` or `1 Level 2 Expert pass`.
         """
         return f"{files:,} {self.named(files)}"
+
+    def fetch(self, *, refresh: bool = False) -> str:
+        """
+        Writes the command that fetches the files the tar holds into
+        `data/` from their source, which `gha:attach` runs before it packs
+        and a pack finding none of them names, answering the SWOT fetch's
+        prompt ahead of time and asking NGL for its newest table, and under
+        `refresh` asking every other source for every file again.
+        """
+        task = {
+            Pack.COOPS              : "data:fetch:gauges",
+            Pack.ERDDAP             : "data:fetch:gauges",
+            Pack.GEOID              : "data:fetch:geoid",
+            Pack.GNSS               : "data:fetch:gnss",
+            Pack.SWOT_EXPERT        : "data:fetch:swot --yes",
+            Pack.SWOT_L3_UNSMOOTHED : "data:fetch:swot l3 --yes",
+            Pack.SWOT_UNSMOOTHED    : "data:fetch:swot --yes"
+        }[self]
+
+        return f"mise run {task}{' --refresh' if refresh or self is Pack.GNSS else ''}"
 
     def held(self, sizes: Mapping[str, int]) -> bool:
         """

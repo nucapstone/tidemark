@@ -67,6 +67,17 @@
     annote   = {Blewitt and colleagues built MIDAS, the estimator behind the GNSS station velocities the Nevada Geodetic Laboratory publishes every week, to compute a station's rate automatically from a record that may hold steps from equipment changes, outliers, and a yearly cycle. It takes the median of the slopes between readings a year apart, drops the slopes more than two standard deviations from that median, and takes the median again, so a signal repeating every year leaves the rate unbiased, although one that does not repeat exactly from year to year can still bias it. Across 150 synthetic records with known rates, 50 of them vertical, its vertical rates missed the truth by a root mean square of 1.07 mm a year, close to the uncertainties it reported, and it matched or beat least squares paired with 20 automatic step detectors. A step at least a year from any other can bias the rate without bound until the record spans 3 years, after which it tolerates one such step, and its robustness is not guaranteed for a record with gaps, although its uncertainty is built to grow where the estimate fails. Tidemark reads each gauge's land motion from these rates, so the study sets the 3 years a station's record must span and supports choosing the station by the uncertainty MIDAS reports. Its vertical error of about 1 mm a year also sets the scale of the land step's error, since over the 13 to 16 years between 2010 and a pass that error moves a height by about 1.3 to 1.6 cm.}
 }
 
+@article{blewitt2018,
+    author   = {Blewitt, Geoffrey and Hammond, William C. and Kreemer, Corné},
+    title    = {Harnessing the GPS Data Explosion for Interdisciplinary Science},
+    journal  = {Eos},
+    year     = {2018},
+    volume   = {99},
+    doi      = {10.1029/2018EO104623},
+    priority = {prio3},
+    annote   = {Blewitt, Hammond, and Kreemer describe how the Nevada Geodetic Laboratory gathers every geodetic GPS record it can find, from more than 17,000 stations across more than 130 archives, and processes them into position series in a global frame aligned with Earth's center of mass, updating the daily positions of some 10,000 stations every week and the station velocities its MIDAS estimator computes routinely. NGL asks that its data products be cited through this article, so it is the citation of the MIDAS table Tidemark reads each gauge's land motion from, whose estimator Blewitt et al. 2016 describe. It compares nothing with a gauge or a satellite and guides the method only as the account of where those rates come from.}
+}
+
 @dataset{census2024,
     author    = {{U.S. Census Bureau}},
     title     = {2024 Cartographic Boundary File (SHP), State and Equivalent Entities for United States, 1:500,000},
@@ -90,11 +101,11 @@
 
 @dataset{coops2026,
     author    = {{NOAA CO-OPS}},
-    title     = {CO-OPS Data Retrieval API},
+    title     = {CO-OPS Data Retrieval API and Metadata API},
     year      = {2026},
-    url       = {https://api.tidesandcurrents.noaa.gov/api/prod/},
+    url       = {https://tidesandcurrents.noaa.gov/web_services_info.html},
     shorthand = {NOAA CO-OPS},
-    annote    = {Tidemark reads each NOAA station's six-minute water levels from this service a month at a time on the station datum, beside the verified monthly means, and the station catalog reads each station's position and datums from the CO-OPS Metadata API. NOAA's stations are anchors, since an agency has already established their vertical reference.}
+    annote    = {Tidemark reads each NOAA station's six-minute water levels from the Data Retrieval API a month at a time on the station datum, beside the verified monthly means, and the station catalog reads each station's position and datums from the Metadata API, two of the services CO-OPS lists on its Web Services page. NOAA's stations are anchors, since an agency has already established their vertical reference.}
 }
 
 @article{dibarboure2022,
@@ -179,6 +190,26 @@
     doi      = {10.1029/2024EA004104},
     priority = {prio1},
     annote   = {Lichtman and colleagues compared SWOT with the water level gauges around the Bristol Channel and Severn Estuary, where the tide rises and falls by as much as 14 m. Some of those gauges are low-cost ones that read the water level from satellite navigation signals reflected off it, and those showed more scatter than the conventional gauges. They read AVISO's Level 3 Expert product at 2 km (version 2.0.1), which AVISO builds from SWOT's Level 2 heights, over the daily passes SWOT made during its first months in orbit. A processing problem left gaps in that version's data over the study area on 78 of the 97 passes, cutting the points at Newport and Avonmouth by about 75 percent against the earlier version 0.3. For each pass, they took the median of the SWOT measurements within 6 km of each gauge and compared it with the gauge record interpolated to the time of the pass. They set the radius that wide to reach the track of CryoSat-2, an older satellite they compared with the gauges as well. This is the closest match to Tidemark, which also compares SWOT with a network of gauges in estuaries with large tides, one pass at a time. The authors noted that some of the gauges' surveys were of unknown quality and expected the satellite data, from CryoSat-2 as well as SWOT, to help identify the problem gauges, which is close to Tidemark's own aim, although in the end they found the gauges consistent over the area. It gives the most direction for pairing SWOT measurements with gauge readings. Beyond taking the median within 6 km, they kept only the matches made on one phase of the tide, judged from each gauge's own record, which here was the rising tide, and they left the product's quality flags off because applying them removes most measurements near the coast. They also plotted the difference against the water level, which revealed a part that grows with the tide, and they traced it to the distance between each gauge and the SWOT measurements over the shallow seabed. Using only the matches on a rising tide at the gauges kept in the comparison, with outliers removed, and after correcting each gauge for the part of the difference that grew with the water level, the regressions at the individual gauges had root mean square differences between 6 and 15 cm. They expected each gauge's survey to be uncertain by about 10 cm, an error that shows up as a fixed offset between that gauge and SWOT, the quantity Tidemark estimates, although the offset they removed at each gauge also took up any bias in the satellite's orbit.}
+}
+
+@dataset{ngs2019,
+    author    = {{National Geodetic Survey}},
+    title     = {GEOID18},
+    publisher = {PROJ},
+    year      = {2019},
+    url       = {https://cdn.proj.org/us_noaa_g2018u0.tif},
+    shorthand = {NGS, PROJ},
+    annote    = {Tidemark reads the geoid height that turns a height above the NAD83(2011) ellipsoid into one on NAVD 88 from the grid of GEOID18 for the conterminous United States, which PROJ's CDN serves converted to GeoTIFF from the grids NGS publishes and `tidemark fetch geoid` checks against the digest PROJ's catalog records. The heights page subtracts it at each SWOT sample's position before a pass reduces to one height.}
+}
+
+@dataset{ngs2025,
+    author    = {{National Geodetic Survey}},
+    title     = {HTDP -- Horizontal Time-Dependent Positioning},
+    version   = {3.6.0},
+    year      = {2025},
+    url       = {https://geodesy.noaa.gov/TOOLS/Htdp/Htdp.shtml},
+    shorthand = {NGS},
+    annote    = {HTDP moves a position and its velocity between reference frames and between dates through the velocity model NGS publishes with it. The heights page compares the vertical rate NGL's MIDAS table gives at each anchor with the rate HTDP's model gives there, and the change of frame each SWOT height takes from ITRF2014 into NAD83(2011) matches the heights HTDP gives at Portland and Eastport to the millimeter.}
 }
 
 @article{oelsmann2021,

@@ -94,6 +94,10 @@ describe('the measures a drawing is laid out by', () => {
   it('rounds a value to the places it is given, finer than the tenth a drawing takes', () => {
     expect([svg.fixed(0.456, 2), svg.fmt(0.456)]).toStrictEqual(['0.46', '0.5'])
   })
+
+  it('writes a share as a percentage to thousandths, a whole share as 100', () => {
+    expect([0.123_456, 1, -0.5].map(svg.percent)).toStrictEqual(['12.346%', '100%', '-50%'])
+  })
 })
 
 describe('words', () => {

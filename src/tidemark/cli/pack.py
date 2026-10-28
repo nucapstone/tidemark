@@ -57,6 +57,10 @@ def pack() -> int:
       each holding that file's manifest and every pass's part, from which
       a fetch reads their samples again
 
+    The directory of each gauge and of each SWOT file travels with the
+    `revisions.json` its fetches wrote, wherever they replaced a range or a
+    pass once its source revised it.
+
     Each tar opens on `CREDITS.md`, the credit its source's terms ask a copy
     shared onward to carry, which no seed moves into `data/`. A tar reaching
     the 2 GiB GitHub allows a release file is written across numbered
@@ -70,15 +74,16 @@ def pack() -> int:
     is written again.
 
     Where any gauge, the grid, the table, or a SWOT file holds no file under
-    `data/` beyond its `manifest.json`, it prints a failure line for each,
-    naming its directory and the fetch that fills it, and exits 1 writing no
-    tar. Otherwise it keeps each tar whose record reads the same beside that
-    record, removes every other file in `data/packs/`, such as a piece past
-    a count that shrank, then draws a bar with no count while each other tar
-    is written, and closes on the folder it packed into beside the time the
-    command took, over a ledger naming each tar, how many files it holds,
-    and its size in bytes, beside how many pieces it takes where it takes
-    more than one and `kept` where it kept the tar.
+    `data/` beyond its `manifest.json` and `revisions.json`, it prints a
+    failure line for each, naming its directory and the fetch that fills
+    it, and exits 1 writing no tar. Otherwise it keeps each tar whose
+    record reads the same beside that record, removes every other file in
+    `data/packs/`, such as a piece past a count that shrank, then draws a
+    bar with no count while each other tar is written, and closes on the
+    folder it packed into beside the time the command took, over a ledger
+    naming each tar, how many files it holds, and its size in bytes, beside
+    how many pieces it takes where it takes more than one and `kept` where
+    it kept the tar.
 
     Examples:
         Pack every source's files into `data/packs/`:
@@ -95,7 +100,7 @@ def pack() -> int:
         record
         for records in held.values()
         for record in records
-        if not {*record.files} - {Store.manifest(record.directory)}
+        if not {*record.files} - {*Store.records(record.directory)}
     ]:
         shown.errors.print(
             *(
@@ -103,7 +108,7 @@ def pack() -> int:
                     item    = relative(record.directory),
                     link    = documented("reproduce/commands#tidemark-pack"),
                     problem = "no file under it to pack",
-                    remedy  = record.pack.fetch
+                    remedy  = record.pack.fetch()
                 )
                 for record in empty
             )

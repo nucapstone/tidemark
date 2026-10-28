@@ -1,9 +1,8 @@
 import './tailwind/site.css'
 
-import { useEventListener } from '@vueuse/core'
-import type { Theme }       from 'vitepress'
-import DefaultTheme         from 'vitepress/theme-without-fonts'
-import { defineComponent }  from 'vue'
+import type { Theme }      from 'vitepress'
+import DefaultTheme        from 'vitepress/theme-without-fonts'
+import { defineComponent } from 'vue'
 
 import 'katex/dist/katex.min.css'
 import 'virtual:tidemark-faces.css'
@@ -47,26 +46,11 @@ import './styles/install/terminal.css'
 import './styles/orbit/not-found.css'
 
 import { FIGURE }       from '../lib/config/placements.ts'
+import { useCitations } from './components/citing/citations.ts'
 import { GlossaryTerm } from './components/glossary/term.ts'
 import { Layout }       from './components/layout/layout.ts'
 import { useOctober }   from './components/layout/season.ts'
 import { opening }      from './components/openings/openings.ts'
-
-/**
- * Moves the document's target to the element the address names. VitePress's
- * router moves to a link within the page through `history.pushState`, which
- * leaves `:target` on the element the page opened at, so each move it announces
- * is replayed as a fragment navigation to the same address, which moves no
- * history entry, and the entry's state is put back as the router left it. A
- * move to an address with no fragment is left alone, since replaying it would
- * reload the page.
- */
-const retarget = (): void => {
-  if (!location.hash) return
-  const { state } = history
-  location.replace(location.href)
-  history.replaceState(state, '')
-}
 
 const figure = defineComponent({
   props : { name: { required: true, type: String }, of: { default: undefined, type: String } },
@@ -79,7 +63,7 @@ export default {
   enhanceApp : ({ app }) => {
     app.component(GlossaryTerm.name!, GlossaryTerm)
     app.component(FIGURE, figure)
-    useEventListener('hashchange', retarget)
+    useCitations()
   },
 
   setup: () => {

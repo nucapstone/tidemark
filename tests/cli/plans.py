@@ -62,7 +62,7 @@ def test_every_file_is_fetched_at_once(monkeypatch: MonkeyPatch):
     monkeypatch.setattr(
         Planned,
         "tallied",
-        lambda self, cores, failed, shown, table: failed or None
+        lambda self, cores, failed, holding, revised, *, shown, table: failed or None
     )
     shown = Screen(console=Console(file=StringIO()), errors=Console(file=StringIO()))
 

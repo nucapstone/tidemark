@@ -172,10 +172,11 @@ class Samples(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def files(self) -> list[Path]:
         """
-        Locates the folder's `manifest.json` where `update` has written it
-        and the samples file of every part.
+        Locates the files `Store.records` names in the folder, its
+        `manifest.json` where `update` has written it, and the samples file
+        of every part.
         """
-        return [*filter(Path.is_file, [Store.manifest(self.folder())]), *self.tables]
+        return [*Store.records(self.folder()), *self.tables]
 
     @property
     def fingerprint(self) -> Fingerprint:
