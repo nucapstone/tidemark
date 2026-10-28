@@ -9,7 +9,8 @@ block below, for the reason `tidemark.cli.logs` sets out.
 
 from tidemark.cli.logs          import Verbose
 from tidemark.cli.screen        import screen
-from tidemark.identity.terminal import Failure, Guide, documented, relative
+from tidemark.identity.terminal import Failure, Guide, Sheet, documented, relative
+from tidemark.pipeline.graph    import Graph
 from tidemark.storage.store     import Source, Store
 from tidemark.swot.schedule     import Schedule
 
@@ -22,9 +23,12 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
     km of it, the ground track of each of those passes, and every look due
     at each gauge.
 
-    A rebuild closes on the folder it wrote beside the time the command
+    A table is read back from the analysis graph's cache wherever its code,
+    the data it reads, and the settings read as they did when a run computed
+    it. A rebuild closes on the folder it wrote beside the time the command
     took, over a ledger naming each table's file, how many rows it holds,
-    what one row is, and a note read from the table. Where the fetch has
+    what one row is, and a note read from the table, beneath which it counts
+    the steps it computed and the steps it read back. Where the fetch has
     kept no pass, it prints a failure line saying so and exits 1 without
     writing anything.
 
@@ -49,7 +53,8 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
     shown = screen(verbose)
 
     with shown.computing() as progress:
-        live = Schedule.computed(progress=progress)
+        graph = Graph.over(progress=progress)
+        live  = Schedule.computed(graph)
 
     if live.looks.is_empty():
         shown.errors.print(
@@ -66,7 +71,9 @@ def schedule(*, check: bool = False, verbose: Verbose = False) -> int:
         live.write()
         shown.closed(
             guide = Guide(read="methods/schedule"),
-            sheet = live.ledger,
+            sheet = Sheet.counts(
+                [*live.ledger.items, *graph.ledger(Schedule.model_fields).items]
+            ),
             where = Schedule.folder(),
             word  = "Wrote"
         )

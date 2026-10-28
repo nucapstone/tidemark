@@ -33,18 +33,17 @@ def test_a_kept_result_comes_back_as_the_table_it_was():
 
 
 @mark.usefixtures("data")
-def test_a_rerun_computes_every_gauge_step_again():
+def test_a_rerun_reads_every_subset_back_and_the_catalog_again():
     """
-    Asserts that a second run computes every step the module declares rather
-    than reading any of them back, since each one reads the shipped table or
-    a property over it and so declares `RECOMPUTE`.
+    Asserts that a second run reads the catalog the package ships again and
+    reads back each subset drawn from it, since the catalog reads the same.
     """
     Graph.over(None, steps.__name__).compute()
     graph = Graph.over(None, steps.__name__)
     graph.compute()
 
-    assert set(graph.declared) <= set(graph.executed)
-    assert graph.kept == []
+    assert set(graph.declared) & set(graph.executed) == {"catalog"}
+    assert [entry.step for entry in graph.kept] == ["anchors", "stations", "targets"]
 
 
 def test_each_subset_returns_what_its_name_promises():
@@ -63,18 +62,16 @@ def test_each_subset_returns_what_its_name_promises():
     )
 
 
-@mark.parametrize("step", built(steps.__name__).declared)
-def test_every_gauge_step_is_read_again_on_every_run(step: str):
+def test_only_the_catalog_is_read_again_on_every_run():
     """
-    Asserts that no step the module declares opts in to reading a kept
-    result back, so the shipped table is read on every run and an edit to a
-    `Catalog` property reaches the results.
+    Asserts that the catalog alone is computed on every run, since the key
+    a result is kept under covers the package's Python files and no table
+    it ships, whereas each subset is read back while the catalog reads the
+    same.
+    """
+    graph = built(steps.__name__)
 
-    Hamilton fingerprints a step from that step's own source alone, and each
-    of these is a single call into `Catalog`, so a step opting in would keep
-    serving what it kept before an edit to the property.
-    """
-    assert step not in built(steps.__name__).reused
+    assert set(graph.declared) - graph.reused == {"catalog"}
 
 
 @mark.usefixtures("data")

@@ -1,0 +1,10 @@
+# `shipyard:serve` builds this on `SHIPYARD_IMAGE`, the runner image `.mise/config.toml` pins by digest
+ARG SHIPYARD_IMAGE
+FROM ${SHIPYARD_IMAGE}
+
+# build-essential: `cc`, which uv compiles `tree-sitter` with, since it publishes no wheel for Python 3.15
+# xz-utils: `xz`, which GitHub's `ubuntu-26.04` image carries
+# zstd: `zstd`, which `actions/cache` compresses with where it is installed and names in each entry's version, so a job reads the Bun cache `🌊 Warm` saved on GitHub's image
+USER root
+RUN apt-get update && apt-get install --no-install-recommends --yes build-essential xz-utils zstd
+USER runner

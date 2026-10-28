@@ -52,6 +52,15 @@ class CachedStep(BaseModel, extra="ignore", frozen=True):
             self.directory / self.fingerprint
         )
 
+    @property
+    def standing(self) -> str:
+        """
+        Names what the most recent run did with the result, `computed` where
+        it computed the step again and `kept` where it left the result as
+        kept.
+        """
+        return "computed" if self.recomputed else "kept"
+
 
 class DeclaredStep(BaseModel, extra="forbid", frozen=True):
     """

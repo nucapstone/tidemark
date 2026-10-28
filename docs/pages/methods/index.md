@@ -8,7 +8,7 @@ A page in this section sets out what ***Tidemark*** computes from the data, the 
 |---|---|
 | [Declaring a Step](graph.md#declaring-a-step) | *How a step is written, and how the order among them is read out of the functions* |
 | [Anchors and Targets](graph.md#anchors-and-targets) | *Which gauges the first steps hold as anchors and which as targets* |
-| [Every Step Recomputed](graph.md#every-step-recomputed) | *Why no result is read back from Hamilton's cache* |
+| [Each Step's Key](graph.md#each-step-s-key) | *What a step's result is kept under, and which steps compute on every run* |
 | [Every Setting Declared Once](graph.md#every-setting-declared-once) | *Where an analytic choice is written down, and how to change one* |
 | [Each Run's Record](graph.md#each-run-s-record) | *What each run records beside its results, and where to browse the runs recorded so far* |
 | [Checking Each Table](graph.md#checking-each-table) | *How a table breaking its schema stops the run where it was produced* |

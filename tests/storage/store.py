@@ -1,21 +1,21 @@
 """
 Pins the `data/` layout and the manifest contract, covering where each
 source's directory resolves from any working directory, when `prepare`
-empties a fetched directory, which request values it refuses, and what
-`clean` leaves in place.
+empties a fetched directory, which request values it refuses, what a
+snapshot of a directory lists, and what `clean` leaves in place.
 """
 
 from datetime      import UTC, date, datetime
 from hashlib       import sha256
 from pathlib       import Path
-from pydantic      import ValidationError
+from pydantic      import BaseModel, ValidationError
 from pydantic_core import from_json
 from pytest        import Config, MonkeyPatch, TempPathFactory, mark, param, raises
 from types         import SimpleNamespace
 
 from tidemark.pipeline.config import Box, Span
 from tidemark.storage         import store
-from tidemark.storage.store   import Fingerprint, Request, Source, Store
+from tidemark.storage.store   import Fingerprint, Request, Snapshot, Source, Store
 
 
 class Gauge(Request):
@@ -24,6 +24,29 @@ class Gauge(Request):
     """
 
     station: str
+
+
+class Listed(BaseModel, frozen=True):
+    """
+    A record naming every file its directory holds, the shape a fetch's
+    record takes where a snapshot reads it.
+    """
+
+    directory: Path
+
+    @property
+    def files(self) -> list[Path]:
+        """
+        Lists every file the directory holds, in the order of their names.
+        """
+        return sorted(self.directory.iterdir())
+
+    @property
+    def fingerprint(self) -> Fingerprint:
+        """
+        Reads the fingerprint of `files`.
+        """
+        return Fingerprint.read(self.directory, self.files)
 
 
 class Loose(Request):
@@ -153,6 +176,28 @@ def test_a_request_refuses_a_span_of_instants():
             ),
             station = "Hohonu_tide_Bath_ME"
         )
+
+
+def test_a_snapshot_lists_the_files_it_fingerprinted_and_no_file_written_since(
+    tmp_path: Path
+):
+    """
+    Asserts that a snapshot holds the fingerprint its record read and lists
+    each file that fingerprint holds a digest of, leaving out the record's
+    `manifest.json` and a file written after the snapshot was taken.
+    """
+    Store.prepare(tmp_path, Gauge(station="8418150"))
+    (tmp_path / "a.nc").write_bytes(b"a")
+    record   = Listed(directory=tmp_path)
+    snapshot = Snapshot.of(record)
+    (tmp_path / "b.nc").write_bytes(b"b")
+
+    assert snapshot.paths == [tmp_path / "a.nc"]
+    assert snapshot.fingerprint == Fingerprint.read(
+        tmp_path,
+        [Store.manifest(tmp_path), tmp_path / "a.nc"]
+    )
+    assert snapshot.record is record
 
 
 def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
