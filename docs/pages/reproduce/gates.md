@@ -23,7 +23,7 @@ Most of what a repository states about itself sits in more than one file, and a 
 - The title and the copyright line of `LICENSE.md` are held against the license and the authors declared there
 - Each pinned tool is held against the lockfile entry recording where it came from
 - An action pinned in one workflow is held against the commit another workflow names for it
-- The runner image one job names, alone or as the image the shipyard's routing falls back on, is held against every other job's, and that routing against the one expression the package writes for it
+- The runner image each job's routing to the shipyard falls back on is held against every other job's, and each job's routing against the one expression the package writes for it
 - The label registry is held against the release-notes categories in both directions, so a label that files a pull request under a section of the notes cannot go missing from the registry that creates it
 - Every label's color, each hex in every mark, and the color of each README badge are held against the [palette](../identity/index.md#palette-and-shades) the package declares, so a hex copied into one of them cannot drift from it
 - A table on this site that [`docs:render`](tasks.md#docs) writes from one of the package's own declarations is held against that declaration, so a page cannot describe a field the declaration no longer holds
