@@ -20,8 +20,10 @@ import { FRONT_PAGE }            from '../../../../../lib/shared/site/constants.
 import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-schemas.ts'
 import { PARTNERS, Team }        from '../../../../../theme/components/front/team/team.ts'
 import { built }                 from '../../../../common/front/front.ts'
-import { test }                  from '../../../../common/harness/mounting.ts'
+import { reloading, test }       from '../../../../common/harness/mounting.ts'
 import { markdownOf }            from '../../../../common/site/pages.ts'
+
+reloading()
 
 Object.assign(FRONT, built().frontmatter)
 

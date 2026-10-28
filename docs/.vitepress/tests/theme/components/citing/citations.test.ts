@@ -1,14 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type EffectScope, effectScope, nextTick }       from 'vue'
+import { nextTick }                                       from 'vue'
 
 import { useCitations } from '../../../../theme/components/citing/citations.ts'
-
-/**
- * The scope each test wires the citations in, stopped once the test ends, so
- * a listener one test registers never receives another test's events.
- */
-let scope: EffectScope
+import { scoped }       from '../../../common/harness/mounting.ts'
 
 /**
  * A page citing one source twice and then a second source once, each entry in
@@ -20,14 +15,12 @@ const PAGE = [['a', ''], ['a', ':1'], ['b', '']].map(([key, sub]) => `<sup class
   + ' <a href="#footnote-ref-a:1" class="footnote-backref">↩︎</a></p></li>'
   + '<li id="footnote-b"><p>B. <a href="#footnote-ref-b" class="footnote-backref">↩︎</a></p></li></ol>'
 
-beforeEach(() => { scope = effectScope() })
-afterEach(() => { scope.stop() })
-
 /**
- * Wires the page's citations, as the theme does for every page, inside the
- * test's scope.
+ * Wires the page's citations, as the theme does for every page, in a scope
+ * stopped once the test ends, so a listener one test registers never receives
+ * another test's events.
  */
-const wire = (): void => scope.run(useCitations)
+const wire = (): void => scoped(useCitations)
 
 /**
  * Clicks the citation at `index`, where the router stands in to take the

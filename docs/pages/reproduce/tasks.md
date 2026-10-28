@@ -114,14 +114,16 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 
 ### Shipyard
 
-The `shipyard:` group serves the rows of `🌊 CI` and `🌊 Site` from a developer's machine while the repository variable `SHIPYARD` reads `true`, each job on a [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) in a fresh [Podman](https://podman.io/) container of an image built on GitHub's runner image, holding nothing of the machine's. `shipyard:serve` keeps runners waiting until it is stopped, one for each job a push queues, inside a podman machine on macOS and a pod on Linux and WSL 2, and `shipyard:retire` deletes the variable and every runner it registered before the repository turns public. Neither takes an alias, since each acts on the repository on GitHub.
+The `shipyard:` group serves every workflow's jobs from a developer's machine while the repository variable `SHIPYARD` reads `true`, each job on a [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) in a fresh [Podman](https://podman.io/) container of an image built on GitHub's runner image, holding nothing of the machine's. `shipyard:install` registers `shipyard:serve` as the machine's login service, which starts it with each session, and `shipyard:uninstall` removes it. `shipyard:serve` polls the repository and mints a runner for each job queued for the shipyard, inside a podman machine on macOS and a pod on Linux and WSL 2, removing every runner and container it started however it stops, and `shipyard:retire` removes the login service, the variable, and every runner the shipyard registered before the repository turns public. None takes an alias, since each acts on the repository on GitHub or on the machine's login services.
 
 <!-- tidemark-tasks-shipyard -->
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
-| `mise run shipyard:retire` | `shipyard:retire` | *Delete the SHIPYARD variable and every shipyard runner* |
-| `mise run shipyard:serve` | `shipyard:serve` | *Keep just-in-time runners waiting for the CI and Site jobs* |
+| `mise run shipyard:install` | `shipyard:install` | *Start shipyard:serve with each session on this machine* |
+| `mise run shipyard:retire` | `shipyard:retire` | *Stop serving, then delete SHIPYARD and every shipyard runner* |
+| `mise run shipyard:serve` | `shipyard:serve` | *Mint a just-in-time runner for each job queued for the shipyard* |
+| `mise run shipyard:uninstall` | `shipyard:uninstall` | *Stop shipyard:serve starting with each session on this machine* |
 
 <!-- /tidemark-tasks-shipyard -->
 

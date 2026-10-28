@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
-import DefaultTheme                                         from 'vitepress/theme-without-fonts'
-import { afterEach, beforeEach, describe, expect, it, vi }  from 'vitest'
-import { type EffectScope, type VNode, effectScope, h }      from 'vue'
+import DefaultTheme                 from 'vitepress/theme-without-fonts'
+import { describe, expect, it, vi } from 'vitest'
+import { type VNode, h }            from 'vue'
 
-import { FIGURE }        from '../../lib/config/placements.ts'
-import { GLOSSARY_TERM } from '../../lib/glossary/entries.ts'
-import { Layout }        from '../../theme/components/layout/layout.ts'
-import { useCitations }  from '../../theme/components/citing/citations.ts'
-import { useOctober }    from '../../theme/components/layout/season.ts'
-import theme             from '../../theme/index.ts'
+import { FIGURE }            from '../../lib/config/placements.ts'
+import { GLOSSARY_TERM }     from '../../lib/glossary/entries.ts'
+import { Layout }            from '../../theme/components/layout/layout.ts'
+import { useCitations }      from '../../theme/components/citing/citations.ts'
+import { useOctober }        from '../../theme/components/layout/season.ts'
+import theme                 from '../../theme/index.ts'
+import { reloading, scoped } from '../common/harness/mounting.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
@@ -20,22 +21,16 @@ vi.mock('vitepress', async original => ({
   withBase: (path: string) => `/under${path}`
 }))
 
+reloading()
+
 type Setup = (props: { name: string }, context: { slots: { default?: () => VNode[] } }) => () => VNode | null
 
 /**
- * The scope each test hands the theme its app in, stopped once the test ends,
- * so a listener the theme registers in one test never receives another test's
- * events.
+ * Hands the theme `app` as VitePress does, in a scope stopped once the test
+ * ends, so a listener the theme registers in one test never receives another
+ * test's events.
  */
-let scope: EffectScope
-
-beforeEach(() => { scope = effectScope() })
-afterEach(() => { scope.stop() })
-
-/**
- * Hands the theme `app` as VitePress does, inside the test's scope.
- */
-const enhance = (app: object): void => scope.run(() => theme.enhanceApp!({ app } as never))
+const enhance = (app: object): void => scoped(() => theme.enhanceApp!({ app } as never))
 
 function registered(name: string, words?: () => VNode[]): VNode | null {
   let held: { setup: Setup } | undefined
