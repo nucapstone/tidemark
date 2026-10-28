@@ -290,6 +290,16 @@ from tidemark.repo.pins import ParityCheck
         param(
             Altered(
                 check       = ParityCheck,
+                path        = ".github/workflows/pages.yml",
+                pattern     = r"\$\{\{ vars\.SHIPYARD[^}]+\}\}",
+                replacement = "ubuntu-26.04",
+                subject     = "runner expression"
+            ),
+            id = "parity-runner-expression-missing"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
                 path        = ".github/README.md",
                 pattern     = r"color=5069ad",
                 replacement = "color=7c91c4",

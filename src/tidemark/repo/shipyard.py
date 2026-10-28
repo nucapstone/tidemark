@@ -1271,8 +1271,10 @@ class Fleet(BaseModel, extra="forbid"):
         """
         Mints a runner for each job `survey` finds queued that no idle
         runner waits for, as many as the capacity leaves room for, opening
-        the engine or starting it again first, and tends each in `group`
-        with its share of the CPUs among every runner then running.
+        the engine or starting it again first, on a thread a stop waits out
+        so the close that follows the stop finds what it opened, and tends
+        each in `group` with its share of the CPUs among every runner then
+        running.
         """
         if (wanted := min(
             survey.queued - len(self.idle),
@@ -1280,7 +1282,15 @@ class Fleet(BaseModel, extra="forbid"):
         )) <= 0:
             return
 
-        await to_thread(self.shipyard.engine.revive if self.afloat else self.open)
+        opening = create_task(
+            to_thread(self.shipyard.engine.revive if self.afloat else self.open)
+        )
+        try:
+            await shield(opening)
+        except CancelledError:
+            with suppress(CalledProcessError):
+                await opening
+            raise
         together = len(self.tended) + wanted
         for name in islice(
             self.shipyard.vacancies(

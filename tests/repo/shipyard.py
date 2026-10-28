@@ -616,9 +616,12 @@ def test_a_refused_poll_is_tried_again_at_a_jittered_wait_that_doubles(
     Asserts that a poll a GitHub call refuses, as a dropped connection or
     a rate limit refuses it, is tried again after a wait drawn at random
     from a window that opens at the interval and doubles with each refusal,
-    printing the refusal and the wait, and serves on once a poll passes.
+    printing the refusal and the wait, and serves on once a poll passes,
+    each draw taken at the top of its window, so the waits read the window's
+    doubling and its 5-minute ceiling.
     """
-    waits, refusals = [], iter([CalledProcessError(1, ["gh"])] * 3)
+    waits, refusals = [], iter([CalledProcessError(1, ["gh"])] * 6)
+    monkeypatch.setattr("tenacity.wait.random.uniform", lambda low, high: high)
 
     async def slept(seconds: float):
         """
@@ -631,7 +634,7 @@ def test_a_refused_poll_is_tried_again_at_a_jittered_wait_that_doubles(
 
     def read(cls: type[Survey]) -> Survey:
         """
-        Refuses the first three polls.
+        Refuses the first six polls.
         """
         if refused := next(refusals, None):
             raise refused
@@ -649,12 +652,8 @@ def test_a_refused_poll_is_tried_again_at_a_jittered_wait_that_doubles(
             return await serving.poll(group)
 
     assert run(polled()) is True
-    assert [wait <= ceiling for wait, ceiling in zip(
-        waits,
-        [15, 30, 60],
-        strict = True
-    )] == [True] * 3
-    assert capsys.readouterr().out.count("The shipyard polls again in") == 3
+    assert waits == [15, 30, 60, 120, 240, 300]
+    assert capsys.readouterr().out.count("The shipyard polls again in") == 6
 
 
 def test_a_runner_hands_its_configuration_to_the_variable_the_runner_reads():
@@ -835,16 +834,39 @@ def test_a_stop_during_a_mint_removes_the_runner_github_registered(
     assert removed == [RUNNER.name]
 
 
-def test_an_intel_mac_is_refused(monkeypatch: MonkeyPatch):
+def test_a_stop_while_the_engine_opens_waits_for_it_and_closes_it(
+    monkeypatch: MonkeyPatch
+):
     """
-    Asserts that a Mac without Apple silicon is refused, since Podman
-    publishes its macOS build for Apple silicon alone.
+    Asserts that a stop arriving while a serve opens the engine and builds
+    the image waits for the opening to finish, then closes what it opened,
+    so no machine or pod stays up past the serve.
     """
-    monkeypatch.setattr(shipyard, "platform", "darwin")
-    monkeypatch.setattr(shipyard, "machine", lambda: "x86_64")
+    steps = []
 
-    with raises(Unready, match="Apple silicon"):
-        Host.current()
+    def opened(self: Fleet):
+        """
+        Sends a stop partway through opening the engine.
+        """
+        kill(getpid(), SIGTERM)
+        ThreadEvent().wait(0.1)
+        steps.append("open")
+        self.afloat = ExitStack()
+        self.afloat.callback(steps.append, "close")
+
+    async def poll(self: Fleet, group: shipyard.TaskGroup) -> bool:
+        """
+        Launches a runner for one queued job, which opens the engine.
+        """
+        await self.launch(group, surveyed(1))
+        return True
+
+    monkeypatch.setattr(Fleet, "open", opened)
+    monkeypatch.setattr(Fleet, "poll", poll)
+
+    with raises(CancelledError):
+        run(fleet().keep())
+    assert steps == ["open", "close"]
 
 
 @mark.parametrize(
@@ -887,6 +909,63 @@ def test_every_stop_removes_each_runner_and_container_before_the_engine_closes(
     ]
 
 
+def test_an_intel_mac_is_refused(monkeypatch: MonkeyPatch):
+    """
+    Asserts that a Mac without Apple silicon is refused, since Podman
+    publishes its macOS build for Apple silicon alone.
+    """
+    monkeypatch.setattr(shipyard, "platform", "darwin")
+    monkeypatch.setattr(shipyard, "machine", lambda: "x86_64")
+
+    with raises(Unready, match="Apple silicon"):
+        Host.current()
+
+
+@mark.parametrize(
+    "signal",
+    [param(SIGINT, id="ctrl-c"), param(SIGTERM, id="sigterm")]
+)
+def test_a_stop_arriving_twice_during_a_mint_still_removes_the_runner(
+    monkeypatch : MonkeyPatch,
+    signal      : Signals
+):
+    """
+    Asserts that a signal arriving a second time while a stop waits for
+    GitHub to register a runner leaves that wait in place, so the serve
+    still asks GitHub to remove the runner, as mise sends a stop to the
+    task twice.
+    """
+    removed = []
+
+    def minted(cls: type[Runner], name: str) -> Runner:
+        """
+        Sends the signal twice while GitHub registers the runner.
+        """
+        for _ in range(2):
+            kill(getpid(), signal)
+            ThreadEvent().wait(0.1)
+        return cls(config="encoded", id=7, name=name)
+
+    async def poll(self: Fleet, group: shipyard.TaskGroup) -> bool:
+        """
+        Mints a runner, which the signals stop partway.
+        """
+        await self.mint(RUNNER.name)
+        return True
+
+    monkeypatch.setattr(Runner, "minted", classmethod(minted))
+    monkeypatch.setattr(
+        Runner,
+        "delete",
+        lambda self: removed.append(self.name) or True
+    )
+    monkeypatch.setattr(Fleet, "poll", poll)
+
+    with raises(CancelledError):
+        run(fleet().keep())
+    assert removed == [RUNNER.name]
+
+
 def test_minting_registers_the_runner_under_the_label_alone(fp: FakeProcess):
     """
     Asserts that minting registers a just-in-time runner under the name it
@@ -927,13 +1006,15 @@ def test_serving_closes_the_engine_once_nothing_runs_or_waits_to(
     assert harbor(
         surveyed(1),
         surveyed(0, jobs=[RUNNING]),
+        surveyed(1),
         surveyed(0),
         surveyed(1),
         job = ending
     ) == [
         "open", "mint shipyard-linux-1", "take shipyard-linux-1 with 1",
-        "delete shipyard-linux-1", "close", "open",
-        "mint shipyard-linux-1", "take shipyard-linux-1 with 1",
+        "delete shipyard-linux-1", "revive", "mint shipyard-linux-1",
+        "take shipyard-linux-1 with 1", "delete shipyard-linux-1", "close",
+        "open", "mint shipyard-linux-1", "take shipyard-linux-1 with 1",
         "delete shipyard-linux-1", "close"
     ]
 
@@ -1195,7 +1276,8 @@ def test_serving_removes_a_stale_runner_listed_in_two_polls_in_a_row(
     assert harbor(
         surveyed(0, stale, *others, switched=False),
         surveyed(1, stale, *others),
-        surveyed(0, stale, tending, Runner(id=25, name="shipyard-macos-5")),
+        surveyed(1, stale, tending, Runner(id=25, name="shipyard-macos-5")),
+        surveyed(0, tending),
         job = holding
     ) == [
         "delete shipyard-macos-3", "open", "mint shipyard-linux-1",
