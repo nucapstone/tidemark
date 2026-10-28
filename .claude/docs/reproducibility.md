@@ -107,7 +107,7 @@ Every tool that writes a cache writes it under `.cache/<tool>/`, which `.gitigno
 | tsc's build info | `.cache/tsc/` | `--tsBuildInfoFile` in `.mise/tasks/site/typecheck` |
 | The Stylelint baseline of the base commit | `.cache/stylelint/` | `held` in `.mise/tasks/site/lint` |
 | zizmor's responses from GitHub's API | `.cache/zizmor/` | `--cache-dir` in `.mise/tasks/gha/lint` |
-| The settings the shipyard's podman machine is created under, and the log its launchd agent writes | `.cache/shipyard/` | `PodmanMachine.settings` and `LaunchAgent.log` in `tidemark.repo.shipyard` |
+| The settings the shipyard's podman machine is created under, and the log a serve the pre-push hook starts writes | `.cache/shipyard/` | `PodmanMachine.settings` and `Shipyard.log` in `tidemark.repo.shipyard` |
 | The Python suite's coverage reports | `.cache/coverage/py/` | `[tool.coverage.html].directory` and `[tool.coverage.json].output` |
 | The site's coverage reports | `.cache/coverage/site/` | `coverage.reportsDirectory` in `docs/.vitepress/config/vitest.config.ts` |
 

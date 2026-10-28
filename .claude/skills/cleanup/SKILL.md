@@ -61,15 +61,16 @@ Empty output means clean, so continue to Step 4, whereas any output means the wo
 
 ## Step 4: Remove Worktree and Branch
 
-With the merge verified and the worktree clean, run the removal from outside that worktree:
+With the merge verified and the worktree clean, drain the machine's `shipyard:serve` first through `shipyard:stop`, run from the checkout the workspace's `.claude` links to as Step 5 runs its sweep, since a serve started by a push from this worktree reads its code and its `.cache/shipyard/` from it. The stop drains the serve from whichever checkout it serves and returns once that serve has let its runners finish their jobs and exited, so no job is killed mid-run. Then run the removal from outside that worktree:
 
 ```bash
 cd ~/Projects/tidemark
+mise -C "$(cd -P ~/Projects/tidemark/.claude/hooks/../.. && pwd)" run shipyard:stop
 git -C ~/Projects/tidemark/.bare worktree remove ../worktrees/<NN>-<slug>
 git -C ~/Projects/tidemark/.bare branch -D <NN>/<slug>
 ```
 
-Substitute the resolved directory and branch names. The two commands may be `&&`-chained.
+Substitute the resolved directory and branch names. The commands may be `&&`-chained.
 
 This deletion proceeds without a fresh approval prompt, because the user already authorized cleanup by reporting the merge and invoking this skill, and Steps 2 and 3 confirmed nothing is at stake. Asking again here would be redundant. Stop and report to the user only when a gate fails.
 

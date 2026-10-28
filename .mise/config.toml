@@ -82,7 +82,7 @@ run         = '''! command -v podman || { podman info > /dev/null && grep -q "^$
 timeout     = "30s"
 
 [doctor.checks."shipyard:inhibit"]
-description = "On Linux and WSL 2, `systemd-inhibit` is installed, which `shipyard:serve` holds the distro awake through while a job routed to the shipyard is queued or running, and a machine without Podman passes"
+description = "On Linux and WSL 2, `systemd-inhibit` is installed, which `shipyard:serve` holds the distro awake through while it has a job of its own queued or running, and a machine without Podman passes"
 hint        = "Run `sudo apt install -y systemd`, the Ubuntu package that installs `systemd-inhibit`, as Ubuntu's manual page for the command names it."
 os          = "linux"
 run         = "! command -v podman || command -v systemd-inhibit"

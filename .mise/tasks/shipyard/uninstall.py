@@ -1,14 +1,17 @@
 #!/usr/bin/env -S uv run --exact --locked
-# MISE description = "Stop shipyard:serve starting with each session on this machine"
+# MISE description = "Stop starting shipyard:serve with each push from this clone"
 """
-Removes the login service `shipyard:install` registered from this
-checkout, as the `shipyard:uninstall` task, through `Shipyard` in
-`tidemark.repo.shipyard`, which stops the serve it started, printing the
-file it removed.
+Turns the pre-push hook off for every checkout of this clone, as the
+`shipyard:uninstall` task, through `Shipyard` in `tidemark.repo.shipyard`,
+and removes the login service an earlier install registered, printing what
+it removed.
 """
 
 from tidemark.repo.shipyard import Shipyard
 
 if __name__ == "__main__":
 
-    print(f"Removed {Shipyard.uninstall().path}, which stops shipyard:serve.")
+    service = Shipyard.uninstall()
+    print("Turned the pre-push hook off, so a push starts no shipyard:serve.")
+    if service:
+        print(f"Removed {service.path}, the login service an earlier install wrote.")

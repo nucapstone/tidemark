@@ -97,6 +97,16 @@ Each pull-request workflow ends on a gate job named `⚓ All Clear` that runs `i
 - The `🦈 Audit` row confirms that the context the ruleset requires is the name of a gate job some workflow carries, so renaming the gate fails the pull request before it can strand the ruleset
 - A required check whose workflow a filter skipped stays pending and blocks the merge, which is why `ci.yml` and `site.yml` name their gate alike, with the filter overlap that keeps every pull request firing one of the two set out under Workflows Skip With Their Paths below
 
+## Checks Waiting for a Runner
+
+While `SHIPYARD` reads `true`, a pull request's checks stay queued until a `shipyard:serve` on some machine mints a runner for each, and none falls back to GitHub's machines, per `.github/CONTRIBUTING.md` → The Shipyard.
+
+- The line each push prints says whether the push started a serve or which checkout already serves, and the end of that checkout's `.cache/shipyard/serve.log` holds each runner's lines and, once a serve stops, the reason it stopped, so the two together tell whether this machine serves
+- A run no push from this machine started, such as a merge in the browser or a rerun, gets its runners from whichever serve is running, which takes its jobs at once where that serve's own user started the run and otherwise once they have waited about 2 minutes, the wait `Shipyard.grace` declares
+- GitHub cancels a job that stays queued for 24 hours, per [GitHub's limits for Actions](https://docs.github.com/en/actions/reference/limits)
+
+Where no serve runs, start one with `mise run shipyard:serve` from a checkout kept on the machine, or push again, which starts one in the background.
+
 ## Workflows Skip With Their Paths
 
 A pull request that touches only the site's pages or its `docs/.vitepress/` folder starts no `🌊 CI` workflow run, unless it touches the identity page, the files `docs:render` writes under `docs/.vitepress/lib/rendered/`, or the drawings under `docs/pages/figures/` whose citations the captions read. One that touches nothing the site reads starts no `🌊 Site` workflow run, so an untouched surface costs no runner at all.
