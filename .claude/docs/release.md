@@ -26,13 +26,13 @@ Release day is one command, `mise run gha:roll`, which puts the week's data on t
 
 3. Run the same command again, and set the plan it prints and both descriptions before the user in the approval modal. The task refuses a description that fails `drafts:lint` or holds no text, because an empty description sent to GitHub blanks the milestone's. A roll into a major or a patch release adds `--next <title>` to this run, the next, and any run finishing one that stopped partway (*`--next 1.0` after `0.5`, `--next 1.0.1` after `1.0`*), so the plan names that milestone. The title takes a major and a minor version or one with a patch as well, and a patch of zero is left out of the milestone it opens (*`--next 1.0.0` opens `1.0`*), so each release ships from one milestone title. The task refuses a title of any other form and one naming no later version than the released milestone's.
 
-4. Once the user approves, run it without `--dry-run` from a checkout of `main`'s head holding nothing uncommitted, such as `worktrees/main` after `git pull --ff-only`, on a machine holding The One-Time Logins below. The run fetches every source, so it takes as long as the fetches do, and its output names each step as it goes.
+4. Once the user approves, run it without `--dry-run` from a checkout of `main`'s head holding nothing uncommitted, such as `worktrees/main` after `git pull --ff-only`, on a machine holding The One-Time Logins below. The run fetches every source, so it takes as long as the fetches do, and its output names each step as it goes. Adding `--refresh` to the run passes it to `gha:attach`, which asks every source for every file again, as Revisions Between Releases below sets out.
 
 ### The Roll Step by Step
 
 1. Reads, through `Shipment` in `.mise/tasks/gha/roll.py`, every open milestone, the one of the lowest version as the released one (*`0.4`*), and the draft carrying its version (*`0.4.0`*), the one lookup `gha:attach` reads as well
 2. Where the draft is unpublished, fetches `main` from `origin` and records the commit it heads
-3. Runs `mise run --yes gha:attach`, which puts the week's data on the draft, as The Data Step below sets out
+3. Runs `mise run --yes gha:attach`, with `--refresh` where the roll was given it, which puts the week's data on the draft, as The Data Step below sets out
 4. Reads the draft again and checks that it carries, for every tar a `Pack` names, exactly the files `data/packs/` holds, each file's `state` reading `uploaded` and its listed digest the SHA-256 of the file there, as `Shipment.differing` reads them, naming each file that differs
 5. Fetches `main` again and checks that it still heads the recorded commit, so the data were packed from the commit the tag is about to land on
 6. Publishes the draft as `🌊 Draft` left it, which writes the tag at whatever `main` heads, the commit the data were packed from
@@ -46,8 +46,8 @@ It sends the due date at noon UTC, because GitHub keeps only a calendar date for
 
 1. Refuses a checkout holding an uncommitted change, or whose `HEAD` is another commit than the one `main` heads once `git fetch origin main` runs, since the tars must hold what that commit's fetches write
 2. Reads the draft through `Shipment` as the roll does, refusing a release that is already published
-3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, meaning `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
-4. Runs `mise run data:pack`, which refuses before clearing or writing any tar where a gauge, the grid, NGL's table, or a SWOT file holds no file beyond its `manifest.json`, and otherwise writes again each tar whose record of what it was packed from reads otherwise or whose files are not whole, keeping every other tar as it stands, as Packing the Tars below sets out
+3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, meaning `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, each ending on `--refresh` under `gha:attach -- --refresh`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
+4. Runs `mise run data:pack`, which refuses before clearing or writing any tar where a gauge, the grid, NGL's table, or a SWOT file holds no file beyond its `manifest.json` and `revisions.json`, and otherwise writes again each tar whose record of what it was packed from reads otherwise or whose files are not whole, keeping every other tar as it stands, as Packing the Tars below sets out
 5. Reads the draft again through `Shipment`, since the read before the fetches is minutes old, refusing a release published meanwhile
 6. For each tar, keeps each file the draft carries whose `state` reads `uploaded` under the digest of the file of its name in `data/packs/`, printing a line for each, deletes through `gh release delete-asset` every other file of the tar the draft carries, meaning one listing another digest or none, one in another state, and one the pack holds under no such name, and then uploads through `gh release upload` the files the pack holds that the draft lacks, so a piece left past a shrinking piece count or by an upload cut short never survives beside the new set
 
@@ -88,7 +88,7 @@ NOAA's CO-OPS, the NERACOOS ERDDAP, PROJ's CDN, and NGL's server take no login.
 
 ### A Midweek Refresh
 
-`mise run --yes gha:attach` runs the data step alone, once the user approves it, from the same kind of checkout the roll needs. It replaces each file of the draft's tars that differs from what the sources hold that day and records nothing else, so a run ahead of release day surfaces a failing fetch or upload early, and the roll on release day runs it again in any case.
+`mise run --yes gha:attach` runs the data step alone, once the user approves it, from the same kind of checkout the roll needs. It replaces each file of the draft's tars that differs from what the sources hold that day and records nothing else, so a run ahead of release day surfaces a failing fetch or upload early, and the roll on release day runs it again in any case. Under `-- --refresh` every fetch seeds from no release and asks its source for every file again, which carries onto the draft a revision the fetches' own checks miss, as Revisions Between Releases below sets out.
 
 ## The Release's Data
 
@@ -98,16 +98,17 @@ Each weekly release carries one Zstandard tar for each source the analysis or a 
 
 | **Tar** | **Holds** | **Fetched By** |
 |---|---|---|
-| `coops.tar.zst` | *Each NOAA station's `manifest.json`, its months, and its recorded monthly means* | `mise run data:fetch:gauges` |
-| `erddap.tar.zst` | *Each other gauge's `manifest.json` and ranges* | `mise run data:fetch:gauges` |
+| `coops.tar.zst` | *Each NOAA station's `manifest.json`, its months, its recorded monthly means, and its `revisions.json`* | `mise run data:fetch:gauges` |
+| `erddap.tar.zst` | *Each other gauge's `manifest.json`, ranges, and `revisions.json`* | `mise run data:fetch:gauges` |
 | `geoid.tar.zst` | *The GEOID18 grid beside its `manifest.json`* | `mise run data:fetch:geoid` |
 | `gnss.tar.zst` | *NGL's table of MIDAS velocities beside the `manifest.json` recording the day NGL wrote it* | `mise run data:fetch:gnss --refresh` |
-| `swot-expert.tar.zst` | *The Level 2 Expert file's `manifest.json` and every pass's part* | `mise run data:fetch:swot --yes` |
-| `swot-unsmoothed.tar.zst` | *The Level 2 Unsmoothed file's `manifest.json` and every pass's part, in numbered pieces* | `mise run data:fetch:swot --yes` |
-| `swot-l3-unsmoothed.tar.zst` | *The Level 3 Unsmoothed file's `manifest.json` and every pass's part, cut through AVISO's DAP2 service* | `mise run data:fetch:swot l3 --yes` |
+| `swot-expert.tar.zst` | *The Level 2 Expert file's `manifest.json`, its `revisions.json`, and every pass's part* | `mise run data:fetch:swot --yes` |
+| `swot-unsmoothed.tar.zst` | *The Level 2 Unsmoothed file's `manifest.json`, its `revisions.json`, and every pass's part, in numbered pieces* | `mise run data:fetch:swot --yes` |
+| `swot-l3-unsmoothed.tar.zst` | *The Level 3 Unsmoothed file's `manifest.json`, its `revisions.json`, and every pass's part, cut through AVISO's DAP2 service* | `mise run data:fetch:swot l3 --yes` |
 
 - `Pack` in `tidemark.storage.releases` declares each tar, its name, the command that fetches its files, and what one file counts as, and each record that fetches a source declares the `Pack` its files travel in and the `Credit` its tar opens on, which `holders` in `tidemark.cli.pack` gathers
 - The Level 3 parts hold only the lines and the pixels of a pass within reach of a gauge and the variables the tables read, which the project reads as a Value-Added Product, so the tar never carries a file as AVISO serves it, per `swot-data.md` → The AVISO License
+- A `revisions.json` travels in a tar wherever a fetch has written one, as Revisions Between Releases below sets out
 
 ### Left Out of Every Tar
 
@@ -150,9 +151,26 @@ Where a fetch lacks something a release could hold, and except under `--refresh`
 
 - A NOAA station takes each month it lacks wherever it holds no month, records another request, or is still operated with its newest reading from before the release was published, and the gauges the NERACOOS ERDDAP serves, whose whole series fetch in under a minute, stay out of the seed while their tar keeps each release paired with its readings
 - A SWOT file takes the part of each pass it lacks that began before the release was published, wherever its directory holds nothing yet or records the same fetch, and the Level 3 seed reads the release alone, needing no AVISO+ login
+- A NOAA station and a SWOT file each add to their `revisions.json` every replacement the release's records that theirs lacks, and a SWOT file takes no part the listed file of its pass revises, as a release packed before AVISO reprocessed the pass holds
 - The GEOID18 grid and NGL's table are each taken where their directory does not keep the file, wherever the release's `manifest.json` records the same grid or a table from the same address
 - The seed downloads the tar, or each of its pieces once the one before is read, into a staging directory under `data/`, checks each against the SHA-256 digest GitHub lists for it, reads them as one stream, and moves each file into place with one rename, so a fetch stopped partway leaves nothing half written
 - A clone whose `gh` holds no login that reads the private repository prints why it seeded nothing and fetches every source whole
+
+### Revisions Between Releases
+
+A published release keeps what it shipped with, so a revision its source makes afterward reaches the next release through the fetch ahead of it. That fetch replaces what its own checks show revised and records each replacement through `Replacements` in `tidemark.storage.store`, in the `revisions.json` that `Store.revisions` names beside the directory's `manifest.json`.
+
+| **Source** | **Replaced Once** | **Evidence** |
+|---|---|---|
+| A NOAA station | *NOAA has verified a month since, or a month's verified monthly mean has changed, as `CoopsSeries.months` reads them* | `VERIFIED`, `MEAN` |
+| An ERDDAP gauge | *A run of days before the newest reading's day tallies otherwise on the ERDDAP, as `ErddapRanges.changed` and `ErddapSeries.replaced` read it* | `TALLY` |
+| A Level 2 file | *The listing names a pass's file under another CRID or product counter, as `Granule.revises` reads it* | `CRID`, `COUNTER` |
+| The Level 3 file | *The catalog lists a pass under `reproc` whose part reads `forward`, as `AvisoPass.revises` reads it* | `REPROC` |
+
+- Each entry names the range of the series or the pass's file the directory holds now, the file the fetch removed where the source renamed the pass, the instant of the fetch, and the evidence, and the file adds entries across fetches, oldest first
+- A directory a changed request empties loses its record with its files, since the record describes data the directory no longer holds
+- Each fetch prints how many months, ranges, or passes it replaced as revised beside how many it fetched for the first time, the gauges in the columns of their ledger and each SWOT file in the rows of its own
+- `mise run gha:attach -- --refresh`, or `mise run gha:roll -- --refresh` on release day, carries a revision these checks miss onto the draft, such as a NOAA correction to a reading's flags that leaves its month's verified mean as it was, or a correction a source announces, by running every fetch under `--refresh`, which seeds from no release and asks the source for every file again, carrying the revision into the data with no entry, since only what the checks show enters the record
 
 ### Main's Commit
 

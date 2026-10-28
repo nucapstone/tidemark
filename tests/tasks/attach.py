@@ -52,8 +52,9 @@ def answered(
         fetches and again after the pack, carrying no file at the first read
         and at the second each file `attached` names, uploaded with the
         digest of the file of its name in `data/packs/` or with the digest
-        and the state a case gives it, as `uploaded` writes them, and the
-        fetch or the pack that fails, if any.
+        and the state a case gives it, as `uploaded` writes them, the fetch
+        or the pack that fails, if any, and whether each fetch runs under
+        `--refresh`.
     """
     packed(data, *PIECED, Pack.COOPS.packed)
 
@@ -63,6 +64,7 @@ def answered(
         attached : Mapping[str, Mapping] = frozendict(),
         changed  : str              = "",
         failing  : str | None       = None,
+        refresh  : bool             = False,
         releases : tuple[bool, ...] = (True,),
         reread   : tuple[bool, ...] | None = None
     ):
@@ -81,7 +83,7 @@ def answered(
             )
 
         for command in [
-            *dict.fromkeys(pack.fetch for pack in Pack),
+            *dict.fromkeys(pack.fetch(refresh=refresh) for pack in Pack),
             "mise run data:pack"
         ]:
             fp.register(split(command), returncode=int(command == failing))
@@ -199,7 +201,7 @@ def test_attaching_from_another_checkout_or_to_no_draft_fetches_nothing(
     [
         *(
             param(command, id=command.removeprefix("mise run "))
-            for command in dict.fromkeys(pack.fetch for pack in Pack)
+            for command in dict.fromkeys(pack.fetch() for pack in Pack)
         ),
         param("mise run data:pack", id="pack")
     ]
@@ -259,3 +261,28 @@ def test_attaching_to_a_release_published_while_the_data_are_packed_changes_no_t
         attach.Attachment.read().apply()
 
     assert not any(command[:2] == ["gh", "release"] for command in fp.calls)
+
+
+def test_attaching_under_refresh_asks_every_source_for_every_file_again(
+    answered : Answerer,
+    attach   : ModuleType,
+    fp       : FakeProcess
+):
+    """
+    Asserts that the task's `--refresh` runs each fetch a `Pack` names once
+    with `--refresh` after it, NGL's among them with the flag only once,
+    before the pack.
+    """
+    answered(refresh=True)
+
+    attach.main(refresh=True)
+
+    assert [" ".join(command) for command in fp.calls if command[:2] == [
+        "mise", "run"
+    ]] == [
+        "mise run data:fetch:gauges --refresh", "mise run data:fetch:geoid --refresh",
+        "mise run data:fetch:gnss --refresh",
+        "mise run data:fetch:swot --yes --refresh",
+        "mise run data:fetch:swot l3 --yes --refresh",
+        "mise run data:pack"
+    ]

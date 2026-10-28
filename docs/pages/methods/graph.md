@@ -28,7 +28,7 @@ The split matters because the comparison reads a satellite pass across every gau
 - **The data**, *the fingerprint of each result the step reads, a table's covering each column's name and type beside its rows*
 - **The settings**, *every field of `PipelineConfig`, for a step that reads `config`*
 
-A step reading a directory under `data/` reads it through a snapshot, which holds the text of the directory's `manifest.json` and the SHA-256 of every other file its record names, and reads exactly the files the snapshot lists. Four steps each take one:
+A step reading a directory under `data/` reads it through a snapshot, which holds the text of the directory's `manifest.json` and the SHA-256 of every other file its record names, the directory's `revisions.json` among them, and reads exactly the files the snapshot lists other than those two records. Four steps each take one:
 
 - `parts`, of the passes the fetch kept, which `tracks` reads
 - `samples`, of the samples table once it brings the table up to date, which `heights` and `selection` read

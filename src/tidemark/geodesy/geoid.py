@@ -112,13 +112,18 @@ class GeoidGrid(Download):
             f"+step +proj=vgridshift +grids={self.held()} +multiplier=1"
         )
 
-    def fetch(self) -> bool:
+    def fetch(self, *, refresh: bool = False) -> bool:
         """
         Downloads the grid into `data/geoid/` where that directory does not
-        hold it yet under the same request, as `kept` reads it.
+        hold it yet under the same request, as `kept` reads it, or under
+        `refresh` in any case.
 
         The download is checked against the digest in memory, then written
         beside the grid's file under a `.part` suffix and renamed over it.
+
+        Args:
+            refresh: Whether to download the grid again, replacing the one
+                     the directory holds.
 
         Returns:
             Whether this fetch downloaded the grid, rather than keeping the
@@ -130,7 +135,7 @@ class GeoidGrid(Download):
             Unverified : When the downloaded bytes differ from the digest,
                          before anything is written.
         """
-        if self.kept:
+        if not refresh and self.kept:
             return False
 
         content = Fetched.answered(self.address).content

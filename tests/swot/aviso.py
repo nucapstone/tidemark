@@ -1,9 +1,9 @@
 """
 Pins the records a fetch of AVISO's SWOT Level 3 Unsmoothed product reads
-and keeps, covering which passes the THREDDS catalog listing keeps, the
-run of lines a pass keeps, what a part holds as the product stores it, the
-samples a part holds, the seed of each pass a release carries, and what
-`tidemark fetch swot l3` prints.
+and keeps, covering which passes the THREDDS catalog listing keeps, the run
+of lines a pass keeps, each answer cut short being sent again, what a part
+holds as the product stores it, the samples a part holds, the seed of each
+pass a release carries, and what `tidemark fetch swot l3` prints.
 """
 
 from collections.abc      import Iterator, Sequence
@@ -11,8 +11,9 @@ from common.cli           import invoke
 from common.granules      import aviso_path, fetched, kin, ledger, listed, whole
 from common.releases      import Releasing, tarred
 from common.samples       import traced
-from common.services      import Answered
+from common.services      import Answered, Answering
 from concurrent.futures   import ThreadPoolExecutor
+from contextlib           import AbstractContextManager, nullcontext
 from datetime             import UTC, datetime
 from numpy                import arange, array, asarray, full, int32, repeat, tile, uint8
 from pathlib              import Path
@@ -20,20 +21,24 @@ from polars               import read_parquet
 from pydap.model          import BaseType, DatasetType
 from pydap.responses.dds  import DDSResponse
 from pydap.responses.dods import DODSResponse
-from pytest               import MonkeyPatch, approx, fixture, mark
+from pytest               import MonkeyPatch, approx, fixture, mark, param, raises
 from pytest_subprocess    import FakeProcess
 from re            import findall
-from requests      import ConnectionError as Unreachable
+from requests      import ConnectionError as Unreachable, HTTPError
+from tenacity      import wait
 from threading     import Barrier, Event, current_thread, main_thread
+from time_machine  import TimeMachineFixture
+from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, call
 from xarray        import Dataset, open_dataset
 
 from tidemark.credentials.logins import AvisoLogin
 from tidemark.pipeline.config    import Level, Variant
 from tidemark.storage.releases   import Credit, Pack
-from tidemark.storage.store      import Fingerprint, Store
+from tidemark.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Store
 from tidemark.swot               import schemas
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
+from tidemark.swot.exceptions    import Truncated
 from tidemark.swot.frames        import SampleSchema
 from tidemark.swot.samples       import Footer, Samples, Sampling
 from tidemark.swot.schedule      import Schedule
@@ -95,24 +100,29 @@ def described(dataset: DatasetType) -> str:
 
 
 def remote(
-    latitudes : list[float],
+    latitudes   : list[float],
     *,
-    flags     : Sequence[int | str] = ("0", "3", "101"),
-    longitude : float               = -70.25,
-    pixels    : int                 = 3
+    flags       : Sequence[int | str] = ("0", "3", "101"),
+    longitude   : float               = -70.25,
+    pixels      : int                 = 3,
+    temporality : str                 = "forward"
 ) -> DatasetType:
     """
     Builds the pass AVISO's DAP2 service describes, one line per latitude
-    in `latitudes` and `pixels` pixels across, each 0.01 degrees east of the
-    last, with every variable the samples table reads packed as the product
-    packs it, and the quality flag's values written as `flags` gives them,
-    as text by default, the way pydap hands them back.
+    in `latitudes` and `pixels` pixels across, each 0.01 degrees east of
+    the last, with every variable the samples table reads packed as the
+    product packs it, the quality flag's values written as `flags` gives
+    them, as text by default, the way pydap hands them back, and the file's
+    `temporality` naming the directory the catalog lists it under.
     """
     lines   = len(latitudes)
     shape   = (lines, pixels)
     grid    = ("num_lines", "num_pixels")
-    dataset = DatasetType("pass", attributes={"product_version": "3.0"})
-    packed  = {"_FillValue": -2147483647, "scale_factor": 1e-4}
+    dataset = DatasetType(
+        "pass",
+        attributes = {"product_version": "3.0", "temporality": temporality}
+    )
+    packed = {"_FillValue": -2147483647, "scale_factor": 1e-4}
 
     dataset["latitude"] = BaseType(
         "latitude",
@@ -177,14 +187,16 @@ def reach() -> Reach:
 def served(monkeypatch: MonkeyPatch) -> Iterator[dict[str, DatasetType]]:
     """
     Answers every request to the DAP2 service for the passes a test places
-    under their `dodsC` address, describing each pass in its `.dds` and
-    `.das` answers and answering each `.dods` request with the slices its
-    constraint names, each encoded as the server's DAP2 service encodes it,
-    and yields that mapping.
+    under their `dodsC` address, through the session each thread's requests
+    go through, so `AvisoPass.answered` sends each request and reads each
+    answer as it does against the server, describing each pass in its `.dds`
+    and `.das` answers and answering each `.dods` request with the slices
+    its constraint names, each encoded as the server's DAP2 service encodes
+    it, and yields that mapping.
     """
     passes: dict[str, DatasetType] = {}
 
-    def answered(cls: type[AvisoPass], url: str, **params: str) -> Answered:
+    def get(url: str, *, params: dict[str, str], timeout: int) -> Answered:
         """
         Answers a `.dds` or a `.das` request with the pass's description,
         and a `.dods` request for the pass under its address with each
@@ -218,7 +230,11 @@ def served(monkeypatch: MonkeyPatch) -> Iterator[dict[str, DatasetType]]:
 
         return Answered(content=b"".join(DODSResponse(answer)))
 
-    monkeypatch.setattr(AvisoPass, "answered", classmethod(answered))
+    monkeypatch.setattr(
+        AvisoPass,
+        "connection",
+        classmethod(lambda cls: SimpleNamespace(get=get))
+    )
 
     yield passes
 
@@ -255,8 +271,9 @@ def test_a_part_keeps_the_values_as_the_product_stores_them(
     """
     Asserts that a part holds every variable on the lines within reach of
     the gauge as the packed integers the product stores, beside the scale
-    and the fill value that decode them, compressed with deflate at level 4
-    and the byte shuffle, and the cycle, the pass, and the version.
+    and the fill value that decode them, compressed with deflate at level
+    4 and the byte shuffle, and the cycle, the pass, the version, and the
+    `temporality` its file carries.
     """
     found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote([40.0, 43.6, 43.7, 48.0])
@@ -278,9 +295,14 @@ def test_a_part_keeps_the_values_as_the_product_stores_them(
             key: kept["ssha_unfiltered"].encoding[key]
             for key in ("complevel", "shuffle", "zlib")
         } == {"complevel": 4, "shuffle": True, "zlib": True}
-        assert {key: kept.attrs[key] for key in ("cycle_number", "pass_number")} == {
-            "cycle_number" : 52,
-            "pass_number"  : 270
+        assert {
+            key: kept.attrs[key]
+            for key in ("cycle_number", "pass_number", "product_version", "temporality")
+        } == {
+            "cycle_number"    : 52,
+            "pass_number"     : 270,
+            "product_version" : "3.0",
+            "temporality"     : "forward"
         }
 
 
@@ -369,6 +391,100 @@ def test_a_pass_far_from_every_gauge_keeps_no_box(
     served[found.address] = remote([10.0, 11.0, 12.0])
 
     assert found.boxed(reach, served[found.address]) == Window(range(0), {"": range(0)})
+
+
+@mark.parametrize(
+    "answers, outcome, waits",
+    [
+        param(["whole"], nullcontext(), [], id="whole on its first attempt"),
+        param(
+            ["one byte short", "whole"],
+            nullcontext(),
+            [1],
+            id = "one byte short and then whole"
+        ),
+        param(
+            ["empty", "inside its DDS", "at its data line", "one byte short", "whole"],
+            nullcontext(),
+            [1, 2, 4, 8],
+            id = "every cut before whole"
+        ),
+        param(
+            ["one byte short"] * 10,
+            raises(Truncated, match="ending before the data its DDS names"),
+            [1, 2, 4, 8, 16, 32, 64, 120, 120],
+            id = "still one byte short when patience stops"
+        ),
+        param(
+            ["a 404"],
+            raises(HTTPError, match="404"),
+            [],
+            id = "an error status raises at once, its body never decoded"
+        ),
+        param(
+            ["undecodable"],
+            raises(Exception, check=lambda error: not isinstance(error, Truncated)),
+            [],
+            id = "a whole answer no parser reads raises at once"
+        )
+    ]
+)
+def test_a_dods_answer_cut_short_is_sent_again_until_it_decodes_whole(
+    answering   : Answering,
+    answers     : list[str],
+    monkeypatch : MonkeyPatch,
+    outcome     : AbstractContextManager[object],
+    waited      : list[float],
+    waits       : list[float]
+):
+    """
+    Asserts that a `.dods` answer AVISO cuts short, empty, inside its
+    DDS, at its `Data:` line, or partway through its data, is sent again
+    as a refused request is and read from the first answer holding every
+    byte, each variable as the pass stores it beside the attributes its
+    description gives it, and that one still cut short on the tenth attempt
+    raises `Truncated` with no eleventh request sent, the host closing after
+    each for a wait drawn from a window that starts at 1 s and doubles with
+    each refusal up to 2 minutes, whereas a whole answer no parser reads
+    raises pydap's own error and an error status raises `HTTPError` with its
+    body never decoded, each on its first attempt.
+    """
+    monkeypatch.setattr(wait.random, "uniform", lambda low, high: high)
+    stored = remote([43.65, 43.66])
+    names  = list(stored.keys())
+    found  = AvisoPass.named(aviso_path(52, 270))
+    body   = b"".join(DODSResponse(stored))
+    marker = body.index(b"\nData:\n")
+    bodies = {
+        "a 404"            : Answered(
+            reason      = "Not Found",
+            status_code = 404,
+            text        = "Not Found"
+        ),
+        "at its data line" : Answered(content=body[:marker]),
+        "empty"            : Answered(),
+        "inside its DDS"   : Answered(content=body[: marker // 2]),
+        "one byte short"   : Answered(content=body[:-1]),
+        "undecodable"      : Answered(content=b"Datum" + body.removeprefix(b"Dataset")),
+        "whole"            : Answered(content=body)
+    }
+    session = answering(AvisoPass, *(bodies[answer] for answer in answers))
+
+    with outcome:
+        answer = found.requested(names, stored)
+
+        assert {
+            name: (asarray(answer[name].data).tolist(), dict(answer[name].attributes))
+            for name in answer.keys()
+        } == {
+            name: (asarray(stored[name].data).tolist(), dict(stored[name].attributes))
+            for name in names
+        }
+
+    assert [sent["url"] for sent in session.calls] == [
+        f"{found.address}.dods?{','.join(names)}"
+    ] * len(answers)
+    assert waited == approx(waits)
 
 
 @mark.parametrize(
@@ -972,9 +1088,134 @@ def test_the_fetch_requests_as_many_passes_at_once_as_threads_names(
     assert pools.call_args_list == [call(3)]
 
 
+def test_the_manifest_records_the_global_attributes_each_part_keeps(reach: Reach):
+    """
+    Asserts that the manifest of a Level 3 fetch records the global
+    attributes each part keeps beside its variables, so a part written
+    before another attribute joined them is fetched again.
+    """
+    assert AvisoSubset(reach=reach).model_dump()["attributes"] == [
+        "cycle_number", "pass_number", "product_version", "temporality"
+    ]
+
+
+@mark.parametrize(
+    "stream, held, evidence",
+    [
+        param("reproc", "forward", Evidence.REPROC, id="reprocessed"),
+        param("reproc", "reproc", None, id="reproc held"),
+        param("forward", "forward", None, id="forward listed"),
+        param("reproc", None, None, id="no temporality")
+    ]
+)
+def test_a_reproc_file_revises_a_part_reading_forward(
+    evidence : Evidence | None,
+    held     : str | None,
+    stream   : str,
+    tmp_path : Path
+):
+    """
+    Asserts that a pass the catalog lists under `reproc` revises the part
+    kept of it where that part reads `forward` as its `temporality`, and
+    that a pass listed under `forward`, a part reading `reproc`, and a part
+    carrying no `temporality` read as nothing revised.
+    """
+    found = AvisoPass.named(aviso_path(52, 270, stream))
+    part  = tmp_path / found.name
+    Dataset(attrs={} if held is None else {"temporality": held}).to_netcdf(
+        part,
+        engine = "netcdf4"
+    )
+
+    assert found.revises(part) == evidence
+
+
 def test_the_tracks_are_the_ones_the_schedule_covers():
     """
     Asserts that the fetch keeps the pass numbers whose swath covers a gauge
     in the pass schedule the package ships.
     """
     assert tracks() == sorted(Schedule.shipped().covering.to_list())
+
+
+@mark.usefixtures("data", "release", "saved", "threaded", "unstrided")
+def test_the_fetch_replaces_a_forward_part_once_the_catalog_lists_it_under_reproc(
+    catalogued   : MagicMock,
+    served       : dict[str, DatasetType],
+    time_machine : TimeMachineFixture
+):
+    """
+    Asserts that a pass whose part reads `forward` is requested again once
+    the catalog lists it under `reproc`, keeping the reprocessed part under
+    the same name, counting it as replaced in the ledger, and recording it
+    among the replacements on the evidence of `reproc`.
+    """
+    time_machine.move_to(datetime(2026, 7, 2, 9, 30, tzinfo=UTC), tick=False)
+    forward = AvisoPass.named(aviso_path(52, 270))
+    reproc  = AvisoPass.named(aviso_path(52, 270, "reproc"))
+    served[forward.address] = remote([43.6, 43.65, 43.7])
+    served[reproc.address]  = remote([43.6, 43.65, 43.7], temporality="reproc")
+    catalogued.return_value = [forward]
+    invoke("fetch", "swot", "l3")
+    catalogued.return_value = [reproc]
+
+    result = invoke("fetch", "swot", "l3")
+
+    assert result.code == 0
+    assert ledger(
+        fetched  = 0,
+        listed   = 1,
+        replaced = 1,
+        samples  = 9
+    ) in result.unwrapped
+    assert Replacements.read(AvisoSubset.over().directory).root == [
+        Replacement(
+            evidence = Evidence.REPROC,
+            fetched  = datetime(2026, 7, 2, 9, 30, tzinfo=UTC),
+            revised  = reproc.name
+        )
+    ]
+    assert read_parquet(Samples.over().tables)["temporality"].unique().to_list() == [
+        "reproc"
+    ]
+
+
+@mark.parametrize(
+    ("held", "fetched", "refreshed"),
+    [
+        param(True, 0, 1, id="holding-every-pass"),
+        param(False, 1, 0, id="holding-no-pass")
+    ]
+)
+@mark.usefixtures("data", "saved", "threaded", "unstrided")
+def test_a_refresh_requests_every_pass_and_reads_no_release(
+    catalogued : MagicMock,
+    fetched    : int,
+    held       : bool,
+    refreshed  : int,
+    release    : FakeProcess,
+    served     : dict[str, DatasetType]
+):
+    """
+    Asserts that `tidemark fetch swot l3 --refresh` reads no release,
+    whether the directory holds every listed pass or none, where a fetch
+    holding none seeds from one otherwise, and requests each pass, counting
+    it as fetched again where it was held and new where it was not.
+    """
+    found                 = AvisoPass.named(aviso_path(52, 270))
+    served[found.address] = remote([43.6, 43.65, 43.7])
+    catalogued.return_value = [found]
+
+    if held:
+        invoke("fetch", "swot", "l3")
+        release.calls.clear()
+
+    result = invoke("fetch", "swot", "l3", "--refresh")
+
+    assert (result.code, list(release.calls)) == (0, [])
+    assert ledger(
+        fetched   = fetched,
+        listed    = 1,
+        refreshed = refreshed,
+        samples   = 9
+    ) in result.unwrapped

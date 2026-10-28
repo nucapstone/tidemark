@@ -7,7 +7,8 @@ gauge's from the NERACOOS ERDDAP, every gauge at once.
 For a gauge already holding part of its series, it compares the ERDDAP's tally  
 of each month, and then of each day from the first month that differs on, with  
 the readings it holds, fetches only the days that differ, and joins the files   
-those fetches leave into one once they span 30 days or number 30.               
+those fetches leave into one once they span 30 days or number 30. Under         
+--refresh, it compares the same tallies and then fetches the whole series again.
 
 Except under --refresh, it first reads through gh, with whichever login gh      
 holds, the newest release the repository has published that carries the tar of  
@@ -38,15 +39,22 @@ which the series reads on NAVD 88 or, at Bar Harbor, above mean lower low water,
 beside sigma_meters, the four coops_ flags, and verified, which every other     
 gauge leaves empty.                                                             
 
+Each NOAA month a station held that NOAA has verified since or whose verified   
+monthly mean changed, and each run of days a gauge held whose tally on the      
+ERDDAP changed, leaving out the day of its newest reading, is recorded in the   
+revisions.json beside the gauge's manifest.json once the fetch replaces it,     
+beside the instant of the fetch and what showed the revision.                   
+
 Prints a ledger row for each gauge as its series lands, every gauge fetched from
 the ERDDAP ahead of every NOAA station, each in the order the gauges were named 
-or the catalog lists them, naming how many readings it fetched and the days of  
-the first and the newest reading its series holds, and closes on the total      
-fetched beside the time the command took. Prints a failure line for each gauge  
-the server refused or answered with something other than the Parquet file or the
-CSV table asked for, then exits 1 once every other gauge is fetched. Prints a   
-failure line for each name the station catalog does not list, over a line       
-listing the gauges it does, and exits 1 without fetching anything.
+or the catalog lists them, naming how many readings it fetched, how many months 
+or ranges it fetched new and replaced as revised, and the days of the first and 
+the newest reading its series holds, and closes on the totals beside the time   
+the command took. Prints a failure line for each gauge the server refused or    
+answered with something other than the Parquet file or the CSV table asked for, 
+then exits 1 once every other gauge is fetched. Prints a failure line for each  
+name the station catalog does not list, over a line listing the gauges it does, 
+and exits 1 without fetching anything.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────╮
 │ GAUGES  The catalog keys of the gauges to fetch, or none for every gauge the │

@@ -36,12 +36,13 @@ NOAA serves each elevation above the station datum, and the series reads it on t
 
 ### The Ranges on Disk
 
-Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one Parquet file for each range of its series, named for the instants the range starts and ends, beside a `manifest.json` naming the columns every range carries.
+Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one Parquet file for each range of its series, named for the instants the range starts and ends, beside a `manifest.json` naming the columns every range carries and, once a rerun replaces a run of days whose tally changed, a `revisions.json` recording the days of each before the newest reading's day, as [The Weekly Release](index.md#the-weekly-release) sets out.
 
 | **Fetch** | **Asks the ERDDAP For** |
 |---|---|
-| The first, and each under `--refresh` | *The whole series, from 1970-01-01, the instant ERDDAP counts time from* |
+| The first | *The whole series, from 1970-01-01, the instant ERDDAP counts time from* |
 | Every other | *A tally of each month, then of each day from the first month whose tally differs from the gauge's, and the readings of the days that differ* |
+| Each under `--refresh` | *The tallies every other fetch asks for, then the whole series* |
 
 The short ranges reruns leave are joined on disk into one range once they span 30 days together or number 30. A gauge therefore holds one file for its series up to its first fetch, about one for each month after, and at most 30 for the month since, however often it is fetched.
 
@@ -72,6 +73,7 @@ Each NOAA station's series comes from the [CO-OPS Data API](https://api.tidesand
 - One Parquet file for each month, named for the instants the month spans, whose footer records the instant it was retrieved, the query, the datum heights the catalog kept then, and the commit of the code that fetched it
 - [`means.parquet`](#means-parquet), the verified monthly mean of every month as the Data API gave it at the last fetch
 - `manifest.json`, naming the station, the datum, and the columns each month holds
+- `revisions.json`, each month a fetch replaced once NOAA verified it or revised its verified monthly mean, where a fetch has replaced any
 
 | **Fetch** | **Asks the Data API For** |
 |---|---|

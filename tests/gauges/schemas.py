@@ -33,7 +33,6 @@ from socket              import gaierror
 from ssl                 import SSLError as Untrusted
 from tenacity            import wait
 from threading           import Barrier
-from time                import monotonic
 from urllib.parse        import urlsplit
 
 from tidemark.gauges         import pacing, schemas
@@ -56,10 +55,11 @@ from tidemark.gauges.schemas import (
     HohonuStation,
     Positioned
 )
-from tidemark.gauges.vendors import Vendor
-from tidemark.geodesy.datums import Datum
-from tidemark.swot.aviso     import AvisoPass
-from tidemark.swot.schemas   import OpendapPass
+from tidemark.gauges.vendors  import Vendor
+from tidemark.geodesy.datums  import Datum
+from tidemark.swot.aviso      import AvisoPass
+from tidemark.swot.exceptions import Truncated
+from tidemark.swot.schemas    import OpendapPass
 
 
 @fixture
@@ -77,26 +77,6 @@ def limits(monkeypatch: MonkeyPatch, request: FixtureRequest) -> list[tuple[int,
     monkeypatch.setattr(schemas, "setrlimit", lambda kind, limit: applied.append(limit))
 
     return applied
-
-
-@fixture
-def waited(monkeypatch: MonkeyPatch) -> list[float]:
-    """
-    Records each wait a refused request would sleep through before it is
-    sent again, and each wait before the CO-OPS inventory is asked again,
-    in place of sleeping, on a clock every pace reads that moves on by each
-    wait recorded, so a host reopens once its wait is recorded.
-
-    Returns:
-        The waits in the order they were drawn, in seconds.
-    """
-    waits: list[float] = []
-    started            = monotonic()
-    monkeypatch.setattr(Fetched.patience, "sleep", waits.append)
-    monkeypatch.setattr(CoopsInventory.from_station.retry, "sleep", waits.append)
-    monkeypatch.setattr(pacing, "monotonic", lambda: started + sum(waits))
-
-    return waits
 
 
 @mark.parametrize("block", ["datums", "details"])
@@ -761,6 +741,15 @@ def test_a_request_whose_connection_the_service_dropped_is_sent_again(
         param(ErddapRecord, ReadTimeout(), True, id="read timeout"),
         param(ErddapRecord, ConnectTimeout(), True, id="connect timeout"),
         param(ErddapRecord, ChunkedEncodingError(), True, id="cut short"),
+        param(AvisoPass, ChunkedEncodingError(), True, id="cut short at aviso"),
+        param(AvisoPass, Truncated(), True, id="a dods answer cut short"),
+        param(AvisoPass, Answered(status_code=404).refusal, False, id="an aviso 404"),
+        param(
+            ErddapRecord,
+            Truncated(),
+            False,
+            id = "a dods answer cut short at the erddap"
+        ),
         param(
             ErddapRecord,
             raised(Unreachable(), over=ConnectionResetError()),
@@ -799,7 +788,8 @@ def test_each_record_reads_which_failures_a_later_attempt_may_pass(
     body cut short, and a connection the service refused or dropped, whereas
     a status no attempt changes, a host the machine cannot resolve, and a
     certificate it cannot trust are not, and that only a CO-OPS record reads
-    the CO-OPS throttle's 403 as a refusal to retry.
+    the CO-OPS throttle's 403, and only an AVISO record a `.dods` answer cut
+    short, as a refusal to retry.
     """
     assert record.refused(error) is refused
 

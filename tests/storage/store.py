@@ -15,7 +15,20 @@ from types         import SimpleNamespace
 
 from tidemark.pipeline.config import Box, Span
 from tidemark.storage         import store
-from tidemark.storage.store   import Fingerprint, Request, Snapshot, Source, Store
+from tidemark.storage.store   import Evidence, Fingerprint, Replacement, Replacements, Request, Snapshot, Source, Store
+
+# `MEAN_MAY` and `TALLY_JUNE` hold two replacements fetched a month apart, the later
+# one revising an earlier range of the series.
+MEAN_MAY = Replacement(
+    evidence = Evidence.MEAN,
+    fetched  = datetime(2025, 5, 2, tzinfo=UTC),
+    revised  = "20250401T000000Z--20250501T000000Z"
+)
+TALLY_JUNE = Replacement(
+    evidence = Evidence.TALLY,
+    fetched  = datetime(2025, 6, 2, tzinfo=UTC),
+    revised  = "20250301T000000Z--20250302T000000Z"
+)
 
 
 class Gauge(Request):
@@ -135,7 +148,7 @@ def test_a_fingerprint_hashes_every_file_but_the_manifest_it_reads_as_text(
 
     assert Fingerprint.read(
         tmp_path,
-        [*filter(Path.is_file, [Store.manifest(tmp_path)]), *files]
+        [*Store.records(tmp_path), *files]
     ) == Fingerprint(
         digests = {path.name: sha256(path.name.encode()).hexdigest() for path in files},
         manifest = Gauge(station="8418150").manifest if written else None
@@ -182,11 +195,13 @@ def test_a_snapshot_lists_the_files_it_fingerprinted_and_no_file_written_since(
     tmp_path: Path
 ):
     """
-    Asserts that a snapshot holds the fingerprint its record read and lists
-    each file that fingerprint holds a digest of, leaving out the record's
-    `manifest.json` and a file written after the snapshot was taken.
+    Asserts that a snapshot holds the fingerprint its record read and
+    lists each file that fingerprint holds a digest of, leaving out the
+    `manifest.json` and the digested `revisions.json` that `Store.records`
+    names, and a file written after the snapshot was taken.
     """
     Store.prepare(tmp_path, Gauge(station="8418150"))
+    Replacements.record(tmp_path, [MEAN_MAY])
     (tmp_path / "a.nc").write_bytes(b"a")
     record   = Listed(directory=tmp_path)
     snapshot = Snapshot.of(record)
@@ -195,9 +210,24 @@ def test_a_snapshot_lists_the_files_it_fingerprinted_and_no_file_written_since(
     assert snapshot.paths == [tmp_path / "a.nc"]
     assert snapshot.fingerprint == Fingerprint.read(
         tmp_path,
-        [Store.manifest(tmp_path), tmp_path / "a.nc"]
+        [*Store.records(tmp_path), tmp_path / "a.nc"]
     )
     assert snapshot.record is record
+
+
+def test_a_write_stopped_partway_leaves_the_file_it_replaces_as_it_was(tmp_path: Path):
+    """
+    Asserts that a block writing a file under its temporary name that stops
+    on an error renames nothing over the file, which keeps its bytes.
+    """
+    held = tmp_path / "revisions.json"
+    held.write_text("held", encoding="utf-8")
+
+    with raises(OSError), Store.replacing(held) as partial:
+        partial.write_text("half", encoding="utf-8")
+        raise OSError("stopped")
+
+    assert held.read_text(encoding="utf-8") == "held"
 
 
 def test_clean_leaves_only_the_provided_files_and_the_runs(data: Store):
@@ -238,17 +268,6 @@ def test_clean_unlinks_a_linked_directory(
     assert (external / "pass.nc").exists()
 
 
-def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
-    """
-    Asserts that `prepare` removes the files in a directory no manifest
-    describes before writing its own.
-    """
-    (tmp_path / "stray.nc").touch()
-    Store.prepare(tmp_path, Gauge(station="8418150"))
-
-    assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
-
-
 @mark.parametrize(
     "written",
     [
@@ -280,21 +299,15 @@ def test_prepare_keeps_files_under_a_manifest_recording_the_request_in_other_tex
     assert (tmp_path / "manifest.json").read_text(encoding="utf-8") == canonical
 
 
-def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
+def test_prepare_empties_a_directory_without_a_manifest(tmp_path: Path):
     """
-    Asserts that `prepare` treats a request whose mapping holds its keys in
-    another order as the same request, keeping the files an earlier fetch
-    wrote.
+    Asserts that `prepare` removes the files in a directory no manifest
+    describes before writing its own.
     """
-    temporal = {"start": "2024-01-01", "stop": "2024-02-01"}
-    Store.prepare(tmp_path, Window(station="8418150", temporal=temporal))
-    (tmp_path / "pass.nc").touch()
-    Store.prepare(
-        tmp_path,
-        Window(station="8418150", temporal=dict(reversed(temporal.items())))
-    )
+    (tmp_path / "stray.nc").touch()
+    Store.prepare(tmp_path, Gauge(station="8418150"))
 
-    assert (tmp_path / "pass.nc").exists()
+    assert list(tmp_path.iterdir()) == [tmp_path / "manifest.json"]
 
 
 @mark.parametrize(
@@ -319,6 +332,23 @@ def test_prepare_refuses_a_value_json_has_no_type_for(
 
     with raises(TypeError, match="dict item 'variables'"):
         Store.prepare(tmp_path, Loose(variables=value))
+
+    assert (tmp_path / "pass.nc").exists()
+
+
+def test_prepare_keeps_files_for_a_reordered_request(tmp_path: Path):
+    """
+    Asserts that `prepare` treats a request whose mapping holds its keys in
+    another order as the same request, keeping the files an earlier fetch
+    wrote.
+    """
+    temporal = {"start": "2024-01-01", "stop": "2024-02-01"}
+    Store.prepare(tmp_path, Window(station="8418150", temporal=temporal))
+    (tmp_path / "pass.nc").touch()
+    Store.prepare(
+        tmp_path,
+        Window(station="8418150", temporal=dict(reversed(temporal.items())))
+    )
 
     assert (tmp_path / "pass.nc").exists()
 
@@ -358,29 +388,6 @@ def test_prepare_writes_a_span_as_its_two_days(tmp_path: Path):
     assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
         "station" : "Hohonu_tide_Bath_ME",
         "span"    : ["2026-01-01", "2026-06-30"]
-    }
-
-
-def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
-    """
-    Asserts that `prepare` creates the directory with its parents and writes
-    the request's fields as JSON, a tuple as a list and a date or a datetime
-    as its `str`.
-    """
-    directory = tmp_path / "swot" / "SWOT_L2_LR_SSH_EXPERT_D"
-    Store.prepare(
-        directory,
-        Swath(
-            box   = Box(-71.2, 43.0, -66.8, 45.2),
-            start = date(2024, 1, 1),
-            stop  = datetime(2024, 2, 1, tzinfo=UTC)
-        )
-    )
-
-    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
-        "start" : "2024-01-01",
-        "stop"  : "2024-02-01 00:00:00+00:00",
-        "box"   : [-71.2, 43.0, -66.8, 45.2]
     }
 
 
@@ -441,6 +448,105 @@ def test_a_request_reads_no_manifest_it_cannot_read(
 
     assert Named.recorded(tmp_path) is None
     assert not Store.matches(tmp_path, Named(variables=["navd88_meters"]))
+
+
+@mark.parametrize(
+    "held, added, recorded",
+    [
+        param([], [], [], id="nothing"),
+        param([], [MEAN_MAY], [MEAN_MAY], id="first"),
+        param(
+            [TALLY_JUNE],
+            [MEAN_MAY, TALLY_JUNE],
+            [MEAN_MAY, TALLY_JUNE],
+            id = "merged"
+        ),
+        param([MEAN_MAY], [], [MEAN_MAY], id="kept")
+    ]
+)
+def test_replacements_add_each_one_once_in_the_order_fetched(
+    added    : list[Replacement],
+    held     : list[Replacement],
+    recorded : list[Replacement],
+    tmp_path : Path
+):
+    """
+    Asserts that recording replacements adds each one the directory does not
+    record yet, ordered by the instant each was fetched whatever order they
+    arrive in, writes no file where nothing is added to a directory holding
+    none, and that a directory holding no file reads as holding none.
+    """
+    Replacements.record(tmp_path, held)
+    Replacements.record(tmp_path, added)
+
+    assert (
+        Replacements.read(tmp_path).root,
+        Store.revisions(tmp_path).is_file()
+    ) == (recorded, bool(recorded))
+
+
+def test_prepare_writes_the_request_as_the_manifest(tmp_path: Path):
+    """
+    Asserts that `prepare` creates the directory with its parents and writes
+    the request's fields as JSON, a tuple as a list and a date or a datetime
+    as its `str`.
+    """
+    directory = tmp_path / "swot" / "l2" / "expert"
+    Store.prepare(
+        directory,
+        Swath(
+            box   = Box(-71.2, 43.0, -66.8, 45.2),
+            start = date(2024, 1, 1),
+            stop  = datetime(2024, 2, 1, tzinfo=UTC)
+        )
+    )
+
+    assert from_json((directory / "manifest.json").read_text(encoding="utf-8")) == {
+        "start" : "2024-01-01",
+        "stop"  : "2024-02-01 00:00:00+00:00",
+        "box"   : [-71.2, 43.0, -66.8, 45.2]
+    }
+
+
+def test_replacements_leave_a_file_recording_each_one_as_it_stands(tmp_path: Path):
+    """
+    Asserts that recording replacements the file already holds rewrites
+    nothing, so the file keeps the bytes it was written with.
+    """
+    Replacements.record(tmp_path, [MEAN_MAY, TALLY_JUNE])
+    written = Store.revisions(tmp_path).read_bytes()
+    Store.revisions(tmp_path).write_bytes(written + b"\n")
+    Replacements.record(tmp_path, [TALLY_JUNE])
+
+    assert Store.revisions(tmp_path).read_bytes() == written + b"\n"
+
+
+@mark.parametrize(
+    "written, records",
+    [
+        param((), [], id="none"),
+        param(("manifest.json",), ["manifest.json"], id="manifest"),
+        param(
+            ("revisions.json", "manifest.json", "part.nc"),
+            ["manifest.json", "revisions.json"],
+            id = "both"
+        )
+    ]
+)
+def test_the_records_of_a_directory_are_its_manifest_and_its_revisions(
+    records  : list[str],
+    tmp_path : Path,
+    written  : tuple[str, ...]
+):
+    """
+    Asserts that a directory's records are its `manifest.json` and then its
+    `revisions.json`, each only where a fetch has written it, and never the
+    files the fetch kept beside them.
+    """
+    for name in written:
+        (tmp_path / name).touch()
+
+    assert Store.records(tmp_path) == [tmp_path / name for name in records]
 
 
 def test_the_directories_clean_keeps_sit_under_the_data_root(data: Store):

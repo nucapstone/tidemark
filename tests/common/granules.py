@@ -327,11 +327,14 @@ def fetched(
 
 def kin(granule: Granule, variant: Variant) -> Granule:
     """
-    Reads the granule of the same pass as `granule` in the file `variant`
-    names, as a search of that file lists it.
+    Reads the granule of the same pass, CRID, and product counter as
+    `granule` in the file `variant` names, as a search of that file lists
+    it.
     """
     return Granule.model_validate(
         result(
+            counter      = granule.counter,
+            crid         = granule.crid,
             cycle_number = granule.cycle_number,
             pass_number  = granule.pass_number,
             served       = granule.opendap is not None,
@@ -342,12 +345,14 @@ def kin(granule: Granule, variant: Variant) -> Granule:
 
 def ledger(
     *,
-    fetched : int,
-    samples : int,
-    empty   : int = 0,
-    failed  : int = 0,
-    kept    : int = 0,
-    listed  : int = 2
+    fetched   : int,
+    samples   : int,
+    empty     : int = 0,
+    failed    : int = 0,
+    kept      : int = 0,
+    listed    : int = 2,
+    refreshed : int = 0,
+    replaced  : int = 0
 ) -> str:
     """
     Writes the rows of the ledger a fetch of SWOT passes closes a file on,
@@ -356,7 +361,9 @@ def ledger(
     return " ".join(
         [
             f"listed {listed} pass over 50 km reaches",
-            f"fetched {fetched} pass",
+            f"fetched {fetched} pass new",
+            f"replaced {replaced} pass revised at the source",
+            *([f"refreshed {refreshed} pass fetched again"] if refreshed else []),
             f"kept {kept} pass from an earlier fetch",
             f"empty {empty} pass no sample in reach",
             *([f"failed {failed} pass"] if failed else []),
