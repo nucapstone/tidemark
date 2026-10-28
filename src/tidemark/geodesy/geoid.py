@@ -39,7 +39,8 @@ class GeoidGrid(Download):
     EPOCH: ClassVar[float] = 2010.0
 
     credit: ClassVar[Credit] = Credit(
-        cut = (
+        cited = ("ngs2019",),
+        cut   = (
             "This tar holds the GEOID18 grid for the conterminous United States, "
             "`us_noaa_g2018u0.tif`, unmodified, as `tidemark fetch geoid` downloaded "
             "it from PROJ's CDN and checked it against the SHA-256 digest PROJ's "

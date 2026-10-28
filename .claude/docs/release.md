@@ -33,7 +33,7 @@ Release day is one command, `mise run gha:roll`, which puts the week's data on t
 1. Reads, through `Shipment` in `.mise/tasks/gha/roll.py`, every open milestone, the one of the lowest version as the released one (*`0.4`*), and the draft carrying its version (*`0.4.0`*), the one lookup `gha:attach` reads as well
 2. Where the draft is unpublished, fetches `main` from `origin` and records the commit it heads
 3. Runs `mise run --yes gha:attach`, with `--refresh` where the roll was given it, which puts the week's data on the draft, as The Data Step below sets out
-4. Reads the draft again and checks that it carries every tar a `Pack` names whole, meaning each file's `state` reads `uploaded` and the tar is either one file or numbered pieces each holding as many bytes as a release file allows but the last, which holds fewer, as `Pack.held` reads it
+4. Reads the draft again and checks that it carries, for every tar a `Pack` names, exactly the files `data/packs/` holds, each file's `state` reading `uploaded` and its listed digest the SHA-256 of the file there, as `Shipment.differing` reads them, naming each file that differs
 5. Fetches `main` again and checks that it still heads the recorded commit, so the data were packed from the commit the tag is about to land on
 6. Publishes the draft as `🌊 Draft` left it, which writes the tag at whatever `main` heads, the commit the data were packed from
 7. Opens the next minor release's milestone (*`0.5`*), or the one `--next` names ahead of a major or a patch release (*`1.0` after `0.5`, `1.0.1` after `1.0`*), due a week after the released one, or on the date `--due` gives for a week with no release
@@ -47,8 +47,9 @@ It sends the due date at noon UTC, because GitHub keeps only a calendar date for
 1. Refuses a checkout holding an uncommitted change, or whose `HEAD` is another commit than the one `main` heads once `git fetch origin main` runs, since the tars must hold what that commit's fetches write
 2. Reads the draft through `Shipment` as the roll does, refusing a release that is already published
 3. Runs, once each and in the order of the packs, every command `Pack.fetch` names, meaning `mise run data:fetch:gauges`, `mise run data:fetch:geoid`, `mise run data:fetch:gnss --refresh`, `mise run data:fetch:swot --yes`, and `mise run data:fetch:swot l3 --yes`, each ending on `--refresh` under `gha:attach -- --refresh`, so every source is asked for what changed rather than packed as `data/` happens to hold it, and stops before packing where any of them exits nonzero, naming each that failed
-4. Runs `mise run data:pack`, which refuses before clearing or writing any tar where a gauge, the grid, NGL's table, or a SWOT file holds no file beyond its `manifest.json` and `revisions.json`, and otherwise clears `data/packs/` and writes every tar
-5. For each tar, deletes every file of it the draft carries, the tar itself and each numbered piece whatever its number, through `gh release delete-asset`, and then uploads the files the pack wrote for it through `gh release upload`, so a piece left past a shrinking piece count or by an upload cut short never survives beside the new set
+4. Runs `mise run data:pack`, which refuses before clearing or writing any tar where a gauge, the grid, NGL's table, or a SWOT file holds no file beyond its `manifest.json` and `revisions.json`, and otherwise writes again each tar whose record of what it was packed from reads otherwise or whose files are not whole, keeping every other tar as it stands, as Packing the Tars below sets out
+5. Reads the draft again through `Shipment`, since the read before the fetches is minutes old, refusing a release published meanwhile
+6. For each tar, keeps each file the draft carries whose `state` reads `uploaded` under the digest of the file of its name in `data/packs/`, printing a line for each, deletes through `gh release delete-asset` every other file of the tar the draft carries, meaning one listing another digest or none, one in another state, and one the pack holds under no such name, and then uploads through `gh release upload` the files the pack holds that the draft lacks, so a piece left past a shrinking piece count or by an upload cut short never survives beside the new set
 
 It records nothing beyond the tars, meaning no stamp asset, no label, no text in the body, and no change to the draft's target, which stays `main` as `🌊 Draft` sets it, so the release always slices off `main`'s latest commit. The roll's own run is the one record that ties the tars to a commit, because it reads `main`'s head before attach runs and again right before it publishes.
 
@@ -69,8 +70,8 @@ Every refusal stops the run before the write it guards and names the command to 
 | `mise run data:fetch:... failed` | `gha:attach` | *Read the failure line the fetch printed above it, such as a login to save again or a service to wait on* |
 | `mise run data:pack failed` | `gha:attach` | *Run the fetch each failure line names, since a directory holding no file would leave its tar partial* |
 | `mise run gha:attach failed` | `gha:roll` | *Read attach's own refusal above it* |
-| `X was published while the data were packed` | `gha:roll` | *Nothing beyond the rerun, which skips the data step and rolls the milestones over* |
-| `X lacks Y whole` | `gha:roll` | *Nothing beyond the rerun, whose attach deletes and uploads every tar again* |
+| `X was published while the data were packed` | `gha:roll`, `gha:attach` | *Nothing beyond the roll's rerun, which skips the data step and rolls the milestones over* |
+| `X and data/packs/ differ in Y` | `gha:roll` | *Nothing beyond the rerun, whose attach replaces each file that differs* |
 | `main moved from X to Y after the data were packed` | `gha:roll` | *Run `git pull --ff-only`, since a merge landed while the data were packed* |
 
 ### The One-Time Logins
@@ -87,7 +88,7 @@ NOAA's CO-OPS, the NERACOOS ERDDAP, PROJ's CDN, and NGL's server take no login.
 
 ### A Midweek Refresh
 
-`mise run --yes gha:attach` runs the data step alone, once the user approves it, from the same kind of checkout the roll needs. It replaces the draft's tars with what the sources hold that day and records nothing else, so a run ahead of release day surfaces a failing fetch or upload early, and the roll on release day runs it again in any case. Under `-- --refresh` every fetch seeds from no release and asks its source for every file again, which carries onto the draft a revision the fetches' own checks miss, as Revisions Between Releases below sets out.
+`mise run --yes gha:attach` runs the data step alone, once the user approves it, from the same kind of checkout the roll needs. It replaces each file of the draft's tars that differs from what the sources hold that day and records nothing else, so a run ahead of release day surfaces a failing fetch or upload early, and the roll on release day runs it again in any case. Under `-- --refresh` every fetch seeds from no release and asks its source for every file again, which carries onto the draft a revision the fetches' own checks miss, as Revisions Between Releases below sets out.
 
 ## The Release's Data
 
@@ -116,7 +117,7 @@ Each weekly release carries one Zstandard tar for each source the analysis or a 
 | *The SWOT samples table in `data/swot/samples/`* | Every SWOT fetch and every run reads a part's samples into the folder wherever its file is missing or records another digest of the part, so a seeded clone fills it, and the samples are the larger part of what `data/swot/` holds |
 | *`data/provided/`* | It holds the stakeholder's files, which reach a clone by hand rather than through a fetch and are not the project's to share onward |
 | *`data/runs/`* | It holds the record of each run, which `tidemark run` computes again from the inputs the tars carry |
-| *`data/packs/`* | It holds the tars themselves |
+| *`data/packs/`* | It holds the tars themselves, beside the record of what each was packed from |
 | *The station catalog, the pass schedule, and the example pass* | They ship with the package in git |
 
 ### The Reach
@@ -125,7 +126,7 @@ Each SWOT file keeps every pass within 50 km of a gauge, the default `reach_m` a
 
 ### The Credits
 
-Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, naming the source, how the fetch cut its files, who produced them, the citation of each entry in `docs/references.bib` citing what it holds, and each passage of the source's terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
+Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, naming the source, how the fetch cut its files, who produced them, the citation of each entry in `docs/references.bib` citing what it holds, with the acknowledgment its publisher's terms ask work using it to carry set beneath that citation wherever they ask one, and each passage of the source's terms a copy shared onward keeps, quoted beneath the address the terms sit at. No seed moves the file into `data/`.
 
 | **Tar** | **Terms Read At** | **Credited As** |
 |---|---|---|
@@ -139,8 +140,10 @@ Each tar opens on a `CREDITS.md` written from the `Credit` its source declares, 
 ### Packing the Tars
 
 - `tidemark pack` packs each file under its path below `data/`, in the order of those paths, with no time, owner, or group of its own and mode `0o644`, at zstd level 10 with long-distance matching over a 2^27-byte window, its frame closing on the checksum of its content, so the same files always pack into the same bytes and a seed detects a tar joined from two packs
-- A tar reaching the 2 GiB GitHub allows a [release file](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each filled to that size before the next opens, which is what lets `Pack.held` tell a whole set from one cut short
-- Before it writes any tar, `tidemark pack` removes every tar and piece an earlier pack left in `data/packs/`, so a piece past a shrinking count never reaches an upload
+- A tar reaching the 2 GiB GitHub allows a [release file](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each filled to that size before the next opens, which is what lets `Pack.held` tell a whole set in `data/packs/` from one cut short
+- Beside each tar, once the tar is whole, `tidemark pack` writes `Packed` from `tidemark.storage.releases` as the JSON file `Pack.packed` names (*`coops.json`*), holding the fingerprint of each record whose files the tar holds under its directory below `data/`, the text of the tar's `CREDITS.md`, the SHA-256 digest of `tidemark/storage/releases.py`, which writes every tar, and the zstd version `compression.zstd.zstd_version_info` reads
+- The next pack keeps a tar whose record reads the same and whose files `Pack.held` reads as whole, writes every other tar again, and removes every other file an earlier pack left in `data/packs/`, so a piece past a shrinking count never reaches an upload
+- A tar written again from files that did not change, as after an edit to that module's wording, holds the same bytes, so attach finds its digest on the draft already and keeps the file there
 
 ### Seeding a Clone
 

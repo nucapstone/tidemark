@@ -4,7 +4,7 @@ Each gauge records the water beneath it, one reading after another, and those re
 
 ## Readings and Flags
 
-Every reading pairs an instant with a water surface elevation, and the gauges read at steps of their own, the NOAA stations and the USGS gauges every six minutes, the Greenstream gauges every six or fifteen, the Brown University gauges about once a minute, and a Hohonu gauge anywhere from every half minute to every twelve minutes. One gauge's step can change partway through its series, so each reading carries its own instant rather than sitting on a fixed step.
+Every reading pairs an instant with a water surface elevation, and the gauges read at steps of their own, the NOAA stations[^coops2026] and the USGS gauges[^usgs1994] every six minutes, the Greenstream gauges every six or fifteen, the Brown University gauges about once a minute, and a Hohonu gauge anywhere from every half minute to every twelve minutes[^gmri2026]. One gauge's step can change partway through its series, so each reading carries its own instant rather than sitting on a fixed step.
 
 Beside each elevation sit the flags the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests set, one column for each test and an aggregate flag summarizing them. The gauge at Scarborough and the USGS gauges publish none, the NOAA stations publish their own in place of QARTOD's, and the Brown University gauge on Lindsey Brook publishes every flag but the flat line test's.
 
@@ -158,3 +158,9 @@ The verified monthly mean water levels NOAA's CO-OPS Data API gives for one NOAA
 | `time` | *The month's first instant, in UTC* |
 
 <!-- /tidemark-tables-series -->
+
+[^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.
+
+[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>.
+
+[^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>.

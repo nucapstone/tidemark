@@ -1,12 +1,13 @@
 #!/usr/bin/env -S uv run --exact --locked
-# MISE confirm     = "Delete the SHIPYARD variable and every shipyard- runner?"
-# MISE description = "Delete the SHIPYARD variable and every shipyard runner"
+# MISE confirm     = "Stop serving, then delete SHIPYARD and every shipyard- runner?"
+# MISE description = "Stop serving, then delete SHIPYARD and every shipyard runner"
 """
-Deletes the `SHIPYARD` repository variable and asks GitHub to remove every
-runner the repository registers under a name opening on `shipyard-`, as
-the `shipyard:retire` task, through `Shipyard` in `tidemark.repo.shipyard`,
-printing each runner GitHub removed and exiting 1 naming each it refused to
-remove, such as one still running a job.
+Uninstalls the login service `shipyard:install` registered from this
+checkout, then deletes the `SHIPYARD` repository variable and asks GitHub
+to remove every runner the repository registers under a name opening
+on `shipyard-`, as the `shipyard:retire` task, through `Shipyard` in
+`tidemark.repo.shipyard`, printing each runner GitHub removed and exiting 1
+naming each it refused to remove, such as one still running a job.
 """
 
 from tidemark.repo.shipyard import Shipyard

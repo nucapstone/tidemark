@@ -16,7 +16,7 @@ jobs:
   cut:
     name            : 🌊 Draft
     permissions     : { contents: write }
-    runs-on         : &ubuntu ubuntu-26.04
+    runs-on         : &runner ${{ vars.SHIPYARD == 'true' && 'shipyard' || 'ubuntu-26.04' }}
     timeout-minutes : &timeout 15
 
     outputs:
@@ -39,7 +39,7 @@ jobs:
     name            : ⚓ All Clear
     if              : always()
     needs           : cut
-    runs-on         : *ubuntu
+    runs-on         : *runner
     timeout-minutes : *timeout
 
     steps:

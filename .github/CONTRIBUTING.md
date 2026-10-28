@@ -188,17 +188,35 @@ The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a mer
 
 ### 🛳️ The Shipyard
 
-Every job of `🌊 CI` and `🌊 Site` runs on GitHub's `ubuntu-26.04` image until the repository variable `SHIPYARD` reads `true`, which an admin sets with `gh variable set SHIPYARD --body true`. From then on GitHub hands each of those jobs to a runner a developer's machine keeps waiting under the `shipyard` label, and bills no minutes for it. `🌊 Pages`, `🌊 Draft`, and `🌊 Warm` stay on GitHub's image, since the first two hold write tokens and the third fills GitHub's caches. While the variable reads `true`, a job waits in the queue until some machine serves one.
+Every job of every workflow runs on GitHub's `ubuntu-26.04` image until the repository variable `SHIPYARD` reads `true`, which an admin sets with `gh variable set SHIPYARD --body true`. From then on GitHub hands each job to a runner a teammate's machine mints for it under the `shipyard` label, and bills no minutes for it, so a pull request's checks, and a merge's site, release draft, and caches, all run there. `🌊 Pages`, `🌊 Draft`, and `🌊 Warm` route there as well, since each runs `main`'s own code and the token a single-use runner holds lasts only as long as its job. While the variable reads `true`, a job waits in the queue until some machine serves one.
+
+The one setup step is `mise run shipyard:install`, run once from the checkout kept on the machine rather than from a worktree due to be removed. It registers `shipyard:serve` from that checkout as the machine's login service, a launchd agent on macOS and a systemd user unit on Linux and WSL 2, which starts it now and with each session, restarts it a minute after it fails, and stops it with the session. Between jobs it only polls GitHub, holding the machine neither awake nor busy.
 
 | **Task** | **What It Does** |
 |---|---|
-| `mise run shipyard:serve` | *Keeps several [just-in-time runners](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) waiting on the machine at once until it is stopped, one for each job a push queues, or as many as `--runners` or `SHIPYARD_RUNNERS` names, each runner taking one job in a fresh [Podman](https://podman.io/) container of the image it builds on [GitHub's runner image](https://github.com/actions/runner/pkgs/container/actions-runner) with a C compiler, `xz`, and `zstd` added, a container that holds nothing of the machine's and that is removed once its job ends* |
-| `mise run shipyard:retire` | *Asks first, then deletes the `SHIPYARD` variable and every runner named `shipyard-` the repository still registers* |
+| `mise run shipyard:install` | *Installs the shipyard's own tools on macOS, checks the machine through `mise doctor project`, then registers `shipyard:serve` as the machine's login service, which starts it* |
+| `mise run shipyard:uninstall` | *Removes that login service, which stops the serve it started* |
+| `mise run shipyard:serve` | *Polls the repository every 15 seconds and mints a [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) for each job queued for the shipyard, as many at once as one push queues jobs, or as `--runners` or `SHIPYARD_RUNNERS` names, each taking its job in a fresh [Podman](https://podman.io/) container of the image it builds on [GitHub's runner image](https://github.com/actions/runner/pkgs/container/actions-runner) with a C compiler, `gh`, `xz`, and `zstd` added, a container that holds nothing of the machine's and that is removed once its job ends* |
+| `mise run shipyard:retire` | *Asks first, then removes the login service, deletes the `SHIPYARD` variable, and deletes every runner named `shipyard-` the repository still registers* |
 
-- On macOS, run `mise install --include-task-tools` once, which installs Podman beside the `gvproxy` and `vfkit` helpers its `applehv` provider runs, each at the version and checksum `.mise/mise.lock` records. `shipyard:serve` then creates a podman machine named `shipyard` holding every CPU of the Mac's but two and half its memory, which bound every job together, and sharing no folder with the Mac, where Podman's default shares `/Users`, `/private`, and `/var/folders`. It sets a machine an earlier serve left at another size to that shape through `podman machine set`, and stops the machine on exit
-- On Linux and WSL 2, the distro's own Podman engine runs the containers inside a pod named `shipyard`, which holds them together to every CPU of the host's but two and half its memory, and `mise doctor project` checks what it needs through `shipyard:engine`, `shipyard:cpuset`, `shipyard:inhibit`, and `shipyard:wsl`, each hinting the command that sets it up, which `shipyard:serve` requires to pass before it mints a runner
-- `shipyard:serve` keeps the machine awake while it serves, through `caffeinate` on macOS and `systemd-inhibit` on Linux, which on WSL 2 holds the distro alone while Windows' own power settings govern the host. It stops a container still running once its job outlives the jobs' `timeout-minutes`, and mints no runner while the repository reads as public, since a pull request from a fork brings its own workflow. It also reads `SHIPYARD` before every mint and stops, naming the command that sets it, wherever the variable no longer reads `true`
-- Run `mise run shipyard:retire` before the repository turns public, so the repository registers no self-hosted runner a fork's pull request could reach, and a machine still serving then mints no runner, since `SHIPYARD` no longer reads `true` at its next mint
+`shipyard:serve` cleans up and recovers on its own, so a running machine needs no tending:
+
+- Ctrl-C, `SIGTERM`, and `SIGHUP`, as a closed terminal, a logout, and `shipyard:uninstall` send, each stop every container it started and remove every runner it minted before it closes the podman machine
+- Each poll removes every offline, idle runner named `shipyard-` that the poll before also listed, whichever machine minted it, so a serve that ended without its cleanup, as on a crash or a power loss, leaves nothing registered for long, while a runner another machine has just minted, which lists as offline until its container connects, is left alone
+- A poll that finds fewer jobs queued than runners waiting, as where another machine took one, removes each runner past the queue, so no runner waits while nothing is queued
+- A container that ends before finishing its job has its runner removed, and the next poll mints again for the job while it still queues
+- A podman machine stopped by sleep or by hand is started again before the next mint
+- A GitHub call cut off or rate limited is tried again after a wait drawn at random from a window that opens at 15 seconds and doubles up to five minutes
+- A runner that loses its connection to GitHub is left to reconnect, as the runner does itself
+- A second `shipyard:serve` on a machine already serving refuses to start, so a serve started by hand never stops the login service's podman machine
+
+How each platform serves:
+
+- On macOS, `shipyard:serve` creates a podman machine named `shipyard` from the `podman`, `gvproxy`, and `vfkit` that `.mise/mise.lock` records, holding every CPU of the Mac's but two and half its memory, which bound every job together, and sharing no folder with the Mac, where Podman's default shares `/Users`, `/private`, and `/var/folders`. It sets a machine an earlier serve left at another size to that shape through `podman machine set`, starts it only once a job routed to the shipyard queues, and stops it once no such job is queued or running
+- On Linux and WSL 2, the distro's own Podman engine runs the containers inside a pod named `shipyard`, which holds them together to every CPU of the host's but two and half its memory, and `mise doctor project` checks what it needs through `shipyard:engine`, `shipyard:cpuset`, `shipyard:inhibit`, and `shipyard:wsl`, each hinting the command that sets it up, which `shipyard:install` and `shipyard:serve` require to pass. The login service is a systemd user unit, so WSL 2 needs systemd turned on, which its `[boot]` setting `systemd=true` in `/etc/wsl.conf` does
+- Each container's `PYTEST_XDIST_AUTO_NUM_WORKERS`, `VITEST_MAX_WORKERS`, and `PYTHON_CPU_COUNT` read the shipyard's CPUs divided among the containers running once it starts, and one at the least, so jobs running together share the CPUs rather than each claiming all of them
+- `shipyard:serve` holds the machine awake while a runner runs, through `caffeinate` on macOS and `systemd-inhibit` on Linux, which on WSL 2 holds the distro alone while Windows' own power settings govern the host. It stops a container still running once its job outlives the jobs' `timeout-minutes`, and stops serving once the repository reads as public, since a pull request from a fork brings its own workflow. It also mints nothing while `SHIPYARD` reads other than `true`, naming the command that sets it
+- Run `mise run shipyard:retire` before the repository turns public, so the repository registers no self-hosted runner a fork's pull request could reach, and every other machine still serving stops at its next poll once the repository reads as public
 - `mise lift` names the runner image behind once GitHub publishes a newer runner, since GitHub stops sending jobs to a runner more than 30 days behind a release
 
 ---
@@ -303,7 +321,7 @@ The citation takes each part from the study's BibTeX entry:
 | Authors | `Surname` for one author, `Surname & Surname` for two, or `Surname et al.` for three or more |
 | Year | The year, followed by a period |
 | Title | Title case inside double quotes, followed by a period, unless the title ends in its own question mark or exclamation mark |
-| Journal | Italics, with `Volume(Issue): Pages` or the article number, leaving out `(Issue)` where the entry has no `number`, and writing a range of pages or of issues with an en dash (*`393–402` for the entry's `393--402`*), because GitHub and the published site both show two hyphens as they are |
+| Journal | Italics, with `Volume(Issue): Pages` or the article number, leaving out `(Issue)` where the entry has no `number` and `: Pages` where the journal numbers neither, and writing a range of pages or of issues with an en dash (*`393–402` for the entry's `393--402`*), because GitHub and the published site both show two hyphens as they are |
 | Link | The DOI inside angle brackets, `<https://doi.org/…>`, which GitHub and the published site both turn into a link, as each does for a bare URL |
 
 A study is added to `docs/references.bib` only after someone on the team has read it in full and found that it can guide the method:
@@ -312,7 +330,7 @@ A study is added to `docs/references.bib` only after someone on the team has rea
 2. Save the entry in its alphabetical place under the key `<surname><year>`, built from the first author's surname in lowercase letters with accents, spaces, and punctuation removed (*`gomezenri2026` for Gómez-Enri*). A second study by the same first author in the same year adds a `b` to its key, and the key already in the file stays as it is, since issues, pull requests, and pages already cite it.
 3. Keep only the `author`, `title`, `journal`, `year`, `volume`, `number`, `pages`, and `doi` fields, written the way the entries already there write them.
 4. Write the title in title case, since Crossref returns some titles in sentence case.
-5. Take the page range or article number from the paper itself, since Crossref leaves `pages` out for some journals and gives the article's page count instead of its number for others.
+5. Take the page range or article number from the paper itself, where the journal numbers one, since Crossref leaves `pages` out for some journals and gives the article's page count instead of its number for others.
 6. Add an `annote` explaining what the study did, how similar it is to *Tidemark*, and how much it can guide our method.
 7. Add a `priority` marking how strongly the study should shape the method, using the three values the JabRef reference manager defines for that field, `prio1` for high, `prio2` for medium, and `prio3` for low.
 
@@ -323,7 +341,7 @@ A table, a drawing, or a chart showing data a product supplies cites that produc
 ```markdown
 The map below sets every gauge the catalog keeps on a coast cut from the provinces' boundary file Statistics Canada publishes[^statcan2021].
 
-[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>. Adapted from Statistics Canada, Provinces/Territories, Cartographic Boundary File, 2021 Census, January 1, 2021. This does not constitute an endorsement by Statistics Canada of this product.
+[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>.
 ```
 
 The citation takes each part from the product's entry:
@@ -336,14 +354,13 @@ The citation takes each part from the product's entry:
 | Version | `Version 3.` where the entry holds a `version` |
 | Publisher | Italics, followed by a period, where the entry holds a `publisher`, the one who publishes a product someone else produces |
 | Link | The DOI, or else the `url`, inside angle brackets as a study's DOI and followed by a period |
-| Notice | The `addendum`, closing the citation, where the entry holds one |
 
 A product is added once a page shows its data:
 
 1. Read the citation of a product carrying a DOI from the resolver as CSL-JSON with `curl -sL -H "Accept: application/vnd.citationstyles.csl+json" https://doi.org/<doi>`, since its BibTeX comes back as `@misc` and drops the version, and take each other product's from the publisher's own page.
 2. Save the entry in its alphabetical place under the key `<name><year>`, built from the first producer's short name (*`statcan2021`, `aviso2024`*).
-3. Keep only the `author`, `title`, `version`, `publisher`, and `year` fields, beside the `doi`, or else the `url` the project reads the product from. Write each producer in a second pair of braces, so its name reads whole (*`{{U.S. Census Bureau}}`*).
-4. Add an `addendum` holding the notice the publisher's license requires, word for word and naming any change the project makes to the data, and none where the terms word no notice, since the citation then carries what the publisher's template sets out.
+3. Keep only the `author`, `title`, `version`, `publisher`, and `year` fields, beside the `doi`, or else the `url` the project reads the product from, or the publisher's own page for it where the project reads it from more than one address or reads none of it. Write each producer in a second pair of braces, so its name reads whole (*`{{U.S. Census Bureau}}`*).
+4. Add an `addendum` holding the acknowledgment the publisher's terms ask work using the product to carry, word for word and naming any change the project makes to the data, and none where the terms ask for none, since the citation then carries what the publisher's template sets out. The definition leaves it out, and `mise run docs:render` writes it once on the site, into **[Credits](https://tidemark.fyi/data/#credits)** on the Data overview, whereas the `CREDITS.md` of each release tar holding the product's data sets it beneath the citation.
 5. Add a `shorthand`, the producer and the publisher as a caption shows them (*`AVISO/DUACS, CNES`*).
 6. Add an `annote` saying what the project reads from the product.
 
