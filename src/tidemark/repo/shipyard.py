@@ -132,6 +132,35 @@ class Holder(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The id of the serve's own process, which `shipyard:stop` signals.
     """
 
+    @property
+    def standing(self) -> bool:
+        """
+        Tells whether git still reads `checkout` as a checkout, which it
+        stops doing once the worktree there is removed.
+        """
+        return not run(
+            ["git", "-C", str(self.checkout), "rev-parse", "--git-dir"],
+            capture_output = True
+        ).returncode
+
+    @classmethod
+    def read(cls) -> Self:
+        """
+        Reads the serve this process runs, from the working directory.
+
+        Raises:
+            Unready: Where git reads no checkout there, as once the worktree
+                     the serve runs from is removed.
+        """
+        # Path.cwd() raises FileNotFoundError once the working directory is removed
+        with suppress(FileNotFoundError):
+            if (holder := cls(checkout=Path.cwd(), pid=getpid())).standing:
+                return holder
+        raise Unready(
+            "Git reads no checkout where this shipyard:serve runs, as once its "
+            "worktree is removed, so it stops."
+        )
+
 
 class Image(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
@@ -846,11 +875,14 @@ class Berth(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return self.folder / "shipyard.pushed"
 
     @property
-    def recorded(self) -> Holder:
+    def recorded(self) -> Holder | None:
         """
-        Reads the serve the lock file records, the last to have held it.
+        Reads the serve the lock file records, the last to have held it, or
+        nothing where it records none, as once `stopped` has held the lock.
         """
-        return Holder.model_validate_json(self.lock.read_bytes())
+        if recorded := self.lock.read_bytes():
+            return Holder.model_validate_json(recorded)
+        return None
 
     @property
     def tags(self) -> Path:
@@ -864,12 +896,16 @@ class Berth(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         Holds the lock for as long as the block runs, which the system
         releases however the process ends, trying again each second for up
-        to `wait` while another serve holds it, and records the serve's own
-        process beside the working directory it serves from.
+        to `wait` while another serve or `stopped` holds it, and records
+        the serve's own process beside the checkout it serves from, as
+        `Holder.read` reads them.
 
         Raises:
-            Unready: Where another serve still holds it once `wait` has
-                     passed, naming the checkout that serve runs from.
+            Unready: Where another serve or `stopped` still holds it once
+                     `wait` has passed, naming the checkout that serve runs
+                     from, or where git reads no checkout at the working
+                     directory, letting the lock go with its record as it
+                     was.
         """
         with self.opened() as locked:
             try:
@@ -882,11 +918,15 @@ class Berth(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
             except BlockingIOError:
                 raise Unready(
                     "Another shipyard:serve already serves on this machine, from "
-                    f"{self.recorded.checkout}."
+                    f"{serving.checkout}."
+                    if (serving := self.recorded) else
+                    "shipyard:stop holds the lock on this machine until the command "
+                    "it runs ends."
                 ) from None
 
+            holder = Holder.read()  # prose: ignore[inlinable-bindings]
             locked.truncate(0)
-            locked.write(Holder(checkout=Path.cwd(), pid=getpid()).model_dump_json())
+            locked.write(holder.model_dump_json())
             locked.flush()
             yield
 
@@ -919,28 +959,39 @@ class Berth(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         with self.lock.open("a", encoding="utf-8") as locked:
             yield locked
 
-    def stop(self) -> Holder | None:
+    @contextmanager
+    def stopped(self) -> Iterator[Holder | None]:
         """
-        Asks the serve holding the lock to drain by `SIGUSR1`, which only a
-        serve holding it is sent, then waits for that serve to let the lock
-        go once its last step, stopping the engine, has run.
+        Holds the lock for as long as the block runs, which the system
+        releases however the process ends, taking it at once where no
+        serve holds it, and otherwise asking the serve holding it to drain
+        by `SIGUSR1`, which only a serve holding it is sent, then waiting
+        for that serve to let the lock go once its last step, stopping the
+        engine, has run. It leaves the lock file recording no serve, so a
+        serve waiting for the lock takes it only once the block ends.
 
-        Returns:
+        Yields:
             The serve it drained, or nothing where no serve held the lock.
         """
-        if (holder := self.holder()) is None:
-            return None
+        with self.opened() as locked:
+            try:
+                flock(locked, LOCK_EX | LOCK_NB)
+            except BlockingIOError:
+                if drained := self.recorded:
+                    print(
+                        f"Draining shipyard:serve from {drained.checkout}, which "
+                        "takes no new job and exits once its runners finish the "
+                        "jobs they run.",
+                        flush = True
+                    )
+                    with suppress(ProcessLookupError):
+                        kill(drained.pid, SIGUSR1)
+                flock(locked, LOCK_EX)
+            else:
+                drained = None
 
-        print(
-            f"Draining shipyard:serve from {holder.checkout}, which takes no new "
-            "job and exits once its runners finish the jobs they run.",
-            flush = True
-        )
-        with suppress(ProcessLookupError):
-            kill(holder.pid, SIGUSR1)
-        with self.opened() as waiting:
-            flock(waiting, LOCK_EX)
-        return holder
+            locked.truncate(0)
+            yield drained
 
     def tag(self) -> str:
         """
@@ -982,8 +1033,14 @@ class Survey(BaseModel, extra="forbid", frozen=True):
         variable `Shipyard.variable`, every runner the repository registers,
         then every job routed to the shipyard where the variable reads
         `true`, so a job a runner takes between the two listings lists as
-        running rather than as queued beside a runner already busy with it.
+        running rather than as queued beside a runner already busy with it,
+        once `Holder.read` finds git still reading the checkout the serve
+        runs from.
+
+        Raises:
+            Unready: Where git reads no checkout at the working directory.
         """
+        Holder.read()
         if Shipyard.public():
             return cls(public=True)
 
@@ -1237,24 +1294,24 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
     def retire(cls) -> tuple[list[str], list[str]]:
         """
         Turns the pre-push hook off and removes the login service an earlier
-        install registered, drains the serve the machine runs, deletes the
-        repository variable `variable` where the repository sets it, then
-        asks GitHub to remove every runner it registers under a name opening
-        on the label.
+        install registered, drains the serve the machine runs, then, holding
+        the machine's lock so no serve takes it meanwhile, deletes the
+        repository variable `variable` where the repository sets it and asks
+        GitHub to remove every runner it registers under a name opening on
+        the label.
 
         Returns:
             The name of each runner GitHub removed, beside the name of each
             it refused to, such as a runner still running a job.
         """
         cls.uninstall()
-        Berth().stop()
-        if cls.variable in cls.variables():
-            GhCall.of("variable", "delete", cls.variable).call()
-
         removed, refused = [], []
-        for runner in Runner.listed():
-            if runner.ours:
-                (removed if runner.delete() else refused).append(runner.name)
+        with Berth().stopped():
+            if cls.variable in cls.variables():
+                GhCall.of("variable", "delete", cls.variable).call()
+            for runner in Runner.listed():
+                if runner.ours:
+                    (removed if runner.delete() else refused).append(runner.name)
 
         return removed, refused
 
@@ -1275,11 +1332,13 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
         """
         Serves the jobs routed to the shipyard from the host until the
         task is stopped by `SIGINT`, `SIGTERM`, or `SIGHUP`, drained by
-        `SIGUSR1`, idle for `window`, or the repository reads as public,
-        once the host carries every command it starts containers through,
-        passes the shipyard's doctor checks, and holds the machine's lock,
-        waiting up to `handover` for another serve to let it go where `wait`
-        is set, as for a serve the pre-push hook starts.
+        `SIGUSR1`, idle for `window`, or the repository reads as public, or
+        until git no longer reads the checkout it serves from, as once that
+        worktree is removed, once the host carries every command it starts
+        containers through, passes the shipyard's doctor checks, and holds
+        the machine's lock, waiting up to `handover` for another serve to
+        let it go where `wait` is set, as for a serve the pre-push hook
+        starts.
         """
         self.host.require()
         self.check()
@@ -1290,17 +1349,42 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
             run_loop(Fleet(shipyard=self).keep())
 
     @classmethod
+    def spawn(cls, checkout: Path):
+        """
+        Starts `shipyard:serve -- --wait` from `checkout` in a session
+        of its own, to which a closed terminal sends no `SIGHUP`, writing
+        to `log` there, without the variables git sets for the repository
+        a hook runs in, which `git rev-parse --local-env-vars` lists, as
+        `githooks(5)` advises.
+        """
+        local = run(
+            ["git", "rev-parse", "--local-env-vars"],
+            capture_output = True,
+            encoding       = "utf-8"
+        ).stdout.split()
+        (checkout / cls.log).parent.mkdir(exist_ok=True, parents=True)
+        with (checkout / cls.log).open("a", encoding="utf-8") as log:
+            Popen(
+                ["mise", "run", Image.task, "--", "--wait"],
+                cwd = checkout,
+                env = {
+                    name: value for name, value in environ.items() if name not in local
+                },
+                start_new_session = True,
+                stderr            = STDOUT,
+                stdin             = DEVNULL,
+                stdout            = log
+            )
+
+    @classmethod
     def start(cls) -> str:
         """
-        Starts `shipyard:serve` from the working directory in a session of
-        its own, to which a closed terminal sends no `SIGHUP`, writing to
-        `log`, where the variable `variable` reads `true` and the repository
-        is private, as the pre-push hook runs it. It first touches the
-        marker that holds a serve already running off its idle exit, and
-        the serve it starts waits for the lock, so a serve exiting idle as
-        the push lands leaves a serve behind it. The serve runs without the
-        variables git sets for the repository a hook runs in, which `git
-        rev-parse --local-env-vars` lists, as `githooks(5)` advises.
+        Starts `shipyard:serve` from the working directory through `spawn`,
+        where the variable `variable` reads `true` and the repository is
+        private, as the pre-push hook runs it. It first touches the marker
+        that holds a serve already running off its idle exit, and the serve
+        it starts waits for the lock, so a serve exiting idle as the push
+        lands leaves a serve behind it.
 
         Returns:
             The line the hook prints, saying whether it started a serve or
@@ -1321,30 +1405,46 @@ class Shipyard(BaseModel, extra="forbid", frozen=True):
         berth = Berth()
         berth.mark()
         holder = berth.holder()
-        local  = run(
-            ["git", "rev-parse", "--local-env-vars"],
-            capture_output = True,
-            encoding       = "utf-8"
-        ).stdout.split()
-        cls.log.parent.mkdir(exist_ok=True, parents=True)
-        with cls.log.open("a", encoding="utf-8") as log:
-            Popen(
-                ["mise", "run", Image.task, "--", "--wait"],
-                env = {
-                    name: value for name, value in environ.items() if name not in local
-                },
-                start_new_session = True,
-                stderr            = STDOUT,
-                stdin             = DEVNULL,
-                stdout            = log
-            )
-
+        cls.spawn(Path.cwd())
         if holder:
             return (
                 f"shipyard:serve already serves from {holder.checkout}, and the serve "
                 "this push started takes over should it exit."
             )
         return f"The push started shipyard:serve, which writes to {cls.log}."
+
+    @classmethod
+    def stop(cls, command: list[str]) -> int:
+        """
+        Drains the machine's serve, then runs `command` while it holds the
+        machine's lock, as `shipyard:stop` does, so no serve takes the lock
+        until `command` ends, and starts the drained serve again through
+        `spawn` from the checkout it ran from where git still reads that
+        checkout once `command` ends, as where `command` removed another
+        worktree.
+
+        Returns:
+            The status `command` exits with, or 0 where none is given.
+        """
+        with Berth().stopped() as drained:
+            if drained:
+                print(
+                    f"shipyard:serve from {drained.checkout} has drained and exited.",
+                    flush = True
+                )
+            else:
+                print("No shipyard:serve serves on this machine.", flush=True)
+            if not command:
+                return 0
+
+            status = run(command).returncode  # prose: ignore[inlinable-bindings]
+            if drained and drained.standing:
+                cls.spawn(drained.checkout)
+                print(
+                    f"Started shipyard:serve again from {drained.checkout}, which "
+                    f"writes to {cls.log} there."
+                )
+            return status
 
     @classmethod
     def switched(cls) -> bool:

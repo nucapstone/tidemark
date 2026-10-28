@@ -15,8 +15,9 @@ a `SIGINT`, `SIGTERM`, or `SIGHUP` stops it. It exits 0 once the repository
 reads as public, once `shipyard:stop` has drained it, or once it has had
 nothing of its own to serve for 30 minutes, and exits 1 naming what the
 machine lacks where it is not ready to serve, another serve still serves on
-it, after the wait `--wait` sets where it is given, or `--runners` names no
-count of runners.
+it, after the wait `--wait` sets where it is given, git no longer reads the
+checkout it serves from, or `--runners` names no count of runners, whether
+the refusal arrives alone or inside the group the serve's task group raises.
 """
 
 from os       import environ
@@ -29,5 +30,5 @@ if __name__ == "__main__":
 
     try:
         Shipyard.read().serve(wait="usage_wait" in environ)
-    except (Unready, ValidationError) as refused:
-        raise SystemExit(str(refused)) from None
+    except* (Unready, ValidationError) as refused:
+        raise SystemExit("\n".join(map(str, refused.exceptions))) from None

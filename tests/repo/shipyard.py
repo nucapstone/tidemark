@@ -5,23 +5,25 @@ it takes, how many runners it runs at once, and each container's share of
 its CPUs, the name and the tag it gives each runner it mints, the image it
 builds and tags by the pinned digest, the container it starts each runner
 in, the doctor checks and the commands it requires before serving, the
-repository it reads on each poll, the jobs it takes at once and the ones it
-takes once they have waited, the idle and leftover runners it removes, how
-it recovers from a container, an engine, and GitHub failing, how every stop
-removes what it started, the drain and the idle exit that end a serve, the
-lock, the marker, and the tag every serve of the user's shares, the start
-the pre-push hook makes, the podman machine and the pod it opens, reuses,
-and starts again, the hook it turns on and off in place of the login service
-it removes, and the runners and the switch it retires, with every command it
-runs answered by `pytest-subprocess` or the step it takes recorded in place.
+repository it reads on each poll, the jobs it takes at once and the ones
+it takes once they have waited, the idle and leftover runners it removes,
+how it recovers from a container, an engine, and GitHub failing, how every
+stop removes what it started, the drain, the idle exit, and the exit from a
+checkout git no longer reads that end a serve, the lock, the marker, and the
+tag every serve of the user's shares, the stop that holds the lock through
+its command and starts the drained serve again, the start the pre-push hook
+makes, the podman machine and the pod it opens, reuses, and starts again,
+the hook it turns on and off in place of the login service it removes, and
+the runners and the switch it retires, with every command it runs answered
+by `pytest-subprocess` or the step it takes recorded in place.
 """
 
 from asyncio           import CancelledError, Event, TaskGroup, create_task, run, sleep, to_thread
 from collections       import deque
-from collections.abc   import Awaitable, Callable
+from collections.abc   import Awaitable, Callable, Iterator
 from common.hooks      import MISE, ROOT
 from common.tasks      import Lister, TreeWriter
-from contextlib        import AbstractContextManager, ExitStack, nullcontext, suppress
+from contextlib        import AbstractContextManager, ExitStack, contextmanager, nullcontext, suppress
 from datetime          import UTC, datetime, timedelta
 from functools         import partial
 from json              import dumps, loads
@@ -33,7 +35,7 @@ from pytest_subprocess import FakeProcess
 from pytest_subprocess.process_dispatcher import ProcessDispatcher
 from re         import fullmatch
 from signal     import SIGHUP, SIGINT, SIGTERM, SIGUSR1, Signals
-from subprocess import CalledProcessError, DEVNULL, STDOUT
+from subprocess import CalledProcessError, DEVNULL, STDOUT, check_call
 from task_io    import GhCall
 from tenacity   import AsyncRetrying
 from threading  import Event as ThreadEvent, Thread
@@ -71,6 +73,7 @@ QUEUED = WorkflowJob(
     labels = ["shipyard"],
     status = "queued"
 )
+REMOVAL = ["git", "-C", "/bare", "worktree", "remove", "../worktrees/12-gone"]
 RESHAPE = ["--cpus=4", "--memory=8192"]
 START   = ["podman", "machine", "start", PodmanMachine.name]
 RUNNER  = Runner(config="encoded", id=1, name=f"{PREFIX}1")
@@ -150,6 +153,42 @@ def found(monkeypatch: MonkeyPatch):
     with a path under a folder named for that command.
     """
     monkeypatch.setattr(shipyard, "which", lambda command: f"/opt/{command}/{command}")
+
+
+@fixture
+def checked(fp: FakeProcess) -> Callable[..., list[str]]:
+    """
+    Answers git's read of the working directory as a checkout.
+
+    Returns:
+        A function answering that git reads the working directory as a
+        checkout, or as none where `status` is nonzero, and returning the
+        command git is asked.
+    """
+
+    def answer(status: int = 0) -> list[str]:
+        """
+        Registers the answer.
+        """
+        command = ["git", "-C", str(Path.cwd()), "rev-parse", "--git-dir"]
+        fp.register(command, returncode=status)
+        return command
+
+    return answer
+
+
+@fixture
+def checkout(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Enters `tmp_path` as a checkout git reads, as the checkout a serve runs
+    from.
+
+    Returns:
+        The checkout.
+    """
+    check_call(["git", "init", "--quiet"], cwd=tmp_path)
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
 
 
 @fixture
@@ -266,6 +305,7 @@ async def holding(self: Fleet, runner: Runner, together: int):
     ]
 )
 def test_a_poll_reads_no_job_while_the_repository_is_public_or_the_switch_off(
+    checked    : Callable[..., list[str]],
     fp         : FakeProcess,
     held       : str,
     listed     : Lister,
@@ -281,18 +321,20 @@ def test_a_poll_reads_no_job_while_the_repository_is_public_or_the_switch_off(
     `true`, so a machine still serving once `shipyard:retire` deletes the
     variable mints nothing.
     """
+    command = checked()  # prose: ignore[inlinable-bindings]
     switch(held=held, visibility=visibility)
     listed("actions/runners", page(RUNNER.name))
 
-    assert (Survey.read(), list(fp.calls)) == (survey, read)
+    assert (Survey.read(), list(fp.calls)) == (survey, [command, *read])
 
 
 @mark.parametrize("value", [param("true", id="true"), param("TRUE", id="in capitals")])
 def test_a_poll_reads_every_job_routed_to_the_shipyard_in_each_active_run(
-    fp     : FakeProcess,
-    listed : Lister,
-    switch : Callable[..., None],
-    value  : str
+    checked : Callable[..., list[str]],
+    fp      : FakeProcess,
+    listed  : Lister,
+    switch  : Callable[..., None],
+    value   : str
 ):
     """
     Asserts that a poll finding the switch `true`, whatever its case as
@@ -301,6 +343,7 @@ def test_a_poll_reads_every_job_routed_to_the_shipyard_in_each_active_run(
     shipyard that has yet to complete beside its id, the runner that took
     it, and the login that started its run, and counts those still queued.
     """
+    checked()
     switch(held=variables(SHIPYARD=value))
     listed(
         "actions/runs?status=queued&per_page=100",
@@ -338,7 +381,7 @@ def test_a_poll_reads_every_job_routed_to_the_shipyard_in_each_active_run(
 
     survey = Survey.read()
 
-    assert (survey.jobs, survey.queued, list(fp.calls)[2]) == (
+    assert (survey.jobs, survey.queued, list(fp.calls)[3]) == (
         [
             QUEUED,
             WorkflowJob(
@@ -351,6 +394,14 @@ def test_a_poll_reads_every_job_routed_to_the_shipyard_in_each_active_run(
         ],
         2, LISTING
     )
+
+
+async def inline[R](call: Callable[..., R], *arguments: object) -> R:
+    """
+    Runs `call` on the event loop's own thread, in place of
+    `asyncio.to_thread`, so each step lands in the order the serve takes it.
+    """
+    return call(*arguments)
 
 
 @mark.usefixtures("found")
@@ -502,14 +553,6 @@ def test_each_container_takes_its_share_of_the_cpus(
     ]
 
 
-async def inline[R](call: Callable[..., R], *arguments: object) -> R:
-    """
-    Runs `call` on the event loop's own thread, in place of
-    `asyncio.to_thread`, so each step lands in the order the serve takes it.
-    """
-    return call(*arguments)
-
-
 def moored(berth: Berth):
     """
     Records a serve from the checkout `/elsewhere` in the lock file of
@@ -547,6 +590,25 @@ def surveyed(queued: int = 0, *runners: Runner, **fields) -> Survey:
             "switched" : True
         }
         | fields
+    )
+
+
+def test_a_berth_reads_no_holder_until_a_serve_holds_its_lock(
+    checkout    : Path,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that the lock under the home directory reads no holder while no
+    serve holds it, the serve holding it while it does, and none once that
+    serve lets it go, whatever folder the reader runs in.
+    """
+    assert Berth().holder() is None
+    with Berth().held(timedelta(0)):
+        monkeypatch.chdir(Path.home())
+        assert Berth().holder() == Holder(checkout=checkout, pid=getpid())
+    assert (Berth().holder(), Berth().lock.parent) == (
+        None,
+        Path.home() / ".local/state/tidemark"
     )
 
 
@@ -638,27 +700,6 @@ def harbor(monkeypatch: MonkeyPatch) -> Callable[..., list[str]]:
     return serve
 
 
-def test_a_berth_reads_no_holder_until_a_serve_holds_its_lock(
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
-):
-    """
-    Asserts that the lock under the home directory reads no holder while no
-    serve holds it, the serve holding it while it does, and none once that
-    serve lets it go, whatever folder the reader runs in.
-    """
-    monkeypatch.chdir(tmp_path)
-
-    assert Berth().holder() is None
-    with Berth().held(timedelta(0)):
-        monkeypatch.chdir(Path.home())
-        assert Berth().holder() == Holder(checkout=tmp_path, pid=getpid())
-    assert (Berth().holder(), Berth().lock.parent) == (
-        None,
-        Path.home() / ".local/state/tidemark"
-    )
-
-
 def test_a_container_is_stopped_once_the_task_stops(spawned: FakeProcess):
     """
     Asserts that a container still waiting for a job once the task stops is
@@ -679,6 +720,20 @@ def test_a_container_is_stopped_once_the_task_stops(spawned: FakeProcess):
     with raises(CancelledError):
         run(stopped())
     assert spawned.call_count(STOP) == 1
+
+
+def test_a_drain_asked_again_keeps_its_start(capsys: CaptureFixture):
+    """
+    Asserts that a drain asked for again, as `shipyard:stop` run twice asks,
+    keeps the instant the first began, from which the timeout counts, and
+    prints nothing more.
+    """
+    began   = datetime(2026, 10, 28, 12, tzinfo=UTC)
+    serving = fleet(draining=began)
+
+    serving.drain()
+
+    assert (serving.draining, capsys.readouterr().out) == (began, "")
 
 
 async def working(self: Fleet, runner: Runner, together: int):
@@ -784,20 +839,6 @@ def test_serving_removes_each_idle_runner_beyond_the_jobs_queued(
     assert harbor(surveyed(2), surveyed(1), job=job, refusing=refusing) == steps
 
 
-def test_a_drain_asked_again_keeps_its_start(capsys: CaptureFixture):
-    """
-    Asserts that a drain asked for again, as `shipyard:stop` run twice asks,
-    keeps the instant the first began, from which the timeout counts, and
-    prints nothing more.
-    """
-    began   = datetime(2026, 10, 28, 12, tzinfo=UTC)
-    serving = fleet(draining=began)
-
-    serving.drain()
-
-    assert (serving.draining, capsys.readouterr().out) == (began, "")
-
-
 def test_a_failed_runner_ends_only_its_own_job(
     capsys : CaptureFixture,
     harbor : Callable[..., list[str]]
@@ -819,6 +860,22 @@ def test_a_failed_runner_ends_only_its_own_job(
         "mint 2", "take 2 with 1", "delete 2", "close"
     ]
     assert f"{PREFIX}1: podman" in capsys.readouterr().out
+
+
+def test_a_job_keeps_the_instant_the_serve_first_saw_it_queued():
+    """
+    Asserts that each poll keeps the instant the serve first saw a job
+    queued and forgets a job no longer queued, so another user's job seen
+    the grace period ago is taken now.
+    """
+    seen     = datetime.now(UTC) - Shipyard.grace
+    teammate = QUEUED.model_copy(update={"actor": "kaylee", "id": 2})
+    survey   = surveyed(0, jobs=[teammate])
+    serving  = fleet(sighted={2: seen, 3: seen})
+
+    serving.sight(survey)
+
+    assert (serving.sighted, serving.taking(survey)) == ({2: seen}, [teammate])
 
 
 @mark.parametrize(
@@ -859,20 +916,24 @@ def test_every_stop_removes_each_runner_and_container_before_the_engine_closes(
     ]
 
 
-def test_a_job_keeps_the_instant_the_serve_first_saw_it_queued():
+def test_a_poll_the_machine_is_unready_for_ends_the_serve(monkeypatch: MonkeyPatch):
     """
-    Asserts that each poll keeps the instant the serve first saw a job
-    queued and forgets a job no longer queued, so another user's job seen
-    the grace period ago is taken now.
+    Asserts that a poll refused because the machine is not ready to serve,
+    as where the podman machine shares a folder of the Mac's, ends the serve
+    naming why rather than trying the poll again.
     """
-    seen     = datetime.now(UTC) - Shipyard.grace
-    teammate = QUEUED.model_copy(update={"actor": "kaylee", "id": 2})
-    survey   = surveyed(0, jobs=[teammate])
-    serving  = fleet(sighted={2: seen, 3: seen})
 
-    serving.sight(survey)
+    def read(cls: type[Survey]) -> Survey:
+        """
+        Refuses as an engine sharing a folder refuses.
+        """
+        raise Unready("Remove the podman machine.")
 
-    assert (serving.sighted, serving.taking(survey)) == ({2: seen}, [teammate])
+    monkeypatch.setattr(Survey, "read", classmethod(read))
+
+    with raises(ExceptionGroup) as ended:
+        run(fleet().keep())
+    assert ended.group_contains(Unready, match="Remove the podman machine.")
 
 
 @mark.parametrize(
@@ -1098,24 +1159,20 @@ def test_opening_holds_the_machine_awake_and_builds_on_the_engine(
     ) == (opened, closing, None)
 
 
-def test_a_poll_the_machine_is_unready_for_ends_the_serve(monkeypatch: MonkeyPatch):
+def test_a_poll_where_git_reads_no_checkout_refuses_before_reading_the_repository(
+    checked : Callable[..., list[str]],
+    fp      : FakeProcess
+):
     """
-    Asserts that a poll refused because the machine is not ready to serve,
-    as where the podman machine shares a folder of the Mac's, ends the serve
-    naming why rather than trying the poll again.
+    Asserts that a poll first asks git whether it still reads the checkout
+    the serve runs from, and refuses before reading the repository where it
+    does not, as once that worktree is removed, rather than polling again.
     """
+    command = checked(128)  # prose: ignore[inlinable-bindings]
 
-    def read(cls: type[Survey]) -> Survey:
-        """
-        Refuses as an engine sharing a folder refuses.
-        """
-        raise Unready("Remove the podman machine.")
-
-    monkeypatch.setattr(Survey, "read", classmethod(read))
-
-    with raises(ExceptionGroup) as ended:
-        run(fleet().keep())
-    assert ended.group_contains(Unready, match="Remove the podman machine.")
+    with raises(Unready, match="Git reads no checkout"):
+        Survey.read()
+    assert list(fp.calls) == [command]
 
 
 def test_a_runner_hands_its_configuration_to_the_variable_the_runner_reads():
@@ -1211,10 +1268,10 @@ def test_retiring_stops_serving_then_deletes_the_switch_and_each_shipyard_runner
 ):
     """
     Asserts that retiring first turns the hook off and removes the login
-    service, then drains the serve, before it deletes the `SHIPYARD`
-    variable where the repository sets it, asks GitHub to remove each runner
-    named under the label alone, and names each runner GitHub removed apart
-    from each it refused to.
+    service, then drains the serve and holds the machine's lock while it
+    deletes the `SHIPYARD` variable where the repository sets it and asks
+    GitHub to remove each runner named under the label alone, and names each
+    runner GitHub removed apart from each it refused to.
     """
     steps = []
     monkeypatch.setattr(
@@ -1222,11 +1279,17 @@ def test_retiring_stops_serving_then_deletes_the_switch_and_each_shipyard_runner
         "uninstall",
         classmethod(lambda cls: steps.append(("uninstall", len(fp.calls))))
     )
-    monkeypatch.setattr(
-        Berth,
-        "stop",
-        lambda self: steps.append(("stop", len(fp.calls)))
-    )
+
+    @contextmanager
+    def stopped(self: Berth) -> Iterator[None]:
+        """
+        Records when the drain starts and when the hold ends.
+        """
+        steps.append(("drain", len(fp.calls)))
+        yield
+        steps.append(("let go", len(fp.calls)))
+
+    monkeypatch.setattr(Berth, "stopped", stopped)
     fp.register(VARIABLE, stdout=held)
     for delete in deletes:
         fp.register(delete)
@@ -1239,7 +1302,7 @@ def test_retiring_stops_serving_then_deletes_the_switch_and_each_shipyard_runner
 
     assert Shipyard.retire() == (removed, refused)
     assert (steps, list(fp.calls)) == (
-        [("uninstall", 0), ("stop", 0)],
+        [("uninstall", 0), ("drain", 0), ("let go", len(fp.calls))],
         [
             VARIABLE,
             *deletes,
@@ -1464,16 +1527,49 @@ def test_a_stop_while_the_engine_opens_waits_for_it_closes_it_and_ends_the_serve
     assert steps == ["read", "open", "close"]
 
 
-def test_an_intel_mac_is_refused(monkeypatch: MonkeyPatch):
+@mark.parametrize(
+    "waiting, records",
+    [
+        param(lambda berth: berth.held(timedelta(seconds=30)), True, id="a serve"),
+        param(Berth.stopped, False, id="a second stop")
+    ]
+)
+def test_what_waits_for_the_stop_takes_the_lock_only_once_the_stop_lets_it_go(
+    checkout    : Path,
+    monkeypatch : MonkeyPatch,
+    records     : bool,
+    waiting     : Callable[[Berth], AbstractContextManager]
+):
     """
-    Asserts that a Mac without Apple silicon is refused, since Podman
-    publishes its macOS build for Apple silicon alone.
+    Asserts that a serve waiting for the lock while `shipyard:stop` holds
+    it, as while its command removes a worktree, takes the lock and records
+    itself only once the stop's block ends, and that a second stop meanwhile
+    signals nothing, since the lock file records no serve, and holds the
+    lock only then.
     """
-    monkeypatch.setattr(shipyard, "platform", "darwin")
-    monkeypatch.setattr(shipyard, "machine", lambda: "x86_64")
+    berth, steps, held = Berth(), [], ThreadEvent()
+    monkeypatch.setattr(shipyard, "kill", lambda pid, signal: steps.append("signal"))
 
-    with raises(Unready, match="Apple silicon"):
-        Host.current()
+    def stopping():
+        """
+        Holds the lock through a block lasting a moment.
+        """
+        with berth.stopped():
+            held.set()
+            ThreadEvent().wait(0.2)
+            steps.append("stopped")
+
+    stop = Thread(target=stopping)
+    stop.start()
+    held.wait()
+    with waiting(berth):
+        steps.append(berth.recorded)
+    stop.join()
+
+    assert steps == [
+        "stopped",
+        Holder(checkout=checkout, pid=getpid()) if records else None
+    ]
 
 
 @mark.parametrize(
@@ -1529,6 +1625,18 @@ def test_the_build_passes_the_pinned_image_and_tags_the_built_one(
     assert list(fp.calls) == [build]
 
 
+def test_an_intel_mac_is_refused(monkeypatch: MonkeyPatch):
+    """
+    Asserts that a Mac without Apple silicon is refused, since Podman
+    publishes its macOS build for Apple silicon alone.
+    """
+    monkeypatch.setattr(shipyard, "platform", "darwin")
+    monkeypatch.setattr(shipyard, "machine", lambda: "x86_64")
+
+    with raises(Unready, match="Apple silicon"):
+        Host.current()
+
+
 def test_installing_refuses_a_clone_sending_its_hooks_elsewhere(
     fp     : FakeProcess,
     hooked : Callable[[str | None], None]
@@ -1542,34 +1650,6 @@ def test_installing_refuses_a_clone_sending_its_hooks_elsewhere(
     with raises(Unready, match=r"sends its hooks to \.husky"):
         Shipyard.install()
     assert list(fp.calls) == [["git", "config", "--get", "core.hooksPath"]]
-
-
-def test_serving_holds_the_lock_and_ends_cleanly_once_stopped(monkeypatch: MonkeyPatch):
-    """
-    Asserts that serving runs the fleet's loop once the host and its
-    checks pass, holding the lock that refuses a second serve meanwhile and
-    recording its own process and checkout there, and ends without raising
-    once a stop cancels the loop.
-    """
-    held = []
-    monkeypatch.setattr(Host, "require", lambda self: None)
-    monkeypatch.setattr(Shipyard, "check", classmethod(lambda cls: None))
-
-    async def keep(self: Fleet):
-        """
-        Records whether a second serve is refused and who holds the lock,
-        then stands for a stop.
-        """
-        with raises(Unready), Berth().held(timedelta(0)):
-            pass
-        held.append(Berth().holder())
-        raise CancelledError
-
-    monkeypatch.setattr(Fleet, "keep", keep)
-
-    yard().serve()
-
-    assert held == [Holder(checkout=Path.cwd(), pid=getpid())]
 
 
 @mark.parametrize(
@@ -1601,19 +1681,32 @@ def test_the_host_holds_the_machine_awake_until_the_task_ends(
     assert host.waking == waking
 
 
-def test_serving_mints_again_for_a_job_whose_container_ended_without_it(
-    harbor: Callable[..., list[str]]
-):
+def test_serving_holds_the_lock_and_ends_cleanly_once_stopped(monkeypatch: MonkeyPatch):
     """
-    Asserts that a container ending before its runner finishes a job, as one
-    an engine stopped by sleep ends, has its runner removed and frees its
-    place, so the next poll still finding the job queued mints for it again
-    under the next number.
+    Asserts that serving runs the fleet's loop once the host and its
+    checks pass, holding the lock that refuses a second serve meanwhile and
+    recording its own process and checkout there, and ends without raising
+    once a stop cancels the loop.
     """
-    assert harbor(surveyed(1), surveyed(1), job=ending) == [
-        "open", "mint 1", "take 1 with 1", "delete 1", "revive",
-        "mint 2", "take 2 with 1", "delete 2", "close"
-    ]
+    held = []
+    monkeypatch.setattr(Host, "require", lambda self: None)
+    monkeypatch.setattr(Shipyard, "check", classmethod(lambda cls: None))
+
+    async def keep(self: Fleet):
+        """
+        Records whether a second serve is refused and who holds the lock,
+        then stands for a stop.
+        """
+        with raises(Unready), Berth().held(timedelta(0)):
+            pass
+        held.append(Berth().holder())
+        raise CancelledError
+
+    monkeypatch.setattr(Fleet, "keep", keep)
+
+    yard().serve()
+
+    assert held == [Holder(checkout=Path.cwd(), pid=getpid())]
 
 
 @fixture
@@ -1824,6 +1917,21 @@ def homed(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     return tmp_path
 
 
+def test_serving_mints_again_for_a_job_whose_container_ended_without_it(
+    harbor: Callable[..., list[str]]
+):
+    """
+    Asserts that a container ending before its runner finishes a job, as one
+    an engine stopped by sleep ends, has its runner removed and frees its
+    place, so the next poll still finding the job queued mints for it again
+    under the next number.
+    """
+    assert harbor(surveyed(1), surveyed(1), job=ending) == [
+        "open", "mint 1", "take 1 with 1", "delete 1", "revive",
+        "mint 2", "take 2 with 1", "delete 2", "close"
+    ]
+
+
 def test_serving_names_each_runner_by_the_next_number_github_registers_none_under(
     harbor: Callable[..., list[str]]
 ):
@@ -1872,19 +1980,6 @@ def test_serving_prints_each_change_of_the_switch_and_the_stop_once_public(
         "The shipyard serves each job routed to shipyard, polling every 0 s.",
         "The repository reads as public, so serving stops. Run `mise run "
         "shipyard:retire`."
-    ]
-
-
-def test_serving_reads_the_repository_afresh_once_the_engine_opens(
-    harbor: Callable[..., list[str]]
-):
-    """
-    Asserts that a serve reads the repository again once the engine has
-    opened, before it mints, so a job another machine took while the engine
-    opened gets no runner.
-    """
-    assert harbor(surveyed(2), afresh=(surveyed(1),), job=holding) == [
-        "open", "mint 1", "take 1 with 1", "delete 1", "close"
     ]
 
 
@@ -1943,6 +2038,65 @@ def test_a_failed_poll_is_tried_again_at_a_jittered_wait_that_doubles(
     assert capsys.readouterr().out.count("The shipyard polls again in") == 6
 
 
+def test_serving_reads_the_repository_afresh_once_the_engine_opens(
+    harbor: Callable[..., list[str]]
+):
+    """
+    Asserts that a serve reads the repository again once the engine has
+    opened, before it mints, so a job another machine took while the engine
+    opened gets no runner.
+    """
+    assert harbor(surveyed(2), afresh=(surveyed(1),), job=holding) == [
+        "open", "mint 1", "take 1 with 1", "delete 1", "close"
+    ]
+
+
+@mark.parametrize(
+    "wait, released, outcome",
+    [
+        param(
+            timedelta(0),
+            None,
+            raises(Unready, match="from /elsewhere"),
+            id = "by hand"
+        ),
+        param(timedelta(seconds=30), 0.2, nullcontext(), id="from the hook")
+    ]
+)
+def test_a_serve_takes_the_lock_another_holds_only_once_it_lets_go(
+    checkout : Path,
+    outcome  : AbstractContextManager,
+    released : float | None,
+    wait     : timedelta
+):
+    """
+    Asserts that a serve started by hand refuses at once while another serve
+    holds the machine's lock, naming the checkout that serve runs from,
+    whereas a serve the hook starts waits for the lock and takes it once the
+    other lets it go, then records its own process and checkout.
+    """
+    berth, taken, freed = Berth(), ThreadEvent(), ThreadEvent()
+
+    def other():
+        """
+        Holds the lock as a serve from another checkout, until `released`.
+        """
+        with berth.held(timedelta(0)):
+            moored(berth)
+            taken.set()
+            freed.wait(released)
+
+    serving = Thread(target=other)
+    serving.start()
+    taken.wait()
+    try:
+        with outcome, berth.held(wait):
+            assert berth.recorded == Holder(checkout=checkout, pid=getpid())
+    finally:
+        freed.set()
+        serving.join()
+
+
 def test_serving_removes_a_runner_whose_task_the_stop_cancelled_before_it_started(
     deleted     : list[str],
     monkeypatch : MonkeyPatch
@@ -1965,54 +2119,6 @@ def test_serving_removes_a_runner_whose_task_the_stop_cancelled_before_it_starte
     with raises(CancelledError):
         run(fleet().keep())
     assert deleted == [RUNNER.name]
-
-
-@mark.parametrize(
-    "wait, released, outcome",
-    [
-        param(
-            timedelta(0),
-            None,
-            raises(Unready, match="from /elsewhere"),
-            id = "by hand"
-        ),
-        param(timedelta(seconds=30), 0.2, nullcontext(), id="from the hook")
-    ]
-)
-def test_a_serve_takes_the_lock_another_holds_only_once_it_lets_go(
-    monkeypatch : MonkeyPatch,
-    outcome     : AbstractContextManager,
-    released    : float | None,
-    tmp_path    : Path,
-    wait        : timedelta
-):
-    """
-    Asserts that a serve started by hand refuses at once while another serve
-    holds the machine's lock, naming the checkout that serve runs from,
-    whereas a serve the hook starts waits for the lock and takes it once the
-    other lets it go, then records its own process and checkout.
-    """
-    berth, taken, freed = Berth(), ThreadEvent(), ThreadEvent()
-    monkeypatch.chdir(tmp_path)
-
-    def other():
-        """
-        Holds the lock as a serve from another checkout, until `released`.
-        """
-        with berth.held(timedelta(0)):
-            moored(berth)
-            taken.set()
-            freed.wait(released)
-
-    serving = Thread(target=other)
-    serving.start()
-    taken.wait()
-    try:
-        with outcome, berth.held(wait):
-            assert berth.recorded == Holder(checkout=tmp_path, pid=getpid())
-    finally:
-        freed.set()
-        serving.join()
 
 
 def test_serving_removes_each_idle_runner_under_its_tag_that_it_does_not_tend(
@@ -2046,19 +2152,21 @@ def test_serving_removes_each_idle_runner_under_its_tag_that_it_does_not_tend(
     ]
 
 
-def test_stopping_drains_the_serve_holding_the_lock_and_waits_for_it(
+def test_stopping_drains_the_serve_holding_the_lock_and_holds_it_through_the_block(
     capsys      : CaptureFixture,
-    monkeypatch : MonkeyPatch,
-    tmp_path    : Path
+    checkout    : Path,
+    monkeypatch : MonkeyPatch
 ):
     """
     Asserts that stopping sends `SIGUSR1` to the serve holding the lock,
-    which the lock file records, prints the checkout it drains, and returns
-    only once that serve lets the lock go, whereas stopping with no serve
-    holding it signals nothing.
+    which the lock file records, prints the checkout it drains, and runs its
+    block only once that serve lets the lock go, holding the lock through
+    the block with the lock file recording no serve, so a serve started
+    by hand meanwhile refuses, whereas stopping with no serve holding it
+    signals nothing and holds the lock at once.
     """
-    monkeypatch.chdir(tmp_path)
-    berth, signaled, taken, released = Berth(), [], ThreadEvent(), ThreadEvent()
+    berth, signaled, steps = Berth(), [], []
+    taken, released        = ThreadEvent(), ThreadEvent()
     monkeypatch.setattr(
         shipyard,
         "kill",
@@ -2074,21 +2182,65 @@ def test_stopping_drains_the_serve_holding_the_lock_and_waits_for_it(
             taken.set()
             released.wait()
             ThreadEvent().wait(0.2)
+            steps.append("let go")
+
+    def stopping() -> Holder | None:
+        """
+        Stops, recording what the block finds.
+        """
+        with berth.stopped() as drained:
+            with raises(Unready, match="shipyard:stop holds the lock"):
+                with berth.held(timedelta(0)):
+                    pass
+            steps.append(("held", berth.holder()))
+        return drained
 
     holder = Thread(target=serving)
     holder.start()
     taken.wait()
-    assert (
-        berth.stop(),
-        berth.holder()
-    ) == (Holder(checkout=tmp_path, pid=getpid()), None)
+    drained = stopping()  # prose: ignore[inlinable-bindings]
     holder.join()
 
-    assert (signaled, berth.stop(), berth.holder()) == (
+    assert (drained, stopping(), signaled, steps) == (
+        Holder(checkout=checkout, pid=getpid()),
+        None,
         [(getpid(), SIGUSR1)],
-        None, None
+        ["let go", ("held", None), ("held", None)]
     )
-    assert f"Draining shipyard:serve from {tmp_path}" in capsys.readouterr().out
+    assert f"Draining shipyard:serve from {checkout}" in capsys.readouterr().out
+
+
+@mark.parametrize(
+    "git",
+    [
+        param(None, id="no .git"),
+        param(
+            "gitdir: /nowhere/.bare/worktrees/gone\n",
+            id = "a .git naming a missing gitdir"
+        )
+    ]
+)
+def test_a_serve_where_git_reads_no_checkout_lets_the_lock_go(
+    git         : str | None,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a serve taking the lock from a folder git reads as no
+    checkout, as from a worktree removed while it waited for the lock,
+    refuses and lets the lock go with its record as it was.
+    """
+    berth = Berth()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    if git:
+        (tmp_path / ".git").write_text(git, encoding="utf-8")
+    berth.folder.mkdir(parents=True)
+    moored(berth)
+
+    with raises(Unready, match="Git reads no checkout"), berth.held(timedelta(0)):
+        pass
+    assert (berth.holder(), berth.recorded.checkout) == (None, Path("/elsewhere"))
 
 
 def test_the_check_passes_where_each_shipyard_check_passed_or_was_skipped(
@@ -2480,6 +2632,7 @@ def test_a_push_starts_no_serve_where_the_shipyard_does_not_serve(
     ]
 )
 def test_a_push_starts_a_waiting_serve_in_a_session_of_its_own(
+    checked  : Callable[..., list[str]],
     fp       : FakeProcess,
     holding  : bool,
     line     : str,
@@ -2488,10 +2641,10 @@ def test_a_push_starts_a_waiting_serve_in_a_session_of_its_own(
 ):
     """
     Asserts that a push where the shipyard serves touches the marker and
-    starts a serve that waits for the lock, in a session of its own reading
-    nothing from the terminal, writing to the serve log, and without the
-    variables git sets for the repository, then names the checkout already
-    serving where one serves.
+    starts a serve from the checkout pushing that waits for the lock, in
+    a session of its own reading nothing from the terminal, writing to the
+    serve log there, and without the variables git sets for the repository,
+    then names the checkout already serving where one serves.
     """
     launched = []
     fp.register(
@@ -2500,6 +2653,7 @@ def test_a_push_starts_a_waiting_serve_in_a_session_of_its_own(
     )
     with ExitStack() as serving:
         if holding:
+            checked()
             serving.enter_context(Berth().held(timedelta(0)))
             moored(Berth())
         printed = started()
@@ -2510,12 +2664,81 @@ def test_a_push_starts_a_waiting_serve_in_a_session_of_its_own(
         True
     )
     assert (
+        sent["cwd"],
         sent["start_new_session"],
         sent["stdin"],
         sent["stderr"],
-        (tmp_path / sent["stdout"].name).is_file(),
+        Path(sent["stdout"].name),
         {"GIT_DIR", "GIT_EDITOR"} & set(sent["env"])
-    ) == (True, DEVNULL, STDOUT, True, {"GIT_EDITOR"})
+    ) == (tmp_path, True, DEVNULL, STDOUT, tmp_path / Shipyard.log, {"GIT_EDITOR"})
+
+
+@mark.parametrize(
+    "serving, command, standing, status, restarted",
+    [
+        param(True, REMOVAL, 0, 0, True, id="a serve from another checkout"),
+        param(True, REMOVAL, 128, 0, False, id="a serve from the checkout removed"),
+        param(True, REMOVAL, 0, 3, True, id="a removal git refused"),
+        param(False, REMOVAL, None, 0, False, id="no serve"),
+        param(True, [], None, 0, False, id="no command")
+    ]
+)
+def test_stopping_runs_the_command_and_starts_the_drained_serve_where_it_stands(
+    capsys      : CaptureFixture,
+    command     : list[str],
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch,
+    restarted   : bool,
+    serving     : bool,
+    standing    : int | None,
+    status      : int,
+    tmp_path    : Path
+):
+    """
+    Asserts that stopping runs the command it is given while it holds the
+    lock and returns the status that command exits with, then starts the
+    drained serve again from the checkout it ran from where git still reads
+    that checkout, as where the command removed another worktree, and starts
+    none where the command removed that checkout, no serve was drained, or
+    no command was given.
+    """
+    steps, drained = [], Holder(checkout=tmp_path, pid=1) if serving else None
+
+    @contextmanager
+    def stopped(self: Berth) -> Iterator[Holder | None]:
+        """
+        Stands for the drain, recording when the hold ends.
+        """
+        yield drained
+        steps.append("let go")
+
+    monkeypatch.setattr(Berth, "stopped", stopped)
+    if command:
+        fp.register(
+            command,
+            callback   = lambda process: steps.append("run"),
+            returncode = status
+        )
+    if standing is not None:
+        fp.register(
+            ["git", "-C", str(tmp_path), "rev-parse", "--git-dir"],
+            returncode = standing
+        )
+    fp.register(["git", "rev-parse", "--local-env-vars"])
+    fp.register(
+        ["mise", "run", "shipyard:serve", "--", "--wait"],
+        callback = lambda process: steps.append(("start", process.kwargs["cwd"]))
+    )
+
+    assert (Shipyard.stop(command), steps) == (
+        status,
+        [
+            *(["run"] if command else []),
+            *([("start", tmp_path)] if restarted else []),
+            "let go"
+        ]
+    )
+    assert ("again from" in capsys.readouterr().out) is restarted
 
 
 @mark.parametrize(

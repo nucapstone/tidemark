@@ -104,6 +104,7 @@ While `SHIPYARD` reads `true`, a pull request's checks stay queued until a `ship
 - The line each push prints says whether the push started a serve or which checkout already serves, and the end of that checkout's `.cache/shipyard/serve.log` holds each runner's lines and, once a serve stops, the reason it stopped, so the two together tell whether this machine serves
 - A run no push from this machine started, such as a merge in the browser or a rerun, gets its runners from whichever serve is running, which takes its jobs at once where that serve's own user started the run and otherwise once they have waited about 2 minutes, the wait `Shipyard.grace` declares
 - GitHub cancels a job that stays queued for 24 hours, per [GitHub's limits for Actions](https://docs.github.com/en/actions/reference/limits)
+- `/cleanup` removes a worktree through `shipyard:stop`, which starts the drained serve again from its checkout where that checkout remains, so a run's later jobs, the `⚓ All Clear` gate among them, still get a runner, whereas the jobs a serve from the removed worktree would have taken wait for the next serve, as one a push or `mise run shipyard:serve` starts
 
 Where no serve runs, start one with `mise run shipyard:serve` from a checkout kept on the machine, or push again, which starts one in the background.
 

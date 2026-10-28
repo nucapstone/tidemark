@@ -14,5 +14,6 @@ class Taken(Exception):
 class Unready(Exception):
     """
     Raised where the shipyard refuses to serve or to turn its pre-push hook
-    on, naming what the machine lacks and how to set it up.
+    on, naming what the machine lacks and how to set it up, or where a serve
+    runs from a checkout git no longer reads.
     """
