@@ -1,9 +1,10 @@
+import * as svg from '@tidemark/kit/drawing'
+
 import { type Drawing, of }      from '../drawing/paint.ts'
 import { HALF }                  from '../drawing/schemas.ts'
 import { markAt }                from '../gauges/map/coast.ts'
 import { PLATE, type RingPlate } from './ring.ts'
 import * as schedule             from './schedule.ts'
-import * as svg                  from '../drawing/svg.ts'
 
 /**
  * The key the ring map's menu offers the whole network under, which no gauge's

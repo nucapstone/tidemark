@@ -1,9 +1,8 @@
+import { Reach, WORDS, aroundTable, everyValue }      from '@tidemark/kit/chrome'
+import { Stack }                                      from '@tidemark/kit/controls'
 import { type VNode, defineComponent, h, shallowRef } from 'vue'
 
-import { CODES, type Code }               from '../../../lib/shared/data/holdings.ts'
-import { Reach }                          from '../../controls/reaching.ts'
-import { Stack }                          from '../../controls/stack.ts'
-import { WORDS, aroundTable, everyValue } from '../../controls/values.ts'
+import { CODES, type Code } from '../../../lib/shared/data/holdings.ts'
 
 /**
  * Every code gathered by what it says of a reading, the groups in the order of
@@ -72,8 +71,10 @@ const scale = (reach: Reach<Code>): VNode => h('div', {
 ])))
 
 /**
- * The stop for one code, its number over its mark and its word. Pointing at
- * it or focusing it shows the code in the card, and pressing it keeps it there.
+ * The stop for one code, its number over its mark and its word, which a space
+ * parts in the words the stop reads as, though the grid lays out no space.
+ * Pointing at it or focusing it shows the code in the card, and pressing it
+ * keeps it there.
  */
 const stop = (one: Code, reach: Reach<Code>): VNode => h('button', {
   ...reach.marks(one),
@@ -82,6 +83,7 @@ const stop = (one: Code, reach: Reach<Code>): VNode => h('button', {
   'style'      : tinted(one)
 }, [
   h('span', { class: 'tm-flags-numeral' }, String(one.code)),
+  ' ',
   h('span', { class: 'tm-flags-word' }, [mark(one), h('span', { class: 'tm-caps' }, one.meaning)])
 ])
 

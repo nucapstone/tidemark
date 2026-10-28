@@ -2,10 +2,11 @@
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 
-import * as pass           from '../../../../lib/shared/heights/pass.ts'
-import { HEIGHTS }         from '../../../../lib/shared/heights/schemas.ts'
-import { PassHeights }     from '../../../../theme/components/heights/heights.ts'
-import { after, test }     from '../../../common/harness/mounting.ts'
+import * as pass                                      from '../../../../lib/shared/heights/pass.ts'
+import { HEIGHTS }                                    from '../../../../lib/shared/heights/schemas.ts'
+import { PassHeights }                                from '../../../../theme/components/heights/heights.ts'
+import { optionsIn, pick, pickedIn, stateOf, stepOn } from '../../../common/harness/controls.ts'
+import { after, test }                                from '../../../common/harness/mounting.ts'
 
 /**
  * The readout's value under `term`.
@@ -18,7 +19,7 @@ const readOf = (widget: VueWrapper, term: string): string =>
  * reduce the pass again.
  */
 async function stepped(widget: VueWrapper, label: string, key: string): Promise<void> {
-  await widget.find(`[role=slider][aria-label='${label}']`).trigger('keydown', { key })
+  await stepOn(widget.get(`[role=slider][aria-label='${label}']`), key)
   await after(1000)
 }
 
@@ -29,11 +30,11 @@ describe('the pass heights widget', () => {
     const usable = pass.selected(pass.DEFAULTS).usable
     expect(readOf(widget, 'Height')).toBe(`${pass.median(usable.map(sample => sample.height)).toFixed(3)} m`)
     expect(readOf(widget, 'Kept')).toMatch(new RegExp(`^${usable.length} of ${usable.length} usable`, 'u'))
-    expect(widget.find('[role=radio][aria-checked=true]').text()).toBe('Median')
-    expect(widget.findAll('[role=switch]').map(one => [one.text(), one.attributes('aria-checked')])).toStrictEqual(
+    expect(pickedIn(widget).text()).toBe('Median')
+    expect(widget.findAll('[data-switch-root]').map(one => [one.text(), one.attributes('data-state')])).toStrictEqual(
       pass.SURFACES.map(surface => [
         surface.replaceAll('_', ' ').replace(/^./u, first => first.toUpperCase()),
-        String(pass.DEFAULTS.surfaces.includes(surface))
+        stateOf(pass.DEFAULTS.surfaces.includes(surface))
       ]))
   })
 
@@ -42,7 +43,7 @@ describe('the pass heights widget', () => {
     await after(1000)
     expect(widget.findAll('.tm-heights-plate svg')).toHaveLength(2)
     expect(widget.findAll('.tm-heights-dropped')).toHaveLength(0)
-    await widget.findAll('[role=radio]')[1]!.trigger('click')
+    await pick(optionsIn(widget)[1]!)
     await after(1000)
     expect(widget.findAll('.tm-heights-dropped').length).toBeGreaterThan(0)
     expect(widget.find('.tm-heights-band').exists()).toBe(true)
@@ -62,7 +63,7 @@ describe('the pass heights widget', () => {
   test('gives no height once the fewest samples outnumber the usable ones', async () => {
     const widget = mount(PassHeights)
     await stepped(widget, 'Radius', 'Home')
-    await widget.findAll('[role=switch]').filter(one => one.attributes('aria-checked') === 'true')
+    await widget.findAll('[role=switch]').filter(one => (one.element as HTMLInputElement).checked)
       .reduce(async (done, one) => { await done; await one.trigger('click') }, Promise.resolve())
     await after(1000)
     expect(widget.find('p.tm-heights-readout').text()).toMatch(/^No height, since 0 of the \d+ samples within 1\.00 km/u)

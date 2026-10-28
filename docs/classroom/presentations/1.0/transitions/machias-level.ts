@@ -3,10 +3,10 @@
  * water lifts off its card, its jump closes, and it settles into slide 8's
  * line for z, the goal's band opening around it.
  */
-import { mean } from 'd3-array'
+import * as svg                   from '@tidemark/kit/drawing'
+import { cubicInOut, smoothstep } from '@tidemark/kit/drawing'
+import { mean }                   from 'd3-array'
 
-import * as svg                     from '../../../../.vitepress/lib/shared/drawing/svg.ts'
-import { cubicInOut, smoothstep }   from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import { opacityOf, pointed }       from '../../stage/svg.ts'
 import * as geometry                from '../../transition/geometry.ts'
 import * as look                    from '../../transition/look.ts'

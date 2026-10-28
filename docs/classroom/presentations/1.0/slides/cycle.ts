@@ -2,12 +2,11 @@
  * Slide 5's cycle: each pass's day in the cycle as the front page's network
  * flies it, the warped clock the slide flies them on, and the cycle's totals.
  */
-import { bisectRight } from 'd3-array'
+import { clamp, cubicInOut } from '@tidemark/kit/drawing'
+import { bisectRight }       from 'd3-array'
 
-import { clamp }      from '../../../../.vitepress/lib/shared/drawing/svg.ts'
-import { cubicInOut } from '../../../../.vitepress/lib/shared/drawing/timing.ts'
-import { Network }    from '../../../../.vitepress/lib/shared/front/cycle/network.ts'
-import * as schedule  from '../../../../.vitepress/lib/shared/schedule/schedule.ts'
+import { Network }   from '../../../../.vitepress/lib/shared/front/cycle/network.ts'
+import * as schedule from '../../../../.vitepress/lib/shared/schedule/schedule.ts'
 
 /**
  * The cycle as the front page's network flies it: each pass's day in the

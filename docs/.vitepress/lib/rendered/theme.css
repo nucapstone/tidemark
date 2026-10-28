@@ -81,6 +81,7 @@
   --tint-band: var(--tm-tint-band);
   --tint-card: var(--tm-tint-card);
   --tint-land: var(--tm-tint-land);
+  --tint-track: var(--tm-tint-track);
   --transition-duration-compute: var(--tm-time-compute);
   --transition-duration-enter: var(--tm-time-enter);
   --transition-duration-fade: var(--tm-time-fade);
@@ -118,6 +119,7 @@
   --leading-1\.25: var(--tm-leading-1\.25);
   --leading-1\.4: var(--tm-leading-1\.4);
   --leading-1\.55: var(--tm-leading-1\.55);
+  --outline-offset-0: var(--tm-space-0);
   --outline-offset-1: var(--tm-space-1);
   --outline-offset-2: var(--tm-space-2);
   --outline-offset-3: var(--tm-space-3);
@@ -133,6 +135,7 @@
   --outline-offset-16: var(--tm-space-16);
   --outline-offset-20: var(--tm-space-20);
   --outline-offset-24: var(--tm-space-24);
+  --outline-offset-28: var(--tm-space-28);
   --outline-width-0\.75: var(--tm-stroke-0\.75);
   --outline-width-0\.9: var(--tm-stroke-0\.9);
   --outline-width-1: var(--tm-stroke-1);
@@ -178,6 +181,7 @@
   --ring-width-3\.25: var(--tm-stroke-3\.25);
   --ring-width-4: var(--tm-stroke-4);
   --ring-width-9: var(--tm-stroke-9);
+  --spacing-0: var(--tm-space-0);
   --spacing-1: var(--tm-space-1);
   --spacing-2: var(--tm-space-2);
   --spacing-3: var(--tm-space-3);
@@ -193,6 +197,7 @@
   --spacing-16: var(--tm-space-16);
   --spacing-20: var(--tm-space-20);
   --spacing-24: var(--tm-space-24);
+  --spacing-28: var(--tm-space-28);
   --stroke-width-0\.75: var(--tm-stroke-0\.75);
   --stroke-width-0\.9: var(--tm-stroke-0\.9);
   --stroke-width-1: var(--tm-stroke-1);

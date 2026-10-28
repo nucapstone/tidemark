@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
+import { node }                 from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import { backed, chip, heading, step } from '../../../../../classroom/presentations/stage/type.ts'
-import { node }                        from '../../../../lib/shared/drawing/svg.ts'
 import { BLANK, staged, staging }      from '../../../common/presentations/stage.ts'
 
 describe('the stage’s type and chips', () => {

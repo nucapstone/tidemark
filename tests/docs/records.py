@@ -268,8 +268,8 @@ def test_the_identity_roles_table_writes_each_role_under_each_scheme(
     )
 
     assert rows["| `link`"] == (
-        "| `link` | *A link at rest* | `toronto` `#5069ad` | "
-        "`toronto-mid` `#7c91c4` |"
+        "| `link` | *A link at rest* | `toronto-deep` `#37497b` | "
+        "`toronto-pale` `#9babd3` |"
     )
     assert rows["| `rule`"].endswith(
         "| `muted` `#999999` at 40% | `muted` `#999999` at 30% |"

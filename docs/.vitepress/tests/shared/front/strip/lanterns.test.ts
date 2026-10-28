@@ -1,8 +1,8 @@
+import { range }                from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import { of }                 from '../../../../lib/shared/drawing/paint.ts'
 import * as recorder          from '../../../../lib/shared/drawing/recorder.ts'
-import { range }              from '../../../../lib/shared/drawing/svg.ts'
 import * as lanterns          from '../../../../lib/shared/front/strip/lanterns.ts'
 import { CARVES, SEA, STRIP } from '../../../../lib/shared/front/strip/schemas.ts'
 import { elementsIn, marked } from '../../../common/harness/markup.ts'

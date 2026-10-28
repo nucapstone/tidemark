@@ -4,10 +4,10 @@
  * sensor, the gauge's arm and piling drawing out from it and staying on the
  * slide.
  */
-import { mean } from 'd3-array'
+import * as svg       from '@tidemark/kit/drawing'
+import { cubicInOut } from '@tidemark/kit/drawing'
+import { mean }       from 'd3-array'
 
-import * as svg                     from '../../../../.vitepress/lib/shared/drawing/svg.ts'
-import { cubicInOut }               from '../../../../.vitepress/lib/shared/drawing/timing.ts'
 import { H }                        from '../../stage/schemas.ts'
 import { down, opacityOf, pointed } from '../../stage/svg.ts'
 import * as geometry                from '../../transition/geometry.ts'

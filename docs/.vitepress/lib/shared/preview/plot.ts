@@ -1,6 +1,6 @@
+import * as svg            from '@tidemark/kit/drawing'
 import type { JSXElement } from 'satori/jsx'
 
-import * as svg                       from '../drawing/svg.ts'
 import * as coast                     from '../gauges/map/coast.ts'
 import { STATIONS, sites }            from '../gauges/map/stations.ts'
 import { PALETTE }                    from '../identity/palette.ts'

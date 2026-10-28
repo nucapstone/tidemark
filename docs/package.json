@@ -1,9 +1,11 @@
 {
-    "name"            : "tidemark",
-    "private"         : true,
-    "type"            : "module",
-    "devDependencies" : {
-        "@csstools/stylelint-formatter-github": "2.0.0",
+    "name"    : "tidemark",
+    "private" : true,
+    "type"    : "module",
+
+    "devDependencies": {
+        "@axe-core/playwright"                 : "4.14.0",
+        "@csstools/stylelint-formatter-github" : "2.0.0",
         "@dagrejs/dagre": "3.1.1",
         "@fontsource-variable/jetbrains-mono" : "5.3.0",
         "@fontsource-variable/literata"       : "5.3.0",
@@ -12,35 +14,37 @@
         "@size-limit/file"          : "14.2.0",
         "@tailwindcss/node"         : "4.3.3",
         "@tailwindcss/vite"         : "4.3.3",
+        "@tidemark/kit"             : "workspace:*",
         "@types/cacache"            : "20.0.1",
         "@types/culori"             : "4.0.1",
         "@types/d3-array"           : "3.2.2",
-        "@types/d3-ease"            : "3.0.2",
         "@types/d3-geo"             : "3.1.1",
         "@types/d3-random"          : "3.0.4",
         "@types/node"               : "26.6.4",
+        "@vitejs/plugin-vue-jsx"    : "5.1.6",
         "@vitest/coverage-v8"       : "5.0.3",
         "@vscode/markdown-it-katex" : "1.1.2",
-        "@vue/compiler-dom"         : "3.5.43",
+        "@vue/compiler-dom"         : "3.6.0-rc.10",
         "@vue/test-utils"           : "2.5.1",
         "@vue/tsconfig"             : "0.9.1",
         "@vueuse/core"              : "15.0.0",
         "cacache"   : "21.0.1",
         "culori"    : "4.0.2",
         "d3-array"  : "3.2.4",
-        "d3-ease"   : "3.0.1",
         "d3-geo"    : "3.1.1",
         "d3-random" : "3.0.1",
         "eslint-plugin-better-tailwindcss": "4.9.1",
-        "happy-dom"    : "21.0.4",
-        "harfbuzzjs"   : "1.6.2",
-        "katex"        : "0.19.0",
-        "knip"         : "6.40.0",
-        "lightningcss" : "1.33.0",
-        "oxlint"       : "1.87.0",
-        "satori"       : "0.44.0",
-        "size-limit"   : "14.2.0",
-        "smol-toml"    : "1.9.0",
+        "happy-dom"       : "21.0.4",
+        "harfbuzzjs"      : "1.6.2",
+        "katex"           : "0.19.0",
+        "knip"            : "6.40.0",
+        "lightningcss"    : "1.33.0",
+        "oxlint"          : "1.87.0",
+        "oxlint-tsgolint" : "7.0.2005",
+        "playwright-core" : "1.64.1",
+        "satori"          : "0.44.0",
+        "size-limit"      : "14.2.0",
+        "smol-toml"       : "1.9.0",
         "standardized-audio-context-mock": "10.0.1",
         "stylelint": "17.16.0",
         "stylelint-declaration-strict-value": "1.12.1",
@@ -51,10 +55,14 @@
         "vitepress"          : "2.0.0-alpha.20",
         "vitest"             : "5.0.3",
         "vitest-canvas-mock" : "1.2.0",
-        "vue"                : "3.5.43"
+        "vue"                : "3.6.0-rc.10"
     },
-    "overrides"       : {
+
+    "overrides": {
         "fflate" : "0.7.5",
-        "katex"  : "0.19.0"
-    }
+        "katex"  : "0.19.0",
+        "vue"    : "3.6.0-rc.10"
+    },
+
+    "workspaces": ["kit"]
 }

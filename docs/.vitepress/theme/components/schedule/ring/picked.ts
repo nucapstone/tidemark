@@ -1,10 +1,10 @@
+import * as svg          from '@tidemark/kit/drawing'
 import { type VNode, h } from 'vue'
 
 import * as coast              from '../../../../lib/shared/gauges/map/coast.ts'
 import { PLATE, footOf }       from '../../../../lib/shared/schedule/ring.ts'
 import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
 import * as schedule           from '../../../../lib/shared/schedule/schedule.ts'
-import * as svg                from '../../../../lib/shared/drawing/svg.ts'
 import { AT, cardAt }          from './pointing.ts'
 import { type View, mapped }   from './view.ts'
 

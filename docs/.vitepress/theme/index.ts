@@ -28,7 +28,7 @@ import './styles/gauges/lanes.css'
 import './styles/analysis/graph.css'
 import './styles/analysis/promises.css'
 import './styles/command/line.css'
-import './styles/controls/controls.css'
+import './styles/common/glyphs.css'
 import './styles/layout/motion.css'
 import './styles/heights/pass.css'
 import './styles/identity/palette.css'
@@ -48,6 +48,7 @@ import './styles/orbit/not-found.css'
 
 import { FIGURE }       from '../lib/config/placements.ts'
 import { GlossaryTerm } from './components/glossary/term.ts'
+import { Home }         from './components/layout/home.ts'
 import { Layout }       from './components/layout/layout.ts'
 import { useOctober }   from './components/layout/season.ts'
 import { opening }      from './components/openings/openings.ts'
@@ -79,6 +80,7 @@ export default {
   enhanceApp : ({ app }) => {
     app.component(GlossaryTerm.name!, GlossaryTerm)
     app.component(FIGURE, figure)
+    app.component(Home.name!, Home)
     useEventListener('hashchange', retarget)
   },
 

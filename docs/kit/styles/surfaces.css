@@ -1,0 +1,104 @@
+/* The hue a card's band takes, which each widget sets on the card, registered so a rule reads it as a
+   declared property. */
+@property --tm-card-hue {
+  syntax   : '*';
+  inherits : true;
+}
+
+/* One card, a face on the elevated ground under a hairline ring and a lift, a band washed in the
+   card's own hue, and a well its foot sinks into. */
+.tm-card {
+  border-radius : var(--tm-radius-6);
+  overflow      : hidden;
+  background    : var(--vp-c-bg-elv);
+  outline       : var(--tm-stroke-1) solid var(--vp-c-divider);
+  box-shadow    : var(--tm-lift);
+}
+
+.tm-card-band { background: color-mix(in srgb, var(--tm-card-hue) var(--tm-tint-card), var(--vp-c-bg-elv)); }
+
+.tm-card-well {
+  background : var(--vp-c-bg);
+  box-shadow : var(--tm-well);
+}
+
+/* A card seated beside its mark stands in the window over everything else the page lays. */
+.tm-card-seated {
+  position : fixed;
+  z-index  : 100;
+}
+
+/* A card eases in beside its mark and out again rather than appearing whole, rising from the
+   side its mark is on. It moves rather than scales, since its seat is worked out from its size. */
+.tm-card-enter-active,
+.tm-card-leave-active {
+  transition : opacity var(--tm-time-move) var(--tm-glide), translate var(--tm-time-move) var(--tm-glide);
+}
+
+.tm-card-enter-from,
+.tm-card-leave-to {
+  opacity   : 0;
+  translate : 0 calc(-1 * var(--tm-space-4));
+
+  &[data-above] { translate: 0 var(--tm-space-4); }
+}
+
+/* The bubble every widget over the front page's water stands on, which the cards under The Data, the
+   strip's key, First Soundings, and the team lay alike, meaning the sheer surface under a rounded
+   corner with its content set in from the edge. */
+.tm-bubble {
+  box-sizing    : border-box;
+  padding       : var(--tm-space-24);
+  border-radius : var(--tm-radius-12);
+  background    : var(--tm-sheer, var(--vp-c-bg-soft));
+}
+
+/* A stamp, a word in small capitals framed in its own ink. */
+.tm-stamp {
+  font           : 500 var(--tm-text-11) var(--vp-font-family-mono);
+  line-height    : var(--tm-leading-1);
+  letter-spacing : calc(0.14 * var(--tm-text-11));
+  text-transform : uppercase;
+  color          : var(--tm-cashmere-text);
+  border         : var(--tm-stroke-1\.5) solid currentColor;
+  border-radius  : var(--tm-radius-3);
+  padding        : var(--tm-space-5) var(--tm-space-7) var(--tm-space-4);
+}
+
+/* A button a widget steps or replays through, set in capitals on a raised pill ringed by a
+   hairline, whose words take the link's color and turn to the link's pointer color. Its padding
+   stands two pixels deeper above than below, which sets capitals at the middle of the pill. */
+.tm-button {
+  border                     : var(--tm-hairline);
+  border-radius              : var(--tm-radius-12);
+  padding                    : var(--tm-space-7) var(--tm-space-12) var(--tm-space-5);
+  background                 : var(--tm-raised);
+  color                      : var(--tm-link);
+  font                       : var(--tm-text-11) var(--vp-font-family-mono);
+  line-height                : var(--tm-leading-1\.4);
+  letter-spacing             : calc(0.1 * var(--tm-text-11));
+  text-transform             : uppercase;
+  cursor                     : pointer;
+  transition-duration        : var(--tm-time-hover);
+  transition-property        : background-color, border-color, color, translate;
+  transition-timing-function : var(--tm-glide);
+
+  &:hover {
+    border-color : var(--tm-link);
+    background   : var(--tm-elevated);
+    color        : var(--tm-deep);
+  }
+
+  &:active { translate: 0 var(--tm-space-1); }
+
+  &:focus-visible {
+    outline        : var(--tm-stroke-2) solid var(--tm-link);
+    outline-offset : var(--tm-space-2);
+  }
+
+  /* A compact button stands in a row of words, such as a card's facts, at the height of its words. */
+  &.tm-button-compact {
+    padding     : var(--tm-space-4) var(--tm-space-7) var(--tm-space-2);
+    line-height : var(--tm-leading-1\.25);
+  }
+}

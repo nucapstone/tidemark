@@ -4,10 +4,10 @@
  * a slide sets for its scheme, and the steps filter the half swaths are drawn
  * through.
  */
-import title from '../../../assets/title.svg?raw'
+import { drawnIn, inserted } from '@tidemark/kit/drawing'
 
-import { drawnIn, inserted } from '../../../.vitepress/lib/shared/drawing/svg.ts'
-import { stepsFilter }       from '../../../.vitepress/lib/shared/schedule/network.ts'
+import title           from '../../../assets/title.svg?raw'
+import { stepsFilter } from '../../../.vitepress/lib/shared/schedule/network.ts'
 
 /**
  * The id the title's symbol goes under.

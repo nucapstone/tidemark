@@ -1,14 +1,15 @@
 // @vitest-environment happy-dom
+import { DURATIONS }                               from '@tidemark/kit/drawing'
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect, vi }                   from 'vitest'
-import { nextTick }                               from 'vue'
+import { describe, expect, vi }                    from 'vitest'
+import { nextTick }                                from 'vue'
 
-import { DURATIONS }   from '../../../../../lib/shared/drawing/timing.ts'
-import * as emblems    from '../../../../../lib/shared/identity/emblems.ts'
-import * as palette    from '../../../../../lib/shared/identity/palette.ts'
-import { WIDGETS }     from '../../../../../lib/shared/identity/schemas.ts'
-import { Emblems }     from '../../../../../theme/components/identity/emblems/emblems.ts'
-import { after, test } from '../../../../common/harness/mounting.ts'
+import * as emblems                          from '../../../../../lib/shared/identity/emblems.ts'
+import * as palette                          from '../../../../../lib/shared/identity/palette.ts'
+import { WIDGETS }                           from '../../../../../lib/shared/identity/schemas.ts'
+import { Emblems }                           from '../../../../../theme/components/identity/emblems/emblems.ts'
+import { optionsIn, pick, pickedIn, stepOn } from '../../../../common/harness/controls.ts'
+import { after, test }                       from '../../../../common/harness/mounting.ts'
 
 const LOGO  = palette.EMBLEMS['docs/assets/logo.svg'].size
 const TITLE = palette.EMBLEMS['docs/assets/title.svg'].size
@@ -22,7 +23,7 @@ const held = (widget: VueWrapper): string | undefined => widget.find('.tm-emblem
  * Picks the mark `name` names by its name beneath the window.
  */
 async function picking(widget: VueWrapper, name: string): Promise<void> {
-  await widget.findAll('.tm-emblems-name').find(chip => chip.text() === name)!.trigger('click')
+  await pick(optionsIn(widget).find(chip => chip.text() === name)!)
 }
 
 /**
@@ -72,8 +73,8 @@ describe('the names beneath the window', () => {
   test('name each mark as one radio of a group, holding the first the palette files', () => {
     const widget = placed()
     const names  = Object.keys(palette.EMBLEMS).map(path => path.slice(path.lastIndexOf('/') + 1))
-    expect(widget.findAll('[role=radio]').map(chip => chip.text())).toStrictEqual(names)
-    expect(widget.find('[role=radio][aria-checked=true]').text()).toBe('logo.svg')
+    expect(optionsIn(widget).map(chip => chip.text())).toStrictEqual(names)
+    expect(pickedIn(widget).text()).toBe('logo.svg')
     expect(widget.findAll('.tm-emblems-dim')).toHaveLength(names.length - 1)
   })
 
@@ -82,12 +83,12 @@ describe('the names beneath the window', () => {
     await picking(widget, 'title.svg')
     expect(widget.find('.tm-browser-hero .tm-emblems-mark').classes()).toContain('tm-emblems-held')
     await widget.find('.tm-browser-tab .tm-emblems-mark').trigger('click')
-    expect(widget.find('[role=radio][aria-checked=true]').text()).toBe('favicon.svg')
+    expect(pickedIn(widget).text()).toBe('favicon.svg')
   })
 
   test.each([
     { off: 'pointerleave', on: 'pointerenter' },
-    { off: 'blur',         on: 'focus'        }
+    { off: 'focusout',     on: 'focusin'      }
   ])('mark a mark in the window from $on on its name until $off', async ({ off, on }) => {
     const widget = placed()
     const chip   = widget.findAll('.tm-emblems-name')[1]!
@@ -100,7 +101,7 @@ describe('the names beneath the window', () => {
 
   test('take a mark back to the size it rests at', async () => {
     const widget = placed()
-    await slider(widget).trigger('keydown', { key: 'End' })
+    await stepOn(slider(widget), 'End')
     await widget.find('.tm-emblems-resets .tm-stack-layer:not([inert]) .tm-button').trigger('click')
     expect(held(widget)).toBe(`height: ${LOGO.shown}px;`)
   })
@@ -126,7 +127,7 @@ describe('the handle on the spotlight’s corner', () => {
   ])('resizes $name on $key', async ({ key, name, to }) => {
     const widget = placed()
     await picking(widget, name)
-    await slider(widget).trigger('keydown', { key })
+    await stepOn(slider(widget), key)
     expect(held(widget)).toBe(to)
   })
 
@@ -158,7 +159,7 @@ describe('the spotlight on the held mark', () => {
 
   test('says the held mark’s size beside the handle', async () => {
     const widget = placed()
-    await slider(widget).trigger('keydown', { key: 'ArrowDown' })
+    await stepOn(slider(widget), 'ArrowDown')
     expect(widget.find('.tm-emblems-readout').text()).toBe(`${LOGO.shown - WIDGETS.emblems.steps.height} px`)
   })
 
@@ -172,7 +173,7 @@ describe('the spotlight on the held mark', () => {
 
   test('follows its mark directly while the mark resizes, and a beat after', async () => {
     const widget = placed()
-    await slider(widget).trigger('keydown', { key: 'ArrowUp' })
+    await stepOn(slider(widget), 'ArrowUp')
     expect(widget.find('.tm-emblems-spot').classes()).toContain('tm-emblems-tracking')
     await after(DURATIONS.settle)
     expect(widget.find('.tm-emblems-spot').classes()).not.toContain('tm-emblems-tracking')

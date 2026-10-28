@@ -1,12 +1,10 @@
+import { Choice, Grip, Stack } from '@tidemark/kit/controls'
 import { type Ref, type VNode, defineComponent, h, onMounted, ref, useId, watch } from 'vue'
 
 import { type Length, tone } from '../../../lib/shared/drawing/paint.ts'
 import * as network          from '../../../lib/shared/network/schemas.ts'
 import * as water            from '../../../lib/shared/network/water.ts'
-import { Choice }            from '../../controls/choice.ts'
-import { Grip }              from '../../controls/grip.ts'
-import { Stack }             from '../../controls/stack.ts'
-import { spelled }           from '../front/strip/key.ts'
+import { spelled }           from '../../shared/readings.ts'
 import * as rigged           from './rig.ts'
 
 /**
@@ -72,7 +70,8 @@ const switchOf = (choice: Choice<water.WayName>, at: water.WayName): VNode => h(
   h('span', { 'aria-hidden': 'true', 'class': 'tm-establish-thumb' }),
   ...water.WAY_NAMES.map(way => {
     const { does, letter, title } = network.WAYS[way]
-    return h('button', { ...choice.option(way), class: 'tm-establish-option', type: 'button' }, [
+    return h('label', { ...choice.option(way), class: 'tm-establish-option' }, [
+      choice.radio(way),
       h('span', { class: 'tm-caps' }, [does, ' ', spelled(letter)]),
       h('span', { class: 'tm-establish-title' }, title)
     ])

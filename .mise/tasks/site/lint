@@ -10,7 +10,7 @@ if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
 fi
 baseline=docs/.vitepress/config/stylelint-suppressions.json
 held=.cache/stylelint/base-suppressions.json
-sheets='docs/.vitepress/{lib,theme}/**/*.css'
+sheets='docs/{.vitepress/{lib,theme},kit}/**/*.css'
 
 if git rev-parse --verify --quiet origin/main > /dev/null; then
   base=$(git merge-base HEAD origin/main)
@@ -19,13 +19,16 @@ else
 fi
 
 export NODE_OPTIONS="--disable-warning=ExperimentalWarning"
+export OXLINT_TSGOLINT_PATH=docs/node_modules/.bin/tsgolint
 
 docs/node_modules/.bin/oxlint \
   --config docs/.vitepress/config/.oxlintrc.json \
+  --type-aware \
   --format "$format" \
   "$@" \
   docs/.vitepress \
-  docs/classroom/presentations
+  docs/classroom/presentations \
+  docs/kit
 
 mkdir -p "${held%/*}"
 git show "$base:$baseline" > "$held" 2> /dev/null || cp "$baseline" "$held"

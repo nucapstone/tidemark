@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
+import { Card }             from '@tidemark/kit/chrome'
+import { PAUSES }           from '@tidemark/kit/drawing'
 import { mount }            from '@vue/test-utils'
 import { describe, expect } from 'vitest'
 
 import * as analysis     from '../../../../lib/shared/analysis/graph.ts'
-import { PAUSES }        from '../../../../lib/shared/drawing/timing.ts'
 import { stepCard }      from '../../../../theme/components/analysis/card.ts'
 import { AnalysisGraph } from '../../../../theme/components/analysis/graph.ts'
-import { Card }          from '../../../../theme/controls/card.ts'
 import { after, test }   from '../../../common/harness/mounting.ts'
 
 const SHUT = PAUSES.step

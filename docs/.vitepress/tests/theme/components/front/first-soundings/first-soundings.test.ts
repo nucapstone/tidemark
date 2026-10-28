@@ -23,10 +23,11 @@ vi.mock('vitepress', async original => ({
 vi.mock('../../../../../theme/components/front/first-soundings/live.ts', () =>
   import('../../../../common/front/live.ts'))
 
+import { PAUSES } from '@tidemark/kit/drawing'
+
 import { RISE, SOUNDINGS }                 from '../../../../../lib/shared/front/plate/schemas.ts'
 import { openerOf }                        from '../../../../../lib/shared/site/routes.ts'
 import { FRONT_KEY, type Front }           from '../../../../../lib/shared/site/content-schemas.ts'
-import { PAUSES }                          from '../../../../../lib/shared/drawing/timing.ts'
 import { type Site, built }                from '../../../../common/front/front.ts'
 import { asking, holding, resizing, test } from '../../../../common/harness/mounting.ts'
 import * as staffing                       from '../../../../common/front/staff.ts'

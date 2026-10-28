@@ -15,7 +15,8 @@ from pathlib      import Path
 from pytest       import fixture, mark, param
 from shutil       import rmtree
 
-PIECES = ["agents", "hooks", "settings.json", "skills"]
+FOLDERS = ["agents", "hooks", "rules", "skills"]
+PIECES  = sorted([*FOLDERS, "settings.json"])
 
 
 @dataclass(frozen=True)
@@ -53,7 +54,7 @@ class Layout:
             slug   : The name of the checkout's own directory.
         """
         claude = self.root / parent / slug / ".claude"
-        for piece in ("agents", "hooks", "skills"):
+        for piece in FOLDERS:
             (claude / piece).mkdir(exist_ok=True, parents=True)
 
         for name in ("CLAUDE.md", "settings.json"):

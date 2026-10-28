@@ -1,7 +1,8 @@
-import { kindOf }            from '../gauges/map/coast.ts'
-import shipped               from '../../rendered/schedule.json' with { type: 'json' }
-import * as gauges           from '../gauges/map/stations.ts'
-import { DEGREE, type Point } from '../drawing/svg.ts'
+import { DEGREE, type Point } from '@tidemark/kit/drawing'
+
+import { kindOf }  from '../gauges/map/coast.ts'
+import shipped     from '../../rendered/schedule.json' with { type: 'json' }
+import * as gauges from '../gauges/map/stations.ts'
 
 /**
  * The places a menu lists under one heading, which counts the pass numbers

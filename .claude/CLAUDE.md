@@ -101,6 +101,7 @@ Open the matching `.claude/docs/` file before doing the work, not after:
 | filter, correct, or recombine a SWOT height, or describe the Level 3 product a study read | `.claude/docs/swot-data.md` |
 | add a label, a subpackage, a CLI subcommand, a task, or a config key, or name what a process does | `.claude/docs/taxonomy.md` |
 | write or edit a page under the repository's `docs/` | `.claude/docs/docs-site.md` |
+| write a widget, or a piece of the design kit under `docs/kit/` | `.claude/docs/docs-site.md` → The Design Kit, which `.claude/rules/kit.md` loads beside every file there |
 | write or edit a task script under `.mise/` | `.claude/docs/bash-style.md` |
 | touch a workflow, the composite action, a ruleset, a registry, or a CI row | `.claude/docs/ci.md` |
 | wire a spec's `depends` frontmatter to GitHub | `.claude/docs/issue-deps.md` |
@@ -311,7 +312,7 @@ tidemark/
 
 No two `docs/` trees collide, in that `.claude/docs/` holds the agent references this file routes to, the parent-level `docs/` holds local material that is untracked and never cited from a GitHub-facing asset, and the repository's `docs/` holds the tracked site written for GitHub Pages.
 
-Claude Code reads settings, hooks, skills, and agents only from the directory a session starts in, and `.claude/` is tracked at the repository root, so a session launched in a worktree reads that worktree's own checkout of them. A session launched at the parent level reads them through the `.claude/` that `mise run workspace:link` puts there, whose `agents`, `hooks`, `settings.json`, and `skills` each link into the checkout of the worktree the task ran in. That entry carries no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it, which would lay the linked worktree's instructions over the branch each of those sessions is editing. The tracked `!.claude/` line in `.gitignore` states that the directory belongs to the repository, which overrides the `/.claude` line an older clone still carries in `.bare/info/exclude` for the worktrees whose link predates this layout.
+Claude Code reads settings, hooks, skills, and agents only from the directory a session starts in, and `.claude/` is tracked at the repository root, so a session launched in a worktree reads that worktree's own checkout of them. A session launched at the parent level reads them through the `.claude/` that `mise run workspace:link` puts there, whose `agents`, `hooks`, `rules`, `settings.json`, and `skills` each link into the checkout of the worktree the task ran in. A rule there resolves its `paths:` from that level, so a pattern opening on `**/` reaches the same files in every worktree. That entry carries no `CLAUDE.md`, because Claude Code loads an ancestor one into every session below it, which would lay the linked worktree's instructions over the branch each of those sessions is editing. The tracked `!.claude/` line in `.gitignore` states that the directory belongs to the repository, which overrides the `/.claude` line an older clone still carries in `.bare/info/exclude` for the worktrees whose link predates this layout.
 
 ### The Paths Claude Code Reads
 
@@ -322,6 +323,7 @@ Claude Code reads some paths under `.claude/` on its own and ignores the rest, s
 | `CLAUDE.md` | Loads into every session as the project instructions, this being one of the two supported project locations alongside a `CLAUDE.md` at the repository root |
 | `docs/` | Nothing on its own, in that a file here loads when `CLAUDE.md` imports it or when an agent opens the one the routing table names |
 | `skills/` | Lists each skill by its name beside its description, or by its name alone where `skillOverrides` in `settings.json` says so, and loads a skill's body when it is invoked, through a typed slash command or the `Skill` tool alike |
+| `rules/` | Loads a file's body into a session once the session reads, writes, or edits a file one of the [`paths`](https://code.claude.com/docs/en/memory#path-specific-rules) patterns in its frontmatter matches, which is how `kit.md` reaches a session that works on the design kit or a widget, whether started in a worktree or above them through the link `workspace:link` puts there |
 | `agents/` | Offers each subagent a file there defines to the `Agent` tool by name, with the model, the effort, and the tools that file's frontmatter pins, and watches only an `agents` directory that already existed when the session started |
 | `settings.json` | Wires every hook event to the script that reaches the hooks package, and lists `build` by its name alone through [`skillOverrides`](https://code.claude.com/docs/en/skills), so its description stays out of the listing a session starts with while the `Skill` tool still runs it, whereas a session started above the worktrees also lists each worktree's own copy, `worktrees/<slug>:build`, with its description once it reads a file there, since an override names one skill and takes no wildcard |
 | `hooks/` | Runs as the command `settings.json` names rather than being read as instructions |
@@ -382,6 +384,8 @@ Each worktree is the repository:
 │   │                             module per hook, the modules they share, advice.toml holding every
 │   │                             advisory, the routes, and the path rules, and command.scm holding
 │   │                             the bash grammar query
+│   ├── rules/                    kit.md, which Claude Code loads beside a file under the design kit
+│   │                             or a widget's folder, pointing at the rule on reusing its pieces
 │   └── skills/                   adjudicate · build · cleanup · commit · deliver · file · handoff ·
 │                                 style · tighten
 ├── .mise/
@@ -402,9 +406,9 @@ Each worktree is the repository:
 │                                 rulesets), beside task_io.py, holding the input and output the
 │                                 GitHub tasks share), lock/ (check · lift · sync), py/ (collect ·
 │                                 cover · format · lint · test), repo/ (audit · bump · tally ·
-│                                 verify), site/ (build · cover · draw · install · linkcheck · lint
-│                                 · present · proof · scour · serve · test · typecheck · weigh),
-│                                 workspace/ (link)
+│                                 verify), site/ (axe · build · cover · draw · install · linkcheck
+│                                 · lint · present · proof · scour · serve · test · typecheck ·
+│                                 weigh), workspace/ (link)
 ├── .github/
 │   ├── workflows/                ci.yml (🌊 CI), site.yml (🌊 Site), draft.yml (🌊 Draft),
 │   │                             pages.yml (🌊 Pages), and warm.yml (🌊 Warm)
@@ -446,8 +450,9 @@ Each worktree is the repository:
 │   │   │                         tasks.md, and gates.md, the path from a clone to a machine that
 │   │   │                         runs the comparison, every subcommand and every task, and what a
 │   │   │                         change passes before it reaches main
-│   │   ├── identity/             A section holding one page, index.md, every color, face, and mark
-│   │   │                         the site sets
+│   │   ├── identity/             A section, an index.md overview of every color, face, and mark
+│   │   │                         the site sets beside kit.md, every piece of the design kit at
+│   │   │                         work beside its source
 │   │   └── figures/              The committed drawings the pages embed, each written by mise
 │   │                             draw and pinned by a snapshot
 │   ├── classroom/                Markdown a 🐟 classroom issue brings in, outside pages/, so
@@ -460,15 +465,21 @@ Each worktree is the repository:
 │   ├── bun.lock                  Locked resolution of the site's dependencies
 │   ├── bunfig.toml               Pins bun to exact installs that run no install script, and routes
 │   │                             its cache under .cache/
+│   ├── kit/                      The design kit, the workspace package @tidemark/kit every widget
+│   │                             builds on, reached only through the entries its package.json
+│   │                             exports (controls · chrome · motion · drawing · pieces ·
+│   │                             styles.css · manifest.json), its controls written in TSX on
+│   │                             Zag.js, each entry's pieces declared in the pieces.json beside it
 │   ├── .vitepress/               config.ts, lib/ holding the pure modules the config and the theme
 │   │                             read, split into config/, glossary/ holding the words the site
 │   │                             explains, markdown/ holding every rule the site adds to the
 │   │                             renderer, rendered/ holding every file docs:render writes for the
 │   │                             site, data/ holding the coastline built once by hand, and shared/
 │   │                             with one folder per feature, with theme/
-│   │                             extending the default theme with the palette, the typefaces, the
-│   │                             controls/ a widget builds on, components/ in one folder per page
-│   │                             or feature, and tailwind/ holding the sheet the utilities are
+│   │                             extending the default theme with the palette, the typefaces,
+│   │                             shared/ holding what two widgets share beyond the kit,
+│   │                             components/ in one folder per page or feature, and tailwind/
+│   │                             holding the sheet the utilities are
 │   │                             built from, tests/ mirroring all of it, and every tool's own
 │   │                             configuration (tsconfig.json · vitest.config.ts · knip.ts ·
 │   │                             .oxlintrc.json · .stylelintrc.json · stylelint-suppressions.json ·
@@ -544,7 +555,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | `mise relock` | `lock:sync` | Re-resolves every lockfile against its manifest, `uv.lock` and each script's lockfile through `uv lock --no-locked`, which lifts the `UV_LOCKED` the `[env]` block sets, and `docs/bun.lock` through `bun install --lockfile-only`, which writes the lockfile and installs nothing |
 | `mise tally` | `repo:tally` | Prints the pooled total of both suites' last coverage runs as the whole number the README badge reads, and under `-- --publish-to <directory>` writes it into `coverage.json` there beside `coverage-history.json`, the recent totals read back from the deployed site with this workflow run's added. Under `-- --reused <directory>` it reads a suite's totals from the report `gha:reuse` unpacked there instead, refusing any count that is not a whole number no smaller than zero |
 | `mise test` | `py:test` | `pytest` through `.mise/bin/pytest`, forwarding any further arguments |
-| `mise verify` | `repo:verify` | Every check a pull request runs, depending on `gha:lint`, `lock:check`, `py:lint`, `py:cover`, `repo:audit`, and the site's `site:build`, `site:cover`, `site:scour`, `site:linkcheck`, `site:lint`, `site:proof`, `site:typecheck`, and `site:weigh` |
+| `mise verify` | `repo:verify` | Every check a pull request runs, depending on `gha:lint`, `lock:check`, `py:lint`, `py:cover`, `repo:audit`, and the site's `site:axe`, `site:build`, `site:cover`, `site:scour`, `site:linkcheck`, `site:lint`, `site:proof`, `site:typecheck`, and `site:weigh` |
 | | `data:browse` | Hamilton's experiment viewer over every run `tidemark run` recorded under `data/runs/`, with the settings and the revision of the code that computed each run, forwarding flags such as `--port` and stopping with a message when no run is recorded yet |
 | | `data:catalog` | `tidemark catalog`, which rebuilds `src/tidemark/gauges/stations.parquet` from the services that publish the gauge metadata, and under `-- --check` reports how far the live answer has drifted from it without writing |
 | | `data:clean` | `tidemark clean`, which removes every entry under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`, after a prompt that `mise run --yes data:clean` answers |
@@ -559,6 +570,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `data:schedule` | `tidemark schedule`, which rebuilds the pass schedule under `src/tidemark/swot/`, one Parquet file for each table the schedule's steps compute from the passes `data/swot/` holds, and under `-- --check` reports each table a rebuild would read differently without writing |
 | `mise cite` | `docs:cite` | `tidemark cite`, which prints the footnote definition of each study or data product named after `--` from its entry in `docs/references.bib`, for an issue, a pull request, or a comment, and under `-- --check` asks the DOI resolver for the citation of each entry carrying a DOI, every one or those named, printing each field an entry reads differently and exiting 1 where any does |
 | `mise render` | `docs:render` | Rewrites each region a page takes from one of the repository's declarations, between the pair of HTML comments that marks it, covering the data the project keeps and the columns of each of its tables, the service records, the `mise doctor project` checks, the label table in `.github/CONTRIBUTING.md`, the version beside each tool pin in the table above, every `tidemark` subcommand, every `mise` task, and the identity page's colors, roles, series, marks, faces, and title lengths. It also writes the caption beneath each page's embedding of a drawing `FIGURES` names data products for, and rewrites the footnote definitions of every tracked Markdown file that cites a study or a data product in `docs/references.bib`, reading the whole file since no pair of comments marks them, and writes out in full each file whose format has no comment to hold a pair. It lays out every JSON file git tracks the way Prose lays out the same text read as a Python literal, the ones it writes from a declaration and the ones written by hand alike, leaving out one `.gitattributes` marks generated, which a tool writes whole. Under `-- --check` it writes no page, prints the lines that have drifted, and exits nonzero, which is what `repo:audit` runs |
+| `mise axe` | `site:axe` | `axe-core` through `@axe-core/playwright` over every page `site:build` writes, under the light and then the dark scheme, in the headless Chromium `playwright-core` installs under `.cache/playwright/`, failing on any violation it reports, each an annotation on the page's Markdown source under GitHub Actions |
 | `mise build` | `site:build` | `vitepress build`, which builds `docs/` into `docs/.vitepress/dist` for the `🌊 Pages` workflow to deploy and fails on a dead link between pages |
 | | `site:cover` | The site's suite under Vitest's v8 coverage, failing below 95% on statements, branches, functions, or lines across `docs/.vitepress/lib/` and `docs/.vitepress/theme/`, and writing the HTML report and the JSON summary under `.cache/coverage/site` whether or not a test failed |
 | `mise draw` | `site:draw` | Writes each drawing a page embeds to `docs/pages/figures/` from the module that draws it, which the site's suite pins so a hand edit fails |
@@ -571,7 +583,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | `mise serve` | `site:serve` | The VitePress dev server over `docs/`, which reloads a page as it is edited |
 | | `site:test` | The site's Vitest suite, forwarding any further arguments |
 | `mise typecheck` | `site:typecheck` | `tsc` over the site's TypeScript and the talks' under the strict settings `@vue/tsconfig` sets, refusing a single-file component it cannot read |
-| `mise weigh` | `site:weigh` | size-limit over the built site's JavaScript and CSS, brotlied, failing where either grows past the budget `docs/.vitepress/.size-limit.json` sets |
+| `mise weigh` | `site:weigh` | size-limit over the built site's JavaScript, the theme chunk every page loads, and the CSS, brotlied, failing where any grows past the budget `docs/.vitepress/config/.size-limit.json` sets for it |
 | | `drafts:lint` | Scans a public-bound draft for a local path citation, a banned mark, a banned word, and a Key Changes bullet that only supports another, and holds a draft opening on frontmatter to the checks `.claude/docs/spec-writing.md` → The Checks a Spec Takes names, declared inline in `.mise/config.toml` beside the hook task |
 | | `gha:cut`, `gha:prune`, `gha:summarize` | The draft release and the superseded cache entries, each run by the runner's own `python3`, and the workflow step summary, written through `uv run --exact --locked --script` against `summarize.py.lock` from the templates under `.github/scripts/summaries/` |
 | | `gha:attach` | Puts the week's data on the draft of the open milestone of the lowest version, from a checkout of `main`'s head holding nothing uncommitted, by running every fetch a `Pack` names and then `data:pack`, and for each tar deleting every file of it the draft carries before uploading the files the pack wrote, which `gha:roll` runs before it publishes and a run between releases runs alone, after a confirm prompt, per `.claude/docs/release.md` → The Data Step |
@@ -582,7 +594,7 @@ Building tasks is part of development, so an operation run by hand more than onc
 | | `gha:sync:labels`, `gha:sync:rulesets` | Sync the label registry, apply the rulesets and the repository settings |
 | | `hooks:hook` | Routes one Claude Code payload from standard input to its hook module, declared inline in `.mise/config.toml` and reached from a `.claude/hooks/hook.sh` whose bytes differ from this checkout's copy, with the checkout that payload belongs to |
 | | `hooks:sweep` | Clears the scratch one issue's sessions left under `/tmp` whatever its age, keeping an entry still in use or one a spec under the parent-level `docs/unfiled/` names, declared inline in `.mise/config.toml` and run by `/cleanup` once the issue's pull request merges |
-| | `workspace:link` | Links this checkout's `agents`, `hooks`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them, and stops with a message when the checkout it runs in sits in no `worktrees` directory or a real file or directory already sits where a link belongs |
+| | `workspace:link` | Links this checkout's `agents`, `hooks`, `rules`, `settings.json`, and `skills` into a `.claude` directory above the worktrees, so a session started there reads them, and stops with a message when the checkout it runs in sits in no `worktrees` directory or a real file or directory already sits where a link belongs |
 
 Every task under `gha/`, the GitHub-side plumbing and the lint over the workflows alike, takes no alias and surfaces only as `mise run gha:<name>`, each name a verb, with a registry sync naming its registry after the verb, as `gha:sync:labels` does. The tasks under `.mise/tasks/data/` take no alias either, and neither does `workspace:link`, since a full name such as `mise run data:clean` says what the task acts on, and a `site` task takes one only where the word names nothing else, per `.claude/docs/taxonomy.md` → Mise Tasks. After editing `pyproject.toml` or `.mise/config.toml`, run `mise relock` before committing so the matching lockfile lands in the same change, because the `🪝 Lockfile` row fails the PR otherwise. A dependency lands in `pyproject.toml` as a bare unpinned name in its alphabetical position, because `uv.lock` carries the resolved version and `uv add` writes a lower-bound specifier onto the entry and appends out of order.
 

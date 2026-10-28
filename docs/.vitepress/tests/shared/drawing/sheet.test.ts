@@ -1,9 +1,9 @@
+import { fmt }                  from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import * as paint                            from '../../../lib/shared/drawing/paint.ts'
-import { themedCss }                        from '../../../lib/shared/drawing/sheet.ts'
+import { themedCss }                         from '../../../lib/shared/drawing/sheet.ts'
 import { CHAIN }                             from '../../../lib/shared/drawing/schemas.ts'
-import { fmt }                               from '../../../lib/shared/drawing/svg.ts'
 import { COMMITTED, THEMED }                 from '../../common/drawing/drawn.ts'
 import { attributeOf, carrying, elementsIn } from '../../common/harness/markup.ts'
 import { Sheet }                             from '../../common/sheet/sheet.ts'

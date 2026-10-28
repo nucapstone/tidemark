@@ -30,10 +30,10 @@ async function framed(milliseconds: number): Promise<void> {
 describe('the series widget', () => {
   test('sets a switch for each series in the order a chart takes them, each turned on and named for its hue', () => {
     const widget   = mount(Series)
-    const switches = widget.findAll('[role=switch]')
+    const switches = widget.findAll('[data-switch-root]')
     expect(switches.map(one => one.find('.tm-series-name').text()))
       .toStrictEqual(palette.SERIES.map((name, at) => `${at + 1} · ${palette.NAMES[name]}`))
-    expect(switches.map(one => one.attributes('aria-checked'))).toStrictEqual(palette.SERIES.map(() => 'true'))
+    expect(switches.map(one => one.attributes('data-state'))).toStrictEqual(palette.SERIES.map(() => 'checked'))
   })
 
   test('draws every line whole, the first starting at the height its two tides give the first hour', () => {
@@ -54,7 +54,7 @@ describe('the pen that draws each series’ line', () => {
   test('lifts a line off behind its pen once its switch turns off', async () => {
     const widget = mount(Series)
     await widget.find('[role=switch]').trigger('click')
-    expect(widget.find('[role=switch]').attributes('aria-checked')).toBe('false')
+    expect(widget.find('[data-switch-root]').attributes('data-state')).toBe('unchecked')
     expect(widget.findAll('.tm-series-moving')).toHaveLength(1)
     await framed(WIDGETS.series.lift / 2)
     expect(drawn(widget)).toBeCloseTo(0.5)

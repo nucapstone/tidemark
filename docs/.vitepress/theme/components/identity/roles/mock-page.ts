@@ -5,7 +5,7 @@ import { DEPTHS }            from '../../../../lib/shared/front/contours/schemas
 import * as palette          from '../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }           from '../../../../lib/shared/identity/schemas.ts'
 import { SECTIONS }          from '../../../../lib/shared/site/registries.ts'
-import { MARKS }             from '../../layout/marks.ts'
+import { MARKS }             from '../../../shared/marks.ts'
 
 /**
  * How the marker lays itself on a part of the page, behind its words, across

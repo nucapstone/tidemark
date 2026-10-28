@@ -5,7 +5,7 @@ import { heroStrip }         from '../../../lib/shared/front/strip/hero.ts'
 import * as marks            from '../../../lib/shared/drawing/marks.ts'
 import * as paint            from '../../../lib/shared/drawing/paint.ts'
 import { STRIP }             from '../../../lib/shared/front/strip/schemas.ts'
-import { READINGS }          from '../../../theme/components/front/strip/key.ts'
+import { READINGS }          from '../../../theme/shared/readings.ts'
 import { COMMITTED, THEMED } from '../../common/drawing/drawn.ts'
 import * as markup           from '../../common/harness/markup.ts'
 

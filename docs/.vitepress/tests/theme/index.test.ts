@@ -5,12 +5,17 @@ import { type VNode, h }            from 'vue'
 
 import { FIGURE }        from '../../lib/config/placements.ts'
 import { GLOSSARY_TERM } from '../../lib/glossary/entries.ts'
+import { HOME }          from '../../lib/shared/site/constants.ts'
 import { Layout }        from '../../theme/components/layout/layout.ts'
 import { useOctober }    from '../../theme/components/layout/season.ts'
 import theme             from '../../theme/index.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
-vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
+vi.mock('vitepress/theme-without-fonts', () => ({
+  VPHomeContent : { name: 'VPHomeContent' },
+  VPHomeHero    : { name: 'VPHomeHero' },
+  default       : { Layout: { name: 'Layout' } }
+}))
 vi.mock('../../theme/components/layout/season.ts', () => ({ useOctober: vi.fn<() => void>() }))
 // VitePress resolves an address against the site's own base only inside a build.
 vi.mock('vitepress', async original => ({
@@ -41,10 +46,10 @@ describe('the theme', () => {
 })
 
 describe('what the theme hands the renderer', () => {
-  it('registers the word the glossary explains and the drawing a section carries', () => {
+  it('registers the word the glossary explains, the drawing a section carries, and the front page', () => {
     const named: string[] = []
     theme.enhanceApp!({ app: { component: (name: string) => named.push(name) } } as never)
-    expect(named).toStrictEqual([GLOSSARY_TERM, FIGURE])
+    expect(named).toStrictEqual([GLOSSARY_TERM, FIGURE, HOME])
   })
 
   it('draws whichever figure the rule that placed it named', () => {

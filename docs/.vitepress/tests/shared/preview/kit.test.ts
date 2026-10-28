@@ -1,7 +1,7 @@
+import * as svg                 from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
 import risen            from '../../../lib/rendered/risen.svg?raw'
-import * as svg         from '../../../lib/shared/drawing/svg.ts'
 import { FACES }        from '../../../lib/shared/identity/faces.ts'
 import { EMBLEMS }      from '../../../lib/shared/identity/palette.ts'
 import { projectFacts } from '../../../lib/shared/site/manifest.ts'

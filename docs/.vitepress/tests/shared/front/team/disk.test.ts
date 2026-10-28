@@ -1,9 +1,9 @@
-import stamp                         from '../../../../lib/rendered/stamp.svg?raw'
-import measured                      from '../../../../lib/rendered/title.json' with { type: 'json' }
+import * as svg                        from '@tidemark/kit/drawing'
 import { type ElementNode, NodeTypes } from '@vue/compiler-dom'
-import { describe, expect, it }      from 'vitest'
+import { describe, expect, it }        from 'vitest'
 
-import * as svg                       from '../../../../lib/shared/drawing/svg.ts'
+import stamp                          from '../../../../lib/rendered/stamp.svg?raw'
+import measured                       from '../../../../lib/rendered/title.json' with { type: 'json' }
 import { benchmarkDisk, partnerDisk } from '../../../../lib/shared/front/team/disk.ts'
 import { DISK, PARTNER }              from '../../../../lib/shared/front/team/schemas.ts'
 import * as markup                    from '../../../common/harness/markup.ts'

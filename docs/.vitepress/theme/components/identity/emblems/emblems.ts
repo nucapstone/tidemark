@@ -1,15 +1,13 @@
+import { everyValue }                               from '@tidemark/kit/chrome'
+import { Choice, Grip, Stack, type Start }          from '@tidemark/kit/controls'
+import { DURATIONS }                                from '@tidemark/kit/drawing'
 import { useElementBounding, useTimeoutFn }         from '@vueuse/core'
 import type { ComputedRef, Ref, ShallowRef, VNode } from 'vue'
 import { computed, defineComponent, h, mergeProps, reactive, ref, shallowRef, toRef, watch } from 'vue'
 
-import * as emblems         from '../../../../lib/shared/identity/emblems.ts'
-import { WIDGETS }          from '../../../../lib/shared/identity/schemas.ts'
-import { DURATIONS }        from '../../../../lib/shared/drawing/timing.ts'
-import { BrowserWindow }    from './browser.ts'
-import { Choice }           from '../../../controls/choice.ts'
-import { Grip, type Start } from '../../../controls/grip.ts'
-import { Stack }            from '../../../controls/stack.ts'
-import { everyValue }       from '../../../controls/values.ts'
+import * as emblems      from '../../../../lib/shared/identity/emblems.ts'
+import { WIDGETS }       from '../../../../lib/shared/identity/schemas.ts'
+import { BrowserWindow } from './browser.ts'
 
 type Path = emblems.EmblemPath
 
@@ -109,15 +107,14 @@ function mark(path: Path, { drawn, held, peeked, sizes }: Holding): VNode[] {
  */
 function names({ held, peeked }: Holding, picking: Choice<Path>): VNode {
   return h('div', mergeProps(picking.group, { 'aria-label': 'Marks', class: 'tm-emblems-names' }),
-    emblems.PATHS.map(path => h('button', mergeProps(picking.option(path), {
+    emblems.PATHS.map(path => h('label', mergeProps(picking.option(path), {
       class          : 'tm-emblems-name',
       'data-peeked'  : path === peeked.value && path !== held.value ? '' : undefined,
-      onBlur         : () => { peeked.value = undefined },
-      onFocus        : () => { peeked.value = path },
+      onFocusin      : () => { peeked.value = path },
+      onFocusout     : () => { peeked.value = undefined },
       onPointerenter : () => { peeked.value = path },
-      onPointerleave : () => { peeked.value = undefined },
-      type           : 'button'
-    }), emblems.named(path))))
+      onPointerleave : () => { peeked.value = undefined }
+    }), [picking.radio(path), emblems.named(path)])))
 }
 
 /**

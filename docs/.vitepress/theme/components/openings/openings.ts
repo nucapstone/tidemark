@@ -77,6 +77,11 @@ const TableRail = defineAsyncComponent(async () => (await import('../tables/rail
  */
 const FlagScale = defineAsyncComponent(async () => (await import('../tables/flags.ts')).FlagScale)
 /**
+ * The catalog of the kit, loaded only on the page that carries it, since it
+ * sets every piece of the kit out at work.
+ */
+const KitCatalog = defineAsyncComponent(async () => (await import('../identity/kit/kit.ts')).KitCatalog)
+/**
  * The network's cycle, loaded apart from the theme, since it carries the pass
  * schedule it plays.
  */
@@ -135,6 +140,7 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
   inputs          : ({ words }) => inputs(words),
   install         : () => h(loaded.InstallTerminal),
   keyed           : ({ words }) => h(DataKey, null, { default: words }),
+  kit             : ({ words }) => h(KitCatalog, null, { default: words }),
   lanes           : ({ words }) => h(FetchLanes, null, { default: words }),
   palette         : ({ words }) => h(Palette, null, { default: words }),
   pass            : () => h(PassHeights),
@@ -154,10 +160,12 @@ const DRAWN: Record<Opening, (placed: Placed) => VNode> = {
 /**
  * A way into each page that takes one source in full, other than the page it is
  * drawn under, numbered as the drawing and the table number them, so a reader
- * who has met the figure already knows what each number stands for.
+ * who has met the figure already knows what each number stands for. The ways
+ * stand in a navigation landmark of their own, since a page closes on them past
+ * its main one.
  */
 function sources(at?: string): VNode {
-  return h('div', { class: 'tm-sources' }, besides(at).map(source =>
+  return h('nav', { 'aria-label': 'Error sources', 'class': 'tm-sources' }, besides(at).map(source =>
     h('a', { class: 'tm-source', href: withBase(source.page) }, [
       h('span', { class: 'tm-caps tm-source-number' }, String(source.number).padStart(2, '0')),
       h('span', { class: 'tm-source-title' }, source.title),

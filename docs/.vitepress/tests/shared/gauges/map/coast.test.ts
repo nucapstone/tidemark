@@ -1,3 +1,4 @@
+import * as svg                     from '@tidemark/kit/drawing'
 import { geoContains, geoDistance } from 'd3-geo'
 import { describe, expect, it }     from 'vitest'
 
@@ -5,7 +6,6 @@ import * as coast  from '../../../../lib/shared/gauges/map/coast.ts'
 import { of }      from '../../../../lib/shared/drawing/paint.ts'
 import { CHART }   from '../../../../lib/shared/drawing/schemas.ts'
 import * as gauges from '../../../../lib/shared/gauges/map/stations.ts'
-import * as svg    from '../../../../lib/shared/drawing/svg.ts'
 import * as markup from '../../../common/harness/markup.ts'
 import { spread }  from '../../../common/harness/measure.ts'
 

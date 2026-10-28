@@ -1,5 +1,10 @@
 export const FRONT_PAGE = 'index.md'
 /**
+ * The default theme's layout the front page takes, under which name the theme
+ * registers the site's own front page in place of the default theme's.
+ */
+export const HOME       = 'home'
+/**
  * What a link to a page off the site carries, which opens that page in a new
  * tab and sends it no referrer.
  */

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import lint from '../../../../config/.stylelintrc.json' with { type: 'json' }
 
-import { SHEETS }                          from '../../../../lib/config/stylesheets.ts'
+import { SHEETS }                          from '../../../../lib/config/plugins.ts'
 import { COMMITTED }                       from '../../../common/drawing/drawn.ts'
 import { HIGHLIGHTED, styledIn, stylesIn } from '../../../common/harness/markup.ts'
 import { CURVED, EASINGS }                 from '../../../common/sheet/curves.ts'

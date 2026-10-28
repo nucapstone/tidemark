@@ -13,6 +13,19 @@ describe('the mark of each join', () => {
     const [root] = markup.elementsIn(drawn)
     expect(markup.attributeOf(root!.node, 'aria-hidden')).toBe('true')
   })
+
+  it('sets the craft of a cycle at the middle of the loop drawn around it', () => {
+    const held          = markup.elementsIn(JOINED.cycle_number!)
+    const [craft]       = markup.partsOf(held, 'tm-keyed-craft')
+    const [loop]        = markup.partsOf(held, 'tm-keyed-loop')
+    const [x, y, w, h]  = markup.placed(craft!, 'x', 'y', 'width', 'height')
+    const numbers       = markup.numbersOf(markup.attributeOf(loop!, 'd'))
+    const [radius]      = numbers.slice(2)
+    const ends          = [numbers.slice(0, 2), numbers.slice(-2)] as [number, number][]
+    const middle        = [x! + w! / 2, y! + h! / 2] as const
+    expect(ends.map(([ex, ey]) => Math.hypot(ex - middle[0], ey - middle[1])))
+      .toStrictEqual([expect.closeTo(radius!, 2), expect.closeTo(radius!, 2)])
+  })
 })
 
 describe('the drawing of one row of each table', () => {

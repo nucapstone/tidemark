@@ -1,12 +1,12 @@
+import { Lighting }                            from '@tidemark/kit/chrome'
+import { fixed, fmt }                          from '@tidemark/kit/drawing'
+import { useDriven }                           from '@tidemark/kit/motion'
 import { type VNode, defineComponent, h, ref } from 'vue'
 
 import { driving }                              from '../../../../lib/shared/drawing/frames.ts'
-import { fixed, fmt }                           from '../../../../lib/shared/drawing/svg.ts'
 import { heroStrip }                            from '../../../../lib/shared/front/strip/hero.ts'
 import { ENTRIES, type Frame, type Hook, hook } from '../../../../lib/shared/front/strip/strip.ts'
-import { Lighting }                             from '../../../controls/lighting.ts'
-import { useDriven }                            from '../../../controls/motion.ts'
-import { StripKey }                             from './key.ts'
+import { StripKey }                             from '../../../shared/readings.ts'
 
 type Bead = Pin['beads'][number]
 

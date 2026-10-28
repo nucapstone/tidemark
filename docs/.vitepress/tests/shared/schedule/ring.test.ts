@@ -1,3 +1,4 @@
+import * as svg                 from '@tidemark/kit/drawing'
 import { geoBounds, geoCircle } from 'd3-geo'
 import { describe, expect, it } from 'vitest'
 
@@ -5,7 +6,6 @@ import { SHORE, lonLat }                     from '../../../lib/shared/gauges/ma
 import { alongOf, footOf, ringPlate, runOn } from '../../../lib/shared/schedule/ring.ts'
 import { SCHEDULE }                          from '../../../lib/shared/schedule/schemas.ts'
 import * as schedule                         from '../../../lib/shared/schedule/schedule.ts'
-import * as svg                              from '../../../lib/shared/drawing/svg.ts'
 
 const PLATE = ringPlate()
 

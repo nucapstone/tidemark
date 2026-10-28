@@ -1,11 +1,10 @@
-import stamp from '../../../rendered/stamp.svg?raw'
+import * as svg from '@tidemark/kit/drawing'
 
-import measured from '../../../rendered/title.json' with { type: 'json' }
-
+import stamp                                        from '../../../rendered/stamp.svg?raw'
+import measured                                     from '../../../rendered/title.json' with { type: 'json' }
 import { type Author, Blank }                       from './blank.ts'
 import { DISK, type Disk, PARTNER, type Partnered } from './schemas.ts'
 import { listed }                                   from '../../common/listed.ts'
-import * as svg                                     from '../../drawing/svg.ts'
 
 /**
  * What the disk is stamped with, as the authors around its rim, the

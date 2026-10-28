@@ -3,12 +3,12 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { h, nextTick }          from 'vue'
 
-import * as calendar           from '../../../../../lib/shared/schedule/calendar.ts'
-import * as dates              from '../../../../../lib/shared/common/dates.ts'
-import * as schedule           from '../../../../../lib/shared/schedule/schedule.ts'
-import { Calendar }            from '../../../../../theme/components/schedule/calendar/calendar.ts'
-import { SpanStrip }         from '../../../../../theme/components/schedule/calendar/strip.ts'
-import { Menu }                from '../../../../../theme/controls/menu.ts'
+import * as calendar                   from '../../../../../lib/shared/schedule/calendar.ts'
+import * as dates                      from '../../../../../lib/shared/common/dates.ts'
+import * as schedule                   from '../../../../../lib/shared/schedule/schedule.ts'
+import { Calendar }                    from '../../../../../theme/components/schedule/calendar/calendar.ts'
+import { SpanStrip }                   from '../../../../../theme/components/schedule/calendar/strip.ts'
+import { stepOn }                      from '../../../../common/harness/controls.ts'
 import { after, asking, frames, test } from '../../../../common/harness/mounting.ts'
 
 const STONINGTON = schedule.PLACES.find(place => place.name.startsWith('Stonington'))!
@@ -114,7 +114,7 @@ describe('reaching for a pass on the axis', () => {
 
   test('tells of a pass whose gap the gauge sits in that it gives no look', async () => {
     const { chip, widget, well } = shown()
-    await widget.findComponent(Menu).vm.$emit('update:picked', STONINGTON.station)
+    await widget.findComponent({ name: 'Menu' }).vm.$emit('update:picked', STONINGTON.station)
     const gap = STONINGTON.sides.find(side => !schedule.covering(side))!
     await chip(gap.pass_number).trigger('focus')
     expect(well()).toMatch(/inside the gap, so it gives the gauge no look\.$/u)
@@ -124,7 +124,7 @@ describe('reaching for a pass on the axis', () => {
 describe('moving through the span', () => {
   test('opens a place picked from the menu on its own latest missing look', async () => {
     const { well, widget } = shown()
-    await widget.findComponent(Menu).vm.$emit('update:picked', STONINGTON.station)
+    await widget.findComponent({ name: 'Menu' }).vm.$emit('update:picked', STONINGTON.station)
     expect(widget.findComponent(SpanStrip).props('from')).toBe(calendar.homeOf(STONINGTON))
     expect(well()).toBe(calendar.resting(STONINGTON))
   })
@@ -139,11 +139,19 @@ describe('moving through the span', () => {
     expect(well()).toBe(widget.find('.tm-calendar-arrived').attributes('aria-label'))
   })
 
+  test('names a ring holding more than one look by the count it shows, then by each look', () => {
+    const rings = shown().widget.findAll('.tm-span-ring').filter(ring => ring.find('.tm-span-count').exists())
+    const named = rings.map(ring => ring.attributes('aria-label')!.replace(/ Pass \d+ was due .+(?= Show)/u, ' …'))
+    expect(named).toStrictEqual(rings.map(ring =>
+      `${ring.get('.tm-span-count').text()} looks the fetched passes lack. … Show the first in the calendar.`))
+    expect(rings.length).toBeGreaterThan(0)
+  })
+
   test('steps the window a week at a time with the keys, and names the dates it spans', async () => {
     const { widget } = shown()
     const window     = widget.find('.tm-span-window')
     const from       = widget.findComponent(SpanStrip).props('from')
-    await window.trigger('keydown', { key: 'ArrowRight' })
+    await stepOn(window, 'ArrowRight')
     expect(widget.findComponent(SpanStrip).props('from')).toBeCloseTo(from + 7 * dates.DAY)
     expect(window.attributes('aria-valuetext')).toMatch(/^[A-Z][a-z]{2} \d+, \d{4} to [A-Z][a-z]{2} \d+, \d{4}$/u)
   })

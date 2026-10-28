@@ -1,6 +1,6 @@
 # Identity
 
-***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`, and this page sets out each color, the faces the site sets, and which mark belongs where. [`mise run docs:render`](../reproduce/tasks.md#docs) writes every table on this page from that declaration, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex all three set. [The audit](../reproduce/gates.md#the-declarations-agree) fails a pull request where a table or a mark has drifted from the palette, and on the site, each hex opens on a swatch of its color.
+***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`, and this page sets out each color, the faces the site sets, and which mark belongs where. [`mise run docs:render`](../reproduce/tasks.md#docs) writes every table on this page from that declaration, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex all three set. [The audit](../reproduce/gates.md#the-declarations-agree) fails a pull request where a table or a mark has drifted from the palette, and on the site, each hex opens on a swatch of its color. Every piece the site's widgets are built from, set out at work beside its source, sits on [The Kit](kit.md).
 
 ## Color
 
@@ -50,7 +50,7 @@ A shade is a darker or a lighter form of its color, mixed toward black or white 
 | `dark-sink` | `#0e0e0e` | Near Black Sink | `color-mix(in oklch, #1a1a1a, black 25%)` |
 | `ground-lift` | `#f8f8f6` | Cararra Lift | `color-mix(in oklch, #f2f1ee, white 50%)` |
 | `muted-ink` | `#848484` | Mid Gray Ink | `color-mix(in oklch, #999999, black 10%)` |
-| `muted-lift` | `#a3a3a3` | Mid Gray Lift | `color-mix(in oklch, #999999, white 10%)` |
+| `muted-lift` | `#a5a5a5` | Mid Gray Lift | `color-mix(in oklch, #999999, white 12%)` |
 | `seacaller-lift` | `#78a2a5` | Seacaller Lift | `color-mix(in oklch, #4b8488, white 25%)` |
 | `toronto-deep` | `#37497b` | Toronto Deep | `color-mix(in oklch, #5069ad, black 22%)` |
 | `toronto-haze` | `#8792ac` | Toronto Haze | `oklch(from color-mix(in oklch, #5069ad, white 27%) l calc(c * 0.5) h)` |
@@ -78,14 +78,14 @@ A translucent role, such as `rule`, `sheer`, or `tint`, lays a share of another 
 | `deep` | *The color a link takes while the pointer rests on it, and the color of a link on a tinted ground* | `toronto-deep` `#37497b` | `toronto-pale` `#9babd3` |
 | `elevated` | *A surface floating above the page, such as a card or a menu* | `ground` `#f2f1ee` | `dark-lift` `#232323` |
 | `ink` | *Body text* | `dark` `#1a1a1a` | `ground` `#f2f1ee` |
-| `link` | *A link at rest* | `toronto` `#5069ad` | `toronto-mid` `#7c91c4` |
+| `link` | *A link at rest* | `toronto-deep` `#37497b` | `toronto-pale` `#9babd3` |
 | `page` | *The page's own ground* | `ground` `#f2f1ee` | `dark` `#1a1a1a` |
-| `quiet` | *Text set back from the body, such as a caption, a comment, or a line number* | `grid` `#535353` | `muted-lift` `#a3a3a3` |
+| `quiet` | *Text set back from the body, such as a caption, a comment, or a line number* | `grid` `#535353` | `muted-lift` `#a5a5a5` |
 | `raised` | *A surface set one step off the page, such as a header band or a card's face* | `ground-lift` `#f8f8f6` | `dark-lift` `#232323` |
 | `rule` | *A line dividing one part of a page from the next* | `muted` `#999999` at 40% | `muted` `#999999` at 30% |
 | `sheer` | *The surface each widget on the front page lays over the water, which lets the water show through beneath its words and marks* | `raised` `#f8f8f6` at 75% | `raised` `#232323` at 75% |
 | `sunken` | *A surface set below the page, such as the sidebar* | `ground-lift` `#f8f8f6` | `dark-sink` `#0e0e0e` |
-| `tint` | *The link's color laid thin behind a tip, a badge, or a highlighted line* | `link` `#5069ad` at 14% | `link` `#7c91c4` at 16% |
+| `tint` | *The link's color laid thin behind a tip, a badge, or a highlighted line* | `link` `#37497b` at 14% | `link` `#9babd3` at 16% |
 | `apricot-shown` | *A pin, a trace, or another shape set in Apricot* | `apricot-ink` `#bb6c58` | `apricot` `#e8876f` |
 | `cashmere-shown` | *A pin, a trace, or another shape set in Cashmere* | `cashmere-ink` `#7f6c59` | `cashmere` `#e3c3a3` |
 | `celadon-shown` | *A pin, a trace, or another shape set in Celadon* | `celadon-ink` `#4c6d59` | `celadon` `#8cc5a3` |

@@ -1,9 +1,9 @@
+import type { Point }           from '@tidemark/kit/drawing'
 import { deviation }            from 'd3-array'
 import { randomInt, randomLcg } from 'd3-random'
 
-import shipped        from '../../rendered/example.json' with { type: 'json' }
-import type { Point } from '../drawing/svg.ts'
-import { HEIGHTS }    from './schemas.ts'
+import shipped     from '../../rendered/example.json' with { type: 'json' }
+import { HEIGHTS } from './schemas.ts'
 
 /**
  * How the samples of a pass reduce to one height, as `Reduction` in

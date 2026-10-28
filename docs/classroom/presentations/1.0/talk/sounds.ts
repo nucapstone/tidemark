@@ -4,7 +4,8 @@
  * away, with a soft mallet where something lands: the two cues' voices and one
  * for each transition, each beside the loudness it was measured at.
  */
-import { smoothstep }          from '../../../../.vitepress/lib/shared/drawing/timing.ts'
+import { smoothstep } from '@tidemark/kit/drawing'
+
 import * as sound              from '../../sound/sound.ts'
 import * as voices             from '../../sound/voices.ts'
 import { seeded }              from '../../stage/random.ts'

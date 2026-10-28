@@ -6,7 +6,7 @@
 @import '../corner/corner.css';
 @import '../1.0/talk/talk.css';
 
-@source '../../';
+@source '../..';
 
 @layer base {
   :root {

@@ -7,7 +7,7 @@
  * coordinates as points, a shape's points moved in place, a computed length as
  * a number, and an id the page has not yet given.
  */
-import * as svg from '../../../.vitepress/lib/shared/drawing/svg.ts'
+import * as svg from '@tidemark/kit/drawing'
 
 import { H, W } from './schemas.ts'
 

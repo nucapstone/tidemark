@@ -2,14 +2,18 @@ import fs from 'node:fs'
 
 import { Sheet } from './sheet.ts'
 
+const KIT    = new URL('../../../../kit/styles/', import.meta.url)
 const STYLES = new URL('../../../theme/styles/', import.meta.url)
 
 /**
- * Every sheet under `theme/styles/`, by its path there, as the text the build
- * reads.
+ * Every sheet under `theme/styles/` and the kit's own under `docs/kit/styles/`,
+ * by its path under either, as the text the build reads, leaving out the kit's
+ * entry, `kit.css`, which Tailwind reads as a source of utilities rather than
+ * as a sheet.
  */
-export const WRITTEN: readonly { css: string, name: string }[] = fs.globSync('**/*.css', { cwd: STYLES })
-  .map(name => ({ css: fs.readFileSync(new URL(name, STYLES), 'utf8'), name }))
+export const WRITTEN: readonly { css: string, name: string }[] = [STYLES, KIT]
+  .flatMap(root => fs.globSync('**/*.css', { cwd: root, exclude: ['kit.css'] })
+    .map(name => ({ css: fs.readFileSync(new URL(name, root), 'utf8'), name })))
 
 /**
  * The selector of each rule in a sheet's own text that declares both
@@ -35,7 +39,7 @@ export function foldedIn(css: string): string[] {
 }
 
 /**
- * The sheet under `theme/styles/` at `name`, its path there, as `Sheet` reads
- * it.
+ * The sheet under `theme/styles/` or `docs/kit/styles/` at `name`, its path
+ * there, as `Sheet` reads it.
  */
 export const sheetAt = (name: string): Sheet => Sheet.read(WRITTEN.find(sheet => sheet.name === name)!.css)

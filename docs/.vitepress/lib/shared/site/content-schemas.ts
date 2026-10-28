@@ -60,6 +60,14 @@ export interface Front {
   plates  : Plates
 }
 
+/**
+ * Every module of the site and of the talks that imports a piece of the kit
+ * through one of its entries, under the piece's key, each as its path under
+ * `docs/`, which the configuration sets on the catalog page's frontmatter
+ * under `KIT_KEY`.
+ */
+export type Readers = Readonly<Record<string, readonly string[]>>
+
 export type Opening = (typeof OPENINGS)[number]
 
 /**
@@ -100,9 +108,10 @@ export interface Source {
 
 export const CLONE_KEY = 'clone'
 export const FRONT_KEY = 'front'
+export const KIT_KEY   = 'kit'
 export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
   'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags',
-  'establish', 'install', 'pass', 'plate', 'rail'
+  'establish', 'install', 'kit', 'pass', 'plate', 'rail'
 ] as const

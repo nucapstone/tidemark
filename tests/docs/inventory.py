@@ -179,19 +179,27 @@ def test_the_authors_document_names_each_author_beside_their_profile(
 @mark.parametrize(
     "name, file",
     [
-        param("authors", "authors.json", id="authors"),
-        param("faces", "faces.json", id="faces"),
-        param("graph", "graph.json", id="graph"),
-        param("kept", "holdings.json", id="kept"),
-        param("palette", "palette.json", id="palette"),
-        param("positions", "stations.json", id="positions"),
-        param("properties", "values.css", id="properties"),
-        param("reported", "reported.json", id="reported"),
-        param("studies", "studies.json", id="studies"),
-        param("subcommands", "commands.json", id="subcommands"),
-        param("talks", "talks.json", id="talks"),
-        param("theme", "theme.css", id="theme"),
-        param("values", "values.json", id="values")
+        param("authors", "docs/.vitepress/lib/rendered/authors.json", id="authors"),
+        param("faces", "docs/.vitepress/lib/rendered/faces.json", id="faces"),
+        param("graph", "docs/.vitepress/lib/rendered/graph.json", id="graph"),
+        param("kept", "docs/.vitepress/lib/rendered/holdings.json", id="kept"),
+        param("palette", "docs/.vitepress/lib/rendered/palette.json", id="palette"),
+        param(
+            "positions",
+            "docs/.vitepress/lib/rendered/stations.json",
+            id = "positions"
+        ),
+        param("properties", "docs/.vitepress/lib/rendered/values.css", id="properties"),
+        param("reported", "docs/.vitepress/lib/rendered/reported.json", id="reported"),
+        param("studies", "docs/.vitepress/lib/rendered/studies.json", id="studies"),
+        param(
+            "subcommands",
+            "docs/.vitepress/lib/rendered/commands.json",
+            id = "subcommands"
+        ),
+        param("talks", "docs/.vitepress/lib/rendered/talks.json", id="talks"),
+        param("theme", "docs/.vitepress/lib/rendered/theme.css", id="theme"),
+        param("values", "docs/kit/manifest/values.json", id="values")
     ]
 )
 def test_an_output_carries_the_file_the_site_reads(
@@ -204,7 +212,7 @@ def test_an_output_carries_the_file_the_site_reads(
     imports it from, so a mistyped path fails the suite rather than the
     site build.
     """
-    assert pages[name] == Path("docs/.vitepress/lib/rendered", file)
+    assert pages[name] == Path(file)
 
 
 def test_the_graph_document_writes_the_steps_the_package_declares(

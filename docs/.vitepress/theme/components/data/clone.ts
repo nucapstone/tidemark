@@ -1,13 +1,11 @@
+import { Reach, everyValue, inline }             from '@tidemark/kit/chrome'
+import { Stack }                                 from '@tidemark/kit/controls'
 import { type UseClipboardReturn, useClipboard } from '@vueuse/core'
 import { useData }                               from 'vitepress'
 import { type VNode, defineComponent, h, ref }   from 'vue'
 
 import { type Step, stepsOf }     from '../../../lib/shared/data/clone.ts'
 import { CLONE_KEY, type Cloned } from '../../../lib/shared/site/content-schemas.ts'
-import { inline }                 from '../../controls/inline.ts'
-import { Reach }                  from '../../controls/reaching.ts'
-import { Stack }                  from '../../controls/stack.ts'
-import { everyValue }             from '../../controls/values.ts'
 import { Shelf }                  from './shelf.ts'
 
 /**

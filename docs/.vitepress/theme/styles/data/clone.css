@@ -350,13 +350,11 @@
 }
 
 /* The card is a well sunk into the clone beneath the places, its states standing in one stack, each as
-   tall as the tallest, and it cuts straight to the place reached, since a fade between two cards dips
-   to nothing on every move. Its top edge carries the hue of the place it describes, under that place. */
+   tall as the tallest, which cuts straight to the place reached. Its top edge carries the hue of the
+   place it describes, under that place. */
 .tm-clone-hollow {
   position   : relative;
   margin-top : 14px;
-
-  .tm-stack-layer { transition-property: none; }
 }
 
 .tm-clone-strip {

@@ -1,0 +1,119 @@
+{
+    "name"   : "Controls",
+    "says"   :
+        "What a reader works a widget through, where each control a machine from Zag.js covers runs on that machine, which handles its keys, its focus, and what a screen reader hears.",
+    "pieces" : [
+        {
+            "key"      : "choice",
+            "machine"  : "radio-group",
+            "name"     : "Choice",
+            "replaces" :
+                "A row of buttons each toggling its own state, with the radio roles and the arrow keys written by hand.",
+            "use": "A reader picks one of a few options laid out in a row or a grid.",
+            "examples" : [
+                {
+                    "name" : "Three Across",
+                    "says" :
+                        "The arrow keys move the pick and the focus along the row and wrap at either end."
+                },
+                {
+                    "name" : "Swatches",
+                    "says" :
+                        "Home and End take the first and the last, and only the picked tile sits in the tab order."
+                }
+            ],
+            "exports"  : ["Choice", "landing"],
+            "sources"  : ["choice.tsx"]
+        },
+        {
+            "key"      : "menu",
+            "machine"  : "select",
+            "name"     : "Menu",
+            "replaces" :
+                "A list box with its own keys, letter search, scrolling, and a press outside that closes it.",
+            "use"      :
+                "A reader picks one of many options, grouped under headings, from a chip that opens a list.",
+            "examples" : [{
+                "name" : "Gauges by Passes",
+                "says" :
+                    "The chip opens the list under its headings, and a letter moves to the next gauge opening on it."
+            }],
+            "exports"  : ["Menu"],
+            "sources"  : ["menu.tsx"]
+        },
+        {
+            "key"      : "pager",
+            "machine"  : "pagination",
+            "name"     : "Pager",
+            "replaces" :
+                "A counter beside two buttons and a row of dots, each wired to the others by hand.",
+            "use"      : "A widget shows one of a run of items at a time.",
+            "examples" : [{
+                "name" : "Four Pages",
+                "says" :
+                    "Back and Next stop at either end, and each dot is a button that turns to its page."
+            }],
+            "exports"  : ["Pager"],
+            "sources"  : ["pager.tsx"]
+        },
+        {
+            "key"      : "grip",
+            "name"     : "Grip",
+            "replaces" :
+                "Pointer capture, a drag measured by hand, and the keys a slider takes.",
+            "use"      : "A reader drags, pans, or steps a value between two bounds.",
+            "examples" : [{
+                "name" : "A Radius",
+                "says" :
+                    "A press on the track places the value, a drag follows the pointer, and the arrow keys step it."
+            }],
+            "exports"  : ["Grip", "leftAt"],
+            "sources"  : ["grip.ts"]
+        },
+        {
+            "key"      : "switch",
+            "machine"  : "switch",
+            "name"     : "Switch",
+            "replaces" : "A button that toggles a class and its own pressed state.",
+            "use"      : "A reader turns one thing on or off.",
+            "examples" : [{
+                "name" : "Off and On",
+                "says" :
+                    "Its own words say what it turns, and its thumb slides to the side it stands at."
+            }],
+            "exports"  : ["Switch"],
+            "sources"  : ["switch.tsx"]
+        },
+        {
+            "key"      : "meter",
+            "machine"  : "meter",
+            "name"     : "Meter",
+            "replaces" :
+                "A bar whose width and label are set by hand, which a screen reader reads as nothing it can name.",
+            "use"      :
+                "A widget shows how far a value reaches toward a bound, such as a color's contrast.",
+            "examples" : [{
+                "name" : "Contrast on Cararra",
+                "says" :
+                    "The fill takes the color of the bar it reaches, and the figure counts to a changed ratio."
+            }],
+            "exports"  : ["Meter", "WIDEST", "written"],
+            "sources"  : ["meter.tsx"]
+        },
+        {
+            "key"      : "stack",
+            "name"     : "Stack",
+            "replaces" :
+                "Heights measured and set by hand so a widget does not jump as its words change.",
+            "use"      :
+                "A widget trades between layers in one place without moving the page.",
+            "examples" : [{
+                "name" : "Three Layers",
+                "says" :
+                    "The stack stands as tall as its tallest layer, and every hidden layer is inert."
+            }],
+            "exports"  : ["Stack"],
+            "sources"  : ["stack.tsx"]
+        }
+    ]
+}

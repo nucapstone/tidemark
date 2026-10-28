@@ -1,9 +1,9 @@
 import fs   from 'node:fs'
 import path from 'node:path'
 
+import * as svg                from '@tidemark/kit/drawing'
 import type { Font as Loaded } from 'satori'
 
-import * as svg                            from '../drawing/svg.ts'
 import { FACES, type Kind }                from '../identity/faces.ts'
 import { EMBLEMS, type EmblemPath }        from '../identity/palette.ts'
 import { type ProjectFacts, projectFacts } from '../site/manifest.ts'

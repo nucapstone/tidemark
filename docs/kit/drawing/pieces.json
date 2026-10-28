@@ -1,0 +1,43 @@
+{
+    "name"   : "Drawing",
+    "says"   :
+        "The helpers that write a drawing's markup and the curves its motion takes, which the build reads in Node as the browser does.",
+    "pieces" : [
+        {
+            "key"      : "svg",
+            "name"     : "Markup",
+            "replaces" :
+                "Markup strings built by hand, whose numbers drift between machines.",
+            "use"      :
+                "A drawing writes its markup the same byte for byte wherever it is built.",
+            "examples" : [{
+                "name" : "Sharp and Eased",
+                "says" :
+                    "One path through the same corners drawn sharp and eased, over ticks, every value rounded to a tenth."
+            }],
+            "exports"  : [
+                "DEGREE", "TAU", "assign", "circle", "clamp", "distance", "drawnIn",
+                "eased", "el", "escape", "fixed", "fmt", "inserted", "lerp",
+                "level", "node", "plumb", "polar", "polygon", "range", "root",
+                "sampled", "scoped", "ticks", "trail", "words", "xy"
+            ],
+            "sources"  : ["svg.ts"]
+        },
+        {
+            "key"      : "timing",
+            "name"     : "Timing",
+            "replaces" : "Durations and easing curves written into each widget.",
+            "use"      :
+                "A drawing reads the site's durations, its pauses, its glide, and the curves it steps through.",
+            "examples" : [{
+                "name" : "Three Curves",
+                "says" : "Each dot runs its curve over the site's zoom duration."
+            }],
+            "exports"  : [
+                "CURVE", "DURATIONS", "EASED", "PAUSES", "cubicInOut",
+                "cubicOut", "easeOut", "sineInOut", "smoothstep"
+            ],
+            "sources"  : ["timing.ts"]
+        }
+    ]
+}

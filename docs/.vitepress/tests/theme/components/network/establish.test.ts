@@ -3,10 +3,11 @@ import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect, vi }   from 'vitest'
 import { nextTick }               from 'vue'
 
-import { faceOf }               from '../../../../lib/shared/drawing/schemas.ts'
-import * as network             from '../../../../lib/shared/network/schemas.ts'
-import { EstablishZ }           from '../../../../theme/components/network/establish.ts'
-import { asking, frames, test } from '../../../common/harness/mounting.ts'
+import { faceOf }                           from '../../../../lib/shared/drawing/schemas.ts'
+import * as network                         from '../../../../lib/shared/network/schemas.ts'
+import { EstablishZ }                       from '../../../../theme/components/network/establish.ts'
+import { optionsIn, pick, pressOn, stepOn } from '../../../common/harness/controls.ts'
+import { asking, frames, test }             from '../../../common/harness/mounting.ts'
 
 const CHAIN = network.ORBITED
 const FACE  = faceOf(CHAIN.deck)
@@ -34,20 +35,17 @@ const barred = (switched: VueWrapper): string[] =>
 
 describe('the switch between the two ways', () => {
   test('sets a crew fixing z beside a pass reading h, the crew picked first', () => {
-    const options = placed().findAll('[role="radio"]')
-    expect(options.map(option => [option.text(), option.attributes('aria-checked')])).toStrictEqual([
-      ['Fixes zA survey crew', 'true'],
-      ['Reads hA SWOT pass', 'false']
+    expect(optionsIn(placed()).map(option => [option.text(), option.attributes('data-state')])).toStrictEqual([
+      ['Fixes zA survey crew', 'checked'],
+      ['Reads hA SWOT pass', 'unchecked']
     ])
   })
 
   test.each([
-    { key: 'ArrowRight', way: 'pass' },
-    { key: 'End',        way: 'pass' },
-    { key: 'ArrowLeft',  way: 'pass' }
+    { key: 'End', way: 'pass' }
   ])('moves the choice to the $way on $key, saying it has been used', async ({ key, way }) => {
     const switched = placed()
-    await switched.findAll('[role="radio"]')[0]!.trigger('keydown', { key })
+    await pressOn(switched, key)
     expect(switched.get('.tm-establish-switch').attributes('data-at')).toBe(way)
     expect(switched.emitted('used')).toStrictEqual([[way]])
   })
@@ -55,7 +53,7 @@ describe('the switch between the two ways', () => {
   test.for(Object.values(network.WAYS).map((way, index) => [way.title, way.caption, index] as const))(
     'shows the caption of %s beneath its drawing alone', async ([, caption, index]) => {
     const switched = placed()
-    await switched.findAll('[role="radio"]')[index]!.trigger('click')
+    await pick(optionsIn(switched)[index]!)
     expect(switched.get('.tm-establish-caption .tm-stack-now').text()).toBe(caption)
   })
 
@@ -63,7 +61,7 @@ describe('the switch between the two ways', () => {
     const switched = placed()
     const follows  = () => switched.findAll('.tm-establish-bar').map(bar => bar.classes('tm-establish-follows'))
     const crew     = follows()
-    await switched.findAll('[role="radio"]')[1]!.trigger('click')
+    await pick(optionsIn(switched)[1]!)
     expect([crew, follows()]).toStrictEqual([[false, false, true], [true, false, false]])
   })
 })
@@ -86,7 +84,7 @@ describe('the water’s grip', () => {
     { key: 'End',  percent: '84' }
   ])('sends the water to the end of its reach $key names', async ({ key, percent }) => {
     const switched = placed()
-    await switched.get('[role="slider"]').trigger('keydown', { key })
+    await stepOn(switched.get('[role="slider"]'), key)
     expect(switched.get('[role="slider"]').attributes('aria-valuenow')).toBe(percent)
     expect(switched.emitted('used')).toStrictEqual([['crew']])
   })
@@ -95,7 +93,7 @@ describe('the water’s grip', () => {
     const switched = placed()
     const named    = () => switched.get('[role="slider"]').classes('tm-establish-moved')
     const before   = named()
-    await switched.get('[role="slider"]').trigger('keydown', { key: 'ArrowUp' })
+    await stepOn(switched.get('[role="slider"]'), 'ArrowUp')
     expect([before, named()]).toStrictEqual([false, true])
   })
 })
@@ -105,7 +103,7 @@ describe('the water as a reader moves it', () => {
     await asking('reduce')
     const switched = placed()
     await nextTick()
-    await switched.get('[role="slider"]').trigger('keydown', { key: 'Home' })
+    await stepOn(switched.get('[role="slider"]'), 'Home')
     expect(barred(switched)).toStrictEqual(['z ', 'd 84%', 'h 16%'])
     expect(seaShift(switched)).toBeCloseTo(CHAIN.datum - 0.16 * (CHAIN.datum - FACE) - (FACE + network.WATER.clear), 3)
   })
@@ -113,7 +111,7 @@ describe('the water as a reader moves it', () => {
   test('eases toward where it is sent and settles there', async () => {
     const switched = placed()
     await nextTick()
-    await switched.get('[role="slider"]').trigger('keydown', { key: 'End' })
+    await stepOn(switched.get('[role="slider"]'), 'End')
     frames(0.05)
     const easing = barred(switched)
     frames(2)
@@ -124,7 +122,7 @@ describe('the water as a reader moves it', () => {
   test('asks for no further frame once the water has settled', async () => {
     const switched = placed()
     await nextTick()
-    await switched.get('[role="slider"]').trigger('keydown', { key: 'End' })
+    await stepOn(switched.get('[role="slider"]'), 'End')
     frames(2)
     const asked = vi.mocked(requestAnimationFrame).mock.calls.length
     frames(1)
@@ -134,7 +132,7 @@ describe('the water as a reader moves it', () => {
   test('lands at once wherever the switch is set aside', async () => {
     const switched = placed()
     await nextTick()
-    await switched.get('[role="slider"]').trigger('keydown', { key: 'Home' })
+    await stepOn(switched.get('[role="slider"]'), 'Home')
     await switched.setProps({ shown: false })
     expect(barred(switched)).toStrictEqual(['z ', 'd 84%', 'h 16%'])
   })

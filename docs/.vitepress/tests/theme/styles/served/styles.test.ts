@@ -1,10 +1,10 @@
+import { OPEN }                 from '@tidemark/kit/chrome'
 import { describe, expect, it } from 'vitest'
 
 import * as swatch           from '../../../../lib/markdown/swatch.ts'
 import * as paint            from '../../../../lib/shared/drawing/paint.ts'
 import { CHART }             from '../../../../lib/shared/drawing/schemas.ts'
 import { ENTRIES }           from '../../../../lib/shared/front/strip/strip.ts'
-import { OPEN }              from '../../../../theme/controls/card.ts'
 import { COMMITTED, THEMED } from '../../../common/drawing/drawn.ts'
 import { stylesIn }          from '../../../common/harness/markup.ts'
 import { Sheet }             from '../../../common/sheet/sheet.ts'

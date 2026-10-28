@@ -1,11 +1,11 @@
+import { PAUSES }                 from '@tidemark/kit/drawing'
+import { useMotion }              from '@tidemark/kit/motion'
 import { DOMWrapper, disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
-import type { DetachedWindowAPI }                            from 'happy-dom'
-import { test as base, vi }                                  from 'vitest'
-import { nextTick }                                          from 'vue'
+import type { DetachedWindowAPI } from 'happy-dom'
+import { test as base, vi }       from 'vitest'
+import { nextTick }               from 'vue'
 
-import { PAUSES }    from '../../../lib/shared/drawing/timing.ts'
-import { OCTOBER }   from '../../../theme/components/layout/season.ts'
-import { useMotion } from '../../../theme/controls/motion.ts'
+import { OCTOBER } from '../../../theme/components/layout/season.ts'
 
 /**
  * Which frames a page fires: none, so a test hands each to the page through

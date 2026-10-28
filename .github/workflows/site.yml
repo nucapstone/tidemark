@@ -50,6 +50,8 @@ jobs:
             name    : ⛓️ Links
           - command : mise run site:proof
             name    : 🪟 Served
+          - command : mise run site:axe
+            name    : 🛟 Access
           - command : mise run site:weigh
             name    : 🪨 Ballast
 

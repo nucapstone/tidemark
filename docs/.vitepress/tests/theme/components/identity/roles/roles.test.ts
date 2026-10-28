@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { written }                            from '@tidemark/kit/controls'
 import { type VueWrapper, mount }             from '@vue/test-utils'
 import { type Rgb, blend, rgb, wcagContrast } from 'culori'
 import { describe, expect, it, vi }           from 'vitest'
@@ -7,7 +8,7 @@ import { h }                                  from 'vue'
 import * as palette     from '../../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }      from '../../../../../lib/shared/identity/schemas.ts'
 import { PAGED, Roles } from '../../../../../theme/components/identity/roles/roles.ts'
-import { written }      from '../../../../../theme/controls/meter.ts'
+import { stepOn }       from '../../../../common/harness/controls.ts'
 import { test }         from '../../../../common/harness/mounting.ts'
 
 /**
@@ -26,7 +27,7 @@ const WASHED = TEXTS.filter(role => role !== 'link')
  * Takes the widget to a role by its dot.
  */
 const choose = (widget: VueWrapper, role: string): Promise<void> =>
-  widget.get(`.tm-pager-dot[aria-label="${role}"]`).trigger('click')
+  widget.get(`[data-pagination-item][aria-label="${role}"]`).trigger('click')
 
 /**
  * The ground a word on either mock page sits on while the marker lies behind
@@ -59,33 +60,30 @@ describe('the roles’ deck', () => {
 
   test('opens on the first role, saying what it colors, with every other card inert', () => {
     const widget = rolled()
-    expect(widget.get('.tm-pager-head > .tm-caps').text()).toBe(`1 of ${PAGED.length} · ${PAGED[0]!.role}`)
+    expect(widget.get('[data-pagination-root] .tm-caps').text()).toBe(`1 of ${PAGED.length} · ${PAGED[0]!.role}`)
     expect(shown(widget)).toContain(PAGED[0]!.says)
     expect(widget.findAll('.tm-roles-card[inert]')).toHaveLength(PAGED.length - 1)
   })
 
   test.each([
-    { button: 'Back', going: -1, to: PAGED.length - 1 },
-    { button: 'Next', going: 1,  to: 1                }
-  ])('steps from the first role to the one at $to on $button, wrapping at either end', async ({
-    button,
-    going,
-    to
-  }) => {
+    { from: 1, going: -1, to: 0, turn: 'prev' },
+    { from: 0, going: 1,  to: 1, turn: 'next' }
+  ])('steps from the role at $from to the one at $to on its $turn turn', async ({ from, going, to, turn }) => {
     const widget = rolled()
-    await widget.findAll('.tm-pager-turns .tm-button').find(step => step.text().includes(button))!.trigger('click')
+    await choose(widget, PAGED[from]!.role)
+    await widget.get(`[data-pagination-${turn}-trigger]`).trigger('click')
     expect(shown(widget)).toContain(PAGED[to]!.says)
-    expect(widget.get('.tm-roles-left').text()).toContain(PAGED[0]!.says)
+    expect(widget.get('.tm-roles-left').text()).toContain(PAGED[from]!.says)
     expect(widget.get('.tm-roles-deck').attributes('style')).toContain(`--tm-roles-going: ${going};`)
   })
 
-  test('takes a reader to a role by its dot, the dots a radio group the arrow keys walk', async () => {
+  test('takes a reader to a role by its dot, each named for its role, moving the deck toward it', async () => {
     const widget = rolled()
-    expect(widget.findAll('.tm-pager-dot').map(dot => dot.attributes('aria-label')))
+    expect(widget.findAll('[data-pagination-item]').map(dot => dot.attributes('aria-label')))
       .toStrictEqual(PAGED.map(meaning => meaning.role))
     await choose(widget, PAGED[4]!.role)
     expect(shown(widget)).toContain(PAGED[4]!.says)
-    await widget.get('.tm-pager-dot[aria-checked=true]').trigger('keydown', { key: 'ArrowLeft' })
+    await choose(widget, PAGED[3]!.role)
     expect(shown(widget)).toContain(PAGED[3]!.says)
     expect(widget.get('.tm-roles-deck').attributes('style')).toContain('--tm-roles-going: -1;')
   })
@@ -99,7 +97,7 @@ describe('the roles’ deck', () => {
 
 describe('the roles’ cards', () => {
   test.each([
-    { role: 'link', takes: ['toronto', 'toronto-mid'], words: true  },
+    { role: 'link', takes: ['toronto-deep', 'toronto-pale'], words: true  },
     { role: 'rule', takes: ['muted 40%', 'muted 30%'], words: false },
     { role: 'page', takes: ['ground', 'dark'],         words: false }
   ])('gives $role a line for each scheme, naming the color it takes there', async ({
@@ -164,7 +162,7 @@ describe('the seam between the roles’ pages', () => {
   test('steps the seam with the keys, naming how much of each page shows', async () => {
     const knob = rolled().get('[role=slider]')
     const at   = WIDGETS.roles.seam.at - WIDGETS.roles.seam.step
-    await knob.trigger('keydown', { key: 'ArrowLeft' })
+    await stepOn(knob, 'ArrowLeft')
     expect(knob.attributes('aria-valuetext')).toBe(`${at}% light, ${100 - at}% dark`)
   })
 

@@ -1,6 +1,6 @@
+import { range }                from '@tidemark/kit/drawing'
 import { describe, expect, it } from 'vitest'
 
-import { range }                            from '../../../../lib/shared/drawing/svg.ts'
 import * as tide                            from '../../../../lib/shared/front/plate/tide.ts'
 import { attributeOf, elementsIn, partsOf } from '../../../common/harness/markup.ts'
 import { spread }                           from '../../../common/harness/measure.ts'

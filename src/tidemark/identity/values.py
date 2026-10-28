@@ -13,26 +13,16 @@ from collections.abc     import Mapping
 from importlib.resources import files
 from pathlib             import Path
 from pydantic            import (
-    AfterValidator, BaseModel, Field, HttpUrl, PositiveFloat, PositiveInt, computed_field,
-    model_validator
+    AfterValidator, BaseModel, Field, HttpUrl, NonNegativeFloat, NonNegativeInt, PositiveFloat,
+    PositiveInt, computed_field, model_validator
 )
 from typing import Annotated, ClassVar, Literal, NamedTuple, Self
 
 from tidemark.identity.schemas import Palette, Percent
 
-type Scale = Annotated[
-    list[PositiveInt | PositiveFloat], Field(min_length=1), AfterValidator(ascending)
-]
-
-
-def ascending(steps: list[float]) -> list[float]:
-    """
-    Raises where `steps` fall out of ascending order or repeat a value,
-    since two steps holding one value would take one name.
-    """
-    if steps != sorted(set(steps)):
-        raise ValueError(f"the steps {steps} do not ascend once each")
-    return steps
+type Ascending[T] = Annotated[list[T], Field(min_length=1), AfterValidator(ascending)]
+type Scale        = Ascending[PositiveInt | PositiveFloat]
+type Spacing      = Ascending[NonNegativeInt | NonNegativeFloat]
 
 
 class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -125,6 +115,93 @@ class Durations(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     How long the ring map takes to zoom in on a picked gauge and back out to
     the whole network.
     """
+
+
+class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One face the site sets, as a page names it and as the site loads it from
+    its Fontsource package.
+    """
+
+    entries: list[str]
+    """
+    Each stylesheet of the package the site imports, one per axis and style
+    it sets, named as the package names the file.
+    """
+
+    fallback: Literal["mono", "serif"]
+    """
+    The stack of the reader's own faces the site sets while the face loads,
+    named as `faces.ts` names it.
+    """
+
+    family: str
+    """
+    The family a page names the face by.
+    """
+
+    font: str
+    """
+    The file the package ships the face as, under `fonts/` in a directory
+    of the family's own beside its license, which the site's preview cards
+    set their words in and the title traces its letters from.
+    """
+
+    package: str
+    """
+    The Fontsource package the site loads the face from.
+    """
+
+    preloaded: bool
+    """
+    Whether a page sets the face above the fold, where the site preloads
+    the latin file of its first entry.
+    """
+
+    sets: str
+    """
+    What the face sets on the site.
+    """
+
+    specimen: HttpUrl
+    """
+    The page that shows the face whole.
+    """
+
+    @property
+    def file(self) -> Path:
+        """
+        Finds the file `font` names under the package's `fonts/`.
+        """
+        return files("tidemark.identity") / "fonts" / self.font
+
+    @property
+    def variable(self) -> bool:
+        """
+        Tells whether the package serves the face as a variable font, as
+        each package under `@fontsource-variable` does.
+        """
+        return self.package.startswith("@fontsource-variable/")
+
+    @computed_field
+    @property
+    def css(self) -> str:
+        """
+        Names the family as the site's stylesheet does, a face its package
+        serves as a variable font carrying `Variable` after its name, as in
+        `Literata Variable`.
+        """
+        return f"{self.family} Variable" if self.variable else self.family
+
+    @computed_field
+    @property
+    def listing(self) -> str:
+        """
+        Links the page Fontsource keeps for the face, named after its
+        package without the package's scope. The dump carries it, so the
+        site links the page without naming it again.
+        """
+        return f"https://fontsource.org/fonts/{self.package.rpartition('/')[2]}"
 
 
 class Fit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -261,11 +338,16 @@ class Shapes(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     the key reads as well.
     """
 
-    tints: frozendict[str, Percent] = frozendict(band=24, card=16, land=38)
+    tints: frozendict[str, Percent] = frozendict(
+        band  = 24,
+        card  = 16,
+        land  = 38,
+        track = 28
+    )
     """
     How much of its color a tinted band lays over the ground beneath it,
-    under the shape it tints, meaning a survey's band, a card's band, and
-    the land beneath the shore.
+    under the shape it tints, meaning a survey's band, a card's band, the
+    land beneath the shore, and a switch's track once it stands on.
     """
 
     weights: frozendict[str, PositiveInt | PositiveFloat] = frozendict(
@@ -322,6 +404,64 @@ class Surfaces(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         return self.model_dump(exclude={"hairline"})
 
 
+class Faces(BaseModel, extra="forbid", frozen=True):
+    """
+    The face the site sets each kind of text in, meaning the numerals a
+    page's code carries, the words of a page, and its titles, each a face
+    the package ships under `fonts/`.
+    """
+
+    numerals: Face = Face(
+        entries   = ["wght.css"],
+        fallback  = "mono",
+        family    = "JetBrains Mono",
+        font      = "jetbrainsmono/JetBrainsMono-Regular.ttf",
+        package   = "@fontsource-variable/jetbrains-mono",
+        preloaded = False,
+        sets      = "Code",
+        specimen  = "https://www.jetbrains.com/lp/mono/"
+    )
+
+    text: Face = Face(
+        entries   = ["opsz.css", "opsz-italic.css"],
+        fallback  = "serif",
+        family    = "Literata",
+        font      = "literata/Literata-Regular.ttf",
+        package   = "@fontsource-variable/literata",
+        preloaded = True,
+        sets      = "Body text",
+        specimen  = "https://fonts.google.com/specimen/Literata"
+    )
+
+    title: Face = Face(
+        entries   = ["400.css"],
+        fallback  = "serif",
+        family    = "Young Serif",
+        font      = "youngserif/YoungSerif-Regular.ttf",
+        package   = "@fontsource/young-serif",
+        preloaded = True,
+        sets      = "Display text, titles, and the wordmark",
+        specimen  = "https://fonts.google.com/specimen/Young+Serif"
+    )
+
+    @property
+    def ordered(self) -> list[Face]:
+        """
+        Gathers each face in `order`.
+        """
+        return [getattr(self, kind) for kind in self.order]
+
+    @computed_field
+    @property
+    def order(self) -> list[Literal["numerals", "text", "title"]]:
+        """
+        Lists each kind of face in the order a page sets the faces out,
+        from the titles down to the numerals. The dump carries it as a list,
+        which keeps this order where the file sorts a dictionary's keys.
+        """
+        return ["title", "text", "numerals"]
+
+
 class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     Every design value the site reads beside the palette's colors, each
@@ -349,10 +489,10 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The type sizes in pixels words are set at.
     """
 
-    spaces: Annotated[Scale, Scaled("space", "px")]
+    spaces: Annotated[Spacing, Scaled("space", "px")]
     """
-    The spacing steps in pixels that set a gap, a padding, a margin, or an
-    offset.
+    The spacing steps in pixels that set a gap, a padding, a margin, an
+    offset, or a box's size, the first of them none at all.
     """
 
     strokes: Annotated[Scale, Scaled("stroke", "px")]
@@ -564,7 +704,7 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             leadings   = [1, 1.05, 1.25, 1.4, 1.55],
             radii      = [1, 2, 3, 4, 5, 6, 8, 10, 12],
             sizes      = [11, 11.5, 12, 13, 14, 15, 16, 20, 21, 24, 27],
-            spaces     = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 24],
+            spaces     = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 20, 24, 28],
             strokes    = [
                 0.75, 0.9, 1, 1.15, 1.2, 1.25,
                 1.3, 1.5, 1.6, 1.75, 2, 2.25,
@@ -583,149 +723,14 @@ class Values(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         return self
 
 
-class Face(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+def ascending(steps: list[float]) -> list[float]:
     """
-    One face the site sets, as a page names it and as the site loads it from
-    its Fontsource package.
+    Raises where `steps` fall out of ascending order or repeat a value,
+    since two steps holding one value would take one name.
     """
-
-    entries: list[str]
-    """
-    Each stylesheet of the package the site imports, one per axis and style
-    it sets, named as the package names the file.
-    """
-
-    fallback: Literal["mono", "serif"]
-    """
-    The stack of the reader's own faces the site sets while the face loads,
-    named as `faces.ts` names it.
-    """
-
-    family: str
-    """
-    The family a page names the face by.
-    """
-
-    font: str
-    """
-    The file the package ships the face as, under `fonts/` in a directory
-    of the family's own beside its license, which the site's preview cards
-    set their words in and the title traces its letters from.
-    """
-
-    package: str
-    """
-    The Fontsource package the site loads the face from.
-    """
-
-    preloaded: bool
-    """
-    Whether a page sets the face above the fold, where the site preloads
-    the latin file of its first entry.
-    """
-
-    sets: str
-    """
-    What the face sets on the site.
-    """
-
-    specimen: HttpUrl
-    """
-    The page that shows the face whole.
-    """
-
-    @property
-    def file(self) -> Path:
-        """
-        Finds the file `font` names under the package's `fonts/`.
-        """
-        return files("tidemark.identity") / "fonts" / self.font
-
-    @property
-    def variable(self) -> bool:
-        """
-        Tells whether the package serves the face as a variable font, as
-        each package under `@fontsource-variable` does.
-        """
-        return self.package.startswith("@fontsource-variable/")
-
-    @computed_field
-    @property
-    def css(self) -> str:
-        """
-        Names the family as the site's stylesheet does, a face its package
-        serves as a variable font carrying `Variable` after its name, as in
-        `Literata Variable`.
-        """
-        return f"{self.family} Variable" if self.variable else self.family
-
-    @computed_field
-    @property
-    def listing(self) -> str:
-        """
-        Links the page Fontsource keeps for the face, named after its
-        package without the package's scope. The dump carries it, so the
-        site links the page without naming it again.
-        """
-        return f"https://fontsource.org/fonts/{self.package.rpartition('/')[2]}"
-
-
-class Faces(BaseModel, extra="forbid", frozen=True):
-    """
-    The face the site sets each kind of text in, meaning the numerals a
-    page's code carries, the words of a page, and its titles, each a face
-    the package ships under `fonts/`.
-    """
-
-    numerals: Face = Face(
-        entries   = ["wght.css"],
-        fallback  = "mono",
-        family    = "JetBrains Mono",
-        font      = "jetbrainsmono/JetBrainsMono-Regular.ttf",
-        package   = "@fontsource-variable/jetbrains-mono",
-        preloaded = False,
-        sets      = "Code",
-        specimen  = "https://www.jetbrains.com/lp/mono/"
-    )
-
-    text: Face = Face(
-        entries   = ["opsz.css", "opsz-italic.css"],
-        fallback  = "serif",
-        family    = "Literata",
-        font      = "literata/Literata-Regular.ttf",
-        package   = "@fontsource-variable/literata",
-        preloaded = True,
-        sets      = "Body text",
-        specimen  = "https://fonts.google.com/specimen/Literata"
-    )
-
-    title: Face = Face(
-        entries   = ["400.css"],
-        fallback  = "serif",
-        family    = "Young Serif",
-        font      = "youngserif/YoungSerif-Regular.ttf",
-        package   = "@fontsource/young-serif",
-        preloaded = True,
-        sets      = "Display text, titles, and the wordmark",
-        specimen  = "https://fonts.google.com/specimen/Young+Serif"
-    )
-
-    @property
-    def ordered(self) -> list[Face]:
-        """
-        Gathers each face in `order`.
-        """
-        return [getattr(self, kind) for kind in self.order]
-
-    @computed_field
-    @property
-    def order(self) -> list[Literal["numerals", "text", "title"]]:
-        """
-        Lists each kind of face in the order a page sets the faces out,
-        from the titles down to the numerals. The dump carries it as a list,
-        which keeps this order where the file sorts a dictionary's keys.
-        """
-        return ["title", "text", "numerals"]
+    if steps != sorted(set(steps)):
+        raise ValueError(f"the steps {steps} do not ascend once each")
+    return steps
 
 
 def escaped(name: str) -> str:

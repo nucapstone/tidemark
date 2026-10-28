@@ -54,13 +54,15 @@ describe('the site configuration', () => {
     expect(page?.frontmatter).toMatchObject({ layout: 'home' })
   })
 
-  it('layers the utilities over every other sheet and serves the generated sheets as modules', () => {
+  it('layers the utilities over every other sheet, serves the generated sheets as modules, and builds '
+   + 'the components written as TSX', () => {
     expect(config.vite?.plugins?.flat().map(plugin => (plugin as { name: string }).name)).toStrictEqual([
       '@tailwindcss/vite:scan',
       '@tailwindcss/vite:generate:serve',
       '@tailwindcss/vite:generate:build',
       'tidemark-legacy-layer',
-      'tidemark-stylesheets'
+      'tidemark-stylesheets',
+      'vite:vue-jsx'
     ])
   })
 

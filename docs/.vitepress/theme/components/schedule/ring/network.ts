@@ -1,8 +1,8 @@
-import { type VNode, h } from 'vue'
+import { drawn, markKey } from '@tidemark/kit/chrome'
+import { type VNode, h }  from 'vue'
 
-import * as network       from '../../../../lib/shared/schedule/network.ts'
-import { drawn, markKey } from '../../../controls/key.ts'
-import { gaugeMarks }     from '../../gauges/map/coast-map.ts'
+import * as network   from '../../../../lib/shared/schedule/network.ts'
+import { gaugeMarks } from '../../../shared/gauges.ts'
 
 /**
  * The water under one to four half swaths as the map steps it, in one bar

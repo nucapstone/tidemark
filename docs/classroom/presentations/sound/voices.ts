@@ -3,7 +3,7 @@
  * parameter carried along a curve, the opening cue's Morse marks, and a soft
  * mallet on a wooden bar.
  */
-import { cubicInOut } from '../../../.vitepress/lib/shared/drawing/timing.ts'
+import { cubicInOut } from '@tidemark/kit/drawing'
 
 /**
  * How a hum rises, holds, and bends: rising over `rise` seconds, holding its

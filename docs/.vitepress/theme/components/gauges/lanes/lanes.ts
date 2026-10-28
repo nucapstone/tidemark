@@ -1,14 +1,13 @@
+import { WORDS, aroundTable, everyValue, usePinned }      from '@tidemark/kit/chrome'
 import { useElementSize, useElementVisibility, whenever } from '@vueuse/core'
 import { computed, defineComponent, h, ref, watch }       from 'vue'
 
-import { Course }                         from '../../../../lib/shared/gauges/lanes/course.ts'
-import { LANES }                          from '../../../../lib/shared/gauges/lanes/schemas.ts'
-import { usePinned }                      from '../../../controls/pinning.ts'
-import { WORDS, aroundTable, everyValue } from '../../../controls/values.ts'
-import { LanesPlate }                     from './plate.ts'
-import { Reading }                        from './reading.ts'
-import { RouteSpine }                     from './spine.ts'
-import { RouteStrip, lanesKey }           from './strip.ts'
+import { Course }               from '../../../../lib/shared/gauges/lanes/course.ts'
+import { LANES }                from '../../../../lib/shared/gauges/lanes/schemas.ts'
+import { LanesPlate }           from './plate.ts'
+import { Reading }              from './reading.ts'
+import { RouteSpine }           from './spine.ts'
+import { RouteStrip, lanesKey } from './strip.ts'
 
 /**
  * Every step `tidemark fetch gauges` can take for one gauge, drawn in three

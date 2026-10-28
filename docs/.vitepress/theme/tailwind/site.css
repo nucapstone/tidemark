@@ -7,7 +7,9 @@
 @import '../../lib/rendered/values.css' layer(theme);
 @import '../../lib/rendered/theme.css';
 @import './shapes.css';
+@import '@tidemark/kit/styles.css';
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
 @source '../components/identity/faces/faces.ts';
-@source '../components/layout/marks.ts';
+@source '../components/identity/kit/*.ts';
+@source '../shared/marks.ts';

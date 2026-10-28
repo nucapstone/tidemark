@@ -79,7 +79,7 @@ run         = '''test -d .venv && test "$(uv run --no-sync python -c "import sys
 timeout     = "10s"
 
 [doctor.checks.workspace]
-description = "The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, and skills from"
+description = "The directory holding every worktree carries a `.claude` whose links still reach a worktree, which is what a session started there reads its agents, settings, hooks, rules, and skills from"
 hint        = "Run `mise run workspace:link` from an up-to-date worktree, which links what a session reads from its `.claude/` into that directory."
 run         = '''test "$(basename "$(cd .. && pwd)")" != worktrees || { test -d ../../.claude/skills && test -d ../../.claude/agents; }'''
 timeout     = "5s"

@@ -1,11 +1,9 @@
+import { Pager, Stack }                      from '@tidemark/kit/controls'
+import { useSettled }                        from '@tidemark/kit/motion'
 import { computed, defineComponent, h, ref } from 'vue'
 
-import title          from '../../../../lib/rendered/title.json' with { type: 'json' }
-import { Choice }     from '../../../controls/choice.ts'
-import { Guides }     from './guides.ts'
-import { useSettled } from '../../../controls/motion.ts'
-import { pager }      from '../../../controls/pager.ts'
-import { Stack }      from '../../../controls/stack.ts'
+import title      from '../../../../lib/rendered/title.json' with { type: 'json' }
+import { Guides } from './guides.ts'
 
 /**
  * One length the title is built from, as `Title.readings` writes it.
@@ -33,8 +31,8 @@ const written = (counted: number, reading: Reading): string =>
 /**
  * The widget on how the title is built, the title drawn with the guides of
  * one length on it at a time and the outlines that length is not read off
- * set back. A reader steps through the lengths by their dots, which are one
- * radio group, or by Back and Next, which wrap at either end. Beneath the
+ * set back. A reader steps through the lengths by their dots, or by Back and
+ * Next, which stop at either end. Beneath the
  * drawing the picked length's value counts to its figure, or lands at once
  * for a reader who prefers reduced motion, and a sentence says what the
  * length measures, at one height whichever length is picked.
@@ -45,20 +43,15 @@ export const Title = defineComponent({
   setup() {
     const key     = ref(KEYS[0]!)
     const reading = computed(() => readingOf(key.value))
-    const steps   = new Choice(key, KEYS)
     const counted = useSettled(() => reading.value.length)
-    const turn = (by: number): void => {
-      key.value = KEYS[(KEYS.indexOf(key.value) + by + KEYS.length) % KEYS.length]!
-    }
     return () => h('div', { class: 'tm-title' }, [
       h(Guides, { picked: key.value }),
-      pager({
-        choice : steps,
-        items  : KEYS,
-        label  : 'Lengths',
-        named  : each => readingOf(each).label,
-        shown  : key.value,
-        turn   : turn
+      h(Pager, {
+        'items'          : KEYS,
+        'label'          : 'Lengths',
+        'named'          : (each: string) => readingOf(each).label,
+        'onUpdate:shown' : (shown: string) => { key.value = shown },
+        'shown'          : key.value
       }),
       h('div', { class: 'tm-title-value' }, written(counted.value, reading.value)),
       h(Stack, { shown: key.value }, () => title.readings.map(each =>

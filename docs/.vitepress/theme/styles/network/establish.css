@@ -48,9 +48,9 @@
   cursor         : pointer;
   transition     : color var(--tm-time-fade) var(--tm-glide);
 
-  &[aria-checked='true'] { color: var(--vp-c-text-1); }
+  &[data-state='checked'] { color: var(--vp-c-text-1); }
 
-  &[aria-checked='true'] .tm-caps { color: var(--tm-cashmere-text); }
+  &[data-state='checked'] .tm-caps { color: var(--tm-cashmere-text); }
 
   /* A length's letter keeps its own case and spacing among the small capitals. */
   .tm-length {
@@ -58,7 +58,7 @@
     text-transform : none;
   }
 
-  &:focus-visible {
+  &[data-focus-visible] {
     outline        : 2px solid var(--tm-cashmere-text);
     outline-offset : -1px;
   }

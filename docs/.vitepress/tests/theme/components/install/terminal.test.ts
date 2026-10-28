@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
+import { DURATIONS }              from '@tidemark/kit/drawing'
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { describe, expect }       from 'vitest'
 import { nextTick }               from 'vue'
 
-import { DURATIONS }                   from '../../../../lib/shared/drawing/timing.ts'
 import * as replay                     from '../../../../lib/shared/install/replay.ts'
 import { InstallTerminal }             from '../../../../theme/components/install/terminal.ts'
 import { after, asking, seeing, test } from '../../../common/harness/mounting.ts'

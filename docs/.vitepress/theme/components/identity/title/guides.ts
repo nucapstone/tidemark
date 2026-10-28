@@ -1,11 +1,10 @@
-import file from '../../../../../assets/title.svg?raw'
-
-import { useElementSize }                                  from '@vueuse/core'
+import * as svg           from '@tidemark/kit/drawing'
+import { useElementSize } from '@vueuse/core'
 import { type VNode, defineComponent, h, mergeProps, ref } from 'vue'
 
+import file             from '../../../../../assets/title.svg?raw'
 import { WIDGETS }      from '../../../../lib/shared/identity/schemas.ts'
 import { INKS, swatch } from '../../../../lib/shared/identity/palette.ts'
-import * as svg         from '../../../../lib/shared/drawing/svg.ts'
 import title            from '../../../../lib/rendered/title.json' with { type: 'json' }
 
 /**

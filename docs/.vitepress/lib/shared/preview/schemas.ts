@@ -1,6 +1,7 @@
-import type { Box, Point } from '../drawing/svg.ts'
-import { PALETTE }         from '../identity/palette.ts'
-import type { Fitting }    from './type.ts'
+import type { Box, Point } from '@tidemark/kit/drawing'
+
+import { PALETTE }      from '../identity/palette.ts'
+import type { Fitting } from './type.ts'
 
 /**
  * A band of the chart's water, a stroke `width` wide along the shore taking

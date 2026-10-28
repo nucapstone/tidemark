@@ -1,40 +1,148 @@
 {
-    "$schema": "../../node_modules/oxlint/configuration_schema.json",
-
-    "categories": {
+    "$schema"    : "../../node_modules/oxlint/configuration_schema.json",
+    "categories" : {
         "correctness" : "deny",
         "pedantic"    : "deny",
         "perf"        : "deny",
         "suspicious"  : "deny"
     },
-
-    "jsPlugins" : ["eslint-plugin-better-tailwindcss"],
-    "options"   : {"reportUnusedDisableDirectives": "deny"},
-
-    "overrides": [{
-        "files" : [
-            "**/theme/components/identity/faces/faces.ts",
-            "**/theme/components/layout/marks.ts"
-        ],
-        "rules" : {
-            "better-tailwindcss/enforce-canonical-classes" : "error",
-            "better-tailwindcss/no-concatenated-classes"   : "error",
-            "better-tailwindcss/no-unknown-classes"        : [
-                "error",
-                {"ignore": ["^tm-"]}
-            ]
+    "jsPlugins"  : ["eslint-plugin-better-tailwindcss"],
+    "options"    : {"reportUnusedDisableDirectives": "deny"},
+    "overrides"  : [
+        {
+            "files" : [
+                "**/kit/**/*.tsx",
+                "**/theme/components/identity/faces/faces.ts",
+                "**/theme/components/identity/kit/{card,chrome,controls,count,drawing,kit,motion,parts,pieces,scenes}.ts",
+                "**/theme/shared/marks.ts"
+            ],
+            "rules" : {
+                "better-tailwindcss/enforce-canonical-classes" : "error",
+                "better-tailwindcss/no-concatenated-classes"   : "error",
+                "better-tailwindcss/no-unknown-classes"        : [
+                    "error",
+                    {"ignore": ["^tm-", "^tr$"]}
+                ]
+            }
+        },
+        {
+            "files" : [
+                "**/theme/components/*/*.ts", "**/theme/components/*/*.tsx"
+            ],
+            "rules" : {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "patterns": [
+                            {
+                                "message" :
+                                    "A Zag.js machine is reached only through the kit's controls",
+                                "group"   : ["@zag-js/*"]
+                            },
+                            {
+                                "message" :
+                                    "The kit is reached only through the entries its manifest exports",
+                                "regex"   : "^\\.{1,2}/(?:\\.\\./)*kit/"
+                            },
+                            {
+                                "message" :
+                                    "A widget's folder imports no other widget's, so a piece two widgets share sits in theme/shared or in the kit",
+                                "regex"   : "^\\.\\./[a-z]"
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "files" : [
+                "**/theme/components/*/*/*.ts", "**/theme/components/*/*/*.tsx"
+            ],
+            "rules" : {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "patterns": [
+                            {
+                                "message" :
+                                    "A Zag.js machine is reached only through the kit's controls",
+                                "group"   : ["@zag-js/*"]
+                            },
+                            {
+                                "message" :
+                                    "The kit is reached only through the entries its manifest exports",
+                                "regex"   : "^\\.{1,2}/(?:\\.\\./)*kit/"
+                            },
+                            {
+                                "message" :
+                                    "A widget's folder imports no other widget's, so a piece two widgets share sits in theme/shared or in the kit",
+                                "regex"   : "^\\.\\./\\.\\./[a-z]"
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "files" : [
+                "**/theme/components/front/**", "**/theme/components/identity/kit/**",
+                "**/theme/components/layout/**", "**/theme/components/openings/**"
+            ],
+            "rules" : {
+                "no-restricted-imports": [
+                    "error",
+                    {
+                        "patterns": [
+                            {
+                                "message" :
+                                    "A Zag.js machine is reached only through the kit's controls",
+                                "group"   : ["@zag-js/*"]
+                            },
+                            {
+                                "message" :
+                                    "The kit is reached only through the entries its manifest exports",
+                                "regex"   : "^\\.{1,2}/(?:\\.\\./)*kit/"
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "files" : ["**/kit/**"],
+            "rules" : {"no-restricted-imports": "off"}
         }
-    }],
-
-    "plugins": ["import", "oxc", "promise", "typescript", "unicorn", "vitest", "vue"],
-
-    "rules": {
+    ],
+    "plugins"    : [
+        "import", "oxc", "promise", "typescript", "unicorn", "vitest", "vue"
+    ],
+    "rules"      : {
         "better-tailwindcss/enforce-consistent-class-order" : "error",
         "better-tailwindcss/no-conflicting-classes"         : "error",
         "better-tailwindcss/no-deprecated-classes"          : "error",
         "better-tailwindcss/no-duplicate-classes"           : "error",
         "better-tailwindcss/no-unnecessary-whitespace"      : "error",
-        "unicorn/no-array-callback-reference"               : "off",
+        "typescript/await-thenable"                 : "off",
+        "typescript/consistent-return"              : "off",
+        "typescript/no-base-to-string"              : "off",
+        "typescript/no-confusing-void-expression"   : "off",
+        "typescript/no-floating-promises"           : "error",
+        "typescript/no-misused-promises"            : "error",
+        "typescript/no-misused-spread"              : "off",
+        "typescript/no-unnecessary-type-assertion"  : "off",
+        "typescript/no-unnecessary-type-conversion" : "off",
+        "typescript/no-unsafe-argument"             : "off",
+        "typescript/no-unsafe-assignment"           : "off",
+        "typescript/no-unsafe-call"                 : "off",
+        "typescript/no-unsafe-member-access"        : "off",
+        "typescript/no-unsafe-return"               : "off",
+        "typescript/no-unsafe-type-assertion"       : "off",
+        "typescript/prefer-readonly-parameter-types" : "off",
+        "typescript/require-array-sort-compare"      : "off",
+        "typescript/strict-boolean-expressions"      : "off",
+        "typescript/strict-void-return"              : "off",
+        "typescript/unbound-method"           : "off",
+        "unicorn/no-array-callback-reference" : "off",
 
         "better-tailwindcss/no-restricted-classes": [
             "error",
@@ -53,26 +161,53 @@
                         "pattern" : "-px$"
                     },
                     {
-                        "message":
+                        "message" :
                             "A motion utility runs only for a reader who has not asked for less motion",
-
-                        "pattern":
+                        "pattern" :
                             "^(?!(?:[^:]+:)*motion-safe:)(?:[^:]+:)*!?(?:animate|transition)(?:-|!|$)"
                     }
                 ]
             }
         ],
 
-        "import/extensions"           : ["error", "always", {"ignorePackages": true}],
-        "import/no-unassigned-import" : ["error", {"allow": ["**/*.css"]}],
+        "import/extensions": [
+            "error", "always",
+            {"ignorePackages": true}
+        ],
+
+        "import/no-unassigned-import": [
+            "error",
+            {"allow": ["**/*.css"]}
+        ],
+
+        "no-restricted-imports": [
+            "error",
+            {
+                "patterns": [
+                    {
+                        "message" :
+                            "A Zag.js machine is reached only through the kit's controls",
+                        "group"   : ["@zag-js/*"]
+                    },
+                    {
+                        "message" :
+                            "The kit is reached only through the entries its manifest exports",
+                        "regex"   : "^\\.{1,2}/(?:\\.\\./)*kit/"
+                    }
+                ]
+            }
+        ],
 
         "vitest/no-standalone-expect": [
             "error",
-            {"additionalTestBlockFunctions": ["test", "test.each", "test.for"]}
+            {
+                "additionalTestBlockFunctions": [
+                    "test", "test.each", "test.for"
+                ]
+            }
         ]
     },
-
-    "settings": {
+    "settings"   : {
         "better-tailwindcss": {
             "cwd"        : "docs",
             "entryPoint" : ".vitepress/theme/tailwind/site.css",
@@ -97,8 +232,14 @@
                     "kind"  : "callee",
                     "name"  : "^(?:h|mergeProps)$",
                     "match" : [
-                        {"path": "^class$", "type": "objectValues"},
-                        {"path": "^class[.\\[]", "type": "objectKeys"}
+                        {
+                            "path" : "^class$",
+                            "type" : "objectValues"
+                        },
+                        {
+                            "path" : "^class[.\\[]",
+                            "type" : "objectKeys"
+                        }
                     ]
                 }
             ]

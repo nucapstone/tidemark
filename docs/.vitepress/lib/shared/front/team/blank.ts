@@ -1,6 +1,7 @@
-import { type Disk, type Rim } from './schemas.ts'
-import { OFFSITE }              from '../../site/constants.ts'
-import * as svg                 from '../../drawing/svg.ts'
+import * as svg from '@tidemark/kit/drawing'
+
+import type { Disk, Rim } from './schemas.ts'
+import { OFFSITE }        from '../../site/constants.ts'
 
 /**
  * One author stamped around the disk's rim, by name beside the address of the

@@ -1,5 +1,6 @@
-import * as svg                       from '../../drawing/svg.ts'
-import { easeOut, smoothstep }        from '../../drawing/timing.ts'
+import * as svg                from '@tidemark/kit/drawing'
+import { easeOut, smoothstep } from '@tidemark/kit/drawing'
+
 import type { Place }                 from '../../schedule/schedule.ts'
 import { Cycle, type Ring }           from './cycle.ts'
 import type { Layout }                from './layout.ts'
@@ -7,7 +8,7 @@ import { dot, gapAt, ringAt, seated } from './marks.ts'
 import type { Network }               from './network.ts'
 import type { Ruler }                 from './ruler.ts'
 import { Said }                       from './said.ts'
-import { type Settling, SETTLING }    from './schemas.ts'
+import { SETTLING, type Settling }    from './schemas.ts'
 
 /**
  * What the widget shows: the place a reader points at, and whether the

@@ -1,11 +1,9 @@
-import { refDebounced } from '@vueuse/core'
+import { Choice, Grip, Switch, leftAt } from '@tidemark/kit/controls'
+import { refDebounced }                 from '@vueuse/core'
 import { type Ref, type VNode, computed, defineComponent, h, mergeProps, reactive, ref, toRef } from 'vue'
 
 import * as pass                 from '../../../lib/shared/heights/pass.ts'
 import { HEIGHTS }               from '../../../lib/shared/heights/schemas.ts'
-import { Choice }                from '../../controls/choice.ts'
-import { Grip, leftAt }          from '../../controls/grip.ts'
-import { Switch }                from '../../controls/switch.ts'
 import { pixelGrid }             from './grid.ts'
 import { heightAgainstDistance } from './scatter.ts'
 
@@ -104,7 +102,10 @@ function readout(selected: pass.Selected, reduced: pass.Reduced | null, settings
  */
 function reductionChoice(chosen: Ref<pass.Reduction>, choice: Choice<pass.Reduction>): VNode {
   return h('div', { 'aria-label': 'Reduction', 'class': 'tm-heights-choice', ...choice.group }, REDUCTIONS.map(reduction =>
-    h('button', { class: 'tm-caps tm-heights-option', type: 'button', ...choice.option(reduction) }, spoken(reduction))))
+    h('label', { class: 'tm-caps tm-heights-option', ...choice.option(reduction) }, [
+      choice.radio(reduction),
+      spoken(reduction)
+    ])))
 }
 
 /**
