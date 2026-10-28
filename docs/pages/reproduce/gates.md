@@ -14,6 +14,8 @@ Each concern takes a row of its own, so a failure names which one broke. The row
 - The [workflows](tasks.md#github-actions) and the shared action that installs their tools, which [zizmor](https://docs.zizmor.sh/audits/) audits for the security faults a workflow can carry
 - The site, meaning its build and every check on it the [`site:` group](tasks.md#site) runs
 
+Every row runs on GitHub's `ubuntu-26.04` image, or, while the repository variable `SHIPYARD` reads `true`, on a developer's machine, where the [`shipyard:` group](tasks.md#shipyard) runs each job in a fresh container of an image built on GitHub's runner image.
+
 ## The Declarations Agree
 
 Most of what a repository states about itself sits in more than one file, and a statement that drifts in one of them is an error the whole suite still runs green over. One row runs [`repo:audit`](tasks.md#repository) for that alone, reading each declaration against the others rather than against a hand-written description.

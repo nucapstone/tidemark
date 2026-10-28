@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi } from 'vitest'
 
-import { TALK } from '../../../../classroom/presentations/1.0/talk/talk.ts'
-import { Deck } from '../../../../classroom/presentations/deck/deck.ts'
+import { TALK }      from '../../../../classroom/presentations/1.0/talk/talk.ts'
+import { Deck }      from '../../../../classroom/presentations/deck/deck.ts'
+import { reloading } from '../../common/harness/mounting.ts'
 
 vi.mock('../../../../classroom/presentations/deck/deck.ts', () => ({ Deck: vi.fn<typeof Deck>() }))
+
+reloading()
 
 describe('the 1.0 talk’s page', () => {
   test('declares what every slide draws from and plays the talk on the page’s stage', async () => {

@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { Slide }      from '../../../../../classroom/presentations/beats/scene.ts'
-import { Deck, type Talk } from '../../../../../classroom/presentations/deck/deck.ts'
-import * as sound          from '../../../../../classroom/presentations/sound/sound.ts'
-import { run, type Take }  from '../../../../../classroom/presentations/transition/transition.ts'
-import { holding }         from '../../../common/harness/mounting.ts'
-import { test }            from '../../../common/presentations/audio.ts'
+import type { Slide }         from '../../../../../classroom/presentations/beats/scene.ts'
+import { Deck, type Talk }    from '../../../../../classroom/presentations/deck/deck.ts'
+import * as sound             from '../../../../../classroom/presentations/sound/sound.ts'
+import { run, type Take }     from '../../../../../classroom/presentations/transition/transition.ts'
+import { holding, reloading } from '../../../common/harness/mounting.ts'
+import { test }               from '../../../common/presentations/audio.ts'
 
 const unseen = vi.hoisted(() => () => ({
   closing  : 0,
@@ -47,6 +47,8 @@ vi.mock('../../../../../classroom/presentations/corner/corner.ts', async origina
 vi.mock('../../../../../classroom/presentations/transition/transition.ts', () => ({
   run: vi.fn<typeof run>(async () => {})
 }))
+
+reloading()
 
 /**
  * A slide named `name` holding `count` beats, which draws nothing.
