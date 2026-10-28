@@ -3,21 +3,24 @@ Reads a release the project's repository has published through `gh`, as
 `Release`, beside `Asset`, one file it carries, and `Pack`, the Zstandard
 tar one source's files or one SWOT file's travel in, which seeds a store
 from the newest release carrying it, printing what it seeded as `Seeded`,
-carries the `Credit` of its source, and travels in `Pieces` wherever it is
-too large for one release file. `tidemark pack`, which the `data:pack` task
-runs, writes the tars `gha:attach` puts on each weekly draft release, and
-`tidemark fetch` seeds from them.
+carries the `Credit` of its source, travels in `Pieces` wherever it is
+too large for one release file, is written again only where `Packed` reads
+otherwise, and is sent to a draft only where `Compared` reads otherwise.
+`tidemark pack`, which the `data:pack` task runs, writes the tars
+`gha:attach` puts on each weekly draft release, and `tidemark fetch` seeds
+from them.
 """
 
 from collections.abc  import Buffer, Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from compression.zstd import CompressionParameter, ZstdError, ZstdFile
+from compression.zstd import CompressionParameter, ZstdError, ZstdFile, zstd_version_info
 from contextlib       import contextmanager
 from datetime         import UTC, datetime
 from enum             import StrEnum, auto
 from io               import BytesIO, RawIOBase
 from itertools        import count, takewhile
+from more_itertools   import partition
 from pathlib          import Path
-from pydantic         import AwareDatetime, BaseModel, Field
+from pydantic         import AwareDatetime, BaseModel, Field, ValidationError
 from re               import escape, fullmatch
 from rich.table       import Table
 from rich.text        import Text
@@ -36,13 +39,16 @@ from tidemark.storage.store      import Fingerprint, Store
 
 class Asset(BaseModel, extra="ignore", frozen=True):
     """
-    One file a release carries, as `gh release view` lists it, beside the
-    SHA-256 digest GitHub lists for it, such as `sha256:4f2a...`, which an
-    asset uploaded before GitHub recorded digests carries none of.
+    One file a release carries, as `gh release view` and the repository's
+    release listing give it, beside the SHA-256 digest GitHub lists for it,
+    such as `sha256:4f2a...`, which an asset uploaded before GitHub recorded
+    digests carries none of. Its `state` reads `uploaded` once GitHub holds
+    the whole file.
     """
 
     digest : str | None
     name   : str
+    state  : str
 
     def check(self, path: Path):
         """
@@ -52,11 +58,60 @@ class Asset(BaseModel, extra="ignore", frozen=True):
         Raises:
             Unseeded: When the two differ or GitHub lists none.
         """
-        if (read := f"sha256:{Fingerprint.digest(path)}") != self.digest:
+        if not self.lists(read := Fingerprint.digest(path)):
             raise Unseeded(
-                f"{self.name} reads as {read}, where GitHub lists "
+                f"{self.name} reads as sha256:{read}, where GitHub lists "
                 f"{self.digest or 'no digest'}"
             )
+
+    def holds(self, digest: str) -> bool:
+        """
+        Reads whether GitHub holds the whole asset, its `state` reading
+        `uploaded`, and lists `digest` for it, as `lists` reads it.
+        """
+        return self.state == "uploaded" and self.lists(digest)
+
+    def lists(self, digest: str) -> bool:
+        """
+        Reads whether GitHub lists `digest`, a SHA-256 digest in
+        hexadecimal, for the asset.
+        """
+        return self.digest == f"sha256:{digest}"
+
+
+class Compared(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    How the files of one tar a draft release carries compare with the files
+    `data/packs/` holds for it, as `Pack.compared` reads them. `gha:attach`
+    keeps, deletes, and uploads each file by it, and `gha:roll` publishes
+    only once no file differs.
+    """
+
+    kept: tuple[str, ...]
+    """
+    Each file the pack holds that the draft carries whole under the same
+    name and the same SHA-256 digest.
+    """
+
+    lacking: tuple[str, ...]
+    """
+    Each file the pack holds that the draft does not keep, in the order a
+    seed reads them.
+    """
+
+    stale: tuple[str, ...]
+    """
+    Each file of the tar the draft carries that it does not keep, the tar
+    itself or a numbered piece whatever its number.
+    """
+
+    @property
+    def differing(self) -> list[str]:
+        """
+        Names each file the draft and the pack hold otherwise, `stale` and
+        then `lacking`, a file in both named once.
+        """
+        return list(dict.fromkeys([*self.stale, *self.lacking]))
 
 
 class Credit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -187,6 +242,14 @@ class Pack(StrEnum):
         }[self]
 
     @property
+    def packed(self) -> str:
+        """
+        Names the file `tidemark pack` writes `Packed` to beside the tar,
+        such as `coops.json`.
+        """
+        return f"{self}.json"
+
+    @property
     def unit(self) -> tuple[str, Unit]:
         """
         Names what one file of the tar holds, as its source beside the unit
@@ -201,6 +264,39 @@ class Pack(StrEnum):
             Pack.SWOT_L3_UNSMOOTHED : ("Level 3 Unsmoothed", Unit.PASS),
             Pack.SWOT_UNSMOOTHED    : ("Level 2 Unsmoothed", Unit.PASS)
         }[self]
+
+    def compared(
+        self,
+        carried : Mapping[str, Asset],
+        digests : Mapping[str, str]
+    ) -> Compared:
+        """
+        Compares the files of the tar a draft carries, `carried` naming each
+        file it carries, with the files `digests` names beside the SHA-256
+        digest of each, in hexadecimal, as `data/packs/` holds them.
+
+        A file the pack holds is kept where the draft carries it whole under
+        the same name with the same digest, and every other file of the tar
+        on the draft differs:
+
+        - One listing no digest or another
+        - One in a state other than `uploaded`
+        - One the pack holds under no such name, such as a piece past a
+          count that shrank
+        """
+        lacking, kept = map(
+            tuple,
+            partition(
+                lambda name: name in carried and carried[name].holds(digests[name]),
+                self.pieces(digests)
+            )
+        )
+
+        return Compared(
+            kept    = kept,
+            lacking = lacking,
+            stale   = tuple(name for name in self.matching(carried) if name not in kept)
+        )
 
     def counted(self, files: int) -> str:
         """
@@ -262,10 +358,10 @@ class Pack(StrEnum):
 
     def pieces(self, names: Collection[str]) -> list[str]:
         """
-        Picks out of `names` the files a release carries the tar in, the
-        tar itself where `names` holds it and otherwise each piece `write`
-        numbers, such as `swot-unsmoothed.tar.zst.1`, from the first up to
-        the first number `names` lacks.
+        Picks out of `names` the files a release or `data/packs/` carries
+        the tar in, the tar itself where `names` holds it and otherwise each
+        piece `write` numbers, such as `swot-unsmoothed.tar.zst.1`, from the
+        first up to the first number `names` lacks.
 
         Returns:
             The files in the order the tar reads back from them, and none
@@ -362,6 +458,89 @@ class Pack(StrEnum):
                     )
 
         return written.paths
+
+
+class Packed(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    What `tidemark pack` packed one tar from, which it writes beside the tar
+    once the tar is whole, as the file `Pack.packed` names, and reads back
+    on the next pack, writing the tar again only where the two differ:
+
+    - The fingerprint of each record whose files the tar holds
+    - The text of the `CREDITS.md` the tar opens on
+    - The SHA-256 digest of this module, which writes every tar
+    - The version of the zstd library compressing it
+    """
+
+    credits: str
+    """
+    The text of the `CREDITS.md` the tar opens on, as `Credit.text` writes
+    it.
+    """
+
+    fingerprints: frozendict[str, Fingerprint]
+    """
+    The fingerprint of each record whose files the tar holds, under the
+    record's directory below `data/`.
+    """
+
+    code: str = Field(default_factory=lambda: Fingerprint.digest(Path(__file__)))
+    """
+    The SHA-256 digest of the module writing each tar, in hexadecimal.
+    """
+
+    zstd: tuple[int, ...] = zstd_version_info
+    """
+    The version of the zstd library compressing the tar, as its major, its
+    minor, and its release number.
+    """
+
+    def kept(self, directory: Path, pack: Pack) -> list[Path]:
+        """
+        Locates the tar of `pack` in `directory`, which a pack keeps where
+        the record of what it was packed from reads the same as this one
+        and the tar is whole, as `Pack.held` reads the sizes of the files
+        beside it.
+
+        Returns:
+            The tar, or its pieces in order, and none where `recorded` reads
+            no record or one reading otherwise, or the tar is not whole.
+        """
+        if Packed.recorded(directory, pack) != self:
+            return []
+
+        sizes = {path.name: path.stat().st_size for path in directory.iterdir()}
+
+        return (
+            [directory / name for name in pack.pieces(sizes)]
+            if pack.held(sizes)
+            else []
+        )
+
+    @classmethod
+    def recorded(cls, directory: Path, pack: Pack) -> Self | None:
+        """
+        Reads the record of what the tar of `pack` was packed from, as
+        `write` writes it into `directory`.
+
+        Returns:
+            That record, or `None` where `directory` holds no such file or
+            one this record cannot read.
+        """
+        try:
+            return cls.model_validate_json((directory / pack.packed).read_bytes())
+        except (FileNotFoundError, ValidationError):
+            return None
+
+    def write(self, directory: Path, pack: Pack):
+        """
+        Writes the record into `directory` as the JSON file `Pack.packed`
+        names for `pack`.
+        """
+        (directory / pack.packed).write_text(
+            self.model_dump_json(indent=2) + "\n",
+            encoding = "utf-8"
+        )
 
 
 class Release(BaseModel, extra="ignore", frozen=True):

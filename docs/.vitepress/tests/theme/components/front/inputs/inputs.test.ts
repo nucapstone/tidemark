@@ -12,9 +12,11 @@ vi.mock('vitepress', async original => ({
   withBase: (path: string) => `/under${path}`
 }))
 
-import { HOLDINGS }       from '../../../../../lib/shared/data/holdings.ts'
-import { INPUTS, inputs } from '../../../../../theme/components/front/inputs/inputs.ts'
-import { test }           from '../../../../common/harness/mounting.ts'
+import { HOLDINGS }        from '../../../../../lib/shared/data/holdings.ts'
+import { INPUTS, inputs }  from '../../../../../theme/components/front/inputs/inputs.ts'
+import { reloading, test } from '../../../../common/harness/mounting.ts'
+
+reloading()
 
 describe('the inputs', () => {
   const words = [h('p', { class: 'said' }, 'The section’s own words.')]

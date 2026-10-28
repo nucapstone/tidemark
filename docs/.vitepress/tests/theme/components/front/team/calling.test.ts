@@ -1,11 +1,10 @@
 // @vitest-environment happy-dom
-import { describe, expect, onTestFinished } from 'vitest'
-import { effectScope }                      from 'vue'
+import { describe, expect } from 'vitest'
 
-import { DURATIONS, PAUSES } from '../../../../../lib/shared/drawing/timing.ts'
-import { sideOf }            from '../../../../../lib/shared/front/team/stage.ts'
-import { Calling }           from '../../../../../theme/components/front/team/calling.ts'
-import { after, test }       from '../../../../common/harness/mounting.ts'
+import { DURATIONS, PAUSES }   from '../../../../../lib/shared/drawing/timing.ts'
+import { sideOf }              from '../../../../../lib/shared/front/team/stage.ts'
+import { Calling }             from '../../../../../theme/components/front/team/calling.ts'
+import { after, scoped, test } from '../../../../common/harness/mounting.ts'
 
 /**
  * How long a trio takes to come out before a pointer resting on one of its
@@ -18,8 +17,7 @@ const SETTLED = DURATIONS.zoom + PAUSES.beat
  * each side on the page, which it lets go once the test ends.
  */
 function called(): Calling {
-  const scope   = effectScope()
-  const calling = scope.run(() => new Calling())!
+  const calling = scoped(() => new Calling())
   const root    = document.createElement('div')
   for (const side of ['authors', 'partners'] as const) {
     const button = document.createElement('button')
@@ -28,7 +26,6 @@ function called(): Calling {
   }
   document.body.append(root)
   calling.root.value = root
-  onTestFinished(() => { scope.stop() })
   return calling
 }
 

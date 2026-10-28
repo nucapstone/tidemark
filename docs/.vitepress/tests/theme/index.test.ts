@@ -8,6 +8,7 @@ import { GLOSSARY_TERM } from '../../lib/glossary/entries.ts'
 import { Layout }        from '../../theme/components/layout/layout.ts'
 import { useOctober }    from '../../theme/components/layout/season.ts'
 import theme             from '../../theme/index.ts'
+import { reloading }     from '../common/harness/mounting.ts'
 
 // The default theme reads virtual modules only a VitePress build has, so `site:build` loads the real one.
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: { name: 'Layout' } } }))
@@ -17,6 +18,8 @@ vi.mock('vitepress', async original => ({
   ...await original<object>(),
   withBase: (path: string) => `/under${path}`
 }))
+
+reloading()
 
 type Setup = (props: { name: string }, context: { slots: { default?: () => VNode[] } }) => () => VNode | null
 

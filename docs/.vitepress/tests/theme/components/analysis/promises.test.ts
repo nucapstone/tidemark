@@ -72,9 +72,9 @@ describe('the card the promises widget shows', () => {
 describe('the card an object shows', () => {
   test('says of an object that the run checks nothing at its step, and that each step reading it is checked', async () => {
     const widget = promises()
-    await widget.tick('nearby')
+    await widget.tick('samples')
     expect(widget.shown()[0]!.find('.tm-promise-none').text())
-      .toBe('nearby returns an object rather than a table, so the run checks nothing at this step, and heights '
+      .toBe('samples returns an object rather than a table, so the run checks nothing at this step, and heights '
         + 'and selection are each checked instead.')
   })
 

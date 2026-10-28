@@ -10,10 +10,10 @@ where an earlier run already opened it, every open `Item` outside that
 milestone, and a `Description` for each milestone it changes. Where the
 draft is unpublished, it records the commit `main` heads, runs `gha:attach`
 to put the week's data on the draft, and publishes the draft only once it
-carries every tar a `Pack` names whole and `main` still heads that commit.
-It then opens the next minor release's milestone or the one `--next` names,
-moves every open issue and pull request into it, and closes the released
-one, skipping each step an earlier run already took.
+carries exactly the files of each tar `data/packs/` holds and `main` still
+heads that commit. It then opens the next minor release's milestone or the
+one `--next` names, moves every open issue and pull request into it, and
+closes the released one, skipping each step an earlier run already took.
 """
 
 from cyclopts          import App, Parameter
@@ -29,7 +29,8 @@ from task_io           import GhCall, ListedRelease
 from typing            import Annotated, Self
 
 from drafts.lint               import Body
-from tidemark.storage.releases import Pack
+from tidemark.storage.releases import Asset, Compared, Pack
+from tidemark.storage.store    import Fingerprint, Store
 
 app = App(
     default_parameter = Parameter(negative=()),
@@ -173,16 +174,33 @@ class Shipment(BaseModel, extra="forbid", frozen=True):
     released   : Milestone
 
     @property
-    def missing(self) -> list[str]:
+    def compared(self) -> dict[Pack, Compared]:
         """
-        Names each tar a `Pack` names that the draft does not carry whole
-        with every file uploaded, as `Pack.held` reads it.
+        Compares the files of each tar a `Pack` names that the draft carries
+        with the files `data/packs/` holds for it, as `Pack.compared`
+        reads them. Each file there is hashed on a pool of threads, as
+        `Fingerprint.read` hashes, and a shipment with no draft left carries
+        no file.
         """
-        return [
-            pack.asset
-            for pack in Pack
-            if self.draft is None or not pack.held(self.draft.uploaded)
-        ]
+        packs   = Store().packs
+        digests = Fingerprint.read(packs, packs.glob("*")).digests
+        carried = {
+            asset.name: asset
+            for asset in map(
+                Asset.model_validate,
+                self.draft.assets if self.draft else []
+            )
+        }
+
+        return {pack: pack.compared(carried, digests) for pack in Pack}
+
+    @property
+    def differing(self) -> list[str]:
+        """
+        Names each file the draft and `data/packs/` hold otherwise, tar by
+        tar, as `Compared.differing` names them.
+        """
+        return [*compared.differing for compared in self.compared.values()]
 
     @staticmethod
     def head() -> str:
@@ -352,14 +370,16 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
     def publish(self):
         """
         Records the commit `main` heads, runs `gha:attach` to put the week's
-        data on the draft from it, reads the draft again, and publishes
-        it once it carries every tar a `Pack` names whole and uploaded, as
-        `Pack.held` reads it, and `main` still heads that commit, which the
-        tag is then written at.
+        data on the draft from it, reads the draft again, and publishes it
+        once it carries, for every tar a `Pack` names, exactly the files
+        `data/packs/` holds, each uploaded with the digest of the file
+        there, as `Shipment.differing` reads them, and `main` still heads
+        that commit, which the tag is then written at.
 
         Raises:
             SystemExit: Where `gha:attach` fails, the release is published
-                        meanwhile, the draft then lacks a tar, or `main` has
+                        meanwhile, the draft and `data/packs/` then hold
+                        any file otherwise, naming each, or `main` has
                         moved since the commit recorded, before the draft is
                         published, naming the command to run again.
         """
@@ -379,10 +399,14 @@ class Rollover(BaseModel, extra="forbid", frozen=True):
                 "milestones over."
             )
 
-        missing = shipment.missing
-        head    = Shipment.head()
-        reasons = [
-            *([f"{version} lacks {', '.join(missing)} whole"] if missing else []),
+        differing = shipment.differing
+        head      = Shipment.head()
+        reasons   = [
+            *(
+                [f"{version} and data/packs/ differ in {', '.join(differing)}"]
+                if differing
+                else []
+            ),
             *(
                 [f"main moved from {packed} to {head} after the data were packed"]
                 if head != packed

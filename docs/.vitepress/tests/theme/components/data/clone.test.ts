@@ -21,7 +21,9 @@ import * as clone                         from '../../../../lib/shared/data/clon
 import { DURATIONS, PAUSES }               from '../../../../lib/shared/drawing/timing.ts'
 import { FreshClone }                      from '../../../../theme/components/data/clone.ts'
 import { cloned, overview }                from '../../../common/front/front.ts'
-import { after, test }                     from '../../../common/harness/mounting.ts'
+import { after, reloading, test }          from '../../../common/harness/mounting.ts'
+
+reloading()
 
 Object.assign(site.frontmatter, overview)
 

@@ -4,7 +4,8 @@ what it records under `data/runs/`, and how it answers a name the graph
 declares no step for.
 """
 
-from common.cli import invoke
+from common.cli    import invoke
+from common.graphs import built
 from hamilton.plugins.h_experiments.cache      import JsonCache
 from hamilton.plugins.h_experiments.data_model import RunMetadata
 from importlib import import_module
@@ -95,6 +96,27 @@ def test_run_closes_on_a_ledger_counting_only_the_steps_it_names(
     assert int(reported[1]) == len(named or Graph.over().declared)
     assert result.unwrapped.endswith(
         "Read tidemark.fyi/methods/graph Next mise run data:browse"
+    )
+
+
+@mark.usefixtures("clone")
+def test_a_rerun_closes_on_a_ledger_counting_the_steps_it_read_back():
+    """
+    Asserts that a second run computes only the steps every run computes,
+    the catalog and the snapshot of each directory the steps read, and
+    counts every other step it was asked for as read back.
+    """
+    graph = built()
+
+    assert invoke("run").code == 0
+    result = invoke("run")
+
+    assert result.code == 0
+    assert search(r"computed (\d+) step", result.unwrapped)[1] == str(
+        len(set(graph.declared) - graph.reused)
+    )
+    assert search(r"read back (\d+) step", result.unwrapped)[1] == str(
+        len(graph.reused & set(graph.declared))
     )
 
 

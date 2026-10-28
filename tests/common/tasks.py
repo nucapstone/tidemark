@@ -1,16 +1,18 @@
 """
 Holds `TaskLoader`, the type of the loader the `load_task` fixture returns,
 which imports a task script under the worktree root as a module, beside
-`Compiler`, the type of the function the `compiled` fixture returns, which
-registers the lockfile `uv pip compile` answers with, `Header`, the type
-of the function the `headed` fixture returns, which registers the commit
-`main` heads after each fetch of it, `Lister`, the type of the function
-the `listed` fixture returns, which registers the pages `gh` answers a
-GitHub listing's read with, `ManifestWriter`, the type of the writer the
-`manifest` fixture returns, which puts the TOML text it is given into
-a scratch `pyproject.toml`, and `Placer`, the type of the function the
-`placed` fixture returns, which writes a stand-in for each command it
-names ahead of the real one on the path and returns the folder holding
+`Compiler`, the type of the function the `compiled` fixture returns,
+which registers the lockfile `uv pip compile` answers with, `Header`, the
+type of the function the `headed` fixture returns, which registers the
+commit `main` heads after each fetch of it, `Drafter`, the type of the
+function the `drafted` fixture returns, which registers one read of the
+open milestones and the releases carrying `0.4.0`, `Lister`, the type of
+the function the `listed` fixture returns, which registers the pages `gh`
+answers a GitHub listing's read with, `ManifestWriter`, the type of the
+writer the `manifest` fixture returns, which puts the TOML text it is given
+into a scratch `pyproject.toml`, and `Placer`, the type of the function
+the `placed` fixture returns, which writes a stand-in for each command
+it names ahead of the real one on the path and returns the folder holding
 them, and `TreeWriter`, the type of the writer the `tree` fixture returns,
 which puts the text it is given at a path under a scratch checkout, beside
 `transcribed`, which writes the commands a task ran the way a snapshot of
@@ -24,6 +26,7 @@ from shlex           import join
 from types           import ModuleType
 
 type Compiler       = Callable[..., None]
+type Drafter        = Callable[..., None]
 type Header         = Callable[..., None]
 type Lister         = Callable[..., None]
 type ManifestWriter = Callable[[str], int]

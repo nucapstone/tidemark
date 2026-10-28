@@ -35,7 +35,7 @@ Each section below is written from the subcommand's own docstring, whose summary
 
 ### `tidemark cache`
 
-Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.
+Lists the file under `.cache/hamilton/` holding each step's kept result, beside `computed` where the most recent run computed it and `kept` where that run left it as kept.
 
 ```console
 tidemark cache [OPTIONS]
@@ -43,12 +43,19 @@ tidemark cache [OPTIONS]
 
 | **Option** | **Accepts** | **Left Out** | **Meaning** |
 |---|---|---|---|
+| `--check` | No value | Off | *Computes every kept step again with no result read back, prints one line for each step whose result differs from the one kept under the same key, and exits 1 where any does* |
 | `--verbose` | No value | Off | *Print the log lines the analysis steps write to standard error* |
 
-Name the file holding each step's kept result, beside the steps the most recent run computed:
+Name the file holding each step's kept result, beside whether the most recent run computed it:
 
 ```bash
 tidemark cache
+```
+
+Compute every kept step again and compare each result with the one the cache keeps:
+
+```bash
+tidemark cache --check
 ```
 
 ### `tidemark catalog`
@@ -388,7 +395,9 @@ Packs the files each source's fetch keeps under `data/` into the Zstandard tars 
 
 Each tar opens on `CREDITS.md`, the credit its source's terms ask a copy shared onward to carry, which no seed moves into `data/`. A tar reaching the 2 GiB GitHub allows a release file is written across numbered pieces, `swot-unsmoothed.tar.zst.1` and on, each under that size.
 
-Where any gauge, the grid, the table, or a SWOT file holds no file under `data/` beyond its `manifest.json`, it prints a failure line for each, naming its directory and the fetch that fills it, and exits 1 writing no tar. Otherwise it removes every tar and piece an earlier pack left in `data/packs/`, then draws a bar with no count while each tar is written, and closes on the folder it packed into beside the time the command took, over a ledger naming each tar, how many files it holds, and its size in bytes, beside how many pieces it takes where it takes more than one.
+Beside each tar it writes the record of what the tar was packed from, such as `coops.json`, meaning the fingerprint of each record whose files it holds, the text of its credits, the digest of the code writing it, and the version of zstd. A tar whose record reads the same on the next pack and whose files are whole is kept as it stands, and every other tar is written again.
+
+Where any gauge, the grid, the table, or a SWOT file holds no file under `data/` beyond its `manifest.json`, it prints a failure line for each, naming its directory and the fetch that fills it, and exits 1 writing no tar. Otherwise it keeps each tar whose record reads the same beside that record, removes every other file in `data/packs/`, such as a piece past a count that shrank, then draws a bar with no count while each other tar is written, and closes on the folder it packed into beside the time the command took, over a ledger naming each tar, how many files it holds, and its size in bytes, beside how many pieces it takes where it takes more than one and `kept` where it kept the tar.
 
 ```console
 tidemark pack
@@ -431,9 +440,9 @@ tidemark present 1.0 --rebuild
 
 ### `tidemark run`
 
-Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens.
+Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.
 
-Closes on the run's directory beside the time the command took, over a ledger counting the steps it computed and the tables it saved into the run's directory.
+Closes on the run's directory beside the time the command took, over a ledger counting the steps it computed, the steps it read back, and the tables it saved into the run's directory.
 
 Prints a failure line for each name the graph declares no step for, over a line listing the steps it does declare, and exits 1 without computing or recording anything.
 
@@ -480,7 +489,7 @@ tidemark run looks
 
 Rebuilds the pass schedule the package ships from the passes `tidemark fetch swot` kept, meaning how many passes cover each gauge, when each cycle began, where each gauge sits across every pass that runs within 60 km of it, the ground track of each of those passes, and every look due at each gauge.
 
-A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table. Where the fetch has kept no pass, it prints a failure line saying so and exits 1 without writing anything.
+A table is read back from the analysis graph's cache wherever its code, the data it reads, and the settings read as they did when a run computed it. A rebuild closes on the folder it wrote beside the time the command took, over a ledger naming each table's file, how many rows it holds, what one row is, and a note read from the table, beneath which it counts the steps it computed and the steps it read back. Where the fetch has kept no pass, it prints a failure line saying so and exits 1 without writing anything.
 
 ```console
 tidemark schedule [OPTIONS]

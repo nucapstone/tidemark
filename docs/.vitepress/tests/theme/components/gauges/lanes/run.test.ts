@@ -1,11 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect } from 'vitest'
-import { effectScope }      from 'vue'
 
-import { Course }                        from '../../../../../lib/shared/gauges/lanes/course.ts'
-import { Route }                         from '../../../../../lib/shared/gauges/lanes/route.ts'
-import { Run }                           from '../../../../../theme/components/gauges/lanes/run.ts'
-import { asking, frames, holding, test } from '../../../../common/harness/mounting.ts'
+import { Course }                                from '../../../../../lib/shared/gauges/lanes/course.ts'
+import { Route }                                 from '../../../../../lib/shared/gauges/lanes/route.ts'
+import { Run }                                   from '../../../../../theme/components/gauges/lanes/run.ts'
+import { asking, frames, holding, scoped, test } from '../../../../common/harness/mounting.ts'
 
 const ROUTE = new Route([
   { seat: 'look', step: 'look' },
@@ -26,7 +25,7 @@ function laid(round: number, link: number): Course {
   return Course.along(ROUTE, key => ROUTE.has(key) ? round : link)
 }
 
-const running = (): Run => effectScope().run(() => new Run())!
+const running = (): Run => scoped(() => new Run())
 
 describe('the dot’s run down the route', () => {
   test('plays a course it is given from where it is sent, and lands at its end', () => {

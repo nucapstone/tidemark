@@ -1,7 +1,7 @@
 import { DOMWrapper, disableAutoUnmount, enableAutoUnmount } from '@vue/test-utils'
 import type { DetachedWindowAPI }                            from 'happy-dom'
-import { test as base, vi }                                  from 'vitest'
-import { nextTick }                                          from 'vue'
+import { afterAll, onTestFinished, test as base, vi }        from 'vitest'
+import { effectScope, nextTick }                             from 'vue'
 
 import { PAUSES }    from '../../../lib/shared/drawing/timing.ts'
 import { OCTOBER }   from '../../../theme/components/layout/season.ts'
@@ -25,7 +25,7 @@ type Frame = 'clocked' | 'never'
  */
 export const test = base.extend<{ frame: Frame, page: void }>({
   frame : 'never',
-  page  : [async ({ frame, onTestFinished }, use) => {
+  page  : [async ({ frame, onTestFinished: finished }, use) => {
     document.body.replaceChildren()
     document.documentElement.removeAttribute(OCTOBER)
     window.history.replaceState(null, '', '/')
@@ -34,11 +34,11 @@ export const test = base.extend<{ frame: Frame, page: void }>({
     useMotion().choice.value = null
     vi.useFakeTimers()
     if (frame === 'never') vi.stubGlobal('requestAnimationFrame', vi.fn())
-    onTestFinished(() => {
+    finished(() => {
       disableAutoUnmount()
       vi.useRealTimers()
     })
-    enableAutoUnmount(onTestFinished)
+    enableAutoUnmount(finished)
     await use()
   }, { auto: true }]
 })
@@ -120,6 +120,27 @@ export async function pointing(selector: string, kind = 'mouse'): Promise<void> 
 export async function holding(held = true): Promise<void> {
   useMotion().choice.value = held ? 'paused' : 'playing'
   await nextTick()
+}
+
+/**
+ * Has every later file load each module afresh once this file's last test
+ * ends, since a worker keeps the modules it loads from one file to the next,
+ * so no module this file loaded under its own mocks reaches another file.
+ */
+export function reloading(): void {
+  afterAll(() => { vi.resetModules() })
+}
+
+/**
+ * What `build` makes, built in a scope of its own as a component's setup
+ * builds it, so its clock, its watchers, and its computed values run outside
+ * any component, and stopped once the test ends, as a component taken off the
+ * page stops its own.
+ */
+export function scoped<Made>(build: () => Made): Made {
+  const scope = effectScope()
+  onTestFinished(() => { scope.stop() })
+  return scope.run(build)!
 }
 
 /**

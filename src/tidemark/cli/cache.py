@@ -1,30 +1,60 @@
 """
 Reports what the analysis steps have kept under `.cache/hamilton/`, naming
-the file holding each step's result and the steps the most recent run
-computed.
+the file holding each step's result beside whether the most recent run
+computed it, or computes each kept result again to check it.
 
-The help for `--verbose` sits in its annotation, for the reason
-`tidemark.cli.logs` sets out.
+The help for `--check` and for `--verbose` sits in each one's annotation
+rather than in an `Args` block, for the reason `tidemark.cli.logs` sets out.
 """
+
+from cyclopts import Parameter
+from typing   import Annotated
 
 from tidemark.cli.logs       import Verbose
 from tidemark.cli.screen     import screen
 from tidemark.pipeline.graph import Graph
 
 
-def cache(*, verbose: Verbose = False) -> str:
+def cache(
+    *,
+    check   : Annotated[
+        bool,
+        Parameter(
+            help = (
+                "Computes every kept step again with no result read back, prints "
+                "one line for each step whose result differs from the one kept "
+                "under the same key, and exits 1 where any does."
+            )
+        )
+    ] = False,
+    verbose : Verbose = False
+) -> int | str:
     """
     Lists the file under `.cache/hamilton/` holding each step's kept result,
-    and the steps the most recent run computed.
+    beside `computed` where the most recent run computed it and `kept` where
+    that run left it as kept.
 
     Examples:
-        Name the file holding each step's kept result, beside the steps the
-        most recent run computed:
+        Name the file holding each step's kept result, beside whether the
+        most recent run computed it:
 
         ```bash
         tidemark cache
         ```
-    """
-    screen(verbose)
 
-    return "\n".join(Graph.over().report)
+        Compute every kept step again and compare each result with the one
+        the cache keeps:
+
+        ```bash
+        tidemark cache --check
+        ```
+    """
+    shown = screen(verbose)
+
+    if not check:
+        return "\n".join(Graph.over().report)
+
+    with shown.computing() as progress:
+        drifted = Graph.over(progress=progress).check()
+
+    return shown.drifted(drifted)

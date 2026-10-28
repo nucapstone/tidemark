@@ -49,7 +49,7 @@ describe('a run of the graph', () => {
     const { run, staged } = running()
     run.start('cycles')
     await after(DURATIONS.compute)
-    expect(staged()).toMatchObject({ catalog: 'done', tracks: 'now', cycles: 'due' })
+    expect(staged()).toMatchObject({ catalog: 'done', cycles: 'due', parts: 'now', tracks: 'due' })
   })
 
   test('holds its last step computed for a moment before it rests', async () => {
@@ -90,14 +90,14 @@ describe('what a run lays on the drawing and the line', () => {
     expect(edges()).toStrictEqual([])
     await after(DURATIONS.compute)
     staged()
-    expect(edges()).toStrictEqual(['catalog>tracks'])
+    expect(edges()).toStrictEqual(['catalog>parts'])
   })
 
   test('lays one band for every step it computes, each filling as its step computes', async () => {
     const { bands, run } = running()
     run.start('cycles')
     await after(DURATIONS.compute)
-    expect(await bands()).toStrictEqual(['done', 'now', 'due'])
+    expect(await bands()).toStrictEqual(['done', 'now', 'due', 'due'])
   })
 
   test('fills each band in the hue of the step it stands for', async () => {

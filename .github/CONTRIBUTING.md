@@ -186,6 +186,39 @@ Every row above begins by installing the pinned tools and then building the envi
 
 The `🌊 Warm` workflow saves the caches on `main` instead. It runs after a merge that changes the setup action under `.github/actions/`, the workflow itself, the tool pins in `.mise/config.toml`, their checksums in `.mise/mise.lock`, or `docs/bun.lock`. Each workflow run installs the tools and the site's packages, and then saves them, beside one smaller copy of the tools for the package's rows and one for the site's. The Python packages are not cached, because uv downloads pre-built wheels about as fast as a cache restores them. Every later pull request restores only the copies its rows read, without saving anything of its own.
 
+### 🛳️ The Shipyard
+
+Every job of every workflow runs on GitHub's `ubuntu-26.04` image until the repository variable `SHIPYARD` reads `true`, which an admin sets with `gh variable set SHIPYARD --body true`. From then on GitHub hands each job to a runner a teammate's machine mints for it under the `shipyard` label, and bills no minutes for it, so a pull request's checks, and a merge's site, release draft, and caches, all run there. `🌊 Pages`, `🌊 Draft`, and `🌊 Warm` route there as well, since each runs `main`'s own code and the token a single-use runner holds lasts only as long as its job. While the variable reads `true`, a job waits in the queue until some machine serves one.
+
+The one setup step is `mise run shipyard:install`, run once from the checkout kept on the machine rather than from a worktree due to be removed. It registers `shipyard:serve` from that checkout as the machine's login service, a launchd agent on macOS and a systemd user unit on Linux and WSL 2, which starts it now and with each session, restarts it a minute after it fails, and stops it with the session. Between jobs it only polls GitHub, holding the machine neither awake nor busy.
+
+| **Task** | **What It Does** |
+|---|---|
+| `mise run shipyard:install` | *Installs the shipyard's own tools on macOS, checks the machine through `mise doctor project`, then registers `shipyard:serve` as the machine's login service, which starts it* |
+| `mise run shipyard:uninstall` | *Removes that login service, which stops the serve it started* |
+| `mise run shipyard:serve` | *Polls the repository every 15 seconds and mints a [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) for each job queued for the shipyard, as many at once as one push queues jobs, or as `--runners` or `SHIPYARD_RUNNERS` names, each taking its job in a fresh [Podman](https://podman.io/) container of the image it builds on [GitHub's runner image](https://github.com/actions/runner/pkgs/container/actions-runner) with a C compiler, `gh`, `xz`, and `zstd` added, a container that holds nothing of the machine's and that is removed once its job ends* |
+| `mise run shipyard:retire` | *Asks first, then removes the login service, deletes the `SHIPYARD` variable, and deletes every runner named `shipyard-` the repository still registers* |
+
+`shipyard:serve` cleans up and recovers on its own, so a running machine needs no tending:
+
+- Ctrl-C, `SIGTERM`, and `SIGHUP`, as a closed terminal, a logout, and `shipyard:uninstall` send, each stop every container it started and remove every runner it minted before it closes the podman machine
+- Each poll removes every offline, idle runner named `shipyard-` that the poll before also listed, whichever machine minted it, so a serve that ended without its cleanup, as on a crash or a power loss, leaves nothing registered for long, while a runner another machine has just minted, which lists as offline until its container connects, is left alone
+- A poll that finds fewer jobs queued than runners waiting, as where another machine took one, removes each runner past the queue, so no runner waits while nothing is queued
+- A container that ends before finishing its job has its runner removed, and the next poll mints again for the job while it still queues
+- A podman machine stopped by sleep or by hand is started again before the next mint
+- A GitHub call cut off or rate limited is tried again after a wait drawn at random from a window that opens at 15 seconds and doubles up to five minutes
+- A runner that loses its connection to GitHub is left to reconnect, as the runner does itself
+- A second `shipyard:serve` on a machine already serving refuses to start, so a serve started by hand never stops the login service's podman machine
+
+How each platform serves:
+
+- On macOS, `shipyard:serve` creates a podman machine named `shipyard` from the `podman`, `gvproxy`, and `vfkit` that `.mise/mise.lock` records, holding every CPU of the Mac's but two and half its memory, which bound every job together, and sharing no folder with the Mac, where Podman's default shares `/Users`, `/private`, and `/var/folders`. It sets a machine an earlier serve left at another size to that shape through `podman machine set`, starts it only once a job routed to the shipyard queues, and stops it once no such job is queued or running
+- On Linux and WSL 2, the distro's own Podman engine runs the containers inside a pod named `shipyard`, which holds them together to every CPU of the host's but two and half its memory, and `mise doctor project` checks what it needs through `shipyard:engine`, `shipyard:cpuset`, `shipyard:inhibit`, and `shipyard:wsl`, each hinting the command that sets it up, which `shipyard:install` and `shipyard:serve` require to pass. The login service is a systemd user unit, so WSL 2 needs systemd turned on, which its `[boot]` setting `systemd=true` in `/etc/wsl.conf` does
+- Each container's `PYTEST_XDIST_AUTO_NUM_WORKERS`, `VITEST_MAX_WORKERS`, and `PYTHON_CPU_COUNT` read the shipyard's CPUs divided among the containers running once it starts, and one at the least, so jobs running together share the CPUs rather than each claiming all of them
+- `shipyard:serve` holds the machine awake while a runner runs, through `caffeinate` on macOS and `systemd-inhibit` on Linux, which on WSL 2 holds the distro alone while Windows' own power settings govern the host. It stops a container still running once its job outlives the jobs' `timeout-minutes`, and stops serving once the repository reads as public, since a pull request from a fork brings its own workflow. It also mints nothing while `SHIPYARD` reads other than `true`, naming the command that sets it
+- Run `mise run shipyard:retire` before the repository turns public, so the repository registers no self-hosted runner a fork's pull request could reach, and every other machine still serving stops at its next poll once the repository reads as public
+- `mise lift` names the runner image behind once GitHub publishes a newer runner, since GitHub stops sending jobs to a runner more than 30 days behind a release
+
 ---
 
 ## 🏝️ Previewing the Site

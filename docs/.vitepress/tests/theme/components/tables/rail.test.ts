@@ -14,9 +14,11 @@ vi.mock('vitepress', () => ({
   withBase : (path: string) => `/under${path}`
 }))
 
-import { TABLES, routeOf } from '../../../../lib/shared/data/holdings.ts'
-import { TableRail }       from '../../../../theme/components/tables/rail.ts'
-import { frames, test }    from '../../../common/harness/mounting.ts'
+import { TABLES, routeOf }         from '../../../../lib/shared/data/holdings.ts'
+import { TableRail }               from '../../../../theme/components/tables/rail.ts'
+import { frames, reloading, test } from '../../../common/harness/mounting.ts'
+
+reloading()
 
 page.relativePath = TABLES.at(-1)!.page
 const STOPS = TABLES.filter(table => table.page === page.relativePath)

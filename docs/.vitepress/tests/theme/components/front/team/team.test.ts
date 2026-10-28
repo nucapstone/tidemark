@@ -21,7 +21,9 @@ import { FRONT_KEY, type Front } from '../../../../../lib/shared/site/content-sc
 import * as parties              from '../../../../../theme/components/front/team/parties.ts'
 import { Team }                  from '../../../../../theme/components/front/team/team.ts'
 import { built }                 from '../../../../common/front/front.ts'
-import { test }                  from '../../../../common/harness/mounting.ts'
+import { reloading, test }       from '../../../../common/harness/mounting.ts'
+
+reloading()
 
 Object.assign(FRONT, built().frontmatter)
 

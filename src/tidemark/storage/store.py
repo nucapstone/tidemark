@@ -1,11 +1,12 @@
 """
 Resolves each source's directory under the repository's `data/` from any
 working directory, records in each fetched directory the `Request` that
-filled it, and reads the `Fingerprint` of what a fetch keeps there. A fetch
-whose request differs from the recorded one, the two compared as parsed
-JSON, empties the directory first. `tidemark clean`, which the `data:clean`
-task runs, removes everything under `data/` except the stakeholder's files
-and the record of each run.
+filled it, and reads the `Fingerprint` of what a fetch keeps there, which
+an analysis step reads the directory through as a `Snapshot`. A fetch whose
+request differs from the recorded one, the two compared as parsed JSON,
+empties the directory first. `tidemark clean`, which the `data:clean` task
+runs, removes everything under `data/` except the stakeholder's files and
+the record of each run.
 """
 
 from collections.abc    import Iterable
@@ -294,6 +295,52 @@ class Fingerprint(
         )
 
 
+class Snapshot[R: BaseModel](
+    BaseModel,
+    extra                    = "forbid",
+    frozen                   = True,
+    use_attribute_docstrings = True
+):
+    """
+    A record naming the files of one directory under `data/` beside the
+    `Fingerprint` of those files, read once, which an analysis step reads
+    the directory through, so the step's result is kept under what the
+    directory held and the step reads exactly the files the fingerprint
+    lists.
+    """
+
+    fingerprint: Fingerprint
+    """
+    The fingerprint of the files `record` names, as `record` read it when
+    the snapshot was taken.
+    """
+
+    record: R
+    """
+    The record naming the directory and its files, such as the fetch that
+    filled it.
+    """
+
+    @property
+    def paths(self) -> list[Path]:
+        """
+        Locates each file `record` names that the fingerprint holds a digest
+        of, in the order `record` names them, so a file added since the
+        snapshot was taken is left out.
+        """
+        digests = self.fingerprint.digests
+
+        return [path for path in self.record.files if path.name in digests]
+
+    @classmethod
+    def of(cls, record: R) -> Self:
+        """
+        Takes a snapshot of the files `record` names, reading their
+        fingerprint through its `fingerprint` property.
+        """
+        return cls(fingerprint=record.fingerprint, record=record)
+
+
 class Store(BaseModel, extra="forbid"):
     """
     The repository's `data/` directory, under which each source keeps its
@@ -307,7 +354,7 @@ class Store(BaseModel, extra="forbid"):
     def packs(self) -> Path:
         """
         Locates the directory `tidemark pack` writes the tar of each source
-        into.
+        into, beside the record of what each was packed from.
 
         Returns:
             `data/packs/`, which `clean` removes with every other packed or
