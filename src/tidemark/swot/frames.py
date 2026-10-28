@@ -525,16 +525,16 @@ class SampleSchema(PartSchema):
         fall with it. The load tide then comes out, as the Level 2 height
         takes it out, since `ocean_tide` holds the ocean tide and its load
         tide summed (Table 5) and only AVISO's Technical file separates
-        the load tide (Table 6). `nearby` gives each sample the load tide
-        as `load_tide_fes`, which the Level 2 Expert file of the same pass
-        computes from the same FES2022 model. The file names no ellipsoid
-        for the sum, whereas it names its mean sea surface as CNES_CLS_2025,
-        which AVISO publishes above WGS 84. A sample counts as good at
-        a `quality_flag` of `good` or `eclipse`, the values 0 and 3 the
-        handbook recommends keeping (§2.5), whatever band `config` names.
-        The product carries no random error, distance to the coast, or
-        surface type, so those columns stay empty, and the editing that set
-        `quality_flag` already read the last two (§2.5).
+        the load tide (Table 6). `Samples.nearby` gives each sample the
+        load tide as `load_tide_fes`, which the Level 2 Expert file of the
+        same pass computes from the same FES2022 model. The file names no
+        ellipsoid for the sum, whereas it names its mean sea surface as
+        CNES_CLS_2025, which AVISO publishes above WGS 84. A sample counts
+        as good at a `quality_flag` of `good` or `eclipse`, the values 0
+        and 3 the handbook recommends keeping (§2.5), whatever band `config`
+        names. The product carries no random error, distance to the coast,
+        or surface type, so those columns stay empty, and the editing that
+        set `quality_flag` already read the last two (§2.5).
         """
         match level:
             case Level.L2:

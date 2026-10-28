@@ -64,8 +64,8 @@ type Side = Literal["gauge", "satellite"]
 
 class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One table the project keeps, or one a step derives from the data on
-    every run without keeping it.
+    One table the project keeps, or one a step derives from what a fetch
+    keeps.
     """
 
     model: type[TableSchema]
@@ -354,9 +354,8 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     derived: frozendict[str, Kept] = frozendict()
     """
-    Each table a step derives from the data on every run without keeping
-    it, under the name of the region of the data's page that lists its
-    columns after `prefix`.
+    Each table a step derives from what a fetch keeps, under the name of
+    the region of the data's page that lists its columns after `prefix`.
     """
 
     banded: ClassVar[str] = "bands"

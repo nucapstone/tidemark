@@ -17,11 +17,12 @@ from common.docs        import StaleRegion
 from common.granules    import Archive, Service
 from common.releases    import Releasing, viewed
 from common.services    import Answered, Answering, Recorded
-from common.tasks       import ManifestWriter
+from common.tasks       import Lister, ManifestWriter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from functools          import partial
+from json               import dumps
 from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
@@ -33,6 +34,7 @@ from pytest_subprocess.fake_popen import FakePopen
 from shutil           import copyfile
 from syrupy.assertion import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
+from task_io       import GhCall
 from tempfile      import mkdtemp
 from time          import monotonic
 from types         import SimpleNamespace
@@ -341,6 +343,37 @@ def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
         patch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(Path(__file__).parent.parent))
         patch.setenv("TERM", "dumb")
         yield root
+
+
+@fixture
+def listed(fp: FakeProcess) -> Lister:
+    """
+    Answers the read of every page of a GitHub listing through `fp`.
+
+    Returns:
+        A function that registers the listing at a path as answering with
+        the pages it is given, wrapped in one array as `--slurp` wraps them,
+        and exiting with the status it is given, for as many reads as
+        `occurrences` names.
+    """
+
+    def answer(
+        path        : str,
+        *pages      : list[dict],
+        occurrences : int = 1,
+        returncode  : int = 0
+    ):
+        """
+        Registers the answer `gh` gives for the listing at `path`.
+        """
+        fp.register(
+            GhCall.listing(path).argv,
+            occurrences = occurrences,
+            returncode  = returncode,
+            stdout      = dumps(pages)
+        )
+
+    return answer
 
 
 @fixture

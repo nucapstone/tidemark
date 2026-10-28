@@ -69,7 +69,7 @@ describe('the steps and the studies', () => {
     const found = readings.listed('STEPS')
     expect(found.map(reading => reading.value)).toStrictEqual(STEPS.map(step => step.name))
     expect(valued(found, 'catalog').readings[0])
-      .toBe('Reads the station catalog the package ships from `stations.parquet`.')
+      .toBe('Reads the station catalog the package ships from `stations.parquet`, on every run.')
   })
 
   it('name a study by its authors and year, and read its title, then its main clause, then '

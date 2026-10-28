@@ -4,24 +4,39 @@
             "name": "tidemark cache",
 
             "summary":
-                "Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.",
+                "Lists the file under `.cache/hamilton/` holding each step's kept result, beside `computed` where the most recent run computed it and `kept` where that run left it as kept.",
 
             "task"  : null,
             "usage" : "tidemark cache [OPTIONS]",
 
-            "options": [{
-                "accepts"    : "No value",
-                "default"    : null,
-                "flag"       : true,
-                "help"       :
-                    "Print the log lines the analysis steps write to standard error.",
-                "left"       : "Off",
-                "name"       : "--verbose",
-                "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
-            }]
+            "options": [
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Computes every kept step again with no result read back, prints one line for each step whose result differs from the one kept under the same key, and exits 1 where any does.",
+                    "left"       : "Off",
+                    "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Print the log lines the analysis steps write to standard error.",
+                    "left"       : "Off",
+                    "name"       : "--verbose",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ]
         },
         {
             "name": "tidemark catalog",
@@ -394,7 +409,7 @@
             "name": "tidemark run",
 
             "summary":
-                "Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens.",
+                "Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
 
             "task"  : null,
             "usage" : "tidemark run [OPTIONS] [ARGS...]",

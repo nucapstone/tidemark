@@ -66,8 +66,8 @@ describe('the card a step opens', () => {
   test('stands the step’s layer up the band, the tick of its own layer drawn long', async () => {
     await graph().point('looks')
     const staff = card()!.querySelector('.tm-step-staff')!
-    expect(staff.getAttribute('aria-label')).toBe(`Layer 4 of ${analysis.laid().bands.length}`)
-    expect([...staff.children].findIndex(tick => tick.classList.contains('on'))).toBe(3)
+    expect(staff.getAttribute('aria-label')).toBe(`Layer 5 of ${analysis.laid().bands.length}`)
+    expect([...staff.children].findIndex(tick => tick.classList.contains('on'))).toBe(4)
   })
 
 })
@@ -77,7 +77,7 @@ describe('the well of the card', () => {
     await graph().point('crossings')
     expect([...row('Reads')!.querySelectorAll('.tm-step-chip')].map(chip => chip.textContent))
       .toStrictEqual(['stations', 'tracks'])
-    expect(row('Reads')!.querySelector('.tm-step-count .visually-hidden')!.textContent).toBe('3 steps above')
+    expect(row('Reads')!.querySelector('.tm-step-count .visually-hidden')!.textContent).toBe('4 steps above')
     expect(row('Read by')!.querySelector('.tm-step-count .visually-hidden')!.textContent)
       .toBe('6 steps below')
   })

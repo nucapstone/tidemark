@@ -4,7 +4,7 @@
 
 ## Declaring a Step
 
-A step is an ordinary function in the subpackage of whatever it produces, so the step that separates the gauges sits beside the catalog it reads. [`tidemark run`](../reproduce/commands.md#tidemark-run) computes every step the graph declares, and naming one on the command line computes that step and whatever it reads:
+A step is an ordinary function in the subpackage of whatever it produces, so the step that separates the gauges sits beside the catalog it reads. [`tidemark run`](../reproduce/commands.md#tidemark-run) computes every step the graph declares, reading a result back wherever [Each Step's Key](#each-step-s-key) finds it kept. Naming one on the command line computes that step and whatever it reads:
 
 ```bash
 tidemark run targets
@@ -20,9 +20,24 @@ The split matters because the comparison reads a satellite pass across every gau
 
 `Catalog.shipped()` reads the catalog, and its `low_cost`, `anchors`, and `unsurveyed` properties hold the targets, the anchors, and the gauges carrying no surveyed elevation.
 
-## Every Step Recomputed
+## Each Step's Key
 
-`tidemark run` computes every step it is asked for on every run, rather than reading a result back from [Hamilton's cache](https://hamilton.apache.org/concepts/caching/) under `.cache/hamilton/`, because that cache files a result under a fingerprint of the step's own source and its inputs, which misses a file the graph did not write and the code a step calls. [`tidemark cache`](../reproduce/commands.md#tidemark-cache) lists what the cache holds, and since [`mise run data:clean`](../reproduce/tasks.md#data) reaches `data/` alone, the cache stays until `.cache/hamilton/` is deleted by hand.
+`tidemark run` reads a step's result back from [Hamilton's cache](https://hamilton.apache.org/concepts/caching/) under `.cache/hamilton/` wherever an earlier run computed it under the same key, and computes the step again otherwise. Hamilton versions a step's code by the step's own source alone and, as its guide on caching says, does not version the functions that source calls, so the package's `StepCache` widens the key to cover:
+
+- **The code**, *the step's own source beside every Python file of the package, the name and version of each installed library, and the interpreter's version*
+- **The data**, *the fingerprint of each result the step reads, a table's covering each column's name and type beside its rows*
+- **The settings**, *every field of `PipelineConfig`, for a step that reads `config`*
+
+A step reading a directory under `data/` reads it through a snapshot, which holds the text of the directory's `manifest.json` and the SHA-256 of every other file its record names, the directory's `revisions.json` among them, and reads exactly the files the snapshot lists other than those two records. Four steps each take one:
+
+- `parts`, of the passes the fetch kept, which `tracks` reads
+- `samples`, of the samples table once it brings the table up to date, which `heights` and `selection` read
+- `geoid`, of the GEOID18 grid, which `heights` reads
+- `gnss`, of the Nevada Geodetic Laboratory's table of GNSS station velocities, which `heights` reads
+
+Those four, `catalog`, which reads the table the package ships, and each saver writing a table into a run's directory are computed on every run, since no key covers the files they read or write. Since `tracks` reads the snapshot of the parts in place of the settings, its result is read back whatever setting moves that the fetch's request leaves out.
+
+[`tidemark cache`](../reproduce/commands.md#tidemark-cache) names the file holding each kept result beside whether the most recent run computed it, and under `--check` computes every kept step again with nothing read back, naming each whose result differs from the one kept under the same key. [`mise run data:clean`](../reproduce/tasks.md#data) reaches `data/` alone, so the cache stays until `.cache/hamilton/` is deleted by hand.
 
 ## Every Setting Declared Once
 

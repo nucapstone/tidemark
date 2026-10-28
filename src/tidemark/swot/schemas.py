@@ -1142,21 +1142,22 @@ class Parts(Request):
     def gathered(
         self,
         cores  : Executor,
+        parts  : Iterable[Path],
         read   : Callable[[Path], DataFrame],
         schema : type[PartSchema]
     ) -> DataFrame:
         """
-        Reads every part the directory holds through `read`, reading the
-        parts on `cores` at once, and joins them into one table checked
-        against `schema`, widening a type a part holds narrower than
-        `schema` declares, such as a 16-bit cycle number.
+        Reads each of `parts` through `read`, reading the parts on `cores`
+        at once, and joins them into one table checked against `schema`,
+        widening a type a part holds narrower than `schema` declares, such
+        as a 16-bit cycle number.
 
         Returns:
-            The table, holding no row where the directory holds no part.
+            The table, holding no row where `parts` names no part.
         """
         return schema.validate(
             concat(
-                [schema.empty(), *cores.map(read, self.passes, chunksize=16)],
+                [schema.empty(), *cores.map(read, parts, chunksize=16)],
                 how = "vertical_relaxed"
             )
         )
@@ -2152,16 +2153,17 @@ class Subset(Parts):
             )
         ).select(TrackSchema.columns())
 
-    def tracks(self, cores: Executor) -> TrackFrame:
+    def tracks(self, cores: Executor, parts: Iterable[Path]) -> TrackFrame:
         """
-        Reads the nadir track of every part the directory holds into one
-        table, reading the parts on `cores` at once.
+        Reads the nadir track of each of `parts`, such as `passes` or the
+        parts a `Snapshot` of the fetch lists, into one table, reading the
+        parts on `cores` at once.
 
         Returns:
             One row per line of every pass, checked against `TrackSchema`,
-            and a table holding no line where the directory holds no part.
+            and a table holding no line where `parts` names no part.
         """
-        return self.gathered(cores, self.track, TrackSchema)
+        return self.gathered(cores, parts, self.track, TrackSchema)
 
     @computed_field
     @property
