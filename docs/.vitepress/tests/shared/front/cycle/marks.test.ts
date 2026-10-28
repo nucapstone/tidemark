@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { CHART }    from '../../../../lib/shared/drawing/schemas.ts'
+import { fixed }    from '../../../../lib/shared/drawing/svg.ts'
 import * as marks   from '../../../../lib/shared/front/cycle/marks.ts'
 import { Network }  from '../../../../lib/shared/front/cycle/network.ts'
 import { SETTLING } from '../../../../lib/shared/front/cycle/schemas.ts'
-import * as gauges  from '../../../../lib/shared/gauges/stations.ts'
-import { fixed }    from '../../../../lib/shared/svg.ts'
-import * as markup  from '../../../common/markup.ts'
+import * as gauges  from '../../../../lib/shared/gauges/map/stations.ts'
+import * as markup  from '../../../common/harness/markup.ts'
 
 const NETWORK = new Network()
 

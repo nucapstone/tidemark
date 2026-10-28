@@ -4,11 +4,11 @@ import { type Rgb, blend, rgb, wcagContrast } from 'culori'
 import { describe, expect, it, vi }           from 'vitest'
 import { h }                                  from 'vue'
 
+import * as palette     from '../../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }      from '../../../../../lib/shared/identity/schemas.ts'
-import * as palette     from '../../../../../lib/shared/palette.ts'
 import { PAGED, Roles } from '../../../../../theme/components/identity/roles/roles.ts'
 import { written }      from '../../../../../theme/controls/meter.ts'
-import { test }         from '../../../../common/mounting.ts'
+import { test }         from '../../../../common/harness/mounting.ts'
 
 /**
  * Every role whose declaration files it as words.
@@ -53,7 +53,7 @@ const shown = (widget: VueWrapper): string => widget.get('.tm-roles-now').text()
 describe('the roles’ deck', () => {
   it('pages through each named role in the order the identity page lists them', () => {
     expect(PAGED.map(meaning => meaning.role)).toStrictEqual([
-      'cited', 'deep', 'elevated', 'ink', 'link', 'page', 'quiet', 'raised', 'rule', 'sheer', 'sunken', 'tint'
+      'cite', 'deep', 'elevated', 'ink', 'link', 'page', 'quiet', 'raised', 'rule', 'sheer', 'sunken', 'tint'
     ])
   })
 

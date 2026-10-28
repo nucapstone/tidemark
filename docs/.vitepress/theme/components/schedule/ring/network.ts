@@ -2,7 +2,7 @@ import { type VNode, h } from 'vue'
 
 import * as network       from '../../../../lib/shared/schedule/network.ts'
 import { drawn, markKey } from '../../../controls/key.ts'
-import { gaugeMarks }     from '../../gauges/coast-map.ts'
+import { gaugeMarks }     from '../../gauges/map/coast-map.ts'
 
 /**
  * The water under one to four half swaths as the map steps it, in one bar

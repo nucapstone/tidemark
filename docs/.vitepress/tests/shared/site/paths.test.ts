@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { describe, expect } from 'vitest'
 
 import * as paths from '../../../lib/shared/site/paths.ts'
-import { test }   from '../../common/checkout.ts'
+import { test }   from '../../common/harness/checkout.ts'
 
 describe('repoRoot', () => {
   test('climbs from a module to the directory holding .git', ({ checkout }) => {

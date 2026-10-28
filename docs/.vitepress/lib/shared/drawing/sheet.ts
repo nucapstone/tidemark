@@ -3,9 +3,9 @@ import { compile, optimize } from '@tailwindcss/node'
 import values from '../../rendered/values.json' with { type: 'json' }
 
 import { FONTS, MATH } from '../identity/faces.ts'
-import { PALETTE, type PaletteName, type Scheme, declared, property, swatch } from '../palette.ts'
-import * as svg        from '../svg.ts'
+import { PALETTE, type PaletteName, type Scheme, declared, property, swatch } from '../identity/palette.ts'
 import * as paint      from './paint.ts'
+import * as svg        from './svg.ts'
 
 /**
  * Where a drawing's sheet is read: on a page of the site, where the default
@@ -80,8 +80,8 @@ async function sheetOf(classes: readonly string[], reading: Reading): Promise<st
     `@import '../../rendered/theme.css';`,
     reading.theme,
     `@theme inline { --color-*: initial; ${themed.join(' ')} }`,
-    `@import '../shapes.css';`,
-    `@import './paint.css';`,
+    `@import '../../../theme/tailwind/shapes.css';`,
+    `@import '../../../theme/tailwind/paint.css';`,
     `@utility tr { ${slots('light')} @variant ${reading.dark} { ${slots('dark')} } }`,
     '@tailwind utilities;'
   ]
@@ -94,10 +94,12 @@ async function sheetOf(classes: readonly string[], reading: Reading): Promise<st
  * an `<img>` element as a document of its own, which cannot reach the site's
  * stylesheet, so the file carries its own paper, the slots for both color
  * schemes as hexes, each value its rules read, and the rules for each class
- * the drawing carries.
+ * the drawing carries. Its root names the key in `docs/references.bib` of each
+ * data product the drawing is drawn from, which `docs:render` reads to write
+ * the caption beneath every page embedding it.
  */
-export async function standalone(drawing: paint.Drawing): Promise<string> {
-  const sized   = { height: drawing.box[3], width: drawing.box[2] }
+export async function standalone(drawing: paint.Drawing, cites: readonly string[] = []): Promise<string> {
+  const sized   = { height: drawing.box[3], width: drawing.box[2], ...cites.length > 0 && { 'data-cites': cites.join(' ') } }
   const classes = [...new Set([...paint.papered(drawing, sized).matchAll(/class="([^"]*)"/gu)]
     .flatMap(([, named]) => named!.split(' ')))]
   const sheet   = await sheetOf(classes, STANDING)

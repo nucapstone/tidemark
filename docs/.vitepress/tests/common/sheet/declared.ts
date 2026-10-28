@@ -1,6 +1,6 @@
 import { type Declaration, type TokenOrValue, type Variable, transformStyleAttribute } from 'lightningcss'
 
-import lint from '../../../.stylelintrc.json' with { type: 'json' }
+import lint from '../../../config/.stylelintrc.json' with { type: 'json' }
 
 import { CLEAR, colorsIn }                      from './colors.ts'
 import { curvesIn }                             from './curves.ts'
@@ -75,6 +75,16 @@ const literalTimes = (value: unknown): string[] =>
       : undefined)
 
 /**
+ * The outer and the inner display type a `display` declaration sets, as the
+ * two-value syntax of CSS Display 3 writes them, such as `inline` and `flex`
+ * for `inline-flex`, which the parser reads into a pair rather than a keyword.
+ */
+const typesOf = (setting: Declaration): string[] =>
+  setting.property === 'display' && setting.value.type === 'pair'
+    ? [setting.value.outside, setting.value.inside.type]
+    : []
+
+/**
  * Whether a parsed value runs an animation for good at any depth, as the
  * iteration count the parser reads it into or as a token it leaves in a run.
  */
@@ -117,8 +127,8 @@ export const valuesIn = (value: unknown): string[] => picked(value, ({ fill, typ
  * One declaration a rule makes, read once, as the name the parser files it
  * under beside what its value holds, meaning the custom properties it reads,
  * its literal times, its lengths, keywords, and numeric font weights, its
- * colors, its timing functions, the grow a `flex` shorthand sets, the bare
- * numbers it holds at any depth, a percentage it sets, the bare number it sets,
+ * colors, its timing functions, the grow a `flex` shorthand sets, the display
+ * types a `display` sets, the bare numbers it holds at any depth, a percentage it sets, the bare number it sets,
  * whether it runs an animation for good, and every length, stroke width, time,
  * curve, and color it writes out rather than reads.
  */
@@ -134,6 +144,7 @@ export class Declared {
   readonly percent : number | undefined
   readonly reads   : string[]
   readonly times   : string[]
+  readonly types   : string[]
   readonly unset   : boolean
   readonly values  : string[]
 
@@ -153,6 +164,7 @@ export class Declared {
     this.vars    = varsIn(tokensOf(setting))
     this.reads   = this.vars.map(read => read.name.ident)
     this.times   = literalTimes(setting.value)
+    this.types   = typesOf(setting)
     this.unset   = leftUnset(setting)
     this.values  = typeof setting.value === 'string' ? [setting.value] : valuesIn(setting.value)
   }

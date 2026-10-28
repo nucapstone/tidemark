@@ -1,9 +1,10 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-import { FIGURE, PLACED } from '../config/placements.ts'
-import type { Placement } from '../shared/site/content-schemas.ts'
-import { drawingOf }      from './embedding.ts'
-import type { Core }      from './tokens.ts'
+import { FIGURE, PLACED }    from '../config/placements.ts'
+import type { Placement }    from '../shared/site/content-schemas.ts'
+import { CAPTION }           from './citing.ts'
+import { drawingOf }         from './embedding.ts'
+import { type Core, marker } from './tokens.ts'
 
 type Tokens = Core['tokens']
 
@@ -38,13 +39,28 @@ function place(state: Core, placement: Placement): void {
     Object.assign(new state.Token('html_block', '', 0), { content })
   const resting = placement.rests === undefined ? -1 : restingAt(state.tokens, placement.rests)
   if (resting !== -1) state.tokens.splice(resting, 3)
+  const caption = resting === -1 ? [] : captionOf(state.tokens, placement.rests!)
   const { ends, from, wraps } = spanOf(state.tokens, placement, resting)
+  const named = placement.of === undefined ? '' : ` of="${placement.of}"`
   if (!wraps) {
-    state.tokens.splice(ends, 0, tag(`<${FIGURE} name="${placement.draw}" />\n`))
+    state.tokens.splice(ends, 0, tag(`<${FIGURE} name="${placement.draw}"${named} />\n`), ...caption)
     return
   }
-  state.tokens.splice(ends, 0, tag(`</${FIGURE}>\n`))
-  state.tokens.splice(from, 0, tag(`<${FIGURE} name="${placement.draw}">\n`))
+  state.tokens.splice(ends, 0, tag(`</${FIGURE}>\n`), ...caption)
+  state.tokens.splice(from, 0, tag(`<${FIGURE} name="${placement.draw}"${named}>\n`))
+}
+
+/**
+ * Takes out of `tokens` the caption `docs:render` writes beneath the frame
+ * named `drawing`, from its opening marker through its closing one, so it
+ * follows the drawing that stands in for the frame, or nothing where the page
+ * carries no caption for it.
+ */
+function captionOf(tokens: Tokens, drawing: string): Tokens {
+  const at = (closing: boolean): number => tokens.findIndex(token =>
+    token.type === 'html_block' && token.content === `${marker(`${CAPTION}${drawing}`, closing)} -->\n`)
+  const [start, end] = [at(false), at(true)]
+  return start === -1 ? [] : tokens.splice(start, end - start + 1)
 }
 
 /**
@@ -64,14 +80,14 @@ const restingAt = (tokens: Tokens, drawing: string): number => tokens.findIndex(
  * on a frame the section embedded stands where that frame stood, at `resting`.
  */
 function spanOf(
-  tokens                                         : Tokens,
-  { after, draw, fence, region, wraps = false } : Placement,
-  resting                                        : number
+  tokens                                                         : Tokens,
+  { after, draw, fence, opens: opening, region, wraps = false } : Placement,
+  resting                                                        : number
 ): { ends: number, from: number, wraps: boolean } {
   if (region !== undefined) {
-    const marker = (name: string): number =>
-      tokens.findIndex(token => token.type === 'html_block' && token.content === `<!-- ${name} -->\n`)
-    const [opens, ends] = [marker(`tidemark-${region}`), marker(`/tidemark-${region}`)]
+    const at = (closing: boolean): number =>
+      tokens.findIndex(token => token.type === 'html_block' && token.content === `${marker(region, closing)} -->\n`)
+    const [opens, ends] = [at(false), at(true)]
     if (opens === -1 || ends === -1) {
       throw new Error(`no region named ${region} to place the ${draw} drawing over`)
     }
@@ -80,6 +96,7 @@ function spanOf(
   const heading = tokens.findIndex((token, index) =>
     token.type === 'heading_open' && tokens[index + 1]?.content.trim() === after)
   if (heading === -1) throw new Error(`no section named ${after} to place the ${draw} drawing in`)
+  if (opening) return { ends: heading + 3, from: heading + 3, wraps: false }
   const ends = closes(tokens, heading)
   if (fence !== undefined) return { ends: fenced(tokens, heading, ends, fence), from: heading + 3, wraps }
   return { ends: resting > heading && resting <= ends ? resting : ends, from: heading + 3, wraps }

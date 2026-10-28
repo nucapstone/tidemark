@@ -5,7 +5,7 @@ import { nextTick }               from 'vue'
 
 import type { Reading } from '../../../../../lib/shared/command/readings.ts'
 import { CommandPicker }       from '../../../../../theme/components/command/folder/picker.ts'
-import { test }         from '../../../../common/mounting.ts'
+import { test }         from '../../../../common/harness/mounting.ts'
 
 const PLACES: readonly Reading[] = [
   { names: ['Portland'], readings: ['The city on the harbor.'], value: 'portland' },

@@ -154,8 +154,9 @@ class NetrcFile(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
             except NetrcParseError as error:
                 raise Unsaved from error
 
-            if saved.macros != held.macros or saved.hosts | {host: None} != (
-                held.hosts | {host: None}
+            if (
+                saved.macros != held.macros
+                or saved.hosts | {host: None} != held.hosts | {host: None}
             ):
                 raise Unsaved
 

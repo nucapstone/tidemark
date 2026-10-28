@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { GLOSSARY_TERM }      from '../../lib/glossary/entries.ts'
 import { TERM, glossaryMark } from '../../lib/markdown/glossary.ts'
 import { WHOLE_MARK }         from '../../lib/markdown/whole.ts'
-import { renderer }           from '../common/renderer.ts'
+import { renderer }           from '../common/site/renderer.ts'
 
 const md    = await renderer(glossaryMark)
 const Token = new md.core.State('', md, {}).Token

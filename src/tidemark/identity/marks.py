@@ -21,9 +21,9 @@ from typing              import ClassVar, Self
 from uharfbuzz           import Blob, Buffer, Face, Font, shape
 from xml.etree.ElementTree import Element, SubElement, fromstring, tostring
 
-from tidemark.figures.theme    import Faces
 from tidemark.identity.schemas import Palette
 from tidemark.identity.shapes  import REACH, Shape, tenths
+from tidemark.identity.values  import Faces
 
 SVG = "http://www.w3.org/2000/svg"
 
@@ -73,7 +73,7 @@ class Lit(BaseModel, extra="forbid", frozen=True):
     its opacities, the brightest first.
     """
 
-    dashes : dict[str, dict[float, InstanceOf[Shape]]]
+    dashes : frozendict[str, frozendict[float, InstanceOf[Shape]]]
     line   : InstanceOf[Shape]
     mark   : InstanceOf[Shape]
 
@@ -83,7 +83,7 @@ class Lit(BaseModel, extra="forbid", frozen=True):
         Measures the box the monogram, its horizon, and its dashes fill
         together, as its left, top, right, and bottom.
         """
-        held = [shape for kept in self.dashes.values() for shape in kept.values()]
+        held = [*kept.values() for kept in self.dashes.values()]
         return reduce(or_, (self.line, self.mark, *held)).bounds
 
     def drawn(self, into: Element):
@@ -663,17 +663,19 @@ class Marks(BaseModel, extra="forbid", frozen=True):
         ),
         margin = 24
     )
-    palette : Palette         = Field(default_factory=Palette.shipped)
-    tiles   : dict[str, Tile] = {
-        "docs/assets/logo.svg"    : Tile(across=260, down=144, mark=211.7),
-        "docs/assets/touch.svg"   : Tile(
-            across = 180,
-            back   = True,
-            down   = 180,
-            mark   = 146.6
-        ),
-        "docs/public/favicon.svg" : Tile(across=32, down=32, mark=30)
-    }
+    palette : Palette               = Field(default_factory=Palette.shipped)
+    tiles   : frozendict[str, Tile] = frozendict(
+        {
+            "docs/assets/logo.svg"    : Tile(across=260, down=144, mark=211.7),
+            "docs/assets/touch.svg"   : Tile(
+                across = 180,
+                back   = True,
+                down   = 180,
+                mark   = 146.6
+            ),
+            "docs/public/favicon.svg" : Tile(across=32, down=32, mark=30)
+        }
+    )
     water: Water = Water()
 
     @cached_property

@@ -6,7 +6,9 @@ the document the site's drawings read, and the anchor each section's heading
 takes.
 """
 
-from pytest import fixture, mark, param
+from pathlib import Path
+from pytest  import fixture, mark, param
+from re      import MULTILINE, escape, search
 
 from tidemark.docs.holdings    import Holding, Holdings, Kept, anchored
 from tidemark.docs.outputs     import Region, Table
@@ -16,7 +18,7 @@ from tidemark.gauges.frames    import MeansSchema, QartodFlag, SeriesSchema, Sta
 from tidemark.gauges.series    import CoopsSeries
 from tidemark.pipeline.config  import Quality
 from tidemark.pipeline.schemas import DeclaredStep
-from tidemark.swot.frames      import AvisoSampleSchema, SampleSchema, TrackSchema, UnsmoothedSampleSchema
+from tidemark.swot.frames      import SampleSchema, TrackSchema
 from tidemark.swot.schedule    import Schedule
 
 # `SHIPPED` holds every kind of data `Holdings.shipped` declares, and `KINDS` holds
@@ -114,8 +116,8 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
             "Ships with the clone in `src/tidemark/gauges/`, rebuilt by "
             f"[`mise run data:catalog`]({TASKS}), and "
             f"[`mise run data:catalog -- --check`]({TASKS}) compares it with the "
-            "NERACOOS ERDDAP, NOAA CO-OPS, the Hohonu dashboard, and the USGS Water "
-            "Data API",
+            "NERACOOS ERDDAP[^gmri2026][^usgs1994], NOAA CO-OPS[^coops2026], the "
+            "Hohonu dashboard[^hohonu2026], and the USGS Water Data API[^usgs1994]",
             "Ships with the clone in `src/tidemark/gauges/`, and its check compares it "
             "with the NERACOOS ERDDAP, NOAA CO-OPS, the Hohonu dashboard, and the USGS "
             "Water Data API",
@@ -123,17 +125,19 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
         ),
         param(
             "series",
-            "Fetched into `data/gauges/` from the NERACOOS ERDDAP, NOAA CO-OPS, and "
-            f"the USGS Water Data API by [`mise run data:fetch:gauges`]({TASKS})",
+            "Fetched into `data/gauges/` from the NERACOOS "
+            "ERDDAP[^gmri2026][^usgs1994], NOAA CO-OPS[^coops2026], and the USGS Water "
+            f"Data API[^usgs1994] by [`mise run data:fetch:gauges`]({TASKS})",
             "Fetched into `data/gauges/` from the NERACOOS ERDDAP, NOAA CO-OPS, and "
             "the USGS Water Data API",
             id = "fetched"
         ),
         param(
             "passes",
-            f"Fetched into `data/swot/` from PO.DAAC by [`mise run data:fetch:swot`]"
-            f"({TASKS}), with a free NASA Earthdata login, which "
-            f"[`mise run data:login:earthdata`]({TASKS}) saves, and from AVISO by "
+            "Fetched into `data/swot/` from PO.DAAC[^swot2025] by "
+            f"[`mise run data:fetch:swot`]({TASKS}), with a free NASA Earthdata login, "
+            f"which [`mise run data:login:earthdata`]({TASKS}) saves, and from "
+            "AVISO[^aviso2024] by "
             f"[`mise run data:fetch:swot l3`]({TASKS}), with a free AVISO+ login, "
             f"which [`mise run data:login:aviso`]({TASKS}) saves",
             "Fetched into `data/swot/` from PO.DAAC, with a free NASA Earthdata login, "
@@ -143,7 +147,7 @@ def test_each_kind_of_data_takes_the_title_of_the_page_explaining_it(held: Holdi
         param(
             "schedule",
             "Ships with the clone in `src/tidemark/swot/` as tables computed from the "
-            "SWOT passes a fetch keeps, rebuilt by "
+            "SWOT passes a fetch keeps[^swot2025], rebuilt by "
             f"[`mise run data:schedule`]({TASKS}), and "
             f"[`mise run data:schedule -- --check`]({TASKS}) compares them with a "
             "rebuild",
@@ -161,8 +165,10 @@ def test_each_kind_of_data_says_how_a_clone_holds_it(held: str, key: str, said: 
     a rebuild where it is computed from another kind, and a kind a fetch
     writes names its directory, then each service beside the fetch that
     reads it and any login that fetch needs, each command linked to the
-    group of the tasks page listing it, and each sentence set above those
-    commands leaving them out.
+    group of the tasks page listing it, each service beside the markers
+    citing its entries, and a computed kind's source beside the markers
+    citing the data it is computed from, and each sentence set above those
+    commands leaving the commands and the markers out.
     """
     assert (
         SHIPPED.held(holding(key)),
@@ -272,7 +278,7 @@ def test_every_documented_record_belongs_to_one_service():
     one service, so the table of services and the sections beneath it name
     the same records.
     """
-    listed = [record for one in SHIPPED.publishers for record in one.records]
+    listed = [*one.records for one in SHIPPED.publishers]
 
     assert sorted(record.__name__ for record in listed) == sorted(
         record.model.__name__ for record in Records.documented().records
@@ -282,7 +288,7 @@ def test_every_documented_record_belongs_to_one_service():
 def test_the_bands_open_the_samples_table_ahead_of_its_columns():
     """
     Asserts the satellite passes' page sets out the quality bands under the
-    section on the samples table, ahead of each samples table's columns.
+    section on the samples table, ahead of the table's columns.
     """
     at = placed(
         "passes",
@@ -333,8 +339,8 @@ def test_the_codes_open_the_series_page_ahead_of_its_columns():
 def test_only_the_passes_set_out_the_quality_bands(held: Holding):
     """
     Asserts the satellite passes are the one kind of data whose page sets
-    out the quality bands, since only their Level 2 samples tables carry a
-    column holding a band.
+    out the quality bands, since only their samples table carries a column
+    holding a band.
     """
     assert (Holding.banded in [
         region.name for region in held.regions(SHIPPED.joined(held.page))
@@ -487,6 +493,62 @@ def test_the_document_sets_out_the_codes_only_a_table_with_flag_columns_holds(
     ]
 
 
+@mark.parametrize(
+    "table",
+    [
+        param(table, id=table["anchor"])
+        for one in SHIPPED.holdings
+        for table in one.indexed([join["name"] for join in SHIPPED.joins])
+    ]
+)
+def test_the_index_names_each_table_by_a_heading_its_page_carries(table: dict):
+    """
+    Asserts that each table the index of the tables sets out is named as a
+    heading on the page setting it out writes it, in code where it names a
+    file, under the anchor the site gives that heading.
+    """
+    written = f"`{table['title']}`" if table["code"] else table["title"]
+    page    = (Path("docs/pages") / table["page"]).read_text(encoding="utf-8")
+
+    assert (
+        search(rf"^#{{2,4}} {escape(written)}$", page, MULTILINE) is not None,
+        table["anchor"]
+    ) == (True, anchored(table["title"]))
+
+
+@mark.parametrize(
+    ("anchor", "columns", "keys"),
+    [
+        param(
+            "looks-parquet",
+            5,
+            ["station", "cycle_number", "pass_number"],
+            id = "looks"
+        ),
+        param("the-station-table", 24, ["station"], id="station-table"),
+        param("means-parquet", 2, [], id="means")
+    ]
+)
+def test_the_index_counts_each_tables_columns_and_names_the_shared_keys_it_holds(
+    anchor  : str,
+    columns : int,
+    keys    : list[str]
+):
+    """
+    Asserts that the index of the tables gives a table the count of its
+    columns and each column the tables join on that it holds, in the order
+    of the joins, and none where it holds no such column.
+    """
+    [table] = [
+        table
+        for one in SHIPPED.holdings
+        for table in one.indexed([join["name"] for join in SHIPPED.joins])
+        if table["anchor"] == anchor
+    ]
+
+    assert (table["columns"], table["keys"]) == (columns, keys)
+
+
 @mark.parametrize("held", KINDS)
 def test_the_document_lists_the_columns_of_every_table_each_kind_keeps(
     document : dict,
@@ -532,28 +594,18 @@ def test_a_table_describes_each_column_it_joins_on_as_the_document_does(
     }
 
 
-def test_the_passes_set_each_samples_table_under_the_file_holding_it():
+def test_the_passes_set_out_the_one_samples_table_without_a_heading():
     """
-    Asserts the satellite passes' columns give each samples table a fetch
-    keeps a section headed by its file under `data/swot/`, the Level 2
-    Expert and Unsmoothed files ahead of the Level 3 product, each opening
-    on the sentence its schema opens on above its columns.
+    Asserts the satellite passes' columns set out the one samples table
+    every fetch keeps, under no heading of its own, since the passes keep no
+    other table.
     """
     joined = SHIPPED.joined(holding("passes").page)
 
-    assert holding("passes").sections(joined) == "\n\n".join(
-        part
-        for file, model in [
-            ("SWOT_L2_LR_SSH_D/Expert/samples.parquet", SampleSchema),
-            ("SWOT_L2_LR_SSH_D/Unsmoothed/samples.parquet", UnsmoothedSampleSchema),
-            ("SWOT_L3_LR_SSH/Unsmoothed/samples.parquet", AvisoSampleSchema)
-        ]
-        for part in [
-            f"{'#' * 3} `{file}`",
-            DeclaredStep.summarized(model.__doc__) + ".",
-            Columns(joined=joined, model=model).table
-        ]
-    )
+    assert holding("passes").sections(joined) == Columns(
+        joined = joined,
+        model  = SampleSchema
+    ).table
 
 
 def test_the_series_columns_set_the_means_under_their_own_file():

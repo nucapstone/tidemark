@@ -2,7 +2,7 @@ import { deviation }            from 'd3-array'
 import { randomInt, randomLcg } from 'd3-random'
 
 import shipped        from '../../rendered/example.json' with { type: 'json' }
-import type { Point } from '../svg.ts'
+import type { Point } from '../drawing/svg.ts'
 import { HEIGHTS }    from './schemas.ts'
 
 /**
@@ -143,6 +143,12 @@ export function cell(sample: Sample): Point[] {
 }
 
 /**
+ * A length in meters as the uncertainties write it, in centimeters to two
+ * places, and none where a reduction states none.
+ */
+export const centimeters = (meters: number | null): string => meters === null ? 'none' : `${(meters * 100).toFixed(2)} cm`
+
+/**
  * The swath's outer edge as a line, east and north of the gauge in meters,
  * from a line before the pass's first to one after its last.
  */
@@ -229,8 +235,8 @@ export function reduced(usable: readonly Sample[], reduction: Reduction, resampl
  * Separates out the samples within the radius `settings` names, then those
  * among them over a surface it admits and at least its coast distance out to
  * sea, where a coast distance of zero keeps every sample, and a sample whose
- * file states no coast distance is kept, as `nearby` in `tidemark.swot.steps`
- * keeps one.
+ * file states no coast distance is kept, as `Samples.nearby` in
+ * `tidemark.swot.samples` keeps one.
  */
 export function selected({ coast, radius, surfaces }: Settings): Selected {
   const within = SAMPLES.filter(sample => sample.distance <= radius)

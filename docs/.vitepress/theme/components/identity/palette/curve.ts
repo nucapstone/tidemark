@@ -1,12 +1,12 @@
 import { useElementSize }                                          from '@vueuse/core'
 import { type Ref, type VNode, computed, defineComponent, h, ref } from 'vue'
 
+import { range }               from '../../../../lib/shared/drawing/svg.ts'
 import { contrast, lightness } from '../../../../lib/shared/identity/color.ts'
+import * as palette            from '../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }             from '../../../../lib/shared/identity/schemas.ts'
-import * as palette            from '../../../../lib/shared/palette.ts'
-import { range }               from '../../../../lib/shared/svg.ts'
 import { WIDEST, written }     from '../../../controls/meter.ts'
-import { useSettled }          from '../../../motion.ts'
+import { useSettled }          from '../../../controls/motion.ts'
 
 /**
  * One point where the curve draws it, in the plot's own pixels, beside how

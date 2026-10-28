@@ -1,4 +1,4 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Seed the GEOID18 grid NGS publishes from the newest release carrying it, or fetch it as PROJ's CDN serves it, into `data/geoid/`"
+#MISE description = "Seed the GEOID18 grid NGS publishes from the newest release carrying it, or fetch it as PROJ's CDN serves it, into `data/geoid/`, or fetch it again under `-- --refresh`"
 
 tidemark fetch geoid "$@"

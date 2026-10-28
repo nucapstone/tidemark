@@ -1,20 +1,29 @@
 """
 Pins what the design values guarantee, meaning that each scale's custom
-properties carry the step they are named for in its unit, that a scale out
-of order is refused, that a type size shrinking with its box and a mark's
-weight each read a declared step, that the site's stylesheet declares every
-value and takes each duration to a millisecond for a reader who prefers
-reduced motion, and that the theme Tailwind builds from clears every default
-and reads only the properties the stylesheet declares.
+properties carry the step they are named for in its unit, that a scale
+out of order is refused, that a type size shrinking with its box and a
+mark's weight each read a declared step, that every measure of the pennant
+is a whole number of pixels, sets each figure in the middle of its panel,
+and hangs an entry's cloth below the baseline its number stands on, that
+the site's stylesheet declares every value and takes each duration to
+a millisecond for a reader who prefers reduced motion, that the theme
+Tailwind builds from clears every default and reads only the properties the
+stylesheet declares, and that each face names the family its package serves
+and the file it ships.
 """
 
-from pydantic import ValidationError
-from pytest   import fixture, mark, param, raises
-from re       import findall
+from fontTools.ttLib import TTFont
+from pydantic        import ValidationError
+from pytest          import approx, fixture, mark, param, raises
+from re              import findall
 
-from tidemark.identity.values import Durations, Fit, Pauses, Values, ruled
+from tidemark.identity.values import (
+    Durations, Faces, Fit, Pauses, Pennant, Values, ruled
+)
 
 SHIPPED = Values.shipped()
+
+PENNANT = SHIPPED.pennant
 
 
 @fixture(scope="module")
@@ -41,6 +50,20 @@ def theme() -> str:
         param("glide", "cubic-bezier(0.32, 0.72, 0, 1)", id="glide"),
         param("fit-sample", "min(var(--tm-text-27), 4.6cqi)", id="fitted-size"),
         param("formula", "1.21em", id="formula"),
+        param("pennant-gap", "3px", id="pennant-length"),
+        param("pennant-room", "30px", id="pennant-derived-length"),
+        param("pennant-inset", "calc((11px - 1cap) / 2)", id="pennant-inset-by-cap"),
+        param(
+            "pennant-caption-inset",
+            "calc((23px - 1cap) / 2)",
+            id = "pennant-caption-inset"
+        ),
+        param(
+            "pennant-whole",
+            "calc-size(max-content, round(up, size, 1px))",
+            id = "pennant-width-rounded"
+        ),
+        param("tint-cloth", "30%", id="cloth-tint"),
         param("hairline", "var(--tm-stroke-1) solid var(--tm-rule)", id="surface"),
         param("toronto", "#5069ad", id="palette-color")
     ]
@@ -135,18 +158,6 @@ def test_a_shadow_is_every_surface_but_the_hairline():
     assert SHIPPED.surfaces.shadows.keys() == {"lift", "rise", "well"}
 
 
-def test_reduced_motion_takes_every_duration_to_a_millisecond_and_keeps_every_pause():
-    """
-    Asserts a reader who prefers reduced motion takes each duration as one
-    millisecond, so a transition lands at once, while every pause holds.
-    """
-    _, reduced = SHIPPED.stylesheet.split("@media (prefers-reduced-motion: reduce)")
-
-    assert findall(r"--tm-([\w-]+): 1ms;", reduced) == [
-        f"time-{name}" for name in Durations.model_fields
-    ]
-
-
 @mark.parametrize(
     "key, read",
     [
@@ -187,6 +198,49 @@ def test_the_theme_maps_each_namespace_onto_its_declared_value(
     assert f"  --{key}: {read};\n" in theme
 
 
+def test_an_entry_stands_its_number_on_its_baseline_and_hangs_its_cloth_below():
+    """
+    Asserts an entry's pennant in the list of sources, its number standing
+    on the entry's baseline, centers its cloth on the middle of its figures'
+    cap height, so the cloth's foot hangs below that baseline and the staff
+    spanning the cloth reaches past it.
+    """
+    assert (PENNANT.hang, PENNANT.hoist - PENNANT.hang) == approx((1.85, 9.15))
+
+
+def test_an_entry_takes_its_pennant_staff_panel_and_gap_ahead_of_its_words():
+    """
+    Asserts an entry's pennant in the list of sources takes a panel of two
+    figures between its pads and its swallowtail, and the room ahead of the
+    entry's words its staff, that panel, and the gap after it take.
+    """
+    assert (PENNANT.panel, PENNANT.room) == (25, 30)
+
+
+def test_every_measure_of_the_pennant_is_a_whole_number_of_pixels():
+    """
+    Asserts every measure of the pennant, beside the panel and the room
+    an entry's pennant in the list of sources takes, is a whole number of
+    pixels, so each lands on a whole device pixel at a pixel ratio of 1 and
+    of 2 once the pennant's corner does.
+    """
+    lengths = PENNANT.lengths.items()
+
+    assert [name for name, length in lengths if not float(length).is_integer()] == []
+
+
+def test_reduced_motion_takes_every_duration_to_a_millisecond_and_keeps_every_pause():
+    """
+    Asserts a reader who prefers reduced motion takes each duration as one
+    millisecond, so a transition lands at once, while every pause holds.
+    """
+    _, reduced = SHIPPED.stylesheet.split("@media (prefers-reduced-motion: reduce)")
+
+    assert findall(r"--tm-([\w-]+): 1ms;", reduced) == [
+        f"time-{name}" for name in Durations.model_fields
+    ]
+
+
 def test_the_dump_carries_every_property_and_leaves_the_palette_out():
     """
     Asserts the manifest the site imports carries each property a committed
@@ -196,6 +250,50 @@ def test_the_dump_carries_every_property_and_leaves_the_palette_out():
 
     assert dumped["properties"] == SHIPPED.properties
     assert "palette" not in dumped
+
+
+def test_the_faces_run_from_the_titles_down_to_the_numerals():
+    """
+    Asserts the faces run in `order` from the title face down to the
+    numerals, naming every kind of face once, and the dump carries that
+    order beside the page Fontsource keeps for each face.
+    """
+    faces  = Faces()
+    dumped = faces.model_dump(mode="json")
+
+    assert [face.family for face in faces.ordered] == [
+        "Young Serif", "Literata", "JetBrains Mono"
+    ]
+    assert sorted(faces.order) == sorted(Faces.model_fields)
+    assert dumped["order"] == faces.order
+    assert dumped["text"]["listing"] == "https://fontsource.org/fonts/literata"
+
+
+@mark.parametrize(
+    "kind, css",
+    [
+        param("text", "Literata Variable", id="variable"),
+        param("title", "Young Serif", id="static")
+    ]
+)
+def test_each_face_takes_the_family_its_package_serves(css: str, kind: str):
+    """
+    Asserts a face its package serves as a variable font takes the family
+    Fontsource names with `Variable` after it, and a static face its own.
+    """
+    assert getattr(Faces(), kind).css == css
+
+
+@mark.parametrize("kind", Faces().order)
+def test_each_face_names_the_file_carrying_its_family(kind: str):
+    """
+    Asserts the file each face names under `fonts/` carries that face's own
+    family in its name table, so the site's preview cards and the title set
+    the face they name.
+    """
+    face = getattr(Faces(), kind)
+
+    assert TTFont(face.file)["name"].getBestFamilyName() == face.family
 
 
 def test_the_stylesheet_declares_every_value_on_the_root():
@@ -226,3 +324,64 @@ def test_the_theme_reads_only_values_the_stylesheet_declares(theme: str):
     assert set(findall(r"var\(--tm-([\w\\.-]+)\)", theme)) - {
         name.replace(".", "\\.") for name in SHIPPED.properties
     } == set()
+
+
+@mark.parametrize("figure", "0123456789")
+def test_each_figure_advances_as_far_as_the_zero(figure: str):
+    """
+    Asserts the numerals face sets its figures tabular, each advancing as
+    far as the zero whose advance `Face.figure` measures.
+    """
+    assert PENNANT.face.advance(figure) == PENNANT.face.figure
+
+
+@mark.parametrize("ratio", [1, 2])
+@mark.parametrize("figure", "0123456789")
+def test_each_figure_sits_in_the_middle_of_its_panel(figure: str, ratio: int):
+    """
+    Asserts the ink of each figure stands within half a device pixel of the
+    middle of its panel's field both ways, the swallowtail left out, at a
+    pixel ratio of 1 and of 2, where the cap line set the inset below the
+    panel's top puts that middle half the cap height above the baseline.
+    """
+    outlines = PENNANT.face.outlines
+    glyph    = outlines["glyf"][outlines.getBestCmap()[ord(figure)]]
+    scale    = PENNANT.size / outlines["head"].unitsPerEm
+    across   = ((glyph.xMin + glyph.xMax) * scale - PENNANT.advance) / 2
+    down     = (PENNANT.cap - (glyph.yMin + glyph.yMax) * scale) / 2
+
+    assert max(abs(across), abs(down)) * ratio <= 0.5
+
+
+@mark.parametrize(
+    "update, match",
+    [
+        param(
+            {"size": 11},
+            r"a figure at 11 px advances 6\.6 px",
+            id = "figure-off-a-pixel"
+        ),
+        param(
+            {"hoist": 14},
+            r"a 14 px cloth outgrows a 14 px staff",
+            id = "cloth-past-baseline"
+        ),
+        param(
+            {"hoist": 7},
+            r"a 7 px cloth stands no taller than the 7\.3 px cap of its figures",
+            id = "cloth-short-of-baseline"
+        )
+    ]
+)
+def test_a_pennant_landing_off_a_pixel_or_its_baseline_is_refused(
+    update : dict[str, int],
+    match  : str
+):
+    """
+    Asserts a pennant whose figures would advance by a part of a pixel,
+    whose cloth in a sentence would hang to the words' baseline, or whose
+    cloth in the list of sources would stand no taller than its figures' cap
+    height, leaving its foot short of the entry's baseline, is refused.
+    """
+    with raises(ValidationError, match=match):
+        Pennant(**update)

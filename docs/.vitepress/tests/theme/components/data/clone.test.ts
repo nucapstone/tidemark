@@ -16,12 +16,14 @@ vi.mock('vitepress', async original => ({
 }))
 
 import { GLOSSARY }                        from '../../../../lib/glossary/entries.ts'
-import { HOLDINGS, PUBLISHERS, holdingOf } from '../../../../lib/shared/holdings.ts'
+import { HOLDINGS, PUBLISHERS, holdingOf } from '../../../../lib/shared/data/holdings.ts'
 import * as clone                         from '../../../../lib/shared/data/clone.ts'
-import { DURATIONS, PAUSES }               from '../../../../lib/shared/timing.ts'
+import { DURATIONS, PAUSES }               from '../../../../lib/shared/drawing/timing.ts'
 import { FreshClone }                      from '../../../../theme/components/data/clone.ts'
-import { cloned, overview }                from '../../../common/front.ts'
-import { after, test }                     from '../../../common/mounting.ts'
+import { cloned, overview }                from '../../../common/front/front.ts'
+import { after, reloading, test }          from '../../../common/harness/mounting.ts'
+
+reloading()
 
 Object.assign(site.frontmatter, overview)
 

@@ -1,13 +1,13 @@
 """
 Holds what the `lock:lift` task reads and writes, meaning `Lift`, one pin
 beside the newest release of what it pins, and `Manager`, the pins one
-manager resolves as its own report names them, which `Actions`, `Packages`,
-`Requirements`, `Site`, and `Tools` each read and write into a checkout.
-`Lifts` gathers every manager's lifts into the table the task prints,
-writes them, and tries them in a scratch clone, recording each `Attempt`
-in a `Trial`. The module writes TOML through tomlkit from the dev group and
-reads `gh` through `tidemark.repo.registries`, so it imports only inside
-a checkout.
+manager resolves as its own report names them, which `Actions`, `Images`,
+`Packages`, `Requirements`, `Site`, and `Tools` each read and write into
+a checkout. `Lifts` gathers every manager's lifts into the table the task
+prints, writes them, and tries them in a scratch clone, recording each
+`Attempt` in a `Trial`. The module writes TOML through tomlkit from the dev
+group and reads `gh` through `tidemark.repo.registries`, so it imports only
+inside a checkout.
 """
 
 from abc                import abstractmethod
@@ -15,7 +15,6 @@ from collections.abc    import Callable, Collection, Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import contextmanager
 from datetime           import UTC, datetime
-from itertools          import chain
 from json               import dumps
 from more_itertools     import map_reduce
 from operator           import attrgetter
@@ -41,6 +40,8 @@ from hooks.sweep              import Sweep
 from tidemark.repo.checks     import Check
 from tidemark.repo.pins       import ParityCheck
 from tidemark.repo.registries import Advisory, Published, Pylock, Remote, Tags, Vulnerability
+from tidemark.repo.schemas    import ToolPin
+from tidemark.repo.shipyard   import Image
 from tidemark.repo.tree       import Tree
 
 
@@ -186,8 +187,10 @@ class Attempt(BaseModel, extra="forbid", frozen=True):
         """
         Writes what the attempt found, in a sentence naming its log.
         """
-        lift = "The whole lift" if self.held is None else (
-            f"The lift holding {self.held.name} at {self.held.current}"
+        lift = (
+            "The whole lift"
+            if self.held is None
+            else f"The lift holding {self.held.name} at {self.held.current}"
         )
         verdict = "passes" if self.passed else "fails"
         return f"{lift} {verdict} mise verify, as {self.log} records."
@@ -307,6 +310,54 @@ class Actions(Manager):
                 home.write_text(text, encoding="utf-8")
 
 
+class Images(Manager):
+    """
+    GitHub's runner image `shipyard:serve` builds each runner's image on,
+    beside the latest runner release `actions/runner` publishes, which tags
+    the image.
+    """
+
+    @classmethod
+    def read(cls) -> Self:
+        """
+        Reads the image `.mise/config.toml` pins, then the latest release of
+        the repository whose releases tag it.
+        """
+        image  = Image.pinned(Tree().parsed(Tools.home))
+        latest = Published.latest(Image.repository)
+        newest = latest.tag.removeprefix("v")
+        if newest == image.tag:
+            return cls(lifts=())
+
+        return cls(
+            lifts = (
+                Lift(
+                    current  = image.tag,
+                    home     = Tools.home,
+                    name     = image.name,
+                    newest   = newest,
+                    released = latest.published
+                ),
+            )
+        )
+
+    def write(self, root: Path):
+        """
+        Writes the image at each newest tag into `.mise/config.toml`, by the
+        digest `crane digest` reads off the registry for that tag.
+        """
+        with edited(root / Tools.home) as config:
+            for lift in self.lifts:
+                Image(
+                    digest = check_output(
+                        ["crane", "digest", f"{lift.name}:{lift.newest}"],
+                        text = True
+                    ).strip(),
+                    name = lift.name,
+                    tag  = lift.newest
+                ).pin(config)
+
+
 class Packages(Manager):
     """
     The packages `uv.lock` and the lockfile beside each task script
@@ -372,7 +423,7 @@ class Packages(Manager):
         lockfile at once, each dating the releases its packages move to.
         """
         homes = [cls.home, *(f"{script}.lock" for script in Tree().standalone)]
-        return cls(lifts=tuple(chain.from_iterable(concurrently(homes, cls.reported))))
+        return cls(lifts=tuple(*found for found in concurrently(homes, cls.reported)))
 
     @staticmethod
     def reported(home: str) -> list[Lift]:
@@ -420,9 +471,7 @@ class Packages(Manager):
                     [
                         "uv", "lock", "--no-locked",
                         *self.scope(home),
-                        *chain.from_iterable(
-                            ("--upgrade-package", name) for name in moved
-                        )
+                        *(*("--upgrade-package", name) for name in moved)
                     ],
                     check = True,
                     cwd   = root
@@ -462,9 +511,8 @@ class Requirements(Manager):
         }
         return cls(
             lifts = tuple(
-                lift
+                *cls.resolved(home=home, pinned=pinned, resolved=resolved)
                 for home, (resolved, pinned) in groups.items()
-                for lift in cls.resolved(home=home, pinned=pinned, resolved=resolved)
             )
         )
 
@@ -585,8 +633,12 @@ class Site(Manager):
         and into the `overrides` entry holding the same package where one
         does, then refreshes `docs/bun.lock` through `bun update`, which
         moves each package the lockfile resolves beneath the pins to the
-        newest release its declared range admits.
+        newest release its declared range admits. A lift holding no site pin
+        writes neither file.
         """
+        if not self.lifts:
+            return
+
         path     = root / self.folder / "package.json"
         manifest = from_json(path.read_text(encoding="utf-8"))
         for lift in self.lifts:
@@ -603,12 +655,13 @@ class Site(Manager):
 
 class Tools(Manager):
     """
-    The tools `.mise/config.toml` pins and the mise release it sets as
-    `min_version`, which the provisioning action installs on every CI row,
-    read through `mise outdated --bump --json`, which names the newest
-    release of each past the version the file pins, and dated through
-    `mise ls-remote --json`. Lifting `uv` moves `required-version` in
-    `pyproject.toml` with it, which `repo:audit` holds to the same release.
+    The tools `.mise/config.toml` pins, under `[tools]` and in a task's
+    own `tools` table, and the mise release it sets as `min_version`, which
+    the provisioning action installs on every CI row, read through `mise
+    outdated --bump --json`, which names the newest release of each past
+    the version the file pins, and dated through `mise ls-remote --json`.
+    Lifting `uv` moves `required-version` in `pyproject.toml` with it, which
+    `repo:audit` holds to the same release.
     """
 
     floor: ClassVar[str] = "aqua:jdx/mise"
@@ -662,16 +715,22 @@ class Tools(Manager):
     @classmethod
     def read(cls) -> Self:
         """
-        Reads mise's report of the tools the checkout pins and of the floor,
-        named to it as that release of mise, then dates each newest release.
+        Reads mise's report of the tools `[tools]` pins, then of the floor
+        and of each tool a task pins for itself, each named to it at the
+        release the file pins, since mise's own report of the project leaves
+        a task's tools out, then dates each newest release.
         """
-        floor    = Tree().parsed(cls.home)["min_version"]
-        outdated = cls.outdated("--local") | cls.outdated(f"{cls.floor}@{floor}")
+        tree     = Tree()
+        outdated = cls.outdated("--local") | cls.outdated(
+            f"{cls.floor}@{tree.parsed(cls.home)['min_version']}",
+            *(f"{name}@{pin.version}" for name, pin in tree.task_tools.items())
+        )
         return cls.built(sorted(outdated.items()), lambda pair: cls.lifted(*pair))
 
     def write(self, root: Path):
         """
-        Writes the newest mise as the floor and each other newest
+        Writes the newest mise as the floor, each tool a task pins for
+        itself into that task's `tools` table, and each other newest
         release into the `[tools]` table, and the newest `uv` into
         `required-version` as well.
         """
@@ -679,6 +738,9 @@ class Tools(Manager):
         with edited(root / self.home) as config:
             if floor := newest.pop(self.floor, None):
                 config["min_version"] = floor
+            for name, pin in ToolPin.scoped(config):
+                if name in newest:
+                    pin["version"] = newest.pop(name)
             config["tools"].update(newest)
         if "uv" in newest:
             with edited(root / "pyproject.toml") as manifest:
@@ -730,7 +792,7 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
 
     managers: ClassVar[tuple[type[Manager], ...]] = (
-        Packages, Requirements, Site, Actions, Tools
+        Packages, Requirements, Site, Actions, Images, Tools
     )
     """
     Every manager whose pins the task reads, in the order `write` writes
@@ -763,7 +825,7 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         """
         Lists every lift each manager found, in the managers' order.
         """
-        return [lift for manager in self.found for lift in manager.lifts]
+        return [*manager.lifts for manager in self.found]
 
     @property
     def majors(self) -> list[Lift]:
@@ -837,7 +899,7 @@ class Lifts(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                     for argv in (
                         [
                             "mise", "run", "lock:lift", "--", "--write",
-                            *chain.from_iterable(("--hold", name) for name in holds)
+                            *(*("--hold", name) for name in holds)
                         ],
                         ["mise", "x", "--", "uv", "venv", "--clear", "--quiet"],
                         ["mise", "run", "repo:verify"]

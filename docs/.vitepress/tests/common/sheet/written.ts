@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 
+import { Sheet } from './sheet.ts'
+
 const STYLES = new URL('../../../theme/styles/', import.meta.url)
 
 /**
@@ -31,3 +33,9 @@ export function foldedIn(css: string): string[] {
   }
   return found
 }
+
+/**
+ * The sheet under `theme/styles/` at `name`, its path there, as `Sheet` reads
+ * it.
+ */
+export const sheetAt = (name: string): Sheet => Sheet.read(WRITTEN.find(sheet => sheet.name === name)!.css)

@@ -14,13 +14,18 @@ QARTOD's flags gives it.
 """
 
 from enum           import IntEnum
+from importlib      import import_module
 from pandera.polars import DataFrameModel, Field, PolarsData, dataframe_check
 from pandera.typing.polars import DataFrame
 from polars                import Datetime, Expr, LazyFrame, List, String, col
-from typing                import Any, Literal, Self
+from re     import search
+from typing import Any, Literal, Self
 
 from tidemark.gauges.vendors import Vendor
 from tidemark.geodesy.datums import Datum
+
+# Only this import registers pandera's built-in checks, which a lazy import never runs.
+import_module("pandera.backends.base.builtin_checks")
 
 # `Instant` is the type every table holds an instant in, to the microsecond in
 # UTC. `LATITUDE` and `LONGITUDE` hold Maine's extent in decimal degrees, which
@@ -219,6 +224,18 @@ class TableSchema(DataFrameModel):
             )
         )
 
+    @classmethod
+    def row(cls) -> str:
+        """
+        Reads what one row of the table is from the schema's docstring, the
+        words after `one row per` or `one row for each` up to the next comma
+        or period.
+        """
+        return search(
+            r"one row (?:per|for each) ([^,.]+)",
+            " ".join(cls.__doc__.split())
+        )[1]
+
 
 class MeansSchema(TableSchema):
     """
@@ -378,7 +395,7 @@ class SeriesSchema(TableSchema):
 
 class StationSchema(TableSchema):
     """
-    The station table, one field per column, keyed by each gauge's NERACOOS
+    The station table, one row per gauge, keyed by each gauge's NERACOOS
     ERDDAP dataset id or its NOAA CO-OPS station id, which the `station`
     column holds.
 

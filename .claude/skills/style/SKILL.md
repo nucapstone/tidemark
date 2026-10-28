@@ -43,13 +43,12 @@ When ordering carries meaning the tool cannot detect, mark the construct with a 
 
 ## Step 4: Review the Judgment Calls
 
-Read each file in full once and fix, as you read, the things `.claude/docs/python-style.md`, `.claude/docs/code-comments.md`, and `.claude/docs/plotting.md` leave to judgment:
+Read each file in full once and fix, as you read, the things `.claude/docs/python-style.md` and `.claude/docs/code-comments.md` leave to judgment:
 
 - A module docstring naming what the module provides and the task or subcommand that runs it, a docstring on every function opening on the verb of the operation, and a `#` comment only where a line makes a non-default choice
 - Names that say what they hold, `df` alone when one frame is in scope, a noun such as `swath` for an `xarray.Dataset` rather than `ds`, and no `SCREAMING_CASE` instance
 - Polars expressions and vectorized numpy and xarray operations over row iteration, `default_rng` over global seeding, and a seed passed explicitly
 - Nothing read that a fetch task or the pipeline did not produce and nothing written outside `data/`, `docs/pages/figures/`, and the paths the README names
-- The chart theme imported from `src/tidemark/figures` and the shared helpers on every figure
 
 ## Step 5: Summary
 

@@ -17,16 +17,19 @@ from typing          import Self
 from tidemark.pipeline.config import Level
 from tidemark.pipeline.graph  import Graph
 from tidemark.storage.store   import Store
+from tidemark.swot.samples    import Samples
 
 
 class RecordedRun(BaseModel, extra="forbid", frozen=True):
     """
-    One run of the steps the package ships, recorded in a clone of its own
-    that holds the pass over the Bar Harbor gauge `revisit` keeps in two
-    cycles, with eight Level 3 samples near the gauge on the first and eight
-    Level 2 samples on the second, beside the geoid grid and the GNSS table
-    `converting` writes, held as what the run returned under the name of
-    each step beside the clone's `data/runs/`, which holds the run's record.
+    One run of the steps the package ships, recorded in a clone of its
+    own that holds the pass over the Bar Harbor gauge `revisit` keeps in
+    two cycles, with eight Level 3 samples near the gauge on the first and
+    eight Level 2 samples on the second, which the `samples` step reads
+    as the case wrote them rather than staging the parts again, beside the
+    geoid grid and the GNSS table `converting` writes, held as what the run
+    returned under the name of each step beside the clone's `data/runs/`,
+    which holds the run's record.
     """
 
     results : dict[str, object]
@@ -43,6 +46,7 @@ class RecordedRun(BaseModel, extra="forbid", frozen=True):
 
         with MonkeyPatch.context() as patch:
             patch.setattr(Store, "repository", classmethod(lambda cls: root))
+            patch.setattr(Samples, "update", lambda table, cores: {})
             revisit()
             converting(patch)
             surrounding(8, Level.L3)
@@ -53,9 +57,9 @@ class RecordedRun(BaseModel, extra="forbid", frozen=True):
 
 def cloned(directory: Path, gitignore: Path):
     """
-    Makes `directory` a git clone holding one commit of a `uv.lock` beside
-    a copy of `gitignore`, so the clone ignores what a run writes exactly as
-    the repository does.
+    Makes `directory` a git clone holding one commit of what it already
+    holds beside a `uv.lock` and a copy of `gitignore`, so the clone ignores
+    what a run writes exactly as the repository does.
     """
     git = partial(run, capture_output=True, check=True, cwd=directory)
 
@@ -63,7 +67,7 @@ def cloned(directory: Path, gitignore: Path):
     gitignore.copy(directory / ".gitignore")
 
     git(["git", "init"])
-    git(["git", "add", ".gitignore", "uv.lock"])
+    git(["git", "add", "--all"])
     git(
         [
             "git", "-c", "commit.gpgsign=false", "-c", "user.email=tests@tidemark.fyi",

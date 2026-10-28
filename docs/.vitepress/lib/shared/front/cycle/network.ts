@@ -1,6 +1,6 @@
-import { DAY }       from '../../dates.ts'
+import { DAY }       from '../../common/dates.ts'
+import * as svg      from '../../drawing/svg.ts'
 import * as schedule from '../../schedule/schedule.ts'
-import * as svg      from '../../svg.ts'
 import { Flight }    from './flight.ts'
 import { Plate }     from './plate.ts'
 

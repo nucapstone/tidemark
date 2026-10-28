@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { FRONT_CARD, type Named, named } from '../../../lib/shared/preview/naming.ts'
 import { Previewed }                     from '../../../lib/shared/preview/preview.ts'
 import { SECTIONS }                      from '../../../lib/shared/site/registries.ts'
-import { SECOND }                        from '../../common/preview.ts'
+import { SECOND }                        from '../../common/preview/preview.ts'
 
 /**
  * The card the page built from `relativePath` names, wherever it is met at its

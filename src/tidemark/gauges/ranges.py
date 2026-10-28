@@ -19,15 +19,13 @@ from polars          import DataFrame, Expr, Int64, LazyFrame, all_horizontal, a
 from polars          import datetime_range, lit, read_parquet, scan_parquet
 from pyarrow.parquet import read_metadata
 from pydantic        import AwareDatetime, BaseModel, model_validator
-from typing          import ClassVar, Self, TYPE_CHECKING
+from typing          import ClassVar, Self
 from urllib.parse    import quote
 
 from tidemark.gauges.frames   import Instant, KEY, SeriesSchema
+from tidemark.gauges.series   import ErddapRequest
 from tidemark.pipeline.config import Days
-from tidemark.storage.store   import Request, Store
-
-if TYPE_CHECKING:
-    from tidemark.gauges.series import ErddapRequest
+from tidemark.storage.store   import Evidence, Replacement, Request, Store
 
 
 class Extent(BaseModel, extra="forbid", frozen=True):
@@ -52,6 +50,17 @@ class Extent(BaseModel, extra="forbid", frozen=True):
             ("", "") if self.first is None else
             (f"{self.first:%Y-%m-%d}", f"{self.last:%Y-%m-%d}")
         )
+
+    def past(self, last: datetime | None) -> int:
+        """
+        Counts the files as one range new to a gauge where they hold a
+        reading past `last`, the newest reading the gauge held, or any
+        reading where it held none.
+
+        Returns:
+            1 where they do, and 0 otherwise.
+        """
+        return int(self.last is not None and (last is None or self.last > last))
 
     @classmethod
     def read(cls, *paths: Path) -> Self:
@@ -122,15 +131,20 @@ class Range(BaseModel, extra="forbid", frozen=True):
     @property
     def name(self) -> str:
         """
+        Names the file the answer is saved in after `span`, such as
+        `20260826T103000Z--20260927T134500Z.parquet`.
+        """
+        return f"{self.span}.parquet"
+
+    @property
+    def span(self) -> str:
+        """
         Joins the two instants in the basic format of ISO 8601, separated
         by the double hyphen ISO 8601-1:2019 permits in place of its usual
-        slash, which a path would read as a directory separator.
-
-        Returns:
-            The name of the file the answer is saved in, such as
-            `20260826T103000Z--20260927T134500Z.parquet`.
+        slash, which a path would read as a directory separator, such as
+        `20260826T103000Z--20260927T134500Z`.
         """
-        return f"{self.start:{self.stamp}}--{self.end:{self.stamp}}.parquet"
+        return f"{self.start:{self.stamp}}--{self.end:{self.stamp}}"
 
     @property
     def within(self) -> Expr:
@@ -217,6 +231,25 @@ class Range(BaseModel, extra="forbid", frozen=True):
         """
         return self.start < other.end and other.start < self.end
 
+    def revised(self, evidence: Evidence, fetched: datetime) -> Replacement:
+        """
+        Records the range as one a fetch replaced at `fetched` once
+        `evidence` showed its source revised the readings held there.
+        """
+        return Replacement(evidence=evidence, fetched=fetched, revised=self.span)
+
+    @classmethod
+    def runs(cls, days: Iterable[datetime]) -> list[Self]:
+        """
+        Covers each run of consecutive days among `days`, each the first
+        instant of a day and in order, from the first day of the run up to
+        the day after its last.
+        """
+        return [
+            cls(end=last + timedelta(days=1), start=first)
+            for first, last in map(minmax, consecutive_groups(days, datetime.toordinal))
+        ]
+
     @classmethod
     def spanning(cls, *, end: datetime, longest: timedelta, start: datetime) -> list[Self]:
         """
@@ -262,9 +295,6 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
     holds, one file for each range beside the `manifest.json` naming the
     request every range answers.
     """
-
-    # The suffix a file is written under until it is whole.
-    incomplete: ClassVar[str] = ".part"
 
     directory: Path
 
@@ -385,7 +415,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         """
         Store.prepare(self.directory, request)
 
-        for stale in self.directory.glob(f"*{self.incomplete}"):
+        for stale in self.directory.glob(f"*{Store.incomplete}"):
             stale.unlink()
 
     def scanned(self, ranges: Sequence[Range]) -> LazyFrame:
@@ -458,7 +488,7 @@ class Ranges(BaseModel, extra="forbid", frozen=True):
         Names the temporary file the file of `asked` is written under until
         it is whole.
         """
-        return self.directory / f"{asked.name}{self.incomplete}"
+        return self.directory / f"{asked.name}{Store.incomplete}"
 
 
 class ErddapRanges(Ranges):
@@ -517,10 +547,7 @@ class ErddapRanges(Ranges):
 
         days = self.differ(Tally.DAY, request, Range(end=now, start=months[0]))
 
-        return [
-            Range(end=last + timedelta(days=1), start=first)
-            for first, last in map(minmax, consecutive_groups(days, datetime.toordinal))
-        ]
+        return Range.runs(days)
 
     def differ(
         self,

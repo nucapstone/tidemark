@@ -1,6 +1,6 @@
 # Identity
 
-***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`, and this page sets out each color, the faces the site and the charts share, and which mark belongs where. [`mise run docs:render`](../reproduce/tasks.md#docs) writes every table on this page from that declaration, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex all three set. [The audit](../reproduce/gates.md#the-declarations-agree) fails a pull request where a table or a mark has drifted from the palette, and on the site, each hex opens on a swatch of its color.
+***Tidemark*** sets the colors of its site, its charts, and its marks from one palette, which the package declares once in `tidemark.identity`, and this page sets out each color, the faces the site sets, and which mark belongs where. [`mise run docs:render`](../reproduce/tasks.md#docs) writes every table on this page from that declaration, so a hex copied from here onto a slide, a poster, or a figure drawn outside the repository is the hex all three set. [The audit](../reproduce/gates.md#the-declarations-agree) fails a pull request where a table or a mark has drifted from the palette, and on the site, each hex opens on a swatch of its color.
 
 ## Color
 
@@ -12,6 +12,7 @@ The palette declares a small set of colors, and every other color the project se
 - **Cashmere** is the second color, reading as dry sand against the blue.
 - **The complements**, Celadon, Ube, Chambray, Seacaller, and Heath, color the chart series, and Celadon, Ube, and Seacaller color the drawings as well.
 - **The state colors**, Apricot and Eureka, mark a failure and a warning.
+- **The seasonal color**, October, is the pumpkin of the jack-o'-lanterns that float on the front page's strip through October, its name taken from [color-name-list](https://www.npmjs.com/package/color-name-list).
 - **The neutrals** set the grounds, the grid, and the muted text, where Cararra and Emperor are the warm white and the dark gray of the Gulf of Maine Research Institute (GMRI).
 
 A shade is a darker or a lighter form of its color, mixed toward black or white in the [OKLCH](https://www.w3.org/TR/css-color-4/#ok-lab) color space. The first table below gives each declared color and what it is for, and the second gives each shade beside the [`color-mix`](https://www.w3.org/TR/css-color-5/#color-mix) expression that produces it, so a tool that cannot evaluate the expression still reaches the shade through its hex. Toronto Haze, the color of the title's letters, is the one shade that keeps less than all its chroma, taking half of Toronto Mid's, which a [relative color](https://www.w3.org/TR/css-color-5/#relative-colors) writes as `calc(c * 0.5)`.
@@ -23,12 +24,13 @@ A shade is a darker or a lighter form of its color, mixed toward black or white 
 | `toronto` | `#5069ad` | Toronto | *The lead color, on the monogram in the logo and the title and on the title's water, on the favicon's monogram under the light scheme, on the touch icon's square, on the buttons and the badges under both schemes, and on a link under the light one* |
 | `cashmere` | `#e3c3a3` | Cashmere | *The second color and the sand, on fills and washes under either scheme, on words under the dark one alone, and on the datum and the shore in every drawing* |
 | `celadon` | `#8cc5a3` | Celadon | *The cool complement and the success state, and the gauge and the distance it reads in every drawing* |
-| `ube` | `#8a80cb` | Ube | *The violet below the lead, a chart series, the sensor's height in every drawing, and a cited study on every page* |
+| `ube` | `#8a80cb` | Ube | *The violet below the lead, a chart series, the sensor's height in every drawing, and a citation on every page* |
 | `chambray` | `#7db3e0` | Chambray | *A cool accent and a chart series* |
 | `seacaller` | `#4b8488` | Seacaller | *The deep teal, a chart series, and the moment a reading is taken in every drawing* |
 | `heath` | `#c08597` | Heath | *The shell's pink the docs label wears, and a chart series* |
 | `apricot` | `#e8876f` | Apricot | *The critical state, and the water's height above the datum and the pass in every drawing* |
 | `eureka` | `#e8c840` | Eureka | *The warning state, on a line a coverage report finds partly covered* |
+| `october` | `#c67533` | October | *The pumpkin of the jack-o'-lanterns floating on the front page's strip through October* |
 | `ground` | `#f2f1ee` | Cararra | *GMRI's warm white, the light ground, body text on the dark ground, and the touch icon's monogram* |
 | `muted` | `#999999` | Mid Gray | *The rule dividing a page, a mark on the dark ground, and the base of quiet text there* |
 | `grid` | `#535353` | Emperor | *GMRI's dark gray, for the grid of every chart and quiet text on the light ground* |
@@ -64,7 +66,7 @@ A role is one use of color on a page, such as body text, a link, or the page's o
 
 - **A role that sets words** holds the 4.5:1 [contrast of text](https://www.w3.org/TR/WCAG22/#contrast-minimum).
 - **A hue's `shown` step** sets a pin, a trace, or any other shape a drawing draws in the hue, and holds the 3:1 [contrast of a graphical object](https://www.w3.org/TR/WCAG22/#non-text-contrast).
-- **A hue's `text` step** sets words in the hue, such as the number a page cites a study by, and holds the contrast of text.
+- **A hue's `text` step** sets words in the hue, such as the word a stamp frames, and holds the contrast of text.
 
 A translucent role, such as `rule`, `sheer`, or `tint`, lays a share of another color over whatever sits beneath it, which the table writes as the color and its share under each scheme.
 
@@ -72,7 +74,7 @@ A translucent role, such as `rule`, `sheer`, or `tint`, lays a share of another 
 
 | **Role** | **Meaning** | **Light** | **Dark** |
 |---|---|---|---|
-| `cited` | *The color a study's citation mark takes while the pointer rests on it* | `toronto-night` `#1f2a4b` | `ground` `#f2f1ee` |
+| `cite` | *The hue a citation takes, meaning the staff its numbers fly on, the cloth beneath them, and the fill a number takes while the pointer rests on it or a reader jumps to its entry, beside the label and the rule a list of sources opens on and the arrow back to the citation a reader followed* | `ube-ink` `#5a5387` | `ube-lift` `#9e97d5` |
 | `deep` | *The color a link takes while the pointer rests on it, and the color of a link on a tinted ground* | `toronto-deep` `#37497b` | `toronto-pale` `#9babd3` |
 | `elevated` | *A surface floating above the page, such as a card or a menu* | `ground` `#f2f1ee` | `dark-lift` `#232323` |
 | `ink` | *Body text* | `dark` `#1a1a1a` | `ground` `#f2f1ee` |
@@ -88,6 +90,7 @@ A translucent role, such as `rule`, `sheer`, or `tint`, lays a share of another 
 | `cashmere-shown` | *A pin, a trace, or another shape set in Cashmere* | `cashmere-ink` `#7f6c59` | `cashmere` `#e3c3a3` |
 | `celadon-shown` | *A pin, a trace, or another shape set in Celadon* | `celadon-ink` `#4c6d59` | `celadon` `#8cc5a3` |
 | `muted-shown` | *A pin, a trace, or another shape set in Mid Gray* | `muted-ink` `#848484` | `muted` `#999999` |
+| `october-shown` | *A pin, a trace, or another shape set in October* | `october` `#c67533` | `october` `#c67533` |
 | `seacaller-shown` | *A pin, a trace, or another shape set in Seacaller* | `seacaller` `#4b8488` | `seacaller-lift` `#78a2a5` |
 | `toronto-shown` | *A pin, a trace, or another shape set in Toronto* | `toronto-deep` `#37497b` | `toronto-mid` `#7c91c4` |
 | `ube-shown` | *A pin, a trace, or another shape set in Ube* | `ube-ink` `#5a5387` | `ube-lift` `#9e97d5` |
@@ -116,18 +119,18 @@ A chart colors its series in the order below and leaves out the two state colors
 
 ## Typefaces
 
-The site and the charts set the same faces, which `Faces` in `tidemark.figures.theme` declares once.
+The site sets the faces `Faces` in `tidemark.identity.values` declares once.
 
-- **The site** loads each face through its [Fontsource](https://fontsource.org/) package.
-- **A chart** draws in the Regular file `tidemark` ships under `src/tidemark/figures/fonts/`, beside the [SIL Open Font License](https://openfontlicense.org/) each face is published under.
+- **A page** loads each face through its [Fontsource](https://fontsource.org/) package.
+- **A preview card and the title** set their words in the Regular file `tidemark` ships under `src/tidemark/identity/fonts/`, beside the [SIL Open Font License](https://openfontlicense.org/) each face is published under.
 
 <!-- tidemark-identity-faces -->
 
 | **Face** | **Sets** | **Site Package** |
 |---|---|---|
 | [Young Serif](https://fonts.google.com/specimen/Young+Serif) | *Display text, titles, and the wordmark* | [`@fontsource/young-serif`](https://fontsource.org/fonts/young-serif) |
-| [Literata](https://fonts.google.com/specimen/Literata) | *Body text, and a chart's axis labels and legend* | [`@fontsource-variable/literata`](https://fontsource.org/fonts/literata) |
-| [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | *Code, and a chart's tick values* | [`@fontsource-variable/jetbrains-mono`](https://fontsource.org/fonts/jetbrains-mono) |
+| [Literata](https://fonts.google.com/specimen/Literata) | *Body text* | [`@fontsource-variable/literata`](https://fontsource.org/fonts/literata) |
+| [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | *Code* | [`@fontsource-variable/jetbrains-mono`](https://fontsource.org/fonts/jetbrains-mono) |
 
 <!-- /tidemark-identity-faces -->
 
@@ -146,7 +149,7 @@ Every mark is drawn as outlined paths, rather than as text, so each one renders 
 
 <!-- /tidemark-identity-emblems -->
 
-The title draws the water the site's preview cards show, the image a page carries wherever a link to it is shared. A page in a section takes the section card, its monogram lit on a night horizon in the section's color, and every other page takes the base card, the title over a chart of the coast. `tidemark.identity.marks` declares that water once for the title and the section cards alike, as the short dashes the monogram's light breaks into. The dashes pack close under the horizon and open toward the viewer, each on whole pixels where the front page sets the title 512 pixels wide and a section card sets its monogram 150 pixels wide. The title keeps the rows nearest its horizon, while the section cards keep them all. The logo, the touch icon, and the favicon each set the monogram alone, its own ink centered in its box.
+The title draws the water the site's preview cards show, the image a page carries wherever a link to it is shared. A page in a section takes the section card, its monogram lit on a night horizon in the section's color, and every other page takes the base card, the title over a chart of the coast[^statcan2021][^census2024] and its gauges[^gmri2026][^usgs1994][^coops2026]. `tidemark.identity.marks` declares that water once for the title and the section cards alike, as the short dashes the monogram's light breaks into. The dashes pack close under the horizon and open toward the viewer, each on whole pixels where the front page sets the title 512 pixels wide and a section card sets its monogram 150 pixels wide. The title keeps the rows nearest its horizon, while the section cards keep them all. The logo, the touch icon, and the favicon each set the monogram alone, its own ink centered in its box.
 
 - **The title** splits the monogram at the middle of its stem span, its left half beneath the letters and its right half over them, so the left tail runs under the e, and the right crest crosses the bowl of the a. It stands the monogram on a fine horizon along the letters' foot, with the dashes and their pale glints beneath the monogram alone. The base preview card sets the title in its own tones, whereas the team's disk stamps the name in its own two with the monogram alone as its m.
 - **The logo** draws the monogram 96 units tall in Toronto, centered in a box 144 units tall, which the navigation bar sets at its logo height.
@@ -170,3 +173,13 @@ The title sets the word *Tidemark* in Young Serif and puts the monogram, the low
 - **The file, 1023 × 244 units.** The file's box holds the word, the water beneath its monogram, and the margin round them.
 
 <!-- /tidemark-identity-title -->
+
+[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>.
+
+[^census2024]: U.S. Census Bureau 2024. "2024 Cartographic Boundary File (SHP), State and Equivalent Entities for United States, 1:500,000." <https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip>.
+
+[^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>.
+
+[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>.
+
+[^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.

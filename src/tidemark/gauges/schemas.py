@@ -15,7 +15,7 @@ catalog` and the `data:catalog` task make those requests when they rebuild
 water levels, and the gage heights.
 """
 
-from collections.abc    import Iterator
+from collections.abc    import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime           import UTC, date, datetime, timedelta
 from erddapy            import ERDDAP
@@ -30,7 +30,7 @@ from requests.exceptions   import ChunkedEncodingError
 from resource              import RLIMIT_NOFILE, getrlimit, setrlimit
 from tenacity              import Retrying, retry, retry_if_exception, retry_if_exception_type, stop_after_attempt
 from tenacity              import stop_any, wait_fixed
-from threading             import get_ident
+from threading             import active_count, get_ident
 from typing                import Annotated, ClassVar, Literal, Self
 from urllib.parse          import urlsplit
 from xml.etree.ElementTree import ParseError, fromstring
@@ -145,9 +145,10 @@ class Fetched(Retrieved):
 
     Every request to one host goes through the `Pace` that host's refusals
     set, and `patience` sends a request again wherever `refused` reads its
-    failure as one a later attempt may pass, once the host reopens, until
-    the host has answered nothing for 10 minutes or the request has been
-    refused on 10 attempts, when the last failure raises.
+    failure, or the failure of reading its answer, as one a later attempt
+    may pass, once the host reopens, until the host has answered nothing for
+    10 minutes or the request has been refused on 10 attempts, when the last
+    failure raises.
     """
 
     patience : ClassVar[Retrying]       = Retrying(reraise=True)
@@ -156,35 +157,46 @@ class Fetched(Retrieved):
 
     @staticmethod
     @cache
-    def addresses() -> dict[str, str]:
+    def addresses() -> frozendict[str, str]:
         """
         Reads the addresses `[project.urls]` names, as the installed
         package's metadata carries them, keyed by their labels, such as
         `Repository`.
         """
-        return dict(
+        return frozendict(
             url.split(", ") for url in metadata("tidemark").get_all("Project-URL")
         )
 
     @classmethod
-    def answered(cls, url: str, **params: str) -> Response:
+    def answered[T = Response](
+        cls,
+        url      : str,
+        *,
+        read     : Callable[[Response], T] = lambda response: response,
+        **params : str
+    ) -> T:
         """
         Requests `url` through the session the calling thread holds, with
-        `params` as the query, at the pace the host's refusals set and sent
-        again as `patience` sets out.
+        `params` as the query, at the pace the host's refusals set, and
+        reads the response through `read` in the same attempt, sending the
+        request again as `patience` sets out wherever the request or the
+        read raises an error `refused` reads as a refusal.
 
         The request carries a timeout, because a request without one can
         hang a rebuild indefinitely.
 
         Returns:
-            The response the service answered with.
+            What `read` reads from the response the service answered with,
+            which is the response itself unless a caller names a `read`.
 
         Raises:
-            HTTPError: When the service answers with an error status
-                       `refused` does not read as a refusal to retry, or
-                       still refuses once `patience` stops, so a refused
-                       request names the address and the status rather than
-                       failing later on an unreadable body.
+            Exception : Whatever `read` raises, at once where `refused`
+                        reads it as no refusal, or once `patience` stops.
+            HTTPError : When the service answers with an error status
+                        `refused` does not read as a refusal to retry, or
+                        still refuses once `patience` stops, so a refused
+                        request names the address and the status rather than
+                        failing later on an unreadable body.
         """
         pace = Pace.of(urlsplit(url).netloc)
 
@@ -196,8 +208,9 @@ class Fetched(Retrieved):
             with attempt, pace.sending(cls.refused):
                 response = cls.connection().get(url, params=params, timeout=60)
                 response.raise_for_status()
+                answer = read(response)
 
-        return response
+        return answer
 
     @classmethod
     def connection(cls) -> Session:
@@ -283,19 +296,21 @@ class Fetched(Retrieved):
         """
         Opens a pool of one thread for each of `requests` requests, so all
         of them are in flight at once, once the process's soft limit on open
-        files fits two for each request and 128 more, raised as far as the
-        hard limit allows where it falls short.
+        files fits two for each request and for each thread already running,
+        and 128 more, raised as far as the hard limit allows where it falls
+        short.
 
-        A request in flight holds a socket and the file it writes, and the
-        rest of a fetch holds fewer than 128, whereas macOS allows a process
-        256 by default.
+        A request in flight holds a socket and the file it writes, a thread
+        already running holds at most one such request of another pool
+        open beside this one, and the rest of a fetch holds fewer than 128,
+        whereas macOS allows a process 256 by default.
 
         Returns:
             The pool, holding one thread at least.
         """
         soft, hard = getrlimit(RLIMIT_NOFILE)
 
-        if soft < (wanted := 2 * requests + 128):
+        if soft < (wanted := 2 * (requests + active_count()) + 128):
             setrlimit(RLIMIT_NOFILE, (min(wanted, hard), hard))
 
         return ThreadPoolExecutor(max(requests, 1))
@@ -701,9 +716,16 @@ class UsgsFetched(Fetched):
     service  : ClassVar[str] = "https://api.waterdata.usgs.gov/ogcapi/v1/collections"
 
     @classmethod
-    def answered(cls, url: str, **params: str) -> Response:
+    def answered[T = Response](
+        cls,
+        url      : str,
+        *,
+        read     : Callable[[Response], T] = lambda response: response,
+        **params : str
+    ) -> T:
         """
-        Requests `url` as every record does.
+        Requests `url` and reads its response through `read` as every record
+        does.
 
         Raises:
             HTTPError: When the API refuses the request past its hourly
@@ -711,7 +733,7 @@ class UsgsFetched(Fetched):
                        still refuses it once `patience` stops.
         """
         try:
-            return super().answered(url, **params)
+            return super().answered(url, read=read, **params)
         except HTTPError as refused:
             if refused.response is None or refused.response.status_code != 429:
                 raise
@@ -1372,7 +1394,7 @@ class CoopsStation(CoopsRecord, Positioned):
     where the datums block names none.
     """
 
-    datums: dict[str, float | None] = Field(
+    datums: frozendict[str, float | None] = Field(
         validation_alias = AliasPath("stations", 0, "datums", "datums")
     )
     """

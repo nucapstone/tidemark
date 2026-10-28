@@ -1,6 +1,6 @@
 import { type Oklch, formatHex, interpolate, oklch, wcagContrast } from 'culori'
 
-import { CONTRASTS, type RampStep } from '../palette.ts'
+import { CONTRASTS, type RampStep } from './palette.ts'
 
 /**
  * The contrast WCAG measures between a color and the ground beneath it,

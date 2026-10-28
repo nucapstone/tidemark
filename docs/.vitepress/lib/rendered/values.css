@@ -5,6 +5,7 @@
   --tm-chambray: #7db3e0;
   --tm-eureka: #e8c840;
   --tm-heath: #c08597;
+  --tm-october: #c67533;
   --tm-seacaller: #4b8488;
   --tm-toronto: #5069ad;
   --tm-ube: #8a80cb;
@@ -31,7 +32,7 @@
   --tm-toronto-mid: #7c91c4;
   --tm-toronto-night: #1f2a4b;
   --tm-toronto-pale: #9babd3;
-  --tm-cited: light-dark(var(--tm-toronto-night), var(--tm-ground));
+  --tm-cite: light-dark(var(--tm-ube-ink), var(--tm-ube-lift));
   --tm-deep: light-dark(var(--tm-toronto-deep), var(--tm-toronto-pale));
   --tm-elevated: light-dark(var(--tm-ground), var(--tm-dark-lift));
   --tm-ink: light-dark(var(--tm-dark), var(--tm-ground));
@@ -44,6 +45,7 @@
   --tm-cashmere-shown: light-dark(var(--tm-cashmere-ink), var(--tm-cashmere));
   --tm-celadon-shown: light-dark(var(--tm-celadon-ink), var(--tm-celadon));
   --tm-muted-shown: light-dark(var(--tm-muted-ink), var(--tm-muted));
+  --tm-october-shown: var(--tm-october);
   --tm-seacaller-shown: light-dark(var(--tm-seacaller), var(--tm-seacaller-lift));
   --tm-toronto-shown: light-dark(var(--tm-toronto-deep), var(--tm-toronto-mid));
   --tm-ube-shown: light-dark(var(--tm-ube-ink), var(--tm-ube-lift));
@@ -125,12 +127,27 @@
   --tm-fit-sample: min(var(--tm-text-27), 4.6cqi);
   --tm-tint-band: 24%;
   --tm-tint-card: 16%;
+  --tm-tint-cloth: 30%;
   --tm-tint-land: 38%;
   --tm-formula: 1.21em;
   --tm-glide: cubic-bezier(0.32, 0.72, 0, 1);
   --tm-grown: 1.32;
   --tm-half: 0.2;
   --tm-key-mark: 18px;
+  --tm-pennant-caption: 23px;
+  --tm-pennant-cut: 5px;
+  --tm-pennant-gap: 3px;
+  --tm-pennant-height: 14px;
+  --tm-pennant-hoist: 11px;
+  --tm-pennant-pad: 4px;
+  --tm-pennant-size: 10px;
+  --tm-pennant-staff: 2px;
+  --tm-pennant-panel: 25px;
+  --tm-pennant-room: 30px;
+  --tm-pennant-caption-inset: calc((23px - 1cap) / 2);
+  --tm-pennant-inset: calc((11px - 1cap) / 2);
+  --tm-pennant-swallowtail: polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%);
+  --tm-pennant-whole: calc-size(max-content, round(up, size, 1px));
   --tm-time-compute: 720ms;
   --tm-time-enter: 300ms;
   --tm-time-fade: 200ms;
@@ -146,12 +163,19 @@
   --tm-time-type: 28ms;
   --tm-time-zoom: 680ms;
   --tm-pause-aim: 450ms;
+  --tm-pause-beat: 150ms;
+  --tm-pause-deal: 70ms;
+  --tm-pause-fold: 700ms;
   --tm-pause-glossary: 250ms;
+  --tm-pause-hold: 200ms;
   --tm-pause-key: 150ms;
+  --tm-pause-land: 460ms;
   --tm-pause-reach: 160ms;
   --tm-pause-run: 1800ms;
+  --tm-pause-side: 90ms;
   --tm-pause-station: 200ms;
   --tm-pause-step: 200ms;
+  --tm-pause-swap: 190ms;
   --tm-pause-tile: 90ms;
 }
 

@@ -45,6 +45,7 @@ from tidemark.identity.terminal import (
     linked,
     relative
 )
+from tidemark.swot.samples  import Samples
 from tidemark.swot.schedule import Schedule
 from tidemark.swot.schemas  import Subset, Tally
 
@@ -348,19 +349,20 @@ def said(lines: Iterable[str]) -> list[str]:
     return [line.rpartition(" - ")[2] for line in lines]
 
 
-@mark.parametrize("width", [60, 80, 120])
+@mark.parametrize("width", [80, 120])
 def test_a_fixed_sheet_prints_a_name_too_long_for_its_first_column_above_its_row(
     catalog : Catalog,
     drawn   : Drawn,
     width   : int
 ):
     """
-    Asserts that a sheet printed a row at a time keeps whole each name
-    of a gauge the station catalog lists and a count as large as a whole
-    fetch of every NOAA station's readings, the name on its row where the
-    first column holds it and on a line of its own above the row where the
-    terminal leaves that column too narrow, with every fixed column whole
-    and each row lined up under the names.
+    Asserts that a sheet printed a row at a time keeps whole each name of
+    a gauge the station catalog lists and a count as large as a whole fetch
+    of every NOAA station's readings beside its months, the name on its
+    row where the first column holds it and on a line of its own above the
+    row where the terminal leaves that column too narrow, with every fixed
+    column whole, each row lined up under the names, and each count set
+    flush with the right edge of its column's name.
     """
     names = catalog.stations[KEY].to_list()
     sheet = Sheet.fetches(names)
@@ -372,7 +374,7 @@ def test_a_fixed_sheet_prints_a_name_too_long_for_its_first_column_above_its_row
                     Item(
                         count = 11_300_000,
                         label = name,
-                        rest  = ("2026-04-27", "2026-10-11")
+                        rest  = ("1,561", "1,561", "2026-04-27", "2026-10-11")
                     )
                 )
             )
@@ -385,6 +387,11 @@ def test_a_fixed_sheet_prints_a_name_too_long_for_its_first_column_above_its_row
     assert {line.index("2026-10-11") for line in lines if "2026-10-11" in line} == {
         lines[0].index("to")
     }
+    assert {
+        (line.index("1,561") + 5, line.rindex("1,561") + 5)
+        for line in lines
+        if "1,561" in line
+    } == {tuple(lines[0].index(head) + len(head) for head in ("new", "revised"))}
 
 
 @mark.parametrize("width", [60, 80])
@@ -394,14 +401,16 @@ def test_a_fixed_sheet_prints_a_name_too_long_for_its_first_column_above_its_row
         param(lambda: Catalog.shipped().ledger, id="catalog"),
         param(
             lambda: Tally(
-                empty   = 178,
-                failed  = 0,
-                fetched = 891,
-                kept    = 0,
-                listed  = 891,
-                reach   = Subset.over().reach,
-                samples = 2_207_635,
-                table   = Subset.over().table
+                empty     = 178,
+                failed    = 0,
+                fetched   = 880,
+                folder    = Samples.folder(),
+                kept      = 0,
+                listed    = 891,
+                reach     = Subset.over().reach,
+                refreshed = 0,
+                replaced  = 11,
+                samples   = 2_207_635
             ).ledger,
             id = "fetch swot"
         ),

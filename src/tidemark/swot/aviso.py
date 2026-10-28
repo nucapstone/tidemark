@@ -4,7 +4,7 @@ Level 3 Unsmoothed product reads and keeps. `tidemark fetch swot l3`, which
 `mise run data:fetch:swot l3` runs, lists every pass on a track whose swath
 covers a gauge from AVISO's THREDDS catalog, requests the lines of each that
 cross the box around every gauge's reach through the server's DAP2 service,
-and writes the table of their samples beside them.
+and keeps the part of each that `Parts.read` reads into the samples table.
 
 The DUACS Level 3 handbook (SALP-MU-P-EA-23629-CLS, Issue 3.2) names the
 product's variables, its quality flag, and the `forward` and `reproc`
@@ -14,32 +14,35 @@ distribution, which the parts this fetch cuts are not, so a release carries
 them, credited as §3.1 asks, and a clone seeds them from it.
 """
 
-from collections.abc    import Iterable, Iterator, Sequence
-from concurrent.futures import as_completed
+from collections.abc    import Iterable, Mapping, Sequence
+from concurrent.futures import Executor, Future
+from contextlib         import suppress
 from datetime           import UTC, datetime
-from functools          import cache
+from functools          import cache, partial
 from io                 import BytesIO
 from numpy              import asarray, ndarray
 from pathlib            import Path
+from pydantic           import computed_field
 from pydap.handlers.dap import unpack_dap2_data
 from pydap.lib          import StreamReader
 from pydap.model        import BaseType, DatasetType
 from pydap.parsers.das  import add_attributes, parse_das
 from pydap.parsers.dds  import dds_to_dataset
-from requests           import Session
-from typing             import ClassVar, Literal, Self
+from requests           import Response, Session
+from typing             import ClassVar, Self
 from xarray             import Dataset, Variable
 from xml.etree.ElementTree import fromstring
 
 from tidemark.credentials.logins import AvisoLogin
 from tidemark.gauges.catalog     import Catalog
 from tidemark.gauges.schemas     import Fetched
-from tidemark.pipeline.config    import Identifier, PipelineConfig, Variant
+from tidemark.pipeline.config    import Identifier, Level, PipelineConfig, Variant
 from tidemark.storage.releases   import Credit, Pack
-from tidemark.storage.store      import Source, Store
-from tidemark.swot.frames        import AvisoSampleSchema, Orbit
+from tidemark.storage.store      import Evidence
+from tidemark.swot.exceptions    import Truncated
+from tidemark.swot.frames        import Held, Orbit, SampleSchema, Temporality
 from tidemark.swot.schedule      import Schedule
-from tidemark.swot.schemas       import Parts, Reach, Window
+from tidemark.swot.schemas       import Parts, Reach, Window, bracketed
 
 THREDDS = "{http://www.unidata.ucar.edu/namespaces/thredds/InvCatalog/v1.0}"
 XLINK   = "{http://www.w3.org/1999/xlink}href"
@@ -55,11 +58,13 @@ class AvisoPass(Fetched):
     Every request carries the `tds-odatis.aviso.altimetry.fr` entry in
     `~/.netrc`, which `tidemark login aviso` saves, as `AvisoLogin.saved`
     reads it, and goes through the calling thread's session over HTTPS
-    alone, with pydap decoding each answer. `pydap.client.open_url` is never
-    called, because pydap sends a request through a session of its own,
-    which takes only a bearer token from the one it is given and retries a
-    failed connection over plain HTTP, where `requests` would send the login
-    unencrypted.
+    alone, with pydap decoding each answer, where `unpacked` decodes a
+    `.dods` answer in the attempt that sends it, so one the server cuts
+    short is sent again as a refused request is. `pydap.client.open_url`
+    is never called, because pydap sends a request through a session of
+    its own, which takes only a bearer token from the one it is given and
+    retries a failed connection over plain HTTP, where `requests` would send
+    the login unencrypted.
     """
 
     folder: ClassVar[str] = (
@@ -85,7 +90,7 @@ class AvisoPass(Fetched):
     alike.
     """
 
-    stream: Literal["forward", "reproc"]
+    stream: Temporality
     """
     The directory the catalog lists the file under, `forward` or `reproc`.
     """
@@ -129,28 +134,18 @@ class AvisoPass(Fetched):
     def boxed(self, reach: Reach, remote: DatasetType) -> Window:
         """
         Finds the lines and the pixels of `remote` holding every sample
-        within `reach` of a gauge, as `Reach.windowed` finds them from the
-        position of every pixel `Variant.stride` sets apart for the 250
-        meter grid on every line as far apart, which one request reads.
+        within `reach` of a gauge, as `Reach.scanned` finds them from the
+        positions `positioned` reads, `Variant.stride` apart for the 250
+        meter grid.
 
         Returns:
             The window, whose pixels sit under the root's empty path.
         """
-        lines, width = remote["latitude"].shape
-        stride       = Variant.UNSMOOTHED.stride
-        positions    = self.requested(
-            [
-                f"{name}[0:{stride}:{lines - 1}][0:{stride}:{width - 1}]"
-                for name in ("latitude", "longitude")
-            ],
-            remote
-        )
-
-        return reach.windowed(
-            *(self.decoded(positions[name]) for name in ("latitude", "longitude")),
-            stride,
-            {"": width},
-            lines = lines
+        return reach.scanned(
+            partial(self.positioned, remote=remote),
+            lines  = remote["latitude"].shape[0],
+            stride = Variant.UNSMOOTHED.stride,
+            widths = {"": remote["latitude"].shape[1]}
         )
 
     @classmethod
@@ -178,9 +173,8 @@ class AvisoPass(Fetched):
     def copied(variable: BaseType) -> Variable:
         """
         Copies `variable` as the product stores it, its packed integers
-        beside the scale and the fill value that decode them, compressed as
-        the product's own files are, with deflate at level 4 and the byte
-        shuffle, where it holds numbers.
+        beside the scale and the fill value that decode them, written with
+        the encoding `Parts.encoded` gives it.
         """
         attributes = dict(variable.attributes)
         fill       = attributes.pop("_FillValue", None)
@@ -190,11 +184,8 @@ class AvisoPass(Fetched):
             tuple(variable.dims),
             data,
             attributes,
-            encoding = ({} if fill is None else {"_FillValue": fill}) | (
-                {"compression": "gzip", "compression_opts": 4, "shuffle": True}
-                if data.dtype.kind in "fiu"
-                else {}
-            )
+            encoding = ({} if fill is None else {"_FillValue": fill})
+            | Parts.encoded(data.dtype.kind)
         )
 
     @staticmethod
@@ -221,50 +212,58 @@ class AvisoPass(Fetched):
     @classmethod
     def listed(cls, tracks: Iterable[int]) -> list[Self]:
         """
-        Lists every pass on `tracks` the catalog holds, taking the `reproc`
-        file of a pass wherever the catalog lists one beside its `forward`
-        file, since the delayed-time nadir products calibrate it.
+        Lists every pass on `tracks` the catalog holds, reading the catalog
+        of both directories `Temporality` names at once and then the catalog
+        of every cycle they list at once, each on a pool `Fetched.pool`
+        opens, and taking the `reproc` file of a pass wherever the catalog
+        lists one beside its `forward` file, since the delayed-time nadir
+        products calibrate it, which reading the directories in the order
+        `Temporality` names them gives.
 
         Returns:
             One pass per cycle and pass number, in the order of their cycle
             and then their pass.
         """
-        kept   = set(tracks)
-        passes = {}
+        kept    = set(tracks)
+        streams = [f"{cls.folder}/{stream}" for stream in Temporality]
 
-        for stream in ("forward", "reproc"):
-            for cycle in cls.catalogued(f"{cls.folder}/{stream}"):
-                if not cycle.startswith("cycle_"):
-                    continue
+        with Fetched.pool(len(streams)) as workers:
+            cycles = [
+                f"{stream}/{cycle.split('/')[0]}"
+                for stream, listed in zip(streams, workers.map(cls.catalogued, streams))
+                for cycle in listed
+                if cycle.startswith("cycle_")
+            ]
 
-                for path in cls.catalogued(
-                    f"{cls.folder}/{stream}/{cycle.split('/')[0]}"
-                ):
-                    if not path.endswith(".nc"):
-                        continue
-
-                    found = cls.named(path, stream)
-
-                    if found.pass_number in kept and found.orbit is Orbit.NOMINAL:
-                        passes[found.cycle_number, found.pass_number] = found
+        with Fetched.pool(len(cycles)) as workers:
+            passes = {
+                (found.cycle_number, found.pass_number): found
+                for listed in workers.map(cls.catalogued, cycles)
+                for found in (cls.named(path) for path in listed if path.endswith(
+                    ".nc"
+                ))
+                if found.pass_number in kept and found.orbit is Orbit.NOMINAL
+            }
 
         return [passes[key] for key in sorted(passes)]
 
     @classmethod
-    def named(cls, path: str, stream: str) -> Self:
+    def named(cls, path: str) -> Self:
         """
         Reads the cycle and the pass out of a
         file named as the handbook spells it,
         `SWOT_L3_LR_SSH_Unsmoothed_<CCC>_<PPP>_<start>_<end>_v<version>.nc`
-        (§3.3).
+        (§3.3), and the directory the catalog lists it under out of the path
+        it gives the file, `<stream>/cycle_<CCC>/<file>`.
         """
-        cycle, number = path.rsplit("/", 1)[-1].split("_")[5:7]
+        _, stream, _, name = path.rsplit("/", 3)
+        cycle, number      = Parts.numbered(Path(name))
 
         return cls(
             cycle_number = int(cycle),
             pass_number  = int(number),
             path         = path,
-            stream       = stream
+            stream       = Temporality(stream)
         )
 
     @staticmethod
@@ -283,12 +282,47 @@ class AvisoPass(Fetched):
 
         return session
 
+    def positioned(
+        self,
+        lines  : range,
+        pixels : Mapping[str, range],
+        *,
+        remote : DatasetType
+    ) -> tuple[ndarray, ndarray]:
+        """
+        Reads the latitude and the longitude of `remote` on `lines` and
+        on the pixels `pixels` names under the root's empty path, in one
+        request, applying the scale each declares.
+
+        Returns:
+            The latitudes and the longitudes in decimal degrees, one row per
+            line.
+        """
+        answer = self.requested(
+            [
+                f"{name}{bracketed(lines)}{bracketed(pixels[''])}"
+                for name in ("latitude", "longitude")
+            ],
+            remote
+        )
+
+        return self.decoded(answer["latitude"]), self.decoded(answer["longitude"])
+
+    @classmethod
+    def refused(cls, error: BaseException) -> bool:
+        """
+        Reads whether `error` is a refusal a later attempt may pass, as
+        every record does, or a `.dods` answer `unpacked` finds cut short.
+        """
+        return super().refused(error) or isinstance(error, Truncated)
+
     def requested(self, clauses: Iterable[str], remote: DatasetType) -> DatasetType:
         """
         Reads the variables `clauses` name, each beside the slice it takes,
         in one request to the server's DAP2 service, decoding the `.dods`
-        answer through pydap and giving each variable the attributes
-        `remote` describes it with.
+        answer through `unpacked` in the attempt `Fetched.answered` sends
+        it in, and giving each variable the attributes `remote` describes
+        it with.
 
         The `.dods` answer is requested through the calling thread's session
         rather than through `pydap.client.open_dods_url`, which reads a
@@ -296,24 +330,46 @@ class AvisoPass(Fetched):
 
         Returns:
             The variables, holding the data the slices name.
+
+        Raises:
+            Truncated: When the answer still ends short of its data once
+                       `Fetched.patience` stops sending the request again.
         """
-        description, data = self.answered(
-            f"{self.address}.dods?{','.join(clauses)}"
-        ).content.split(b"\nData:\n", 1)
-        answer      = dds_to_dataset(description.decode("ascii"))
-        answer.data = unpack_dap2_data(StreamReader(BytesIO(data)), answer)
+        answer = self.answered(
+            f"{self.address}.dods?{','.join(clauses)}",
+            read = self.unpacked
+        )
 
         for name in answer.keys():
             answer[name].attributes = dict(remote[name].attributes)
 
         return answer
 
-    def subset(self, names: Iterable[str], path: Path, reach: Reach) -> Path:
+    def revises(self, part: Path) -> Evidence | None:
         """
-        Writes the lines and the pixels of the pass holding every sample
-        within `reach` of a gauge, as `boxed` finds them, holding each
-        variable in `names` as the product stores it, to `path`, beside the
-        cycle, the pass, and the product version as global attributes.
+        Reads what shows this file revises the part a fetch kept of the
+        same pass at `part`, which is `Evidence.REPROC` where the catalog
+        lists this file under `reproc` and the part reads `forward` as the
+        `temporality` its file carried.
+
+        Returns:
+            That evidence, or `None` otherwise.
+        """
+        if self.stream is not Temporality.REPROC:
+            return None
+
+        with Parts.opened(part) as held:
+            temporality = vars(held).get("temporality")
+
+        return Evidence.REPROC if temporality == Temporality.FORWARD else None
+
+    def subset(self, names: Iterable[str], reach: Reach) -> Dataset:
+        """
+        Builds in memory the part of the pass holding the lines and the
+        pixels within `reach` of a gauge, as `boxed` finds them, with each
+        variable in `names` as the product stores it, beside the cycle, the
+        pass, the product version, and the `temporality` its file carries,
+        `reproc` or `forward`, as global attributes.
 
         Every variable is read in one request on those lines and pixels, or
         on the first line and pixel where the pass comes within reach of no
@@ -321,7 +377,7 @@ class AvisoPass(Fetched):
         pass as present.
 
         Returns:
-            `path`, once the part is written.
+            The part, which `Parts.written` writes to its path.
         """
         remote = self.described()
         found  = self.boxed(reach, remote)
@@ -329,46 +385,70 @@ class AvisoPass(Fetched):
         answer = self.requested(
             [
                 name + "".join(
-                    f"[{run.start}:{run[-1]}]"
-                    for run in (
+                    bracketed(
                         asked.lines if dimension == "num_lines" else asked.pixels[""]
-                        for dimension in remote[name].dims
                     )
+                    for dimension in remote[name].dims
                 )
                 for name in names
             ],
             remote
         )
 
-        Dataset(
+        return Dataset(
             {name: self.copied(answer[name]) for name in names},
             attrs = {
                 "cycle_number"    : self.cycle_number,
                 "pass_number"     : self.pass_number,
-                "product_version" : str(remote.attributes["product_version"])
+                "product_version" : str(remote.attributes["product_version"]),
+                "temporality"     : str(remote.attributes["temporality"])
             }
-        ).isel(num_lines=slice(None if found.lines else 0)).to_netcdf(
-            path,
-            engine = "h5netcdf"
-        )
+        ).isel(num_lines=slice(None if found.lines else 0))
 
-        return path
+    @staticmethod
+    def unpacked(response: Response) -> DatasetType:
+        """
+        Decodes the `.dods` answer `response` carries through pydap, reading
+        the DDS that opens it, which names each variable, and then the data
+        the DAP2 service writes after its `Data:` line.
+
+        Returns:
+            The variables, holding the data the answer carries.
+
+        Raises:
+            Truncated: When the answer ends before the data its DDS names,
+                       whether ahead of its `Data:` line or partway through
+                       the data, where the `StreamReader` pydap reads it
+                       through raises `StopIteration` once the bytes run
+                       out.
+        """
+        description, marker, data = response.content.partition(b"\nData:\n")
+
+        with suppress(StopIteration):
+            if marker:
+                answer      = dds_to_dataset(description.decode("ascii"))
+                answer.data = unpack_dap2_data(StreamReader(BytesIO(data)), answer)
+
+                return answer
+
+        raise Truncated(
+            f"{response.url} answered {len(response.content)} bytes, ending "
+            "before the data its DDS names"
+        )
 
 
 class AvisoSubset(Parts):
     """
     What a fetch of the Level 3 Unsmoothed product keeps, written as the
     `manifest.json` of the directory it fills beside one part per pass,
-    which a release carries in the tar of `pack`, and the table of their
-    samples.
+    which a release carries in the tar of `pack`, where a part reading
+    `forward` is requested again once the catalog lists its pass under
+    `reproc`, as `AvisoPass.revises` reads it.
     """
 
     credit: ClassVar[Credit] = Credit(
-        citation = (
-            "AVISO/DUACS. 2024. SWOT Level-3 SSH Unsmoothed, version 3. CNES. "
-            "<https://doi.org/10.24400/527896/A01-2024.003>"
-        ),
-        cut = (
+        cited = ("aviso2024",),
+        cut   = (
             "Tidemark modified the data this tar holds from the product. Each "
             "part holds only the lines and the pixels of one pass within reach of "
             "a gauge and the variables Tidemark's tables read, cut through AVISO's "
@@ -392,13 +472,16 @@ class AvisoSubset(Parts):
     )
     """
     The four items §3.1 of the AVISO License asks a share to carry, meaning
-    the producer and CNES as the Licensor, the citation with its DOI as the
-    DOI resolver gives it, the license, and the statement that the data
-    were modified, beside §3.2 quoted unmodified, the condition §2.5 asks a
-    share of the original product to pass on.
+    the producer and CNES as the Licensor, the citation with its DOI, the
+    license, and the statement that the data were modified, which the
+    product's entry in `docs/references.bib` words, beside §3.2 quoted
+    unmodified, the condition §2.5 asks a share of the original product to
+    pass on.
     """
 
     kind: ClassVar[str] = "Level 3 Unsmoothed"
+
+    level: ClassVar[Level] = Level.L3
 
     pace: ClassVar[tuple[float, float]] = (13, 115)
     """
@@ -409,66 +492,35 @@ class AvisoSubset(Parts):
 
     pack: ClassVar[Pack] = Pack.SWOT_L3_UNSMOOTHED
 
+    variant: ClassVar[Variant] = Variant.UNSMOOTHED
+
     version: Identifier = "3.0"
     """
     The version of the product the catalog serves, which the handbook
     describes in Issue 3.2.
     """
 
+    @computed_field
     @property
-    def directory(self) -> Path:
+    def attributes(self) -> list[str]:
         """
-        Places the fetch under the SWOT directory in `data/`, beneath a
-        directory named for the product and one for its file.
+        Names every global attribute a part keeps, the ones `SampleSchema`
+        reads from a pass of the fetch's level, which the manifest records,
+        so a table reading another attribute empties the directory and the
+        next fetch requests every pass again.
         """
-        return Store().directory(Source.SWOT) / "SWOT_L3_LR_SSH" / "Unsmoothed"
+        return SampleSchema.held(Held.ATTRIBUTE, self.level)
 
-    @property
-    def schema(self) -> type[AvisoSampleSchema]:
+    def downloaded(self, found: AvisoPass, scratch: Path) -> tuple[Dataset, Path]:
         """
-        Names the schema the samples are read into, `AvisoSampleSchema`.
+        Builds in memory the part of the pass `found` through
+        `AvisoPass.subset`.
+
+        Returns:
+            The part, beside the path inside `scratch` that `settled` writes
+            it to.
         """
-        return AvisoSampleSchema
-
-    def fetched(
-        self,
-        passes  : Sequence[AvisoPass],
-        threads : int | None
-    ) -> Iterator[tuple[AvisoPass, BaseException | None]]:
-        """
-        Fetches each of `passes` into a `.partial` directory inside the
-        fetch's own, `threads` passes at once on the pool `Fetched.pool`
-        opens, or every pass at once where `threads` is `None`, moving each
-        part into place through `keep` once it is whole, so a failed request
-        leaves nothing under the pass's own name and stopping partway
-        cancels every pass not yet started and leaves nothing at all.
-
-        Yields:
-            Each pass beside `None` once its part sits in the directory, or
-            beside the error that stopped it.
-        """
-        with self.partial() as scratch:
-            workers = Fetched.pool(threads or len(passes))
-            pending = {
-                workers.submit(
-                    found.subset,
-                    self.variables,
-                    scratch / found.name,
-                    self.reach
-                ): found
-                for found in passes
-            }
-
-            try:
-                for future in as_completed(pending):
-                    found = pending[future]
-
-                    if future.exception() is None:
-                        self.keep(found, future.result())
-
-                    yield found, future.exception()
-            finally:
-                workers.shutdown(cancel_futures=True)
+        return found.subset(self.variables, self.reach), scratch / found.name
 
     @classmethod
     def over(
@@ -487,6 +539,34 @@ class AvisoSubset(Parts):
                 catalog
             )
         )
+
+    def settled(self, found: AvisoPass, part: Dataset, path: Path) -> Path:
+        """
+        Writes `part`, which `downloaded` built of the pass `found`, to
+        `path` through `Parts.written`, on the one thread of the worker
+        process settling it, which imports `netCDF4` there.
+
+        Returns:
+            `path`, once the part is written.
+        """
+        return self.written(part, path)
+
+    def submitted(
+        self,
+        downloads : Executor,
+        passes    : Sequence[AvisoPass],
+        scratch   : Path
+    ) -> dict[Future, AvisoPass]:
+        """
+        Submits each of `passes` to `downloads` through `downloaded`, each
+        building its part in memory on a thread of that pool.
+
+        Returns:
+            Each pass's request beside the pass.
+        """
+        return {
+            downloads.submit(self.downloaded, found, scratch): found for found in passes
+        }
 
 
 def tracks() -> list[int]:

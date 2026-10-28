@@ -1,0 +1,255 @@
+/* Every mark's paint, each a utility the drawings' sheet is built from, named for the mark as
+   `MARKS` in `paint.ts` names it and painted in the slots that sheet maps onto colors, beside the
+   tone each length of `z = h + d` is painted in, the numerals on a numbered disc, and the
+   lighting of one source in an error's frame. */
+@utility tr-anchor {
+  @apply pen-stand stroke-1.75;
+  stroke-linecap: round;
+}
+
+@utility tr-arrow { @apply solid-deep; }
+
+@utility tr-arrow-unknown { @apply solid-solve; }
+
+@utility tr-band { @apply stroke-solve stroke-1 tint-solve/band; }
+
+@utility tr-bead { @apply solid-pulse; }
+
+@utility tr-beam-stop { stop-color: --theme(--color-accent); }
+
+@utility tr-bench {
+  @apply stroke-sand stroke-1.6 fill-ground;
+  stroke-linejoin: round;
+}
+
+@utility tr-bench-line { @apply pen-sand stroke-0.9 dash-bench; }
+
+@utility tr-built {
+  @apply pen-ink stroke-3;
+  stroke-linecap: round;
+}
+
+@utility tr-coast {
+  @apply pen-sand stroke-0.75;
+  stroke-opacity : 0.8;
+  vector-effect  : non-scaling-stroke;
+}
+
+@utility tr-cone { stroke: none; }
+
+@utility tr-cone-stop { stop-color: --theme(--color-stand); }
+
+@utility tr-craft {
+  @apply stroke-ink stroke-1.25 fill-ground;
+  stroke-linejoin: round;
+}
+
+@utility tr-datum { @apply pen-sand stroke-1.25 dash-datum; }
+
+@utility tr-depth { stroke: none; }
+
+@utility tr-disc { @apply stroke-deep stroke-1.25 fill-ground; }
+
+@utility tr-dotted {
+  @apply pen-deep stroke-1.5 dash-dotted;
+  stroke-linecap: round;
+}
+
+@utility tr-edge { @apply pen-accent stroke-2.25; }
+
+@utility tr-footprint {
+  @apply pen-accent stroke-4;
+  stroke-opacity: 0.5;
+}
+
+@utility tr-gap {
+  @apply pen-faint stroke-1.2 dash-gap;
+  vector-effect: non-scaling-stroke;
+}
+
+@utility tr-gauge-anchor { @apply fill-stand stroke-stand; }
+
+@utility tr-gauge-retired { @apply fill-ground stroke-faint; }
+
+@utility tr-gauge-target { @apply fill-ground stroke-stand; }
+
+@utility tr-glow {
+  @apply pen-accent stroke-9;
+  stroke-opacity: 0.26;
+}
+
+@utility tr-ground {
+  @apply pen-ink stroke-1.25;
+  stroke-linecap: round;
+}
+
+@utility tr-half {
+  @apply solid-accent;
+  fill-opacity: var(--tm-half);
+}
+
+@utility tr-halo { @apply solid-ground; }
+
+@utility tr-key {
+  overflow       : visible;
+  vertical-align : middle;
+}
+
+@utility tr-known { @apply pen-deep stroke-1.5; }
+
+@utility tr-land {
+  @apply tint-shore/land;
+  stroke: none;
+}
+
+@utility tr-land-wash {
+  @apply solid-shore;
+  fill-opacity: 0.17;
+}
+
+@utility tr-lantern { @apply stroke-ground stroke-1 fill-lantern; }
+
+@utility tr-lantern-face { @apply solid-flame; }
+
+@utility tr-lantern-stem {
+  @apply pen-stand stroke-2;
+  stroke-linecap: round;
+}
+
+@utility tr-lanterns { @apply hidden october:inline; }
+
+@utility tr-lead {
+  @apply pen-ink stroke-1;
+  stroke-opacity: 0.85;
+}
+
+@utility tr-lead-edge {
+  @apply pen-faint stroke-2;
+  stroke-opacity: 0.2;
+}
+
+@utility tr-leader {
+  @apply pen-deep stroke-0.75;
+  stroke-opacity: 0.75;
+}
+
+@utility tr-leg {
+  @apply pen-leg stroke-2;
+  stroke-linecap: butt;
+}
+
+@utility tr-paper {
+  @apply stroke-faint stroke-1 fill-ground;
+  vector-effect: non-scaling-stroke;
+}
+
+@utility tr-pass-ring {
+  @apply pen-accent stroke-1.15;
+  vector-effect: non-scaling-stroke;
+}
+
+@utility tr-pin { @apply stroke-leg stroke-1 fill-accent; }
+
+@utility tr-rail { @apply pen-faint stroke-mark-rail; }
+
+@utility tr-reach {
+  fill   : transparent;
+  stroke : none;
+}
+
+@utility tr-ring { @apply pen-pulse stroke-mark-ring; }
+
+@utility tr-sea {
+  @apply solid-trace;
+  fill-opacity: 0.08;
+}
+
+@utility tr-sensor { @apply solid-stand; }
+
+@utility tr-serif {
+  @apply fill-ink;
+  font        : italic --theme(--text-21) --theme(--font-math), --theme(--font-serif);
+  text-anchor : middle;
+}
+
+@utility tr-shade {
+  @apply pen-faint stroke-3.25;
+  stroke-linecap : butt;
+  stroke-opacity : 0.3;
+}
+
+@utility tr-swath { stroke: none; }
+
+@utility tr-target { @apply stroke-accent stroke-1.75 fill-ground; }
+
+@utility tr-tick { @apply pen-sand stroke-mark-tick; }
+
+@utility tr-tick-mid { @apply pen-sand stroke-1; }
+
+@utility tr-tick-top { @apply pen-sand stroke-mark-tick-top; }
+
+@utility tr-trace {
+  @apply pen-trace stroke-mark-trace;
+  stroke-linecap  : round;
+  stroke-linejoin : round;
+}
+
+@utility tr-track {
+  @apply pen-ink stroke-0.75 dash-track;
+  stroke-opacity: 0.28;
+}
+
+@utility tr-turned {
+  rotate           : 45deg;
+  transform-box    : fill-box;
+  transform-origin : center;
+}
+
+@utility tr-unknown { @apply pen-solve stroke-1.5 dash-unknown; }
+
+@utility tr-wash-stop { stop-color: --theme(--color-trace); }
+
+@utility tr-witness {
+  @apply pen-deep stroke-0.75;
+  stroke-opacity: 0.6;
+}
+
+@utility tr-tone-* {
+  color: --value(--tone-*);
+
+  & :is(.tr-dotted, .tr-known, .tr-witness) { stroke: --value(--tone-*); }
+
+  & :is(.tr-arrow, .tr-serif) { fill: --value(--tone-*); }
+}
+
+@utility tr-pip {
+  & text {
+    @apply fill-deep;
+    font        : 600 --theme(--text-11.5) --theme(--font-mono);
+    text-anchor : middle;
+  }
+}
+
+@utility tr-focus {
+  & [data-role] { opacity: 0.22; }
+
+  & .tr-land { opacity: 0.4; }
+
+  & * { vector-effect: non-scaling-stroke; }
+}
+
+@utility tr-focus-gauge {
+  & :is([data-role='gauge'], [data-role='sensor']) { opacity: 1; }
+}
+
+@utility tr-focus-height {
+  & :is([data-role='height'], [data-role='sensor']) { opacity: 1; }
+}
+
+@utility tr-focus-satellite {
+  & [data-role='satellite'] { opacity: 1; }
+}
+
+@utility tr-focus-water {
+  & [data-role='water'] { opacity: 1; }
+}

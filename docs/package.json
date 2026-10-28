@@ -8,6 +8,7 @@
         "@fontsource-variable/jetbrains-mono" : "5.3.0",
         "@fontsource-variable/literata"       : "5.3.0",
         "@fontsource/young-serif"             : "5.3.0",
+        "@iconify-json/simple-icons"          : "1.2.101",
         "@resvg/resvg-js"           : "2.6.2",
         "@size-limit/file"          : "14.2.0",
         "@tailwindcss/node"         : "4.3.3",
@@ -15,6 +16,7 @@
         "@types/cacache"            : "20.0.1",
         "@types/culori"             : "4.0.1",
         "@types/d3-array"           : "3.2.2",
+        "@types/d3-ease"            : "3.0.2",
         "@types/d3-geo"             : "3.1.1",
         "@types/d3-random"          : "3.0.4",
         "@types/node"               : "26.6.4",
@@ -27,10 +29,11 @@
         "cacache"   : "21.0.1",
         "culori"    : "4.0.2",
         "d3-array"  : "3.2.4",
+        "d3-ease"   : "3.0.1",
         "d3-geo"    : "3.1.1",
         "d3-random" : "3.0.1",
         "eslint-plugin-better-tailwindcss": "4.9.1",
-        "happy-dom"    : "20.14.5",
+        "happy-dom"    : "21.0.4",
         "harfbuzzjs"   : "1.6.2",
         "katex"        : "0.19.0",
         "knip"         : "6.40.0",
@@ -39,15 +42,20 @@
         "satori"       : "0.44.0",
         "size-limit"   : "14.2.0",
         "smol-toml"    : "1.9.0",
-        "stylelint"    : "17.16.0",
+        "standardized-audio-context-mock": "10.0.1",
+        "stylelint": "17.16.0",
         "stylelint-declaration-strict-value": "1.12.1",
-        "tailwind-variants" : "3.3.1",
-        "tailwindcss"       : "4.3.3",
-        "typescript"        : "7.0.2",
-        "vite"              : "8.3.3",
-        "vitepress"         : "2.0.0-alpha.20",
-        "vitest"            : "5.0.3",
-        "vue"               : "3.5.43"
+        "tailwind-variants"  : "3.3.1",
+        "tailwindcss"        : "4.3.3",
+        "typescript"         : "7.0.2",
+        "vite"               : "8.3.3",
+        "vitepress"          : "2.0.0-alpha.20",
+        "vitest"             : "5.0.3",
+        "vitest-canvas-mock" : "1.2.0",
+        "vue"                : "3.5.43"
     },
-    "overrides"       : {"fflate": "0.7.5","katex": "0.19.0"}
+    "overrides"       : {
+        "fflate" : "0.7.5",
+        "katex"  : "0.19.0"
+    }
 }

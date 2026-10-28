@@ -1,7 +1,7 @@
 import { defineComponent, h, useId } from 'vue'
 
-import { CONTRASTS }  from '../../lib/shared/palette.ts'
-import { useSettled } from '../motion.ts'
+import { CONTRASTS }  from '../../lib/shared/identity/palette.ts'
+import { useSettled } from './motion.ts'
 
 /**
  * A ratio's figure, cut to hundredths rather than rounded, so a ratio short of

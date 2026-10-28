@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import * as gauges    from '../../../lib/shared/gauges/stations.ts'
+import * as gauges    from '../../../lib/shared/gauges/map/stations.ts'
 import * as schedule  from '../../../lib/shared/schedule/schedule.ts'
 
 const MACHIAS = 'Hohonu_tide_Machias_radar'
@@ -116,6 +116,10 @@ describe('the words the widgets read', () => {
     const side = { cross_track_distance: -16_139.04, half_swath: 'left', pass_number: 270 }
     expect([schedule.kilometers(side), schedule.sideOf(side)]).toStrictEqual(['16.1', 'left'])
     expect(schedule.sideOf({ ...side, cross_track_distance: 1 })).toBe('right')
+  })
+
+  it('names the span each half swath covers in kilometers', () => {
+    expect(schedule.SPAN).toBe('10 to 60 km')
   })
 
   it('reads a pass as northbound where its heading points north of east and west', () => {

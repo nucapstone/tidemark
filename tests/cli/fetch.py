@@ -10,15 +10,14 @@ and the closing each of the two prints once it fetches or keeps.
 from collections.abc    import Callable, Iterable
 from common.cli         import CliRun, Step, invoke
 from common.credentials import account, rejection, unavailable
-from common.granules    import Archive, kin, ledger, listed
+from common.granules    import Archive, kin, ledger, listed, result
 from common.midas       import line
 from common.releases    import Releasing, tarred
-from common.series      import saved_levels, utc, whole_month
+from common.series      import fresh, saved_levels, utc, whole_month
 from common.services    import Answered, Answering
 from concurrent.futures import Executor, Future
 from datetime           import date
 from hashlib            import sha256
-from importlib          import import_module
 from pathlib            import Path
 from polars             import read_parquet
 from pyarrow            import ArrowInvalid
@@ -33,19 +32,20 @@ from threading          import Barrier
 from time_machine       import TimeMachineFixture
 from unittest.mock      import MagicMock, Mock, call
 
+from tidemark.cli               import fetch, login
 from tidemark.cli.fetch         import estimated
 from tidemark.gauges.catalog    import Catalog
 from tidemark.gauges.exceptions import Unreferenced
 from tidemark.gauges.frames     import KEY
-from tidemark.gauges.ranges     import Extent, Range
+from tidemark.gauges.ranges     import Extent
 from tidemark.gauges.schemas    import Fetched
-from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Series, UsgsSeries
+from tidemark.gauges.series     import CoopsSeries, ErddapSeries, Fetch, Month, Series, UsgsSeries
 from tidemark.geodesy.geoid     import GeoidGrid
 from tidemark.geodesy.motion    import MidasTable
 from tidemark.identity.terminal import Notice, Unit
 from tidemark.pipeline.config   import Variant
 from tidemark.storage.releases  import Credit, Pack
-from tidemark.storage.store     import Store
+from tidemark.storage.store     import Evidence, Replacements, Store
 from tidemark.swot.schemas      import Granule, Listing, Subset
 
 type Asked     = tuple[str, bool]
@@ -111,7 +111,7 @@ def carrying(monkeypatch: MonkeyPatch, released: Releasing, tmp_path: Path) -> C
             }
         )
         monkeypatch.setattr(
-            import_module("tidemark.cli.fetch"),
+            fetch,
             type(download).__name__,
             lambda: download
         )
@@ -146,24 +146,24 @@ def fetching(
         asked.append((series.station, refresh))
         return landed(series)
 
-    def months(series: CoopsSeries, *, refresh: bool) -> list[Range]:
+    def months(series: CoopsSeries, *, refresh: bool) -> list[Month]:
         """
         Records what `series` was asked with and names one month for it.
         """
         asked.append((series.station, refresh))
-        return [whole_month(2025, 6)]
+        return fresh(whole_month(2025, 6))
 
     def sent(
         self     : CoopsSeries,
-        months   : Iterable[Range],
+        months   : Iterable[Month],
         requests : Executor
-    ) -> list[Future[Range]]:
+    ) -> list[Future[Month]]:
         """
         Hands back each month it is handed through `requests`, sending none.
         """
         return [requests.submit(lambda month: month, month) for month in months]
 
-    def save(self: CoopsSeries, answers: Iterable[Future[Range]]) -> Fetch:
+    def save(self: CoopsSeries, answers: Iterable[Future[Month]]) -> Fetch:
         """
         Reads each month it is handed and returns a fetch of the station
         that added one reading for each.
@@ -201,7 +201,7 @@ def large(monkeypatch: MonkeyPatch, terminal: None) -> MagicMock:
         input it ends through `side_effect`, as a Ctrl-D does.
     """
     asked = MagicMock(return_value=False)
-    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "ASKED_FROM", 0)
+    monkeypatch.setattr(fetch, "ASKED_FROM", 0)
     monkeypatch.setattr(Confirm, "ask", asked)
 
     return asked
@@ -265,7 +265,7 @@ def closing(variant: Variant, **counts: int) -> str:
     ledger's rows, which `ledger` writes from `counts`.
     """
     return (
-        rf"Fetched data/swot/SWOT_L2_LR_SSH_D/{variant}/ \d+:\d\d:\d\d count each note "
+        rf"Fetched data/swot/l2/{variant.lower()}/ \d+:\d\d:\d\d count each note "
         rf"─+ {escape(ledger(**counts))}"
     )
 
@@ -276,18 +276,20 @@ def estimate(result: CliRun) -> str:
     is the notice naming about how long its months from NOAA take, as one
     line, or nothing where it prints none.
     """
-    return result.unwrapped.partition("gauge fetched from to")[0].strip()
+    return result.unwrapped.partition("gauge fetched new revised from to")[0].strip()
 
 
 def landed(series: Series, *, added: int = 1) -> Fetch:
     """
     Writes a fetch of `series` that added `added` readings to a series
-    holding none before it.
+    holding none before it, in one range new to it and none revised.
     """
     return Fetch(
         added     = added,
         directory = series.directory,
         extent    = Extent(first=None, last=None, rows=added),
+        new       = 1,
+        revised   = 0,
         station   = series.station
     )
 
@@ -301,7 +303,9 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
     station through the months it asks for, and that the row each fetch
     lands as prints under the column names in the order the gauges were
     first named, every gauge fetched from the ERDDAP ahead of every USGS
-    gauge and every USGS gauge ahead of every NOAA station.
+    gauge and every USGS gauge ahead of every NOAA station, each naming its
+    readings, its ranges fetched new, and its ranges replaced as revised,
+    above the totals.
     """
     result = invoke(
         "fetch",
@@ -314,12 +318,12 @@ def test_fetch_fetches_each_named_gauge_and_prints_its_row_in_turn(
     )
 
     assert result.code == 0
-    assert [line.rstrip() for line in result.output.splitlines()[3:6]] == [
-        f"  Fetched   {station:<19}{' ' * 12}1"
+    assert " ".join(
+        f"Fetched {station} 1 1 0"
         for station in ("Hohonu_tide_Bath_ME", "USGS_tide_Saco_ME", "NWLON_8418150")
-    ]
+    ) in result.unwrapped
     assert search(
-        r" 3 \d+:\d\d:\d\d Read tidemark\.fyi/data/series$",
+        r" 3 3 0 \d+:\d\d:\d\d Read tidemark\.fyi/data/series$",
         result.unwrapped
     )
     assert sorted(fetching) == [
@@ -670,7 +674,7 @@ def test_fetching_asks_for_a_login_at_a_terminal_where_none_is_saved(
     to download every pass.
     """
     opened = MagicMock()
-    monkeypatch.setattr(import_module("tidemark.cli.login"), "screen", opened)
+    monkeypatch.setattr(login, "screen", opened)
     result = invoke("fetch", "swot")
 
     assert result.code == 0
@@ -734,11 +738,11 @@ def test_fetching_counts_passes_in_its_progress_bar(
     opened   : list[Step]
 ):
     """
-    Asserts that a fetch waits under `Listing` and then under `Seeding` for
-    each file and under `Writing` for each table with no count, and that the
-    bar of each file counts toward the passes it requests rather than their
-    bytes, so a rerun counts toward only the passes still missing, here the
-    Expert pass that failed, and draws no bar for a file missing none.
+    Asserts that a fetch waits under `Listing` and then under `Seeding`
+    for each file and under `Staging` for each file with no count, and that
+    the one bar of every file's passes counts toward the passes it requests
+    rather than their bytes, so a rerun counts toward only the passes still
+    missing, here the Expert pass that failed.
     """
     archive.failing = {granules[1].name}
     invoke("fetch", "swot")
@@ -747,14 +751,11 @@ def test_fetching_counts_passes_in_its_progress_bar(
 
     assert opened == [
         *[("Listing", None, None), ("Seeding", None, None)] * 2,
-        ("Fetching", 2, Unit.PASS),
-        ("Writing", None, None),
-        ("Fetching", 2, Unit.PASS),
-        ("Writing", None, None),
+        ("Fetching", 4, Unit.PASS),
+        *[("Staging", None, None)] * 2,
         *[("Listing", None, None), ("Seeding", None, None)] * 2,
         ("Fetching", 1, Unit.PASS),
-        ("Writing", None, None),
-        ("Writing", None, None)
+        *[("Staging", None, None)] * 2
     ]
 
 
@@ -772,22 +773,34 @@ def test_fetching_downloads_every_listed_pass_and_writes_their_samples(
     Unsmoothed sample carries the corrections of the Expert sample nearest
     it, once the seed of each file names why it seeded no pass.
     """
-    result   = invoke("fetch", "swot")
-    swot     = data.root / "swot" / "SWOT_L2_LR_SSH_D"
-    expert   = read_parquet(swot / "Expert" / "samples.parquet")
-    smoothed = read_parquet(swot / "Unsmoothed" / "samples.parquet")
+    result  = invoke("fetch", "swot")
+    swot    = data.root / "swot"
+    written = read_parquet(swot / "samples" / "*.parquet")
+    names   = {
+        variant: sorted(kin(granule, variant).name for granule in granules)
+        for variant in (Variant.EXPERT, Variant.UNSMOOTHED)
+    }
 
     threaded.assert_called_once_with()
     assert result.code == 0
     assert search(fetches(), result.unwrapped)
-
-    for variant in (Variant.EXPERT, Variant.UNSMOOTHED):
-        assert sorted(path.name for path in (swot / variant).iterdir()) == [
-            *sorted(kin(granule, variant).name for granule in granules),
-            "manifest.json", "samples.parquet"
+    assert all(
+        sorted(path.name for path in (swot / "l2" / variant.lower()).iterdir())
+        == [*held, "manifest.json"]
+        for variant, held in names.items()
+    )
+    assert sorted(path.name for path in (swot / "samples").iterdir()) == sorted(
+        [
+            *(name.replace(
+                ".nc",
+                ".parquet"
+            ) for held in names.values() for name in held),
+            "manifest.json"
         ]
-
-    assert smoothed["dac"].is_in(expert["dac"].implode()).all()
+    )
+    assert written.filter(file=Variant.UNSMOOTHED)["dac"].is_in(
+        written.filter(file=Variant.EXPERT)["dac"].implode()
+    ).all()
 
 
 @mark.parametrize("variant", [Variant.EXPERT, Variant.UNSMOOTHED])
@@ -798,11 +811,11 @@ def test_fetching_one_variant_fetches_that_file_alone(data: Store, variant: Vari
     names alone, leaving no directory for the other.
     """
     result = invoke("fetch", "swot", "--variant", variant.lower())
-    swot   = data.root / "swot" / "SWOT_L2_LR_SSH_D"
+    swot   = data.root / "swot" / "l2"
 
     assert (result.code, result.unwrapped.count(" Fetched data/swot/")) == (0, 1)
     assert result.unwrapped.startswith(unseeded(variant))
-    assert sorted(path.name for path in swot.iterdir()) == [variant]
+    assert sorted(path.name for path in swot.iterdir()) == [variant.lower()]
 
 
 @mark.usefixtures("listing")
@@ -845,7 +858,7 @@ def test_fetching_refuses_when_every_download_fails(
         "l2 Failed ▌ Level 2 Unsmoothed 2 passes failed to fetch · mise run "
         "data:fetch:swot l2"
     )
-    assert not list(data.root.rglob("samples.parquet"))
+    assert not list(data.root.rglob("samples"))
 
 
 @mark.parametrize("terminal", [False], ids=["detached"], indirect=True)
@@ -943,7 +956,7 @@ def test_fetching_the_geoid_closes_on_the_grid_it_fetched_then_kept(
     naming the grid's file and its bytes.
     """
     grid = GeoidGrid(digest=sha256(b"grid").hexdigest())
-    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "GeoidGrid", lambda: grid)
+    monkeypatch.setattr(fetch, "GeoidGrid", lambda: grid)
     answering(Fetched, Answered(content=b"grid"))
 
     fetched, kept = invoke("fetch", "geoid"), invoke("fetch", "geoid")
@@ -1031,6 +1044,152 @@ def test_a_gnss_refresh_reads_no_release(released: Releasing):
     assert (invoke("fetch", "gnss", "--refresh").code, list(process.calls)) == (0, [])
 
 
+@mark.parametrize(
+    "held",
+    [param(True, id="holding-the-grid"), param(False, id="lacking-the-grid")]
+)
+@mark.usefixtures("data")
+def test_a_geoid_refresh_downloads_the_grid_and_reads_no_release(
+    answering   : Answering,
+    held        : bool,
+    monkeypatch : MonkeyPatch,
+    release     : FakeProcess
+):
+    """
+    Asserts that `tidemark fetch geoid --refresh` downloads the grid from
+    PROJ's CDN, again where the directory holds it and without the seed a
+    fetch lacking it takes otherwise, checking its digest, and closes on
+    `Fetched` without reading any release, where the stand-in for PROJ's CDN
+    holds one answer alone.
+    """
+    grid = GeoidGrid(digest=sha256(b"grid").hexdigest())
+    monkeypatch.setattr(fetch, "GeoidGrid", lambda: grid)
+
+    if held:
+        Store.prepare(grid.directory, grid)
+        grid.write(b"grid")
+
+    answering(Fetched, Answered(content=b"grid"))
+
+    result = invoke("fetch", "geoid", "--refresh")
+
+    assert (result.code, result.output.split()[0], list(release.calls)) == (
+        0, "Fetched",
+        []
+    )
+
+
+@mark.parametrize(
+    ("held", "fetched", "refreshed"),
+    [
+        param(True, 0, 2, id="holding-every-pass"),
+        param(False, 2, 0, id="holding-no-pass")
+    ]
+)
+@mark.usefixtures("archive", "listing", "threaded")
+def test_a_swot_refresh_requests_every_pass_and_reads_no_release(
+    archive   : Archive,
+    fetched   : int,
+    granules  : list[Granule],
+    held      : bool,
+    refreshed : int,
+    release   : FakeProcess
+):
+    """
+    Asserts that `tidemark fetch swot --refresh` reads no release, whether
+    the directories hold every listed pass or none, where a fetch holding
+    none seeds from one otherwise, and downloads every pass of both files,
+    counting each as fetched again where it was held and new where it was
+    not.
+    """
+    if held:
+        invoke("fetch", "swot")
+        archive.asked.clear()
+        release.calls.clear()
+
+    result = invoke("fetch", "swot", "--refresh")
+
+    assert (result.code, list(release.calls)) == (0, [])
+    assert len(archive.asked) == 2 * len(granules)
+    assert search(
+        fetches(
+            expert = closing(
+                fetched   = fetched,
+                refreshed = refreshed,
+                samples   = 12,
+                variant   = Variant.EXPERT
+            ),
+            seeded     = (),
+            unsmoothed = closing(
+                fetched   = fetched,
+                refreshed = refreshed,
+                samples   = 24,
+                variant   = Variant.UNSMOOTHED
+            )
+        ),
+        result.unwrapped
+    )
+
+
+@mark.usefixtures("archive", "threaded")
+def test_a_pass_the_archive_made_a_newer_file_of_is_replaced_and_recorded(
+    data    : Store,
+    listing : Searching,
+    release : FakeProcess
+):
+    """
+    Asserts that once the archive lists a newer file of a pass a fetch kept,
+    the next fetch keeps the newer file in place of the older one, counts
+    it as replaced in the Expert file's ledger, and records it among the
+    replacements beside the older file it removed, on the evidence of its
+    product counter.
+    """
+    (older,) = listed(214)
+    newer    = Granule.model_validate(result(counter=2, pass_number=214))
+    listing([older])
+    invoke("fetch", "swot", "--variant", "expert")
+    listing([newer])
+
+    fetched = invoke("fetch", "swot", "--variant", "expert")
+    subset  = Subset.over(variant=Variant.EXPERT)
+
+    assert fetched.code == 0
+    assert ledger(
+        fetched  = 0,
+        listed   = 1,
+        replaced = 1,
+        samples  = 6
+    ) in fetched.unwrapped
+    assert [part.name for part in subset.passes] == [newer.name]
+    assert [
+        (each.evidence, each.revised, each.replaced)
+        for each in Replacements.read(subset.directory).root
+    ] == [(Evidence.COUNTER, newer.name, older.name)]
+
+
+@mark.usefixtures("data", "release", "threaded")
+def test_a_newer_file_that_fails_to_download_records_no_replacement(
+    archive : Archive,
+    listing : Searching
+):
+    """
+    Asserts that once the archive lists a newer file of a pass a fetch
+    kept and that file fails to download, the fetch exits 1 and records no
+    replacement, since no part takes the older one's place.
+    """
+    (older,) = listed(214)
+    newer    = Granule.model_validate(result(counter=2, pass_number=214))
+    listing([older])
+    invoke("fetch", "swot", "--variant", "expert")
+    listing([newer])
+    archive.failing = {newer.name}
+
+    assert (
+        invoke("fetch", "swot", "--variant", "expert").code,
+        Replacements.read(Subset.over(variant=Variant.EXPERT).directory).root
+    ) == (1, [])
+
+
 @mark.usefixtures("data")
 def test_a_release_recording_another_grid_seeds_nothing_and_the_grid_is_downloaded(
     answering : Answering,
@@ -1073,9 +1232,10 @@ def test_a_large_fetch_asks_first_and_fetches_nothing_on_no(
 ):
     """
     Asserts that a fetch coming to its threshold prints a notice naming each
-    file's passes, size, and time, and asks before requesting any, in the
-    terminal's own ink and answering no by default, where an answer of no
-    fetches nothing and exits 0.
+    file's passes, size, and time, and asks before requesting any, naming
+    the time of the longest file, since every file's passes are requested
+    at once, in the terminal's own ink and answering no by default, where an
+    answer of no fetches nothing and exits 0.
     """
     result = invoke("fetch", "swot")
 
@@ -1087,7 +1247,7 @@ def test_a_large_fetch_asks_first_and_fetches_nothing_on_no(
         "requests at once"
     )
     assert [asked.args[0].plain for asked in large.call_args_list] == [
-        "Fetch about 0.0 GB over at least 0:00:45 into data/?"
+        "Fetch about 0.0 GB over at least 0:00:27 into data/?"
     ]
     assert large.call_args.kwargs["default"] is False
     assert large.call_args.kwargs["console"].get_style("prompt.choices") == Style()
@@ -1121,7 +1281,7 @@ def test_a_large_fetch_declined_leaves_what_another_fetch_kept(data: Store):
     records another fetch, which the fetch would have emptied had it gone
     on, and that the notice counts every listed pass as missing from it.
     """
-    kept = data.root / "swot" / "SWOT_L2_LR_SSH_D" / "Expert"
+    kept = data.root / "swot" / "l2" / "expert"
     kept.mkdir(parents=True)
     (kept / "manifest.json").write_text('{"reach": "another"}')
     (kept / "part.nc").write_bytes(b"a part another fetch kept")
@@ -1213,9 +1373,8 @@ def test_a_level_3_fetch_lists_under_its_own_screen(
     saved AVISO+ login and waits under `Listing` while AVISO's catalog is
     read.
     """
-    commands = import_module("tidemark.cli.fetch")
-    screens  = MagicMock(wraps=commands.screen)
-    monkeypatch.setattr(commands, "screen", screens)
+    screens = MagicMock(wraps=fetch.screen)
+    monkeypatch.setattr(fetch, "screen", screens)
     invoke("fetch", "swot", "l3")
 
     screens.assert_called_once_with()

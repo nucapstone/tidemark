@@ -7,8 +7,8 @@ import type { Piece }               from '../../lib/markdown/tokens.ts'
 import { OPENINGS, type Opening }   from '../../lib/shared/site/content-schemas.ts'
 import { FRONT_PAGE }               from '../../lib/shared/site/constants.ts'
 import { sectionPage }              from '../../lib/shared/site/routes.ts'
-import { PAGES, markdownOf }        from '../common/pages.ts'
-import { renderer }                 from '../common/renderer.ts'
+import { PAGES, markdownOf }        from '../common/site/pages.ts'
+import { renderer }                 from '../common/site/renderer.ts'
 
 // A region the page at `region.md` carries, which the rule places a drawing over beside the site's own pages.
 const REGION     = 'identity-palette'
@@ -22,6 +22,7 @@ const md         = await renderer(site => {
     [wrapping.page] : [wrapping.placement],
     'fenced.md'     : [{ after: 'Install', draw: 'install', fence: 'git clone' }],
     'region.md'     : [{ draw: 'team', region: REGION }],
+    'opened.md'     : [{ after: '`one.parquet`', draw: 'plate', of: 'one-parquet', opens: true }],
     'rested.md'     : [{ after: 'Orbit', draw: 'establish', rests: 'measurement_sum' }],
     'ringed.md'     : [{ draw: 'ring', region: 'sides', rests: 'network_map' }]
   })
@@ -182,6 +183,29 @@ describe('a drawing standing in its section by what the section holds', () => {
                + '<!-- tidemark-sides -->\n\nA table.\n\n<!-- /tidemark-sides -->\n'
     expect(kinds('ringed.md', text).filter(kind => kind.startsWith('para'))).toHaveLength(6)
     expect(md.render(text, { relativePath: 'ringed.md' })).not.toContain('network_map')
+  })
+
+  it.for([
+    ['rested.md', '## Orbit\n\n', 'measurement_sum', '<TidemarkFigure name="establish" />\n'],
+    ['ringed.md', '', 'network_map', '</TidemarkFigure>\n']
+  ] as const)('on %s, carries the caption beneath the frame %s opens on to stand under it', ([page, head, drawing, closed]) => {
+    const caption = `<!-- tidemark-caption-${drawing} -->\n\nData from\n\n- A\n\n<!-- /tidemark-caption-${drawing} -->\n`
+    const text    = `${head}![A frame](../figures/${drawing}.svg)\n\n${caption}\n<!-- tidemark-sides -->\n\nA table.\n\n`
+                  + '<!-- /tidemark-sides -->\n\nAfter it.\n'
+    const html    = md.render(text, { relativePath: page })
+    expect(html.slice(html.indexOf(closed) + closed.length))
+      .toMatch(new RegExp(`^<!-- tidemark-caption-${drawing} -->\\n<p>Data from</p>\\n<ul>`, 'u'))
+  })
+})
+
+describe('a drawing opening its section', () => {
+  it('stands right beneath the heading, naming what it is of', () => {
+    expect(md.render('### `one.parquet`\n\nIts words.\n', { relativePath: 'opened.md' }).split('</h3>\n')[1])
+      .toBe(`<${FIGURE} name="plate" of="one-parquet" />\n<p>Its words.</p>\n`)
+  })
+
+  it.each(PLACEMENTS.filter(({ placement }) => placement.draw === 'plate'))('$page opens the section of $placement.of on its plate', ({ placement }) => {
+    expect(placement.opens).toBe(true)
   })
 })
 

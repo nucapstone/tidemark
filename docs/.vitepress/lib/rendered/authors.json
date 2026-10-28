@@ -1,5 +1,20 @@
 [
-    {"name": "Kaylee Faherty", "profile": "https://github.com/Fahertyk-NU"},
-    {"name": "Emma Morse", "profile": "https://github.com/emgrotto"},
-    {"name": "James Parkington", "profile": "https://github.com/Jybbs"}
+    {
+        "given"   : "Kaylee",
+        "login"   : "Fahertyk-NU",
+        "name"    : "Kaylee Faherty",
+        "profile" : "https://github.com/Fahertyk-NU"
+    },
+    {
+        "given"   : "Emma",
+        "login"   : "emgrotto",
+        "name"    : "Emma Morse",
+        "profile" : "https://github.com/emgrotto"
+    },
+    {
+        "given"   : "James",
+        "login"   : "Jybbs",
+        "name"    : "James Parkington",
+        "profile" : "https://github.com/Jybbs"
+    }
 ]

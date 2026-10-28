@@ -17,12 +17,12 @@ from common.docs        import StaleRegion
 from common.granules    import Archive, Service
 from common.releases    import Releasing, viewed
 from common.services    import Answered, Answering, Recorded
-from common.tasks       import ManifestWriter
+from common.tasks       import Lister, ManifestWriter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib         import ExitStack
 from earthaccess.auth   import netrc_path
 from functools          import partial
-from importlib          import import_module
+from json               import dumps
 from logging            import lastResort
 from loguru             import logger
 from netrc              import netrc
@@ -34,18 +34,23 @@ from pytest_subprocess.fake_popen import FakePopen
 from shutil           import copyfile
 from syrupy.assertion import SnapshotAssertion
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
+from task_io       import GhCall
 from tempfile      import mkdtemp
+from time          import monotonic
 from types         import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
 from tidemark.citations.schemas   import Bibliography
+from tidemark.cli                 import fetch
 from tidemark.credentials         import logins
 from tidemark.credentials.prompts import Entered
 from tidemark.docs.inventory      import Outputs
 from tidemark.docs.outputs        import Output, Region
+from tidemark.docs.talks          import Talk
+from tidemark.gauges              import pacing
 from tidemark.gauges.catalog      import Catalog
 from tidemark.gauges.pacing       import Pace
-from tidemark.gauges.schemas      import Fetched
+from tidemark.gauges.schemas      import CoopsInventory, Fetched
 from tidemark.storage.releases    import Pack
 from tidemark.storage.store       import Store
 from tidemark.swot                import schemas
@@ -136,7 +141,7 @@ class Withheld(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         """
         Lists every variable the groups hold.
         """
-        return [name for _, held in self for name in held]
+        return [*held for _, held in self]
 
 
 @fixture
@@ -241,17 +246,40 @@ def clone(data: Store, pytestconfig: Config) -> Store:
 
 
 @fixture
-def data(monkeypatch: MonkeyPatch, tmp_path: Path) -> Store:
+def data(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Store:
     """
-    Roots a `Store` at `tmp_path`, so a test fills a data root of its own.
+    Roots a `Store` at `tmp_path`, so a test fills a data root of its own,
+    beside a link to the repository's `docs/references.bib`, which a tar's
+    credits read their citations from.
 
     Returns:
         That store, with `Store.repository` pointed at the same place.
     """
     (tmp_path / "data").mkdir()
+    (tmp_path / Bibliography.file).parent.mkdir()
+    (tmp_path / Bibliography.file).symlink_to(pytestconfig.rootpath / Bibliography.file)
     monkeypatch.setattr(Store, "repository", classmethod(lambda cls: tmp_path))
 
     return Store()
+
+
+@fixture
+def talk(data: Store) -> Talk:
+    """
+    Lays out the 1.0 talk in the package of the test's own repository, its
+    page, the package's Vite configuration, and the Vite command each a file
+    of one line, so a test builds and serves it through `fp`.
+    """
+    talk = Talk(name="1.0")
+
+    for path in (
+        talk.folder / "index.html",
+        talk.configuration, talk.vite
+    ):
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_text(f"{path.name}\n", encoding="utf-8")
+
+    return talk
 
 
 @fixture(autouse=True)
@@ -315,6 +343,37 @@ def isolated(tmp_path_factory: TempPathFactory) -> Iterator[Path]:
         patch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(Path(__file__).parent.parent))
         patch.setenv("TERM", "dumb")
         yield root
+
+
+@fixture
+def listed(fp: FakeProcess) -> Lister:
+    """
+    Answers the read of every page of a GitHub listing through `fp`.
+
+    Returns:
+        A function that registers the listing at a path as answering with
+        the pages it is given, wrapped in one array as `--slurp` wraps them,
+        and exiting with the status it is given, for as many reads as
+        `occurrences` names.
+    """
+
+    def answer(
+        path        : str,
+        *pages      : list[dict],
+        occurrences : int = 1,
+        returncode  : int = 0
+    ):
+        """
+        Registers the answer `gh` gives for the listing at `path`.
+        """
+        fp.register(
+            GhCall.listing(path).argv,
+            occurrences = occurrences,
+            returncode  = returncode,
+            stdout      = dumps(pages)
+        )
+
+    return answer
 
 
 @fixture
@@ -675,7 +734,7 @@ def terminal(monkeypatch: MonkeyPatch, request: FixtureRequest):
     """
     attached = SimpleNamespace(isatty=lambda: getattr(request, "param", True))
 
-    for module in (logins, import_module("tidemark.cli.fetch")):
+    for module in (logins, fetch):
         monkeypatch.setattr(module, "stdin", attached)
 
 
@@ -690,7 +749,7 @@ def threaded(monkeypatch: MonkeyPatch) -> MagicMock:
         The stand-in for `pool`, which records each pool the command opens.
     """
     opened = MagicMock(wraps=ThreadPoolExecutor)
-    monkeypatch.setattr(import_module("tidemark.cli.fetch"), "pool", opened)
+    monkeypatch.setattr(fetch, "pool", opened)
 
     return opened
 
@@ -708,6 +767,26 @@ def typed(request: FixtureRequest) -> Iterator[MagicMock]:
         side_effect = getattr(request, "param", ["jybbs", "secret"])
     ) as ask:
         yield ask
+
+
+@fixture
+def waited(monkeypatch: MonkeyPatch) -> list[float]:
+    """
+    Records each wait a refused request would sleep through before it is
+    sent again, and each wait before the CO-OPS inventory is asked again,
+    in place of sleeping, on a clock every pace reads that moves on by each
+    wait recorded, so a host reopens once its wait is recorded.
+
+    Returns:
+        The waits in the order they were drawn, in seconds.
+    """
+    waits: list[float] = []
+    started            = monotonic()
+    monkeypatch.setattr(Fetched.patience, "sleep", waits.append)
+    monkeypatch.setattr(CoopsInventory.from_station.retry, "sleep", waits.append)
+    monkeypatch.setattr(pacing, "monotonic", lambda: started + sum(waits))
+
+    return waits
 
 
 def withhold(patch: MonkeyPatch, root: Path):

@@ -1,5 +1,18 @@
 import * as schemas from '../../drawing/schemas.ts'
 
+export type Carve = (typeof CARVES)[number]
+
+/**
+ * One jack-o'-lantern floating on the water through October, standing midway
+ * between the place `after` counts to from the left and the next, with how
+ * wide it is and the face carved in it.
+ */
+export interface Lantern {
+  after : number
+  carve : Carve
+  size  : number
+}
+
 interface Run {
   length : number
   reach  : number
@@ -33,27 +46,29 @@ export interface Sea {
  * names, `nudge` below that length's middle, and the unknown's `below` its
  * foot. The surface is sampled `pad` past either end, so no edge of the water
  * shows, the water's wash opens `wash.above` over its middle, and the track
- * stops `track` above the water.
+ * stops `track` above the water. Each of the `lanterns` sits `sunk` of its
+ * own width below the surface.
  */
 export interface Strip {
-  apex   : number
-  bead   : { lift: number, opacity: number, radius: number }
-  beside : number
-  bleed  : number
-  deck   : number
-  face   : number
-  halo   : { falloff: number, from: number, grow: number, opacity: number }
-  letter : { aside: number, below: number, nudge: number }
-  onset  : number
-  pad    : number
-  pin    : number
-  sample : number
-  spread : number
-  steps  : readonly number[]
-  swath  : schemas.Swath
-  track  : number
-  wash   : { above: number, stops: readonly (readonly [offset: number, opacity: number])[] }
-  zero   : number
+  apex     : number
+  bead     : { lift: number, opacity: number, radius: number }
+  beside   : number
+  bleed    : number
+  deck     : number
+  face     : number
+  halo     : { falloff: number, from: number, grow: number, opacity: number }
+  lanterns : { at: readonly Lantern[], sunk: number }
+  letter   : { aside: number, below: number, nudge: number }
+  onset    : number
+  pad      : number
+  pin      : number
+  sample   : number
+  spread   : number
+  steps    : readonly number[]
+  swath    : schemas.Swath
+  track    : number
+  wash     : { above: number, stops: readonly (readonly [offset: number, opacity: number])[] }
+  zero     : number
 }
 
 /**
@@ -74,6 +89,11 @@ export interface Timing {
   stands : number
 }
 
+/**
+ * The faces a jack-o'-lantern is carved with, two triangle eyes over a jagged
+ * mouth, a wide grin with teeth, and two round eyes over a small smile.
+ */
+export const CARVES = ['classic', 'grin', 'round'] as const
 export const SEA: Sea = {
   grow     : 0.5,
   mid      : 165,
@@ -92,24 +112,33 @@ export const SEA: Sea = {
   ]
 }
 export const STRIP: Strip = {
-  apex   : -150,
-  bead   : { lift: 4, opacity: 0.85, radius: 3.2 },
-  beside : 36,
-  bleed  : 20,
-  deck   : 60,
+  apex     : -150,
+  bead     : { lift: 4, opacity: 0.85, radius: 3.2 },
+  beside   : 36,
+  bleed    : 20,
+  deck     : 60,
   get face() { return schemas.faceOf(this.deck) },
-  halo   : { falloff: 1.6, from: 5, grow: 17, opacity: 0.8 },
-  letter : { aside: 24, below: 33, nudge: 6 },
-  onset  : 80,
+  halo     : { falloff: 1.6, from: 5, grow: 17, opacity: 0.8 },
+  letter   : { aside: 24, below: 33, nudge: 6 },
+  onset    : 80,
   get pad() { return this.sample * 2 },
-  pin    : 3.4,
-  sample : 4,
-  spread : 90,
-  steps  : [0, 1 / 3, 2 / 3],
-  swath  : { nadir: 30, reach: 132 },
-  track  : 3,
-  wash   : { above: 46, stops: [[0, 0.2], [1, 0]] },
-  zero   : 260
+  pin      : 3.4,
+  sample   : 4,
+  spread   : 90,
+  steps    : [0, 1 / 3, 2 / 3],
+  swath    : { nadir: 30, reach: 132 },
+  track    : 3,
+  wash     : { above: 46, stops: [[0, 0.2], [1, 0]] },
+  zero     : 260,
+
+  lanterns: {
+    sunk : 0.12,
+    at   : [
+      { after: 1, carve: 'classic', size: 18 },
+      { after: 4, carve: 'grin',    size: 24 },
+      { after: 6, carve: 'round',   size: 16 }
+    ]
+  }
 }
 export const TIMING: Timing = {
   enter  : 0.15,

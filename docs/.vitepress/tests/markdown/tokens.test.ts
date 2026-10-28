@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import * as tokens  from '../../lib/markdown/tokens.ts'
-import { renderer } from '../common/renderer.ts'
+import { renderer } from '../common/site/renderer.ts'
 
 const md    = await renderer()
 const Token = new md.core.State('', md, {}).Token

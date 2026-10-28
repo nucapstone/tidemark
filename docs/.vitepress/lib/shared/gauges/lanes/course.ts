@@ -1,5 +1,5 @@
 import type { Route } from './route.ts'
-import { clamp }      from '../../svg.ts'
+import { clamp }      from '../../drawing/svg.ts'
 
 /**
  * One part of the course the dot runs, as how long it is and the key of the

@@ -1,8 +1,9 @@
 import { STEPS }                      from '../analysis/graph.ts'
 import { type Option, SUBCOMMANDS }   from './commands.ts'
 import * as sentences                 from './sentences.ts'
-import * as gauges                    from '../gauges/stations.ts'
+import * as gauges                    from '../gauges/map/stations.ts'
 import studies                        from '../../rendered/studies.json' with { type: 'json' }
+import talks                          from '../../rendered/talks.json' with { type: 'json' }
 
 /**
  * One value a reader can pick, where `value` is the word the line takes,
@@ -119,7 +120,8 @@ export const errands = (): Reading[] => sentences.ANYTIME.map(errand => ({
 /**
  * Every word a list offers for the argument `name` reads by position, which
  * are the gauges the station catalog lists in the order of their names, the
- * steps the analysis graph declares, and the studies the bibliography holds.
+ * steps the analysis graph declares, the talks the package of talks holds,
+ * and the studies the bibliography holds.
  */
 export function listed(name: string): Reading[] {
   if (name === 'GAUGES') {
@@ -140,6 +142,13 @@ export function listed(name: string): Reading[] {
       names    : [level.name],
       readings : [level.says],
       value
+    }))
+  }
+  if (name === 'NAME') {
+    return talks.map(talk => ({
+      names    : [talk],
+      readings : [`The talk kept in docs/classroom/presentations/${talk}/.`, `The talk in ${talk}/.`],
+      value    : talk
     }))
   }
   return name === 'KEYS' ? STUDIES.map(studyOf) : []

@@ -1,10 +1,10 @@
 import { useClipboard, useElementSize, usePreferredReducedMotion }           from '@vueuse/core'
 import { type Ref, type VNode, Transition, defineComponent, h, ref, watch } from 'vue'
 
+import { DURATIONS, EASED }   from '../../../../lib/shared/drawing/timing.ts'
 import { contrast, unscaled } from '../../../../lib/shared/identity/color.ts'
+import * as palette           from '../../../../lib/shared/identity/palette.ts'
 import { WIDGETS }            from '../../../../lib/shared/identity/schemas.ts'
-import * as palette           from '../../../../lib/shared/palette.ts'
-import { DURATIONS, EASED }   from '../../../../lib/shared/timing.ts'
 import { Meter }              from '../../../controls/meter.ts'
 import { Stack }              from '../../../controls/stack.ts'
 

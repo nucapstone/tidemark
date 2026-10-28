@@ -431,6 +431,7 @@ class Unit(Enum):
     the singular naming a count of one.
     """
 
+    ENTRY   = ("entry", "entries")
     GAUGE   = ("gauge", "gauges")
     GRID    = ("grid", "grids")
     MONTH   = ("month", "months")
@@ -508,6 +509,11 @@ class Sheet(BaseModel, extra="forbid", frozen=True):
     heads: tuple[str, ...]
     """
     The name of each column, in order.
+    """
+
+    counted: int = 1
+    """
+    How many columns after the first hold counts, each right-aligned.
     """
 
     items: list[Item] = []
@@ -588,7 +594,7 @@ class Sheet(BaseModel, extra="forbid", frozen=True):
         for index, (head, fixed) in enumerate(zip_longest(self.heads, self.widths)):
             yield Column(
                 head,
-                justify  = "right" if index == 1 else "left",
+                justify  = "right" if 0 < index <= self.counted else "left",
                 no_wrap  = index < 2 or bool(fixed),
                 overflow = "fold",
                 width    = min(
@@ -611,12 +617,14 @@ class Sheet(BaseModel, extra="forbid", frozen=True):
         Sets the names of a ledger whose rows print one at a time as each
         gauge's series lands, the first column as wide as the longest of
         `names`, then the readings fetched, wide enough for the total of a
-        whole fetch of every NOAA station, and the days of the first and the
+        whole fetch of every NOAA station, the months or the ranges fetched
+        new and replaced as revised, and the days of the first and the
         newest reading the series holds.
         """
         return cls(
-            heads  = ("gauge", "fetched", "from", "to"),
-            widths = (max(map(len, names)), 10, 10, 10)
+            counted = 3,
+            heads   = ("gauge", "fetched", "new", "revised", "from", "to"),
+            widths  = (max(map(len, names)), 10, 7, 7, 10, 10)
         )
 
     def row(self, item: Item, *, taken: str | None = None) -> Self:

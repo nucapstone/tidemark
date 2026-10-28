@@ -3,8 +3,8 @@ import { type Ref, type VNode, h } from 'vue'
 import { PLATE }               from '../../../../lib/shared/schedule/ring.ts'
 import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
 import * as schedule           from '../../../../lib/shared/schedule/schedule.ts'
-import * as svg                from '../../../../lib/shared/svg.ts'
-import { touching }            from '../../../reaching.ts'
+import * as svg                from '../../../../lib/shared/drawing/svg.ts'
+import { touching }            from '../../../controls/reaching.ts'
 import { type View, mapped }   from './view.ts'
 
 /**

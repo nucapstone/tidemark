@@ -23,9 +23,9 @@ The `data:` group reaches the services the project reads, packs what each fetch 
 | `mise run data:clean` | `data:clean` | *Remove everything under `data/` except `data/provided/`, `data/runs/`, and `.gitkeep`* |
 | `mise run data:excerpt` | `data:excerpt` | *Copy the Level 2 pass the methods page draws into the package from the passes under `data/swot/`* |
 | `mise run data:fetch:gauges` | `data:fetch:gauges` | *Seed the NOAA stations from the newest release carrying them, then fetch what each gauge's water level series lacks from the NERACOOS ERDDAP, NOAA's CO-OPS Data API, or the USGS Water Data API into `data/gauges/`, or only the gauges named after `--`* |
-| `mise run data:fetch:geoid` | `data:fetch:geoid` | *Seed the GEOID18 grid NGS publishes from the newest release carrying it, or fetch it as PROJ's CDN serves it, into `data/geoid/`* |
+| `mise run data:fetch:geoid` | `data:fetch:geoid` | *Seed the GEOID18 grid NGS publishes from the newest release carrying it, or fetch it as PROJ's CDN serves it, into `data/geoid/`, or fetch it again under `-- --refresh`* |
 | `mise run data:fetch:gnss` | `data:fetch:gnss` | *Seed the Nevada Geodetic Laboratory's table of GNSS station velocities from the newest release carrying it, or fetch it, into `data/gnss/`, or the newest under `-- --refresh`* |
-| `mise run data:fetch:swot` | `data:fetch:swot` | *Seed each SWOT file from the newest release carrying it, then fetch every SWOT pass within reach of a gauge into `data/swot/`, PO.DAAC's Level 2 Expert and Unsmoothed files and, for `l3`, AVISO's Level 3 Unsmoothed product, beside each file's table of samples* |
+| `mise run data:fetch:swot` | `data:fetch:swot` | *Seed each SWOT file from the newest release carrying it, then fetch every SWOT pass within reach of a gauge into `data/swot/`, PO.DAAC's Level 2 Expert and Unsmoothed files and, for `l3`, AVISO's Level 3 Unsmoothed product, or every pass again under `-- --refresh`, and bring the samples table up to date* |
 | `mise run data:login:aviso` | `data:login:aviso` | *Log in to AVISO+ once, saving a login typed at the prompt to `~/.netrc` beside the Earthdata one* |
 | `mise run data:login:earthdata` | `data:login:earthdata` | *Log in to NASA Earthdata once, saving a login typed at the prompt to `~/.netrc`* |
 | `mise run data:pack` | `data:pack` | *Pack what each source's fetch keeps under `data/` into the Zstandard tars a release carries for it* |
@@ -41,13 +41,14 @@ The `docs:` group rewrites every region a page takes from a declaration the repo
 
 | **Run** | **Task** | **What It Does** |
 |---|---|---|
+| `mise cite` | `docs:cite` | *Print each entry's footnote, or check each DOI under `-- --check`* |
 | `mise render` | `docs:render` | *Render the tables, footnotes, and marks the declarations describe* |
 
 <!-- /tidemark-tasks-docs -->
 
 ### GitHub Actions
 
-The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on [a pull request](gates.md#one-gate-per-change) and in [`mise verify`](#repository) alike, whereas `gha:attach`, `gha:place`, `gha:roll`, `gha:sync:labels`, and `gha:sync:rulesets` change the repository on GitHub, so each runs by hand once a maintainer has approved the change. On release day `gha:roll` runs `gha:attach` itself, which puts [the week's data](../data/index.md#the-weekly-release) on the draft before it is published.
+The `gha:` group holds the GitHub-side plumbing and the lint over the workflows, which is why no task in it carries an alias. The workflows run `gha:cut`, `gha:prune`, `gha:reuse`, and `gha:summarize` on the runner, and `gha:lint` runs on [a pull request](gates.md#one-gate-per-change) and in [`mise verify`](#repository) alike, whereas `gha:attach`, `gha:place`, `gha:roll`, `gha:sync:labels`, and `gha:sync:rulesets` change the repository on GitHub, so each runs by hand once a maintainer has approved the change. On release day `gha:roll` runs `gha:attach` itself, which puts [the week's data](../data/index.md#the-weekly-release) on the draft before it is published. Under `-- --refresh`, either task runs each fetch under `--refresh` before the pack, so a revision the fetches' own checks miss reaches the release.
 
 <!-- tidemark-tasks-gha -->
 
@@ -111,6 +112,22 @@ The `repo:` group holds the gates, the coverage total, and the version bump that
 
 <!-- /tidemark-tasks-repo -->
 
+### Shipyard
+
+The `shipyard:` group serves every workflow's jobs from a developer's machine while the repository variable `SHIPYARD` reads `true`, each job on a [just-in-time runner](https://docs.github.com/en/actions/reference/security/secure-use#using-just-in-time-runners) in a fresh [Podman](https://podman.io/) container of an image built on GitHub's runner image, holding nothing of the machine's. `shipyard:install` turns on the pre-push hook, which starts `shipyard:serve` in the background with each push, and `shipyard:uninstall` turns it off. `shipyard:serve` polls the repository and mints a runner for each job it takes, at once for a run its own user started and after about 2 minutes for any other, inside a podman machine on macOS and a pod on Linux and WSL 2. It removes every runner and container it started however it stops, and it stops on its own once it has had nothing of its own to serve for 30 minutes or once git no longer reads the checkout it serves from. `shipyard:stop` drains the machine's serve, letting its runners finish their jobs, then holds the machine's lock while any command given after it runs, starting the drained serve again where its checkout remains, and `shipyard:retire` turns the hook off, drains the serve, and removes the variable and every runner the shipyard registered before the repository turns public. None takes an alias, since each acts on the repository on GitHub or on the machine.
+
+<!-- tidemark-tasks-shipyard -->
+
+| **Run** | **Task** | **What It Does** |
+|---|---|---|
+| `mise run shipyard:install` | `shipyard:install` | *Start shipyard:serve with each push from this clone* |
+| `mise run shipyard:retire` | `shipyard:retire` | *Stop serving, then delete SHIPYARD and every shipyard runner* |
+| `mise run shipyard:serve` | `shipyard:serve` | *Mint a just-in-time runner for each job queued for the shipyard* |
+| `mise run shipyard:stop` | `shipyard:stop` | *Drain shipyard:serve, holding its lock through any command given* |
+| `mise run shipyard:uninstall` | `shipyard:uninstall` | *Stop starting shipyard:serve with each push from this clone* |
+
+<!-- /tidemark-tasks-shipyard -->
+
 ### Site
 
 The `site:` group builds, serves, and checks the [VitePress](https://vitepress.dev/) site under `docs/`, and `mise verify` runs its checks beside the package's, as [One Gate per Change](gates.md#one-gate-per-change) lists.
@@ -125,6 +142,7 @@ The `site:` group builds, serves, and checks the [VitePress](https://vitepress.d
 | `mise run site:install` | `site:install` | *Install the site's dependencies against the frozen lockfile* |
 | `mise linkcheck` | `site:linkcheck` | *Check every link and fragment written into the built site, the README, the contributing guide, and the classroom documents against what exists* |
 | `mise run site:lint` | `site:lint` | *Lint the site's TypeScript and Vue with `oxlint` and its stylesheets with Stylelint against the baseline the base commit holds them to, as annotations under GitHub Actions* |
+| `mise present` | `site:present` | *Build a talk under `docs/classroom/presentations/` where it is out of date, then play it in the browser* |
 | `mise proof` | `site:proof` | *Check every drawing in the built site against the sheet the build serves beside it, and the built sheet and every style a page sets for a length, a time, a curve, or a color no declared value supplies* |
 | `mise scour` | `site:scour` | *Scour the site for unused files, exports, and dependencies and for import cycles* |
 | `mise serve` | `site:serve` | *Serve docs/ with hot reloading for local editing* |

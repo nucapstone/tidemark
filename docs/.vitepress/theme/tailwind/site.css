@@ -6,7 +6,8 @@
 @import 'tailwindcss/theme.css' layer(theme);
 @import '../../lib/rendered/values.css' layer(theme);
 @import '../../lib/rendered/theme.css';
-@import '../../lib/shared/shapes.css';
+@import './shapes.css';
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 
-@source '../components/identity/faces.ts';
+@source '../components/identity/faces/faces.ts';
+@source '../components/layout/marks.ts';

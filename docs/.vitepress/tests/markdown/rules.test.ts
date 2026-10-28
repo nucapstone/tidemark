@@ -4,9 +4,9 @@ import { markdownRules }                  from '../../lib/markdown/rules.ts'
 import { SWATCH_MARK }                    from '../../lib/markdown/swatch.ts'
 import { LENGTH_ORDER, lettered, tinted } from '../../lib/shared/drawing/letters.ts'
 import { PLATE_MARK }                     from '../../lib/shared/drawing/paint.ts'
-import * as markup                        from '../common/markup.ts'
-import { markdownOf }                     from '../common/pages.ts'
-import { renderer }                       from '../common/renderer.ts'
+import * as markup                        from '../common/harness/markup.ts'
+import { markdownOf }                     from '../common/site/pages.ts'
+import { renderer }                       from '../common/site/renderer.ts'
 
 const site = await renderer(markdownRules)
 
@@ -77,14 +77,15 @@ describe('the formulas a page writes between dollar signs', () => {
 })
 
 describe('the order the rules walk a page in', () => {
-  it('marks words behind the inline rules, then keeps runs whole and places drawings last', async () => {
+  it('marks words behind the inline rules, then keeps runs whole, marks shared keys, sets captions, holds runs of citations, flies the list’s numbers, and places drawings last', async () => {
     const built = await renderer()
     const after = vi.spyOn(built.core.ruler, 'after')
     const push  = vi.spyOn(built.core.ruler, 'push')
     markdownRules(built)
     expect(after.mock.calls.filter(([anchor]) => anchor === 'inline').map(([, name]) => name))
       .toStrictEqual(['tidemark-glossary', 'tidemark-length', 'tidemark-name', 'tidemark-swatch'])
-    expect(push.mock.calls.map(([name]) => name).slice(-2))
-      .toStrictEqual(['tidemark-whole', 'tidemark-figures'])
+    expect(push.mock.calls.map(([name]) => name).slice(-6)).toStrictEqual([
+      'tidemark-whole', 'tidemark-joins', 'tidemark-caption', 'tidemark-cite-run', 'tidemark-cite-list', 'tidemark-figures'
+    ])
   })
 })

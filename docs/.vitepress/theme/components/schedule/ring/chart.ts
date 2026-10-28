@@ -1,11 +1,11 @@
 import { type PropType, type VNode, defineComponent, h, ref, useId } from 'vue'
 
-import * as coast                           from '../../../../lib/shared/gauges/coast.ts'
+import * as coast                           from '../../../../lib/shared/gauges/map/coast.ts'
 import * as network                         from '../../../../lib/shared/schedule/network.ts'
 import { PLATE }                            from '../../../../lib/shared/schedule/ring.ts'
 import { type Ring, SCHEDULE }              from '../../../../lib/shared/schedule/schemas.ts'
 import * as schedule                        from '../../../../lib/shared/schedule/schedule.ts'
-import * as svg                             from '../../../../lib/shared/svg.ts'
+import * as svg                             from '../../../../lib/shared/drawing/svg.ts'
 import * as picked                          from './picked.ts'
 import { AT, halo, nameTag, pointedAt }     from './pointing.ts'
 import { HOME, type View, mapped, useView, viewOf, zoomed } from './view.ts'
@@ -139,7 +139,7 @@ export const RingChart = defineComponent({
     return () => [h('svg', {
       ...pointedAt(plate, emit, () => view.value),
       'aria-label' : props.held
-        ? `The Maine coast, with the ring ${picked.SPAN} around ${props.held.picked.name}`
+        ? `The Maine coast, with the ring ${schedule.SPAN} around ${props.held.picked.name}`
         : network.NETWORK_SAID,
       'class'      : ['tr', 'tm-ring-plate', {
         'tm-ring-focus'   : props.held?.focused !== undefined,

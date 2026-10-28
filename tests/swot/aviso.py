@@ -1,16 +1,19 @@
 """
 Pins the records a fetch of AVISO's SWOT Level 3 Unsmoothed product reads
-and keeps, covering which passes the THREDDS catalog listing keeps, the
-run of lines a pass keeps, what a part holds as the product stores it, the
-samples a part holds, the seed of each pass a release carries, and what
-`tidemark fetch swot l3` prints.
+and keeps, covering which passes the THREDDS catalog listing keeps, the run
+of lines a pass keeps, each answer cut short being sent again, what a part
+holds as the product stores it, the samples a part holds, the seed of each
+pass a release carries, and what `tidemark fetch swot l3` prints.
 """
 
 from collections.abc      import Iterator, Sequence
 from common.cli           import invoke
-from common.granules      import ledger
+from common.granules      import aviso_path, fetched, kin, ledger, listed, whole
 from common.releases      import Releasing, tarred
-from common.services      import Answered
+from common.samples       import traced
+from common.services      import Answered, Answering
+from concurrent.futures   import ThreadPoolExecutor
+from contextlib           import AbstractContextManager, nullcontext
 from datetime             import UTC, datetime
 from numpy                import arange, array, asarray, full, int32, repeat, tile, uint8
 from pathlib              import Path
@@ -18,22 +21,28 @@ from polars               import read_parquet
 from pydap.model          import BaseType, DatasetType
 from pydap.responses.dds  import DDSResponse
 from pydap.responses.dods import DODSResponse
-from pytest               import MonkeyPatch, approx, fixture, mark
+from pytest               import MonkeyPatch, approx, fixture, mark, param, raises
 from pytest_subprocess    import FakeProcess
 from re            import findall
-from requests      import ConnectionError as Unreachable
-from threading     import Event
-from unittest.mock import MagicMock
-from xarray        import open_dataset
+from requests      import ConnectionError as Unreachable, HTTPError
+from tenacity      import wait
+from threading     import Barrier, Event, current_thread, main_thread
+from time_machine  import TimeMachineFixture
+from types         import SimpleNamespace
+from unittest.mock import MagicMock, Mock, call
+from xarray        import Dataset, open_dataset
 
 from tidemark.credentials.logins import AvisoLogin
-from tidemark.pipeline.config    import Variant
+from tidemark.pipeline.config    import Level, Variant
 from tidemark.storage.releases   import Credit, Pack
-from tidemark.storage.store      import Store
+from tidemark.storage.store      import Evidence, Fingerprint, Replacement, Replacements, Store
+from tidemark.swot               import schemas
 from tidemark.swot.aviso         import AvisoPass, AvisoSubset, tracks
-from tidemark.swot.frames        import AvisoSampleSchema
+from tidemark.swot.exceptions    import Truncated
+from tidemark.swot.frames        import SampleSchema
+from tidemark.swot.samples       import Footer, Samples, Sampling
 from tidemark.swot.schedule      import Schedule
-from tidemark.swot.schemas       import Reach, Window
+from tidemark.swot.schemas       import Reach, Subset, Window
 
 GAUGE = (43.65, -70.25)
 
@@ -90,35 +99,30 @@ def described(dataset: DatasetType) -> str:
     )
 
 
-def path(cycle: int, number: int, stream: str = "forward") -> str:
-    """
-    Spells the path the catalog gives a pass's file.
-    """
-    return (
-        f"{AvisoPass.folder}/{stream}/cycle_{cycle:03d}/SWOT_L3_LR_SSH_Unsmoothed_"
-        f"{cycle:03d}_{number:03d}_20260628T223205_20260628T232250_v3.0.nc"
-    )
-
-
 def remote(
-    latitudes : list[float],
+    latitudes   : list[float],
     *,
-    flags     : Sequence[int | str] = ("0", "3", "101"),
-    longitude : float               = -70.25,
-    pixels    : int                 = 3
+    flags       : Sequence[int | str] = ("0", "3", "101"),
+    longitude   : float               = -70.25,
+    pixels      : int                 = 3,
+    temporality : str                 = "forward"
 ) -> DatasetType:
     """
     Builds the pass AVISO's DAP2 service describes, one line per latitude
-    in `latitudes` and `pixels` pixels across, each 0.01 degrees east of the
-    last, with every variable the samples table reads packed as the product
-    packs it, and the quality flag's values written as `flags` gives them,
-    as text by default, the way pydap hands them back.
+    in `latitudes` and `pixels` pixels across, each 0.01 degrees east of
+    the last, with every variable the samples table reads packed as the
+    product packs it, the quality flag's values written as `flags` gives
+    them, as text by default, the way pydap hands them back, and the file's
+    `temporality` naming the directory the catalog lists it under.
     """
     lines   = len(latitudes)
     shape   = (lines, pixels)
     grid    = ("num_lines", "num_pixels")
-    dataset = DatasetType("pass", attributes={"product_version": "3.0"})
-    packed  = {"_FillValue": -2147483647, "scale_factor": 1e-4}
+    dataset = DatasetType(
+        "pass",
+        attributes = {"product_version": "3.0", "temporality": temporality}
+    )
+    packed = {"_FillValue": -2147483647, "scale_factor": 1e-4}
 
     dataset["latitude"] = BaseType(
         "latitude",
@@ -183,14 +187,16 @@ def reach() -> Reach:
 def served(monkeypatch: MonkeyPatch) -> Iterator[dict[str, DatasetType]]:
     """
     Answers every request to the DAP2 service for the passes a test places
-    under their `dodsC` address, describing each pass in its `.dds` and
-    `.das` answers and answering each `.dods` request with the slices its
-    constraint names, each encoded as the server's DAP2 service encodes it,
-    and yields that mapping.
+    under their `dodsC` address, through the session each thread's requests
+    go through, so `AvisoPass.answered` sends each request and reads each
+    answer as it does against the server, describing each pass in its `.dds`
+    and `.das` answers and answering each `.dods` request with the slices
+    its constraint names, each encoded as the server's DAP2 service encodes
+    it, and yields that mapping.
     """
     passes: dict[str, DatasetType] = {}
 
-    def answered(cls: type[AvisoPass], url: str, **params: str) -> Answered:
+    def get(url: str, *, params: dict[str, str], timeout: int) -> Answered:
         """
         Answers a `.dds` or a `.das` request with the pass's description,
         and a `.dods` request for the pass under its address with each
@@ -224,7 +230,11 @@ def served(monkeypatch: MonkeyPatch) -> Iterator[dict[str, DatasetType]]:
 
         return Answered(content=b"".join(DODSResponse(answer)))
 
-    monkeypatch.setattr(AvisoPass, "answered", classmethod(answered))
+    monkeypatch.setattr(
+        AvisoPass,
+        "connection",
+        classmethod(lambda cls: SimpleNamespace(get=get))
+    )
 
     yield passes
 
@@ -238,17 +248,18 @@ def unstrided(monkeypatch: MonkeyPatch):
     monkeypatch.setattr(Variant, "stride", property(lambda variant: 1))
 
 
-def test_a_name_reads_its_cycle_and_pass():
+@mark.parametrize("stream", ["forward", "reproc"])
+def test_a_name_reads_its_cycle_and_pass(stream: str):
     """
     Asserts that a file named as the handbook spells it reads back its
-    cycle, its pass, and the instant it begins, and names the file the part
-    takes.
+    cycle, its pass, the directory the catalog lists it under, and the
+    instant it begins, and names the file the part takes.
     """
-    found = AvisoPass.named(path(53, 7), "forward")
+    found = AvisoPass.named(aviso_path(53, 7, stream))
 
-    assert (found.cycle_number, found.pass_number) == (53, 7)
+    assert (found.cycle_number, found.pass_number, found.stream) == (53, 7, stream)
     assert found.start == datetime(2026, 6, 28, 22, 32, 5, tzinfo=UTC)
-    assert found.name == path(53, 7).rsplit("/", 1)[1]
+    assert found.name == aviso_path(53, 7, stream).rsplit("/", 1)[1]
 
 
 @mark.usefixtures("unstrided")
@@ -260,25 +271,38 @@ def test_a_part_keeps_the_values_as_the_product_stores_them(
     """
     Asserts that a part holds every variable on the lines within reach of
     the gauge as the packed integers the product stores, beside the scale
-    and the fill value that decode them, and the cycle, the pass, and the
-    version.
+    and the fill value that decode them, compressed with deflate at level
+    4 and the byte shuffle, and the cycle, the pass, the version, and the
+    `temporality` its file carries.
     """
-    found                 = AvisoPass.named(path(52, 270), "forward")
+    found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote([40.0, 43.6, 43.7, 48.0])
 
     with open_dataset(
-        found.subset(AvisoSampleSchema.stored(), tmp_path / found.name, reach),
+        AvisoSubset.written(
+            found.subset(SampleSchema.stored(Level.L3), reach),
+            tmp_path / found.name
+        ),
         decode_times   = False,
-        engine         = "h5netcdf",
+        engine         = "netcdf4",
         mask_and_scale = False
     ) as kept:
         assert kept.sizes["num_lines"] == 2
         assert kept["ssha_unfiltered"].dtype == int32
         assert kept["ssha_unfiltered"].attrs["scale_factor"] == 1e-4
         assert kept["ssha_unfiltered"].attrs["_FillValue"] == -2147483647
-        assert {key: kept.attrs[key] for key in ("cycle_number", "pass_number")} == {
-            "cycle_number" : 52,
-            "pass_number"  : 270
+        assert {
+            key: kept["ssha_unfiltered"].encoding[key]
+            for key in ("complevel", "shuffle", "zlib")
+        } == {"complevel": 4, "shuffle": True, "zlib": True}
+        assert {
+            key: kept.attrs[key]
+            for key in ("cycle_number", "pass_number", "product_version", "temporality")
+        } == {
+            "cycle_number"    : 52,
+            "pass_number"     : 270,
+            "product_version" : "3.0",
+            "temporality"     : "forward"
         }
 
 
@@ -292,7 +316,7 @@ def test_the_box_holds_every_sample_within_reach(
     eight lines and eight pixels apart, hold every pixel within reach of the
     gauge while leaving out most of a pass that runs well past it.
     """
-    found                 = AvisoPass.named(path(52, 270), "forward")
+    found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote(
         latitudes = list(43.40 + 0.01 * arange(48)),
         longitude = -70.37,
@@ -310,6 +334,50 @@ def test_the_box_holds_every_sample_within_reach(
     assert len(window.lines) * len(window.pixels[""]) < near.size / 2
 
 
+def test_the_box_reads_the_middle_pixel_and_then_the_lines_it_finds_alone(
+    monkeypatch : MonkeyPatch,
+    reach       : Reach,
+    served      : dict[str, DatasetType]
+):
+    """
+    Asserts that the lines and the pixels a pass keeps are found from one
+    request for the position of the middle pixel on every eighth line, and
+    then one for every eighth pixel on a small share of those lines alone,
+    on a pass of 700 lines running north over the gauge.
+    """
+    found                 = AvisoPass.named(aviso_path(52, 270))
+    served[found.address] = remote(
+        latitudes = list(40.0 + 0.01 * arange(700)),
+        longitude = -70.37,
+        pixels    = 24
+    )
+    asked     = []
+    requested = AvisoPass.requested
+
+    def recorded(
+        self    : AvisoPass,
+        clauses : list[str],
+        remote  : DatasetType
+    ) -> DatasetType:
+        """
+        Records the clauses each request names before sending it.
+        """
+        asked.append(clauses)
+
+        return requested(self, clauses, remote)
+
+    monkeypatch.setattr(AvisoPass, "requested", recorded)
+    found.boxed(reach, served[found.address])
+    (first, second) = (
+        [findall(r"\[(\d+):(\d+):(\d+)\]", clause) for clause in clauses]
+        for clauses in asked
+    )
+
+    assert first == [[("0", "8", "696"), ("12", "1", "12")]] * 2
+    assert second[0][1] == ("0", "8", "16")
+    assert len(range(*map(int, second[0][0][::2]))) < 700 / 5
+
+
 @mark.usefixtures("served")
 def test_a_pass_far_from_every_gauge_keeps_no_box(
     reach  : Reach,
@@ -319,10 +387,104 @@ def test_a_pass_far_from_every_gauge_keeps_no_box(
     Asserts that a pass whose positions all lie far from the gauge finds no
     line and no pixel to keep.
     """
-    found                 = AvisoPass.named(path(52, 270), "forward")
+    found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote([10.0, 11.0, 12.0])
 
     assert found.boxed(reach, served[found.address]) == Window(range(0), {"": range(0)})
+
+
+@mark.parametrize(
+    "answers, outcome, waits",
+    [
+        param(["whole"], nullcontext(), [], id="whole on its first attempt"),
+        param(
+            ["one byte short", "whole"],
+            nullcontext(),
+            [1],
+            id = "one byte short and then whole"
+        ),
+        param(
+            ["empty", "inside its DDS", "at its data line", "one byte short", "whole"],
+            nullcontext(),
+            [1, 2, 4, 8],
+            id = "every cut before whole"
+        ),
+        param(
+            ["one byte short"] * 10,
+            raises(Truncated, match="ending before the data its DDS names"),
+            [1, 2, 4, 8, 16, 32, 64, 120, 120],
+            id = "still one byte short when patience stops"
+        ),
+        param(
+            ["a 404"],
+            raises(HTTPError, match="404"),
+            [],
+            id = "an error status raises at once, its body never decoded"
+        ),
+        param(
+            ["undecodable"],
+            raises(Exception, check=lambda error: not isinstance(error, Truncated)),
+            [],
+            id = "a whole answer no parser reads raises at once"
+        )
+    ]
+)
+def test_a_dods_answer_cut_short_is_sent_again_until_it_decodes_whole(
+    answering   : Answering,
+    answers     : list[str],
+    monkeypatch : MonkeyPatch,
+    outcome     : AbstractContextManager[object],
+    waited      : list[float],
+    waits       : list[float]
+):
+    """
+    Asserts that a `.dods` answer AVISO cuts short, empty, inside its
+    DDS, at its `Data:` line, or partway through its data, is sent again
+    as a refused request is and read from the first answer holding every
+    byte, each variable as the pass stores it beside the attributes its
+    description gives it, and that one still cut short on the tenth attempt
+    raises `Truncated` with no eleventh request sent, the host closing after
+    each for a wait drawn from a window that starts at 1 s and doubles with
+    each refusal up to 2 minutes, whereas a whole answer no parser reads
+    raises pydap's own error and an error status raises `HTTPError` with its
+    body never decoded, each on its first attempt.
+    """
+    monkeypatch.setattr(wait.random, "uniform", lambda low, high: high)
+    stored = remote([43.65, 43.66])
+    names  = list(stored.keys())
+    found  = AvisoPass.named(aviso_path(52, 270))
+    body   = b"".join(DODSResponse(stored))
+    marker = body.index(b"\nData:\n")
+    bodies = {
+        "a 404"            : Answered(
+            reason      = "Not Found",
+            status_code = 404,
+            text        = "Not Found"
+        ),
+        "at its data line" : Answered(content=body[:marker]),
+        "empty"            : Answered(),
+        "inside its DDS"   : Answered(content=body[: marker // 2]),
+        "one byte short"   : Answered(content=body[:-1]),
+        "undecodable"      : Answered(content=b"Datum" + body.removeprefix(b"Dataset")),
+        "whole"            : Answered(content=body)
+    }
+    session = answering(AvisoPass, *(bodies[answer] for answer in answers))
+
+    with outcome:
+        answer = found.requested(names, stored)
+
+        assert {
+            name: (asarray(answer[name].data).tolist(), dict(answer[name].attributes))
+            for name in answer.keys()
+        } == {
+            name: (asarray(stored[name].data).tolist(), dict(stored[name].attributes))
+            for name in names
+        }
+
+    assert [sent["url"] for sent in session.calls] == [
+        f"{found.address}.dods?{','.join(names)}"
+    ] * len(answers)
+    assert waited == approx(waits)
 
 
 @mark.parametrize(
@@ -340,25 +502,143 @@ def test_a_part_reads_back_as_samples_within_reach(
     """
     Asserts that the samples read out of a part sit within reach, carry
     the name its `flag_meanings` gives each quality value, whether the
-    part carries the flag's values as text, as pydap hands them back, or
-    as integers, read longitude from -180 to 180, decode each packed height
-    into meters, and pass the schema.
+    part carries the flag's values as text, as pydap hands them back,
+    or as integers, read longitude from -180 to 180, decode each packed
+    height into meters, read each cross-track distance the product gives in
+    kilometers in meters, name the level and the file, and pass the schema.
     """
-    found                 = AvisoPass.named(path(52, 270), "forward")
+    found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote(
         flags     = flags,
         latitudes = [43.63, 43.65, 43.67]
     )
 
     samples = AvisoSubset(reach=reach).read(
-        found.subset(AvisoSampleSchema.stored(), tmp_path / found.name, reach)
+        AvisoSubset.written(
+            found.subset(SampleSchema.stored(Level.L3), reach),
+            tmp_path / found.name
+        )
     )
 
-    assert AvisoSampleSchema.validate(samples).height == 9
+    assert SampleSchema.validate(samples).height == 9
     assert set(samples["quality_flag"]) == {"eclipse", "good", "not_on_sea"}
+    assert (
+        samples.select("level", "file")
+               .unique()
+               .rows()
+    ) == [(Level.L3, Variant.UNSMOOTHED)]
+    assert (
+        samples["cross_track_distance"]
+        .unique()
+        .sort()
+        .to_list()
+    ) == [
+        -30_000.0, -29_750.0, -29_500.0
+    ]
     assert samples["longitude"].max() < 0
     assert samples["ssha_unfiltered"].unique().to_list() == [approx(0.1234)]
     assert samples["time"].dtype.time_zone == "UTC"
+
+
+@mark.usefixtures("data", "unstrided")
+def test_a_part_rewritten_under_its_name_with_other_bytes_is_staged_again(
+    reach  : Reach,
+    served : dict[str, DatasetType]
+):
+    """
+    Asserts that a Level 3 part replaced under its own name by a file
+    holding other bytes, as the `reproc` file of a pass carries the name its
+    `forward` file does, is read into its samples file again from the new
+    bytes, since each file records the SHA-256 of the part it was read from
+    rather than the part's name or the time it was written.
+    """
+    forward = AvisoPass.named(aviso_path(32, 120))
+    reproc  = AvisoPass.named(aviso_path(32, 120, "reproc"))
+    served[forward.address] = remote([43.63, 43.65, 43.67])
+    served[reproc.address]  = remote([43.63, 43.65, 43.67], longitude=-70.24)
+    table = Samples(
+        expert     = Subset.over(variant=Variant.EXPERT),
+        level3     = AvisoSubset(reach=reach),
+        unsmoothed = Subset.over(variant=Variant.UNSMOOTHED)
+    )
+    table.level3.prepare()
+    part = table.level3.directory / forward.name
+    read = []
+
+    with ThreadPoolExecutor(1) as cores:
+        for found in (forward, reproc):
+            AvisoSubset.written(
+                found.subset(SampleSchema.stored(Level.L3), reach),
+                part
+            )
+            table.update(cores)
+            read.append(read_parquet(table.tables)["longitude"].min())
+
+    assert reproc.name == forward.name
+    assert read == approx([-70.25, -70.24])
+    assert Footer.read(table.table(part)).records({"part": Fingerprint.digest(part)})
+
+
+@mark.usefixtures("data", "unstrided")
+def test_the_samples_manifest_names_every_module_a_read_of_any_level_runs(
+    reach  : Reach,
+    served : dict[str, DatasetType]
+):
+    """
+    Asserts that `Sampling.modules` names exactly the `tidemark` modules
+    whose code staging a part of each file runs, a Level 2 Expert part, a
+    Level 2 Unsmoothed part joining the Expert part of its pass, and a Level
+    3 part, beside each module declaring a class the samples schema or a
+    fetch record inherits, so an edit to any of them stages every part again
+    and an edit to any other module stages none.
+    """
+    found                 = AvisoPass.named(aviso_path(52, 270))
+    served[found.address] = remote([43.63, 43.65, 43.67])
+    level3                = AvisoSubset(reach=reach)
+    expert                = Subset.over(variant=Variant.EXPERT)
+    smoothed              = Subset.over(variant=Variant.UNSMOOTHED)
+    granule, *_           = listed(214)
+
+    folder = Samples.folder()
+
+    for parts in (expert, level3, smoothed):
+        parts.directory.mkdir(parents=True)
+
+    folder.mkdir()
+
+    staged = [
+        (
+            level3,
+            AvisoSubset.written(
+                found.subset(SampleSchema.stored(Level.L3), reach),
+                level3.directory / found.name
+            )
+        ),
+        *(
+            (
+                parts,
+                whole(parts.directory / kin(granule, variant).name, variant=variant)
+            )
+            for parts, variant in (
+                (expert, Variant.EXPERT),
+                (smoothed, Variant.UNSMOOTHED)
+            )
+        )
+    ]
+
+    declared = {
+        record.__module__
+        for record in (*SampleSchema.__mro__, *AvisoSubset.__mro__)
+        if record.__module__.startswith("tidemark.")
+    }
+
+    assert set().union(
+        declared,
+        *(
+            traced(lambda: parts.staged(part, {}, folder / f"{part.stem}.parquet"))
+            for parts, part in staged
+        )
+    ) == set(Sampling.modules)
 
 
 @mark.usefixtures("saved")
@@ -372,38 +652,107 @@ def test_each_thread_holds_a_session_sending_the_login_over_https():
 
 
 @mark.usefixtures("data")
-def test_a_failed_pass_leaves_nothing_under_its_name(
+def test_every_part_is_built_on_a_thread_and_written_on_the_pool_settling_it(
+    cores       : ThreadPoolExecutor,
     monkeypatch : MonkeyPatch,
     reach       : Reach
 ):
     """
-    Asserts that a pass whose request fails is reported beside its error and
-    leaves no file under its own name, whereas a pass that lands sits in the
-    directory under the name the catalog gives its file, and that the fetch
-    leaves no `.partial` directory behind.
+    Asserts that a fetch imports `netCDF4` on the thread that runs it before
+    any part is built, and that the threads of its pool build each part in
+    memory, whereas the pool settling parts writes each one, as a worker
+    process imports `netCDF4` on the one thread writing there.
+    """
+    subset  = AvisoSubset(reach=reach)
+    passes  = [AvisoPass.named(aviso_path(52, number)) for number in (7, 270, 313)]
+    built   = set()
+    loaded  = []
+    written = []
+    subset.directory.mkdir(parents=True)
+
+    def imported(name: str):
+        """
+        Records the module named, the thread importing it, and how many
+        threads have built a part by then.
+        """
+        loaded.append((name, current_thread(), len(built)))
+
+    def wrote(path: Path, *, engine: str):
+        """
+        Writes a stand-in part's bytes to `path`, recording the thread that
+        writes them.
+        """
+        written.append(current_thread().name)
+        path.write_bytes(b"part")
+
+    def part(self: AvisoPass, names: list[str], reach: Reach) -> Mock:
+        """
+        Builds a stand-in part, recording the thread that builds it.
+        """
+        built.add(current_thread())
+
+        return Mock(to_netcdf=wrote)
+
+    monkeypatch.setattr(AvisoPass, "subset", part)
+    monkeypatch.setattr(schemas, "import_module", imported)
+
+    assert dict(fetched(cores, subset, passes, threads=3)) == dict.fromkeys(passes)
+    assert (loaded, main_thread() in built) == ([("netCDF4", main_thread(), 0)], False)
+    assert len(written) == 3
+    assert all(name.startswith("cores") for name in written)
+
+
+@mark.parametrize("failing", ["subset", "written"])
+@mark.usefixtures("data")
+def test_a_failed_pass_leaves_nothing_under_its_name(
+    cores       : ThreadPoolExecutor,
+    failing     : str,
+    monkeypatch : MonkeyPatch,
+    reach       : Reach
+):
+    """
+    Asserts that a pass whose request or whose write fails is reported
+    beside its error and leaves no file under its own name, whereas a pass
+    that lands sits in the directory under the name the catalog gives its
+    file, and that the fetch leaves no `.partial` directory behind.
     """
     subset = AvisoSubset(reach=reach)
     subset.directory.mkdir(parents=True)
     passes = [
-        AvisoPass.named(path(52, 270), "forward"),
-        AvisoPass.named(path(52, 313), "forward")
+        AvisoPass.named(aviso_path(52, 270)),
+        AvisoPass.named(aviso_path(52, 313))
     ]
 
-    def written(self: AvisoPass, names: list[str], part: Path, reach: Reach) -> Path:
+    def built(self: AvisoPass, names: list[str], reach: Reach) -> Dataset:
         """
-        Writes a stand-in part for every pass but 313, whose request fails
-        as a refused connection does.
+        Builds a stand-in part carrying its pass number, where the request
+        for pass 313 fails as a refused connection does when the case fails
+        the request.
         """
-        if self.pass_number == 313:
+        if self.pass_number == 313 and failing == "subset":
             raise Unreachable("refused")
 
-        part.write_bytes(b"part")
+        return Dataset(attrs={"pass_number": self.pass_number})
 
-        return part
+    def written(part: Dataset, path: Path) -> Path:
+        """
+        Writes a stand-in part's bytes to `path`, where the write of pass
+        313 fails as a refused connection does.
+        """
+        if part.attrs["pass_number"] == 313:
+            raise Unreachable("refused")
 
-    monkeypatch.setattr(AvisoPass, "subset", written)
+        path.write_bytes(b"part")
 
-    outcome = {found.pass_number: error for found, error in subset.fetched(passes, 2)}
+        return path
+
+    monkeypatch.setattr(AvisoPass, "subset", built)
+    monkeypatch.setattr(AvisoSubset, "written", staticmethod(written))
+
+    outcome = {
+        found.pass_number: error
+        for found, error in fetched(cores, subset, passes, threads=2)
+    }
 
     assert outcome[270] is None
     assert isinstance(outcome[313], Unreachable)
@@ -420,7 +769,7 @@ def test_the_fetch_stops_without_a_login_where_the_seed_leaves_a_pass(
     failure line naming the entry and the task that saves one, once the seed
     leaves a pass to fetch, before it requests any.
     """
-    catalogued.return_value = [AvisoPass.named(path(52, 270), "forward")]
+    catalogued.return_value = [AvisoPass.named(aviso_path(52, 270))]
 
     result = invoke("fetch", "swot", "l3")
 
@@ -449,7 +798,7 @@ def test_a_fetch_seeds_each_absent_pass_the_newest_release_holds_without_a_login
     it seeded, and writes the table, with no AVISO+ login set or saved and
     no request to AVISO's server.
     """
-    found                 = AvisoPass.named(path(52, 270), "forward")
+    found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote([43.6, 43.65, 43.7])
     subset                = AvisoSubset.over()
     catalogued.return_value = [found]
@@ -477,7 +826,7 @@ def test_a_fetch_seeds_each_absent_pass_the_newest_release_holds_without_a_login
         "Fetched "
     )
     assert (subset.directory / found.name).read_bytes() == part
-    assert read_parquet(subset.table).height == 9
+    assert read_parquet(Samples.over().tables).height == 9
     assert not list(data.root.rglob(Credit.path))
 
 
@@ -493,7 +842,7 @@ def test_a_fetch_holding_every_pass_reads_no_release_and_needs_no_login(
     pass reads no release, asks for no AVISO+ login, and requests nothing,
     writing the table from the parts it holds.
     """
-    found                 = AvisoPass.named(path(52, 270), "forward")
+    found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote([43.6, 43.65, 43.7])
     catalogued.return_value = [found]
     invoke("fetch", "swot", "l3")
@@ -508,18 +857,18 @@ def test_a_fetch_holding_every_pass_reads_no_release_and_needs_no_login(
 
 
 @mark.usefixtures("data", "release", "saved", "threaded", "unstrided")
-def test_the_fetch_writes_the_table_and_closes_on_its_ledger(
+def test_the_fetch_keeps_the_samples_and_closes_on_its_ledger(
     catalogued : MagicMock,
     served     : dict[str, DatasetType]
 ):
     """
-    Asserts that `tidemark fetch swot l3` fetches each listed pass, writes
-    the samples table beside the parts within 50 km of the Portland gauge,
-    and closes on the file's ledger and the page that explains the passes,
+    Asserts that `tidemark fetch swot l3` fetches each listed pass, keeps
+    the samples beside the parts within 50 km of the Portland gauge, and
+    closes on the file's ledger and the page that explains the passes,
     naming no task to run next, beneath the notice naming why the seed
     seeded no pass.
     """
-    found                 = AvisoPass.named(path(52, 270), "forward")
+    found                 = AvisoPass.named(aviso_path(52, 270))
     served[found.address] = remote([43.6, 43.65, 43.7])
     catalogued.return_value = [found]
     result = invoke("fetch", "swot", "l3")
@@ -533,7 +882,7 @@ def test_the_fetch_writes_the_table_and_closes_on_its_ledger(
     assert result.unwrapped.endswith(
         f"{ledger(fetched=1, listed=1, samples=9)} Read tidemark.fyi/data/swot"
     )
-    assert read_parquet(AvisoSubset.over().table).height == 9
+    assert read_parquet(Samples.over().tables).height == 9
 
 
 def test_the_listing_keeps_covered_tracks_on_the_nominal_orbit(
@@ -554,16 +903,16 @@ def test_the_listing_keeps_covered_tracks_on_the_nominal_orbit(
 
         "forward/cycle_052": catalog(
             datasets = (
-                path(52, 270),
-                path(52, 313),
-                path(52, 99),
-                path(52, 270).replace(".nc", ".nc.md5")
+                aviso_path(52, 270),
+                aviso_path(52, 313),
+                aviso_path(52, 99),
+                aviso_path(52, 270).replace(".nc", ".nc.md5")
             )
         ),
 
-        "forward/cycle_577" : catalog(datasets=(path(577, 270),)),
+        "forward/cycle_577" : catalog(datasets=(aviso_path(577, 270),)),
         "reproc"            : catalog("cycle_052/catalog.xml"),
-        "reproc/cycle_052"  : catalog(datasets=(path(52, 313, "reproc"),))
+        "reproc/cycle_052"  : catalog(datasets=(aviso_path(52, 313, "reproc"),))
     }
     monkeypatch.setattr(
         AvisoPass,
@@ -579,6 +928,50 @@ def test_the_listing_keeps_covered_tracks_on_the_nominal_orbit(
         (52, 270, "forward"),
         (52, 313, "reproc")
     ]
+
+
+def test_the_listing_reads_every_catalog_of_a_level_at_once(
+    monkeypatch : MonkeyPatch,
+    pools       : Mock
+):
+    """
+    Asserts that the listing reads the catalog of both directories at once,
+    and then the catalog of every cycle they list at once, each on a pool of
+    one thread for each catalog, so no catalog waits on another.
+    """
+    cycles  = ("forward/cycle_052", "forward/cycle_053", "reproc/cycle_052")
+    meeting = Barrier(len(cycles), timeout=5)
+    opening = Barrier(2, timeout=5)
+    answers = {
+        "forward" : catalog("cycle_052/catalog.xml", "cycle_053/catalog.xml"),
+        "reproc"  : catalog("cycle_052/catalog.xml")
+    }
+
+    def answered(cls: type[AvisoPass], url: str) -> Answered:
+        """
+        Answers each directory's catalog only once both directories' have
+        been asked for, and each cycle's only once every cycle's has.
+        """
+        folder = url.split(f"{cls.folder}/")[1].rsplit("/", 1)[0]
+
+        if folder in answers:
+            opening.wait()
+
+            return answers[folder]
+
+        meeting.wait()
+
+        return catalog(
+            datasets = (aviso_path(int(folder[-3:]), 270, folder.split("/")[0]),)
+        )
+
+    monkeypatch.setattr(AvisoPass, "answered", classmethod(answered))
+
+    assert [(p.cycle_number, p.stream) for p in AvisoPass.listed([270])] == [
+        (52, "reproc"),
+        (53, "forward")
+    ]
+    assert pools.call_args_list == [call(2), call(len(cycles))]
 
 
 @mark.usefixtures("catalogued", "data")
@@ -625,8 +1018,8 @@ def test_the_fetch_removes_a_part_the_catalog_no_longer_lists(
     removed by the next fetch, so the table never reads a pass the listing
     has dropped.
     """
-    found   = AvisoPass.named(path(52, 270), "forward")
-    dropped = AvisoPass.named(path(52, 313), "forward")
+    found   = AvisoPass.named(aviso_path(52, 270))
+    dropped = AvisoPass.named(aviso_path(52, 313))
     subset  = AvisoSubset.over()
     subset.prepare()
     (subset.directory / dropped.name).write_bytes(b"a part of a dropped pass")
@@ -639,6 +1032,7 @@ def test_the_fetch_removes_a_part_the_catalog_no_longer_lists(
 
 @mark.usefixtures("data")
 def test_stopping_a_fetch_partway_cancels_every_pass_not_yet_started(
+    cores       : ThreadPoolExecutor,
     monkeypatch : MonkeyPatch,
     reach       : Reach
 ):
@@ -647,14 +1041,14 @@ def test_stopping_a_fetch_partway_cancels_every_pass_not_yet_started(
     pass still waiting for a thread, rather than waiting on each in turn.
     """
     subset  = AvisoSubset(reach=reach)
-    passes  = [AvisoPass.named(path(52, number), "forward") for number in (7, 270, 313)]
+    passes  = [AvisoPass.named(aviso_path(52, number)) for number in (7, 270, 313)]
     started = []
     release = Event()
     subset.directory.mkdir(parents=True)
 
-    def written(self: AvisoPass, names: list[str], part: Path, reach: Reach) -> Path:
+    def built(self: AvisoPass, names: list[str], reach: Reach) -> Dataset:
         """
-        Writes a stand-in part, the second pass's once the case has closed
+        Builds a stand-in part, the second pass's once the case has closed
         the fetch or a second has passed.
         """
         started.append(self.pass_number)
@@ -662,12 +1056,10 @@ def test_stopping_a_fetch_partway_cancels_every_pass_not_yet_started(
         if self.pass_number == 270:
             release.wait(timeout=1)
 
-        part.write_bytes(b"part")
+        return Dataset()
 
-        return part
-
-    monkeypatch.setattr(AvisoPass, "subset", written)
-    fetching = subset.fetched(passes, 1)
+    monkeypatch.setattr(AvisoPass, "subset", built)
+    fetching = fetched(cores, subset, passes, threads=1)
 
     assert next(fetching) == (passes[0], None)
 
@@ -680,27 +1072,62 @@ def test_stopping_a_fetch_partway_cancels_every_pass_not_yet_started(
 @mark.usefixtures("data", "release", "saved")
 def test_the_fetch_requests_as_many_passes_at_once_as_threads_names(
     catalogued  : MagicMock,
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    pools       : Mock
 ):
     """
     Asserts that `tidemark fetch swot l3 --threads` sets how many Level 3
     passes are requested at once, as it does for Level 2.
     """
-    catalogued.return_value = [AvisoPass.named(path(52, 270), "forward")]
-    asked = []
-
-    def fetched(self: AvisoSubset, passes: list[AvisoPass], threads: int) -> Iterator:
-        """
-        Records the threads the fetch was given and fetches nothing.
-        """
-        asked.append(threads)
-
-        return iter(())
-
-    monkeypatch.setattr(AvisoSubset, "fetched", fetched)
+    catalogued.return_value = [
+        AvisoPass.named(aviso_path(52, number)) for number in (7, 214, 270, 313)
+    ]
+    monkeypatch.setattr(AvisoSubset, "submitted", lambda self, *given: {})
     invoke("fetch", "swot", "l3", "--threads", "3")
 
-    assert asked == [3]
+    assert pools.call_args_list == [call(3)]
+
+
+def test_the_manifest_records_the_global_attributes_each_part_keeps(reach: Reach):
+    """
+    Asserts that the manifest of a Level 3 fetch records the global
+    attributes each part keeps beside its variables, so a part written
+    before another attribute joined them is fetched again.
+    """
+    assert AvisoSubset(reach=reach).model_dump()["attributes"] == [
+        "cycle_number", "pass_number", "product_version", "temporality"
+    ]
+
+
+@mark.parametrize(
+    "stream, held, evidence",
+    [
+        param("reproc", "forward", Evidence.REPROC, id="reprocessed"),
+        param("reproc", "reproc", None, id="reproc held"),
+        param("forward", "forward", None, id="forward listed"),
+        param("reproc", None, None, id="no temporality")
+    ]
+)
+def test_a_reproc_file_revises_a_part_reading_forward(
+    evidence : Evidence | None,
+    held     : str | None,
+    stream   : str,
+    tmp_path : Path
+):
+    """
+    Asserts that a pass the catalog lists under `reproc` revises the part
+    kept of it where that part reads `forward` as its `temporality`, and
+    that a pass listed under `forward`, a part reading `reproc`, and a part
+    carrying no `temporality` read as nothing revised.
+    """
+    found = AvisoPass.named(aviso_path(52, 270, stream))
+    part  = tmp_path / found.name
+    Dataset(attrs={} if held is None else {"temporality": held}).to_netcdf(
+        part,
+        engine = "netcdf4"
+    )
+
+    assert found.revises(part) == evidence
 
 
 def test_the_tracks_are_the_ones_the_schedule_covers():
@@ -709,3 +1136,86 @@ def test_the_tracks_are_the_ones_the_schedule_covers():
     in the pass schedule the package ships.
     """
     assert tracks() == sorted(Schedule.shipped().covering.to_list())
+
+
+@mark.usefixtures("data", "release", "saved", "threaded", "unstrided")
+def test_the_fetch_replaces_a_forward_part_once_the_catalog_lists_it_under_reproc(
+    catalogued   : MagicMock,
+    served       : dict[str, DatasetType],
+    time_machine : TimeMachineFixture
+):
+    """
+    Asserts that a pass whose part reads `forward` is requested again once
+    the catalog lists it under `reproc`, keeping the reprocessed part under
+    the same name, counting it as replaced in the ledger, and recording it
+    among the replacements on the evidence of `reproc`.
+    """
+    time_machine.move_to(datetime(2026, 7, 2, 9, 30, tzinfo=UTC), tick=False)
+    forward = AvisoPass.named(aviso_path(52, 270))
+    reproc  = AvisoPass.named(aviso_path(52, 270, "reproc"))
+    served[forward.address] = remote([43.6, 43.65, 43.7])
+    served[reproc.address]  = remote([43.6, 43.65, 43.7], temporality="reproc")
+    catalogued.return_value = [forward]
+    invoke("fetch", "swot", "l3")
+    catalogued.return_value = [reproc]
+
+    result = invoke("fetch", "swot", "l3")
+
+    assert result.code == 0
+    assert ledger(
+        fetched  = 0,
+        listed   = 1,
+        replaced = 1,
+        samples  = 9
+    ) in result.unwrapped
+    assert Replacements.read(AvisoSubset.over().directory).root == [
+        Replacement(
+            evidence = Evidence.REPROC,
+            fetched  = datetime(2026, 7, 2, 9, 30, tzinfo=UTC),
+            revised  = reproc.name
+        )
+    ]
+    assert read_parquet(Samples.over().tables)["temporality"].unique().to_list() == [
+        "reproc"
+    ]
+
+
+@mark.parametrize(
+    ("held", "fetched", "refreshed"),
+    [
+        param(True, 0, 1, id="holding-every-pass"),
+        param(False, 1, 0, id="holding-no-pass")
+    ]
+)
+@mark.usefixtures("data", "saved", "threaded", "unstrided")
+def test_a_refresh_requests_every_pass_and_reads_no_release(
+    catalogued : MagicMock,
+    fetched    : int,
+    held       : bool,
+    refreshed  : int,
+    release    : FakeProcess,
+    served     : dict[str, DatasetType]
+):
+    """
+    Asserts that `tidemark fetch swot l3 --refresh` reads no release,
+    whether the directory holds every listed pass or none, where a fetch
+    holding none seeds from one otherwise, and requests each pass, counting
+    it as fetched again where it was held and new where it was not.
+    """
+    found                 = AvisoPass.named(aviso_path(52, 270))
+    served[found.address] = remote([43.6, 43.65, 43.7])
+    catalogued.return_value = [found]
+
+    if held:
+        invoke("fetch", "swot", "l3")
+        release.calls.clear()
+
+    result = invoke("fetch", "swot", "l3", "--refresh")
+
+    assert (result.code, list(release.calls)) == (0, [])
+    assert ledger(
+        fetched   = fetched,
+        listed    = 1,
+        refreshed = refreshed,
+        samples   = 9
+    ) in result.unwrapped

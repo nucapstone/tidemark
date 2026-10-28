@@ -1,5 +1,5 @@
+import { smoothstep }              from '../../drawing/timing.ts'
 import type { Place }              from '../../schedule/schedule.ts'
-import { smoothstep }              from '../../timing.ts'
 import type { Flight }             from './flight.ts'
 import type { Network }            from './network.ts'
 import { type Settling, SETTLING } from './schemas.ts'

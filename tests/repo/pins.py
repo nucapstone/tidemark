@@ -160,8 +160,8 @@ from tidemark.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = "pyproject.toml",
-                pattern     = r'target-version = "3\.14"',
-                replacement = 'target-version = "3.13"',
+                pattern     = r'target-version = "[^"]+"',
+                replacement = 'target-version = "3.0"',
                 subject     = "Python version"
             ),
             id = "parity-prose-target"
@@ -170,8 +170,8 @@ from tidemark.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = ".mise/tasks/gha/summarize.py",
-                pattern     = r'requires-python = ">=3\.14"',
-                replacement = 'requires-python = ">=3.13"',
+                pattern     = r'requires-python = ">=[^"]+"',
+                replacement = 'requires-python = ">=3.0"',
                 subject     = "Python version"
             ),
             id = "parity-script-python"
@@ -180,8 +180,8 @@ from tidemark.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = ".mise/config.toml",
-                pattern     = r'python(\s+)= "3\.14',
-                replacement = r'python\1= "3.15',
+                pattern     = r'python(\s+)= "[^"]+"',
+                replacement = r'python\1= "3.0.0"',
                 subject     = "Python version"
             ),
             id = "parity-mise-python"
@@ -250,22 +250,52 @@ from tidemark.repo.pins import ParityCheck
         param(
             Altered(
                 check       = ParityCheck,
-                path        = "docs/.vitepress/lib/shared/drawing/schemas.ts",
-                pattern     = r"(\n  width\s+: )960",
-                replacement = r"\g<1>720",
-                subject     = "plate width"
-            ),
-            id = "parity-plate-width"
-        ),
-        param(
-            Altered(
-                check       = ParityCheck,
                 path        = ".github/workflows/site.yml",
                 pattern     = r"ubuntu-26\.04",
                 replacement = "ubuntu-24.04",
                 subject     = "runner image"
             ),
             id = "parity-runner-image"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = ".github/workflows/pages.yml",
+                pattern     = r"ubuntu-26\.04",
+                replacement = "ubuntu-24.04",
+                subject     = "runner image"
+            ),
+            id = "parity-runner-image-alone"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = ".github/workflows/ci.yml",
+                pattern     = r"'shipyard'",
+                replacement = "'self-hosted'",
+                subject     = "runner expression"
+            ),
+            id = "parity-runner-expression-label"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = ".github/workflows/site.yml",
+                pattern     = r"vars\.SHIPYARD",
+                replacement = "vars.RUNNER",
+                subject     = "runner expression"
+            ),
+            id = "parity-runner-expression-variable"
+        ),
+        param(
+            Altered(
+                check       = ParityCheck,
+                path        = ".github/workflows/pages.yml",
+                pattern     = r"\$\{\{ vars\.SHIPYARD[^}]+\}\}",
+                replacement = "ubuntu-26.04",
+                subject     = "runner expression"
+            ),
+            id = "parity-runner-expression-missing"
         ),
         param(
             Altered(
@@ -291,8 +321,8 @@ from tidemark.repo.pins import ParityCheck
             Altered(
                 check       = ParityCheck,
                 path        = ".github/README.md",
-                pattern     = r"3\.14\+-5069ad",
-                replacement = "3.14+-7c91c4",
+                pattern     = r"(\d+\.\d+)\+-5069ad",
+                replacement = r"\1+-7c91c4",
                 subject     = "python badge color"
             ),
             id = "parity-badge-color-python"

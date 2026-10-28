@@ -1,0 +1,61 @@
+/* Slide 2, Who Reads Maine's Tide: each network one hue on its count, its label, and its marks. */
+@utility tk-survey {
+  & .tk-net { fill: var(--tk-net); }
+
+  & .tk-label-ink.tk-net {
+    fill: currentColor;
+
+    @variant dark { fill: var(--tk-net); }
+  }
+}
+
+@utility tk-noaa { --tk-net: light-dark(var(--tr-trace), var(--tm-toronto-pale)); }
+
+@utility tk-usgs { --tk-net: var(--tm-heath); }
+
+@utility tk-lowcost { --tk-net: var(--tr-stand); }
+
+/* Each network's glyph seen through: a wash of its hue inside a line of it. */
+@utility tk-glyph-body {
+  @apply stroke-2;
+  fill            : var(--tk-net);
+  fill-opacity    : 0.46;
+  stroke          : var(--tk-net);
+  stroke-linejoin : round;
+}
+
+/* The marks fly from the counts to their places on the coast, on the transition `tk-bt` gives
+   each. */
+@utility tk-fly { &:not(.on) { transform: translate(var(--fx), var(--fy)); } }
+
+/* The survey each low-cost gauge waits on, a dashed ring of z blooming round it. */
+@utility tk-stroke-z {
+  fill             : none;
+  stroke           : var(--tr-solve);
+  stroke-dasharray : 4 3;
+}
+
+@utility tk-bloom-ring {
+  @apply tk-bloom stage-stroke-1;
+}
+
+@utility tk-survey-ring { @apply stage-stroke-1.2; }
+
+/* The map's land drawn in a fine hatch of the shore's sand, the way a chart marks land, over a plain
+   sea. */
+@utility tk-map-hatch {
+  & .tk-hatch-line {
+    @apply stroke-1;
+    stroke         : var(--tm-cashmere-ink);
+    stroke-opacity : 0.4;
+
+    @variant dark {
+      stroke         : var(--tm-cashmere);
+      stroke-opacity : 0.34;
+    }
+  }
+
+  & .tr-land-wash { display: none; }
+
+  & .tr-coast { stroke-opacity: 1; }
+}

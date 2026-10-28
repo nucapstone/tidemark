@@ -42,12 +42,8 @@ class MidasTable(Download):
     """
 
     credit: ClassVar[Credit] = Credit(
-        citation = (
-            "Blewitt, G., W. C. Hammond, and C. Kreemer (2018), Harnessing the GPS "
-            "data explosion for interdisciplinary science, Eos, 99. "
-            "<https://doi.org/10.1029/2018EO104623>"
-        ),
-        cut = (
+        cited = ("blewitt2018",),
+        cut   = (
             "This tar holds NGL's table of MIDAS velocities in the IGS20 frame, "
             "unmodified, as `tidemark fetch gnss` downloaded it from NGL's server, "
             "beside the `manifest.json` recording the day NGL wrote it."
@@ -69,8 +65,8 @@ class MidasTable(Download):
         terms  = "https://geodesy.unr.edu/"
     )
     """
-    The citation NGL's home page requests for its data products, with the DOI
-    as the DOI resolver gives it.
+    The citation NGL's home page requests for its data products, quoted with
+    the note beside it.
     """
 
     holds                = "NGL's table"

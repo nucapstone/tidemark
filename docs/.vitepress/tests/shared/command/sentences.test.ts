@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import * as blanks    from '../../../lib/shared/command/blanks.ts'
 import * as commands  from '../../../lib/shared/command/commands.ts'
-import { PALETTE }    from '../../../lib/shared/palette.ts'
+import { PALETTE }    from '../../../lib/shared/identity/palette.ts'
 import * as readings  from '../../../lib/shared/command/readings.ts'
 import * as sentences from '../../../lib/shared/command/sentences.ts'
 
@@ -123,7 +123,7 @@ describe('the tabs and the errands', () => {
     expect(sentences.ANYTIME.map(errand => errand.name)).toStrictEqual([
       'See what was kept', 'Rebuild the catalog', 'Empty the data', 'Cite a study', 'Copy the example pass',
       'Fetch the geoid', 'Fetch the GNSS rates',
-      'Log in to AVISO+', 'Pack the data', 'Rebuild the schedule'
+      'Log in to AVISO+', 'Pack the data', 'Play a talk', 'Rebuild the schedule'
     ])
   })
 })

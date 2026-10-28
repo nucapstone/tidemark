@@ -5,7 +5,7 @@ import { describe, expect } from 'vitest'
 import { lettered } from '../../../../lib/shared/drawing/letters.ts'
 import { CADENCE }  from '../../../../lib/shared/network/schemas.ts'
 import * as ways    from '../../../../theme/components/network/ways.ts'
-import { test }     from '../../../common/mounting.ts'
+import { test }     from '../../../common/harness/mounting.ts'
 
 describe('the identity', () => {
   const identity = mount({ render: ways.identity })

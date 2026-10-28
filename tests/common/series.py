@@ -1,6 +1,7 @@
 """
 Holds the helpers a test posing part of a gauge's series calls, `utc` and
-`whole_month` for the instants and the months a case names, `saved` for
+`whole_month` for the instants and the months a case names, `fresh` for
+the months a NOAA fetch asks for that a station holds none of, `saved` for
 a range the NERACOOS ERDDAP answered with, and `saved_levels` for a month
 NOAA's CO-OPS Data API answered with.
 """
@@ -12,8 +13,16 @@ from polars          import DataFrame
 
 from tidemark.gauges.ranges  import Range
 from tidemark.gauges.schemas import CoopsLevels
-from tidemark.gauges.series  import CoopsSeries, ErddapRequest, Series
+from tidemark.gauges.series  import CoopsSeries, ErddapRequest, Month, Series
 from tidemark.storage.store  import Store
+
+
+def fresh(*covered: Range) -> list[Month]:
+    """
+    Builds the month a NOAA fetch asks for covering each of `covered`, held
+    by no range of the station and revised by nothing.
+    """
+    return [Month(covered=each) for each in covered]
 
 
 def saved_levels(
@@ -28,7 +37,7 @@ def saved_levels(
     """
     answering(CoopsLevels, coops_levels(*readings))
     series.ranges.prepare(series.request)
-    series.ranges.keep(series.asked(covered, series.provenance))
+    series.ranges.keep(series.asked(Month(covered=covered), series.provenance).covered)
 
 
 def utc(*parts: int) -> datetime:

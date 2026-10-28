@@ -7,8 +7,8 @@ import { NETWORK, NETWORK_SAID } from '../../../../../lib/shared/schedule/networ
 import * as schedule             from '../../../../../lib/shared/schedule/schedule.ts'
 import { RingMap }               from '../../../../../theme/components/schedule/ring/map.ts'
 import { Menu }                  from '../../../../../theme/controls/menu.ts'
-import { test }                  from '../../../../common/mounting.ts'
-import { ringed }                from '../../../../common/ring.ts'
+import { test }                  from '../../../../common/harness/mounting.ts'
+import { ringed }                from '../../../../common/schedule/ring.ts'
 
 const PORTLAND = schedule.placeOf('NWLON_8418150')
 

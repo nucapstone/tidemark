@@ -1,7 +1,7 @@
 import { defineComponent, h, ref } from 'vue'
 
 import { WIDGETS }            from '../../../../lib/shared/identity/schemas.ts'
-import * as palette           from '../../../../lib/shared/palette.ts'
+import * as palette           from '../../../../lib/shared/identity/palette.ts'
 import { Picker }             from './picker.ts'
 import { everyValue }         from '../../../controls/values.ts'
 import { ColorCard, colorOf } from './card.ts'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import * as emblems from '../../../lib/shared/identity/emblems.ts'
-import * as palette from '../../../lib/shared/palette.ts'
+import * as palette from '../../../lib/shared/identity/palette.ts'
 
 describe('the marks the project sets', () => {
   it('runs in the order the palette files them', () => {

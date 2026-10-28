@@ -3,10 +3,9 @@ import { describe, expect, it } from 'vitest'
 import * as plate    from '../../../lib/shared/analysis/plate.ts'
 import { GRAPH }     from '../../../lib/shared/analysis/schemas.ts'
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
-import * as graphs   from '../../common/graphs.ts'
-import * as markup   from '../../common/markup.ts'
-import { Sheet }     from '../../common/sheet/sheet.ts'
-import { WRITTEN }   from '../../common/sheet/written.ts'
+import * as graphs   from '../../common/analysis/graphs.ts'
+import * as markup   from '../../common/harness/markup.ts'
+import { sheetAt }   from '../../common/sheet/written.ts'
 
 const marked = (drawn: string, mark: string): markup.Held[] =>
   markup.marked(markup.elementsIn(drawn), mark)
@@ -115,7 +114,7 @@ describe('the tide a held step raises', () => {
   })
 
   it('fills each side in the hue its ring takes in the key, the warm one mixed again in the dark', () => {
-    const sheet = Sheet.read(WRITTEN.find(one => one.name === 'analysis/graph.css')!.css)
+    const sheet = sheetAt('analysis/graph.css')
     expect(sheet.rules.filter(rule => rule.names('tm-dag-tint')).filter(rule => rule.attributes.length > 0)
       .map(rule => [rule.classes.includes('dark'), rule.attributes.map(one => one.value).join(), `var(${rule.reads[0]})`]))
       .toStrictEqual([

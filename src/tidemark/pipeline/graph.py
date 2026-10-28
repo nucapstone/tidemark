@@ -5,10 +5,10 @@ and Hamilton reads those names to work out the order the steps run in.
 `Graph` holds the steps and their cache, and `checked` holds a step's table
 to the schema its return annotation names. `tidemark run` computes the steps
 and records the run under `data/runs/`, and `tidemark cache` reports the
-results they have kept.
+results they have kept and, under `--check`, computes them again.
 """
 
-from collections.abc          import Callable, Iterator, Mapping
+from collections.abc          import Callable, Collection, Iterable, Iterator
 from functools                import cached_property
 from hamilton                 import registry
 from hamilton.caching.adapter import CachingEventType
@@ -16,7 +16,6 @@ from hamilton.driver          import Builder, Driver, Variable
 from hamilton.function_modifiers import IS_DATA_VALIDATOR_TAG, cache, check_output
 from hamilton.io.materialization import MaterializerFactory, partial_materializer
 from importlib      import import_module
-from itertools      import chain
 from loguru         import logger
 from pandera.polars import DataFrameModel, DataFrameSchema
 from pathlib        import Path
@@ -28,13 +27,14 @@ from weakref        import finalize
 from tidemark.identity.terminal import Computing, Item, Sheet
 from tidemark.pipeline.adapters import ParquetReader, ParquetWriter
 from tidemark.pipeline.config   import PipelineConfig
+from tidemark.pipeline.keys     import StepCache
 from tidemark.pipeline.runs     import Legible, Recorder, Run
 from tidemark.pipeline.schemas  import CachedStep, DeclaredStep
 from tidemark.storage.store     import Store
 
-# Hamilton's autoload stays off, since it imports an extension for every
-# library installed, so this module loads the polars one its checks use and
-# registers the Parquet reader and writer a step keeps a polars frame through.
+# Hamilton's autoload is off, as `tidemark.startup.imports` sets it, so this
+# module loads the polars extension its checks use and registers the Parquet
+# reader and writer a step keeps a polars frame through.
 registry.load_extension("polars")
 registry.register_adapter(ParquetReader)
 registry.register_adapter(ParquetWriter)
@@ -48,10 +48,21 @@ class Graph(BaseModel, extra="forbid"):
     Hamilton calls each step a node, the steps together a graph, and the
     object that runs the graph a driver.
 
-    Hamilton keeps each result under `.cache/hamilton/`, filed under a
-    fingerprint of the step's own source and its inputs, which misses a file
-    the graph did not write and code the step calls, so the driver computes
-    every step again on every run.
+    Hamilton keeps each result under `.cache/hamilton/`, filed under a key
+    covering three things, and reads it back on a later run wherever all
+    three read the same:
+
+    - The code, meaning the step's own source beside every `.py` file of
+      the package each of `modules` belongs to, the installed distributions,
+      and the interpreter, as `StepCache` versions it
+    - The data, meaning the fingerprint of each result the step reads, a
+      fetched directory's among them, as `Snapshot` records it
+    - The settings, meaning every field of `config`, for a step that reads
+      it
+
+    The catalog the package ships, each step taking a snapshot of a
+    directory under `data/`, and each saver are computed again on every run,
+    since none of them is keyed on the files it reads or writes.
 
     Each module of steps is held as its dotted name rather than as the
     module itself, so every field is a value this model checks and the
@@ -96,8 +107,9 @@ class Graph(BaseModel, extra="forbid"):
     @cached_property
     def cached(self) -> list[CachedStep]:
         """
-        Reads what the cache records for each result, ordered by step name,
-        marking every step the most recent run computed again.
+        Reads what the cache records for each result, ordered by step
+        name, marking every step the most recent run computed again, a step
+        counting where the run computed a node `owners` gives it.
 
         Every node the cache holds an entry for is reported, including the
         two Hamilton adds around a checked step. The store is read once
@@ -111,10 +123,9 @@ class Graph(BaseModel, extra="forbid"):
 
         logger.debug("Reading {} runs from {}", len(runs), type(store).__name__)
         history    = [store.get_run(run_id) for run_id in runs]
-        recomputed = {entry["node_name"] for entry in history[-1]}
-        versions   = {
-            entry["node_name"]: entry for entry in chain.from_iterable(history)
-        }
+        last       = {entry["node_name"] for entry in history[-1]}
+        recomputed = last | self.owning(last)
+        versions   = {entry["node_name"]: entry for entry in [*run for run in history]}
 
         return [
             CachedStep(
@@ -125,7 +136,7 @@ class Graph(BaseModel, extra="forbid"):
             for step, entry in sorted(versions.items())
         ]
 
-    @property
+    @cached_property
     def declared(self) -> list[str]:
         """
         Names every step a reader can ask for, in the order the graph holds
@@ -139,10 +150,9 @@ class Graph(BaseModel, extra="forbid"):
         """
         variables = self.variables
         hidden    = {
-            name
+            *(variable.name, *variable.required_dependencies)
             for variable in variables
             if IS_DATA_VALIDATOR_TAG in variable.tags
-            for name in (variable.name, *variable.required_dependencies)
         }
 
         return [
@@ -155,8 +165,8 @@ class Graph(BaseModel, extra="forbid"):
     def driver(self) -> Driver:
         """
         Builds the Hamilton driver over the steps the `modules` define, with
-        its cache under `.cache/hamilton/`, the savers `saved` names, and
-        the hooks `adapters` names.
+        its cache under `.cache/hamilton/` keyed as `StepCache` keys it, the
+        savers `saved` names, and the hooks `adapters` names.
 
         The settings reach the steps as the `config` input rather than
         through Hamilton's own configuration, so a step reads the whole
@@ -173,13 +183,15 @@ class Graph(BaseModel, extra="forbid"):
         )
         driver = (
             self.builder
-            .with_cache(
-                default_behavior       = "recompute",
-                default_saver_behavior = "recompute",
-                path = self.destination()
+            .with_adapters(
+                StepCache(
+                    self.modules,
+                    default_saver_behavior = "recompute",
+                    path = self.destination()
+                ),
+                *self.adapters
             )
             .with_materializers(*self.saved.values())
-            .with_adapters(*self.adapters)
             .build()
         )
         finalize(driver, driver.cache.metadata_store.connection.close)
@@ -190,27 +202,30 @@ class Graph(BaseModel, extra="forbid"):
     def executed(self) -> list[str]:
         """
         Names each step the most recent run computed rather than read back
-        from the cache.
+        from the cache, in the order the graph holds them, a step counting
+        where the run computed any node `owners` gives it.
 
         The adapter keeps this history in memory for the process that ran,
         so it answers after `compute` and nowhere else, which is where
         `tidemark run` reads it.
         """
         adapter = self.driver.cache
-
-        return [
-            step
-            for step, events in adapter.logs(adapter.last_run_id).items()
+        ran     = [
+            node
+            for node, events in adapter.logs(adapter.last_run_id).items()
             if any(
                 event.event_type is CachingEventType.EXECUTE_NODE for event in events
             )
         ]
+        computed = self.owning(ran)
+
+        return [step for step in self.declared if step in computed]
 
     @property
     def kept(self) -> list[CachedStep]:
         """
-        Narrows what the cache records to each declared step that opts in to
-        reading its result back, ordered by step name.
+        Narrows what the cache records to each declared step a later run
+        reads back, ordered by step name.
         """
         declared = set(self.declared) & self.reused
 
@@ -222,6 +237,24 @@ class Graph(BaseModel, extra="forbid"):
         Indexes every node the graph declares by its own name.
         """
         return {variable.name: variable for variable in self.variables}
+
+    @cached_property
+    def owners(self) -> dict[str, str]:
+        """
+        Pairs each node computing part of a step a reader can ask for with
+        that step, meaning the step's own node beside the two Hamilton adds
+        around it where it carries `@check_output`, one holding its result
+        before the check ran and one holding the outcome of the check.
+        """
+        declared = set(self.declared)
+
+        return {
+            node: step
+            for step in declared
+            for node in (step, *self.nodes[step].required_dependencies)
+            if node == step
+            or not (node in declared or self.nodes[node].is_external_input)
+        }
 
     @cached_property
     def recorder(self) -> Recorder | None:
@@ -238,12 +271,11 @@ class Graph(BaseModel, extra="forbid"):
     def report(self) -> list[str]:
         """
         Writes the lines `tidemark cache` prints, naming the file holding
-        each step's kept result and, beneath them, the steps the most recent
-        run computed.
+        each step's kept result beside `computed` where the most recent run
+        computed it and `kept` where that run left it as kept.
 
-        A graph whose every step recomputes keeps no result for the next
-        run to read, so the report says that rather than printing an empty
-        table.
+        A cache keeping no result a later run reads back says that rather
+        than printing an empty table.
         """
         if not self.cached:
             return [f"The cache at {self.destination()} holds no run yet."]
@@ -251,31 +283,32 @@ class Graph(BaseModel, extra="forbid"):
         if not (kept := self.kept):
             return [
                 f"Cache: {self.destination()}",
-                "",
-                "Every step the graph declares runs again on each run, so none of "
-                "them keeps a result the next run reads back."
+                "", "No step the cache holds keeps a result a later run reads back."
             ]
 
-        width    = max(len(entry.step) for entry in kept)
-        computed = ", ".join(entry.step for entry in kept if entry.recomputed)
+        width = max(len(entry.step) for entry in kept)
+        files = max(len(entry.path.name) for entry in kept)
 
         return [
             f"Cache: {self.destination()}",
-            *(f"  {entry.step:<{width}}  {entry.path.name}" for entry in kept),
-            "",
-            f"Computed by the most recent run: {computed or 'nothing'}"
+            *(
+                f"  {entry.step:<{width}}  {entry.path.name:<{files}}  {entry.standing}"
+                for entry in kept
+            )
         ]
 
     @property
     def reused(self) -> set[str]:
         """
-        Names each node that opts in to reading its kept result back,
-        through Hamilton's `default` cache behavior.
+        Names each node a later run reads back, meaning every node but a
+        saver, which `driver` computes on every run, and one whose `@cache`
+        names another behavior than Hamilton's `default`.
         """
         return {
             variable.name
             for variable in self.variables
-            if variable.tags.get(cache.BEHAVIOR_KEY) == "default"
+            if variable.tags.get(cache.BEHAVIOR_KEY, "default") == "default"
+            and not variable.tags.get("hamilton.data_saver")
         }
 
     @cached_property
@@ -324,6 +357,40 @@ class Graph(BaseModel, extra="forbid"):
         """
         return self.builder.build().list_available_variables()
 
+    def check(self) -> list[str]:
+        """
+        Computes every step `kept` names again with no result read back,
+        under the key a run files each result by, and compares each result
+        with the one the cache keeps under that key.
+
+        The run takes the adapter `StepCache.scratch` builds, so the cache
+        under `.cache/hamilton/` stays as it stood.
+
+        Returns:
+            One line for each step whose result reads differently from the
+            one the cache keeps, and an empty list where every result reads
+            the same or the cache keeps none.
+        """
+        if not (steps := [entry.step for entry in self.kept]):
+            return []
+
+        with StepCache.scratch(self.destination(), self.modules) as checking:
+            logger.debug("Checking {}", ", ".join(steps))
+            self.builder.with_adapters(
+                checking,
+                *filter(None, [self.progress])
+            ).build().execute(steps, inputs={"config": self.config})
+
+        held = self.driver.cache.metadata_store
+        run  = checking.last_run_id
+
+        return [
+            f"{step} computes a result other than the one the cache keeps under its key"
+            for step in steps
+            if held.get(checking.get_cache_key(run, step))
+            not in (None, checking.get_data_version(run, step))
+        ]
+
     def compute(self, *wanted: str) -> dict[str, object]:
         """
         Computes the steps `wanted` names, or every step the graph declares
@@ -363,27 +430,31 @@ class Graph(BaseModel, extra="forbid"):
             else:
                 yield from self.followed(dependency)
 
-    def ledger(self, results: Mapping[str, object]) -> Sheet:
+    def ledger(self, steps: Collection[str]) -> Sheet:
         """
-        Counts what a run returned as the ledger `tidemark run` closes on,
-        meaning the steps it computed and the tables it saved into the run's
-        own directory.
+        Counts what the most recent run did with `steps` as the ledger
+        `tidemark run` and `tidemark schedule` close on, meaning the steps
+        it computed, the steps it read back, and, for a recorded graph, the
+        tables it saved into the run's own directory.
 
         Args:
-            results: What `compute` returned, under each step's name.
+            steps: The steps the run was asked for, such as the names of
+                   what `compute` returned.
         """
+        asked    = set(steps)
+        computed = asked & set(self.executed)
+
         return Sheet.counts(
             [
-                Item(
-                    count = len(set(self.executed) & set(results)),
-                    label = "computed",
-                    rest  = ("step",)
-                ),
-                Item(
-                    count = len(self.saved.keys() & results.keys()),
-                    label = "saved",
-                    rest  = ("table",)
-                )
+                Item(count=len(computed), label="computed", rest=("step",)),
+                Item(count=len(asked - computed), label="read back", rest=("step",)),
+                *[
+                    Item(
+                        count = len(self.saved.keys() & asked),
+                        label = "saved",
+                        rest  = ("table",)
+                    )
+                ] * self.recorded
             ]
         )
 
@@ -418,6 +489,14 @@ class Graph(BaseModel, extra="forbid"):
             recorded = recorded,
             **{"modules": modules} if modules else {}
         )
+
+    def owning(self, nodes: Iterable[str]) -> set[str]:
+        """
+        Names each step one of `nodes` computes part of, as `owners` pairs
+        them, leaving out a node no step a reader can ask for holds, such as
+        a saver.
+        """
+        return {self.owners[node] for node in nodes if node in self.owners}
 
     def unknown(self, *wanted: str) -> list[str]:
         """

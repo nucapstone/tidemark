@@ -1,0 +1,69 @@
+{
+    "reportDescriptionlessDisables" : true,
+    "reportInvalidScopeDisables"    : true,
+    "reportNeedlessDisables"        : true,
+    "ignoreFiles" : ["../lib/rendered/**"],
+    "plugins"     : ["stylelint-declaration-strict-value"],
+
+    "referenceFiles": [
+        "../lib/rendered/values.css", "../theme/styles/layout/tokens.css",
+        "../../node_modules/vitepress/dist/client/theme-default/styles/vars.css"
+    ],
+
+    "rules": {
+        "color-named"  : "never",
+        "color-no-hex" : true,
+        "no-unknown-custom-properties": true,
+
+        "declaration-property-value-disallowed-list": {
+            "/^(?:animation|transition)(?:-timing-function)?$/": [
+                "/(?:^|[\\s,])(?:ease(?:-in|-out|-in-out)?|linear|step-end|step-start)(?:$|[\\s,])/"
+            ],
+            "font": ["/\\/\\s*[\\d.]+(?:$|\\s)/"]
+        },
+
+        "function-disallowed-list": [
+            "color", "cubic-bezier", "hsl", "hsla", "hwb", "lab", "lch",
+            "linear", "oklab", "oklch", "rgb", "rgba", "steps"
+        ],
+
+        "scale-unlimited/declaration-strict-value": [
+            [
+                "/color$/", "fill",
+                "stroke", "stroke-dasharray",
+                "/^(animation|transition)-(delay|duration|timing-function)$/",
+                "line-height",
+                "/radius$/",
+                "font-size",
+                "/^(margin|padding|inset)(-|$)/",
+                "/^(column-|row-)?gap$/",
+                "outline-offset",
+                "stroke-width",
+                "/^border(-[a-z]+)*-width$/",
+                "outline-width",
+                "box-shadow"
+            ],
+            {
+                "expandShorthand" : true,
+                "recurseLonghand" : true,
+                "ignoreValues"    : [
+                    "0", "auto", "currentColor", "inherit", "initial",
+                    "none", "normal", "transparent", "unset"
+                ]
+            }
+        ],
+
+        "unit-disallowed-list": [
+            [
+                "px", "in", "cm", "mm", "q", "pt", "pc", "em",
+                "rem", "ex", "rex", "ch", "rch", "cap", "rcap", "ic",
+                "ric", "lh", "rlh", "vw", "lvw", "svw", "dvw",
+                "vh", "lvh", "svh", "dvh", "vi", "svi", "lvi",
+                "dvi", "vb", "svb", "lvb", "dvb", "vmin", "svmin",
+                "lvmin", "dvmin", "vmax", "svmax", "lvmax", "dvmax", "cqw",
+                "cqh", "cqi", "cqb", "cqmin", "cqmax", "ms", "s"
+            ],
+            {"ignoreMediaFeatureNames": {"rem": ["width"]}}
+        ]
+    }
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { WHOLE_MARK, wholeMark } from '../../lib/markdown/whole.ts'
-import { renderer }              from '../common/renderer.ts'
+import { renderer }              from '../common/site/renderer.ts'
 
 const md = await renderer(wholeMark)
 
@@ -42,5 +42,44 @@ describe('leaving a run as written', () => {
 
   it('leaves a code span alone', () => {
     expect(kept('the `58.7 mm` literal')).toStrictEqual([])
+  })
+})
+
+/**
+ * The words of each link `source` renders, as the renderer writes them.
+ */
+const broken = (source: string): string[] => md.render(source)
+  .split(/<a [^>]*>|<\/a>/u)
+  .filter((_, index) => index % 2 === 1)
+
+describe('breaking an address a page prints as its own link', () => {
+  it.each([
+    ['<https://example.org/a/b?c=d>', 'https://example.org/|a/|b|?c=d'],
+    ['<https://doi.org/10.5067/SWOT-SSH-D>', 'https://doi.org/|10.5067/|SWOT-SSH-D'],
+    ['<https://example.org/data/SWOT-SSH/x>', 'https://example.org/|data/|SWOT-SSH/|x'],
+    ['<https://dashboard.hohonu.io/>', 'https://dashboard.hohonu.io/'],
+    ['<https://example.org//a/b>', 'https://example.org//a/|b']
+  ])('breaks %s after each slash and before its query alone', (source, parts) => {
+    const [link] = broken(source)
+    expect(link!.split('<wbr>').map(part => part.replaceAll(/<\/?span[^>]*>/gu, ''))).toStrictEqual(parts.split('|'))
+  })
+
+  it('keeps each part whole, so no line opens on the address\u2019s own punctuation', () => {
+    expect(broken('<https://example.org/a-b/c>')).toStrictEqual([
+      `<span class="${WHOLE_MARK}">https://example.org/</span><wbr><span class="${WHOLE_MARK}">a-b/</span><wbr>`
+      + `<span class="${WHOLE_MARK}">c</span>`
+    ])
+  })
+
+  it('breaks an address markdown-it finds in the prose as well', () => {
+    expect(broken('See https://example.org/a/b here.')[0]).toContain('<wbr>')
+  })
+
+  it('breaks every address a paragraph prints', () => {
+    expect(broken('<https://example.org/a> and <https://example.org/b>').filter(link => link.includes('<wbr>'))).toHaveLength(2)
+  })
+
+  it('leaves a link with words of its own as the page wrote them', () => {
+    expect(broken('[the service](https://example.org/a/b)')).toStrictEqual(['the service'])
   })
 })

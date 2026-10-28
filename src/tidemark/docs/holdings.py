@@ -8,17 +8,19 @@ the file the site's drawings of a fresh clone, of the join columns, of the
 codes a QARTOD column holds, and of the station catalog read.
 """
 
-from functools      import cached_property
-from itertools      import pairwise
-from markdown_it    import MarkdownIt
-from more_itertools import map_reduce
-from operator       import attrgetter
-from pathlib        import Path
-from pydantic       import AfterValidator, BaseModel
-from re             import findall, sub
-from typing         import Annotated, ClassVar, Literal, Self
-from unicodedata    import normalize
+from functools         import cached_property
+from itertools         import pairwise
+from markdown_it       import MarkdownIt
+from markdown_it.token import Token
+from more_itertools    import map_reduce
+from operator          import attrgetter
+from pathlib           import Path
+from pydantic          import AfterValidator, BaseModel
+from re                import findall, sub
+from typing            import Annotated, ClassVar, Literal, Self
+from unicodedata       import normalize
 
+from tidemark.citations.schemas  import Cited
 from tidemark.credentials.logins import AvisoLogin, EarthdataLogin
 from tidemark.docs.outputs       import Region, Table
 from tidemark.docs.records       import Columns
@@ -57,18 +59,18 @@ from tidemark.pipeline.config   import Level, Quality
 from tidemark.pipeline.promises import Promises
 from tidemark.pipeline.schemas  import DeclaredStep
 from tidemark.storage.store     import Source, Store
-from tidemark.swot.aviso        import AvisoPass, AvisoSubset
-from tidemark.swot.frames       import PartSchema, PassSchema, TrackSchema
+from tidemark.swot.aviso        import AvisoPass
+from tidemark.swot.frames       import PartSchema, PassSchema, SampleSchema, TrackSchema
 from tidemark.swot.schedule     import Schedule
-from tidemark.swot.schemas      import Granule, OpendapPass, Subset
+from tidemark.swot.schemas      import Granule, OpendapPass
 
 type Side = Literal["gauge", "satellite"]
 
 
 class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One table the project keeps, or one a step derives from the data on
-    every run without keeping it.
+    One table the project keeps, or one a step derives from what a fetch
+    keeps.
     """
 
     model: type[TableSchema]
@@ -151,9 +153,30 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         Builds the region of `page` setting out the codes a QARTOD column of
         the table holds, or none where the table carries no such column.
         """
-        return [Region(name=self.flagged, page=page, rendered=lambda: self.coded)] if (
-            self.codes
-        ) else []
+        return (
+            [Region(name=self.flagged, page=page, rendered=lambda: self.coded)]
+            if self.codes
+            else []
+        )
+
+    def indexed(self, heading: str, joins: list[str], page: str) -> dict[str, object]:
+        """
+        Sets out the table as the index of the tables reads it, meaning the
+        heading its section opens on, as code where the heading names its
+        file, the anchor of that section on `page`, what one row of it is,
+        how many columns it holds, and each of `joins` it holds.
+        """
+        columns = self.model.columns()
+        return {
+            "anchor"  : anchored(heading),
+            "code"    : bool(self.file),
+            "columns" : len(columns),
+            "keys"    : [join for join in joins if join in columns],
+            "page"    : page,
+            "row"     : self.model.row(),
+            "schema"  : self.model.__name__,
+            "title"   : heading
+        }
 
     def region(self, joined: dict[str, str], name: str, page: Path) -> Region:
         """
@@ -180,7 +203,15 @@ class Kept(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     One service outside the project that publishes something a kind of data
-    is built from, beside the records the package reads its answers through.
+    is built from, beside the records the package reads its answers through
+    and the entry crediting it.
+    """
+
+    cited: tuple[str, ...]
+    """
+    The key of each entry in `docs/references.bib` citing what the service
+    publishes, its own first and then that of each producer whose data it
+    serves beside its own.
     """
 
     documented: str
@@ -231,6 +262,14 @@ class Publisher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
     where it supplies rows, whose gauge's series a fetch reads from the same
     service.
     """
+
+    @property
+    def credited(self) -> str:
+        """
+        Names the service partway through a sentence beside the footnote
+        marker citing each entry `cited` names.
+        """
+        return self.name + Cited.marked(self.cited)
 
     @property
     def opening(self) -> str:
@@ -319,11 +358,17 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     The task that fetches or builds the data.
     """
 
-    derived: dict[str, Kept] = {}
+    cited: tuple[str, ...] = ()
     """
-    Each table a step derives from the data on every run without keeping
-    it, under the name of the region of the data's page that lists its
-    columns after `prefix`.
+    The key of each entry in `docs/references.bib` citing the data the
+    tables are computed from, where they are computed from another kind of
+    data the project keeps.
+    """
+
+    derived: frozendict[str, Kept] = frozendict()
+    """
+    Each table a step derives from what a fetch keeps, under the name of
+    the region of the data's page that lists its columns after `prefix`.
     """
 
     banded: ClassVar[str] = "bands"
@@ -337,6 +382,14 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     What the name of the region listing the columns of a table on the
     data's page opens on.
     """
+
+    @property
+    def address(self) -> str:
+        """
+        Writes the path of the page that explains the data beneath the
+        site's pages, which is how the site names a page.
+        """
+        return self.page.relative_to("docs/pages").as_posix()
 
     @property
     def banding(self) -> str:
@@ -391,6 +444,14 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         return self.name[0].lower() + self.name[1:]
 
+    @cached_property
+    def parsed(self) -> list[Token]:
+        """
+        Parses the page that explains the data into the tokens markdown-it
+        reads it as.
+        """
+        return MarkdownIt().parse(self.page.read_text(encoding="utf-8"))
+
     @property
     def ships(self) -> bool:
         """
@@ -405,10 +466,9 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Reads the title of the page that explains the data, which is the
         words of the page's first-level heading.
         """
-        tokens = MarkdownIt().parse(self.page.read_text(encoding="utf-8"))
         return next(
             inline.content
-            for opening, inline in pairwise(tokens)
+            for opening, inline in pairwise(self.parsed)
             if opening.type == "heading_open" and opening.tag == "h1"
         )
 
@@ -418,6 +478,41 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         fetch takes one.
         """
         return f"{self.command} {argument}" if argument else self.command
+
+    def headed(self, name: str) -> str:
+        """
+        Reads the words of the last heading above the comment opening the
+        region of the page named `name`.
+        """
+        opens = next(
+            index
+            for index, token in enumerate(self.parsed)
+            if token.content.strip() == Region.marker(name)
+        )
+        return [
+            inline.content
+            for opening, inline in pairwise(self.parsed[:opens])
+            if opening.type == "heading_open"
+        ][-1]
+
+    def indexed(self, joins: list[str]) -> list[dict[str, object]]:
+        """
+        Sets out every table the data is kept as and every table a step
+        derives from it as the index of the tables reads each, each named by
+        its file where it is kept in one, and otherwise by the heading its
+        region sits beneath, beside each of `joins` it holds.
+        """
+        return [
+            kept.indexed(
+                heading = kept.file or self.headed(f"{self.prefix}{name}"),
+                joins   = joins,
+                page    = self.address
+            )
+            for name, kept in [
+                *((self.key, kept) for kept in self.tables),
+                *self.derived.items()
+            ]
+        ]
 
     def regions(self, joined: dict[str, str]) -> list[Region]:
         """
@@ -433,7 +528,7 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 page     = self.page,
                 rendered = lambda: self.sections(joined)
             ),
-            *(region for kept in self.tables for region in kept.flags(self.page)),
+            *(*kept.flags(self.page) for kept in self.tables),
             *(
                 [Region(
                     name     = self.banded,
@@ -492,8 +587,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     "holds"  : holding.holds,
                     "key"    : holding.key,
                     "name"   : holding.name,
-                    "page"   : holding.page.relative_to("docs/pages").as_posix(),
                     "named"  : holding.named,
+                    "page"   : holding.address,
                     "place"  : holding.directory,
                     "runs"   : self.runs(holding),
                     "ships"  : holding.ships,
@@ -521,6 +616,11 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
             ],
 
             "joins": self.joins,
+
+            "tables": [
+                *holding.indexed([join["name"] for join in self.joins])
+                for holding in self.holdings
+            ],
 
             "publishers": [
                 publisher.model_dump(
@@ -619,7 +719,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         """
         return "".join(
             [
-                f"from {Promises.listed([one.name for one in served])}",
+                "from "
+                + Promises.listed([self.naming(commanded)[one.key] for one in served]),
                 f" by {self.ran(holding.fetch(argument), holding.task)}"
                 if commanded
                 else "",
@@ -653,7 +754,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         """
         place = f"`{holding.directory}`"
         if holding.ships:
-            built = Promises.listed([self.names[key] for key in holding.built])
+            named = self.naming(commanded)
+            built = Promises.listed([named[key] for key in holding.built])
             check = self.ran(holding.check, holding.task) if commanded else "its check"
             rebuilt = (
                 f", rebuilt by {self.ran(holding.command, holding.task)},"
@@ -661,9 +763,10 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 else ","
             )
             if self.computed(holding):
+                cited = Cited.marked(holding.cited) if commanded else ""
                 return (
                     f"Ships with the clone in {place} as tables computed from {built}"
-                    f"{rebuilt} and {check} compares them with a rebuild"
+                    f"{cited}{rebuilt} and {check} compares them with a rebuild"
                 )
             return (
                 f"Ships with the clone in {place}{rebuilt} and {check} compares it "
@@ -689,6 +792,19 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         overview itself.
         """
         return page.relative_to(self.overview.parent, walk_up=True).as_posix()
+
+    def naming(self, commanded: bool) -> dict[str, str]:
+        """
+        Names each service and each kind of data as `names` does, each
+        service beside the footnote marker citing it where the sentence is
+        `commanded` to name the commands, which a sentence set above them
+        leaves out.
+        """
+        return self.names | (
+            {publisher.key: publisher.credited for publisher in self.publishers}
+            if commanded
+            else {}
+        )
 
     def ran(self, command: str, task: str) -> str:
         """
@@ -736,11 +852,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         return [
             Region(name="holdings", page=self.overview, rendered=lambda: self.table),
             Region(name="joins", page=self.overview, rendered=lambda: self.keys),
-            *(
-                region
-                for holding in self.holdings
-                for region in holding.regions(self.joined(holding.page))
-            )
+            *(*holding.regions(self.joined(holding.page)) for holding in self.holdings)
         ]
 
     def row(self, holding: Holding) -> list[str]:
@@ -763,9 +875,8 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
         if holding.ships:
             return [holding.check]
         return [
-            command
+            *self.reading(argument, holding, served)
             for argument, served in self.served(holding).items()
-            for command in self.reading(argument, holding, served)
         ]
 
     def served(self, holding: Holding) -> dict[str | None, list[Publisher]]:
@@ -791,13 +902,9 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
             Kept(file=Schedule.destination(table).name, model=schema)
             for table, schema in Schedule.schemas().items()
         ]
-        swot    = Store().directory(Source.SWOT)
-        sampled = [
-            Kept(file=subset.table.relative_to(swot).as_posix(), model=subset.schema)
-            for subset in [*Subset.kept(), AvisoSubset.over()]
-        ]
         publishers = [
             Publisher(
+                cited      = ("gmri2026", "usgs1994"),
                 documented = (
                     "The [ERDDAP documentation](https://data.neracoos.org/erddap/"
                     "information.html) on its `allDatasets` table and its `info` "
@@ -810,6 +917,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 stamp   = "Public ERDDAP"
             ),
             Publisher(
+                cited      = ("coops2026",),
                 documented = (
                     "The [CO-OPS Metadata API](https://api.tidesandcurrents.noaa.gov/"
                     "mdapi/prod/), and the [CO-OPS web services](https://opendap."
@@ -825,6 +933,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 stamp  = "Public API"
             ),
             Publisher(
+                cited      = ("hohonu2026",),
                 documented = (
                     "No published interface, since the record reads the data a "
                     "station's [dashboard page](https://dashboard.hohonu.io/) embeds"
@@ -835,6 +944,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                 stamp   = "Public dashboard"
             ),
             Publisher(
+                cited      = ("usgs1994",),
                 documented = (
                     "The [USGS Water Data OGC API](https://api.waterdata.usgs.gov/"
                     "docs/ogcapi/) on its `monitoring-locations`, "
@@ -847,6 +957,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
             ),
             Publisher(
                 account    = "a free NASA Earthdata login",
+                cited      = ("swot2025",),
                 documented = (
                     "The [CMR Search API](https://cmr.earthdata.nasa.gov/search/site/"
                     "docs/search/api.html) on the UMM record NASA Earthdata's search "
@@ -863,6 +974,7 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
             Publisher(
                 account    = "a free AVISO+ login",
                 argument   = Level.L3,
+                cited      = ("aviso2024",),
                 documented = (
                     "The THREDDS [Client Catalog Primer](https://docs.unidata.ucar.edu/"
                     "tds/current/userguide/basic_client_catalog.html) on the `urlPath` "
@@ -920,14 +1032,15 @@ class Holdings(BaseModel, extra="forbid", frozen=True):
                     key     = "passes",
                     name    = "The SWOT passes",
                     page    = Path("docs/pages/data/swot.md"),
-                    place   = swot,
+                    place   = Store().directory(Source.SWOT),
                     derived = {"tracks": Kept(model=TrackSchema)},
                     side    = "satellite",
-                    tables  = sampled,
+                    tables  = [Kept(model=SampleSchema)],
                     task    = "data:fetch:swot"
                 ),
                 Holding(
                     built = ["passes"],
+                    cited = ("swot2025",),
                     holds = (
                         "Which passes cover each gauge, when, and how far across the "
                         "swath"

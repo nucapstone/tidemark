@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import * as paint                            from '../../../lib/shared/drawing/paint.ts'
 import { themedCss }                        from '../../../lib/shared/drawing/sheet.ts'
 import { CHAIN }                             from '../../../lib/shared/drawing/schemas.ts'
-import { fmt }                               from '../../../lib/shared/svg.ts'
-import { COMMITTED, THEMED }                 from '../../common/drawn.ts'
-import { attributeOf, carrying, elementsIn } from '../../common/markup.ts'
+import { fmt }                               from '../../../lib/shared/drawing/svg.ts'
+import { COMMITTED, THEMED }                 from '../../common/drawing/drawn.ts'
+import { attributeOf, carrying, elementsIn } from '../../common/harness/markup.ts'
 import { Sheet }                             from '../../common/sheet/sheet.ts'
 
 const FILE = COMMITTED.measurement_sum!.file
@@ -36,6 +36,12 @@ describe('the rules the site serves', () => {
 
   it.each(paint.MARKS)('paints %s through a rule of its own', mark => {
     expect(THEMED.classes).toContain(paint.of(mark))
+  })
+
+  it('hides the lanterns except where the page’s root carries October', async () => {
+    const css = await themedCss()
+    expect(css).toMatch(/\.tr-lanterns \{\s*display: none;\s*\}/u)
+    expect(css).toMatch(/\.tr-lanterns:where\(\[data-october\], \[data-october\] \*\) \{\s*display: inline;\s*\}/u)
   })
 })
 

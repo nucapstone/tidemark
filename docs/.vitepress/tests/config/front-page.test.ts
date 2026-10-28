@@ -1,15 +1,17 @@
+import { icons }                from '@iconify-json/simple-icons'
 import { describe, expect, it } from 'vitest'
 
-import { frontPage, withFrontPage } from '../../lib/config/front-page.ts'
-import { FRONT_KEY, type Front }    from '../../lib/shared/site/content-schemas.ts'
-import { projectFacts }             from '../../lib/shared/site/manifest.ts'
-import { plates as read }           from '../common/front.ts'
+import { frontPage, glyphs, withFrontPage } from '../../lib/config/front-page.ts'
+import { SERVICES }                         from '../../lib/shared/front/team/schemas.ts'
+import { FRONT_KEY, type Front }            from '../../lib/shared/site/content-schemas.ts'
+import { projectFacts }                     from '../../lib/shared/site/manifest.ts'
+import { plates as read }                   from '../common/front/front.ts'
 
 interface Linked { link: string }
 
-const front               = frontPage(import.meta.url, read)
-const { hero, layout }    = front as { hero: { actions: Linked[] }, layout: string }
-const { address, plates } = front[FRONT_KEY] as Front
+const front                              = frontPage(import.meta.url, read)
+const { hero, layout }                   = front as { hero: { actions: Linked[] }, layout: string }
+const { address, glyphs: drawn, plates } = front[FRONT_KEY] as Front
 
 const added = (relativePath: string, frontmatter: Record<string, unknown> = {}) =>
   withFrontPage({ frontmatter, relativePath }, import.meta.url, read)
@@ -47,5 +49,23 @@ describe('what the front page’s sections read from the repository', () => {
 
   it('carries the plate of each section it is handed', () => {
     expect(plates).toBe(read)
+  })
+
+  it.each(SERVICES)('carries the %s glyph as the installed icon set files it, on its box', service => {
+    expect(drawn[service])
+      .toStrictEqual({ body: icons.icons[service]!.body, height: icons.height, width: icons.width })
+  })
+
+  it.each([
+    { set: { ...icons, icons: { github: icons.icons.github! } }, lacking: 'a glyph' },
+    { set: { ...icons, height: undefined },                     lacking: 'a height' },
+    { set: { ...icons, width: undefined },                      lacking: 'a width'  }
+  ])('refuses a set that files $lacking for a service', ({ set }) => {
+    expect(() => glyphs(set)).toThrow(/Simple Icons draws no \w+ glyph on a box/u)
+  })
+
+  it('carries the box a glyph gives itself over the set’s own', () => {
+    const own = { ...icons, icons: { ...icons.icons, github: { ...icons.icons.github!, width: 30 } } }
+    expect(glyphs(own).github.width).toBe(30)
   })
 })

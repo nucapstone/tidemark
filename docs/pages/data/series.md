@@ -4,7 +4,7 @@ Each gauge records the water beneath it, one reading after another, and those re
 
 ## Readings and Flags
 
-Every reading pairs an instant with a water surface elevation, and the gauges read at steps of their own, the NOAA stations and the USGS gauges every six minutes, the Greenstream gauges every six or fifteen, the Brown University gauges about once a minute, and a Hohonu gauge anywhere from every half minute to every twelve minutes. One gauge's step can change partway through its series, so each reading carries its own instant rather than sitting on a fixed step.
+Every reading pairs an instant with a water surface elevation, and the gauges read at steps of their own, the NOAA stations[^coops2026] and the USGS gauges[^usgs1994] every six minutes, the Greenstream gauges every six or fifteen, the Brown University gauges about once a minute, and a Hohonu gauge anywhere from every half minute to every twelve minutes[^gmri2026]. One gauge's step can change partway through its series, so each reading carries its own instant rather than sitting on a fixed step.
 
 Beside each elevation sit the flags the [QARTOD](https://ioos.noaa.gov/project/qartod/) quality tests set, one column for each test and an aggregate flag summarizing them. The gauge at Scarborough and the USGS gauges publish none, the NOAA stations publish their own in place of QARTOD's, and the Brown University gauge on Lindsey Brook publishes every flag but the flat line test's.
 
@@ -36,12 +36,13 @@ NOAA serves each elevation above the station datum, and the series reads it on t
 
 ### The Ranges on Disk
 
-Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one Parquet file for each range of its series, named for the instants the range starts and ends, beside a `manifest.json` naming the columns every range carries.
+Each gauge fetched from the ERDDAP keeps a directory under `data/gauges/` (*`data/gauges/Hohonu_tide_Bath_ME/`*), holding one Parquet file for each range of its series, named for the instants the range starts and ends, beside a `manifest.json` naming the columns every range carries and, once a rerun replaces a run of days whose tally changed, a `revisions.json` recording the days of each before the newest reading's day, as [The Weekly Release](index.md#the-weekly-release) sets out.
 
 | **Fetch** | **Asks the ERDDAP For** |
 |---|---|
-| The first, and each under `--refresh` | *The whole series, from 1970-01-01, the instant ERDDAP counts time from* |
+| The first | *The whole series, from 1970-01-01, the instant ERDDAP counts time from* |
 | Every other | *A tally of each month, then of each day from the first month whose tally differs from the gauge's, and the readings of the days that differ* |
+| Each under `--refresh` | *The tallies every other fetch asks for, then the whole series* |
 
 The short ranges reruns leave are joined on disk into one range once they span 30 days together or number 30. A gauge therefore holds one file for its series up to its first fetch, about one for each month after, and at most 30 for the month since, however often it is fetched.
 
@@ -72,6 +73,7 @@ Each NOAA station's series comes from the [CO-OPS Data API](https://api.tidesand
 - One Parquet file for each month, named for the instants the month spans, whose footer records the instant it was retrieved, the query, the datum heights the catalog kept then, and the commit of the code that fetched it
 - [`means.parquet`](#means-parquet), the verified monthly mean of every month as the Data API gave it at the last fetch
 - `manifest.json`, naming the station, the datum, and the columns each month holds
+- `revisions.json`, each month a fetch replaced once NOAA verified it or revised its verified monthly mean, where a fetch has replaced any
 
 | **Fetch** | **Asks the Data API For** |
 |---|---|
@@ -121,6 +123,7 @@ Each USGS gauge's series comes from the [USGS Water Data API](https://api.waterd
 - A range keeps each reading's `last_modified`, and where two ranges hold one instant the series reads the reading USGS modified last, so a revision reaches the series without rewriting the range that held it.
 - A whole fetch that stops partway keeps no window and leaves every range the gauge held in place, so a gauge holding none asks for its whole record again on the next fetch.
 - A reading USGS removes returns no modification, so it stays as held until a fetch under `--refresh` reads the whole record again.
+- Once a fetch of a gauge holding readings saves a reading USGS modified after the newest modification the gauge held, a `revisions.json` beside the `manifest.json` records each run of days holding one before the newest reading's day, as [The Weekly Release](index.md#the-weekly-release) sets out.
 
 ### USGS Request Limits
 
@@ -175,3 +178,9 @@ The verified monthly mean water levels NOAA's CO-OPS Data API gives for one NOAA
 | `time` | *The month's first instant, in UTC* |
 
 <!-- /tidemark-tables-series -->
+
+[^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.
+
+[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>.
+
+[^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>.

@@ -22,6 +22,7 @@ from tidemark.cli.excerpt      import excerpt
 from tidemark.cli.fetch        import gauges, geoid, gnss, swot
 from tidemark.cli.login        import aviso, earthdata
 from tidemark.cli.pack         import pack
+from tidemark.cli.present      import present
 from tidemark.cli.run          import run
 from tidemark.cli.schedule     import schedule
 from tidemark.identity.schemas import Terminal
@@ -36,29 +37,34 @@ app = App(
     name              = "tidemark"
 )
 
-fetch = App(
-    help = "Fetches what each source publishes into its directory under `data/`.",
-    name = "fetch"
-)
-fetch.command(gauges)
-fetch.command(geoid)
-fetch.command(gnss)
-fetch.command(swot)
-
-login = App(
-    help = "Logs in to a service a fetch reads from, saving the login to `~/.netrc`.",
-    name = "login"
-)
-login.command(aviso)
-login.command(earthdata)
-
 app.command(cache)
 app.command(catalog)
 app.command(cite)
 app.command(clean)
 app.command(excerpt)
-app.command(fetch)
-app.command(login)
+app.command(
+    App(
+        help = "Fetches what each source publishes into its directory under `data/`.",
+        name = "fetch"
+    )
+)
+app.command(
+    App(
+        help = (
+            "Logs in to a service a fetch reads from, saving the login to "
+            "`~/.netrc`."
+        ),
+        name = "login"
+    )
+)
 app.command(pack)
+app.command(present)
 app.command(run)
 app.command(schedule)
+
+app["fetch"].command(gauges)
+app["fetch"].command(geoid)
+app["fetch"].command(gnss)
+app["fetch"].command(swot)
+app["login"].command(aviso)
+app["login"].command(earthdata)

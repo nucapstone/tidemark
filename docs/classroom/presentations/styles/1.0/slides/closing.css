@@ -1,0 +1,68 @@
+/* Slide 9, the closing: its thanks, names, accounts, and site, the opening's lines alone as a quiet
+   texture, land and sea one ground, breathing and drifting slowly under the words, and the horizon
+   drawn across. */
+@utility tk-closing-slide {
+  & .tk-site {
+    color          : var(--tm-toronto-pale);
+    letter-spacing : 0.02em;
+  }
+
+  & .tk-handle { color: var(--tm-toronto-pale); }
+
+  & .tk-github path { fill: var(--tm-toronto-pale); }
+
+  & .tk-horizon {
+    fill         : var(--tm-toronto-pale);
+    fill-opacity : 0.55;
+  }
+}
+
+@utility tk-credit-name { @apply stage-text-15 tk-display-face; }
+
+@utility tk-terrain-quiet {
+  --tk-sea        : var(--tm-page);
+  --tk-land       : var(--tm-page);
+  --tk-shore-line : var(--tm-toronto-pale);
+
+  & :is(.tk-step, .gauge, .pass, .craft, .tr-pass-ring) { display: none; }
+
+  & .tk-contour {
+    stroke         : var(--tm-toronto-pale);
+    stroke-opacity : 0.1;
+
+    &.tk-index { stroke-opacity: 0.16; }
+  }
+
+  & .tr-coast { stroke-opacity: 0.3; }
+}
+
+@utility tk-drift {
+  animation: tk-drift 28s ease-in-out infinite alternate;
+
+  @variant paused { animation: none; }
+}
+
+@utility tk-breathe {
+  animation: tk-breathe 6.3s ease-in-out infinite;
+
+  @variant paused { animation: none; }
+}
+
+@utility tk-draw-across {
+  clip-path  : inset(0 100% 0 0);
+  transition : clip-path 1.6s var(--tm-glide) var(--tm-time-fade);
+
+  &.on { clip-path: inset(0 0 0 0); }
+
+  :where(.tk-instant) & { transition: none; }
+}
+
+@keyframes tk-drift {
+  from { transform: translate(-10px, 4px); }
+  to { transform: translate(10px, -4px); }
+}
+
+@keyframes tk-breathe {
+  0%, 100% { stroke-opacity: 0.08; }
+  50% { stroke-opacity: 0.24; }
+}

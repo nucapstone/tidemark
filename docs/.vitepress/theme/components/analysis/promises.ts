@@ -1,10 +1,10 @@
 import { type VNode, defineComponent, h, shallowRef } from 'vue'
 
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
-import { listed }    from '../../../lib/shared/listed.ts'
+import { listed }    from '../../../lib/shared/common/listed.ts'
 import { Choice }    from '../../controls/choice.ts'
+import { inline }    from '../../controls/inline.ts'
 import { Stack }     from '../../controls/stack.ts'
-import { inline }    from '../../inline.ts'
 import { hued }      from './card.ts'
 
 const TICK = '<svg class="tm-promise-tick" viewBox="0 0 12 12" aria-hidden="true">'

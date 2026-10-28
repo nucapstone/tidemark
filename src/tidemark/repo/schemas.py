@@ -6,25 +6,26 @@ its `Label` rows, and the `Citation` with its `Author` rows, each validated
 from the file or the listing declaring it.
 """
 
-from more_itertools import always_iterable
-from pathlib        import Path
-from pydantic       import BaseModel, BeforeValidator, Field, StringConstraints
-from pydantic_core  import from_json
-from subprocess     import check_output
-from tomllib        import loads
-from typing         import Annotated, ClassVar, Literal, Self, TYPE_CHECKING
-from yaml           import safe_load
+from collections.abc import Iterator, Mapping
+from more_itertools  import always_iterable
+from pathlib         import Path
+from pydantic        import BaseModel, BeforeValidator, Field, StringConstraints
+from pydantic_core   import from_json
+from re              import search
+from subprocess      import check_output
+from tomllib         import loads
+from typing          import Annotated, ClassVar, Literal, Self
+from yaml            import safe_load
 
 from tidemark.identity.schemas import DIGITS
-
-if TYPE_CHECKING:
-    from tidemark.repo.tree import Tree
+from tidemark.repo.tree        import Tree
 
 
 class Author(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One author as `CITATION.cff` names them, by their given and family names
-    beside the GitHub login the citation keeps as their alias.
+    One author as `CITATION.cff` names them, by their given and family
+    names beside the GitHub login the citation keeps as their alias and the
+    LinkedIn profile it keeps as their website where they give one.
     """
 
     family: str = Field(alias="family-names")
@@ -37,10 +38,36 @@ class Author(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The author's given name.
     """
 
+    linkedin: str | None = Field(
+        None,
+        alias   = "website",
+        pattern = r"^https://www\.linkedin\.com/in/[\w-]+/$"
+    )
+    """
+    The address of the author's LinkedIn profile, which the citation's
+    `website` field holds for an author who gives one.
+    """
+
     login: str = Field(alias="alias")
     """
     The author's GitHub login, the one `.github/CODEOWNERS` lists them by.
     """
+
+    @property
+    def listed(self) -> dict[str, str]:
+        """
+        Lists the author the way the site reads them, by their given name,
+        their GitHub login, and their name in full beside the address of
+        their GitHub profile, and of their LinkedIn profile where they give
+        one.
+        """
+        return self.model_dump(
+            exclude_none = True,
+            include      = {"given", "linkedin", "login"}
+        ) | {
+            "name"    : self.name,
+            "profile" : self.profile
+        }
 
     @property
     def name(self) -> str:
@@ -98,22 +125,40 @@ class Finding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
 class Job(BaseModel, extra="ignore", frozen=True):
     """
-    One job of a workflow, holding the name GitHub displays, the ids of the
-    jobs it waits for, the variables it sets, the strategy its matrix sits
-    under, and its workflow steps, any of which a job may leave unset.
+    One job of a workflow, holding the name GitHub displays, the ids of
+    the jobs it waits for, the variables it sets, the runner it names, the
+    minutes GitHub lets it run, the strategy its matrix sits under, and its
+    workflow steps, any of which a job may leave unset.
 
     GitHub writes `needs` as one id or as a list of them and this model
     normalizes both to a list, which the gate check compares against the
     other jobs of the workflow, as it compares `name` against the checks the
-    main-branch ruleset requires. Every other key a job carries, such as the
-    runner it names, is dropped in the parse.
+    main-branch ruleset requires. Every other key a job carries is dropped
+    in the parse.
     """
 
-    env      : dict[str, str] = {}
-    name     : str | None     = None
+    # `timeout` takes the 360 minutes GitHub allows a job setting no `timeout-minutes`
+    env      : frozendict[str, str] = frozendict()
+    name     : str | None           = None
     needs    : Annotated[list[str], BeforeValidator(always_iterable)] = []
+    runs_on  : str | None = Field(default=None, validation_alias="runs-on")
     steps    : list[dict] = []
-    strategy : dict       = {}
+    strategy : frozendict = frozendict()
+    timeout  : int        = Field(default=360, validation_alias="timeout-minutes")
+
+    @property
+    def image(self) -> str | None:
+        """
+        Reads the runner image the job names, alone or as the image an
+        expression falls back on past its last `||`, or nothing for a job
+        calling a reusable workflow, which names no runner.
+        """
+        if self.runs_on is None:
+            return None
+
+        # Captures the quoted image the `||` fallback names, as in || 'ubuntu-26.04' }}
+        fallback = search(r"\|\|\s*'([^']+)'\s*}}\s*$", self.runs_on)
+        return fallback[1] if fallback else self.runs_on
 
     @property
     def matrix(self) -> list[dict]:
@@ -122,6 +167,14 @@ class Job(BaseModel, extra="ignore", frozen=True):
         may name the command it runs and the tool subset it installs.
         """
         return self.strategy.get("matrix", {}).get("include", [])
+
+    @property
+    def runs(self) -> int:
+        """
+        Counts the runs the job starts, one for each row its matrix lists,
+        or one where it lists none.
+        """
+        return len(self.matrix) or 1
 
     @property
     def saves(self) -> bool:
@@ -218,6 +271,44 @@ class Task(BaseModel, extra="ignore", frozen=True):
         return [cls.model_validate(task) for task in from_json(listing)]
 
 
+class ToolPin(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
+    """
+    One tool `.mise/config.toml` pins, under `[tools]` for every task or in
+    a task's own `tools` table for that task alone, which mise installs on
+    each platform `os` names, or on every platform where it names none.
+    """
+
+    version: str
+    """
+    The release the pin holds.
+    """
+
+    os: tuple[str, ...] = ()
+    """
+    Each platform mise installs the tool on, an operating system alone or
+    one beside an architecture after a `/`, as `macos/arm64`.
+    """
+
+    def covers(self, platform: str) -> bool:
+        """
+        Tells whether mise installs the tool on `platform`, a platform
+        `.mise/mise.lock` locks, as `macos-arm64` or `linux-x64-musl`.
+        """
+        system, architecture, *_ = platform.split("-")
+        return (
+            not self.os or not {f"{system}/{architecture}", system}.isdisjoint(self.os)
+        )
+
+    @staticmethod
+    def scoped(config: Mapping) -> Iterator[tuple[str, Mapping]]:
+        """
+        Reads each tool a task's own `tools` table in `config`, the parsed
+        `.mise/config.toml`, pins, beside the entry pinning it.
+        """
+        for task in config.get("tasks", {}).values():
+            yield from task.get("tools", {}).items()
+
+
 class Citation(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
     """
     The citation `CITATION.cff` declares, meaning the authors it names, the
@@ -244,12 +335,10 @@ class Citation(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
     @property
     def listed(self) -> list[dict[str, str]]:
         """
-        Lists every author the way the site reads them, by name beside the
-        address of their GitHub profile.
+        Lists every author the way the site reads them, in the citation's
+        order.
         """
-        return [
-            {"name": author.name, "profile": author.profile} for author in self.authors
-        ]
+        return [author.listed for author in self.authors]
 
     @property
     def names(self) -> list[str]:

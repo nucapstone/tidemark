@@ -12,7 +12,6 @@ from collections         import Counter
 from collections.abc     import Callable, Iterable, Sequence
 from functools           import partial
 from importlib.resources import files
-from itertools           import chain
 from more_itertools      import partition
 from operator            import attrgetter
 from pathlib             import Path
@@ -275,7 +274,7 @@ class Catalog(BaseModel, extra="forbid"):
         return cls(
             notices = [
                 *carried.notices,
-                *chain.from_iterable(unread for _, unread in gathered),
+                *(*unread for _, unread in gathered),
                 *(
                     Notice(
                         item   = dataset.identifier,

@@ -309,8 +309,8 @@ class Reference(StrEnum):
         ellipsoid itself.
         """
         match self:
-            case Reference.ELLIPSOID: return ()
-            case Reference.NAVD88: return (
+            case Reference.ELLIPSOID : return ()
+            case Reference.NAVD88    : return (
                 "frame_shift", "geoid_height", "height_ellipsoid"
             )
 
@@ -400,7 +400,7 @@ class Variant(StrEnum):
         which opens on `SWOT_L2_LR_SSH_` and this kind's own spelling, so a
         search of a collection holding all four kinds lists this one alone.
         """
-        return self.named()
+        return f"SWOT_L2_LR_SSH_{self}_*"
 
     @property
     def groups(self) -> tuple[str, ...]:
@@ -423,15 +423,6 @@ class Variant(StrEnum):
         positions of every pass on the same 2 km spacing.
         """
         return 8 if self is Variant.UNSMOOTHED else 1
-
-    def named(self, *fields: str) -> str:
-        """
-        Spells the pattern the name of every file of this kind matches whose
-        name carries `fields` after this kind's own spelling, such as the
-        cycle and the pass, each joined by `_` as the file's own name joins
-        them.
-        """
-        return "_".join(["SWOT_L2_LR_SSH", self, *fields, "*"])
 
 
 class PipelineConfig(

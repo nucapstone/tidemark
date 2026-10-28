@@ -4,24 +4,39 @@
             "name": "tidemark cache",
 
             "summary":
-                "Lists the file under `.cache/hamilton/` holding each step's kept result, and the steps the most recent run computed.",
+                "Lists the file under `.cache/hamilton/` holding each step's kept result, beside `computed` where the most recent run computed it and `kept` where that run left it as kept.",
 
             "task"  : null,
             "usage" : "tidemark cache [OPTIONS]",
 
-            "options": [{
-                "accepts"    : "No value",
-                "default"    : null,
-                "flag"       : true,
-                "help"       :
-                    "Print the log lines the analysis steps write to standard error.",
-                "left"       : "Off",
-                "name"       : "--verbose",
-                "positional" : false,
-                "required"   : false,
-                "choices"    : [],
-                "readings"   : {}
-            }]
+            "options": [
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Computes every kept step again with no result read back, prints one line for each step whose result differs from the one kept under the same key, and exits 1 where any does.",
+                    "left"       : "Off",
+                    "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Print the log lines the analysis steps write to standard error.",
+                    "left"       : "Off",
+                    "name"       : "--verbose",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ]
         },
         {
             "name": "tidemark catalog",
@@ -51,23 +66,40 @@
             "name": "tidemark cite",
 
             "summary":
-                "Prints the footnote definition citing each study named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.",
+                "Prints the footnote definition citing each study or data product named by its key in `docs/references.bib`, in the form `.github/CONTRIBUTING.md` → Citing a Study sets out for its kind. Each definition sits on one line with a blank line between two of them, ready to paste beneath the text that cites it.",
 
-            "task"  : null,
-            "usage" : "tidemark cite KEYS...",
+            "usage": "tidemark cite [OPTIONS] [ARGS...]",
 
-            "options": [{
-                "accepts"    : "Text, any number of times",
-                "default"    : null,
-                "flag"       : false,
-                "help"       : "The key of each study to cite, such as `lichtman2025`.",
-                "left"       : "Required",
-                "name"       : "KEYS",
-                "positional" : true,
-                "required"   : true,
-                "choices"    : [],
-                "readings"   : {}
-            }]
+            "options": [
+                {
+                    "accepts"    : "Text, any number of times",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The key of each entry to cite, such as `lichtman2025`, or to check under `--check`.",
+                    "left"       : "Optional",
+                    "name"       : "KEYS",
+                    "positional" : true,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Asks the DOI resolver for the citation of each entry carrying a DOI, every one or those named, prints each field an entry reads differently and each DOI the resolver refuses, and exits 1 where anything differs.",
+                    "left"       : "Off",
+                    "name"       : "--check",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+
+            "task": {"forwards": true, "name": "docs:cite"}
         },
         {
             "name"    : "tidemark clean",
@@ -81,7 +113,7 @@
             "name": "tidemark excerpt",
 
             "summary":
-                "Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of the samples `tidemark fetch swot` kept, into the package.",
+                "Copies the samples within 10 km of the Bar Harbor gauge on pass 520 of cycle 11, the Level 2 Unsmoothed pass the methods page draws, out of the samples table into the package, once it has brought the table up to date with the passes `tidemark fetch swot` kept, on every processor core at once.",
 
             "usage": "tidemark excerpt [OPTIONS]",
 
@@ -156,12 +188,27 @@
             "task": {"forwards": true, "name": "data:fetch:gauges"}
         },
         {
-            "name"    : "tidemark fetch geoid",
-            "summary" :
+            "name": "tidemark fetch geoid",
+
+            "summary":
                 "Fetches the GEOID18 grid PROJ's CDN serves into `data/geoid/`, the geoid height NGS publishes for turning a height on the NAD83(2011) ellipsoid into one on NAVD 88.",
-            "usage"   : "tidemark fetch geoid",
-            "options" : [],
-            "task"    : {"forwards": true, "name": "data:fetch:geoid"}
+
+            "usage": "tidemark fetch geoid [OPTIONS]",
+
+            "options": [{
+                "accepts"    : "No value",
+                "default"    : null,
+                "flag"       : true,
+                "help"       : "Download the grid again, replacing the one held.",
+                "left"       : "Off",
+                "name"       : "--refresh",
+                "positional" : false,
+                "required"   : false,
+                "choices"    : [],
+                "readings"   : {}
+            }],
+
+            "task": {"forwards": true, "name": "data:fetch:geoid"}
         },
         {
             "name": "tidemark fetch gnss",
@@ -190,7 +237,7 @@
             "name": "tidemark fetch swot",
 
             "summary":
-                "Fetches every SWOT pass within reach of a gauge in the station catalog at each level named, keeping the part of each pass within reach and writing one table of each file's samples beside its passes.",
+                "Fetches every SWOT pass within reach of a gauge in the station catalog at each level named, keeping the part of each pass within reach, and brings the samples table up to date with every part each file holds.",
 
             "usage": "tidemark fetch swot [OPTIONS] [ARGS...]",
 
@@ -209,11 +256,24 @@
                     "readings"   : {}
                 },
                 {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       :
+                        "Seed from no release and request every pass again, replacing every part held.",
+                    "left"       : "Off",
+                    "name"       : "--refresh",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
                     "accepts"    : "A whole number",
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "The most requests to PO.DAAC's OPeNDAP service or AVISO's DAP2 service in flight at once, which is one for each pass a file lacks where none is given.",
+                        "The most requests of each file to PO.DAAC's OPeNDAP service or AVISO's DAP2 service in flight at once, which is one for each pass the file lacks where none is given.",
                     "left"       : "Optional",
                     "name"       : "--threads",
                     "positional" : false,
@@ -226,7 +286,7 @@
                     "default"    : null,
                     "flag"       : false,
                     "help"       :
-                        "The one Level 2 file to fetch, or none for the file the settings name and then the Unsmoothed file, whose samples take their corrections from the Expert parts beside them.",
+                        "The one Level 2 file to fetch, or none for the file the settings name beside the Unsmoothed file, whose samples take their corrections from the Expert parts beside them.",
                     "left"       : "Optional",
                     "name"       : "--variant",
                     "positional" : false,
@@ -308,10 +368,48 @@
             "task"    : {"forwards": true, "name": "data:pack"}
         },
         {
+            "name": "tidemark present",
+
+            "summary":
+                "Builds a talk with the site's own toolchain, Vite under the package's configuration with the site's Tailwind sheets, into `.cache/presentations/` where no build stands or a file the last build read has changed since, then serves the build on 127.0.0.1 and opens it in the browser until the command is stopped. The arrow keys, a click, or the space bar step through each slide's beats, F fills the screen, and D turns the dark scheme off and on.",
+
+            "usage": "tidemark present [OPTIONS] NAME",
+
+            "options": [
+                {
+                    "accepts"    : "Text",
+                    "default"    : null,
+                    "flag"       : false,
+                    "help"       :
+                        "The talk to play, by its folder under `docs/classroom/presentations/`.",
+                    "left"       : "Required",
+                    "name"       : "NAME",
+                    "positional" : true,
+                    "required"   : true,
+                    "choices"    : [],
+                    "readings"   : {}
+                },
+                {
+                    "accepts"    : "No value",
+                    "default"    : null,
+                    "flag"       : true,
+                    "help"       : "Build the talk even where its build is current.",
+                    "left"       : "Off",
+                    "name"       : "--rebuild",
+                    "positional" : false,
+                    "required"   : false,
+                    "choices"    : [],
+                    "readings"   : {}
+                }
+            ],
+
+            "task": {"forwards": true, "name": "site:present"}
+        },
+        {
             "name": "tidemark run",
 
             "summary":
-                "Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens.",
+                "Computes every analysis step, or only the steps named on the command line, and records the settings and the revision of the code that computed them under `data/runs/`, which `mise run data:browse` opens. A step is read back from the cache wherever its code, the data it reads, and the settings read as they did when a run computed it.",
 
             "task"  : null,
             "usage" : "tidemark run [OPTIONS] [ARGS...]",
@@ -450,14 +548,11 @@
 
                     "readings": {
                         "bad": "A flag of 2³¹ or more, which JPL D-56407 reads as bad.",
-
-                        "degraded":
+                        "degraded" :
                             "A flag from 2³⁰ up to 2³¹ − 1, which JPL D-56407 reads as degraded.",
-
-                        "good":
+                        "good"     :
                             "A flag of 0, the band the mission's user handbook, JPL D-109532, names as the one a reader would normally use.",
-
-                        "suspect":
+                        "suspect"  :
                             "A flag from 1 up to 2³⁰ − 1, which JPL D-56407 reads as suspect."
                     }
                 },
@@ -515,10 +610,9 @@
                     "choices"    : ["ellipsoid", "navd88"],
 
                     "readings": {
-                        "ellipsoid":
+                        "ellipsoid" :
                             "The WGS 84 ellipsoid, which the SWOT product reports its own heights above.",
-
-                        "navd88":
+                        "navd88"    :
                             "NAVD 88, the datum every gauge series uses but Bar Harbor's."
                     }
                 },

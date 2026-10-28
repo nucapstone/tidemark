@@ -3,9 +3,9 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
 import * as analysis           from '../../../../lib/shared/analysis/graph.ts'
-import * as timing             from '../../../../lib/shared/timing.ts'
+import * as timing             from '../../../../lib/shared/drawing/timing.ts'
 import { AnalysisGraph }       from '../../../../theme/components/analysis/graph.ts'
-import { after, asking, test } from '../../../common/mounting.ts'
+import { after, asking, test } from '../../../common/harness/mounting.ts'
 
 /**
  * The graph on an empty page, beside a way to type on its command line, to
@@ -188,6 +188,6 @@ describe('a run the line starts', () => {
     expect(line.ran()).not.toBe('1')
     await line.key('Enter')
     expect(line.stages()).toMatchObject({ catalog: 'now', tracks: 'due' })
-    expect(analysis.runOf(analysis.laid(), 'tracks')).toStrictEqual(['catalog', 'tracks'])
+    expect(analysis.runOf(analysis.laid(), 'tracks')).toStrictEqual(['catalog', 'parts', 'tracks'])
   })
 })

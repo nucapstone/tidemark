@@ -5,7 +5,7 @@ import { describe, expect } from 'vitest'
 import * as catalog          from '../../../../lib/shared/catalog/catalog.ts'
 import { CATALOG }           from '../../../../lib/shared/catalog/schemas.ts'
 import { CompactCatalog }    from '../../../../theme/components/catalog/compact.ts'
-import { test }              from '../../../common/mounting.ts'
+import { test }              from '../../../common/harness/mounting.ts'
 
 const GAUGE = catalog.ALONG[0]!
 

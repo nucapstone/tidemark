@@ -1,4 +1,5 @@
 import type { Plates } from '../front/plate/schemas.ts'
+import type { Glyphs } from '../front/team/schemas.ts'
 
 /**
  * One word the site explains the first time a page uses it, so a reader meets
@@ -18,15 +19,20 @@ export interface Entry {
 /**
  * Which drawing sits inside a page, at the end of the section headed `after`,
  * after the code block of that section opening on `fence` and the list
- * annotating it, or around that section's own words where it `wraps` them, so
- * the drawing lays those words out beside itself. Where the section also
- * embeds the committed drawing the widget opens on, `rests` names it, and the
- * renderer sets the widget in that image's place, since the widget draws it.
+ * annotating it, right beneath its heading where it `opens` the section, or
+ * around that section's own words where it `wraps` them, so the drawing lays
+ * those words out beside itself. Where the section also embeds the committed
+ * drawing the widget opens on, `rests` names it, and the renderer sets the
+ * widget in that image's place, since the widget draws it. `of` names what the
+ * drawing is of, where one drawing stands in several sections, as a table's
+ * plate does.
  */
 interface Headed {
   after   : string
   draw    : Opening
   fence?  : string
+  of?     : string
+  opens?  : boolean
   region? : never
   rests?  : string
   wraps?  : boolean
@@ -46,12 +52,14 @@ export interface Cloned {
 
 /**
  * What the front page's own sections read from the repository as the site
- * builds, meaning the address the site publishes at and the plate of each
- * section First Soundings stands on its staff, which the configuration sets on
- * the page's frontmatter under `FRONT_KEY`.
+ * builds, meaning the address the site publishes at, the glyph of each service
+ * a teammate's marks link to, and the plate of each section First Soundings
+ * stands on its staff, which the configuration sets on the page's frontmatter
+ * under `FRONT_KEY`.
  */
 export interface Front {
   address : string
+  glyphs  : Glyphs
   plates  : Plates
 }
 
@@ -74,6 +82,8 @@ interface Regioned {
   region  : string
   after?  : never
   fence?  : never
+  of?     : never
+  opens?  : never
   rests?  : string
   wraps?  : never
 }
@@ -97,5 +107,5 @@ export const OPENINGS  = [
   'two-ways', 'identity', 'coast', 'graph', 'sources', 'first-soundings', 'inputs', 'team',
   'cadence', 'anchors', 'palette', 'roles', 'series', 'faces', 'emblems', 'title', 'ring',
   'calendar', 'command-line', 'lanes', 'promises', 'cycle', 'catalog', 'clone', 'keyed', 'flags',
-  'establish', 'install', 'pass'
+  'establish', 'install', 'pass', 'plate', 'rail'
 ] as const

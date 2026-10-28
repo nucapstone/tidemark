@@ -12,6 +12,13 @@ export type Core = Parameters<Parameters<MarkdownRenderer['core']['ruler']['afte
 export type Piece = Core['tokens'][number]
 
 /**
+ * The comment opening a region `docs:render` writes whose name opens on
+ * `name`, or the one closing it where `closing` is set, through the end of the
+ * name, as `Region.marker` in `tidemark.docs.outputs` writes it.
+ */
+export const marker = (name: string, closing = false): string => `<!-- ${closing ? '/' : ''}tidemark-${name}`
+
+/**
  * A character that makes a phrase part of a longer word, such as the hyphen of
  * a compound.
  */
@@ -157,6 +164,21 @@ export function replaceText(
 }
 
 /**
+ * The pair of span tokens a rule mints around `pieces`, carrying `className`.
+ *
+ * Args:
+ *   className : The class the span carries.
+ *   pieces    : The tokens the span holds.
+ *   level     : How deep the span is nested.
+ *   mint      : The token constructor markdown-it supplies.
+ */
+export const enclosed = (className: string, pieces: Piece[], level: number, mint: Core['Token']): Piece[] => [
+  Object.assign(new mint('span_open', 'span', 1), { attrs: [['class', className]], level }),
+  ...pieces,
+  Object.assign(new mint('span_close', 'span', -1), { level })
+]
+
+/**
  * The pair of span tokens a rule mints around `content` in place of one match,
  * so the renderer escapes the words between them exactly as it escapes the
  * rest of the page.
@@ -167,8 +189,5 @@ export function replaceText(
  *   level     : How deep the run the match sits in is nested.
  *   mint      : The token constructor markdown-it supplies.
  */
-export const spanned = (className: string, content: string, level: number, mint: Core['Token']): Piece[] => [
-  Object.assign(new mint('span_open', 'span', 1), { attrs: [['class', className]], level }),
-  text(content, level + 1, mint),
-  Object.assign(new mint('span_close', 'span', -1), { level })
-]
+export const spanned = (className: string, content: string, level: number, mint: Core['Token']): Piece[] =>
+  enclosed(className, [text(content, level + 1, mint)], level, mint)

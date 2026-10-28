@@ -1,8 +1,8 @@
 import { type VNode, h, mergeProps } from 'vue'
 
 import * as analysis from '../../../lib/shared/analysis/graph.ts'
-import type { Card } from '../../card.ts'
-import { inline }    from '../../inline.ts'
+import type { Card } from '../../controls/card.ts'
+import { inline }    from '../../controls/inline.ts'
 
 type Side = (typeof analysis.TIDES)[number]
 

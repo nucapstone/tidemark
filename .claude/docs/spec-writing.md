@@ -48,7 +48,7 @@ Everything before the `### Requirements` header is the lead, and it stays compac
 | **Never** | **Because** |
 |---|---|
 | Another local file, whether a reference to another unfiled spec by filename or a narration of local-file housekeeping (*"this absorbs spec X", "supersedes Z"*) | *A spec becomes the issue body verbatim, and supersession is tracked by deleting the absorbed file* |
-| A task that updates an internal convention document, such as *"update the plotting reference with a map convention"* | *The update still happens at build time in the change that needs it, whereas the spec carries only what the research work must deliver* |
+| A task that updates an internal convention document, such as *"update the testing reference with a fixture convention"* | *The update still happens at build time in the change that needs it, whereas the spec carries only what the research work must deliver* |
 | The buildout, such as a sentence about the cadence a `/build` session keeps | *A spec describes what changes and what must hold afterward, never how the build runs* |
 | The class as the reason | *The tracker is the research project's rather than the course's, so where a ticket exists because the class asks for it, the `🐟 classroom` label carries that fact and the lead describes the work in the project's own terms* |
 
@@ -64,6 +64,7 @@ A bug spec stays terse and high-level, stating the bug, the fix, and the before-
 
 A `### Requirements` header and its numbered scaffold earn their place only when the spec carries three or more non-standard steps, and below that the header, the `---` divider, and the numbering all come out, so the requirement or two reads as one passage inside the lead.
 
+- Each requirement names the behavior a teammate or a machine sees and the constraint it holds to, leaving the classes, fields, and algorithm that deliver it to the build, which chooses them once it has read the code they change
 - Tests are standard work on every spec, so they never count toward the threshold and never stand as a numbered requirement
 - A ticket carries one coherent deliverable of three or more steps rather than one step apiece, so a loader's fetch slice, its caching slice, and its catalog slice are requirements inside the loader ticket rather than tickets of their own, whereas a docs-only or figure-only ticket earns its place only as a substantial self-contained deliverable
 - The weekly bump issue takes the one fixed body at `.claude/skills/file/bump.md`, which `/file bump` fills with the version the open milestone ships

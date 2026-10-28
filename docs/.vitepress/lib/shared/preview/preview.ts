@@ -1,7 +1,7 @@
 import { type ResvgRenderOptions, renderAsync } from '@resvg/resvg-js'
 import satori                                   from 'satori'
 
-import { EMBLEMS, PALETTE }          from '../palette.ts'
+import { EMBLEMS, PALETTE }          from '../identity/palette.ts'
 import { SITE_TITLE }                from '../site/constants.ts'
 import { baseCard }                  from './chart.ts'
 import { inked }                     from './elements.ts'

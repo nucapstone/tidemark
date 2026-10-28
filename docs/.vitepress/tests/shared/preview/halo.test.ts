@@ -5,8 +5,8 @@ import { fillsIn }                                       from '../../../lib/shar
 import { sectionCard }                                   from '../../../lib/shared/preview/halo.ts'
 import { Kit }                                           from '../../../lib/shared/preview/kit.ts'
 import { PREVIEW }                                       from '../../../lib/shared/preview/schemas.ts'
-import * as markup                                       from '../../common/markup.ts'
-import { KIT, type Laid, SECOND, decoded, laid, worded } from '../../common/preview.ts'
+import * as markup                                       from '../../common/harness/markup.ts'
+import { KIT, type Laid, SECOND, decoded, laid, worded } from '../../common/preview/preview.ts'
 
 const SPEC  = PREVIEW.halo
 const TITLE = 'Inside the Station Catalog'

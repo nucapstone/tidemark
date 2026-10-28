@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { PALETTE } from '../../../lib/shared/palette.ts'
+import { PALETTE } from '../../../lib/shared/identity/palette.ts'
 import { Night }   from '../../../lib/shared/preview/night.ts'
 import { PREVIEW } from '../../../lib/shared/preview/schemas.ts'
-import * as markup from '../../common/markup.ts'
+import * as markup from '../../common/harness/markup.ts'
 
 const SPEC  = PREVIEW.halo
 const HUE   = PALETTE.cashmere

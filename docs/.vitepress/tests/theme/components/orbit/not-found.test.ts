@@ -3,13 +3,13 @@ import { mount }                from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 import { nextTick }             from 'vue'
 
-import { FLIGHT }                    from '../../../../lib/shared/orbit/schemas.ts'
-import { SECTIONS }                  from '../../../../lib/shared/site/registries.ts'
-import * as routes                   from '../../../../lib/shared/site/routes.ts'
-import { NotFound }                  from '../../../../theme/components/orbit/not-found.ts'
-import { OrbitPlate }                from '../../../../theme/components/orbit/orbit.ts'
-import { asking, frames, test }      from '../../../common/mounting.ts'
-import { PAGES }                     from '../../../common/pages.ts'
+import { FLIGHT }                          from '../../../../lib/shared/orbit/schemas.ts'
+import { SECTIONS }                        from '../../../../lib/shared/site/registries.ts'
+import * as routes                         from '../../../../lib/shared/site/routes.ts'
+import { NotFound }                        from '../../../../theme/components/orbit/not-found.ts'
+import { OrbitPlate }                      from '../../../../theme/components/orbit/orbit.ts'
+import { asking, frames, reloading, test } from '../../../common/harness/mounting.ts'
+import { PAGES }                           from '../../../common/site/pages.ts'
 
 /**
  * A section the registry might gain later, which no page answers to.
@@ -21,6 +21,8 @@ const BASE  = vi.hoisted(() => '/under')
  * VitePress resolves this against the site's own base only inside a build.
  */
 vi.mock('vitepress', () => ({ withBase: (path: string) => `${BASE}${path}` }))
+
+reloading()
 
 /**
  * The page as a reader meets it, on a page whose reader prefers reduced motion,

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { DAY }       from '../../../../lib/shared/dates.ts'
+import { DAY }       from '../../../../lib/shared/common/dates.ts'
+import { distance }  from '../../../../lib/shared/drawing/svg.ts'
 import { Network }   from '../../../../lib/shared/front/cycle/network.ts'
 import * as schedule from '../../../../lib/shared/schedule/schedule.ts'
-import { distance }  from '../../../../lib/shared/svg.ts'
 
 const NETWORK  = new Network()
 const PORTLAND = schedule.placeOf('NWLON_8418150')

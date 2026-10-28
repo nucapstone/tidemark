@@ -20,6 +20,19 @@ The schedule keeps the first two and leaves out the third, reading where a gauge
 
 ![Every gauge the catalog carries on the Maine coast, beneath the half swaths of each pass that covers one](../figures/network_map.svg)
 
+<!-- tidemark-caption-network_map -->
+
+Data from
+
+- [^statcan2021] Statistics Canada
+- [^census2024] U.S. Census Bureau
+- [^gmri2026] GMRI, NERACOOS
+- [^usgs1994] USGS
+- [^coops2026] NOAA CO-OPS
+- [^swot2025] SWOT, PO.DAAC
+
+<!-- /tidemark-caption-network_map -->
+
 <!-- tidemark-schedule-sides -->
 
 | **Gauge** | **Covered By** | **In the Gap Of** |
@@ -176,7 +189,7 @@ The counts table, one row for each gauge the station catalog holds, counting the
 
 ### `cycles.parquet`
 
-The cycles table, one row for each cycle of the 21-day orbit from the first the fetch kept a pass from to the last, naming the instant the cycle began.
+The cycles table, one row for each cycle of the 21-day orbit, from the first the fetch kept a pass from to the last, naming the instant the cycle began.
 
 | **Column** | **Holds** |
 |---|---|
@@ -220,6 +233,18 @@ The looks table, one row for each cycle of each pass whose swath covers a gauge,
 <!-- /tidemark-tables-schedule -->
 
 [^baranes2026]: Baranes et al. 2026. "Supporting Coastal Flood Forecasting and Community-Led Adaptation With Tide Gauges, Community Science and Youth Engagement." *Frontiers in Climate* 8: 1757212. <https://doi.org/10.3389/fclim.2026.1757212>
+
+[^statcan2021]: Statistics Canada 2021. "Provinces/Territories, Cartographic Boundary File, 2021 Census." <https://www12.statcan.gc.ca/census-recensement/2021/geo/sip-pis/boundary-limites/files-fichiers/lpr_000b21a_e.zip>.
+
+[^census2024]: U.S. Census Bureau 2024. "2024 Cartographic Boundary File (SHP), State and Equivalent Entities for United States, 1:500,000." <https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip>.
+
+[^gmri2026]: Gulf of Maine Research Institute & Brown University 2026. "NERACOOS ERDDAP." *Northeastern Regional Association of Coastal Ocean Observing Systems*. <https://data.neracoos.org/erddap/>.
+
+[^usgs1994]: United States Geological Survey 1994. "USGS Water Data for the Nation." <https://doi.org/10.5066/F7P55KJN>.
+
+[^coops2026]: NOAA CO-OPS 2026. "CO-OPS Data Retrieval API and Metadata API." <https://tidesandcurrents.noaa.gov/web_services_info.html>.
+
+[^swot2025]: SWOT 2025. "SWOT Level 2 KaRIn Low Rate Sea Surface Height Data Product." Version D. *NASA Physical Oceanography Distributed Active Archive Center*. <https://doi.org/10.5067/SWOT-SSH-D>.
 
 [^dibarboure2022]: Dibarboure et al. 2022. "Data-Driven Calibration Algorithm and Pre-Launch Performance Simulations for the SWOT Mission." *Remote Sensing* 14(23): 6070. <https://doi.org/10.3390/rs14236070>
 

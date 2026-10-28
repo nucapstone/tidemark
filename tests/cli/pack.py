@@ -3,17 +3,23 @@ Pins the `tidemark pack` command, covering the tar it writes for each
 source, the files each holds beneath the credits of its source, the ledger
 it closes on, the tars and pieces of an earlier pack it clears, the pieces
 a tar too large for one release file is written across, and each record
-holding no file that it refuses before writing any tar.
+holding no file that it refuses before writing any tar, beside the record of
+what each tar was packed from, every tar a second pack keeps as it stands,
+and the one tar a change to what it was packed from writes again.
 """
 
-from common.cli      import invoke
+from collections.abc import Callable
+from common.cli      import CliRun, invoke
+from common.releases import CREDIT
 from common.series   import saved, saved_levels, whole_month
 from common.services import Answering, erddap_readings
+from hashlib         import sha256
 from importlib       import import_module
+from json            import dumps, loads
 from pathlib         import Path
 from polars          import col
-from pytest          import MonkeyPatch, fixture, mark
-from re              import escape, search
+from pytest          import MonkeyPatch, fixture, mark, param, raises
+from re              import escape, findall, search
 from shutil          import rmtree
 from tarfile         import open as opened
 
@@ -22,9 +28,10 @@ from tidemark.gauges.catalog   import Catalog
 from tidemark.gauges.frames    import KEY
 from tidemark.geodesy.geoid    import GeoidGrid
 from tidemark.geodesy.motion   import MidasTable
-from tidemark.storage.releases import Credit, Pack, Release
-from tidemark.storage.store    import Store
+from tidemark.storage.releases import Credit, Pack, Packed, Release
+from tidemark.storage.store    import Fingerprint, Store
 from tidemark.swot.aviso       import AvisoSubset
+from tidemark.swot.samples     import Samples
 from tidemark.swot.schemas     import Subset
 
 # `PACKED` names the files each tar holds below `data/` once `filled` fills the
@@ -44,18 +51,15 @@ PACKED = {
     "gnss.tar.zst"  : ["gnss/manifest.json", "gnss/midas.IGS.txt"],
 
     "swot-expert.tar.zst": [
-        "swot/SWOT_L2_LR_SSH_D/Expert/manifest.json",
-        "swot/SWOT_L2_LR_SSH_D/Expert/pass.nc"
+        "swot/l2/expert/manifest.json", "swot/l2/expert/pass.nc"
     ],
 
     "swot-l3-unsmoothed.tar.zst": [
-        "swot/SWOT_L3_LR_SSH/Unsmoothed/manifest.json",
-        "swot/SWOT_L3_LR_SSH/Unsmoothed/pass.nc"
+        "swot/l3/unsmoothed/manifest.json", "swot/l3/unsmoothed/pass.nc"
     ],
 
     "swot-unsmoothed.tar.zst": [
-        "swot/SWOT_L2_LR_SSH_D/Unsmoothed/manifest.json",
-        "swot/SWOT_L2_LR_SSH_D/Unsmoothed/pass.nc"
+        "swot/l2/unsmoothed/manifest.json", "swot/l2/unsmoothed/pass.nc"
     ],
 
     "usgs.tar.zst": [
@@ -76,10 +80,11 @@ def filled(
     """
     Fills the data root with one month of the NOAA station at Portland, one
     range of the Hohonu gauge at Bath and one of the USGS gauge at Gardiner,
-    the GEOID18 grid, NGL's table, and the manifest, one part, and the
-    samples table of the fetch of each Level 2 file and of the Level 3 file,
-    the files each source's tar packs, with the station catalog narrowed to
-    those three gauges and the command run from the folder holding it.
+    the GEOID18 grid, NGL's table, and the manifest and one part of the
+    fetch of each Level 2 file and of the Level 3 file, the files each
+    source's tar packs, beside one file of the samples table, which no tar
+    packs, with the station catalog narrowed to those three gauges and the
+    command run from the folder holding it.
 
     Returns:
         The store holding them.
@@ -103,7 +108,9 @@ def filled(
     for subset in [*Subset.packed(catalog), AvisoSubset.over(catalog)]:
         subset.prepare()
         (subset.directory / "pass.nc").write_bytes(b"part")
-        subset.table.write_bytes(b"samples")
+
+    Samples.folder().mkdir()
+    (Samples.folder() / "pass.parquet").write_bytes(b"samples")
 
     narrowed = Catalog(
         stations = catalog.stations.filter(
@@ -121,6 +128,36 @@ def filled(
     return clone
 
 
+def altered(pack: Pack, store: Store, **fields: object):
+    """
+    Rewrites the record of what the tar of `pack` was packed from with
+    `fields` in place of its own, as a pack by other code or another zstd
+    writes it.
+    """
+    path = store.packs / pack.packed
+    path.write_text(dumps(loads(path.read_text(encoding="utf-8")) | fields))
+
+
+@mark.parametrize("each", list(Pack))
+def test_each_holder_fingerprints_every_file_its_tar_packs(each: Pack, filled: Store):
+    """
+    Asserts that the fingerprint of the record holding each tar's files
+    reads the text of its `manifest.json` beside the SHA-256 of every other
+    file the tar packs, under the file's name, so the samples folder, a
+    pack, and a run compare the same record.
+    """
+    (holder,) = holders(Catalog.shipped())[each]
+
+    assert holder.fingerprint == Fingerprint(
+        digests = {
+            path.name: sha256(path.read_bytes()).hexdigest()
+            for path in (filled.root / name for name in PACKED[each.asset])
+            if path.name != "manifest.json"
+        },
+        manifest = Store.manifest(holder.directory).read_text(encoding="utf-8")
+    )
+
+
 def members(tar: Path) -> list[str]:
     """
     Lists the path of each entry the Zstandard tar at `tar` holds, in the
@@ -130,18 +167,192 @@ def members(tar: Path) -> list[str]:
         return packed.getnames()
 
 
+def noted(result: CliRun) -> set[str]:
+    """
+    Names each tar whose row in the ledger a pack closes on notes it kept.
+    """
+    return set(
+        findall(
+            r"(\S+\.tar\.zst) \d+ file [\d,]+ bytes(?: in \d+ pieces)?, kept",
+            result.unwrapped
+        )
+    )
+
+
+def stamps(store: Store) -> dict[str, tuple[int, int]]:
+    """
+    Reads the inode and the modification time of each tar and piece in
+    `data/packs/`, which a tar written again changes and a kept tar keeps.
+    """
+    return {
+        path.name: ((stat := path.stat()).st_ino, stat.st_mtime_ns)
+        for path in store.packs.glob("*.tar.zst*")
+    }
+
+
+@mark.parametrize(
+    "largest",
+    [param(Release.largest, id="whole"), param(64, id="in pieces")]
+)
+def test_a_second_pack_keeps_every_tar_as_it_stands(
+    filled      : Store,
+    largest     : int,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a pack finding every tar beside a record reading the same
+    as what it would pack the tar from writes no tar again, keeping each tar
+    whole or in pieces as it stands, on a ledger row noting each kept.
+    """
+    monkeypatch.setattr(Release, "largest", largest)
+    invoke("pack")
+    before = stamps(filled)  # prose: ignore[inlinable-bindings]
+    result = invoke("pack")
+
+    assert (result.code, stamps(filled), noted(result)) == (
+        0, before,
+        {pack.asset for pack in Pack}
+    )
+
+
+def test_a_pack_keeping_every_tar_clears_a_piece_an_earlier_pack_left_beside_them(
+    filled: Store
+):
+    """
+    Asserts that a pack keeping every tar as it stands still removes a file
+    beside them that no record keeps, such as a piece past a tar's count.
+    """
+    invoke("pack")
+    (filled.packs / "coops.tar.zst.9").write_bytes(b"stale")
+    result = invoke("pack")
+
+    assert (noted(result), sorted(path.name for path in filled.packs.iterdir())) == (
+        {pack.asset for pack in Pack},
+        sorted([*PACKED, *(pack.packed for pack in Pack)])
+    )
+
+
+@mark.parametrize("pack", Pack)
+def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
+    catalog : Catalog,
+    filled  : Store,
+    pack    : Pack
+):
+    """
+    Asserts that each tar is the one some record holding a source's files
+    names, so `tidemark pack` writes every tar a release carries, and
+    that it opens on a `CREDITS.md` holding the credits every such record
+    declares alike.
+    """
+    (credit,) = {holder.credit for holder in holders(catalog)[pack]}
+    invoke("pack")
+
+    with opened(filled.packs / pack.asset, "r:zst") as tar:
+        assert (
+            tar.extractfile(Credit.path)
+               .read()
+               .decode()
+        ) == credit.text
+
+
+@mark.parametrize(
+    ("pack", "cited"),
+    [
+        param(Pack.COOPS, ("coops2026",), id="coops"),
+        param(Pack.ERDDAP, ("gmri2026",), id="erddap"),
+        param(Pack.GEOID, ("ngs2019",), id="geoid"),
+        param(Pack.GNSS, ("blewitt2018",), id="gnss"),
+        param(Pack.SWOT_EXPERT, ("swot2025",), id="swot-expert"),
+        param(Pack.SWOT_L3_UNSMOOTHED, ("aviso2024",), id="swot-l3-unsmoothed"),
+        param(Pack.SWOT_UNSMOOTHED, ("swot2025",), id="swot-unsmoothed"),
+        param(Pack.USGS, ("usgs1994",), id="usgs")
+    ]
+)
+def test_each_tar_cites_the_entry_of_each_product_it_holds(
+    catalog : Catalog,
+    cited   : tuple[str, ...],
+    pack    : Pack
+):
+    """
+    Asserts that the credit every record holding a tar's files declares
+    cites the entry in `docs/references.bib` of each product the tar holds,
+    NGL's table through the study NGL asks its data products be cited by.
+    """
+    (credit,) = {holder.credit for holder in holders(catalog)[pack]}
+
+    assert credit.cited == cited
+
+
+def test_a_tar_cut_short_leaves_no_record_so_the_next_pack_writes_it_again(
+    filled      : Store,
+    monkeypatch : MonkeyPatch
+):
+    """
+    Asserts that a pack stopped while it writes a tar leaves no record of
+    what that tar was packed from, since the record is written once the tar
+    is whole, so the next pack writes that tar again and keeps every other.
+    """
+    invoke("pack")
+    MidasTable().write(b"revised")
+    writing = Pack.write
+
+    def failing(pack: Pack, *arguments: object, **options: object) -> list[Path]:
+        """
+        Writes the tar of `pack` as `Pack.write` does, except NGL's table,
+        whose write fails as a full disk fails it.
+        """
+        if pack is Pack.GNSS:
+            raise OSError("No space left on device")
+
+        return writing(pack, *arguments, **options)
+
+    monkeypatch.setattr(Pack, "write", failing)
+
+    with raises(OSError):
+        invoke("pack")
+
+    assert not (filled.packs / Pack.GNSS.packed).exists()
+
+    monkeypatch.setattr(Pack, "write", writing)
+
+    assert noted(invoke("pack")) == {pack.asset for pack in Pack} - {Pack.GNSS.asset}
+
+
+def test_each_tar_is_recorded_beside_what_it_was_packed_from(filled: Store):
+    """
+    Asserts that each tar is written beside the record of what it was packed
+    from, the fingerprint of each record whose files it holds under the
+    record's directory below `data/`, the text of the credits it opens on,
+    the digest of the module writing it, and the zstd version.
+    """
+    invoke("pack")
+    assert {each: Packed.recorded(filled.packs, each) for each in Pack} == {
+        each: Packed(
+            credits      = records[0].credit.text,
+            fingerprints = {
+                str(record.directory.relative_to(filled.root)): record.fingerprint
+                for record in records
+            }
+        )
+        for each, records in holders(Catalog.shipped()).items()
+    }
+
+
 def test_pack_clears_every_tar_and_piece_an_earlier_pack_left(filled: Store):
     """
     Asserts that a pack removes every file an earlier pack left in
-    `data/packs/`, a piece past the new count and a tar no `Pack` names
-    among them, before it writes the tars.
+    `data/packs/` beside no record of what it was packed from, a piece past
+    the new count and a tar no `Pack` names among them, before it writes
+    each tar beside its record.
     """
     filled.packs.mkdir()
     for name in ("coops.tar.zst.9", "retired.tar.zst"):
         (filled.packs / name).write_bytes(b"stale")
 
     assert invoke("pack").code == 0
-    assert sorted(path.name for path in filled.packs.iterdir()) == sorted(PACKED)
+    assert sorted(path.name for path in filled.packs.iterdir()) == sorted(
+        [*PACKED, *(pack.packed for pack in Pack)]
+    )
 
 
 def test_pack_refuses_a_station_holding_no_file_beside_one_holding_files(
@@ -221,40 +432,103 @@ def test_pack_writes_a_tar_past_the_largest_file_github_attaches_in_pieces(
     )
 
 
-@mark.parametrize("pack", Pack)
-def test_each_tar_carries_the_credits_every_holder_of_its_files_declares(
-    catalog : Catalog,
-    filled  : Store,
-    pack    : Pack
+@mark.parametrize(
+    ("changed", "change"),
+    [
+        param(
+            Pack.COOPS,
+            lambda store, monkeypatch: (
+                store.root / PACKED[Pack.COOPS.asset][0]
+            ).write_bytes(b"revised"),
+            id = "a file the tar holds"
+        ),
+        param(
+            Pack.GEOID,
+            lambda store, monkeypatch: Store.manifest(GeoidGrid().directory).write_text(
+                "{}",
+                encoding = "utf-8"
+            ),
+            id = "a manifest"
+        ),
+        param(
+            Pack.GNSS,
+            lambda store, monkeypatch: monkeypatch.setattr(
+                MidasTable,
+                "credit",
+                CREDIT
+            ),
+            id = "the credits"
+        ),
+        param(
+            Pack.SWOT_EXPERT,
+            lambda store, monkeypatch: altered(Pack.SWOT_EXPERT, store, code="0" * 64),
+            id = "the code"
+        ),
+        param(
+            Pack.SWOT_L3_UNSMOOTHED,
+            lambda store, monkeypatch: altered(
+                pack  = Pack.SWOT_L3_UNSMOOTHED,
+                store = store,
+                zstd  = [1, 5, 6]
+            ),
+            id = "the zstd version"
+        ),
+        param(
+            Pack.ERDDAP,
+            lambda store, monkeypatch: (store.packs / Pack.ERDDAP.packed).write_text(
+                "{"
+            ),
+            id = "a record that is not JSON"
+        ),
+        param(
+            Pack.SWOT_UNSMOOTHED,
+            lambda store, monkeypatch: (
+                store.packs / Pack.SWOT_UNSMOOTHED.asset
+            ).unlink(),
+            id = "the tar missing"
+        )
+    ]
+)
+def test_a_pack_writes_again_only_the_tar_whose_record_reads_otherwise(
+    change      : Callable[[Store, MonkeyPatch], object],
+    changed     : Pack,
+    filled      : Store,
+    monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that each tar is the one some record holding a source's files
-    names, so `tidemark pack` writes every tar a release carries, and
-    that it opens on a `CREDITS.md` holding the credits every such record
-    declares alike.
+    Asserts that a change to a file a tar holds, to a manifest, to the
+    credits it opens on, to the code or the zstd version a record names, a
+    record that is not JSON, and a tar missing each write that tar again on
+    the next pack, keeping every other tar as it stands and noting it kept
+    on its ledger row.
     """
-    (credit,) = {holder.credit for holder in holders(catalog) if holder.pack is pack}
     invoke("pack")
+    before = stamps(filled)
+    change(filled, monkeypatch)
+    result = invoke("pack")
+    after  = stamps(filled)
 
-    with opened(filled.packs / pack.asset, "r:zst") as tar:
-        assert (
-            tar.extractfile(Credit.path)
-               .read()
-               .decode()
-        ) == credit.text
+    assert (
+        result.code,
+        {name for name in before if after.get(name) != before[name]}
+    ) == (
+        0,
+        set(changed.matching(before))
+    )
+    assert noted(result) == {pack.asset for pack in Pack} - {changed.asset}
 
 
 def test_pack_writes_one_tar_per_source_holding_each_file_it_keeps(filled: Store):
     """
     Asserts that every source takes one tar in `data/packs/`, holding
     `CREDITS.md` and then each file its fetch keeps under its path below
-    `data/`, never a SWOT samples table, and that the command closes on
+    `data/`, never a SWOT samples file, and that the command closes on
     `data/packs/` over a ledger row for each tar naming how many files of
     its source it holds and its size in bytes, above the page section that
     explains the weekly release.
     """
     result = invoke("pack")
-    tars   = sorted(filled.packs.iterdir())
+    tars   = sorted(filled.packs.glob("*.tar.zst"))
 
     assert (result.code, {tar.name: members(tar) for tar in tars}) == (
         0,

@@ -1,10 +1,10 @@
 import { type VNode, h } from 'vue'
 
-import * as coast              from '../../../../lib/shared/gauges/coast.ts'
+import * as coast              from '../../../../lib/shared/gauges/map/coast.ts'
 import { PLATE, footOf }       from '../../../../lib/shared/schedule/ring.ts'
 import { type Ring, SCHEDULE } from '../../../../lib/shared/schedule/schemas.ts'
 import * as schedule           from '../../../../lib/shared/schedule/schedule.ts'
-import * as svg                from '../../../../lib/shared/svg.ts'
+import * as svg                from '../../../../lib/shared/drawing/svg.ts'
 import { AT, cardAt }          from './pointing.ts'
 import { type View, mapped }   from './view.ts'
 
@@ -26,11 +26,6 @@ export interface Named {
   hatch  : string
   inside : string
 }
-
-/**
- * The span each half swath covers, as the ring's label names it.
- */
-export const SPAN = `${schedule.SWATH.inner / 1000} to ${schedule.SWATH.outer / 1000} km`
 
 /**
  * The definitions the ring is drawn with, meaning the hatch the gap is filled
@@ -190,5 +185,5 @@ export function span(held: Held, view: View, spec: Ring = SCHEDULE.ring): VNode 
     'text-anchor' : 'middle',
     'x'           : svg.fmt(x),
     'y'           : svg.fmt(y - outer - spec.span)
-  }, SPAN)
+  }, schedule.SPAN)
 }

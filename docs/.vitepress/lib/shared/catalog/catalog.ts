@@ -1,6 +1,6 @@
-import { type Column, PUBLISHERS, holdingOf } from '../holdings.ts'
-import * as gauges                            from '../gauges/stations.ts'
-import { inWords }                            from '../listed.ts'
+import { type Column, PUBLISHERS, holdingOf } from '../data/holdings.ts'
+import * as gauges                            from '../gauges/map/stations.ts'
+import { inWords }                            from '../common/listed.ts'
 import { CATALOG, type Place }                from './schemas.ts'
 
 /**

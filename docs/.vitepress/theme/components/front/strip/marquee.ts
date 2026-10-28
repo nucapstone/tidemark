@@ -1,11 +1,11 @@
 import { type VNode, defineComponent, h, ref } from 'vue'
 
-import { driving }                              from '../../../../lib/shared/front/frames.ts'
+import { driving }                              from '../../../../lib/shared/drawing/frames.ts'
+import { fixed, fmt }                           from '../../../../lib/shared/drawing/svg.ts'
 import { heroStrip }                            from '../../../../lib/shared/front/strip/hero.ts'
 import { ENTRIES, type Frame, type Hook, hook } from '../../../../lib/shared/front/strip/strip.ts'
-import { fixed, fmt }                           from '../../../../lib/shared/svg.ts'
-import { Lighting }                             from '../../../lighting.ts'
-import { useDriven }                            from '../../../motion.ts'
+import { Lighting }                             from '../../../controls/lighting.ts'
+import { useDriven }                            from '../../../controls/motion.ts'
 import { StripKey }                             from './key.ts'
 
 type Bead = Pin['beads'][number]
@@ -37,34 +37,35 @@ const FINER: Readonly<Record<string, (value: number | string) => string>> = {
  * the plate declares them.
  */
 const WRITTEN: readonly Written[] = [
-  ['above',    'd',       once(frame => frame.chain.above)],
-  ['above-at', 'd',       once(frame => frame.chain.aboveAt)],
-  ['bead',     'cx',      beads(bead => bead.cx)],
-  ['bead',     'cy',      beads(bead => bead.cy)],
-  ['bead',     'opacity', beads(bead => bead.shown)],
-  ['bead',     'r',       beads(bead => bead.r)],
-  ['beam',     'opacity', once(frame => frame.shown)],
-  ['below',    'd',       once(frame => frame.chain.below)],
-  ['below-at', 'd',       once(frame => frame.chain.belowAt)],
-  ['body',     'd',       once(frame => frame.body)],
-  ['chain',    'opacity', once(frame => frame.chain.shown)],
-  ['cone',     'd',       once(frame => frame.cone)],
-  ['d',        'y',       once(frame => frame.chain.letters[1]!)],
-  ['edge',     'd',       frame => frame.lit],
-  ['fade',     'y2',      once(frame => frame.coneTo)],
-  ['glow',     'd',       frame => frame.lit],
-  ['h',        'y',       once(frame => frame.chain.letters[0]!)],
-  ['halo',     'cy',      pins(pin => pin.y)],
-  ['halo',     'opacity', pins(pin => pin.shown)],
-  ['halo',     'r',       pins(pin => pin.halo)],
-  ['leg',      'd',       pins(pin => pin.leg)],
-  ['lit',      'opacity', once(frame => frame.shown)],
-  ['pin',      'cy',      pins(pin => pin.y)],
-  ['shade',    'd',       pins(pin => pin.leg)],
-  ['sky',      'd',       once(frame => frame.sky)],
-  ['trace',    'd',       once(frame => frame.trace)],
-  ['track',    'd',       once(frame => frame.track)],
-  ['wedge',    'd',       frame => frame.wedges]
+  ['above',    'd',         once(frame => frame.chain.above)],
+  ['above-at', 'd',         once(frame => frame.chain.aboveAt)],
+  ['bead',     'cx',        beads(bead => bead.cx)],
+  ['bead',     'cy',        beads(bead => bead.cy)],
+  ['bead',     'opacity',   beads(bead => bead.shown)],
+  ['bead',     'r',         beads(bead => bead.r)],
+  ['beam',     'opacity',   once(frame => frame.shown)],
+  ['below',    'd',         once(frame => frame.chain.below)],
+  ['below-at', 'd',         once(frame => frame.chain.belowAt)],
+  ['body',     'd',         once(frame => frame.body)],
+  ['chain',    'opacity',   once(frame => frame.chain.shown)],
+  ['cone',     'd',         once(frame => frame.cone)],
+  ['d',        'y',         once(frame => frame.chain.letters[1]!)],
+  ['edge',     'd',         frame => frame.lit],
+  ['fade',     'y2',        once(frame => frame.coneTo)],
+  ['glow',     'd',         frame => frame.lit],
+  ['h',        'y',         once(frame => frame.chain.letters[0]!)],
+  ['halo',     'cy',        pins(pin => pin.y)],
+  ['halo',     'opacity',   pins(pin => pin.shown)],
+  ['halo',     'r',         pins(pin => pin.halo)],
+  ['lantern',  'transform', frame => frame.lanterns],
+  ['leg',      'd',         pins(pin => pin.leg)],
+  ['lit',      'opacity',   once(frame => frame.shown)],
+  ['pin',      'cy',        pins(pin => pin.y)],
+  ['shade',    'd',         pins(pin => pin.leg)],
+  ['sky',      'd',         once(frame => frame.sky)],
+  ['trace',    'd',         once(frame => frame.trace)],
+  ['track',    'd',         once(frame => frame.track)],
+  ['wedge',    'd',         frame => frame.wedges]
 ]
 const strip = heroStrip()
 /**

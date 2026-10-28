@@ -12,7 +12,9 @@ The workflows under `.github/workflows/`, the composite action under `.github/ac
 | `🌊 Pages` (*`pages.yml`*) | A push to `main`, and `workflow_dispatch` | *A `🪸 Build` job that reuses each coverage report the merged pull request's runs attached on the tree it deploys, runs under coverage each suite whose report no such run holds and attaches that suite's HTML report, writes the pooled total and its history into `docs/public/`, and builds the site with VitePress, a `🚢 Pages` job that deploys the result, then the `⚓ All Clear` gate* |
 | `🌊 Warm` (*`warm.yml`*) | A push to `main` touching the composite action, the workflow itself, the mise pins and their lockfile, or `docs/bun.lock`, which are the files a cache key is built from, and `workflow_dispatch` | *A `🦪 Sweep` job that installs every tool and the site's packages so the full tool archive and Bun's cache are saved, a `🎒 Package Kit`, a `🎒 Site Kit`, and a `🎒 Workflow Kit` job that each install one tool subset and save its archive, a `🧹 Prune` job that holds `actions: write` and deletes the replaced entries, then the `⚓ All Clear` gate that writes the workflow step summary* |
 
-Every job names its runner image by release, `ubuntu-26.04`, rather than by the `ubuntu-latest` label, which GitHub moves onto a newer image on its own schedule. `ubuntu-26.04` is also the release whose own `python3` is the 3.14 the project pins, which `cut.py` and `prune.py` run on.
+Every job names its runner image by release, `ubuntu-26.04`, rather than by the `ubuntu-latest` label, which GitHub moves onto a newer image on its own schedule. `ubuntu-26.04` carries its own `python3` at 3.14 and the shipyard's image carries Ubuntu 24.04's at 3.12, and `cut.py` and `prune.py` run on whichever the runner carries, so those two scripts and the `task_io.py` they import keep to the syntax and the standard library Python 3.12 reads, whereas every other module runs on the 3.15 the project pins.
+
+Every job of every workflow names that image as the fallback of `runs-on : &runner ${{ vars.SHIPYARD == 'true' && 'shipyard' || 'ubuntu-26.04' }}`, which `Shipyard.expression` in `tidemark.repo.shipyard` writes. Each job therefore runs on a runner `shipyard:serve` mints for it on a developer's machine while the repository variable `SHIPYARD` reads `true`, per `.github/CONTRIBUTING.md` → The Shipyard, `🌊 Pages`, `🌊 Draft`, and `🌊 Warm` among them, since each runs `main`'s own code and a single-use runner's token lasts only as long as its job. Each runner's container starts from the image `.mise/tasks/shipyard/Containerfile` builds on GitHub's runner image, adding what `ubuntu-26.04` carries that the jobs call, `gh` among it. That image is pinned by tag and digest as `SHIPYARD_IMAGE` in the `shipyard:serve` block of `.mise/config.toml`, which `mise lift` names behind once `actions/runner` publishes a newer release.
 
 The CI rows, each a `mise run` of one task:
 
@@ -24,13 +26,13 @@ The CI rows, each a `mise run` of one task:
 | `🤿 Suite` | `py:cover` | `mise cover` | A test fails under coverage, or the project total falls below the 95% `fail_under` threshold |
 | `🗝️ Workflows` | `gha:lint` | | zizmor reports a finding in a workflow or in the composite action, each shown as an annotation through `--format github` |
 | `🪚 Build` | `site:build` | `mise build` | VitePress fails to build a page, or a link between pages leads nowhere |
-| `🧽 Lint` | `site:lint` | | Oxlint reports a finding in the site's TypeScript, Stylelint reports a problem in its stylesheets past the baseline `docs/.vitepress/stylelint-suppressions.json` holds at the base commit, or the branch's baseline holds a problem the sheets no longer carry |
+| `🧽 Lint` | `site:lint` | | Oxlint reports a finding in the site's TypeScript, Stylelint reports a problem in its stylesheets past the baseline `docs/.vitepress/config/stylelint-suppressions.json` holds at the base commit, or the branch's baseline holds a problem the sheets no longer carry |
 | `🚩 Types` | `site:typecheck` | `mise typecheck` | `tsc` reports a type error in the site's TypeScript |
 | `🥽 Vitest` | `site:cover` | | A site test fails, or the site's coverage falls below 95% on statements, branches, functions, or lines |
 | `🪣 Cruft` | `site:scour` | `mise scour` | knip reports an unused file, export, or dependency in the site, or an import cycle |
 | `⛓️ Links` | `site:linkcheck` | `mise linkcheck` | A link, an asset, or a heading fragment in the built site names nothing the build wrote |
 | `🪟 Served` | `site:proof` | `mise proof` | A mark a page in the built site carries has no rule in the sheet served beside it, that sheet sets no drawing's colors under the dark class, a query on the reader's color scheme paints a drawing's mark, a page reaches a drawing through an image, including the hashed address Vite gives it under `/assets/`, no page carries a drawing inside the prose container the sheet sizes it in, or a rule of the built sheet outside its legacy layer, a style block a built page carries, or a style a built page sets on an element writes a length, a time, a curve, or a color no `--tm-*` value supplies, a length that places or sizes a box in a style left out |
-| `🪨 Ballast` | `site:weigh` | `mise weigh` | The built site's JavaScript or CSS, brotlied, grows past the budget `docs/.vitepress/.size-limit.json` sets |
+| `🪨 Ballast` | `site:weigh` | `mise weigh` | The built site's JavaScript or CSS, brotlied, grows past the budget `docs/.vitepress/config/.size-limit.json` sets |
 
 - `.claude/hooks/hook.sh` starts the checkout's own `.venv/bin/python` rather than going through `uv run`, and the `hooks:hook` task, which the script runs through mise for a checkout carrying a `hook.sh` that differs from its own, is the one `uv run` that opens on `--no-sync` rather than on `--exact --locked`. The hooks run on every editing tool call, and a lockfile lagging its manifest would otherwise fail the hook, which the `|| exit 1` in the script turns into a non-blocking error and so disables every denial until the relock lands. The task is declared inline in `.mise/config.toml`, and the audit, which reads the tasks from mise's own listing, exempts it by name. Both routes mean the hooks read the environment as it stands, so a clone that has not run `uv sync` yet reports a non-blocking error on each tool call until it does
 - The `🪝 Lockfile` row reaches the network, in that `uv audit --locked` checks `uv.lock` and each task script's lockfile against its manifest before querying the OSV database for an advisory against each package the lockfile pins and checking each one for an adverse status such as deprecation or quarantine, which it reports without failing the row, while `bun audit` queries the npm registry for each package `docs/bun.lock` pins
@@ -63,7 +65,7 @@ Each check is a class under `tidemark.repo` that extends `Check`, and its `scan`
 - The hatchling build requirement is not an exact pin
 - The Jinja version the summary task declares diverges from the one `uv.lock` resolves
 - An action is pinned to two different commits in two homes
-- Two jobs name different runner images
+- Two jobs name different runner images, alone or as the fallback of the shipyard's expression, or a job's `runs-on` is other than that expression
 - The label registry and `release.yml` disagree in either direction, or a registry label sits in more than one category
 - The registry carries a key beside its rows, a row leaves out its name, description, or color, a row carries a further key, or a color is not six lowercase hex digits
 - Two labels share a name or a color
@@ -95,17 +97,28 @@ Each pull-request workflow ends on a gate job named `⚓ All Clear` that runs `i
 - The `🦈 Audit` row confirms that the context the ruleset requires is the name of a gate job some workflow carries, so renaming the gate fails the pull request before it can strand the ruleset
 - A required check whose workflow a filter skipped stays pending and blocks the merge, which is why `ci.yml` and `site.yml` name their gate alike, with the filter overlap that keeps every pull request firing one of the two set out under Workflows Skip With Their Paths below
 
+## Checks Waiting for a Runner
+
+While `SHIPYARD` reads `true`, a pull request's checks stay queued until a `shipyard:serve` on some machine mints a runner for each, and none falls back to GitHub's machines, per `.github/CONTRIBUTING.md` → The Shipyard.
+
+- The line each push prints says whether the push started a serve or which checkout already serves, and the end of that checkout's `.cache/shipyard/serve.log` holds each runner's lines and, once a serve stops, the reason it stopped, so the two together tell whether this machine serves
+- A run no push from this machine started, such as a merge in the browser or a rerun, gets its runners from whichever serve is running, which takes its jobs at once where that serve's own user started the run and otherwise once they have waited about 2 minutes, the wait `Shipyard.grace` declares
+- GitHub cancels a job that stays queued for 24 hours, per [GitHub's limits for Actions](https://docs.github.com/en/actions/reference/limits)
+- `/cleanup` removes a worktree through `shipyard:stop`, which starts the drained serve again from its checkout where that checkout remains, so a run's later jobs, the `⚓ All Clear` gate among them, still get a runner, whereas the jobs a serve from the removed worktree would have taken wait for the next serve, as one a push or `mise run shipyard:serve` starts
+
+Where no serve runs, start one with `mise run shipyard:serve` from a checkout kept on the machine, or push again, which starts one in the background.
+
 ## Workflows Skip With Their Paths
 
-A pull request that touches only the site's pages or its `docs/.vitepress/` folder, the identity page and the files `docs:render` writes under `docs/.vitepress/lib/rendered/` aside, starts no `🌊 CI` workflow run, and one that touches nothing the site reads starts no `🌊 Site` workflow run, so an untouched surface costs no runner at all.
+A pull request that touches only the site's pages or its `docs/.vitepress/` folder starts no `🌊 CI` workflow run, unless it touches the identity page, the files `docs:render` writes under `docs/.vitepress/lib/rendered/`, or the drawings under `docs/pages/figures/` whose citations the captions read. One that touches nothing the site reads starts no `🌊 Site` workflow run, so an untouched surface costs no runner at all.
 
 | **Piece** | **What It Does** |
 |---|---|
-| `ci.yml`'s filter | Takes `'**'` and excludes the directories only the site reads, then names again the files `docs:render` writes under `docs/.vitepress/lib/rendered/` and the identity page, so a change anywhere else fires it |
-| `site.yml`'s filter | Names `docs/**`, the faces under `src/tidemark/figures/fonts/` the preview cards are set in, the site's own tasks and workflow, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
+| `ci.yml`'s filter | Takes `'**'` and excludes the directories only the site reads, then names again the files `docs:render` writes under `docs/.vitepress/lib/rendered/`, the drawings under `docs/pages/figures/` whose citations the captions read, and the identity page, so a change anywhere else fires it |
+| `site.yml`'s filter | Names `docs/**`, the faces under `src/tidemark/identity/fonts/` the preview cards are set in, the site's own tasks and workflow, the provisioning action, the tool pins a build reads, and the Markdown files lychee checks |
 | The shared gate name | Both workflows end on a job named `⚓ All Clear`, so the ruleset requires one check and whichever workflow ran reports it |
 
-- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, `docs/package.json`, the marks and badge glyphs under `docs/assets/` and `docs/public/`, the files `docs:render` writes under `docs/.vitepress/lib/rendered/`, and the identity page, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason and the faces under `src/tidemark/figures/fonts/` the preview cards are set in
+- The two filters overlap rather than partition, in that `ci.yml` keeps `docs/bun.lock`, `docs/bunfig.toml`, `docs/package.json`, the marks and badge glyphs under `docs/assets/` and `docs/public/`, the files `docs:render` writes under `docs/.vitepress/lib/rendered/`, the drawings under `docs/pages/figures/`, and the identity page, which `🪝 Lockfile` and `🦈 Audit` read, whereas `site.yml` keeps the tool pins for the same reason and the faces under `src/tidemark/identity/fonts/` the preview cards are set in
 - Every pull request fires at least one of them, because `ci.yml` excludes only paths `site.yml` names, which is what keeps a required check from stranding on a pull request no workflow ran
 - The gate name is shared rather than distinct, so the ruleset carries one context instead of one per workflow, and the audit's `GateCheck` reads the gate names as a set and holds that set to the contexts the ruleset requires
 - A `workflow_dispatch` run carries no filter and runs every row of the workflow it names
@@ -126,7 +139,7 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 - The composite takes a `save` input defaulting to `false`, which becomes `cache_save` on `jdx/mise-action` and selects `actions/cache/restore` or `actions/cache` for each package cache. Every caller therefore restores whatever it finds, and only a caller passing `save: 'true'` writes anything back
 - The `caches` input names the package caches a job restores, which is `bun` alone, Bun's install cache keyed on the hash of `docs/bun.lock`. uv's cache is left out on the evidence of the store itself, in that an entry `🌊 Warm` saved held **109,949 bytes** beside a tool archive of 108 MB, because `uv cache prune --ci` keeps only the wheels built from source and the package builds none, so every row downloaded its wheels whether or not the restore ran. A dependency that builds from source would be the reason to bring it back
 - Whether Bun's cache earns its restore is unmeasured, since no workflow run of the site rows exists yet, so the first one is compared against a `workflow_dispatch` workflow run that passes no `caches`, and a tie retires it as well
-- The `tools` input names a subset of the pinned tools, and mise runs a task with the rest missing because `auto_install` is off. `jdx/mise-action` hashes the subset's names into its cache key, so each subset is an archive of its own, which is why `🌊 Warm` carries a Kit job per subset, and the `🦈 Audit` row fails where the subsets the workflows install differ from the subsets a saving job saves
+- The `tools` input names a subset of the pinned tools, and mise runs a task with the rest missing because `auto_install` is off. `jdx/mise-action` hashes the subset's names into its cache key, so each subset is an archive of its own, which is why `🌊 Warm` carries a Kit job per subset, and the `🦈 Audit` row fails where the subsets the workflows install differ from the subsets a saving job saves. The composite sets `cache_max_age_days` to `0`, which keeps out of the key the 30-day period `jdx/mise-action` would add, so `gha:prune` reads every archive of one subset as one cache and deletes each one a newer archive replaced
 - No site task calls Python, which is what lets the site rows leave it out. `site:linkcheck` reads the site's homepage and base path through `projectFacts` in `lib/shared/site/manifest.ts`, the reader the site's configuration uses, which node loads through its own type stripping as it does the helpers `site:proof` imports, and maps each link to the homepage onto the built site
 - The composite asks Bun for its cache directory with `bun pm cache --cwd docs`, because the workflow step starts at the repository root, where no `package.json` sits and the bare command exits 1 with nothing printed, which the workflow step's own guard against an empty path would turn into a failure on every row
 - `🌊 Warm` only fills caches, in that its `🦪 Sweep` job installs the tools and runs `site:install` and nothing else. It runs no test, because `actions/cache` saves at the end of a job that succeeded, so a failing test on `main` would otherwise leave every later pull request without a cache, and `🌊 Pages` deploys a push to `main` only once each suite has passed on that tree, on the merged pull request or in its own run
@@ -156,6 +169,8 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 |---|---|
 | The tools `.mise/config.toml` pins | *`mise outdated --bump --json --local`, each newest release dated through `mise ls-remote --json`* |
 | The `min_version` floor, the mise every CI row installs | *`mise outdated --bump --json aqua:jdx/mise@<floor>`, which reports the floor as that release of mise* |
+| Each tool a task's own `tools` table pins, such as Podman for `shipyard:serve` | *`mise outdated --bump --json <tool>@<version>`, since mise's report of the project leaves a task's tools out* |
+| The runner image `shipyard:serve` builds each runner's image on | *The latest release of `actions/runner` that `gh release view` names, whose tag the image carries, and the digest of that tag's index through `crane digest`, which `lock:lift` takes as a tool of its own on first use* |
 | `uv.lock` and each task script's lockfile | *`uv lock --upgrade --dry-run`, each release dated through the PEP 751 lockfile `uv pip compile --format pylock.toml` writes, which names each file's upload time* |
 | The hatchling build requirement, the build constraints, and each task script's inline pins | *That same `uv pip compile` lockfile, since no lockfile upgrade moves an exact requirement* |
 | `docs/package.json` | *`bun outdated`, each release dated through `bun info`* |
@@ -169,6 +184,28 @@ Every matrix row installs its tools through `.github/actions/provision`, which r
 ### Held Back
 
 A major lift the code cannot meet stays where it stands, so the table keeps listing it and a write names it under `--hold` until the release that blocks it moves.
+
+### Rechecking the Eager Packages
+
+`EAGER` in `tidemark.startup.imports` names each package whose own imports load as each runs, since each raises once they load lazily, and `tidemark.gauges.frames` imports `pandera.backends.base.builtin_checks` by name, since that import alone registers pandera's built-in checks and a lazy one never runs. `tidemark.swot.schemas` imports `xarray.backends.netCDF4_` by name for the same reason, because only that import registers the `netcdf4` engine `Subset.cut` opens a whole pass through. Each workaround goes once a release carries the fix, so a lift checks every one:
+
+- When `mise lift` moves one of the packages `EAGER` names to a new release, run that entry's reproduction below with the entry removed, drop the entry once it passes, and read the state of the upstream issue the entry's comment names
+- Drop the explicit pandera import once `mise x -- uv run --locked python -c "from pandera.polars import Field; Field(isin=[1])"` passes without it rather than raising `KeyError: 'isin'`
+- Drop the explicit xarray import once `mise x -- uv run --locked python -c "from xarray.backends.plugins import list_engines; assert 'netcdf4' in list_engines()"` passes without it rather than raising `AssertionError`
+
+A reproduction runs with its entry removed through the command below, which lets that one package's imports load lazily for the run, so it fails while the defect stands, whereas the reproduction alone passes with the entry in place:
+
+```bash
+mise x -- uv run --locked python -c "import sys; f = sys.get_lazy_imports_filter(); sys.set_lazy_imports_filter(lambda i, n, l: (i or '').partition('.')[0] == '<entry>' or f(i, n, l)); <reproduction>"
+```
+
+| **Entry** | **Reproduction** |
+|---|---|
+| `_pytest` | `import pytest; raise SystemExit(pytest.main(['-q', '--co', 'tests/hooks/route.py']))` |
+| `pandas` | `import pandas; pandas.DataFrame({'a': [1]})` |
+| `polars` | `from polars import int_ranges, int_range; int_ranges(0, 3); int_range(3)` |
+| `pyarrow` | `import pyarrow.compute as pc; pc.sum` |
+| `requests` | `import warnings, requests; requests.__version__; warnings.simplefilter('error'); requests.Session()` |
 
 ## The Registries
 

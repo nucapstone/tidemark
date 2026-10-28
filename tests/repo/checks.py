@@ -10,12 +10,13 @@ fail, reporting its message over a copy with one file altered.
 from common.audit import Altered, Copy
 from pytest       import mark, param
 
-from tidemark.repo.audit   import Audit
-from tidemark.repo.checks  import Check
-from tidemark.repo.emblems import EmblemCheck
-from tidemark.repo.labels  import LabelCheck
-from tidemark.repo.pins    import LockCheck, ParityCheck
-from tidemark.repo.tasks   import RenderCheck, SyncCheck, TaskCheck
+from tidemark.repo.audit     import Audit
+from tidemark.repo.checks    import Check
+from tidemark.repo.emblems   import EmblemCheck
+from tidemark.repo.labels    import LabelCheck
+from tidemark.repo.operators import OperatorCheck
+from tidemark.repo.pins      import LockCheck, ParityCheck
+from tidemark.repo.tasks     import RenderCheck, SyncCheck, TaskCheck
 from tidemark.repo.workflows import (
     GateCheck, KitCheck, ManifestCheck, ProvisionCheck, RowCheck, SummaryCheck,
     TemplateCheck
@@ -225,6 +226,27 @@ DRIFTS = [
             replacement = r'\nzig\1= "0.0.0"\nuv\1= "'
         ),
         id = "locked-tool-absent"
+    ),
+    param(
+        Altered(
+            check   = LockCheck,
+            message = ".mise/mise.lock locks no checksum and url for podman on "
+            "macos-arm64",
+            path        = ".mise/mise.lock",
+            pattern     = r'\[tools\.podman\."platforms\.macos-arm64"\]\n(?:.+\n)+',
+            replacement = ""
+        ),
+        id = "locked-task-tool-platform-dropped"
+    ),
+    param(
+        Altered(
+            check   = LockCheck,
+            message = ".mise/mise.lock locks no podman at 0.0.0",
+            path    = ".mise/config.toml",
+            pattern = r'\npodman(\s+)= \{ os = \["macos/arm64"\], version = "[^"]+"',
+            replacement = r'\npodman\1= { os = ["macos/arm64"], version = "0.0.0"'
+        ),
+        id = "locked-task-tool-unlocked"
     ),
     param(
         Altered(
@@ -609,6 +631,16 @@ DRIFTS = [
             replacement = "{% if needs.deploy.result == Result.SUCESS -%}"
         ),
         id = "templates-result-word-undeclared"
+    ),
+    param(
+        Altered(
+            check   = OperatorCheck,
+            message = "operators the station catalog names that no entry credits: USGS",
+            path    = "docs/references.bib",
+            pattern = r"shorthand = \{USGS\}",
+            replacement = "shorthand = {U.S. Geological Survey}"
+        ),
+        id = "operators-uncredited"
     )
 ]
 

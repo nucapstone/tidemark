@@ -2,8 +2,8 @@ import { formatHex, formatHex8, interpolate, parse } from 'culori'
 import type { CSSProperties, JSXElement, JSXNode }   from 'satori/jsx'
 import { jsx }                                       from 'satori/jsx/jsx-runtime'
 
+import * as svg           from '../drawing/svg.ts'
 import { FACES }          from '../identity/faces.ts'
-import * as svg           from '../svg.ts'
 import { PREVIEW, TONES } from './schemas.ts'
 
 /**

@@ -7,7 +7,7 @@
         "listing"   : "https://fontsource.org/fonts/jetbrains-mono",
         "package"   : "@fontsource-variable/jetbrains-mono",
         "preloaded" : false,
-        "sets"      : "Code, and a chart's tick values",
+        "sets"      : "Code",
         "specimen"  : "https://www.jetbrains.com/lp/mono/",
         "entries"   : ["wght.css"]
     },
@@ -22,7 +22,7 @@
         "listing"   : "https://fontsource.org/fonts/literata",
         "package"   : "@fontsource-variable/literata",
         "preloaded" : true,
-        "sets"      : "Body text, and a chart's axis labels and legend",
+        "sets"      : "Body text",
         "specimen"  : "https://fonts.google.com/specimen/Literata",
         "entries"   : ["opsz.css", "opsz-italic.css"]
     },

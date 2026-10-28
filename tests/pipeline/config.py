@@ -27,9 +27,9 @@ from pydantic        import TypeAdapter, ValidationError
 from pytest          import approx, mark, param, raises
 from scipy.special   import ndtri
 
-from tidemark.pipeline.config import Box, Days, Height, Names, PipelineConfig, Quality, Reduction, Reference, Span
-from tidemark.pipeline.config import Surface, Uncertainty, Variant, to_kebab
-from tidemark.swot.frames     import HeightSchema, PassHeightSchema
+from tidemark.pipeline.config import Box, Days, Height, Level, Names, PipelineConfig, Quality, Reduction, Reference
+from tidemark.pipeline.config import Span, Surface, Uncertainty, Variant, to_kebab
+from tidemark.swot.frames     import PassHeightSchema, SampleSchema
 
 
 @mark.usefixtures("data")
@@ -383,9 +383,10 @@ def test_a_band_admits_itself_and_every_band_above_it(
 def test_each_height_names_the_band_its_table_keeps_for_it(height: Height):
     """
     Asserts that each height a selection can read names a band column the
-    Level 2 tables keep, read from that height's own quality flag.
+    samples table keeps of Level 2, read from that height's own quality
+    flag.
     """
-    assert HeightSchema.bands()[height.band] == f"{height}_qual"
+    assert SampleSchema.bands(Level.L2)[height.band] == f"{height}_qual"
 
 
 @mark.parametrize("uncertainty", list(Uncertainty))

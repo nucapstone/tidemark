@@ -3,7 +3,8 @@ Holds `Pace`, how many requests one host takes at once and when it takes the
 next, which only that host's refusals set. Every request a service record
 in `tidemark.gauges.schemas` sends goes through the pace of its host, which
 covers what `tidemark fetch gauges` and `tidemark catalog` ask each service
-for and what `tidemark fetch swot` asks PO.DAAC's OPeNDAP service for.
+for and what `tidemark fetch swot` asks PO.DAAC's OPeNDAP service and
+AVISO's THREDDS server for.
 """
 
 from collections.abc    import Callable, Iterator

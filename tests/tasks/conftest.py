@@ -1,21 +1,59 @@
 """
-Defines the fixtures the task tests share, meaning `headed`, which answers
-each fetch of `main` and each read of the commit it heads, `listed`, which
-answers the read of every page of a GitHub listing a task makes through
-`gh`, `load_task`, which imports a task script as a module, and `placed`,
-which puts a stand-in for a command a bash task runs ahead of the real one
-on the path.
+Defines the fixtures the task tests share, meaning `drafted`, which answers
+one read of the open milestones and the releases carrying `0.4.0` as
+`Shipment.read` makes it, `headed`, which answers each fetch of `main` and
+each read of the commit it heads, `load_task`, which imports a task script
+as a module, and `placed`, which puts a stand-in for a command a bash task
+runs ahead of the real one on the path.
 """
 
-from common.tasks      import Header, Lister, Placer, TaskLoader
+from collections.abc   import Iterable, Sequence
+from common.tasks      import Drafter, Header, Lister, Placer, TaskLoader
 from importlib.util    import module_from_spec, spec_from_file_location
-from json              import dumps
 from os                import pathsep
 from pathlib           import Path
 from pytest            import Config, MonkeyPatch, TempPathFactory, fixture
 from pytest_subprocess import FakeProcess
-from task_io           import GhCall
+from sys               import modules
 from types             import ModuleType
+
+
+@fixture
+def drafted(listed: Lister) -> Drafter:
+    """
+    Answers one read of the open milestones and the releases carrying
+    `0.4.0`, as `Shipment.read` in the rollover task makes it.
+
+    Returns:
+        A function registering those listings from the milestones it is
+        given, whether each release is a draft, and the files each carries.
+    """
+
+    def answer(
+        *,
+        drafts     : Iterable[bool],
+        milestones : Sequence[dict],
+        assets     : Sequence[dict] = ()
+    ):
+        """
+        Registers the listing of `milestones` and of a release carrying
+        `0.4.0` for each of `drafts`, each carrying `assets`.
+        """
+        listed("milestones", list(milestones))
+        listed(
+            "releases",
+            [
+                {
+                    "assets"   : list(assets),
+                    "draft"    : draft,
+                    "html_url" : "u",
+                    "tag_name" : "0.4.0"
+                }
+                for draft in drafts
+            ]
+        )
+
+    return answer
 
 
 @fixture
@@ -43,30 +81,6 @@ def headed(fp: FakeProcess) -> Header:
     return answer
 
 
-@fixture
-def listed(fp: FakeProcess) -> Lister:
-    """
-    Answers the read of every page of a GitHub listing through `fp`.
-
-    Returns:
-        A function that registers the listing at a path as answering with
-        the pages it is given, wrapped in one array as `--slurp` wraps them,
-        and exiting with the status it is given.
-    """
-
-    def answer(path: str, *pages: list[dict], returncode: int = 0):
-        """
-        Registers the answer `gh` gives for the listing at `path`.
-        """
-        fp.register(
-            GhCall.listing(path).argv,
-            returncode = returncode,
-            stdout     = dumps(pages)
-        )
-
-    return answer
-
-
 @fixture(scope="session")
 def load_task(pytestconfig: Config) -> TaskLoader:
     """
@@ -79,10 +93,13 @@ def load_task(pytestconfig: Config) -> TaskLoader:
     def load(path: str) -> ModuleType:
         """
         Imports the script at `path` under the worktree root as a module
-        named for its file stem.
+        named for its file stem, registered in `sys.modules` before it
+        runs as the import system registers every module it imports, since
+        `pydantic` reads that module back through `sys.modules` when a
+        script parametrizes a generic model.
         """
-        spec   = spec_from_file_location(Path(path).stem, pytestconfig.rootpath / path)
-        module = module_from_spec(spec)
+        spec = spec_from_file_location(Path(path).stem, pytestconfig.rootpath / path)
+        module = modules[spec.name] = module_from_spec(spec)
         spec.loader.exec_module(module)
         return module
 

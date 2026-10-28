@@ -8,10 +8,8 @@ import { beforeEach, describe, expect, vi } from 'vitest'
 import manifest              from '../../../../package.json' with { type: 'json' }
 import { Cards, TOUCH_ICON } from '../../../lib/shared/preview/cards.ts'
 import * as preview          from '../../../lib/shared/preview/preview.ts'
-import { test }              from '../../common/checkout.ts'
-import { KIT, SECOND }       from '../../common/preview.ts'
-
-vi.mock('../../../lib/shared/preview/preview.ts', { spy: true })
+import { test }              from '../../common/harness/checkout.ts'
+import { KIT, SECOND }       from '../../common/preview/preview.ts'
 
 const SHOWN = new Map([
   ['index.png', new preview.Previewed('Tidemark')],
@@ -19,7 +17,7 @@ const SHOWN = new Map([
 ])
 
 beforeEach(() => {
-  vi.mocked(preview.rasterized)
+  vi.spyOn(preview, 'rasterized')
     .mockImplementation(svg => Promise.resolve(createHash('sha256').update(svg).digest()))
 })
 

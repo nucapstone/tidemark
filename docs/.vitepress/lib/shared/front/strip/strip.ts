@@ -3,9 +3,10 @@ import * as marks              from '../../drawing/marks.ts'
 import * as paint              from '../../drawing/paint.ts'
 import * as recorder           from '../../drawing/recorder.ts'
 import * as schemas            from '../../drawing/schemas.ts'
+import { floatsAt }            from './lanterns.ts'
 import * as stripSchemas       from './schemas.ts'
-import * as svg                from '../../svg.ts'
-import { easeOut, smoothstep } from '../../timing.ts'
+import * as svg                from '../../drawing/svg.ts'
+import { easeOut, smoothstep } from '../../drawing/timing.ts'
 
 interface Bead {
   cx    : number
@@ -24,18 +25,19 @@ interface Chain {
 }
 
 export interface Frame {
-  body   : string
-  chain  : Chain
-  cone   : string
-  coneTo : number
-  lit    : readonly string[]
-  pins   : readonly Pin[]
-  reach  : number
-  shown  : number
-  sky    : string
-  trace  : string
-  track  : string
-  wedges : readonly string[]
+  body     : string
+  chain    : Chain
+  cone     : string
+  coneTo   : number
+  lanterns : readonly string[]
+  lit      : readonly string[]
+  pins     : readonly Pin[]
+  reach    : number
+  shown    : number
+  sky      : string
+  trace    : string
+  track    : string
+  wedges   : readonly string[]
 }
 
 export type Hook = (typeof HOOKS)[number]
@@ -61,7 +63,7 @@ export const BEADS = stripSchemas.STRIP.steps.length * 2
  */
 export const HOOKS = [
   'above', 'above-at', 'bead', 'beam', 'below', 'below-at', 'body', 'chain', 'cone', 'd', 'edge', 'fade',
-  'glow', 'h', 'halo', 'leg', 'lit', 'pin', 'shade', 'sky', 'trace', 'track', 'wedge'
+  'glow', 'h', 'halo', 'lantern', 'leg', 'lit', 'pin', 'shade', 'sky', 'trace', 'track', 'wedge'
 ] as const
 /**
  * Each entry of the strip's key, by the swatch it draws, which the drawing
@@ -225,18 +227,19 @@ export function frameAt(
   const cut    = marks.swaths(at, crown, strip.swath, level)
 
   return {
-    body   : closed(spec.height + strip.bleed),
-    chain  : chainOf(gauge.y, time - holding.at(-1)!.at, sea, strip),
-    cone   : marks.cone(sea.sensor, strip.face, gauge.y),
-    coneTo : schemas.footOf(gauge.y),
-    lit    : cut.map(({ edge: run }) => svg.trail(run)),
-    pins   : pins,
-    reach  : at,
-    shown  : Math.min(1, at / strip.onset, (sea.span - at) / strip.onset),
-    sky    : closed(-strip.bleed),
-    trace  : trace,
-    track  : svg.plumb(at, 0, level(at) - strip.track),
-    wedges : cut.map(({ wedge }) => wedge)
+    body     : closed(spec.height + strip.bleed),
+    chain    : chainOf(gauge.y, time - holding.at(-1)!.at, sea, strip),
+    cone     : marks.cone(sea.sensor, strip.face, gauge.y),
+    coneTo   : schemas.footOf(gauge.y),
+    lanterns : floatsAt(time, sea, strip),
+    lit      : cut.map(({ edge: run }) => svg.trail(run)),
+    pins     : pins,
+    reach    : at,
+    shown    : Math.min(1, at / strip.onset, (sea.span - at) / strip.onset),
+    sky      : closed(-strip.bleed),
+    trace    : trace,
+    track    : svg.plumb(at, 0, level(at) - strip.track),
+    wedges   : cut.map(({ wedge }) => wedge)
   }
 }
 

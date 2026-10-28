@@ -5,23 +5,25 @@ surface heights against the water levels Maine's tide gauges record.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
 │ cache        Lists the file under .cache/hamilton/ holding each step's kept  │
-│              result, and the steps the most recent run computed.             │
+│              result, beside computed where the most recent run computed it   │
+│              and kept where that run left it as kept.                        │
 │ catalog      Rebuilds the station catalog from the NERACOOS ERDDAP, the NOAA │
 │              CO-OPS metadata API, the Hohonu dashboard, and the USGS Water   │
 │              Data API.                                                       │
-│ cite         Prints the footnote definition citing each study named by its   │
-│              key in docs/references.bib, in the form .github/CONTRIBUTING.md │
-│              → Citing a Study sets out. Each definition sits on one line     │
-│              with a blank line between two of them, ready to paste beneath   │
-│              the text that cites it.                                         │
+│ cite         Prints the footnote definition citing each study or data        │
+│              product named by its key in docs/references.bib, in the form    │
+│              .github/CONTRIBUTING.md → Citing a Study sets out for its kind. │
+│              Each definition sits on one line with a blank line between two  │
+│              of them, ready to paste beneath the text that cites it.         │
 │ clean        Removes every entry under data/ except data/provided/, which    │
 │              holds the stakeholder's files, data/runs/, which holds the      │
 │              record of each run, and .gitkeep, which keeps the directory in  │
 │              git.                                                            │
 │ excerpt      Copies the samples within 10 km of the Bar Harbor gauge on pass │
 │              520 of cycle 11, the Level 2 Unsmoothed pass the methods page   │
-│              draws, out of the samples tidemark fetch swot kept, into the    │
-│              package.                                                        │
+│              draws, out of the samples table into the package, once it has   │
+│              brought the table up to date with the passes tidemark fetch     │
+│              swot kept, on every processor core at once.                     │
 │ fetch        Fetches what each source publishes into its directory under     │
 │              data/.                                                          │
 │ login        Logs in to a service a fetch reads from, saving the login to    │
@@ -31,10 +33,20 @@ surface heights against the water levels Maine's tide gauges record.
 │              for each SWOT file, in data/packs/, each file under its path    │
 │              below data/, in the order of those paths and with no time,      │
 │              owner, or group of its own:                                     │
+│ present      Builds a talk with the site's own toolchain, Vite under the     │
+│              package's configuration with the site's Tailwind sheets, into   │
+│              .cache/presentations/ where no build stands or a file the last  │
+│              build read has changed since, then serves the build on          │
+│              127.0.0.1 and opens it in the browser until the command is      │
+│              stopped. The arrow keys, a click, or the space bar step through │
+│              each slide's beats, F fills the screen, and D turns the dark    │
+│              scheme off and on.                                              │
 │ run          Computes every analysis step, or only the steps named on the    │
 │              command line, and records the settings and the revision of the  │
 │              code that computed them under data/runs/, which mise run        │
-│              data:browse opens.                                              │
+│              data:browse opens. A step is read back from the cache wherever  │
+│              its code, the data it reads, and the settings read as they did  │
+│              when a run computed it.                                         │
 │ schedule     Rebuilds the pass schedule the package ships from the passes    │
 │              tidemark fetch swot kept, meaning how many passes cover each    │
 │              gauge, when each cycle began, where each gauge sits across      │

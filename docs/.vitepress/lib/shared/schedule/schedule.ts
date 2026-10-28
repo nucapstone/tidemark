@@ -1,7 +1,7 @@
-import { kindOf }            from '../gauges/coast.ts'
+import { kindOf }            from '../gauges/map/coast.ts'
 import shipped               from '../../rendered/schedule.json' with { type: 'json' }
-import * as gauges           from '../gauges/stations.ts'
-import { DEGREE, type Point } from '../svg.ts'
+import * as gauges           from '../gauges/map/stations.ts'
+import { DEGREE, type Point } from '../drawing/svg.ts'
 
 /**
  * The places a menu lists under one heading, which counts the pass numbers
@@ -129,6 +129,10 @@ const HOUR = new Intl.DateTimeFormat('en-US', {
 export const PLACES: readonly Place[] = gauges.sites()
   .map(site => placed(site))
   .toSorted((one, other) => one.longitude - other.longitude)
+/**
+ * The span each half swath covers in kilometers, as a label names it.
+ */
+export const SPAN = `${SWATH.inner / 1000} to ${SWATH.outer / 1000} km`
 /**
  * The first and the last instant a look was due at any gauge, which bound the
  * span the page draws.

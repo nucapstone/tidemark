@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { contrast, lightness, unscaled } from '../../../lib/shared/identity/color.ts'
-import * as palette                      from '../../../lib/shared/palette.ts'
+import * as palette                      from '../../../lib/shared/identity/palette.ts'
 
 describe('contrast', () => {
   it.each([

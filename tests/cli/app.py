@@ -4,14 +4,15 @@ docstrings render, the version its metadata carries, and the consoles it
 writes through.
 """
 
-from collections.abc    import Iterator
-from common.cli         import invoke
-from cyclopts           import App
-from cyclopts.docs.base import iterate_commands
-from importlib.metadata import version
-from pytest             import FixtureRequest, fixture, mark, param
-from rich.console       import Console
-from syrupy.assertion   import SnapshotAssertion
+from collections.abc     import Iterator
+from common.cli          import invoke
+from common.interpreters import loaded
+from cyclopts            import App
+from cyclopts.docs.base  import iterate_commands
+from importlib.metadata  import version
+from pytest              import FixtureRequest, fixture, mark, param
+from rich.console        import Console
+from syrupy.assertion    import SnapshotAssertion
 
 from tidemark.cli import app, terminal
 
@@ -92,6 +93,23 @@ def test_both_consoles_print_in_the_terminals_styles(console: Console, name: str
     command prints takes the one look.
     """
     assert console.get_style(name) == terminal.theme.styles[name]
+
+
+def test_the_help_imports_none_of_the_analysis_stack():
+    """
+    Asserts that `tidemark --help` imports none of the packages a command
+    reads only once it runs, nor any the command line's own libraries load
+    only once a line reads them, since an interpreter of the environment
+    loads each import where a line first reads it, unless a module of one of
+    the packages `EAGER` names in `tidemark.startup.imports` makes it.
+    """
+    help = loaded("from tidemark.cli import app; app(['--help'])")
+
+    assert "tidemark.cli.fetch" in help
+    assert {
+        "asyncio", "dotenv", "earthaccess", "hamilton", "netCDF4", "numpy", "pandas",
+        "pandera", "polars", "pyarrow", "pygments", "requests", "scipy", "xarray"
+    }.isdisjoint(help)
 
 
 def test_version_reports_installed_package():

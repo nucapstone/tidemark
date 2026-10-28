@@ -3,8 +3,8 @@ import { mount }              from '@vue/test-utils'
 import { describe, expect }   from 'vitest'
 import { h, mergeProps, ref } from 'vue'
 
-import { Choice } from '../../../theme/controls/choice.ts'
-import { test }   from '../../common/mounting.ts'
+import { Choice, landing } from '../../../theme/controls/choice.ts'
+import { test }   from '../../common/harness/mounting.ts'
 
 const HUES = ['toronto', 'cashmere', 'celadon'] as const
 
@@ -74,5 +74,20 @@ describe('what a choice tells a reader and takes from one', () => {
     const pressed           = new KeyboardEvent('keydown', { cancelable: true, key: 'Enter' })
     group.find('[aria-checked=true]').element.dispatchEvent(pressed)
     expect([picked.value, pressed.defaultPrevented]).toStrictEqual(['cashmere', false])
+  })
+})
+
+describe('where a key lands', () => {
+  test.each([
+    { at: 2, key: 'ArrowRight', wrap: true,  want: 0 },
+    { at: 0, key: 'ArrowLeft',  wrap: true,  want: 2 },
+    { at: 2, key: 'ArrowRight', wrap: false, want: 2 },
+    { at: 0, key: 'ArrowLeft',  wrap: false, want: 0 },
+    { at: 1, key: 'ArrowDown',  wrap: false, want: 2 },
+    { at: 1, key: 'End',        wrap: false, want: 2 },
+    { at: 1, key: 'Home',       wrap: false, want: 0 },
+    { at: 1, key: 'a',          wrap: false, want: undefined }
+  ])('lands $key from $at at $want, wrapping where $wrap', ({ at, key, want, wrap }) => {
+    expect(landing(key, at, 3, wrap)).toBe(want)
   })
 })

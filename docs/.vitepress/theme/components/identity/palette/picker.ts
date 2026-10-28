@@ -1,6 +1,6 @@
 import { type Ref, type VNode, computed, defineComponent, h, mergeProps, useId } from 'vue'
 
-import * as palette from '../../../../lib/shared/palette.ts'
+import * as palette from '../../../../lib/shared/identity/palette.ts'
 import { Choice }   from '../../../controls/choice.ts'
 
 /**
